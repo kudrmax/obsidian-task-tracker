@@ -122,7 +122,7 @@ export function useRibbon(ribbon: RefObject<HTMLElement | null>, win: Window): R
 			onWheel: ({ event }) => {
 				/**
 				 * @use-gesture calls the handler once more when the wheel goes quiet (after a pause on the clock), with the last
-				 * event again: the pager reads each event of the fingers once, so a pause never doubles one (Decision 67).
+				 * event again: the pager reads each event of the fingers once, so a pause never doubles one (Decision 78).
 				 */
 				if (event === wheeled.current) return;
 				wheeled.current = event;

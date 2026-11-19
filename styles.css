@@ -6,7 +6,7 @@
  * number, a colour or a radius written straight into a rule, and on a token no rule uses. To change how something
  * looks, change its token, or add one here with a name that says what it is for.
  *
- * Properties the code sets per element (--tc-list-width, --tc-grab-x, --tc-grab-y, --tc-landing-level, --tc-landing-w, --tc-landing-h, --tc-hour, --tc-allday-extra-rows, --tc-y, --tc-stack-z, --tc-anchor-offset, --tc-event-bg-dark, --tc-event-bar-dark, --tc-event-text-dark, --tc-event-bg-light, --tc-event-bar-light, --tc-event-text-light,
+ * Properties the code sets per element (--tc-list-width, --tc-grab-x, --tc-grab-y, --tc-landing-level, --tc-landing-w, --tc-landing-h, --tc-hour, --tc-allday-extra-rows, --tc-y, --tc-stack-z, --tc-lanes-after, --tc-block-top, --tc-label-room, --tc-anchor-offset, --tc-event-bg-dark, --tc-event-bar-dark, --tc-event-text-dark, --tc-event-bg-light, --tc-event-bar-light, --tc-event-text-light,
  * --tc-ribbon-shift, --tc-ribbon-day-list, --tc-list-share, --tc-len, --tc-x, --tc-level, --tc-pass, --tc-stack-end, --tc-room-top, --tc-room-bottom, --tc-scrolled, --tc-scrolled-below, --tc-event-bg, --tc-event-bar, --tc-event-text, and per priority colour --tc-priority-ink, --tc-priority-fill, --tc-priority-meta) carry a measure from the layout
  * into these rules; the rules do the arithmetic.
  */
@@ -61,6 +61,8 @@ body {
 	--tc-float-bg: #2C2C2E;
 	--tc-float-month: #AEAEB2;
 	--tc-shadow-lift: 0 14px 32px rgba(0, 0, 0, 0.7), 0 0 0 1px #48484A;
+	/* A task on the calendar rests on what is under it (Max, 2026-11-19, Decision 60): a wide, faint shade all round it, a little lower than the card, so a card under it reads a tone darker along its edges; fading over some 20 px, it never draws a line. */
+	--tc-shadow-block: 0 2px 24px 0 rgba(0, 0, 0, 0.5), 0 8px 24px 0 rgba(0, 0, 0, 0.4);
 	--tc-branch: #48484A;
 	--tc-mask-ink: #000000;
 	/* Obsidian's accent where the board uses it as ink: the month arrows, the chosen day. */
@@ -108,6 +110,8 @@ body {
 	--tc-radius-branch: 6px;
 	--tc-radius-float: calc(var(--tc-float-h) / 2);
 	--tc-radius-event: 6px;
+	/* The top end of an event's bar running up from its block to its start: half the bar. */
+	--tc-radius-bar-cap: 1.5px;
 	--tc-radius-time-pill: 6px;
 	--tc-radius-seg: calc(var(--tc-seg) / 2);
 	--tc-radius-seg-btn: calc(var(--tc-seg-btn-h) / 2);
@@ -581,6 +585,10 @@ body {
 	--tc-items-right: 4px;
 	--tc-item-inset: 1px;
 	--tc-item-gap: 2px;
+	/* Overlapping events (Decision 52): a lane is a bar and its gap; a title's line with its padding; a later block keeps this micro gap under an earlier title's text (Decision 54). */
+	--tc-event-lane: 6px;
+	--tc-event-label: 23px;
+	--tc-event-text-gap: 2px;
 	/* The bottom of the last task card; the code sets it on the canvas. */
 	--tc-stack-end: 0px;
 	/* Empty room over the day's first hour and under its last; the code sets it on the canvas. */
@@ -766,6 +774,7 @@ body.theme-light {
 	--tc-event-past-bg: color-mix(in srgb, var(--tc-bg), var(--tc-text) var(--tc-event-past-lift-light));
 	--tc-event-past-fg: color-mix(in srgb, var(--tc-bg), var(--tc-text) var(--tc-event-past-ink-light));
 	--tc-shadow-lift: 0 14px 32px rgba(0, 0, 0, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+	--tc-shadow-block: 0 2px 24px 0 rgba(0, 0, 0, 0.06), 0 8px 24px 0 rgba(0, 0, 0, 0.06);
 	--tc-shadow-control: 0 6px 16px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.1);
 	--tc-branch: #C7C7CC;
 	--tc-danger: #FF3B30;
@@ -1286,7 +1295,7 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-panel.is-more { width: var(--tc-popover-w); }
 .tc-list > .tc-card.is-arriving { background: none; box-shadow: none; }
 .tc-card.is-arriving > * { visibility: hidden; }
-.tc-card.is-lifted.is-waiting { visibility: visible; background: none; border: var(--tc-hairline) dashed var(--tc-dash); box-shadow: none; }
+.tc-card.is-lifted.is-waiting { visibility: visible; background: var(--tc-bg); border: var(--tc-hairline) dashed var(--tc-dash); box-shadow: none; }
 .tc-card.is-waiting > * { visibility: hidden; }
 /* Dropped in its own list, the dashed place is the task's card: it slides to the task's new place and the copy lands in it. */
 .tc-float-count { min-width: var(--tc-float-count-size); height: var(--tc-float-count-size); box-sizing: border-box; margin: calc(-1 * var(--tc-float-count-out)) 0 0 calc(var(--tc-float-count-out) - var(--tc-float-count-size)); padding: 0 var(--tc-space-6); border-radius: var(--tc-radius-float-count); background: var(--tc-accent); color: var(--tc-on-accent); box-shadow: 0 0 0 var(--tc-float-count-ring) var(--tc-bg); font-family: var(--tc-font-ui); font-size: var(--tc-font-count); font-weight: var(--tc-weight-bold); display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; transition: opacity var(--tc-duration-fly) var(--tc-ease-out); }
@@ -1830,9 +1839,25 @@ button.tc-btn.tc-folder-btn:disabled { opacity: var(--tc-tile-off-opacity); curs
 /* The calendar's tasks and events lie over each other in the stack's order (--tc-stack-z), inside the items: the now line stays over them all. */
 .task-calendar.is-engine .tc-items { isolation: isolate; }
 .task-calendar.is-engine .tc-items > :is(.tc-block, .tc-event, .tc-grips) { z-index: var(--tc-stack-z); }
-/* The all-day rows stand on a solid band of the calendar's ground, a hairline divider under it, as iOS Calendar's all-day section (Max, 2026-11-19): the calendar's room begins right under the divider, so a block scrolled up is cut there. No all-day event, no band. */
+/* The all-day rows stand on a solid band of the calendar's ground, a divider under it drawn as an hour line, as iOS Calendar's all-day section (Max, 2026-11-19): the calendar's room begins right under the divider, so a block scrolled up is cut there. No all-day event, no band. */
 .task-calendar.is-engine .tc-allday-rows { position: relative; display: flow-root; }
-.task-calendar.is-engine .tc-allday-backing { height: auto; bottom: calc(-1 * var(--tc-hairline)); box-sizing: border-box; border-bottom: var(--tc-hairline) solid var(--tc-line); }
+.task-calendar.is-engine .tc-allday-backing { height: auto; bottom: calc(-1 * var(--tc-hairline)); }
+/* The divider is drawn as an hour line is (Max, 2026-11-19, Decision 55): its colour, from where the hour lines start to the right edge, a hairline. */
+.task-calendar.is-engine .tc-allday-backing::after { content: ""; position: absolute; left: var(--tc-line-left); right: 0; bottom: 0; height: var(--tc-hairline); background: var(--tc-hour-line); }
+/* Overlapping events (Max, 2026-11-19, Decision 52): each stands in its lane, drawn as ever (its block with the bar inside on the left, its calendar's ground over the calendar's); its title stands past the cluster's last lane in its own line, so none is covered. A block moved down under an earlier title keeps its bar from its true start: the bar's stem runs up from the block, joined to its square corner. */
+.task-calendar.is-engine .tc-items > .tc-event { background: none; border-radius: 0; display: block; }
+/* Only what is drawn of an event takes the pointer (Decision 57, amends 52): its outer box runs from its true start over an earlier event's title, unseen, and must not take a press on that title. */
+.task-calendar.is-engine .tc-items > .tc-event { pointer-events: none; }
+.task-calendar.is-engine .tc-items > .tc-event > :is(.tc-event-block, .tc-event-stem, .tc-event-label) { pointer-events: auto; }
+.tc-event-block { position: absolute; top: var(--tc-block-top); left: 0; right: 0; bottom: 0; display: flex; border-radius: var(--tc-radius-event); background: linear-gradient(var(--tc-event-bg), var(--tc-event-bg)), var(--tc-bg); overflow: clip; }
+.tc-event.is-held > .tc-event-block { border-top-left-radius: 0; }
+.tc-event-stem { position: absolute; top: 0; left: 0; width: var(--tc-bar); height: calc(var(--tc-block-top) + var(--tc-radius-event)); border-radius: var(--tc-radius-bar-cap) var(--tc-radius-bar-cap) 0 0; background: var(--tc-event-bar); }
+/* The title's room is how far its text may reach with the micro gap under it; its padding under the text may lie under the next block (Decision 54). */
+.tc-event-label { position: absolute; top: var(--tc-block-top); left: calc(var(--tc-lanes-after) * var(--tc-event-lane) + var(--tc-bar)); right: 0; height: calc(var(--tc-label-room) + var(--tc-space-4) - var(--tc-event-text-gap)); }
+.tc-event-label > .tc-event-body { box-sizing: border-box; min-height: var(--tc-event-label); }
+.tc-event.is-tiny .tc-event-label > .tc-event-body { min-height: 0; }
+.tc-event.is-past > .tc-event-block { background: linear-gradient(var(--tc-event-past-bg), var(--tc-event-past-bg)), var(--tc-bg); }
+.tc-event.is-past .tc-event-bar, .tc-event.is-past > .tc-event-stem { background: var(--tc-event-past-fg); }
 /* An event takes its calendar's paint in the theme shown (the port gives both, by the plugin's rule). */
 .task-calendar.is-engine :is(.tc-event, .tc-allday) { --tc-event-bg: var(--tc-event-bg-dark); --tc-event-bar: var(--tc-event-bar-dark); --tc-event-text: var(--tc-event-text-dark); cursor: pointer; }
 body.theme-light .task-calendar.is-engine :is(.tc-event, .tc-allday) { --tc-event-bg: var(--tc-event-bg-light); --tc-event-bar: var(--tc-event-bar-light); --tc-event-text: var(--tc-event-text-light); }
@@ -1853,7 +1878,10 @@ body.theme-light .task-calendar.is-engine :is(.tc-event, .tc-allday) { --tc-even
 .tc-pinned > .tc-grip { position: relative; display: block; }
 /* Drag and drop («Decided» 1): while a card is carried the cards part, and its own place stands where it will land, as an outline at its depth. */
 .tc-drag-source { display: flow-root; touch-action: pan-y; }
-.tc-drag-source.is-lifted > .tc-card { background: none; box-shadow: none; outline: var(--tc-hairline) dashed var(--tc-dash); outline-offset: calc(-1 * var(--tc-hairline)); }
+/* A card takes the keyboard's focus by its draggable wrapper (focus comes back to it as its menu closes): the wrapper draws nothing, the card draws the design's focus ring inside its own rounded edge, on the desktop only, as the buttons do. */
+.tc-drag-source:focus-visible { outline: none; box-shadow: none; }
+body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-card) { outline: var(--tc-focus-ring); outline-offset: calc(-1 * var(--tc-focus-w)); }
+.tc-drag-source.is-lifted > .tc-card { background: var(--tc-bg); box-shadow: none; outline: var(--tc-hairline) dashed var(--tc-dash); outline-offset: calc(-1 * var(--tc-hairline)); }
 .tc-drag-source.is-lifted > .tc-card > *, .tc-drag-source.is-lifted > .tc-card::before { visibility: hidden; }
 /* A block is carried by its whole box; its place while carried (or a card's place on the calendar) is the block it will be, as a dashed outline like a card's place. */
 .tc-block > .tc-drag-source { position: absolute; inset: 0; }
@@ -1861,7 +1889,10 @@ body.theme-light .task-calendar.is-engine :is(.tc-event, .tc-allday) { --tc-even
 .task-calendar.is-engine .tc-items > .tc-block { transition: top var(--tc-duration-slide) var(--tc-ease-out), height var(--tc-duration-slide) var(--tc-ease-out), left var(--tc-duration-slide) var(--tc-ease-out), right var(--tc-duration-slide) var(--tc-ease-out); }
 /* Drawn by a new scale (a zoom, a refit), a block stands on the grid at once, as the hour lines and the events do: a change of scale is no move. */
 .task-calendar.is-engine .tc-canvas.is-rescaled .tc-items > .tc-block { transition: none; }
-.tc-drag-source.is-lifted > .tc-block-card { background: none; box-shadow: none; outline: var(--tc-hairline) dashed var(--tc-dash); outline-offset: calc(-1 * var(--tc-hairline)); }
+.tc-drag-source.is-lifted > .tc-block-card { background: var(--tc-bg); box-shadow: none; outline: var(--tc-hairline) dashed var(--tc-dash); outline-offset: calc(-1 * var(--tc-hairline)); }
+/* A task on the calendar casts its wide faint shade (Decision 60), so a card lying on a card or an event reads as on top. Not its dashed place, not the carried copy, not an event, not a list's card; ringed, it keeps the shade under its ring. */
+.task-calendar.is-engine .tc-items > .tc-block > .tc-drag-source:not(.is-lifted) > .tc-block-card { box-shadow: var(--tc-shadow-block); }
+.task-calendar.is-engine .tc-items > .tc-block:is(.is-selected, .is-found) > .tc-drag-source:not(.is-lifted) > .tc-block-card, .task-calendar.is-engine .tc-items > .tc-block > .tc-drag-source:not(.is-lifted) > .tc-block-card.is-first-step, .task-calendar.is-engine .tc-items > .tc-calendar-entry .tc-quick-field { box-shadow: var(--tc-ring-selected), var(--tc-shadow-block); }
 .tc-drag-source.is-lifted > .tc-block-card > *, .tc-drag-source.is-lifted > .tc-block-card::before { visibility: hidden; }
 /* The carried copy rides the pointer in dnd-kit's overlay, outside the screen's styles: it carries the screen's type itself. */
 .tc-overlay { font-family: var(--tc-font-ui); font-size: var(--tc-font-body); font-weight: var(--tc-weight-normal); line-height: var(--tc-leading-normal); color: var(--tc-text); z-index: var(--tc-layer-float); }

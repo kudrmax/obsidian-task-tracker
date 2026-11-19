@@ -3,7 +3,7 @@
  * turns the ribbon exactly one place its way (past Now–calendar, a day), the momentum tail nothing, and the ribbon never
  * stalls between places. Wherever the hand rests the screen stands exactly where the strokes so far lead (the pager's rule
  * over the same events); a recording's `.expect.json` holds the rule to the strokes the person meant. The same run every
- * time, however loaded the machine (spec, Decision 65).
+ * time, however loaded the machine (spec, Decision 76).
  */
 import { readdirSync } from "node:fs";
 import { WheelStrokes } from "../../../obsidian/ui/engine/gestures/wheelStrokes.ts";
