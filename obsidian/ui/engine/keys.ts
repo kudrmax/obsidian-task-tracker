@@ -17,6 +17,8 @@ export interface ScreenKey {
 export const KEYS: readonly ScreenKey[] = [
 	{ id: "step-on", name: "Ribbon: one stop on", modifiers: [], key: "ArrowRight", run: (s) => s.step(1) },
 	{ id: "step-back", name: "Ribbon: one stop back", modifiers: [], key: "ArrowLeft", run: (s) => s.step(-1) },
+	/** F268: Cmd+Z takes the last action back, as the capsule's Undo does. */
+	{ id: "undo", name: "Undo", modifiers: ["Mod"], key: "z", run: (s) => s.undo() },
 ];
 
 /** Whether the screen takes keys now: no layer, no field, no gesture holding the pointer. */

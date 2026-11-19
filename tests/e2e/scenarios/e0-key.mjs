@@ -16,7 +16,7 @@ export default {
 		await press("ArrowLeft", "ArrowLeft");
 		t.expect(JSON.stringify(await columns()) === JSON.stringify(["Soon", "Today"]), `← turns one stop back, as a stroke: ${JSON.stringify(await columns())}`);
 		await press("ArrowLeft", "ArrowLeft");
-		t.expect(JSON.stringify(await columns()) === JSON.stringify(["Inbox", "Soon"]), `← again: ${JSON.stringify(await columns())}`);
+		t.expect(JSON.stringify(await columns()) === JSON.stringify(["Inbox", "Backlog", "Soon"]), `← again: ${JSON.stringify(await columns())}`);
 		await press("ArrowRight", "ArrowRight");
 		t.expect(JSON.stringify(await columns()) === JSON.stringify(["Soon", "Today"]), `→ one on: ${JSON.stringify(await columns())}`);
 

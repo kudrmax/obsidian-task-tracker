@@ -33,25 +33,26 @@ export class Input {
 		await this.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: to.x, y: to.y, button: "left", buttons: 0, clickCount: 1 });
 	}
 
-	wheel(x, y, dx, dy, ctrl = false) {
-		return this.cdp.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: dx, deltaY: dy, modifiers: ctrl ? 2 : 0 });
+	/** A wheel event; `timestamp` (seconds since the epoch) is when the page reads it came, now when absent. */
+	wheel(x, y, dx, dy, ctrl = false, timestamp = undefined) {
+		return this.cdp.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: dx, deltaY: dy, modifiers: ctrl ? 2 : 0, ...(timestamp === undefined ? {} : { timestamp }) });
 	}
 
 	/**
 	 * A two-finger trackpad swipe at (x, y): the fingers' push, rising deltas every 8 ms, then (unless `tail` is 0) the
 	 * momentum tail decaying by `decay` an event until it is under a pixel. `dir` 1 swipes on (the content moves left), -1 back.
+	 * Each event is stamped with its time in the stroke and sent once the page has handled the one before, as a recording
+	 * is replayed (`replay`): however loaded the machine, the page reads this stroke's own events at their own times.
 	 */
 	async stroke(x, y, dir, { push = [2, 8, 20, 40, 54, 60], tail = 1, decay = 0.035, stepMs = 8 } = {}) {
-		for (const d of push) {
-			void this.wheel(x, y, dir * d, 0);
-			await sleep(stepMs);
-		}
-		if (!tail) return;
-		let d = push[push.length - 1] * tail;
-		while (d >= 1) {
-			d *= 1 - decay;
-			void this.wheel(x, y, dir * d, 0);
-			await sleep(stepMs);
+		const deltas = [...push];
+		if (tail) for (let d = push[push.length - 1] * tail; d >= 1; ) deltas.push((d *= 1 - decay));
+		const epoch = Date.now() / 1000;
+		const start = performance.now();
+		for (const [i, d] of deltas.entries()) {
+			const due = i * stepMs - (performance.now() - start);
+			if (due > 1) await sleep(due);
+			await this.wheel(x, y, dir * d, 0, false, epoch + (i * stepMs) / 1000);
 		}
 	}
 

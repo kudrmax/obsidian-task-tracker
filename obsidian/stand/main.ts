@@ -6,8 +6,8 @@ import type { Stop } from "../ui/engine/store";
 import { detectHaptics, type HapticsHost } from "../ui/haptics";
 import { clearPriorityColors, showPriorityColors } from "../ui/priorityColors";
 import { addWindowDocument } from "../ui/windowDocuments";
-import { calendarFile, type ListKey, longListsFile, type MockFile, oneColumnFile, sectionsFile, subtasksFile, twoColumnsFile } from "./mockData";
-import { keptZoom, MockPort, WRITE_DELAYS, type WriteDelay, ZOOM_KEY } from "./MockPort";
+import { calendarFile, columnsFile, type ListKey, longListsFile, type MockFile, oneColumnFile, PROJECTS, sectionsFile, subtasksFile, twoColumnsFile } from "./mockData";
+import { keptRibbon, keptZoom, MockPort, RIBBON_KEY, WRITE_DELAYS, type WriteDelay, ZOOM_KEY } from "./MockPort";
 
 /** The stand's own view type and code block language: never the plugin's. */
 export const STAND_VIEW = "task-calendar-stand";
@@ -64,7 +64,7 @@ class StandView extends ItemView {
 		this.unmount();
 		this.contentEl.empty();
 		this.contentEl.addClass("tc-view");
-		this.screen = mountScreen(this.contentEl, { port: this.stand.port, place: this.stand.leafPlace, app: this.app, sourcePath: "", haptics: haptics(), zoom: this.stand.zoom() });
+		this.screen = mountScreen(this.contentEl, { port: this.stand.port, place: this.stand.leafPlace, app: this.app, sourcePath: "", haptics: haptics(), zoom: this.stand.zoom(), ribbon: this.stand.ribbon() });
 		this.stand.screens.add(this.screen);
 	}
 
@@ -109,6 +109,8 @@ export interface StandApi {
 	moveFromOutside(title: string, list: ListKey, before: string | null): void;
 	/** Puts every open screen's ribbon at `stop`, as a scenario's setup. */
 	setStop(stop: Stop): void;
+	/** Chooses a made-up project on every open screen (null: none): a change of context. */
+	setProject(project: string | null): void;
 	/** For a person debugging on the stand (the checks never read it): each open screen's stop, gesture slot, carried task and layer. */
 	debug(): readonly object[];
 }
@@ -122,6 +124,14 @@ export default class TaskCalendarStand extends Plugin {
 	readonly screens = new Set<MountedScreen>();
 	/** What a leaf shows: the whole screen, or a step alone (one column, then two) with plain tasks. */
 	leafPlace: Place = "leaf";
+
+	/** Where the ribbon stood and the divider's share, kept on this device by Obsidian's local storage. */
+	ribbon() {
+		return keptRibbon(
+			() => this.app.loadLocalStorage(RIBBON_KEY),
+			(value) => this.app.saveLocalStorage(RIBBON_KEY, value),
+		);
+	}
 
 	/** The calendar's zoom, kept on this device by Obsidian's local storage. */
 	zoom() {
@@ -147,9 +157,10 @@ export default class TaskCalendarStand extends Plugin {
 			addFromOutside: (list, title) => port.addFromOutside(list, title),
 			moveFromOutside: (title, list, before) => port.moveFromOutside(title, list, before),
 			setStop: (stop) => this.screens.forEach((screen) => screen.store.getState().setStop(stop)),
+			setProject: (project) => this.screens.forEach((screen) => screen.store.getState().setContext({ project })),
 			debug: () => [...this.screens].map((screen) => {
-				const { stop, gesture, lifted, layer, entry, pending, dayOffset } = screen.store.getState();
-				return { stop, gesture, lifted, layer: layer?.kind ?? null, entry, pending, dayOffset };
+				const { stop, gesture, lifted, layer, entry, pending, dayOffset, companion, queue, context } = screen.store.getState();
+				return { stop, gesture, lifted, layer: layer?.kind ?? null, entry, pending, dayOffset, companion, queue, project: context.project };
 			}),
 		};
 		(window as unknown as { __tcStand?: StandApi }).__tcStand = api;
@@ -172,6 +183,9 @@ export default class TaskCalendarStand extends Plugin {
 		this.addCommand({ id: "step-sections", name: "Step 4: sections", callback: () => void this.showStep("twoColumns", sectionsFile()) });
 		this.addCommand({ id: "step-long-lists", name: "Step 5: long lists", callback: () => void this.showStep("twoColumns", longListsFile()) });
 		this.addCommand({ id: "step-calendar", name: "Step 6: onto and off the calendar", callback: () => void this.showStep("calendar", calendarFile(new Date())) });
+		this.addCommand({ id: "step-columns", name: "Step 7: the columns", callback: () => void this.showStep("leaf", columnsFile(new Date())) });
+		PROJECTS.forEach((project, i) => this.addCommand({ id: `project-${i + 1}`, name: `Choose the project «${project}»`, callback: () => api.setProject(project) }));
+		this.addCommand({ id: "project-none", name: "Choose no project", callback: () => api.setProject(null) });
 		this.addCommand({ id: "whole-screen", name: "The whole screen", callback: () => void this.showStep("leaf") });
 		for (const delay of WRITE_DELAYS) this.addCommand({ id: `delay-${delay}`, name: `Write delay ${delay} ms`, callback: () => (port.delay = delay) });
 	}

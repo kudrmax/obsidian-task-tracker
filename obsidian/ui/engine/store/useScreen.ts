@@ -22,17 +22,17 @@ export function useScreenApi(): ScreenStore {
 	return useScreenStore();
 }
 
-/** The day a region draws (the day's list and its calendar, each copy of the day's slide); outside them, the shown day. */
+/** The day a region draws (a copy of the day's list or of its calendar's day); outside them, the shown day. */
 export const DayContext = createContext<number | null>(null);
 
 /**
- * A part of the screen's data as the region draws it: the shown day's, or, in the copy sliding out, the day the screen
- * turned away from (it keeps showing that day until it is gone). `read`: the data as last read, not a drop's preview.
+ * A part of the screen's data as the region draws it: the shown day's, or, in the copy beside it while the day slides
+ * (the day going out, the next one a finger draws in), that day's. `read`: the data as last read, not a drop's preview.
  */
 export function useData<T>(select: (data: ScreenData) => T, read = false): T {
 	const day = useContext(DayContext);
 	return useScreen((s) => {
-		const left = day !== null && day !== s.dayOffset ? (s.left[day] ?? null) : null;
-		return select(left ? (read ? left.read : left.shown) : read ? s.read : s.shown);
+		const copy = day !== null && day !== s.dayOffset ? (s.days[day] ?? null) : null;
+		return select(copy ? (read ? copy.read : copy.shown) : read ? s.read : s.shown);
 	});
 }

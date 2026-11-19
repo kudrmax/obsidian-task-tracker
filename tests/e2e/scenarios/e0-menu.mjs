@@ -17,7 +17,7 @@ export default {
 		await tap(card);
 		await t.sleep(300);
 		const open = await menu();
-		t.expect(open !== null && JSON.stringify(open.items) === JSON.stringify(["Soon", "Today"]), `a tap opens the card's menu with the port's items: ${JSON.stringify(open)}`);
+		t.expect(open !== null && JSON.stringify(open.items) === JSON.stringify(["Soon", "Today", "Done"]), `a tap opens the card's menu with the port's items: ${JSON.stringify(open)}`);
 		t.expect(open !== null && open.top >= card.bottom - 1 && Math.abs(open.left - card.left) < 2, `the menu stands under the card it opened from: ${JSON.stringify(open)} card ${JSON.stringify(card)}`);
 		await t.shot("menu");
 

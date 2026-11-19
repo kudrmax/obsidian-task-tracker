@@ -1,9 +1,11 @@
 /**
- * Max's real trackpad input and the synthetic chains (tests/e2e/recordings), replayed at their own pace: every stroke
+ * Max's real trackpad input and the synthetic chains (tests/e2e/recordings), replayed with their own timing: every stroke
  * turns the ribbon exactly one place its way (past Now–calendar, a day), the momentum tail nothing, and the ribbon never
- * stalls between places. A recording without its `.expect.json` is held to the strokes the pager's rule finds in it.
+ * stalls between places. Wherever the hand rests the screen stands exactly where the strokes so far lead (the pager's rule
+ * over the same events); a recording's `.expect.json` holds the rule to the strokes the person meant. The same run every
+ * time, however loaded the machine (spec, Decision 65).
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { WheelStrokes } from "../../../obsidian/ui/engine/gestures/wheelStrokes.ts";
 
 const RECORDINGS = new URL("../recordings/", import.meta.url).pathname;
@@ -16,9 +18,7 @@ export default {
 	cases: readdirSync(RECORDINGS).filter((f) => f.endsWith(".json") && !f.endsWith(".expect.json")).sort(),
 	async run(t, file) {
 		await t.setStop("soon");
-		const pager = new WheelStrokes();
-		const strokes = JSON.parse(readFileSync(RECORDINGS + file, "utf8")).events.filter((e) => e.type === "wheel").map((e) => pager.feed({ dx: e.dx, dy: e.dy, t: e.t, ctrl: e.ctrl })).filter((step) => step !== 0);
-		const result = await t.replay(file, { startPlace: 1, strokes });
-		t.expect(result.ok, `${file}: places ${JSON.stringify(result.observed)} against ${JSON.stringify(result.expected)}, astray ${result.astray}, stalls ${result.stalls}, frame faults ${JSON.stringify(result.faults.slice(0, 3))}`);
+		const result = await t.replay(file, { startPlace: 1, pager: () => new WheelStrokes() });
+		t.expect(result.ok, `${file}: ${result.strokes} strokes, ${result.rests} rests, the rule as meant ${result.ruleAgrees}, rests astray ${JSON.stringify(result.astray)}, stalls ${result.stalls}, frame faults ${JSON.stringify(result.faults.slice(0, 3))}`);
 	},
 };

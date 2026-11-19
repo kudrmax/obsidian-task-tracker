@@ -23,6 +23,8 @@ export interface MockTask {
 	children: MockTask[];
 	/** Its subtasks folded under its card. */
 	folded?: boolean;
+	/** Its project (`🗂️`): a chosen project shows only its tasks. */
+	project?: string;
 }
 
 /** A calendar's event, every day at the same minutes from the day's start; `color` its calendar's. */
@@ -146,7 +148,7 @@ export function fileText(file: MockFile, clock: Date): string {
 	};
 	const line = (t: MockTask, depth: number): string[] => {
 		const slot = (due: string, s: NonNullable<MockTask["slot"]>) => ` 📌 ${due} ${time(s.start)}${s.end === null ? "" : `-${time(s.end)}`}`;
-		const fields = [t.level ? `${t.level} ` : "", t.title, t.due ? ` 📅 ${t.due}` : "", t.slot ? slot(t.due ?? dateOf(day), t.slot) : "", t.folded ? " 📁" : ""].join("");
+		const fields = [t.level ? `${t.level} ` : "", t.title, t.due ? ` 📅 ${t.due}` : "", t.slot ? slot(t.due ?? dateOf(day), t.slot) : "", t.project ? ` 🗂️ [[${t.project}]]` : "", t.folded ? " 📁" : ""].join("");
 		const own = `${"\t".repeat(depth)}- [${t.status}] ${fields}`;
 		const description = t.description ? [`${"\t".repeat(depth + 1)}- ${t.description}`] : [];
 		return [own, ...description, ...t.children.flatMap((c) => line(c, depth + 1))];
@@ -246,4 +248,95 @@ export function longListsFile(): MockFile {
 	file.inbox[0].tasks = Array.from({ length: 100 }, (_, i) => plain(`l${i + 1}`, `Задача ${i + 1}`));
 	file.soon[0].tasks = Array.from({ length: 60 }, (_, i) => plain(`m${i + 1}`, `Скоро ${i + 1}`));
 	return file;
+}
+
+/** The made-up projects the stand's context switch chooses between. */
+export const PROJECTS = ["Дом", "Работа"] as const;
+
+/**
+ * The stand's columns step (E2): the whole ribbon over a few tasks on several days, each named for where it stands, so
+ * a person sees at once which day and which list they look at. Inbox over Backlog, Soon (undated, a section), today's
+ * list and calendar, tomorrow's, the day after's and one three days on, each with tasks and a block or two; the made-up
+ * events every day; tasks of two projects in every list, for the context switch.
+ */
+export function columnsFile(clock: Date): MockFile {
+	const day = dayOf(clock);
+	const on = (days: number) => dateOf(addDays(day, days));
+	let k = 0;
+	const task = (title: string, more: Partial<MockTask> = {}): MockTask => ({ id: `r${++k}`, title, level: null, status: " ", due: null, slot: null, description: null, children: [], ...more });
+	const home = { project: PROJECTS[0] };
+	const work = { project: PROJECTS[1] };
+	const hour = (h: number) => (h - DAY_START_HOUR) * 60;
+	const block = (title: string, days: number, h: number, minutes: number | null, more: Partial<MockTask> = {}) => task(title, { due: on(days), slot: { start: hour(h), end: minutes === null ? null : hour(h) + minutes }, ...more });
+	return {
+		inbox: [
+			{
+				id: "r-s1",
+				name: null,
+				tasks: [
+					task("Входящая: идея для подарка", home),
+					task("Входящая: письмо от банка"),
+					task("Входящая: статья про сон", work),
+					task("Входящая: починить кран", { ...home, children: [task("Купить прокладку"), task("Вызвать мастера")] }),
+					task("Входящая: счёт за интернет"),
+					task("Входящая: записать мысль про отпуск", home),
+					task("Входящая: ответить в чате", work),
+					task("Входящая: билеты в кино"),
+					task("Входящая: рецепт пирога", home),
+					task("Входящая: обновить пароль", work),
+				],
+			},
+		],
+		backlog: [{ id: "r-s2", name: null, tasks: ["Когда-нибудь: выучить испанский", "Когда-нибудь: разобрать антресоль", "Когда-нибудь: курс по фото", "Когда-нибудь: книга про Рим", "Когда-нибудь: новый велосипед", "Когда-нибудь: доклад на митап", "Когда-нибудь: сад на балконе", "Когда-нибудь: перечитать Толстого"].map((title, i) => task(title, i % 3 === 0 ? home : i % 3 === 1 ? work : {})) }],
+		soon: [
+			{
+				id: "r-s3",
+				name: null,
+				tasks: [
+					task("Скоро: записаться к стоматологу", home),
+					task("Скоро: план на квартал", work),
+					task("Скоро: поменять резину"),
+					task("Скоро: подарок Косте", home),
+					task("Скоро: отчёт по расходам", work),
+					task("Скоро: позвонить бабушке"),
+					task("Завтра: забрать посылку", { ...home, due: on(1) }),
+					task("Завтра: созвон с подрядчиком", { ...work, due: on(1) }),
+					task("Завтра: купить цветы", { due: on(1) }),
+					block("Завтра: тренировка", 1, 9, 60, home),
+					block("Завтра: ревью дизайна", 1, 13, 45, work),
+					task("Послезавтра: оплатить аренду", { ...home, due: on(2) }),
+					task("Послезавтра: подготовить слайды", { ...work, due: on(2) }),
+					block("Послезавтра: обед с Аней", 2, 13, 60),
+					task("Через три дня: сдать отчёт", { ...work, due: on(3) }),
+					block("Через три дня: врач", 3, 11, 30, home),
+				],
+			},
+			{ id: "r-s4", name: "Поездка", tasks: [task("Скоро: купить билеты на поезд", home), task("Скоро: забронировать отель", home)] },
+		],
+		now: [
+			{
+				id: "r-s5",
+				name: null,
+				tasks: [
+					task("Сегодня: разобрать почту", work),
+					task("Сегодня: полить цветы", home),
+					task("Сегодня: купить молоко", home),
+					task("Сегодня: ответить Косте"),
+					task("Сегодня: оплатить свет", home),
+					task("Сегодня: прочитать договор", work),
+					task("Сегодня: позвонить маме"),
+					task("Сегодня: собрать документы", work),
+					block("Сегодня: созвон с командой", 0, 11, 30, work),
+					block("Сегодня: обед", 0, 14, 60),
+					block("Сегодня: уборка", 0, 19, 90, home),
+				].map((t) => (t.due === null ? { ...t, due: on(0) } : t)),
+			},
+		],
+		done: [{ id: "r-s6", name: null, tasks: [task("Сделано: вынести мусор", { status: "x" })] }],
+		events: [
+			{ id: "ev1", title: "Стендап", start: hour(10), end: hour(10) + 30, color: CALENDAR_COLORS.work },
+			{ id: "ev2", title: "Встреча с дизайнером", start: hour(16), end: hour(17), color: CALENDAR_COLORS.google },
+		],
+		allDay: [],
+	};
 }

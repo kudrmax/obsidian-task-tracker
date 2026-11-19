@@ -72,8 +72,8 @@ async function scenarioTools(page, { platform, theme, out }) {
 			await page.clock.setFixedTime(new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m));
 			await t.open();
 		},
-		/** Records every frame while `gesture` runs (and `settleMs` after), then checks them: the faults found. */
-		async frames(gesture, { settleMs = 600, cast = null, ...checks } = {}) {
+		/** Every frame drawn while `gesture` runs (and `settleMs` after), as the sampler read them, for a scenario's own checks. */
+		async record(gesture, { settleMs = 600, cast = null } = {}) {
 			const recorder = new FrameRecorder(cdp);
 			const screencast = cast ? new Screencast(cdp, join(out, cast)) : null;
 			await screencast?.start();
@@ -83,7 +83,11 @@ async function scenarioTools(page, { platform, theme, out }) {
 			const frames = await recorder.stop();
 			await screencast?.stop();
 			writeFileSync(join(out, `${cast ?? "frames"}.json`), JSON.stringify(frames));
-			return frameFaults(frames, checks);
+			return frames;
+		},
+		/** Records every frame while `gesture` runs (and `settleMs` after), then checks them: the faults found. */
+		async frames(gesture, { settleMs = 600, cast = null, ...checks } = {}) {
+			return frameFaults(await t.record(gesture, { settleMs, cast }), checks);
 		},
 		shot: (name) => screenshot(cdp, join(out, `${name}.png`)),
 		/** A recording replayed in a window of its size: an event recorded past this window's edge would never reach the page. */

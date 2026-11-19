@@ -6,12 +6,14 @@ import { hourOf, type RoomMeasure, useCalendarZoom } from "../gestures/Zoom";
 import { Pinned, useAnchor } from "../layers/Layers";
 import { type EventBox, layEvents, layTasks, opening, stackEnd, type TaskBox } from "../layout/calendar";
 import { TimeScale } from "../layout/timeScale";
-import type { AllDayEvent, Block, DayEvent, EventPaint } from "../port";
+import type { Block, CardFace, DayData, DayEvent, EventPaint } from "../port";
 import { useData, useScreen, useScreenApi } from "../store";
 import { Card } from "./Card";
 import { useHost } from "./host";
 import { MovingRow } from "./MovingRow";
+import { useLeaving } from "./leaving";
 import { EntryField } from "./QuickAdd";
+import { DaySlides } from "./Slide";
 
 const px = (n: number) => `${n}px`;
 const at = (minute: number, scale: TimeScale) => ({ [PROPERTY.y]: px(scale.y(minute)) }) as CSSProperties;
@@ -45,22 +47,17 @@ export const Timeline = memo(function Timeline() {
 	const plusMinute = useScreen((s) => s.plusMinute);
 	const entry = useScreen((s) => s.entry);
 	const dayOffset = useScreen((s) => s.dayOffset);
+	const contextSeq = useScreen((s) => s.contextSeq);
 	const { zoomMost } = useHost();
 	const [measured, setMeasured] = useState<RoomMeasure | null>(null);
 	const scale = useMemo(() => new TimeScale(hourOf(zoom, measured?.fit ?? null, zoomMost)), [zoom, measured, zoomMost]);
-	const events = useMemo(() => layEvents(day.events, scale), [day.events, scale]);
 	/** A new task's place or field on the calendar stands in the stack as a card without a length. */
 	const extra = plusMinute !== null ? plusMinute : entry?.at !== undefined && entry.dayOffset === dayOffset ? entry.at : null;
-	const boxes = useMemo(() => layTasks([...day.blocks.map((b) => ({ start: b.start, length: b.length })), ...(extra === null ? [] : [{ start: extra, length: null }])], events, scale), [day.blocks, extra, events, scale]);
+	const { boxes } = useDayLayout(day, extra, scale);
 	const end = stackEnd(boxes);
 	const placedBy = usePlacedBy(scale.hourPx, day.blocks, day.events, extra);
-	const order = useMemo(() => day.blocks.map((b) => `${b.id}@${b.start}+${b.length}`).join(" "), [day.blocks]);
-	/**
-	 * The blocks drawn in one order whatever their times (by id): each is placed by its own box, and a node the browser moves
-	 * among its siblings drops its running glide; which lies over which is its rank in the stack.
-	 */
-	const drawn = useMemo(() => day.blocks.map((block, index) => ({ block, box: boxes[index] })).sort((a, b) => (a.block.id < b.block.id ? -1 : a.block.id > b.block.id ? 1 : 0)), [day.blocks, boxes]);
-	const ids = useMemo(() => drawn.map(({ block }) => block.id), [drawn]);
+	/** The shown day's blocks, by id: dnd-kit's items of the calendar's container. */
+	const ids = useMemo(() => day.blocks.map((block) => block.id).sort(), [day.blocks]);
 	const room = useRef<HTMLDivElement | null>(null);
 	const foot = useRef<HTMLDivElement | null>(null);
 	/** The start a task's top `y` pixels under the day's top takes. */
@@ -84,20 +81,22 @@ export const Timeline = memo(function Timeline() {
 		[drop.canvas, slot.ref],
 	);
 	/**
-	 * Where today opens, worked out once the room is measured: the now line at its share of what a person sees, as far as
-	 * the day's ends let it (the scroll stops at them: no room is ever kept over the first hour or under the last).
+	 * Where the calendar opens, decided by the day it opens on: today with the now line at its share of what a person sees,
+	 * as far as the day's ends let it (the scroll stops at them: no room is ever kept over the first hour or under the
+	 * last); another day on the hour the port names. A day turned to later keeps the hours where they stand (F44).
 	 */
-	const [opened] = useState(() => ({ minute: now.minute }));
-	const opens = useMemo(() => (measured && day.isToday ? opening(scale.y(opened.minute), DESIGN.dayHours * scale.hourPx, measured.visible) : null), [measured, day.isToday, opened, scale]);
+	const [opened] = useState(() => ({ minute: now.minute, today: day.isToday, opensAt: day.opensAt }));
+	const opens = useMemo(() => (measured && opened.today ? opening(scale.y(opened.minute), DESIGN.dayHours * scale.hourPx, measured.visible) : null), [measured, opened, scale]);
 	/** The browser's reveal of a mark: put at the top of the room, less its scroll margin. */
 	const reveal = useCallback((el: HTMLElement | null) => el?.scrollIntoView({ block: "start", inline: "nearest" }), []);
 	const nearNow = (minute: number) => day.isToday && Math.abs(scale.y(minute) - scale.y(now.minute)) < TimeScale.NEAR_NOW;
 	const marks = useMemo(() => scale.marks(), [scale]);
-	const top = events.length + boxes.length;
 	const canvas = { [PROPERTY.hour]: px(scale.hourPx), [PROPERTY.stackEnd]: px(end) } as CSSProperties;
 	return (
 		<CalendarBlocks ids={ids}>
-			<AllDayRows rows={day.allDay} />
+			<div className="tc-allday-window">
+				<DaySlides className="tc-day-allday">{() => <AllDayRows />}</DaySlides>
+			</div>
 			<div className="tc-timeline" data-timeline="" data-hour-px={scale.hourPx} data-step={scale.step} style={{ [PROPERTY.allDayExtraRows]: String(Math.max(0, day.allDay.length - 1)) } as CSSProperties} ref={setRoom}>
 				<div className="tc-foot-probe" ref={foot} />
 				<div className={`tc-canvas${placedBy === "scale" ? " is-rescaled" : ""}`} style={canvas} ref={setCanvas} {...slot.listeners}>
@@ -119,31 +118,78 @@ export const Timeline = memo(function Timeline() {
 							<div className="tc-hour-line is-minor" style={at(mark.minute, scale)} />
 						</div>
 					))}
-					{measured === null ? null : day.isToday ? (
+					{measured === null ? null : opened.today ? (
 						<div key="now" className="tc-reveal" style={{ ...at(opened.minute, scale), [PROPERTY.anchorOffset]: px(opens?.above ?? 0) } as CSSProperties} ref={reveal} />
 					) : (
-						<div key="opens" className="tc-reveal" style={{ ...at(day.opensAt, scale), [PROPERTY.anchorOffset]: px(DESIGN.labelLift) } as CSSProperties} ref={reveal} />
+						<div key="opens" className="tc-reveal" style={{ ...at(opened.opensAt, scale), [PROPERTY.anchorOffset]: px(DESIGN.labelLift) } as CSSProperties} ref={reveal} />
 					)}
-					<div className="tc-items">
-						{day.events.map((event, i) => (
-							<EventItem key={event.id} event={event} box={events[i]} scale={scale} />
-						))}
-						{drawn.map(({ block, box }) => (
-							<BlockItem key={block.id} block={block} box={box} order={order} z={events.length + box.rank} top={top} scale={scale} />
-						))}
-						{extra === null ? null : <NewPlace minute={extra} box={boxes[boxes.length - 1]} z={top} field={plusMinute === null} />}
+					<div className="tc-items-window">
+						<DaySlides className="tc-items">{(still) => <DayItems key={contextSeq} scale={scale} still={still} plusMinute={plusMinute} extra={still ? null : extra} />}</DaySlides>
 					</div>
-					{day.isToday ? (
-						<div className="tc-now" style={at(now.minute, scale)}>
-							<span className="tc-now-pill">{now.label}</span>
-							<div className="tc-now-line" />
-						</div>
-					) : null}
+					<div className="tc-now-window">
+						<DaySlides className="tc-day-now">{() => <NowLine scale={scale} />}</DaySlides>
+					</div>
 				</div>
 			</div>
 		</CalendarBlocks>
 	);
 });
+
+/** A day's events and tasks laid out by the time scale, a new task's place among them (`extra`, a minute). */
+function useDayLayout(day: DayData, extra: number | null, scale: TimeScale): { readonly events: readonly EventBox[]; readonly boxes: readonly TaskBox[] } {
+	const events = useMemo(() => layEvents(day.events, scale), [day.events, scale]);
+	const boxes = useMemo(() => layTasks([...day.blocks.map((b) => ({ start: b.start, length: b.length })), ...(extra === null ? [] : [{ start: extra, length: null }])], events, scale), [day.blocks, extra, events, scale]);
+	return { events, boxes };
+}
+
+/**
+ * A day's events and tasks on the calendar (the day of its region, `DayContext`): the shown day's, or the day beside it
+ * while the day slides (`still`: its tasks neither carried nor tapped). A task gone from the calendar fades where it
+ * stood; one new on it fades in.
+ */
+const DayItems = memo(function DayItems({ scale, still, plusMinute, extra }: { readonly scale: TimeScale; readonly still: boolean; readonly plusMinute: number | null; readonly extra: number | null }) {
+	const day = useData((d) => d.day);
+	const read = useData((d) => d.day.blocks, true);
+	const fresh = useScreen((s) => s.fresh);
+	const gone = useScreen((s) => s.gone);
+	const { events, boxes } = useDayLayout(day, extra, scale);
+	const order = useMemo(() => day.blocks.map((b) => `${b.id}@${b.start}+${b.length}`).join(" "), [day.blocks]);
+	/**
+	 * The blocks drawn in one order whatever their times (by id): each is placed by its own box, and a node the browser moves
+	 * among its siblings drops its running glide; which lies over which is its rank in the stack.
+	 */
+	const drawn = useMemo(() => day.blocks.map((block, index) => ({ id: block.id, block, box: boxes[index] })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)), [day.blocks, boxes]);
+	const faces = useData((d) => d.cards);
+	const { leaving, left } = useLeaving(drawn, read, gone, faces);
+	const top = events.length + boxes.length;
+	return (
+		<>
+			{day.events.map((event, i) => (
+				<EventItem key={event.id} event={event} box={events[i]} scale={scale} />
+			))}
+			{drawn.map(({ block, box }) => (
+				<BlockItem key={block.id} block={block} box={box} order={order} z={events.length + box.rank} top={top} scale={scale} still={still} fresh={fresh.has(block.id)} />
+			))}
+			{leaving.map(({ item: { block, box }, faces: kept }) => (
+				<BlockItem key={block.id} block={block} box={box} order={order} z={events.length + box.rank} top={top} scale={scale} still fresh={false} kept={kept[block.id]} onLeft={() => left(block.id)} />
+			))}
+			{extra === null ? null : <NewPlace minute={extra} box={boxes[boxes.length - 1]} z={top} field={plusMinute === null} />}
+		</>
+	);
+});
+
+/** The now line of the region's day: today only. */
+function NowLine({ scale }: { readonly scale: TimeScale }) {
+	const isToday = useData((d) => d.day.isToday);
+	const now = useScreen((s) => s.now);
+	if (!isToday) return null;
+	return (
+		<div className="tc-now" style={at(now.minute, scale)}>
+			<span className="tc-now-pill">{now.label}</span>
+			<div className="tc-now-line" />
+		</div>
+	);
+}
 
 /**
  * Why the blocks stand where they are drawn: the scale last changed (a zoom, a refit), or what the day holds (a task
@@ -163,7 +209,8 @@ function usePlacedBy(hourPx: number, blocks: readonly Block[], events: readonly 
 }
 
 /** The all-day events, a row each over the calendar (the design's «Строка событий на весь день»); a tap opens the event's menu. */
-const AllDayRows = memo(function AllDayRows({ rows }: { readonly rows: readonly AllDayEvent[] }) {
+const AllDayRows = memo(function AllDayRows() {
+	const rows = useData((d) => d.day.allDay);
 	const open = useOpenMenu();
 	if (rows.length === 0) return null;
 	return (
@@ -212,7 +259,7 @@ const EventItem = memo(function EventItem({ event, box, scale }: { readonly even
  * shorter than the card; while a dot is pulled, the moving edge's time on a pill; carried, its dashed place writes the
  * start it will take.
  */
-const BlockItem = memo(function BlockItem({ block, box, order, z, top, scale }: { readonly block: Block; readonly box: TaskBox; readonly order: string; readonly z: number; readonly top: number; readonly scale: TimeScale }) {
+const BlockItem = memo(function BlockItem({ block, box, order, z, top, scale, still, fresh, kept, onLeft }: { readonly block: Block; readonly box: TaskBox; readonly order: string; readonly z: number; readonly top: number; readonly scale: TimeScale; readonly still: boolean; readonly fresh: boolean; readonly kept?: CardFace; readonly onLeft?: () => void }) {
 	const lifted = useScreen((s) => s.lifted === block.id);
 	const selected = useScreen((s) => s.selected === block.id);
 	const resizing = useScreen((s) => (s.resizing?.id === block.id ? s.resizing.edge : null));
@@ -222,19 +269,20 @@ const BlockItem = memo(function BlockItem({ block, box, order, z, top, scale }: 
 	const className = `tc-block${selected ? " is-selected" : ""}${resizing ? " is-resizing" : ""}`;
 	const look = { step: block.step, corner: box.stacked ? block.startParts : box.shortLength ? block.lengthParts : null, pill: resizing === "start" ? block.clock : resizing === "end" ? (block.endClock ?? block.clock) : null, clock: block.clock };
 	return (
-		<MovingRow ref={setElement} id={block.id} order={order} carried={lifted} fresh={false} placed className={className} style={boxStyle(box, selected || resizing ? top : z)}>
+		<MovingRow ref={setElement} id={block.id} order={order} carried={lifted} fresh={fresh} leaving={onLeft !== undefined} onLeft={onLeft} placed className={className} style={boxStyle(box, selected || resizing ? top : z)}>
 			<SortableRow
 				id={block.id}
 				placed
+				still={still}
 				onTap={(target) => {
 					anchor.current = target;
 					api.getState().openMenu(block.id);
 					api.getState().select(block.id);
 				}}
 			>
-				<Card id={block.id} block={look} />
+				<Card id={block.id} block={look} kept={kept} />
 			</SortableRow>
-			{(selected || resizing) && !lifted && element ? <Grips block={block} reference={element} scale={scale} /> : null}
+			{(selected || resizing) && !lifted && !still && element ? <Grips block={block} reference={element} scale={scale} /> : null}
 		</MovingRow>
 	);
 });

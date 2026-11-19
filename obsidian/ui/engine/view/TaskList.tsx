@@ -4,9 +4,10 @@ import { PROPERTY } from "../../design";
 import { PLUS, SortableList, SortableRow, useListTarget } from "../drag/Drag";
 import { descendantsOf } from "../drag/tree";
 import { useAnchor } from "../layers/Layers";
-import type { Destination, ListId, Row } from "../port";
+import type { CardFace, Destination, ListId, Row } from "../port";
 import { useData, useScreen, useScreenApi } from "../store";
 import { Card } from "./Card";
+import { type Leaving, useLeaving, withLeaving } from "./leaving";
 import { MovingRow } from "./MovingRow";
 import { EntryField } from "./QuickAdd";
 
@@ -19,11 +20,17 @@ const OVERSCAN = 6;
  * The one list component (spec, «Long lists»): a list scrolls natively in its own room and mounts only the rows in sight,
  * as TanStack Virtual's dynamic list draws them (the rows in flow inside one block translated to the first one's start,
  * each measured; a carried card's row kept mounted). Every task's id stays in the list's `SortableContext`, mounted or not (stage 0, second round); every row
- * is a `MovingRow`. A task the store asks to reveal is scrolled into sight by the virtualizer's `scrollToIndex`.
+ * is a `MovingRow`. A task the store asks to reveal is scrolled into sight by the virtualizer's `scrollToIndex`. A task
+ * gone from the list leaves where it stood (`useLeaving`), counted as a row of its own until it has folded away. In the
+ * day drawn beside the shown one while the day slides (`still`) nothing is carried or dropped on, and the list opens at
+ * the shown day's scroll (F44: TanStack Virtual's `initialOffset`).
  */
-export const TaskList = memo(function TaskList({ list }: { readonly list: ListId }) {
+export const TaskList = memo(function TaskList({ list, still = false }: { readonly list: ListId; readonly still?: boolean }) {
 	const allRows = useData((d) => d.lists[list].rows);
 	const readRows = useData((d) => d.lists[list].rows, true);
+	const gone = useScreen((s) => s.gone);
+	const faces = useData((d) => d.cards);
+	const { leaving, left } = useLeaving(allRows, readRows, gone, faces);
 	const lifted = useScreen((s) => s.lifted);
 	const liftedDepth = useScreen((s) => s.liftedDepth);
 	/** A carried task's subtasks fold away under it while it is carried (dnd-kit's «Sortable tree»): they travel with it. */
@@ -44,15 +51,16 @@ export const TaskList = memo(function TaskList({ list }: { readonly list: ListId
 	}, [rows, plusAt, list]);
 	const entry = useScreen((s) => s.entry);
 	const entrySeq = useScreen((s) => s.entrySeq);
-	/** The rows drawn: the list's, with the new task's field standing in its slot when it is in this list. */
-	const drawn = useMemo(() => withEntry(withPlus, list, entry), [withPlus, list, entry]);
+	/** The rows drawn: the list's, with the new task's field standing in its slot when it is in this list, and the rows leaving where they stood. */
+	const drawn = useMemo(() => withLeaving(withEntry(withPlus, list, still ? null : entry), leaving as readonly Leaving<Drawn>[]), [withPlus, list, entry, still, leaving]);
 	const fresh = useScreen((s) => s.fresh);
 	const reveal = useScreen((s) => s.reveal);
 	const order = useMemo(() => readRows.map((row) => row.id).join(" "), [readRows]);
 	/** Every row is in the sortable list: headers move aside like cards; a card goes after a header into its section. */
 	const ids = useMemo(() => withPlus.map((row) => row.id), [withPlus]);
 	const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
-	const target = useListTarget(list, ids);
+	const target = useListTarget(list, ids, still);
+	const scrolled = useListScroll(list);
 	const setRoom = useCallback(
 		(element: HTMLDivElement | null) => {
 			setScroller(element);
@@ -65,7 +73,7 @@ export const TaskList = memo(function TaskList({ list }: { readonly list: ListId
 	 * `rangeExtractor`): dnd-kit carries it by that row. The rows from it to those in sight are mounted with it, so the rows
 	 * still stand in one flow.
 	 */
-	const liftedAt = useMemo(() => (lifted === null ? -1 : drawn.findIndex((row) => row.id === lifted)), [drawn, lifted]);
+	const liftedAt = useMemo(() => (lifted === null ? -1 : drawn.findIndex((row) => keyOf(row) === lifted)), [drawn, lifted]);
 	const rangeExtractor = useCallback(
 		(range: Range) => {
 			const inSight = defaultRangeExtractor(range);
@@ -81,21 +89,23 @@ export const TaskList = memo(function TaskList({ list }: { readonly list: ListId
 		count: drawn.length,
 		getScrollElement: () => scroller,
 		estimateSize: useCallback(() => ESTIMATE_PX, []),
-		getItemKey: useCallback((i: number) => drawn[i]?.id ?? i, [drawn]),
+		getItemKey: useCallback((i: number) => (drawn[i] ? keyOf(drawn[i]) : i), [drawn]),
 		overscan: OVERSCAN,
+		initialOffset: scrolled.offset,
+		onChange: still ? undefined : (instance) => scrolled.keep(instance.scrollOffset ?? 0),
 	});
 
 	/** A field just opened (or the next one after Enter) is brought into sight. */
 	useEffect(() => {
-		const at = drawn.findIndex((row) => row.kind === "entry");
+		const at = drawn.findIndex((row) => "kind" in row && row.kind === "entry");
 		if (at >= 0) virtualizer.scrollToIndex(at, { align: "auto" });
 		// Once per field opened: the rows it looks in are those drawn then.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [entrySeq]);
 
 	useEffect(() => {
-		if (!reveal) return;
-		const at = rows.findIndex((row) => row.id === reveal.id);
+		if (!reveal || still) return;
+		const at = drawn.findIndex((row) => keyOf(row) === reveal.id);
 		if (at >= 0) virtualizer.scrollToIndex(at, { align: "auto" });
 		// The reveal is asked once per `seq`; the rows it looks in are those drawn then.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -109,6 +119,12 @@ export const TaskList = memo(function TaskList({ list }: { readonly list: ListId
 					<SortableList list={list} ids={ids}>
 							{items.map((item) => {
 								const row = drawn[item.index];
+								if ("item" in row)
+									return (
+										<MovingRow key={row.item.id} id={row.item.id} order={order} carried={false} fresh={false} leaving onLeft={() => left(row.item.id)} className="tc-list-item">
+											<LeftFace row={row.item} face={row.faces[row.item.id]} />
+										</MovingRow>
+									);
 								if (row.kind === "plus")
 									return (
 										<MovingRow key={row.id} id={row.id} index={item.index} ref={virtualizer.measureElement} order={order} carried fresh={false} className="tc-list-item">
@@ -124,8 +140,8 @@ export const TaskList = memo(function TaskList({ list }: { readonly list: ListId
 										</MovingRow>
 									);
 								return (
-									<MovingRow key={row.id} id={row.id} index={item.index} ref={virtualizer.measureElement} order={order} carried={lifted === row.id} fresh={fresh.has(row.id)} className="tc-list-item">
-										<RowFace row={row.kind === "task" && row.id === lifted && liftedDepth !== null ? { ...row, depth: liftedDepth } : row} />
+									<MovingRow key={row.id} id={row.id} index={item.index} ref={virtualizer.measureElement} order={order} carried={lifted === row.id} fresh={fresh.has(row.id)} still={still} className="tc-list-item">
+										<RowFace row={row.kind === "task" && row.id === lifted && liftedDepth !== null ? { ...row, depth: liftedDepth } : row} still={still} />
 									</MovingRow>
 								);
 							})}
@@ -136,13 +152,13 @@ export const TaskList = memo(function TaskList({ list }: { readonly list: ListId
 	);
 });
 
-/** A row's face: a section's header, or a task's card as a drag source that opens its menu when tapped. */
-const RowFace = memo(function RowFace({ row }: { readonly row: Row }) {
+/** A row's face: a section's header, or a task's card as a drag source that opens its menu when tapped (`still`: neither). */
+const RowFace = memo(function RowFace({ row, still }: { readonly row: Row; readonly still: boolean }) {
 	const api = useScreenApi();
 	const anchor = useAnchor();
 	if (row.kind === "section")
 		return (
-			<SortableRow id={row.id}>
+			<SortableRow id={row.id} still={still}>
 				<div className="tc-group-head">
 					<span className="tc-group-name">{row.title}</span>
 				</div>
@@ -151,6 +167,7 @@ const RowFace = memo(function RowFace({ row }: { readonly row: Row }) {
 	return (
 		<SortableRow
 			id={row.id}
+			still={still}
 			onTap={(target) => {
 				anchor.current = target;
 				api.getState().openMenu(row.id);
@@ -161,8 +178,43 @@ const RowFace = memo(function RowFace({ row }: { readonly row: Row }) {
 	);
 });
 
+/** A row that leaves: its face as it stood, nothing to carry or tap. Its card's face is still the screen's while it fades. */
+const LeftFace = memo(function LeftFace({ row, face }: { readonly row: Drawn; readonly face: CardFace | undefined }) {
+	if (row.kind === "section")
+		return (
+			<div className="tc-drag-source">
+				<div className="tc-group-head">
+					<span className="tc-group-name">{row.title}</span>
+				</div>
+			</div>
+		);
+	if (row.kind !== "task") return null;
+	return (
+		<div className="tc-drag-source">
+			<Card id={row.id} depth={row.depth} kept={face} />
+		</div>
+	);
+});
+
+/** Where each list of a screen was last scrolled, by its screen: a day's list opens where the shown day's stood (F44). */
+const SCROLLS = new WeakMap<object, Map<ListId, number>>();
+
+function useListScroll(list: ListId): { readonly offset: number; readonly keep: (offset: number) => void } {
+	const api = useScreenApi();
+	const kept = useMemo(() => {
+		const known = SCROLLS.get(api) ?? new Map<ListId, number>();
+		SCROLLS.set(api, known);
+		return known;
+	}, [api]);
+	const [offset] = useState(() => kept.get(list) ?? 0);
+	return useMemo(() => ({ offset, keep: (at: number) => kept.set(list, at) }), [offset, kept, list]);
+}
+
 /** A row of the list as drawn: the list's own, or the new task's field. */
 type Drawn = Row | { readonly kind: "entry"; readonly id: string; readonly depth: number } | { readonly kind: "plus"; readonly id: string };
+
+/** A drawn row's key: its task's, the field's, the plus's, or the task's of a row leaving. */
+const keyOf = (row: Drawn | Leaving<Drawn>): string => ("item" in row ? row.item.id : row.id);
 
 /**
  * The list's rows with the new task's field put in its slot: before the task it goes before, else at the end of its

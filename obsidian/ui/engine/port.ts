@@ -5,8 +5,8 @@
  * made-up tasks (`MockPort`); part 2 serves it over the core. It grows step by step with the engine.
  */
 
-/** A list the screen shows: Inbox, Soon, the shown day's. */
-export type ListId = "inbox" | "soon" | "day";
+/** A list the screen shows: Inbox, Backlog (under Inbox, in its column), Soon, the shown day's. */
+export type ListId = "inbox" | "backlog" | "soon" | "day";
 
 /** A card as it is drawn. */
 export interface CardFace {
@@ -110,6 +110,16 @@ export interface ScreenData {
 	readonly lists: Readonly<Record<ListId, ListData>>;
 	readonly cards: Readonly<Record<string, CardFace>>;
 	readonly day: DayData;
+	/** Whether Undo has a step to take back: the button is dim without one (F267). */
+	readonly canUndo: boolean;
+}
+
+/**
+ * What the screen is read with besides the day: the chosen project (null: every task). A change of it is a change of
+ * context: the screen draws the new one in place, no card flies (F23).
+ */
+export interface ScreenContext {
+	readonly project: string | null;
 }
 
 /**
@@ -137,8 +147,8 @@ export interface MenuItem {
 }
 
 export interface ScreenPort {
-	/** The screen for the day `dayOffset` days from today. */
-	read(dayOffset: number): ScreenData;
+	/** The screen for the day `dayOffset` days from today, in `context` (every task when absent). */
+	read(dayOffset: number, context?: ScreenContext): ScreenData;
 	/** Fires after the data changed: a write, an edit from outside. Returns the unsubscribe. The screen reads again each minute too: what rides the now line and what is past changes with the clock. */
 	subscribe(listener: () => void): () => void;
 	/** The present minute from today's start and the clock's time as the now line writes it: «14:20». */
@@ -147,7 +157,7 @@ export interface ScreenPort {
 	 * The screen as it will stand once `move(id, to)` is written: drawn while the task is carried and at the drop, before
 	 * the write's read-back. Writes made and not yet read back are in it already.
 	 */
-	preview(id: string, to: Destination): ScreenData;
+	preview(id: string, to: Destination, context?: ScreenContext): ScreenData;
 	/** Whether `to` takes the task: a place that refuses opens no place for it, and the card's place stays where it was. */
 	takes(id: string, to: Destination): boolean;
 	/**
@@ -155,7 +165,7 @@ export interface ScreenPort {
 	 * task drawn stretched as far as the rules let it (the end no earlier than the start; the start no later than the end,
 	 * and on a task without a length no later than its start, which becomes its end).
 	 */
-	stretched(id: string, dayOffset: number, edge: Edge, minute: number): ScreenData;
+	stretched(id: string, dayOffset: number, edge: Edge, minute: number, context?: ScreenContext): ScreenData;
 	/**
 	 * Where the task goes once its `edge` dot is let go at `minute`; null when nothing changes. Stretched no longer than
 	 * `least` minutes it keeps no length; the bottom dot changes only how long it lasts (a task riding the now line keeps its
@@ -174,4 +184,6 @@ export interface ScreenPort {
 	menu(id: string): readonly MenuItem[];
 	/** Runs a menu's item on the task. */
 	act(id: string, item: string): Promise<void>;
+	/** Takes the last action of the screen back (F267); resolves once read back. Nothing when there is none. */
+	undo(): Promise<void>;
 }

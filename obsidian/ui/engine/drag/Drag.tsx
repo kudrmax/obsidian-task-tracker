@@ -1,7 +1,7 @@
 import { closestCenter, type CollisionDetection, DndContext, defaultDropAnimationSideEffects, getClientRect, getFirstCollision, type MeasuringConfiguration, pointerWithin, rectIntersection, type UniqueIdentifier, useDndContext, useDroppable, type DragEndEvent, type DragMoveEvent, type DragOverEvent, DragOverlay, type DragStartEvent, type DropAnimation, MouseSensor, PointerSensor, TouchSensor, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, SortableContext, type SortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS, getEventCoordinates } from "@dnd-kit/utilities";
-import { type CSSProperties, memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, memo, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Destination, ListId, Row } from "../port";
 import { useAnchor } from "../layers/Layers";
@@ -663,22 +663,28 @@ export function SortableList({ list, ids, children }: { readonly list: ListId; r
  * room under its last card included (Decision 27: a block carried under Today's last card stays on the calendar
  * otherwise). Goes on the list's scroller.
  */
-export function useListTarget(list: ListId, ids: readonly string[]): (element: HTMLElement | null) => void {
-	return useDroppable({ id: `${LIST_TARGET}${list}`, data: { items: ids } }).setNodeRef;
+export function useListTarget(list: ListId, ids: readonly string[], still = false): (element: HTMLElement | null) => void {
+	/** A list of the day drawn beside the shown one takes nothing: a target of its own name, off. */
+	const own = useId();
+	return useDroppable({ id: still ? `${STILL_TARGET}${own}` : `${LIST_TARGET}${list}`, data: { items: ids }, disabled: still }).setNodeRef;
 }
+
+/** The targets of the lists of a day drawn beside the shown one while the day slides: nothing is dropped there. */
+const STILL_TARGET = "still:";
 
 /**
  * A row of a list in dnd-kit's sortable list: the thin wrapper dnd-kit draws again around the memoized card (stage 0,
  * second round). A task's card is carried by it; lifted, it stays where the card will land, as the gap (spec, «Decided»).
  * A section's header moves aside like cards but is not carried (`onTap` absent): a card goes after it into its section.
- * A calendar's block is `placed`: its box says where it stands, so dnd-kit never moves it (its box glides by CSS).
+ * A calendar's block is `placed`: its box says where it stands, so dnd-kit never moves it (its box glides by CSS). A row of
+ * the day drawn beside the shown one while the day slides is `still`: neither carried nor a place to drop.
  */
-export const SortableRow = memo(function SortableRow({ id, onTap, gap = false, placed = false, children }: { readonly id: string; readonly onTap?: (target: Element) => void; readonly gap?: boolean; readonly placed?: boolean; readonly children: ReactNode }) {
-	const carried = onTap !== undefined;
-	const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id, disabled: { draggable: !carried, droppable: false }, animateLayoutChanges: placed ? STAY : undefined });
+export const SortableRow = memo(function SortableRow({ id, onTap, gap = false, placed = false, still = false, children }: { readonly id: string; readonly onTap?: (target: Element) => void; readonly gap?: boolean; readonly placed?: boolean; readonly still?: boolean; readonly children: ReactNode }) {
+	const carried = onTap !== undefined && !still;
+	const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id, disabled: { draggable: !carried, droppable: still }, animateLayoutChanges: placed ? STAY : undefined });
 	const style: CSSProperties = placed ? {} : { transform: CSS.Translate.toString(transform), transition };
 	return (
-		<div ref={setNodeRef} className={`tc-drag-source${isDragging || gap ? " is-lifted" : ""}`} style={style} {...(carried ? attributes : {})} {...(carried ? listeners : {})} onClick={carried ? (event) => onTap(event.currentTarget) : undefined}>
+		<div ref={setNodeRef} className={`tc-drag-source${isDragging || gap ? " is-lifted" : ""}`} style={style} {...(carried ? attributes : {})} {...(carried ? listeners : {})} onClick={carried && onTap ? (event) => onTap(event.currentTarget) : undefined}>
 			{children}
 		</div>
 	);

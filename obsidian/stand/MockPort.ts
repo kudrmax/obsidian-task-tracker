@@ -1,4 +1,6 @@
-import type { AllDayEvent, Block, CardFace, DayEvent, Destination, Edge, EventPaint, ListData, ListId, MenuItem, Now, Row, ScreenData, ScreenPort } from "../ui/engine/port";
+import type { AllDayEvent, Block, CardFace, DayEvent, Destination, Edge, EventPaint, ListData, ListId, MenuItem, Now, Row, ScreenContext, ScreenData, ScreenPort } from "../ui/engine/port";
+import { type Stop, STOPS } from "../ui/engine/layout/columns";
+import type { RibbonKept } from "../ui/engine/mount";
 import { bgAlphaFor, eventColors } from "../ui/eventColors";
 import { addDays, CALENDAR_COLORS, DAY_START_HOUR, dateOf, dayOf, fileText, LIST_KEYS, type ListKey, type MockFile, type MockSection, type MockTask, minuteOf, mockFile } from "./mockData";
 
@@ -11,6 +13,19 @@ export const ZOOM_KEY = "task-calendar-stand-zoom";
 export function keptZoom(load: () => unknown, save: (value: number | "wholeDay") => void): { readonly kept: number | "wholeDay" | null; keep(zoom: number | "wholeDay"): void; readonly most: number } {
 	const value = load();
 	return { kept: value === "wholeDay" || (typeof value === "number" && value > 0) ? value : null, keep: save, most: ZOOM_MOST };
+}
+
+const NO_CONTEXT: ScreenContext = { project: null };
+
+/** Where the stand keeps where the ribbon stood and the divider's share on the device. */
+export const RIBBON_KEY = "task-calendar-stand-ribbon";
+
+/** The ribbon's place and the divider's share kept by `load` and `save` (the device's storage): whatever was kept that reads as them. */
+export function keptRibbon(load: () => unknown, save: (value: RibbonKept) => void): { readonly kept: RibbonKept; keep(kept: RibbonKept): void } {
+	const value = load() as { stop?: unknown; share?: unknown } | null;
+	const stop = value && STOPS.includes(value.stop as Stop) ? (value.stop as Stop) : undefined;
+	const share = value && typeof value.share === "number" && value.share > 0 && value.share < 1 ? value.share : undefined;
+	return { kept: { stop, share }, keep: save };
 }
 
 /** The write delays the stand offers: none, a real write and its read-back, a slow one. */
@@ -37,12 +52,15 @@ const OPENS_AT = (9 - DAY_START_HOUR) * 60;
 /** An event's menu: its one row. */
 const EVENT_MENU: readonly MenuItem[] = [{ id: "open-calendar", label: "Open in Calendar" }];
 
-/** The lists a menu sends a task to, by the item's id. */
+/** The lists a menu sends a task to, by the item's id, and Done, which takes it off the screen. */
 const MENU: readonly MenuItem[] = [
 	{ id: "inbox", label: "Inbox" },
 	{ id: "soon", label: "Soon" },
 	{ id: "day", label: "Today" },
+	{ id: "done", label: "Done" },
 ];
+/** Steps Undo keeps, as the plugin's history does (F267). */
+const UNDO_STEPS = 100;
 
 /**
  * The stand's port (spec 2026-11-18, «MockPort»): made-up tasks in memory, the simplest product rules that make each case
@@ -58,6 +76,8 @@ export class MockPort implements ScreenPort {
 	/** Reads by day, as of the clock's minute: what rides the now line and what is past changes with it. */
 	private readonly cache = new Map<string, ScreenData>();
 	private added = 0;
+	/** The file before each of the screen's writes, the last last: Undo puts the last one back. Edits from outside are not undone. */
+	private history: MockFile[] = [];
 	delay: WriteDelay = 30;
 
 	constructor(private readonly clock: () => Date = () => new Date()) {
@@ -74,6 +94,7 @@ export class MockPort implements ScreenPort {
 	reset(file: MockFile = mockFile(this.clock())): void {
 		this.file = file;
 		this.ahead = null;
+		this.history = [];
 		this.changed();
 	}
 
@@ -97,12 +118,12 @@ export class MockPort implements ScreenPort {
 
 	// The port.
 
-	read(dayOffset: number): ScreenData {
-		const key = `${dayOffset}@${minuteOf(this.clock())}`;
+	read(dayOffset: number, context: ScreenContext = NO_CONTEXT): ScreenData {
+		const key = `${dayOffset}@${minuteOf(this.clock())}#${context.project ?? ""}`;
 		let data = this.cache.get(key);
 		if (!data) {
 			if (this.cache.size > 16) this.cache.clear();
-			data = this.screenOf(this.file, dayOffset);
+			data = this.screenOf(this.file, dayOffset, null, context.project);
 			this.cache.set(key, data);
 		}
 		return data;
@@ -118,10 +139,10 @@ export class MockPort implements ScreenPort {
 		return { minute: minuteOf(clock), label: `${pad(clock.getHours())}:${pad(clock.getMinutes())}` };
 	}
 
-	preview(id: string, to: Destination): ScreenData {
+	preview(id: string, to: Destination, context: ScreenContext = NO_CONTEXT): ScreenData {
 		const file = structuredClone(this.ahead ?? this.file);
 		this.apply(file, id, to);
-		return this.screenOf(file, to.dayOffset);
+		return this.screenOf(file, to.dayOffset, null, context.project);
 	}
 
 	/** The stand refuses nothing (Decision 27): every list and every day's calendar takes a task; the refusal stays for part 2's project mode (F161). */
@@ -129,13 +150,13 @@ export class MockPort implements ScreenPort {
 		return this.findBy(this.ahead ?? this.file, (t) => t.id === id) !== null;
 	}
 
-	stretched(id: string, dayOffset: number, edge: Edge, minute: number): ScreenData {
+	stretched(id: string, dayOffset: number, edge: Edge, minute: number, context: ScreenContext = NO_CONTEXT): ScreenData {
 		const file = structuredClone(this.ahead ?? this.file);
 		const task = this.findBy(file, (t) => t.id === id)?.task;
-		if (!task?.slot) return this.screenOf(file, dayOffset);
+		if (!task?.slot) return this.screenOf(file, dayOffset, null, context.project);
 		const span = this.stretchedSpan(task, dayOffset, edge, minute);
 		task.slot = { start: span.start, end: span.end > span.start ? span.end : null };
-		return this.screenOf(file, dayOffset, id);
+		return this.screenOf(file, dayOffset, id, context.project);
 	}
 
 	/** The plugin's rule (the core's `TimelineSpans.resized`), the simplest form of it. */
@@ -212,16 +233,28 @@ export class MockPort implements ScreenPort {
 
 	async act(id: string, item: string): Promise<void> {
 		if (item === EVENT_MENU[0].id) return;
+		if (item === "done") return this.write((file) => this.finish(file, id));
 		const list = item as ListId;
 		const first = this.screenOf(this.file, 0).lists[list].rows.find((row) => row.kind === "task");
 		await this.move(id, { list, before: first?.id ?? null, dayOffset: 0 });
 	}
 
+	/** The file as it stood before the screen's last write, written back (a write of its own, which is not undone in turn). */
+	async undo(): Promise<void> {
+		const before = this.history.pop();
+		if (!before) return;
+		await this.write((file) => Object.assign(file, structuredClone(before)), false);
+	}
+
 	// Writes.
 
-	/** A write made at once in `ahead` (previews see it), and in the file after `delay`, as a real write is read back. */
-	private async write(change: (file: MockFile) => void): Promise<void> {
+	/**
+	 * A write made at once in `ahead` (previews see it), and in the file after `delay`, as a real write is read back. The
+	 * screen's own writes are kept for Undo (`undoable`), as the file stood before them.
+	 */
+	private async write(change: (file: MockFile) => void, undoable = true): Promise<void> {
 		this.ahead ??= structuredClone(this.file);
+		if (undoable) this.history = [...this.history, structuredClone(this.ahead)].slice(-UNDO_STEPS);
 		change(this.ahead);
 		this.inFlight++;
 		if (this.delay > 0) await new Promise((resolve) => window.setTimeout(resolve, this.delay));
@@ -271,6 +304,16 @@ export class MockPort implements ScreenPort {
 			const sections = this.listOf(file, to.list, to.dayOffset);
 			sections[sections.length - 1].tasks.push(task);
 		}
+	}
+
+	/** Done: the task checked and put at the top of Done, its subtasks with it; it leaves the screen. */
+	private finish(file: MockFile, id: string): void {
+		const task = this.findBy(file, (t) => t.id === id)?.task;
+		if (!task) return;
+		this.take(file, id);
+		task.status = "x";
+		task.slot = null;
+		file.done[0].tasks.unshift(task);
 	}
 
 	/**
@@ -363,6 +406,7 @@ export class MockPort implements ScreenPort {
 	/** A screen list's sections in the file: a day's list is Now for today and the days before it (F190), Soon for a later day (its tasks due that day). */
 	private listOf(file: MockFile, list: ListId, dayOffset: number): MockSection[] {
 		if (list === "inbox") return file.inbox;
+		if (list === "backlog") return file.backlog;
 		if (list === "soon") return file.soon;
 		return dayOffset <= 0 ? file.now : file.soon;
 	}
@@ -373,22 +417,28 @@ export class MockPort implements ScreenPort {
 
 	// Reads.
 
-	/** The screen as `file` says; `held`, a task held by a dot, drawn where it is stretched to, not riding the now line. */
-	private screenOf(file: MockFile, dayOffset: number, held: string | null = null): ScreenData {
+	/**
+	 * The screen as `file` says; `held`, a task held by a dot, drawn where it is stretched to, not riding the now line;
+	 * `project`, the chosen project: only its tasks show (with their subtasks), every event still does.
+	 */
+	private screenOf(file: MockFile, dayOffset: number, held: string | null = null, project: string | null = null): ScreenData {
 		const shown = dateOf(addDays(this.day(), dayOffset));
 		const cards: Record<string, CardFace> = {};
 		const today = dayOffset === 0;
+		const mine = (shows: (t: MockTask) => boolean) => (t: MockTask) => (project === null || t.project === project) && shows(t);
 		return {
 			lists: {
-				inbox: this.listData("Inbox", file.inbox, cards, null, () => true),
-				soon: this.listData("Soon", file.soon, cards, null, (t) => t.due === null),
-				day: this.listData(this.titleOf(dayOffset), this.listOf(file, "day", dayOffset), cards, shown, today ? (t) => t.slot === null : (t) => t.due === shown && t.slot === null),
+				inbox: this.listData("Inbox", file.inbox, cards, null, mine(() => true)),
+				backlog: this.listData("Backlog", file.backlog, cards, null, mine(() => true)),
+				soon: this.listData("Soon", file.soon, cards, null, mine((t) => t.due === null)),
+				day: this.listData(this.titleOf(dayOffset), this.listOf(file, "day", dayOffset), cards, shown, mine(today ? (t) => t.slot === null : (t) => t.due === shown && t.slot === null)),
 			},
 			cards,
+			canUndo: this.history.length > 0,
 			day: {
 				title: this.titleOf(dayOffset),
 				isToday: today,
-				blocks: this.blocksOf(file, cards, shown, today, held),
+				blocks: this.blocksOf(file, cards, shown, today, held, project),
 				events: this.eventsOf(file, dayOffset),
 				allDay: file.allDay.map((e): AllDayEvent => ({ id: e.id, title: e.title, past: dayOffset < 0, paint: paintOf(e.color) })),
 				hours: Array.from({ length: 24 }, (_, i) => pad((DAY_START_HOUR + i) % 24)),
@@ -432,13 +482,13 @@ export class MockPort implements ScreenPort {
 	 * the present minute, its length kept, its time in the file as it was (the design's «Едет за линией»; at its very minute
 	 * it still stands). A folded task's block is named by its next open step.
 	 */
-	private blocksOf(file: MockFile, cards: Record<string, CardFace>, shown: string, today: boolean, held: string | null = null): Block[] {
+	private blocksOf(file: MockFile, cards: Record<string, CardFace>, shown: string, today: boolean, held: string | null = null, project: string | null = null): Block[] {
 		const present = minuteOf(this.clock());
 		const blocks: Block[] = [];
 		for (const key of ["now", "soon"] as const)
 			for (const s of file[key])
 				for (const t of s.tasks) {
-					if (!t.slot || t.status === "x" || t.due !== shown) continue;
+					if (!t.slot || t.status === "x" || t.due !== shown || (project !== null && t.project !== project)) continue;
 					cards[t.id] = this.faceOf(t, shown);
 					const { start: from, end } = t.slot;
 					const length = end === null ? null : end - from;

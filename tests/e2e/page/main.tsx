@@ -1,6 +1,6 @@
 import type { App } from "obsidian";
-import { keptZoom, MockPort, type WriteDelay, ZOOM_KEY } from "../../../obsidian/stand/MockPort";
-import { calendarFile, type ListKey, longListsFile, type MockFile, oneColumnFile, sectionsFile, subtasksFile, twoColumnsFile } from "../../../obsidian/stand/mockData";
+import { keptRibbon, keptZoom, MockPort, RIBBON_KEY, type WriteDelay, ZOOM_KEY } from "../../../obsidian/stand/MockPort";
+import { calendarFile, columnsFile, type ListKey, longListsFile, type MockFile, oneColumnFile, sectionsFile, subtasksFile, twoColumnsFile } from "../../../obsidian/stand/mockData";
 import { KEYS, takesKeys } from "../../../obsidian/ui/engine/keys";
 import type { Place } from "../../../obsidian/ui/engine/layout/Layout";
 import { type MountedScreen, mountScreen } from "../../../obsidian/ui/engine/mount";
@@ -22,21 +22,22 @@ const STEPS: Readonly<Record<string, { place: Place; file?: () => MockFile }>> =
 	"step-sections": { place: "twoColumns", file: sectionsFile },
 	"step-long-lists": { place: "twoColumns", file: longListsFile },
 	"step-calendar": { place: "calendar", file: () => calendarFile(new Date()) },
+	"step-columns": { place: "leaf", file: () => columnsFile(new Date()) },
 	"whole-screen": { place: "leaf" },
 };
 
-/** The device's storage for the calendar's zoom, as Obsidian's local storage keeps it; a page whose storage is blocked keeps nothing. */
-const load = (): unknown => {
+/** The device's storage under `key`, as Obsidian's local storage keeps it; a page whose storage is blocked keeps nothing. */
+const load = (key: string) => (): unknown => {
 	try {
-		const text = window.localStorage.getItem(ZOOM_KEY);
+		const text = window.localStorage.getItem(key);
 		return text === null ? null : JSON.parse(text);
 	} catch {
 		return null;
 	}
 };
-const save = (value: unknown): void => {
+const save = (key: string) => (value: unknown): void => {
 	try {
-		window.localStorage.setItem(ZOOM_KEY, JSON.stringify(value));
+		window.localStorage.setItem(key, JSON.stringify(value));
 	} catch {
 		/* kept for this page only */
 	}
@@ -88,8 +89,9 @@ class StandPage {
 
 	/** A key of the screen's table, as the stand's view scope runs it: only while the screen takes keys. */
 	onKey = (event: KeyboardEvent): void => {
-		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-		const key = KEYS.find((k) => k.key === event.key && k.modifiers.length === 0);
+		if (event.defaultPrevented || event.altKey || event.shiftKey) return;
+		const mod = event.metaKey || event.ctrlKey;
+		const key = KEYS.find((k) => k.key === event.key && k.modifiers.includes("Mod") === mod && k.modifiers.length === (mod ? 1 : 0));
 		const screen = this.leafScreen?.store.getState();
 		if (!key || !screen || !takesKeys(screen)) return;
 		key.run(screen);
@@ -105,10 +107,11 @@ class StandPage {
 			addFromOutside: (list: ListKey, title: string) => port.addFromOutside(list, title),
 			moveFromOutside: (title: string, list: ListKey, before: string | null) => port.moveFromOutside(title, list, before),
 			setStop: (stop: Stop) => this.screens.forEach((screen) => screen.store.getState().setStop(stop)),
+			setProject: (project: string | null) => this.screens.forEach((screen) => screen.store.getState().setContext({ project })),
 			debug: () =>
 				[...this.screens].map((screen) => {
-					const { stop, gesture, lifted, layer, entry, pending, dayOffset } = screen.store.getState();
-					return { stop, gesture, lifted, layer: layer?.kind ?? null, entry, pending, dayOffset };
+					const { stop, gesture, lifted, layer, entry, pending, dayOffset, companion, queue, context } = screen.store.getState();
+					return { stop, gesture, lifted, layer: layer?.kind ?? null, entry, pending, dayOffset, companion, queue, project: context.project };
 				}),
 			step: (id: string) => this.showStep(id),
 			openNote: () => this.openNote(),
@@ -116,7 +119,7 @@ class StandPage {
 	}
 
 	private mount(el: HTMLElement, place: Place, sourcePath: string): MountedScreen {
-		const screen = mountScreen(el, { port: this.port, place, app: this.app, sourcePath, haptics: this.haptics, zoom: keptZoom(load, save) });
+		const screen = mountScreen(el, { port: this.port, place, app: this.app, sourcePath, haptics: this.haptics, zoom: keptZoom(load(ZOOM_KEY), save(ZOOM_KEY)), ribbon: keptRibbon(load(RIBBON_KEY), save(RIBBON_KEY)) });
 		this.screens.add(screen);
 		return screen;
 	}

@@ -43,11 +43,15 @@ const SAMPLER = String.raw`(() => {
 			});
 		}
 		const sel = doc.getSelection();
-		state.frames.push({ t: Math.round(performance.now() - state.t0), day: (() => { const titles = [...doc.querySelectorAll(".task-calendar .tc-day-title")]; if (titles.length < 2) return titles[0]?.textContent ?? null; const off = (el) => { const slide = el.closest(".tc-slide"); const col = el.closest(".tc-stage-col"); return slide && col ? Math.abs(slide.getBoundingClientRect().left - col.getBoundingClientRect().left) : 0; }; return titles.sort((a, b) => off(a) - off(b))[0].textContent; })(), items, pointer: state.pointer, selection: sel ? sel.toString().length : 0, track: (() => { const t = doc.querySelector(".tc-ribbon-track"); return t ? +t.getBoundingClientRect().left.toFixed(1) : null; })(), place: (() => { const t = doc.querySelector(".tc-ribbon-track"); const r = doc.querySelector(".tc-ribbon"); const cols = t ? t.querySelectorAll(":scope > .tc-stage-col") : []; if (!t || !r || cols.length < 2) return null; const step = cols[1].getBoundingClientRect().left - cols[0].getBoundingClientRect().left; return +((r.getBoundingClientRect().left - t.getBoundingClientRect().left) / step).toFixed(3); })() });
+		/** What stands while the day slides: the day's title and an hour's label, where they are drawn. */
+		const titleEl = doc.querySelector(".task-calendar .tc-day-title");
+		const hourEl = doc.querySelector(".task-calendar .tc-hour-label[data-hour]");
+		const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: +r.left.toFixed(1), y: +r.top.toFixed(1) }; };
+		state.frames.push({ titleAt: box(titleEl), hourAt: box(hourEl), t: Math.round(performance.now() - state.t0), day: (() => { const titles = [...doc.querySelectorAll(".task-calendar .tc-day-title")]; if (titles.length < 2) return titles[0]?.textContent ?? null; const off = (el) => { const slide = el.closest(".tc-slide"); const col = el.closest(".tc-stage-col"); return slide && col ? Math.abs(slide.getBoundingClientRect().left - col.getBoundingClientRect().left) : 0; }; return titles.sort((a, b) => off(a) - off(b))[0].textContent; })(), items, pointer: state.pointer, selection: sel ? sel.toString().length : 0, track: (() => { const t = doc.querySelector(".tc-ribbon-track"); return t ? +t.getBoundingClientRect().left.toFixed(1) : null; })(), place: (() => { const t = doc.querySelector(".tc-ribbon-track"); const r = doc.querySelector(".tc-ribbon"); const cols = t ? t.querySelectorAll(":scope > .tc-stage-col") : []; if (!t || !r || cols.length < 2) return null; const step = cols[1].getBoundingClientRect().left - cols[0].getBoundingClientRect().left; return +((r.getBoundingClientRect().left - t.getBoundingClientRect().left) / step).toFixed(3); })() });
 		requestAnimationFrame(tick);
 	};
 	requestAnimationFrame(tick);
-	window.__tcFrames = { stop: () => { state.run = false; doc.removeEventListener("pointermove", onPointer, true); doc.removeEventListener("pointerdown", onPointer, true); doc.removeEventListener("pointerup", onUp, true); return state.frames; } };
+	window.__tcFrames = { drain: () => state.frames.splice(0), stop: () => { state.run = false; doc.removeEventListener("pointermove", onPointer, true); doc.removeEventListener("pointerdown", onPointer, true); doc.removeEventListener("pointerup", onUp, true); return state.frames; } };
 	return 1;
 })()`;
 
@@ -61,8 +65,19 @@ export class FrameRecorder {
 		return this.cdp.eval(SAMPLER);
 	}
 
-	stop() {
-		return this.cdp.eval(`window.__tcFrames ? window.__tcFrames.stop() : []`);
+	/**
+	 * The frames drawn so far, taken out of the page: a long run (a replay of minutes) is read in parts, so the page never
+	 * has to hand over minutes of frames at once (that much in one answer destroys its context).
+	 */
+	async drain() {
+		this.taken = [...(this.taken ?? []), ...(await this.cdp.eval(`window.__tcFrames ? window.__tcFrames.drain() : []`))];
+	}
+
+	async stop() {
+		const last = await this.cdp.eval(`window.__tcFrames ? window.__tcFrames.stop() : []`);
+		const all = [...(this.taken ?? []), ...last];
+		this.taken = [];
+		return all;
 	}
 }
 

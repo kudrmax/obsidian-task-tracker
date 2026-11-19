@@ -16,6 +16,9 @@ export const DESIGN = {
 	/** Where the timeline starts inside the right column, under one all-day row. */
 	timelineOffset: 34,
 	dividerWidth: 16,
+	/** The day list's least and greatest width beside the calendar on a phone (a wider window lets it grow further). */
+	listMin: 110,
+	listMax: 280,
 	floatWidth: 190,
 	nowPillHeight: 16,
 	/** A block starts one pixel under its hour line and ends two pixels short of its length. */
@@ -52,6 +55,8 @@ export const DESIGN_TOKENS: Readonly<Record<DesignMeasure, string>> = {
 	columnsTop: "--tc-columns-head",
 	timelineOffset: "--tc-timeline-top",
 	dividerWidth: "--tc-divider",
+	listMin: "--tc-list-min",
+	listMax: "--tc-list-max",
 	floatWidth: "--tc-float-w",
 	nowPillHeight: "--tc-now-h",
 	itemInset: "--tc-item-inset",
@@ -72,6 +77,12 @@ export const DESIGN_TOKENS: Readonly<Record<DesignMeasure, string>> = {
 /** The custom properties the code sets on elements; styles.css does the arithmetic with them. */
 export const PROPERTY = {
 	listWidth: "--tc-list-width",
+	/** Where the engine's ribbon stands, in places from Inbox (0 Inbox–Soon, 1 Soon–the day, 2 the day–its calendar; under 0 it gives past Inbox). */
+	ribbonShift: "--tc-ribbon-shift",
+	/** How far the day's list has turned from a half column into the list beside the calendar: 0 at Inbox and Soon, 1 at the calendar. */
+	ribbonDayList: "--tc-ribbon-day-list",
+	/** The day list's share of the columns beside the calendar, as the divider was let go at on this device. */
+	listShare: "--tc-list-share",
 	/** Where the pointer took a carried card, from its left edge: the compact carried plate is drawn around it. */
 	grabX: "--tc-grab-x",
 	/** How far down the pointer took a carried task: on a block taller than a card, the plate comes down to stay under it. */

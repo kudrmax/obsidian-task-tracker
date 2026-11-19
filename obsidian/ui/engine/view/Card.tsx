@@ -1,5 +1,6 @@
 import { type CSSProperties, memo } from "react";
 import { PROPERTY } from "../../design";
+import type { CardFace } from "../port";
 import { useData } from "../store";
 import { Icon } from "./Icon";
 
@@ -23,6 +24,8 @@ export interface CardProps {
 	readonly copy?: boolean;
 	/** On the calendar: the card's look there; absent, the card of a list. */
 	readonly block?: BlockLook;
+	/** The face it was drawn with as its task left: a row leaving keeps it, the screen's data no longer has it. */
+	readonly kept?: CardFace;
 }
 
 /**
@@ -30,8 +33,8 @@ export interface CardProps {
  * changes (a memoized face over a selector, spec principle 8). The dot of a task in progress, the title fading out on the
  * right, the counter and the description's mark, the date in a list; on the calendar, its look there (`BlockLook`).
  */
-export const Card = memo(function Card({ id, depth = 0, copy = false, block }: CardProps) {
-	const face = useData((d) => d.cards[id]);
+export const Card = memo(function Card({ id, depth = 0, copy = false, block, kept }: CardProps) {
+	const face = useData((d) => d.cards[id]) ?? kept;
 	if (!face) return null;
 	const marked = copy ? { "data-copy": id } : block ? { "data-block": id, "data-own-press": "" } : { "data-id": id };
 	return (

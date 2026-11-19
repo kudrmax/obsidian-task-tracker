@@ -24,14 +24,16 @@ export default {
 		const soon = await t.oracle.rect(".tc-stage-col.is-soon");
 		const day = await t.oracle.rect(".tc-stage-col.is-day");
 		const view = await t.oracle.rect(".task-calendar");
-		t.expect(Math.abs(soon.width - view.width / 2) <= 1 && Math.abs(day.width - view.width / 2) <= 1, `at Soon the two columns split the window in half: ${soon.width}, ${day.width} of ${view.width}`);
+		/** A half column is half the window less the rule between the two (the plugin's `--tc-half-column`). */
+		const half = (view.width - 16) / 2;
+		t.expect(Math.abs(soon.width - half) <= 1 && Math.abs(day.width - half) <= 1, `at Soon the two columns split the window in half: ${soon.width}, ${day.width} of ${view.width}`);
 		await t.shot("soon");
 
 		await t.setStop("inbox");
-		t.expect(JSON.stringify(await columns()) === JSON.stringify(["Inbox", "Soon"]), `Inbox beside Soon: ${JSON.stringify(await columns())}`);
+		t.expect(JSON.stringify(await columns()) === JSON.stringify(["Inbox", "Backlog", "Soon"]), `Inbox over Backlog beside Soon: ${JSON.stringify(await columns())}`);
 		await firstFive("inbox", "Inbox");
 		const inbox = await t.oracle.rect(".tc-stage-col.is-inbox");
-		t.expect(Math.abs(inbox.width - view.width / 2) <= 1, `at Inbox the two columns split the window in half: ${inbox.width} of ${view.width}`);
+		t.expect(Math.abs(inbox.width - half) <= 1, `at Inbox the two columns split the window in half: ${inbox.width} of ${view.width}`);
 		const mounted = await t.cdp.eval(`document.querySelectorAll('[data-list="inbox"] .tc-card').length`);
 		const all = (await t.oracle.tasks("Inbox")).length;
 		t.expect(mounted < all, `the long list mounts only the cards in sight: ${mounted} of ${all}`);
