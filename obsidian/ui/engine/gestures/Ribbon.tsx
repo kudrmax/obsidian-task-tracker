@@ -74,6 +74,7 @@ export function useRibbon(ribbon: RefObject<HTMLElement | null>, win: Window): R
 	const day = useRef<AnimationPlaybackControls | null>(null);
 	const hold = useRef<Hold | null>(null);
 	const strokes = useRef(new WheelStrokes());
+	const wheeled = useRef<WheelEvent | null>(null);
 
 	useEffect(() => followStore(api, motion, strip, day, hold), [api, motion]);
 	/** The day's title names whichever day stands nearer, as the slide passes half way (the plugin's `onNearer`), whatever slides it. */
@@ -119,6 +120,12 @@ export function useRibbon(ribbon: RefObject<HTMLElement | null>, win: Window): R
 				land(api, motion, strip, day, held, tap ? 0 : held.speed.velocity);
 			},
 			onWheel: ({ event }) => {
+				/**
+				 * @use-gesture calls the handler once more when the wheel goes quiet (after a pause on the clock), with the last
+				 * event again: the pager reads each event of the fingers once, so a pause never doubles one (Decision 67).
+				 */
+				if (event === wheeled.current) return;
+				wheeled.current = event;
 				const pinch = event.ctrlKey || event.metaKey;
 				/** Sideways the fingers are the ribbon's, never a scroll of what is under them (the plugin's `Swipe`). */
 				if (!pinch && Math.abs(event.deltaX) > Math.abs(event.deltaY)) event.preventDefault();

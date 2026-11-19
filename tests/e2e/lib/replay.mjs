@@ -12,8 +12,11 @@ const ON_PLACE = 0.01;
 const DRAIN_EVERY = 400;
 /** Frames the ribbon may stand between places, not moving, before it counts as stalled. */
 const STALL_FRAMES = 60;
-/** How long the screen may take to come to rest after a burst of strokes (a few days' slides queued). */
-const SETTLE_MS = 4000;
+/**
+ * How long the screen may take to come to rest after a burst of strokes: strokes faster than a day's slide queue their
+ * days (F46), each landing before the next, so a long burst past the calendar lands seconds after the hand rests.
+ */
+const SETTLE_MS = 20000;
 
 /**
  * Replays a recording of a person's real trackpad input (`tests/e2e/recordings/*.json`: wheel deltas with their timestamps
@@ -82,6 +85,7 @@ export async function replay(cdp, file, { startPlace = 1, pager } = {}) {
 		strokes: ruled.length,
 		rests: rests.length,
 		astray: astray.slice(0, 5),
+		allRests: rests,
 		ruleAgrees,
 		stalls,
 		faults,
