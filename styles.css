@@ -1829,7 +1829,8 @@ button.tc-btn.tc-folder-btn:disabled { opacity: var(--tc-tile-off-opacity); curs
 .tc-items-window > .tc-items { left: 0; right: 0; }
 .tc-now-window { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
 .tc-day-now { position: absolute; inset: 0; }
-.tc-allday-window { display: grid; overflow: clip; }
+/* The all-day band's window clips the day sliding sideways only: its divider hangs a hairline below the rows; its one column is the window's width, never its rows' (a long title is cut in its row). */
+.tc-allday-window { display: grid; grid-template-columns: minmax(0, 1fr); overflow-x: clip; }
 .tc-allday-window > .tc-day-allday { grid-area: 1 / 1; }
 /* A long list mounts only the rows in sight (TanStack Virtual): its whole height, the rows in flow in one block placed at the first one's start; a row holds its gap, so its measure is its step. */
 .tc-list-items { position: relative; flex: none; }

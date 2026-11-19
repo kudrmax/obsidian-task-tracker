@@ -339,6 +339,6 @@ export function columnsFile(clock: Date): MockFile {
 			{ id: "ev1", title: "Стендап", start: hour(10), end: hour(10) + 30, color: CALENDAR_COLORS.work },
 			{ id: "ev2", title: "Встреча с дизайнером", start: hour(16), end: hour(17), color: CALENDAR_COLORS.google },
 		],
-		allDay: [],
+		allDay: [{ id: "ad1", title: "День рождения Кости", color: CALENDAR_COLORS.green }],
 	};
 }
