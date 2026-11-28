@@ -37,6 +37,10 @@ export interface CardFace {
 	readonly description: boolean;
 	/** The corner: a due date's day over its month; null when none shows. */
 	readonly due: { readonly day: string; readonly month: string } | null;
+	/** It repeats: the repeat's mark beside the date's day, or alone in the corner where no date shows (F70). */
+	readonly repeats: boolean;
+	/** Its project's folder on its right (F71–F74): the project's name and node; null where the screen shows none (the core's `ProjectRef.mark`). */
+	readonly project: { readonly name: string; readonly node: string } | null;
 	/**
 	 * A folded task's next open step (F79, F94): in a list drawn under the task's own title, which goes small over it; on the
 	 * calendar it names the block alone. Null: no step shows, the task's own title is its name everywhere.

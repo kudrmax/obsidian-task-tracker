@@ -242,6 +242,13 @@ body {
 	--tc-stroke-card-over: var(--tc-stroke-2-2);
 	--tc-due-w: 24px;
 	--tc-due-gap: 1px;
+	/* The repeat's mark beside the date's day (F70), its gap from the day. */
+	--tc-due-repeat-size: 10px;
+	--tc-due-repeat-gap: 2px;
+	--tc-stroke-due-repeat: var(--tc-stroke-2-8);
+	/* The project's folder on a card (F71): as wide as the icon, its tap as wide as the date. */
+	--tc-project-mark-w: var(--tc-icon-s);
+	--tc-project-mark-hit: var(--tc-due-w);
 	--tc-fade-card: 24px;
 	/* A section's header in a list: its label at the bottom, a gap over every header but the first. */
 	--tc-group-head-h: 26px;
@@ -375,9 +382,6 @@ body {
 	--tc-menu-switch-knob: var(--tc-seg-btn-h);
 	--tc-radius-menu-switch: calc(var(--tc-menu-switch-h) / 2);
 	--tc-menu-switch-travel: calc(var(--tc-menu-switch-w) - var(--tc-menu-switch-knob) - 2 * var(--tc-menu-switch-pad));
-	/* Where the screen's foot fade starts from the left: the rows' column keeps its own end, the fade lies only over what runs under the foot (the code sets it in rows). */
-	/* The room a rows list keeps at its end while a task is typed in it: the bar stands there (the desktop's capsule under the field, the phone's bar over the keyboard). */
-	/* What a rows list typed in must show besides the field: the desktop's capsule under it; on the phone the bar stands over the keyboard, outside the list. */
 	--tc-columns-head: 40px;
 	--tc-view-menu-w: var(--tc-popover-w);
 	/* The wheel's width as the code turns it: its window and the neighbours it holds. */
@@ -970,6 +974,13 @@ body.is-mobile .task-calendar > .tc-seg { left: calc(var(--tc-foot-mid) + (var(-
 .tc-due { width: var(--tc-due-w); flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: var(--tc-due-gap); }
 .tc-due-day { font-size: var(--tc-font-due-day); line-height: var(--tc-leading-due-day); font-weight: var(--tc-weight-bold); color: var(--tc-ink-strong); font-variant-numeric: tabular-nums; }
 .tc-due-mon { font-size: var(--tc-font-due-mon); line-height: var(--tc-leading-due-mon); font-weight: var(--tc-weight-semibold); color: var(--tc-muted); letter-spacing: var(--tc-tracking-mon); }
+.tc-due-top { display: flex; align-items: center; justify-content: center; gap: var(--tc-due-repeat-gap); height: var(--tc-leading-due-day); }
+.tc-due-repeat { display: block; flex-shrink: 0; width: var(--tc-due-repeat-size); height: var(--tc-due-repeat-size); stroke-width: var(--tc-stroke-due-repeat); color: var(--tc-muted); }
+[data-priority] .tc-due-repeat { color: var(--tc-priority-meta); }
+.tc-project-mark { position: relative; width: var(--tc-project-mark-w); height: var(--tc-leading-card); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--tc-muted); }
+.tc-project-mark::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc((var(--tc-project-mark-w) - var(--tc-project-mark-hit)) / 2); right: calc((var(--tc-project-mark-w) - var(--tc-project-mark-hit)) / 2); }
+.tc-project-mark svg { width: var(--tc-icon-s); height: var(--tc-icon-s); stroke-width: var(--tc-stroke-project-mark); }
+[data-priority] .tc-project-mark { color: var(--tc-priority-meta); }
 
 .tc-quick-row.is-section { margin-top: var(--tc-section-gap); }
 .tc-quick-row { position: relative; flex-shrink: 0; }

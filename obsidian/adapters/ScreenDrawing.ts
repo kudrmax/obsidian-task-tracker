@@ -1,4 +1,4 @@
-import { bgAlphaFor, cardDue, type CalendarEvent, type CalendarService, type ColumnList, type DayEvents, type DayService, dayTitle, type DropColumn, dueLabel, durationParts, eventColors, eventHex, type LocalDate, type ScreenView, type TaskItem, type TaskService, timeParts, type SourceStatus } from "../../core/application/contracts";
+import { bgAlphaFor, cardDue, type CalendarEvent, type CalendarService, type ColumnList, type DayEvents, type DayService, dayTitle, type DropColumn, dueLabel, durationParts, eventColors, eventHex, type LocalDate, projectNodeOf, type ScreenView, type TaskItem, type TaskService, timeParts, type SourceStatus } from "../../core/application/contracts";
 import type { AllDayEvent, Block, CardFace, DayEvent, EventPaint, FunnelList, ListData, ListId, Row, ScreenData, DaySources, SourceRow } from "../ui/engine/port";
 
 /** What a screen of `date` is drawn from: the core's screen, its lists as `columnView` reads them, and the day's events. */
@@ -75,7 +75,9 @@ export class ScreenDrawing {
 	}
 
 	face(item: TaskItem, day: LocalDate | null): CardFace {
-		const due = cardDue(item, day)?.date ?? null;
+		const corner = cardDue(item, day);
+		const due = corner?.date ?? null;
+		const project = item.project?.mark ? item.project.name : null;
 		return {
 			id: item.id,
 			title: item.card.over ?? item.card.title,
@@ -84,6 +86,8 @@ export class ScreenDrawing {
 			count: item.progress,
 			description: item.description !== null,
 			due: due === null ? null : dueLabel(due),
+			repeats: corner?.repeats ?? false,
+			project: project === null ? null : { name: project, node: projectNodeOf(project) },
 			step: item.card.over === null ? null : item.card.title,
 			folded: item.collapsed,
 			stage: null,

@@ -1,0 +1,47 @@
+/**
+ * The marks on a card (docs/plugin/screen.md «Карточка задачи»; F70–F74): a repeating task wears the repeat's mark by its
+ * date, or alone in the corner; a task in a project wears its folder, named on the Mac by its tooltip, and a tap on it
+ * chooses the project in the filter instead of opening the menu; under the chosen project no card wears it; in Select
+ * tasks a tap on it picks the task.
+ */
+const card = (title) => `[...document.querySelectorAll('[data-list] .tc-card[data-id]')].find((c) => c.querySelector('.tc-card-title')?.textContent === ${JSON.stringify(title)})`;
+
+export default {
+	name: "e36-card-marks",
+	features: ["F70", "F71", "F72", "F73", "F74"],
+	async run(t) {
+		await t.setStop("inbox");
+		await t.stand('addFromOutside("inbox", "Полить цветы 🔁 every day")');
+		await t.stand('addFromOutside("inbox", "Купить краску 🗂️ Дом")');
+		await t.sleep(900);
+		const repeat = await t.cdp.eval(`(() => { const c = ${card("Полить цветы")}; const due = c?.querySelector(".tc-due"); return due ? { only: due.classList.contains("is-repeat-only"), mark: !!due.querySelector(".tc-due-repeat") } : null; })()`);
+		t.expect(repeat?.mark && repeat.only, `a repeating task without a date wears the repeat's mark alone in its corner (F70): ${JSON.stringify(repeat)}`);
+
+		const mark = await t.cdp.eval(`(() => { const m = ${card("Купить краску")}?.querySelector(".tc-project-mark"); if (!m) return null; const r = m.getBoundingClientRect(); const title = ${card("Купить краску")}.querySelector(".tc-card-title").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, name: m.getAttribute("title"), right: r.left >= title.right - 1, height: ${card("Купить краску")}.getBoundingClientRect().height }; })()`);
+		if (!t.expect(mark !== null, "a task in a project wears its folder (F71)")) return;
+		t.expect(mark.name === "Дом" && mark.right, `the folder stands right of the title, named «Дом» by its tooltip (F71, F73): ${JSON.stringify(mark)}`);
+		await t.shot("card-marks");
+
+		if (t.platform === "phone") await t.input.tap(mark.x, mark.y);
+		else await t.input.click(mark.x, mark.y);
+		await t.sleep(700);
+		t.expect(!(await t.cdp.eval(`!!document.querySelector(".tc-menu-layer .tc-panel")`)), "a tap on the folder opens no menu (F72)");
+		t.expect((await t.cdp.eval(`document.querySelector(".tc-filter-title")?.textContent ?? null`)) === "Дом", "a tap on the folder chooses its project in the filter (F72)");
+		t.expect(await t.cdp.eval(`![...document.querySelectorAll('[data-list] .tc-card[data-id] .tc-project-mark')].some((m) => m.getBoundingClientRect().width > 0)`), "under the chosen project no card wears the folder (F74)");
+
+		const press = async (r) => (t.platform === "phone" ? t.input.tap(r.x, r.y) : t.input.click(r.x, r.y));
+		const centre = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+		await press(centre(await t.oracle.rect(".tc-filter-clear")));
+		await t.sleep(600);
+		await press(centre(await t.oracle.rect(".task-calendar > .tc-capsule:not(.tc-select-capsule) .tc-more-open")));
+		await t.sleep(400);
+		await press(await t.cdp.eval(`(() => { const b = [...document.querySelectorAll(".tc-panel.is-more button")].find((e) => e.textContent.trim() === "Select tasks"); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`));
+		await t.sleep(500);
+		const picking = await t.cdp.eval(`(() => { const m = ${card("Купить краску")}?.querySelector(".tc-project-mark"); if (!m) return null; const r = m.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+		if (!t.expect(picking !== null, "in Select tasks the card still wears its folder")) return;
+		await press(picking);
+		await t.sleep(500);
+		t.expect(await t.cdp.eval(`${card("Купить краску")}?.classList.contains("is-selected") === true`), "in Select tasks a tap on the folder picks the task (F72)");
+		t.expect((await t.cdp.eval(`document.querySelector(".tc-filter-title")?.textContent ?? null`)) === null, "and chooses no project");
+	},
+};

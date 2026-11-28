@@ -40,12 +40,15 @@ export const Card = memo(function Card({ id, depth = 0, copy = false, block, onF
 	const waiting = useScreen((s) => !copy && s.along.includes(id));
 	const face = read ?? (leaving ? last.current : undefined);
 	const stepping = useScreen((s) => !copy && s.firstStep === id);
+	/** In Select tasks a tap on the folder picks the task as the rest of the card does (F72); a copy's folder chooses nothing. */
+	const choosing = useScreen((s) => !copy && !s.picking);
+	const api = useScreenApi();
 	if (!face) return null;
 	const marked = copy ? { "data-copy": id } : block ? { "data-block": id, "data-own-press": "" } : { "data-id": id };
 	if (stepping) return <FirstStepCard face={face} block={block} depth={depth} />;
 	const marks = `${picked ? " is-selected" : ""}${ringed ? " is-found" : ""}${waiting ? " is-waiting" : ""}`;
 	return (
-		<CardFace face={face} block={block} onFold={onFold} className={`${block ? "tc-block-card" : "tc-card"}${marks}`} {...marked} data-collapsed={!block && face.folded ? "true" : undefined} style={block ? undefined : ({ [PROPERTY.level]: String(depth) } as CSSProperties)}>
+		<CardFace face={face} block={block} onFold={onFold} onProject={choosing ? (node) => api.getState().pickNode(node) : undefined} className={`${block ? "tc-block-card" : "tc-card"}${marks}`} {...marked} data-collapsed={!block && face.folded ? "true" : undefined} style={block ? undefined : ({ [PROPERTY.level]: String(depth) } as CSSProperties)}>
 			{block ? null : PICK_CIRCLE}
 			{badge}
 		</CardFace>
@@ -99,11 +102,11 @@ type FaceAttributes = Omit<HTMLAttributes<HTMLDivElement>, "className" | "childr
  * over a menu's backdrop and a card of a menu's stack. Its status and level on the element, two lines for a folded task's
  * step in a list; `children` after its insides (a task's notes in the menu's copy).
  */
-export function CardFace({ face, block, lines, onFold, className, children, ref, ...attributes }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void; readonly className: string; readonly children?: ReactNode; readonly ref?: Ref<HTMLDivElement> } & FaceAttributes) {
+export function CardFace({ face, block, lines, onFold, onProject, className, children, ref, ...attributes }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void; readonly onProject?: (node: string) => void; readonly className: string; readonly children?: ReactNode; readonly ref?: Ref<HTMLDivElement> } & FaceAttributes) {
 	const twoLine = !block && (lines ? lines.over !== null : face.step !== null);
 	return (
 		<div ref={ref} className={`${className}${twoLine ? " is-two-line" : ""}`} data-status={face.inProgress ? "inProgress" : "open"} data-priority={face.color ?? undefined} {...attributes}>
-			<CardInsides face={face} block={block} lines={lines} onFold={onFold} />
+			<CardInsides face={face} block={block} lines={lines} onFold={onFold} onProject={onProject} />
 			{children}
 		</div>
 	);
@@ -145,10 +148,10 @@ function FoundTitle({ face, lines }: { readonly face: Face; readonly lines: Foun
 
 /**
  * What a card shows inside its edge: its title (a folded task's in a list small over its next step, F79; on the calendar
- * the step alone, F94), the counter and the description's mark, the date in a list, its look on
- * the calendar. The card and its copy over a menu's backdrop draw the same insides.
+ * the step alone, F94), its project's folder, the counter and the description's mark, the date and the repeat's mark in a
+ * list, its look on the calendar. The card and its copy over a menu's backdrop draw the same insides.
  */
-function CardInsides({ face, block, lines, onFold }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void }) {
+function CardInsides({ face, block, lines, onFold, onProject }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void; readonly onProject?: (node: string) => void }) {
 	return (
 		<>
 			{lines ? (
@@ -163,6 +166,7 @@ function CardInsides({ face, block, lines, onFold }: { readonly face: Face; read
 					<div className="tc-card-title">{face.step}</div>
 				</div>
 			)}
+			{face.project ? <ProjectMark project={face.project} onPick={onProject} /> : null}
 			{face.count || face.description ? (
 				<span className={`tc-meta${face.count && face.description ? " is-pair" : ""}`}>
 					{face.count ? (
@@ -189,16 +193,55 @@ function CardInsides({ face, block, lines, onFold }: { readonly face: Face; read
 					<span className="tc-block-pill">{block.pill}</span>
 					<span className="tc-slot-time">{block.clock}</span>
 				</>
-			) : face.due ? (
-				<span className="tc-due">
-					<span className="tc-due-day">{face.due.day}</span>
-					<span className="tc-due-mon">{face.due.month}</span>
-				</span>
+			) : face.due || face.repeats ? (
+				<Due due={face.due} repeats={face.repeats} />
 			) : face.stage ? (
 				<span className="tc-stage-mark">
 					<Icon name={face.stage} />
 				</span>
 			) : null}
 		</>
+	);
+}
+
+/**
+ * The folder of the card's project (F71–F73): right of the title, left of the counter and the date, its tap a little
+ * wider than itself; on the Mac its tooltip names the project. Tapped, it chooses the project in the filter in place of
+ * the card's menu (`onPick`); without `onPick` the tap is the card's.
+ */
+function ProjectMark({ project, onPick }: { readonly project: NonNullable<Face["project"]>; readonly onPick?: (node: string) => void }) {
+	return (
+		<span
+			className="tc-project-mark"
+			title={project.name}
+			aria-label={project.name}
+			onClick={
+				onPick &&
+				((event) => {
+					event.stopPropagation();
+					onPick(project.node);
+				})
+			}
+		>
+			<Icon name="project" />
+		</span>
+	);
+}
+
+/** The corner's date, its day over its month, the repeat's mark beside the day; a repeat with no date its mark alone (F69, F70). */
+function Due({ due, repeats }: { readonly due: Face["due"]; readonly repeats: boolean }) {
+	const day = due ? <span className="tc-due-day">{due.day}</span> : null;
+	return (
+		<span className={`tc-due${due ? "" : " is-repeat-only"}`}>
+			{repeats ? (
+				<span className="tc-due-top">
+					{day}
+					<Icon name="repeat" className="tc-due-repeat" />
+				</span>
+			) : (
+				day
+			)}
+			{due ? <span className="tc-due-mon">{due.month}</span> : null}
+		</span>
 	);
 }
