@@ -42,7 +42,7 @@ const listsOf = (layout: ViewLayout): readonly ListId[] => layout.columns.flatMa
 
 /**
  * What each stop shows (the one place it is said): the lists a screen mounted at `place` shows at `stop`; a note's block
- * shows the lists of its own view's layout (Rows' stacked, By project's one); a layout that doesn't swipe, every list its
+ * shows the list of its own view's layout (By project's one); a layout that doesn't swipe, every list its
  * columns draw at once.
  */
 export function columnsOf(place: Place, stop: Stop, layout: ViewLayout): readonly ListId[] {

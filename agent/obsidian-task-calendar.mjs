@@ -6563,11 +6563,12 @@ var SUBPROJECTS_WORD = "Subprojects";
 var ICONS = { twoColumns: "columns-2", allColumns: "columns-4", rows: "rows-3", byProject: "folder-tree" };
 var ROW_LISTS = ["inbox", "backlog", "soon", "day"];
 function offered(ask) {
-  if (ask.note) return ["rows", "byProject"];
-  return ["twoColumns", ...ask.wide ? ["allColumns"] : [], "rows", "byProject"];
+  const rows = ask.rows ? ["rows"] : [];
+  if (ask.note) return [...rows, "byProject"];
+  return ["twoColumns", ...ask.wide ? ["allColumns"] : [], ...rows, "byProject"];
 }
 function defaultMode(ask) {
-  return ask.note ? "rows" : "twoColumns";
+  return ask.note ? offered(ask)[0] : "twoColumns";
 }
 function keptMode(state, ask) {
   return ask.note ? state.noteView : state.view;
@@ -6606,9 +6607,9 @@ function viewChoice(state, ask) {
     subprojects
   };
 }
-function firstViewOf(state, wide, note, title, branches) {
+function firstViewOf(state, wide, note, title, branches, rows) {
   const node = note ? "note" : state.selected === void 0 || state.selected === "all" ? null : state.selected;
-  return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches });
+  return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches, rows });
 }
 function toggledSubprojects(state) {
   return { ...state, subprojects: !subprojectsOn(state) };
@@ -8744,11 +8745,12 @@ function slotted(item) {
   return { slot: item.slot, open: item.open };
 }
 var TaskReads = class {
-  constructor(rules, settings, clock, source = NO_PROJECT_SOURCE) {
+  constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows = true) {
     this.rules = rules;
     this.settings = settings;
     this.clock = clock;
     this.source = source;
+    this.rows = rows;
     /** A funnel list's column title: its name; the day's list draws the day's own. */
     this.columnTitle = (list) => list === "day" ? null : this.listName(list);
   }
@@ -8786,7 +8788,7 @@ var TaskReads = class {
     const node = chosenNode(state, tree);
     const filter = node === null ? null : this.filterOf(node, tree, s?.doc ?? null, true);
     const closed = node !== null && nodeHeader(node, tree, s?.doc ?? null).closed;
-    const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null) });
+    const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows });
     const reason = panelReason(state);
     return {
       filter,
@@ -8806,7 +8808,7 @@ var TaskReads = class {
     const view = (s, at) => {
       const tree = s ? projectTreeOf(s.doc) : ProjectTree.EMPTY;
       const closed = at !== null && nodeHeader(at, tree, s?.doc ?? null).closed;
-      return viewChoice(this.source.screen(), { node: at, closed, wide, note, title: this.columnTitle, branches: hasSubprojects(at, tree, s?.doc ?? null) });
+      return viewChoice(this.source.screen(), { node: at, closed, wide, note, title: this.columnTitle, branches: hasSubprojects(at, tree, s?.doc ?? null), rows: this.rows });
     };
     return { reads: true, tidies: true, missing: () => view(null, null), answer: (s) => view(s, node) };
   }
@@ -8820,13 +8822,13 @@ var TaskReads = class {
     if (name === null) return null;
     const node = projectNodeOf(name);
     const closed = nodeHeader(node, tree, s.doc).closed;
-    const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc) });
+    const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc), rows: this.rows });
     return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: true, place: funnelPlaceOf(this.source.screen().place) };
   }
   /** The view before the first read: the device's state alone (`firstViewOf`). */
   firstView(wide, note) {
     const state = this.source.screen();
-    return firstViewOf(state, wide, note, this.columnTitle, hasSubprojects(state.selected, this.source.tree(), null));
+    return firstViewOf(state, wide, note, this.columnTitle, hasSubprojects(state.selected, this.source.tree(), null), this.rows);
   }
   /** The device's Subprojects setting (`subprojectsOn`): what every filtered read and write goes by. */
   subprojects() {
@@ -9925,7 +9927,7 @@ var SnapshotReader = class _SnapshotReader {
 
 // core/application/TaskServiceImpl.ts
 var TaskServiceImpl = class {
-  constructor(store, settings, clock, history = null, legacyProjects = NO_PROJECTS, projectsScreenStore = memoryProjectsScreen(), identity = new TaskIdentity()) {
+  constructor(store, settings, clock, history = null, legacyProjects = NO_PROJECTS, projectsScreenStore = memoryProjectsScreen(), identity = new TaskIdentity(), drawsRows = true) {
     this.store = store;
     this.settings = settings;
     this.history = history;
@@ -9937,7 +9939,7 @@ var TaskServiceImpl = class {
     this.unsubscribeProjects = null;
     this.normalized = null;
     this.rules = new TaskRules(settings, clock, identity, true, { list: () => legacyProjects.list(), ready: () => legacyProjects.ready?.() ?? true });
-    this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() });
+    this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows);
     this.writes = new TaskWrites(this.rules, this.reads);
     this.dropGesture();
   }
@@ -10649,7 +10651,7 @@ var UndoHistory = class {
 function composeCore(ports) {
   const identity = new TaskIdentity();
   const undo = new UndoHistory(ports.tasksFile, identity);
-  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity);
+  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows ?? true);
   const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
   const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker);
   const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });

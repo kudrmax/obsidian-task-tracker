@@ -214,6 +214,30 @@ describe("the view before the first read", () => {
 	});
 });
 
+describe("a host that doesn't draw Rows (the plugin, Decision 176)", () => {
+	const noRows = () => {
+		const store = new InMemoryTaskFileStore(FILE);
+		const state = memoryProjectsScreen();
+		return { svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, state, undefined, false), state };
+	};
+
+	it("offers every mode but Rows, on the screen and in a note's block, whose one mode is By project", async () => {
+		const { svc } = noRows();
+		expect((await svc.funnelView(true)).view.modes.map((m) => m.mode)).toEqual(["twoColumns", "allColumns", "byProject"]);
+		expect((await svc.funnelView(false)).view.modes.map((m) => m.mode)).toEqual(["twoColumns", "byProject"]);
+		expect(svc.firstView(false, true)).toMatchObject({ mode: "byProject", chosen: "byProject" });
+		expect(svc.firstView(false, true).modes.map((m) => m.mode)).toEqual(["byProject"]);
+	});
+
+	it("opens a device that kept Rows in Two columns, and a note's block that kept Rows by project", async () => {
+		const { svc } = noRows();
+		await svc.setViewMode("rows");
+		await svc.setNoteViewMode("rows");
+		expect((await svc.funnelView(true)).view).toMatchObject({ mode: "twoColumns", chosen: "twoColumns", wheel: true });
+		expect(svc.firstView(true, true).mode).toBe("byProject");
+	});
+});
+
 describe("the funnel's view", () => {
 	it("starts with no filter, two columns with the wheel, the panel closed and All's row chosen", async () => {
 		const view = await setup().svc.funnelView(true);

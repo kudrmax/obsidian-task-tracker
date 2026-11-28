@@ -136,14 +136,14 @@ describe("the field's bar, ready in the store (review of part 1, finding 10)", (
 describe("what each stop shows, said once by the layout (review of part 1, finding 3)", () => {
 	it("gives the lists of each stop and place, what a place can reach, and the stop that brings a list into sight", () => {
 		const two = viewLayout("twoColumns", false, () => null);
-		const rows = viewLayout("rows", false, () => null);
+		const all = viewLayout("allColumns", false, () => null);
 		expect(columnsOf("leaf", "inbox", two)).toEqual(["inbox", "backlog", "soon"]);
 		expect(columnsOf("leaf", "soon", two)).toEqual(["soon", "day"]);
 		expect(columnsOf("leaf", "calendar", two)).toEqual(["day"]);
-		expect(columnsOf("note", "calendar", viewLayout("rows", true, () => null))).toEqual(["inbox", "backlog", "soon", "day"]);
-		expect(columnsOf("leaf", "calendar", rows)).toEqual(["inbox", "backlog", "soon", "day"]);
+		expect(columnsOf("note", "calendar", viewLayout("byProject", true, () => null))).toEqual(["projects"]);
+		expect(columnsOf("leaf", "calendar", all)).toEqual(["inbox", "backlog", "soon", "day"]);
 		expect(reachOf("leaf", two)).toEqual(["inbox", "backlog", "soon", "day"]);
-		expect(reachOf("note", viewLayout("rows", true, () => null))).toEqual(["inbox", "backlog", "soon", "day"]);
+		expect(reachOf("note", viewLayout("byProject", true, () => null))).toEqual(["projects"]);
 		expect(stopShowing("calendar", "day")).toBe("calendar");
 		expect(stopShowing("calendar", "inbox")).toBe("inbox");
 		expect(stopShowing("calendar", "soon")).toBe("soon");

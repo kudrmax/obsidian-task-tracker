@@ -58,10 +58,9 @@ const DRAWINGS = {
 	stop: { d: `${CIRCLE} M9.5 9.5h5v5h-5z` },
 	/** The assistant: a large spark and a small one. */
 	sparkles: { d: "M10 3.5l1.6 4.4 4.4 1.6-4.4 1.6L10 15.5l-1.6-4.4L4 9.5l4.4-1.6z M18 14l.8 2.2 2.2.8-2.2.8L18 20l-.8-2.2-2.2-.8 2.2-.8z" },
-	/** The view modes (board «Режим вида внизу», variant 1): two columns, all columns, rows, by project. */
+	/** The view modes (board «Режим вида внизу», variant 1): two columns, all columns, by project. */
 	columns2: { d: "M4.5 4.5h6v15h-6z M13.5 4.5h6v15h-6z" },
 	columns4: { d: "M3 4.5h3v15H3z M8 4.5h3v15H8z M13 4.5h3v15h-3z M18 4.5h3v15h-3z" },
-	rows: { d: "M4.5 4.5h15v6h-15z M4.5 13.5h15v6h-15z" },
 	byProject: { d: "M4 5.5h16 M9.5 12h10.5 M9.5 18.5h10.5 M5.5 5.5v13h4 M5.5 12h4" },
 } satisfies Record<string, IconSpec>;
 

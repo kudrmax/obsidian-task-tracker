@@ -169,9 +169,10 @@ class CoreReads {
 		if (this.queued) return this.queued;
 		const run = this.reads.then(async () => {
 			this.queued = null;
-			this.base = await this.core.tasks.reader(null);
+			const base = await this.core.tasks.reader(null);
+			await Promise.all([...this.fixedLists.keys()].map((node) => this.readFixed(node)));
+			this.base = base;
 			this.readers.clear();
-			this.fixedLists.clear();
 			this.changed();
 			for (const wide of [...this.funnels.keys()].filter((kept) => !this.wanted.has(kept))) this.funnels.delete(wide);
 			await Promise.all([...this.wanted].map((wide) => this.askView(wide)));
@@ -217,22 +218,24 @@ class CoreReads {
 	treeRows: readonly ProjectsRow[] = [];
 	/** By project's list of each node the main screen draws it for (`EVERY` for All), as the core read it last; none while the mode draws none. */
 	readonly projectLists = new Map<string, ProjectsList>();
-	/** By project's list of each node a fixed screen (a note's block) draws it for, read once per read of the file. */
-	private readonly fixedLists = new Map<string, ProjectsList | "asked">();
+	/** By project's list of each node a fixed screen (a note's block) draws it for, read again with every read of the file; null until first in. */
+	private readonly fixedLists = new Map<string, ProjectsList | null>();
 
-	/** By project's list of `node` for a screen fixed to it: as read once for this read of the file; null until it is in. */
+	/** By project's list of `node` for a screen fixed to it, as read with the last read of the file; null until it is first in. */
 	fixedList(node: string): ProjectsList | null {
-		const kept = this.fixedLists.get(node);
-		if (kept !== undefined) return kept === "asked" ? null : kept;
-		this.fixedLists.set(node, "asked");
-		void this.core.tasks.projectsScreen(node === EVERY ? undefined : (node as ProjectsNodeId)).then(
-			(view) => {
-				this.fixedLists.set(node, new ProjectsList(view));
-				this.changed();
-			},
-			() => this.fixedLists.delete(node),
-		);
+		if (this.fixedLists.has(node)) return this.fixedLists.get(node) ?? null;
+		this.fixedLists.set(node, null);
+		void this.readFixed(node).then(() => this.changed());
 		return null;
+	}
+
+	/** `node`'s By project list read anew; a failed read keeps the last one. */
+	private async readFixed(node: string): Promise<void> {
+		try {
+			this.fixedLists.set(node, new ProjectsList(await this.core.tasks.projectsScreen(node === EVERY ? undefined : (node as ProjectsNodeId))));
+		} catch {
+			if (this.fixedLists.get(node) === null) this.fixedLists.delete(node);
+		}
 	}
 
 	/** A write of the device's view (the mode, Subprojects): every screen reads its view again once it is kept. */

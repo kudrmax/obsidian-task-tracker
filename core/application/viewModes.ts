@@ -33,21 +33,24 @@ export interface ViewAsk {
 	readonly title: (list: DropColumn) => string | null;
 	/** The node is a project with subprojects (`hasSubprojects`): the menu has the Subprojects row. */
 	readonly branches: boolean;
+	/** The host draws Rows (the iPhone app, until it drops it); the plugin doesn't (Decision 176). */
+	readonly rows: boolean;
 }
 
 /**
  * The modes offered, in the menu's order, the same under every filter and none (Max, 2026-11-12: mode and project are
- * independent): two columns (the phone's «Columns»), all columns where the screen is wide, rows, by project. In a note no
- * two or all columns: the block shows its project's lists, not the funnel's walk.
+ * independent): two columns (the phone's «Columns»), all columns where the screen is wide, rows where the host draws them,
+ * by project. In a note no two or all columns: the block shows its project's lists, not the funnel's walk.
  */
 function offered(ask: ViewAsk): readonly ViewMode[] {
-	if (ask.note) return ["rows", "byProject"];
-	return ["twoColumns", ...(ask.wide ? (["allColumns"] as const) : []), "rows", "byProject"];
+	const rows: readonly ViewMode[] = ask.rows ? ["rows"] : [];
+	if (ask.note) return [...rows, "byProject"];
+	return ["twoColumns", ...(ask.wide ? (["allColumns"] as const) : []), ...rows, "byProject"];
 }
 
-/** The mode a view starts with, filter or none: two columns on the screen, rows in a note. */
+/** The mode a view starts with, filter or none: two columns on the screen, a note's first mode in a note. */
 function defaultMode(ask: ViewAsk): ViewMode {
-	return ask.note ? "rows" : "twoColumns";
+	return ask.note ? offered(ask)[0] : "twoColumns";
 }
 
 /** The mode kept for this view: the note's block its own, the screen one for every filter and none. */
@@ -111,9 +114,9 @@ export function viewChoice(state: ProjectsScreenState, ask: ViewAsk): ViewChoice
  * Done as closed); `branches` whether it is a project with subprojects, as the tree read last says (a note's block:
  * unknown, none).
  */
-export function firstViewOf(state: ProjectsScreenState, wide: boolean, note: boolean, title: ViewAsk["title"], branches: boolean): ViewChoice {
+export function firstViewOf(state: ProjectsScreenState, wide: boolean, note: boolean, title: ViewAsk["title"], branches: boolean, rows: boolean): ViewChoice {
 	const node = note ? "note" : state.selected === undefined || state.selected === "all" ? null : state.selected;
-	return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches });
+	return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches, rows });
 }
 
 /** The state with the Subprojects row's check turned over. */

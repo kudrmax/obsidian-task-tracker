@@ -134,6 +134,7 @@ export function memoryCore(text: string | null, clock: Clock, settings: Partial<
 		feeds: [],
 		work: { export: () => undefined },
 		isPhone: () => false,
+		drawsRows: false,
 		...(projectsScreen && { projectsScreen }),
 		...(models && { models }),
 	});

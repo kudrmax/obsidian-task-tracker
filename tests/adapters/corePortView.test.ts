@@ -8,10 +8,10 @@ const TREE = `${standText(NOW)}\n## Projects\n\n- Дом\n\t- Ремонт\n`;
 
 /** The view a screen draws, as the core gives it, in the screen's own context (F10–F14; Decisions 148, 149). */
 describe("CorePort's view", () => {
-	it("passes the core's choice: All columns on a wide screen only, By project everywhere (Decision 165), Two columns chosen first, the layout and the wheel the core's", async () => {
+	it("passes the core's choice: All columns on a wide screen only, By project everywhere (Decision 165), no Rows (Decision 176), Two columns chosen first, the layout and the wheel the core's", async () => {
 		const { port } = await corePortOver(standText(NOW), NOW);
-		expect(port.within(undefined, WIDE).view().modes.map((m) => m.label)).toEqual(["Two columns", "All columns", "Rows", "By project"]);
-		expect(port.within(undefined, NARROW).view().modes.map((m) => m.label)).toEqual(["Columns", "Rows", "By project"]);
+		expect(port.within(undefined, WIDE).view().modes.map((m) => m.label)).toEqual(["Two columns", "All columns", "By project"]);
+		expect(port.within(undefined, NARROW).view().modes.map((m) => m.label)).toEqual(["Columns", "By project"]);
 		const view = port.within(undefined, WIDE).view();
 		expect(view).toMatchObject({ mode: "twoColumns", chosen: "twoColumns", wheel: true, icon: "columns-2", layout: { swipe: "pages" } });
 	});
@@ -22,11 +22,10 @@ describe("CorePort's view", () => {
 		const before = screen.view().context;
 		let told = 0;
 		screen.subscribe(() => told++);
-		await screen.setViewMode("rows");
+		await screen.setViewMode("allColumns");
 		expect(told).toBeGreaterThan(0);
-		expect(screen.view()).toMatchObject({ mode: "rows", wheel: false, icon: "rows-3", layout: { swipe: "none", stack: { lists: ["inbox", "backlog", "soon", "day"] } } });
+		expect(screen.view()).toMatchObject({ mode: "allColumns", wheel: false, icon: "columns-4", layout: { swipe: "none", stack: null } });
 		expect(screen.view().context).not.toBe(before);
-		expect(screen.view().plates).toMatchObject({ inbox: "No tasks", day: "No tasks" });
 	});
 
 	it("draws By project as the core reads it: the chosen node's parts in one list, its cards known by their tasks (F229, Decision 165)", async () => {
@@ -65,15 +64,13 @@ describe("CorePort's view", () => {
 		const { port } = await corePortOver(TREE, NOW);
 		await port.within(undefined, WIDE).setViewMode("allColumns");
 		const note = port.within({ node: projectNodeOf("Дом"), project: "Дом" }, { wide: true, note: "Дом.md" });
-		expect(note.view().mode).not.toBe("allColumns");
+		expect(note.view()).toMatchObject({ mode: "byProject", modes: [{ mode: "byProject", checked: true }] });
 	});
 
-	it("draws Rows' empty list with the core's No tasks plate, Two columns' without a filter none (F17, F64)", async () => {
+	it("draws Two columns' empty list without a filter with no plate (F64)", async () => {
 		const { port } = await corePortOver("## Inbox\n\n## Now\n\n## Soon\n\n## Backlog\n\n## Done\n", NOW);
 		const screen = port.within(undefined, WIDE);
 		expect(screen.read(0).lists.inbox.rows).toEqual([]);
 		expect(screen.read(0).lists.inbox.plate).toBeNull();
-		await screen.setViewMode("rows");
-		expect(screen.read(0).lists.inbox.plate).toBe("No tasks");
 	});
 });

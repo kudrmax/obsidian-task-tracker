@@ -117,9 +117,10 @@ export class TaskServiceImpl implements TaskService {
 		private readonly legacyProjects: Projects = NO_PROJECTS,
 		private readonly projectsScreenStore: ProjectsScreenStore = memoryProjectsScreen(),
 		identity: TaskIdentity = new TaskIdentity(),
+		drawsRows = true,
 	) {
 		this.rules = new TaskRules(settings, clock, identity, true, { list: () => legacyProjects.list(), ready: () => legacyProjects.ready?.() ?? true });
-		this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() });
+		this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows);
 		this.writes = new TaskWrites(this.rules, this.reads);
 		this.dropGesture();
 	}
