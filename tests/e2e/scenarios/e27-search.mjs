@@ -149,6 +149,8 @@ export default {
 		await t.sleep(1000);
 		t.expect(JSON.stringify(await t.oracle.columns()) === JSON.stringify(["Done", "Inbox"]), `Done stands left of Inbox: ${JSON.stringify(await t.oracle.columns())}`);
 		t.expect((await ringed()).includes(done), `the found card of Done wears the ring: ${JSON.stringify(await ringed())}`);
+		const pill = await t.cdp.eval(`(() => { const wheel = document.querySelector(".task-calendar > .tc-seg"); const pill = wheel.querySelector(".tc-seg-pill").getBoundingClientRect(); return [...wheel.querySelectorAll(".tc-seg-view .tc-seg-icon")].filter((e) => { const r = e.getBoundingClientRect(); const x = r.left + r.width / 2; return x > pill.left && x < pill.right; }).map((e) => e.getAttribute("aria-label")); })()`);
+		t.expect(pill.length === 1, `at Done the wheel's pill narrows to Inbox alone (F257): ${JSON.stringify(pill)}`);
 		const view = await t.oracle.rect(".task-calendar");
 		if (t.platform === "phone") await t.input.swipe({ x: view.x + 100, y: view.y }, { x: view.x - 120, y: view.y }, { steps: 8 });
 		else {
