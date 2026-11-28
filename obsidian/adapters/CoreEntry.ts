@@ -98,7 +98,6 @@ export class CoreEntry {
 	}
 
 	rename(id: string, from: MenuFrom, dayOffset: number): RenameStart {
-		this.forget();
 		if (onFull(from)) {
 			const field = fullField(id, id, dayOffset);
 			const state = this.follow(field, null, null);
@@ -113,6 +112,13 @@ export class CoreEntry {
 		return { field: this.fieldOf(state, dayOffset), draft: this.draftOf(state), text: state.text };
 	}
 
+	/** The screen let `field` go without a commit: its live session ends as Escape ends it. A field already followed by another (a commit's next) is no longer live, and ending it ends nothing. */
+	ended(field: EntryField): void {
+		if (this.field !== field) return;
+		if (this.session.state) this.session.escape();
+		this.field = null;
+	}
+
 	/** Where the full screen of `id` draws the live field: its title, a card's place, or a new subtask's (the core's `stackEntry`). */
 	fullEntry(id: string): FullEntryAt | null {
 		const item = this.reader().item(id);
@@ -123,17 +129,7 @@ export class CoreEntry {
 
 	/** What a new field at `field` starts with: the session opened there, as the core sets it (a project's screen, a list's part). */
 	draft(field: EntryField): EntryDraft {
-		this.forget();
 		return this.draftOf(this.follow(field, null, null));
-	}
-
-	/**
-	 * A field is opened afresh (the plus, a place's end, Add subtask, Rename): the one before it ended, by Escape or a tap
-	 * that the port never hears of, so its live session is dropped as Escape drops it and the new field starts from the file.
-	 */
-	private forget(): void {
-		if (this.session.state) this.session.escape();
-		this.field = null;
 	}
 
 	bar(field: EntryField, draft: EntryDraft, text: string): EntryBar {

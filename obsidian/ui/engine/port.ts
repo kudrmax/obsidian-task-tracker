@@ -751,6 +751,11 @@ export interface ScreenPort {
 	rename(id: string, from: MenuFrom, dayOffset: number): RenameStart;
 	/** Enter (`next`) or a tap elsewhere on `field` holding `text`: what is written and which field opens next. */
 	commit(field: EntryField, text: string, draft: EntryDraft, next: boolean): EntryCommit;
+	/**
+	 * The field `field` is gone from the screen without `commit` ending it (Escape, another field or a menu over it, the
+	 * screen stopping): what the port held for it ends with it, so the next field starts from the file.
+	 */
+	entryEnded(field: EntryField): void;
 	/** Whether a project's name as typed names nothing (the core's `isBlankProjectName`): «New project…» then makes none and goes back to the projects. */
 	blankProjectName(name: string): boolean;
 	/**

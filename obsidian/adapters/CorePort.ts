@@ -811,6 +811,10 @@ export class CorePort implements ScreenPort {
 		return this.entry.bar(field, draft, text);
 	}
 
+	entryEnded(field: EntryField): void {
+		this.entry.ended(field);
+	}
+
 	entryPlace(field: EntryField, choice: PlaceId, date: string | null, reach: readonly ListId[]): EntryField {
 		return this.entry.place(field, choice, date, reach);
 	}
