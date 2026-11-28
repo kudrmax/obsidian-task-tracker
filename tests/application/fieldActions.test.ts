@@ -208,7 +208,7 @@ describe("the field's projects, several as on the menu's page", () => {
 describe("what the service writes for the field", () => {
 	const service = (text: string) => {
 		const store = new InMemoryTaskFileStore(text);
-		return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(DEFAULT_SETTINGS), { now: () => new Date(2026, 10, 20, 9, 0) }) };
+		return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(DEFAULT_SETTINGS), { now: () => new Date(2026, 10, 20, 9, 0) }, undefined, undefined, undefined, undefined, true) };
 	};
 
 	it("a new task with its description, in one write", async () => {

@@ -35,8 +35,8 @@ export interface CorePorts {
 	readonly storedTasks?: () => Promise<string | null>;
 	/** The models this host serves and how it asks them; none when left out (the door, the phone plugin). */
 	readonly models?: HostModels;
-	/** The host draws the Rows view mode: offered and kept only where it does; left out, it does (Decision 176). */
-	readonly drawsRows?: boolean;
+	/** The host draws the Rows view mode: offered and kept only where it does (Decision 176): the iPhone app, not the plugin. */
+	readonly drawsRows: boolean;
 }
 
 /** The services every frontend talks to. */
@@ -54,7 +54,7 @@ export interface Core {
 export function composeCore(ports: CorePorts): Core {
 	const identity = new TaskIdentity();
 	const undo = new UndoHistory(ports.tasksFile, identity);
-	const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows ?? true);
+	const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows);
 	const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
 	const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker);
 	const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });

@@ -40,7 +40,7 @@ const ok = (answer: DoorAnswer) => {
 
 function setup(text = FILE) {
 	const store = new InMemoryTaskFileStore(text);
-	return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, memoryProjectsScreen()) };
+	return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, memoryProjectsScreen(), undefined, true) };
 }
 
 type Step = { session: unknown; state: { project: { lit: boolean; page: { current: { name: string } | null } } | null } | null; jobs: { id: string }[]; value: unknown };

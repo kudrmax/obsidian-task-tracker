@@ -42,7 +42,7 @@ const FILE = [
 function setup(text = FILE) {
 	const store = new InMemoryTaskFileStore(text);
 	const history = new UndoHistory(store);
-	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, history, undefined, memoryProjectsScreen());
+	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, history, undefined, memoryProjectsScreen(), undefined, true);
 	return { store, svc, history };
 }
 

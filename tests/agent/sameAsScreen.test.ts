@@ -14,7 +14,7 @@ import { clockAt, makeVault, NOW, run, SETTINGS, T, TASKS } from "./vault";
  */
 
 function screens() {
-	const tasks = new TaskServiceImpl(new InMemoryTaskFileStore(TASKS), new FakeSettingsStore(settingsFrom(JSON.parse(SETTINGS))), clockAt(NOW), null, undefined, memoryProjectsScreen({ doneOpen: true }));
+	const tasks = new TaskServiceImpl(new InMemoryTaskFileStore(TASKS), new FakeSettingsStore(settingsFrom(JSON.parse(SETTINGS))), clockAt(NOW), null, undefined, memoryProjectsScreen({ doneOpen: true }), undefined, true);
 	return tasks;
 }
 

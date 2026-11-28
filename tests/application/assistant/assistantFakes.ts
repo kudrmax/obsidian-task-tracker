@@ -120,7 +120,7 @@ export function rig(options: RigOptions = {}): Rig {
 	const settings = new FakeSettingsStore(options.settings ?? SETTINGS);
 	const timers = new FakeTimers();
 	const undo = new UndoHistory(store);
-	const tasks = new TaskServiceImpl(store, settings, clock, undo);
+	const tasks = new TaskServiceImpl(store, settings, clock, undo, undefined, undefined, undefined, true);
 	const transport = new FakeTransport();
 	const loads = { count: 0 };
 	const servedClaude = (t: FakeTransport, l: { count: number }): HostModels => ({

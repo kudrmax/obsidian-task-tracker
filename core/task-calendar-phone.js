@@ -3013,6 +3013,7 @@ ${e.calendar}`;
     "gu"
   );
   var SCHEME_RE = /^[a-z][a-z\d+.-]*:/i;
+  var SAFE_SCHEME_RE = /^(?:https?|mailto|obsidian):/i;
   var TRAILING_PUNCTUATION_RE = /[.,;:!?)\]}'"»]+$/u;
   function textParts(text) {
     const parts = [];
@@ -3044,8 +3045,8 @@ ${e.calendar}`;
     }
     if (g.label !== void 0 && g.href !== void 0) {
       const href = g.href.startsWith("<") ? g.href.slice(1, -1) : g.href;
-      const part2 = SCHEME_RE.test(href) ? { kind: "url", label: g.label, target: href } : { kind: "note", label: g.label, target: decoded(href) };
-      return { part: part2, rest: "" };
+      if (!SCHEME_RE.test(href)) return { part: { kind: "note", label: g.label, target: decoded(href) }, rest: "" };
+      return SAFE_SCHEME_RE.test(href) ? { part: { kind: "url", label: g.label, target: href }, rest: "" } : null;
     }
     if (g.bare !== void 0) {
       const rest = TRAILING_PUNCTUATION_RE.exec(g.bare)?.[0] ?? "";
@@ -7081,7 +7082,7 @@ ${key.title}`.toLowerCase();
     return { slot: item.slot, open: item.open };
   }
   var TaskReads = class {
-    constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows = true) {
+    constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows) {
       this.rules = rules;
       this.settings = settings;
       this.clock = clock;
@@ -8992,7 +8993,7 @@ ${key.title}`.toLowerCase();
       this.store = store;
       this.identity = new TaskIdentity(context.ids);
       this.rules = new TaskRules(store, clock, this.identity, context.ids !== void 0, { list: () => context.projects ?? [], ready: () => true });
-      this.reads = new TaskReads(this.rules, store, clock, { tree: () => this.tree(), screen: () => this.projectsScreen });
+      this.reads = new TaskReads(this.rules, store, clock, { tree: () => this.tree(), screen: () => this.projectsScreen }, true);
       this.writes = new TaskWrites(this.rules, this.reads);
       this.text = context.tasks ?? null;
     }

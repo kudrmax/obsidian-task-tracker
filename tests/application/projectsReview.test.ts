@@ -37,7 +37,7 @@ const FILE = [
 
 function setup(text = FILE, projects?: Projects) {
 	const store = new InMemoryTaskFileStore(text);
-	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, null, projects, memoryProjectsScreen());
+	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, null, projects, memoryProjectsScreen(), undefined, true);
 	return { store, svc };
 }
 
@@ -180,7 +180,7 @@ describe("re-review", () => {
 	it("a typed name loses the settings' own field marks standing as words", async () => {
 		const settings = new FakeSettingsStore();
 		await settings.update({ dueDateMarker: "🗓" });
-		const svc = new TaskServiceImpl(new InMemoryTaskFileStore(FILE), settings, clock, null, undefined, memoryProjectsScreen());
+		const svc = new TaskServiceImpl(new InMemoryTaskFileStore(FILE), settings, clock, null, undefined, memoryProjectsScreen(), undefined, true);
 		expect(svc.isBlankProjectName(" 🗓 ")).toBe(true);
 		expect(await svc.createProject("Бег 🗓 утро", { parent: null, before: null })).toMatchObject({ name: "Бег утро" });
 	});

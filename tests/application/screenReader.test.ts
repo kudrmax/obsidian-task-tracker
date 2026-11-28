@@ -52,7 +52,7 @@ const FILE = [
 
 function service(text: string | null = FILE) {
 	const store = new InMemoryTaskFileStore(text);
-	return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore({ ...DEFAULT_SETTINGS, dayStartHour: 0 }), clock) };
+	return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore({ ...DEFAULT_SETTINGS, dayStartHour: 0 }), clock, undefined, undefined, undefined, undefined, true) };
 }
 
 const flat = (items: readonly TaskItem[]): TaskItem[] => items.flatMap((i) => [i, ...flat(i.subtasks)]);

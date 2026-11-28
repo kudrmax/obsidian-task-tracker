@@ -146,8 +146,8 @@ export class TaskReads {
 		private readonly settings: SettingsStore,
 		private readonly clock: Clock,
 		private readonly source: ProjectSource = NO_PROJECT_SOURCE,
-		/** The host draws Rows (`ViewAsk.rows`). */
-		private readonly rows = true,
+		/** The host draws Rows (`ViewAsk.rows`, Decision 176). */
+		private readonly rows: boolean,
 	) {}
 
 	/** The projects of the tree read last, in its order: the Project page and the quick entry's Project button. */

@@ -119,7 +119,8 @@ export class TaskServiceImpl implements TaskService {
 		private readonly legacyProjects: Projects = NO_PROJECTS,
 		private readonly projectsScreenStore: ProjectsScreenStore = memoryProjectsScreen(),
 		identity: TaskIdentity = new TaskIdentity(),
-		drawsRows = true,
+		/** The host draws the Rows view mode (`composeCore`'s `drawsRows`, Decision 176). */
+		drawsRows: boolean,
 	) {
 		this.rules = new TaskRules(settings, clock, identity, true, { list: () => legacyProjects.list(), ready: () => legacyProjects.ready?.() ?? true });
 		this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows);

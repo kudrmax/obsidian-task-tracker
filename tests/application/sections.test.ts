@@ -69,7 +69,7 @@ const SETTINGS = { ...DEFAULT_SETTINGS, groups: { presets: [" Morning ", "Aftern
 function setup() {
 	const store = new InMemoryTaskFileStore(FILE);
 	const settings = new FakeSettingsStore(SETTINGS);
-	const svc = new TaskServiceImpl(store, settings, clock);
+	const svc = new TaskServiceImpl(store, settings, clock, undefined, undefined, undefined, undefined, true);
 	return { store, svc, settings };
 }
 

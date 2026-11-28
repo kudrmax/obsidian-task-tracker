@@ -126,7 +126,7 @@ describe("an old field and a 🎯 the app of 0.4.189 writes into the new file", 
 			{ name: "Музыка", path: "Музыка.md", link: "Музыка" },
 		];
 		const store = new InMemoryTaskFileStore(marked);
-		const svc = new TaskServiceImpl(store, new FakeSettingsStore(settingsFrom(JSON.parse(SETTINGS))), { now: () => new Date(NOW) }, null, { list: () => notes, ready: () => true, onChange: () => () => undefined });
+		const svc = new TaskServiceImpl(store, new FakeSettingsStore(settingsFrom(JSON.parse(SETTINGS))), { now: () => new Date(NOW) }, null, { list: () => notes, ready: () => true, onChange: () => () => undefined }, undefined, undefined, true);
 		await svc.screen("2026-11-04");
 		const text = store.text!;
 		expect(text).toContain("- [ ] Plain 🗂️ Спорт\n");

@@ -250,7 +250,8 @@ class Call {
 		this.store = store;
 		this.identity = new TaskIdentity(context.ids);
 		this.rules = new TaskRules(store, clock, this.identity, context.ids !== undefined, { list: () => context.projects ?? [], ready: () => true });
-		this.reads = new TaskReads(this.rules, store, clock, { tree: () => this.tree(), screen: () => this.projectsScreen });
+		/** The iPhone app draws Rows until it drops it (Decision 176). */
+		this.reads = new TaskReads(this.rules, store, clock, { tree: () => this.tree(), screen: () => this.projectsScreen }, true);
 		this.writes = new TaskWrites(this.rules, this.reads);
 		this.text = context.tasks ?? null;
 	}

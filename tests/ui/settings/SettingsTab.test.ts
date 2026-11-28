@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { App, Plugin } from "obsidian";
 import { type CalendarService, type GoogleAccount, PRIORITY_COLORS, type ShownCalendar, type WorkCalendarSetup } from "../../../core/application/contracts";
 import { SettingsServiceImpl } from "../../../core/application/SettingsServiceImpl";
@@ -145,6 +145,7 @@ async function settled(): Promise<void> {
 }
 
 async function open(file: unknown = START, google: GoogleAccount = loggedOut, trackpad: SettingsTabDeps["trackpad"] = null): Promise<void> {
+	(tab as TaskCalendarSettingsTab | undefined)?.hide();
 	document.body.replaceChildren();
 	disk = new Disk(file);
 	settings = new PluginSettings(disk, FILE, SETTINGS_FILE);
@@ -218,6 +219,9 @@ beforeEach(async () => {
 	calendars = new KnownCalendars();
 	await open();
 });
+
+/** The tab closed as the settings close: its rows' React roots unmount before the page goes, so nothing renders after it. */
+afterEach(() => tab.hide());
 
 describe("the settings tab: the tasks file", () => {
 	it("writes the path as typed, empty too", async () => {

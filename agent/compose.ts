@@ -46,6 +46,8 @@ export async function composeAgent(host: AgentHost): Promise<AgentReads> {
 		isPhone: () => false,
 		projects: NO_NOTES,
 		projectsScreen: runProjectsScreen(host.subprojects),
+		/** The program answers as the plugin's screen reads, which has no Rows (Decision 176). */
+		drawsRows: false,
 	});
 	return core.agent;
 }

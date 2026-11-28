@@ -212,7 +212,7 @@ function CardInsides({ face, block, lines, onFold, onProject, onLink }: { readon
 /**
  * The folder of the card's project (F71–F73): right of the title, left of the counter and the date, its tap a little
  * wider than itself; on the Mac its tooltip names the project. Tapped, it chooses the project in the filter in place of
- * the card's menu (`onPick`); without `onPick` the tap is the card's.
+ * the card's menu (`onPick`); without `onPick`, or with ⌘ or Shift held, the tap is the card's.
  */
 function ProjectMark({ project, onPick }: { readonly project: NonNullable<Face["project"]>; readonly onPick?: (node: string) => void }) {
 	return (
@@ -223,6 +223,7 @@ function ProjectMark({ project, onPick }: { readonly project: NonNullable<Face["
 			onClick={
 				onPick &&
 				((event) => {
+					if (event.metaKey || event.ctrlKey || event.shiftKey) return;
 					event.stopPropagation();
 					onPick(project.node);
 				})

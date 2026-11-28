@@ -8,7 +8,7 @@ import { clock, D, type DropCase, FILE, hourAt, P, PLACES, SEVERAL, SINGLE, T } 
 
 function setup(settings = new FakeSettingsStore()) {
 	const store = new InMemoryTaskFileStore(FILE);
-	const svc = new TaskServiceImpl(store, settings, clock);
+	const svc = new TaskServiceImpl(store, settings, clock, undefined, undefined, undefined, undefined, true);
 	return { store, svc };
 }
 
@@ -238,7 +238,7 @@ describe("landing on a column's title: where the drop leaves the task, before it
 		if (!byProject) return setup();
 		const store = new InMemoryTaskFileStore(PROJECTS);
 		const projects = { list: () => NOTES, onChange: () => () => undefined };
-		return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, null, projects) };
+		return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, null, projects, undefined, undefined, true) };
 	}
 
 	interface TitleCase {

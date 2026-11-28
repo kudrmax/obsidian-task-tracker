@@ -302,12 +302,12 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 		justMoved.current = true;
 		api.getState().setPlusAt({ into: list as ListId, index: order.indexOf(overId) + (below ? 1 : 0) });
 	};
-	/** The plus let go in a list: the field opens where the rows parted for it, at the level its swipes there set. */
 	/** What a let-go does, with its tick when it lands somewhere new (F171). */
 	const landed = (write: () => void, moves = true) => {
 		if (moves) tick();
 		write();
 	};
+	/** The plus let go in a list: the field opens where the rows parted for it, at the level its swipes there set. */
 	const dropPlus = (event: DragEndEvent) => {
 		const list = containerOf(event.active);
 		const order = orderAfter(event.active, event.over);

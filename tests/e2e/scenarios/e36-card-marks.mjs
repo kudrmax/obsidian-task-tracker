@@ -10,9 +10,10 @@ const card = (title) => `[...document.querySelectorAll('[data-list] .tc-card[dat
 export default {
 	name: "e36-card-marks",
 	features: ["F70", "F71", "F72", "F73", "F74", "F77", "F78", "F114", "F143"],
-	cases: ["marks", "labels"],
+	cases: ["marks", "labels", "mod-click"],
 	async run(t, item) {
 		if (item === "labels") return labels(t);
+		if (item === "mod-click") return modClick(t);
 		await t.setStop("inbox");
 		await t.stand('addFromOutside("inbox", "Полить цветы 🔁 every day")');
 		await t.stand('addFromOutside("inbox", "Купить краску 🗂️ Дом")');
@@ -88,4 +89,18 @@ async function labels(t) {
 	await tap(await label("Быстро"));
 	await t.sleep(800);
 	t.expect((await line()).includes("#label/Быстро") && (await line()).includes("#label/Важно"), `a second label beside the first: ${await line()}`);
+}
+
+/** On the Mac a ⌘-click on the folder picks the task as on the rest of the card (F290), choosing no project. */
+async function modClick(t) {
+	if (t.platform === "phone") return;
+	await t.setStop("inbox");
+	await t.stand('addFromOutside("inbox", "Купить краску 🗂️ Дом")');
+	await t.sleep(900);
+	const mark = await t.cdp.eval(`(() => { const m = ${card("Купить краску")}?.querySelector(".tc-project-mark"); const r = m.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+	await t.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: mark.x, y: mark.y, button: "left", clickCount: 1, modifiers: 4 });
+	await t.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: mark.x, y: mark.y, button: "left", clickCount: 1, modifiers: 4 });
+	await t.sleep(500);
+	t.expect(await t.cdp.eval(`${card("Купить краску")}?.classList.contains("is-selected") === true`), "a ⌘-click on the folder picks the task (F290)");
+	t.expect((await t.cdp.eval(`document.querySelector(".tc-filter-title")?.textContent ?? null`)) === null, "and chooses no project");
 }

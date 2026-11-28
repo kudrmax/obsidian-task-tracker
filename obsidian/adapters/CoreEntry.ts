@@ -169,15 +169,15 @@ export class CoreEntry {
 		};
 	}
 
-	/**
-	 * The field open after a commit: where the session stands; but a field kept where it stood while it writes elsewhere
-	 * (a list out of reach) stays so, as the next one types to the same place.
-	 */
 	/** A renamed card as it shows until the write is drawn (F298): its new title, and its title's line with it where it shows no step. */
 	private pendingFace(face: CardFace, title: string, color: string | null): CardFace {
 		return { ...face, title, color, parts: face.step === null ? textParts(title) : face.parts };
 	}
 
+	/**
+	 * The field open after a commit: where the session stands; but a field kept where it stood while it writes elsewhere
+	 * (a list out of reach) stays so, as the next one types to the same place.
+	 */
 	private nextOf(field: EntryField, after: EntryState): EntryField {
 		if (field.full) return { ...this.fieldOf(after, field.at.dayOffset), stack: false, full: true };
 		return field.at.away ? { ...field, renaming: after.renaming?.id ?? null } : this.fieldOf(after, field.at.dayOffset);

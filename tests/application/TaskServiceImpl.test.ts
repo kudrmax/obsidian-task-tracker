@@ -24,7 +24,7 @@ function withHomeLabel(): FakeSettingsStore {
 
 function setup(text: string | null, settings = new FakeSettingsStore()) {
 	const store = new InMemoryTaskFileStore(text);
-	const svc = new TaskServiceImpl(store, settings, clock);
+	const svc = new TaskServiceImpl(store, settings, clock, undefined, undefined, undefined, undefined, true);
 	return { store, svc };
 }
 
@@ -386,7 +386,7 @@ describe("the day column and the day of a placement", () => {
 	});
 
 	it("today follows the hour the day starts at", () => {
-		const night = new TaskServiceImpl(new InMemoryTaskFileStore(FULL), new FakeSettingsStore({ ...DEFAULT_SETTINGS, dayStartHour: 4 }), { now: () => new Date(2026, 9, 31, 2, 0) });
+		const night = new TaskServiceImpl(new InMemoryTaskFileStore(FULL), new FakeSettingsStore({ ...DEFAULT_SETTINGS, dayStartHour: 4 }), { now: () => new Date(2026, 9, 31, 2, 0) }, undefined, undefined, undefined, undefined, true);
 		expect(night.dayColumn(T)).toEqual({ list: "now", date: null, sections: true });
 		expect(night.placementOfDay("2026-10-31")).toEqual({ kind: "date", date: "2026-10-31" });
 	});
@@ -448,14 +448,14 @@ describe("a day that starts at 4", () => {
 
 	it("at 2 at night today is still the day before", async () => {
 		const store = new InMemoryTaskFileStore("## Inbox\n\n## Now\n\n## Soon\n\n- [ ] Due 📅 2026-10-31\n");
-		const svc = new TaskServiceImpl(store, settings(), night);
+		const svc = new TaskServiceImpl(store, settings(), night, undefined, undefined, undefined, undefined, true);
 		await svc.createInList(T, "Late");
 		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] Late 📅 2026-10-30\n\n## Soon\n\n- [ ] Due 📅 2026-10-31\n\n## Backlog\n\n## Done\n");
 	});
 
 	it("the day's timeline takes the slots after midnight and a slot there keeps a Now task in Now", async () => {
 		const store = new InMemoryTaskFileStore("## Inbox\n\n## Now\n\n- [ ] A\n- [ ] B ⏰ 2026-10-31 01:00-02:00\n\n## Soon\n\n## Done\n");
-		const svc = new TaskServiceImpl(store, settings(), night);
+		const svc = new TaskServiceImpl(store, settings(), night, undefined, undefined, undefined, undefined, true);
 		const day = await svc.dayView(T);
 		expect(day.slotted.map((i) => i.text)).toEqual(["B"]);
 		await svc.setSlot(day.list[0].key, { date: "2026-10-31", start: 180, end: 300 });
@@ -912,7 +912,7 @@ describe("sections of a later day", () => {
 		await evening.svc.createGroup(a.key, "soon", "Morning", "2026-10-31");
 		expect(evening.store.text).toBe("## Inbox\n\n## Now\n\n## Soon\n\n### Morning\n- [ ] A 📅 2026-10-31\n\n## Done\n\n## Backlog\n");
 		expect((await evening.svc.dayView("2026-10-31")).list.map((i) => [i.text, i.group])).toEqual([["A", "Morning"]]);
-		const morning = new TaskServiceImpl(evening.store, new FakeSettingsStore(), { now: () => new Date(2026, 9, 31, 9, 0) });
+		const morning = new TaskServiceImpl(evening.store, new FakeSettingsStore(), { now: () => new Date(2026, 9, 31, 9, 0) }, undefined, undefined, undefined, undefined, true);
 		expect((await morning.dayView("2026-10-31")).list.map((i) => [i.text, i.group])).toEqual([["A", "Morning"]]);
 		await morning.normalize();
 		expect(evening.store.text).toBe("## Inbox\n\n## Now\n\n### Morning\n- [ ] A 📅 2026-10-31\n\n## Soon\n\n## Done\n\n## Backlog\n");
@@ -1096,7 +1096,7 @@ describe("one parse per version of the file", () => {
 			const after = parse.mock.calls.length;
 			const seen = await reload(svc);
 			expect(parse).toHaveBeenCalledTimes(after);
-			const fresh = await reload(new TaskServiceImpl(new InMemoryTaskFileStore(store.text), new FakeSettingsStore(), clock));
+			const fresh = await reload(new TaskServiceImpl(new InMemoryTaskFileStore(store.text), new FakeSettingsStore(), clock, undefined, undefined, undefined, undefined, true));
 			expect(withoutIds(seen)).toEqual(withoutIds(fresh));
 		});
 	}
@@ -1126,7 +1126,7 @@ describe("one parse per version of the file", () => {
 	it("parses again when the day changes", async () => {
 		let now = new Date(2026, 9, 30, 14, 20);
 		const store = new InMemoryTaskFileStore(TEXT.replace("- [ ] C", "- [ ] C 📅 2026-10-31"));
-		const svc = new TaskServiceImpl(store, new FakeSettingsStore(), { now: () => now });
+		const svc = new TaskServiceImpl(store, new FakeSettingsStore(), { now: () => now }, undefined, undefined, undefined, undefined, true);
 		expect((await svc.dayView("2026-10-31")).list.map((i) => i.text)).toContain("C");
 		expect((await svc.soonWithoutDateView()).map((i) => i.text)).toEqual([]);
 		const parse = vi.spyOn(TaskDocument, "parse");
@@ -1162,7 +1162,7 @@ describe("repeat", () => {
 	function withHistory(text: string) {
 		const store = new InMemoryTaskFileStore(text);
 		const history = new UndoHistory(store);
-		return { store, history, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, history) };
+		return { store, history, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, history, undefined, undefined, undefined, true) };
 	}
 
 	it("setStatus done on a recurring task is one write and one undo step", async () => {
@@ -1236,7 +1236,7 @@ describe("empty sections", () => {
 	function withHistory(text: string) {
 		const store = new InMemoryTaskFileStore(text);
 		const history = new UndoHistory(store);
-		return { store, history, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, history) };
+		return { store, history, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, history, undefined, undefined, undefined, true) };
 	}
 
 	it("listSections gives each list's groups in file order, empty sections marked", async () => {

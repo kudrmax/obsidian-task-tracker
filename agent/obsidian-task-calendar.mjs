@@ -4961,6 +4961,7 @@ var TOKEN_RE = new RegExp(
   "gu"
 );
 var SCHEME_RE = /^[a-z][a-z\d+.-]*:/i;
+var SAFE_SCHEME_RE = /^(?:https?|mailto|obsidian):/i;
 var TRAILING_PUNCTUATION_RE = /[.,;:!?)\]}'"»]+$/u;
 function textParts(text) {
   const parts = [];
@@ -4992,8 +4993,8 @@ function linkOf(g) {
   }
   if (g.label !== void 0 && g.href !== void 0) {
     const href = g.href.startsWith("<") ? g.href.slice(1, -1) : g.href;
-    const part2 = SCHEME_RE.test(href) ? { kind: "url", label: g.label, target: href } : { kind: "note", label: g.label, target: decoded(href) };
-    return { part: part2, rest: "" };
+    if (!SCHEME_RE.test(href)) return { part: { kind: "note", label: g.label, target: decoded(href) }, rest: "" };
+    return SAFE_SCHEME_RE.test(href) ? { part: { kind: "url", label: g.label, target: href }, rest: "" } : null;
   }
   if (g.bare !== void 0) {
     const rest = TRAILING_PUNCTUATION_RE.exec(g.bare)?.[0] ?? "";
@@ -8756,7 +8757,7 @@ function slotted(item) {
   return { slot: item.slot, open: item.open };
 }
 var TaskReads = class {
-  constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows = true) {
+  constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows) {
     this.rules = rules;
     this.settings = settings;
     this.clock = clock;
@@ -9950,7 +9951,7 @@ var SnapshotReader = class _SnapshotReader {
 
 // core/application/TaskServiceImpl.ts
 var TaskServiceImpl = class {
-  constructor(store, settings, clock, history = null, legacyProjects = NO_PROJECTS, projectsScreenStore = memoryProjectsScreen(), identity = new TaskIdentity(), drawsRows = true) {
+  constructor(store, settings, clock, history = null, legacyProjects = NO_PROJECTS, projectsScreenStore = memoryProjectsScreen(), identity = new TaskIdentity(), drawsRows) {
     this.store = store;
     this.settings = settings;
     this.history = history;
@@ -10678,7 +10679,7 @@ var UndoHistory = class {
 function composeCore(ports) {
   const identity = new TaskIdentity();
   const undo = new UndoHistory(ports.tasksFile, identity);
-  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows ?? true);
+  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows);
   const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
   const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker);
   const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });
@@ -11885,7 +11886,9 @@ async function composeAgent(host) {
     work: { export: () => void 0 },
     isPhone: () => false,
     projects: NO_NOTES,
-    projectsScreen: runProjectsScreen(host.subprojects)
+    projectsScreen: runProjectsScreen(host.subprojects),
+    /** The program answers as the plugin's screen reads, which has no Rows (Decision 176). */
+    drawsRows: false
   });
   return core.agent;
 }
