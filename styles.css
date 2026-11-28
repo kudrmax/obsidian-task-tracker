@@ -1661,6 +1661,9 @@ body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-car
 /* Let go, it flies in as the task where it lands: the place's width at its level; onto the calendar, the block itself, its height and its title at the top. */
 .tc-overlay.is-dropping .tc-carried > .tc-card { width: calc(var(--tc-landing-w, 100%) - var(--tc-landing-level) * var(--tc-subtask-indent)); margin-left: calc(var(--tc-landing-level) * var(--tc-subtask-indent)); margin-top: 0px; background: var(--tc-card-bg); box-shadow: none; }
 .tc-overlay.is-dropping .tc-carried.is-block > .tc-card { height: var(--tc-landing-h); align-items: flex-start; padding-top: var(--tc-block-pad-top); }
+/* A folded task lands on the calendar named by its step alone (F94): the line of its own title folds away in the flight. */
+.tc-carried .tc-card-over { transition: height var(--tc-duration-fly) var(--tc-ease-fly), opacity var(--tc-duration-fly) var(--tc-ease-fly); }
+.tc-overlay.is-dropping .tc-carried.is-block .tc-card-over { height: 0px; opacity: 0; overflow: hidden; }
 /* The carried task's place on the calendar steps from start to start: it never glides, so the copy lands where it stands. */
 .task-calendar.is-engine .tc-items > .tc-block:has(> .tc-drag-source.is-lifted) { transition: none; }
 .tc-carried > .tc-card[data-priority] { background: var(--tc-priority-fill); }
@@ -1718,7 +1721,7 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 /* A label, a task's name in a question or a row's value too long for its room fades out at the right, as the plugin marks it: the box scrolls only when its text is cut, and only then its scroll timeline runs the fade. */
 @keyframes tc-cut-tile { from, to { text-align: left; -webkit-mask-image: var(--tc-fade-tile-end); mask-image: var(--tc-fade-tile-end); } }
 @keyframes tc-cut-value { from, to { -webkit-mask-image: var(--tc-fade-card-end); mask-image: var(--tc-fade-card-end); } }
-:is(.tc-menu-layer, .tc-quick-panel) :is(.tc-menu-tile-label, .tc-menu-ask-title) { animation-name: tc-cut-tile; animation-fill-mode: both; animation-timeline: scroll(self inline); }
+:is(.tc-menu-layer, .tc-quick-panel, .tc-popover.is-menu) :is(.tc-menu-tile-label, .tc-menu-ask-title) { animation-name: tc-cut-tile; animation-fill-mode: both; animation-timeline: scroll(self inline); }
 :is(.tc-menu-layer, .tc-quick-panel) .tc-menu-value { animation-name: tc-cut-value; animation-fill-mode: both; animation-timeline: scroll(self inline); }
 /*
  * The engine's tile label (Max, 2026-11-20: a word never presses on a tile's border): whole inside its tile with room at
@@ -1737,7 +1740,7 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 .tc-tile-fit > .tc-tile-room { flex: 1 1 0; min-width: 0; container-type: inline-size; --tc-fit-whole: var(--tc-cq-whole); }
 .tc-tile-fit > .tc-tile-probe::before { content: attr(data-text); }
 .tc-tile-fit > .tc-tile-probe { flex: none; visibility: hidden; white-space: nowrap; font-size: calc(var(--tc-tile-font) * var(--tc-tile-probe-scale)); font-weight: var(--tc-weight-menu-tile); }
-:is(.tc-menu-layer, .tc-quick-panel) .tc-tile-room > .tc-menu-tile-label { --tc-fit-left: var(--tc-cq-whole); display: block; width: var(--tc-fit-whole); padding: 0; overflow: visible; line-height: var(--tc-tile-leading); animation: none; font-size: min(var(--tc-tile-font), calc(var(--tc-tile-font) * var(--tc-tile-probe-scale) * tan(atan2(var(--tc-fit-whole), var(--tc-fit-whole) - var(--tc-fit-left))))); }
+:is(.tc-menu-layer, .tc-quick-panel, .tc-popover.is-menu) .tc-tile-room > .tc-menu-tile-label { --tc-fit-left: var(--tc-cq-whole); display: block; width: var(--tc-fit-whole); padding: 0; overflow: visible; line-height: var(--tc-tile-leading); animation: none; font-size: min(var(--tc-tile-font), calc(var(--tc-tile-font) * var(--tc-tile-probe-scale) * tan(atan2(var(--tc-fit-whole), var(--tc-fit-whole) - var(--tc-fit-left))))); }
 /* Edit's tiles are the smaller ones (Max's menu, 2026-11-20): a lower tile, a smaller icon and label. */
 .tc-panel .tc-menu-tiles.is-edit button.tc-menu-tile { height: var(--tc-menu-tile-h-small); gap: var(--tc-space-4); }
 .tc-menu-tiles.is-edit .tc-menu-tile > svg { width: var(--tc-menu-tile-icon-small); height: var(--tc-menu-tile-icon-small); }
@@ -1784,7 +1787,7 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 .tc-full-list > .tc-card { padding-left: var(--tc-pick-pad-start); }
 .tc-full-list > :is(.tc-card, .tc-quick-row) { flex-shrink: 0; margin-left: calc(var(--tc-level) * var(--tc-subtask-indent)); }
 .tc-full-list > .tc-card > .tc-progress-dot { display: none; }
-.tc-full .tc-card > button.tc-pick { order: -1; display: flex; width: var(--tc-pick-size); height: var(--tc-pick-size); flex-shrink: 0; box-sizing: border-box; margin: 0 var(--tc-full-pick-gap) 0 0; padding: 0; border: var(--tc-pick-ring) solid var(--tc-muted); border-radius: var(--tc-radius-circle); background: none; box-shadow: none; color: var(--tc-on-accent); align-items: center; justify-content: center; cursor: pointer; }
+.tc-full .tc-card > button.tc-pick { order: -1; display: flex; opacity: 1; width: var(--tc-pick-size); height: var(--tc-pick-size); flex-shrink: 0; box-sizing: border-box; margin: 0 var(--tc-full-pick-gap) 0 0; padding: 0; border: var(--tc-pick-ring) solid var(--tc-muted); border-radius: var(--tc-radius-circle); background: none; box-shadow: none; color: var(--tc-on-accent); align-items: center; justify-content: center; cursor: pointer; }
 .tc-full .tc-card > button.tc-pick svg { width: var(--tc-pick-check); height: var(--tc-pick-check); stroke: currentColor; stroke-width: var(--tc-stroke-pick); visibility: hidden; }
 .tc-full .tc-card[data-mark="done"] > .tc-pick { border-color: transparent; background: var(--tc-accent); }
 .tc-full .tc-card[data-mark="done"] > .tc-pick svg { visibility: visible; }
@@ -1811,7 +1814,7 @@ button.tc-btn.tc-select-menu.is-off { background: var(--tc-track-bg); color: var
 .tc-control-copy.is-closing { opacity: 0; transition-duration: var(--tc-duration-collapse); }
 
 /* A list card's circle: out of sight, and in Select tasks on a list whose cards can be picked, before the title; picked, the accent with its check. */
-.tc-card > .tc-pick { order: -1; display: flex; width: 0; height: var(--tc-pick-size); flex-shrink: 0; box-sizing: border-box; margin-right: 0; border: 0 solid var(--tc-muted); border-radius: var(--tc-radius-circle); color: var(--tc-on-accent); align-items: center; justify-content: center; opacity: 0; overflow: hidden; transition: width var(--tc-duration-collapse) var(--tc-ease-out), margin var(--tc-duration-collapse) var(--tc-ease-out), border-width var(--tc-duration-collapse) var(--tc-ease-out), opacity var(--tc-duration-collapse) var(--tc-ease-out), background-color var(--tc-duration-collapse) var(--tc-ease-out); }
+.tc-card > .tc-pick { order: -1; display: flex; width: 0; height: var(--tc-pick-size); flex-shrink: 0; box-sizing: border-box; margin-right: calc(-1 * var(--tc-space-6)); border: 0 solid var(--tc-muted); border-radius: var(--tc-radius-circle); color: var(--tc-on-accent); align-items: center; justify-content: center; opacity: 0; overflow: hidden; transition: width var(--tc-duration-collapse) var(--tc-ease-out), margin var(--tc-duration-collapse) var(--tc-ease-out), border-width var(--tc-duration-collapse) var(--tc-ease-out), opacity var(--tc-duration-collapse) var(--tc-ease-out), background-color var(--tc-duration-collapse) var(--tc-ease-out); }
 .tc-pick svg { width: var(--tc-pick-check); height: var(--tc-pick-check); stroke: currentColor; stroke-width: var(--tc-stroke-pick); visibility: hidden; }
 .task-calendar.is-selecting .tc-list.is-pickable .tc-card > .tc-pick { width: var(--tc-pick-size); margin-right: var(--tc-pick-gap); border-width: var(--tc-pick-ring); opacity: 1; }
 .task-calendar.is-selecting .tc-list.is-pickable .tc-card { padding-left: var(--tc-pick-pad-start); }

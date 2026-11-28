@@ -19,15 +19,24 @@ export class ListCards {
 	/** Where each section's cards end among all the cards: its end's gap. */
 	private readonly ends: ReadonlyMap<GroupName, number>;
 	private readonly lastGroup: GroupName;
+	/** The groups in order: the row its header is drawn as (null: none drawn), and where its cards start and end among all. */
+	private readonly order: readonly { readonly header: string | null; readonly first: number; readonly end: number }[];
+	/** Each group's place in `order`. */
+	private readonly position: ReadonlyMap<GroupName, number>;
 	/** Where the card left out stood among the others: letting it go there changes nothing. */
 	private readonly home: GapPlace | null = null;
 
-	constructor(column: CardGroups, without: string | null = null) {
+	/** `headerRow`: the row a group's header is drawn as, by the group's id (By project's parts are drawn by their ids). */
+	constructor(column: CardGroups, without: string | null = null, headerRow: (group: string) => string = (group) => group) {
 		const cards: ListCard[] = [];
+		const order: { header: string | null; first: number; end: number }[] = [];
+		const position = new Map<GroupName, number>();
 		const names = new Map<string, GroupName>();
 		const ids = new Map<GroupName, string>();
 		const ends = new Map<GroupName, number>();
 		for (const group of column.groups) {
+			position.set(group.name, order.length);
+			const first = cards.length;
 			names.set(group.id, group.name);
 			if (group.header) ids.set(group.name, group.id);
 			let skipBelow: number | null = null;
@@ -42,11 +51,14 @@ export class ListCards {
 				cards.push({ level, group: group.name, key: item.key, id: item.id });
 			}
 			ends.set(group.name, cards.length);
+			order.push({ header: group.header ? headerRow(group.id) : null, first, end: cards.length });
 		}
 		this.cards = cards;
 		this.sectionNames = names;
 		this.sectionIds = ids;
 		this.ends = ends;
+		this.order = order;
+		this.position = position;
 		this.lastGroup = column.groups.length ? column.groups[column.groups.length - 1].name : null;
 	}
 
@@ -72,8 +84,22 @@ export class ListCards {
 		return gap && (placeOfDrop(this.cards, gap, this.home) ?? "home");
 	}
 
-	/** The engine's words for a gap: the card it stands before, its depth, its section's id as its header is drawn (null: no header, the tasks outside any). */
-	destinationOf(gap: GapPlace): Pick<Destination, "before" | "depth" | "section"> {
-		return { before: this.cards[gap.index]?.id ?? null, depth: gap.level, section: this.sectionIds.get(gap.group) ?? null };
+	/** The engine's words for a gap: the card it stands before, its depth, its section's id as its header is drawn (null: no header, the tasks outside any), the drawn row it stands before. */
+	destinationOf(gap: GapPlace): Pick<Destination, "before" | "depth" | "section" | "row"> {
+		return { before: this.cards[gap.index]?.id ?? null, depth: gap.level, section: this.sectionIds.get(gap.group) ?? null, row: this.rowOf(gap) };
+	}
+
+	/**
+	 * The drawn row a gap stands before: its card when the card is of the gap's section, else what is drawn after the
+	 * section (the next section's header, or its first card when it draws none); null at the list's end.
+	 */
+	private rowOf(gap: GapPlace): string | null {
+		const own = this.position.get(gap.group) ?? this.order.length;
+		if (gap.index < (this.order[own]?.end ?? this.cards.length)) return this.cards[gap.index]?.id ?? null;
+		for (const group of this.order.slice(own + 1)) {
+			if (group.header !== null) return group.header;
+			if (group.first < group.end) return this.cards[group.first].id ?? null;
+		}
+		return null;
 	}
 }

@@ -11,7 +11,7 @@ async function flight(t, grabbed, target, landedBy) {
 	await t.cdp.eval(`(() => { window.__flight = null; return 1; })()`);
 	await carry(t, grabbed, target, {
 		during: () =>
-			t.cdp.eval(`(() => { window.__flight = []; const t0 = performance.now(); (function look() { const r = document.querySelector(".tc-overlay :is(.tc-card, .tc-block-card)")?.getBoundingClientRect(); window.__flight.push(r ? { t: performance.now() - t0, left: r.left, width: r.width, height: r.height } : null); if (performance.now() - t0 < 1200) requestAnimationFrame(look); })(); return 1; })()`),
+			t.cdp.eval(`(() => { window.__flight = []; const t0 = performance.now(); (function look() { const el = document.querySelector(".tc-overlay :is(.tc-card, .tc-block-card)"); const r = el?.getBoundingClientRect(); const lines = el ? [...el.querySelectorAll(".tc-card-title, .tc-card-over")].filter((l) => +getComputedStyle(l).opacity > 0.05).map((l) => l.getBoundingClientRect()).filter((l) => l.height > 1) : []; window.__flight.push(r ? { t: performance.now() - t0, left: r.left, width: r.width, height: r.height, out: Math.max(0, ...lines.map((l) => Math.max(r.top - l.top, l.bottom - r.bottom))) } : null); if (performance.now() - t0 < 1200) requestAnimationFrame(look); })(); return 1; })()`),
 	});
 	await t.sleep(1400);
 	const frames = (await t.cdp.eval("window.__flight")) ?? [];
@@ -30,6 +30,9 @@ async function flight(t, grabbed, target, landedBy) {
  * Max, the same review (#6): «Переезд» carried onto the calendar turned into «Упаковать книги». A folded task's block is
  * named by its next step (F94) and its list card drew only its own title; the card now shows the step under the task's
  * title (F79), so carried off the calendar it is the same task with the same step.
+ *
+ * The acceptance pass (step 9): carried back onto the calendar, the folded card flew into the block's height with both of
+ * its lines, its words standing out of the block for the flight's last frames, then jumped to the step alone.
  */
 export default {
 	name: "e7-calendar-drop-flight",
@@ -65,8 +68,9 @@ export default {
 		const card = await t.cdp.eval(`(() => { const el = [...document.querySelectorAll('[data-list="day"] .tc-card[data-id]')].find((c) => c.querySelector(".tc-card-over-text")?.textContent === "Переезд"); return el ? { step: el.querySelector(".tc-card-title")?.textContent, collapsed: el.dataset.collapsed, height: el.getBoundingClientRect().height } : null; })()`);
 		t.expect(card?.step === "Упаковать книги" && card.collapsed === "true", `carried into today's list it is «Переезд» small over its step «Упаковать книги», folded: ${JSON.stringify(card)}`);
 		const back = await cardBy(t, "Упаковать книги", "day");
-		await carry(t, back, once(() => cal.onHour(base + 4 * 60, back)));
-		await t.sleep(600);
+		const { flying } = await flight(t, back, once(() => cal.onHour(base + 4 * 60, back)), () => cal.blockBy("Упаковать книги"));
+		const out = Math.max(0, ...flying.map((f) => f.out));
+		t.expect(flying.length > 3 && out <= 1, `a folded card flying onto the calendar keeps its words inside it, the line of its own title folding away: ${out.toFixed(1)} px out`);
 		t.expect((await cal.blockBy("Упаковать книги")) !== null && (await cal.timeOf("Переезд")) !== null, "carried back onto the calendar it is the same task, named by the same step");
 	},
 };

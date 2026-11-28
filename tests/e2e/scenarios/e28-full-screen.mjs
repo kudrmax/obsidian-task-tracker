@@ -6,6 +6,9 @@ import { menuButton, menuNow } from "../lib/menu.mjs";
  * shows the title, every subtask as a tree and the notes; a circle ticks a subtask done and leaves it struck in place,
  * the counter following; a subtask's menu opens over its card and its Open full screen goes a level in, its task over its
  * title leading back up; the plus types a new last subtask; Close (and Escape on the Mac) returns to the main screen.
+ *
+ * The acceptance pass (step 9), on Max's file: the circles stood invisible, Select tasks' hidden circle of the main
+ * screen (opacity 0) taken by the full screen's too; each row shows its circle.
  */
 export default {
 	name: "e28-full-screen",
@@ -56,6 +59,8 @@ export default {
 		t.expect(JSON.stringify(first?.rows.map((r) => [r.title, r.depth])) === JSON.stringify([["Выбрать даты", 0], ["Купить билеты", 0], ["Сравнить цены", 1], ["Забронировать отель", 0]]), `every subtask as a tree: ${JSON.stringify(first?.rows)}`);
 		if (item === "tree and circles") {
 			await t.shot("full-screen");
+			const seen = await t.cdp.eval(`[...document.querySelectorAll(".tc-full-list .tc-pick")].map((p) => { let o = 1; for (let e = p; e; e = e.parentElement) o *= +getComputedStyle(e).opacity; return +o.toFixed(2); })`);
+			t.expect(seen.length === 4 && seen.every((o) => o === 1), `every subtask shows its circle: ${JSON.stringify(seen)}`);
 			await pressAt(".tc-full-list .tc-pick", 0);
 			await t.sleep(300);
 			const ticked = await sheet();

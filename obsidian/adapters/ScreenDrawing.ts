@@ -32,6 +32,11 @@ export class ScreenDrawing {
 	) {}
 
 	/** A column of `screen` as it draws: the one way a list is read here (`TaskService.columnView`). */
+	/** The row a list's section header is drawn as: its own in each list and day (`SectionRow.id`). */
+	headerRow(which: ListId, day: LocalDate | null, group: string): string {
+		return `${which}@${which === "day" ? (day ?? "") : ""}#${group}`;
+	}
+
 	column(screen: ScreenView, column: DropColumn): ColumnList {
 		return this.tasks.columnView(screen, column);
 	}
@@ -103,7 +108,7 @@ export class ScreenDrawing {
 	private list(which: ListId, title: string, column: ColumnList, screen: ScreenView, cards: Record<string, CardFace>, day: LocalDate | null, plate: string | null): ListData {
 		const rows: Row[] = [];
 		for (const group of column.groups) {
-			if (group.header) rows.push({ kind: "section", id: `${which}@${day ?? ""}#${group.id}`, section: group.id, reorder: group.reorder, title: group.name ?? screen.offer.ungrouped, tasks: group.items.length, ungrouped: group.name === null, menu: group.menu && { rename: group.menu.rename, remove: group.menu.remove }, plate: null });
+			if (group.header) rows.push({ kind: "section", id: this.headerRow(which, day, group.id), section: group.id, reorder: group.reorder, title: group.name ?? screen.offer.ungrouped, tasks: group.items.length, ungrouped: group.name === null, menu: group.menu && { rename: group.menu.rename, remove: group.menu.remove }, plate: null });
 			for (const { item, level } of group.rows) {
 				cards[item.id] = this.face(item, day);
 				rows.push({ kind: "task", id: item.id, depth: level });

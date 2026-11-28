@@ -803,12 +803,20 @@ export class CorePort implements ScreenPort {
 		return this.written(() => this.core.tasks.createFile(), undefined);
 	}
 
-	entryDraft(field: EntryField): EntryDraft {
+	entryAt(field: EntryField): EntryField {
+		return this.entry.at(field);
+	}
+
+		entryDraft(field: EntryField): EntryDraft {
 		return this.entry.draft(field);
 	}
 
 	entryBar(field: EntryField, draft: EntryDraft, text: string): EntryBar {
 		return this.entry.bar(field, draft, text);
+	}
+
+	entryEnded(field: EntryField): void {
+		this.entry.ended(field);
 	}
 
 	entryPlace(field: EntryField, choice: PlaceId, date: string | null, reach: readonly ListId[]): EntryField {

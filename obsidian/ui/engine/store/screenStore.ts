@@ -473,11 +473,14 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 	return createStore<Screen>()((setRaw, get) => {
 		/**
 		 * The store's one way to change: the field's bar is worked out again in the same change whenever the field, what the
-		 * bar set, the text or the read changes (a task written above the field may let it go a level in), never otherwise.
+		 * bar set, the text or the read changes (a task written above the field may let it go a level in), never otherwise;
+		 * a field that goes ends in the port.
 		 */
 		const set = (patch: Partial<Screen>): void => {
 			const was = get();
 			const entry = "entry" in patch ? (patch.entry ?? null) : was.entry;
+			/** A field gone from the screen ends in the port as it goes, whatever took it away; a commit has ended it there already. */
+			if (was.entry !== null && entry !== was.entry) port.entryEnded(was.entry);
 			const stale = entry !== was.entry || ("draft" in patch && patch.draft !== was.draft) || ("entryText" in patch && patch.entryText !== was.entryText) || (entry !== null && "read" in patch && patch.read !== was.read);
 			const full = "full" in patch ? (patch.full ?? null) : was.full;
 			const bar = stale ? { bar: entry && port.entryBar(entry, patch.draft ?? was.draft, patch.entryText ?? was.entryText) } : {};
@@ -1087,7 +1090,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				set({ draft: { ...get().draft, repeat: null }, entryPanel: null, entryRepeat: null });
 			},
 			openEntry(at) {
-				const entry = at && { at, renaming: null, stack: false };
+				const entry = at && port.entryAt({ at, renaming: null, stack: false });
 				set({ entry, entrySeq: get().entrySeq + 1, entryPanel: null, layer: null, entryText: "", draft: entry ? port.entryDraft(entry) : NO_DRAFT });
 			},
 			liftMenu(menuLifted) {
@@ -1288,6 +1291,8 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				};
 				tick();
 				return () => {
+					const live = get().entry;
+					if (live) port.entryEnded(live);
 					off();
 					offToday();
 					window.clearTimeout(timer);

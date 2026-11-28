@@ -218,6 +218,11 @@ export interface Destination {
 	readonly depth?: number;
 	/** When given, the section it goes into: a section's id, or null for the list's tasks outside any section. */
 	readonly section?: string | null;
+	/**
+	 * A field's place among its list's drawn rows, as the port gives it: the row it stands before (a card's id, or a
+	 * section header's row id), null at the list's end. The same place the core writes the task to.
+	 */
+	readonly row?: string | null;
 	/** When given, the task goes onto the calendar of the day `dayOffset`, starting at this minute from the day's start (`list` is "day"). */
 	readonly at?: number;
 	/** With `at`: the end it takes (null: no length); absent, a task keeps its length (none when it had no time). */
@@ -736,6 +741,8 @@ export interface ScreenPort {
 	createFile(): Promise<void>;
 	/** The sources window's Refresh now (F276): Google asked again and the phone's calendars refreshed; resolves once the day's events are read anew. */
 	refreshSources(): Promise<void>;
+	/** The field opened at `field`'s place as the core opens it: the place fitted, and where it stands among the drawn rows (`Destination.row`). */
+	entryAt(field: EntryField): EntryField;
 	/** What a new task's field at `field` starts with set: in a project's screen its project, in a list's part that part's (the core's quick entry). */
 	entryDraft(field: EntryField): EntryDraft;
 	/** The bar of `field`, with what is set (`draft`) and typed (`text`). */
@@ -751,6 +758,11 @@ export interface ScreenPort {
 	rename(id: string, from: MenuFrom, dayOffset: number): RenameStart;
 	/** Enter (`next`) or a tap elsewhere on `field` holding `text`: what is written and which field opens next. */
 	commit(field: EntryField, text: string, draft: EntryDraft, next: boolean): EntryCommit;
+	/**
+	 * The field `field` is gone from the screen without `commit` ending it (Escape, another field or a menu over it, the
+	 * screen stopping): what the port held for it ends with it, so the next field starts from the file.
+	 */
+	entryEnded(field: EntryField): void;
 	/** Whether a project's name as typed names nothing (the core's `isBlankProjectName`): «New project…» then makes none and goes back to the projects. */
 	blankProjectName(name: string): boolean;
 	/**

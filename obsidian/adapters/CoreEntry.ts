@@ -112,12 +112,26 @@ export class CoreEntry {
 		return { field: this.fieldOf(state, dayOffset), draft: this.draftOf(state), text: state.text };
 	}
 
+	/** The screen let `field` go without a commit: its live session ends as Escape ends it. A field already followed by another (a commit's next) is no longer live, and ending it ends nothing. */
+	ended(field: EntryField): void {
+		if (this.field !== field) return;
+		if (this.session.state) this.session.escape();
+		this.field = null;
+	}
+
 	/** Where the full screen of `id` draws the live field: its title, a card's place, or a new subtask's (the core's `stackEntry`). */
 	fullEntry(id: string): FullEntryAt | null {
 		const item = this.reader().item(id);
 		const at = item && this.field?.full ? this.session.stackEntry(item)?.at : null;
 		if (!at) return null;
 		return at.kind === "title" ? { kind: "title" } : { kind: at.kind, index: at.index, depth: at.level };
+	}
+
+	/** The field opened where `field` names, as the core opens it: the session there, and its place among the drawn rows. */
+	at(field: EntryField): EntryField {
+		const state = this.follow(field, null, null);
+		this.field = { ...this.fieldOf(state, field.at.dayOffset), renaming: field.renaming, stack: field.stack, ...(field.full ? { full: true } : {}) };
+		return this.field;
 	}
 
 	/** What a new field at `field` starts with: the session opened there, as the core sets it (a project's screen, a list's part). */
@@ -312,7 +326,7 @@ export class CoreEntry {
 	private cards(list: ListId, dayOffset: number): ListCards {
 		if (list === "projects") return this.projects()?.cards() ?? new ListCards({ groups: [] });
 		const date = this.dateOf(dayOffset);
-		return new ListCards(this.drawing.column(this.reader().screen(date), list));
+		return new ListCards(this.drawing.column(this.reader().screen(date), list), null, (group) => this.drawing.headerRow(list, date, group));
 	}
 
 	private placementOf(choice: PlaceId, date: string | null): Placement {

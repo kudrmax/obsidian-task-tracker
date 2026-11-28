@@ -119,11 +119,14 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [naming]);
 
-	/** Before the screen is painted, so a menu opening over the card finds it where it is shown. */
+	/**
+	 * Before the screen is painted, so a menu opening over the card finds it where it is shown. In the list's middle: the
+	 * nearest edge put a found task at the list's foot, under the undo capsule, the wheel and the plus.
+	 */
 	useLayoutEffect(() => {
 		if (!reveal) return;
 		const at = rows.findIndex((row) => row.id === reveal.id);
-		if (at >= 0) virtualizer.scrollToIndex(at, { align: "auto" });
+		if (at >= 0) virtualizer.scrollToIndex(at, { align: "center" });
 		// The reveal is asked once per `seq`; the rows it looks in are those drawn then.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [reveal?.seq]);
@@ -294,32 +297,25 @@ function NewSectionName() {
 const NO_KEYS = { mod: false, shift: false } as const;
 
 /**
- * The list's rows with the field put in its slot: before the task it goes before, else at the end of its section; a
- * rename's in its card's place, the card hidden wherever the field stands (moved by the bar's place). Its level is no
- * deeper than one under the task above it.
+ * The list's rows with the field put in its slot: before the drawn row the port places it at (`Destination.row`, the
+ * core's place), at the end without one; a rename's in its card's place, the card hidden wherever the field stands
+ * (moved by the bar's place). Its level is the port's.
  */
 function withEntry(all: readonly Drawn[], list: ShownList, field: Field | null): readonly Drawn[] {
 	if (!field) return all;
 	const entry = field.at;
-	const { list: where, section, before } = entry;
+	const { list: where } = entry;
 	const renamed = field.renaming;
 	const here = where === list && entry.at === undefined;
-	if (here && renamed !== null && before === renamed) {
+	const slot: Drawn = { kind: "entry", id: "entry", depth: entry.depth ?? 0 };
+	if (here && renamed !== null && entry.row === renamed) {
 		const own = all.findIndex((row) => row.id === renamed);
-		if (own >= 0) return [...all.slice(0, own), { kind: "entry", id: "entry", depth: entry.depth ?? 0 }, ...all.slice(own + 1)];
+		if (own >= 0) return [...all.slice(0, own), slot, ...all.slice(own + 1)];
 	}
 	const rows = renamed === null || !all.some((row) => row.id === renamed) ? all : all.filter((row) => row.id !== renamed);
 	if (!here) return rows;
-	let at = before === null ? -1 : rows.findIndex((row) => row.id === before);
-	if (at < 0) {
-		const head = section === null || section === undefined ? -1 : rows.findIndex((row) => row.kind === "section" && row.section === section);
-		const from = head + 1;
-		const next = rows.findIndex((row, i) => i >= from && row.kind === "section");
-		at = next < 0 ? rows.length : next;
-	}
-	const above = rows[at - 1];
-	const depth = Math.min(entry.depth ?? 0, above?.kind === "task" ? above.depth + 1 : 0);
-	const slot: Drawn = { kind: "entry", id: "entry", depth };
+	const before = entry.row === null || entry.row === undefined ? -1 : rows.findIndex((row) => row.id === entry.row);
+	const at = before < 0 ? rows.length : before;
 	return [...rows.slice(0, at), slot, ...rows.slice(at)];
 }
 
