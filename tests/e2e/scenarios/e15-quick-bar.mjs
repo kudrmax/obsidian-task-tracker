@@ -10,7 +10,7 @@
 export default {
 	name: "e15-quick-bar",
 	features: ["E4: the new task's bar (F184–F189)"],
-	cases: ["levels and flag", "labels", "project", "place", "calendar", "panels and escape", "picked day", "place out of sight"],
+	cases: ["levels and flag", "labels", "labels alone", "project", "place", "calendar", "panels and escape", "picked day", "place out of sight"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const enter = async () => {
@@ -98,6 +98,16 @@ export default {
 			await enter();
 			const written = await line("Дело с метками");
 			t.expect(written.includes("#label/Фан") && written.includes("#label/Важное"), `written with both labels: ${written}`);
+		}
+		/** Max's settings have labels and no levels: the flag stood out of the bar, drawn by its level action alone. */
+		if (item === "labels alone") {
+			await t.cdp.eval(`(async () => { await window.__tcStand.setLevels([]); await window.__tcStand.setLabels(["Фан", "Важное"]); return 1; })()`);
+			await t.setStop("soon");
+			await plus();
+			await press(".tc-bar-flag");
+			const words = await t.cdp.eval(`[...document.querySelectorAll(".tc-quick-panel .tc-menu-tile-label")].map((e) => e.textContent)`);
+			t.expect(JSON.stringify(words) === JSON.stringify(["Фан", "Важное"]), `the flag stands for the labels alone, its panel holding them: ${JSON.stringify(words)}`);
+			t.expect((await t.cdp.eval(`document.querySelectorAll(".tc-quick-panel .tc-menu-tiles").length`)) === 1, "no empty group of levels over them");
 		}
 		if (item === "project") {
 			await t.setStop("soon");
