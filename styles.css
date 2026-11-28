@@ -1317,7 +1317,8 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-level-row input[type="text"].tc-label-name { flex: 1 1 var(--tc-label-name-w); width: auto; min-width: var(--tc-label-name-w); margin: 0; }
 .tc-row-grip { touch-action: none; cursor: grab; }
 .is-phone .tc-level-row .tc-row-grip { margin: 0; }
-.tc-level-row.is-dragging { position: relative; z-index: var(--tc-layer-block); opacity: var(--tc-pressed); }
+/* The row carried by its grip is lifted whole, as dnd-kit's drag overlay draws the thing carried: opaque on the settings' ground (its margin of ground drawn round it, so the row's parts stay where they are), its shadow the lifted card's, over the rows it passes. */
+.tc-level-row.is-dragging { position: relative; z-index: var(--tc-layer-block); border-radius: var(--tc-radius-pill); background: var(--tc-bg); box-shadow: 0 0 0 var(--tc-space-8) var(--tc-bg), var(--tc-shadow-lift); }
 .tc-swatches { display: flex; align-items: center; gap: var(--tc-space-6); flex-shrink: 0; }
 .tc-swatch-well { position: relative; width: var(--tc-swatch); height: var(--tc-swatch); flex-shrink: 0; border-radius: var(--tc-radius-circle); background: var(--tc-swatch-well); display: flex; align-items: center; justify-content: center; }
 .tc-swatch-well.is-on { box-shadow: 0 0 0 var(--tc-swatch-ring) var(--tc-swatch-halo), 0 0 0 calc(2 * var(--tc-swatch-ring)) var(--tc-priority-ink); }

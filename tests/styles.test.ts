@@ -523,4 +523,12 @@ describe("a plain card", () => {
 		const t = tokens();
 		expect(contrast(resolve(t, "var(--tc-card-bg)"), resolve(t, "var(--tc-bg)"))).toBeGreaterThanOrEqual(contrast(boardCard, boardGround) - 0.01);
 	});
+
+	/** The acceptance pass (step 9): a label row carried in the settings stood half transparent, its text over the row it passed (Decision 185). */
+	it("draws a settings row carried by its grip opaque, over the rows it passes", () => {
+		const carried = sheet.declarations.filter((d) => d.selector === ".tc-level-row.is-dragging");
+		expect(carried.some((d) => d.property === "opacity")).toBe(false);
+		expect(carried.find((d) => d.property === "background")?.value).toBe("var(--tc-bg)");
+		expect(carried.find((d) => d.property === "z-index")).toBeDefined();
+	});
 });
