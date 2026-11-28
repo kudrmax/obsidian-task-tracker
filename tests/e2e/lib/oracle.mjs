@@ -9,7 +9,7 @@ export function columnsInView(cdp, root = ".task-calendar") {
 		const view = document.querySelector(${JSON.stringify(root)});
 		if (!view) return [];
 		const box = view.getBoundingClientRect();
-		const heads = [...view.querySelectorAll(".tc-stage-head .tc-head-title, .tc-pane-head .tc-head-title, .tc-row-label")];
+		const heads = [...view.querySelectorAll(".tc-stage-head .tc-head-title, .tc-pane-head .tc-head-title")];
 		return heads
 			.map((el) => ({ el, r: el.getBoundingClientRect() }))
 			.filter(({ r }) => r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1)

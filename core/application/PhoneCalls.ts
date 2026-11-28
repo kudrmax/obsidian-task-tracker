@@ -1,5 +1,5 @@
 import { firstStepProjects, firstStepScreen } from "./firstStepTyping";
-import { clockOf, dayNamed, daySide, daysFrom, hourLabels, weekdayName, weekOf } from "./dayWords";
+import { clockOf, dayNamed, daySide, daysFrom, firstDueDay, hourLabels, weekdayName, weekOf } from "./dayWords";
 import type { DayBoundary } from "../domain/DayBoundary";
 import { GROUPED_LISTS } from "../domain/Lists";
 import { dayRelation } from "../domain/Days";
@@ -23,7 +23,7 @@ import { eventLevels } from "./eventLevels";
 import { durationParts, eventLeft, overlayLeft, stackCorner, stackTasks, timeParts } from "./timelineStack";
 import { bgAlphaFor, contrast, EVENT_BG_ALPHA, eventColors, eventHex, inkOf, pastEventPaint, shadesOf } from "./paints";
 import { type EntryList, FUNNEL_PLACES, type FunnelAt, type FunnelPlace, type FunnelSpot, funnelPlaceOf, funnelPlaceShowing, SHOWN_LISTS, stepFunnel, SWIPE_FLICK_SPEED, swipeLanding } from "./screenPlaces";
-import { ROW_LISTS, VIEW_WORDS, toggledSubprojects, viewContext, viewEntryLists, withMode } from "./viewModes";
+import { ROW_LISTS, VIEW_WORDS, toggledSubprojects, viewContext, viewEntryLists, viewPlates, withMode } from "./viewModes";
 import { layoutShareAt, layoutWidths, viewLayout } from "./viewLayout";
 import { stackedLists, stackedRows } from "./stackedRows";
 import { sameNewPlace } from "./newTaskPlaces";
@@ -52,6 +52,7 @@ import { branchOf, carriedMiddle, gapBranch, levelAt, placeAt } from "./listDrop
 import { grownStart, wholeWidth } from "./wholeCard";
 import { onTheDay, REPEAT_WORDS, repeatSentence, repeatValue } from "./repeatWords";
 import { canPick, listCardMenuFrom } from "./menus";
+import { canLift, liftedPicks, NO_PICKS, pickRun, pressedBeside, setPicking, tapPick, togglePick } from "./picks";
 import { originOf } from "./projectsLift";
 import { allColumnsDividerAt, allColumnsShare, allColumnsWidthAt, allColumnsWidths, DIVIDER_SNAP, dividerAt, LIST_WIDTHS, listShareOf, listWidths } from "./listWidth";
 import { type LinkQuery, linkQuery, noteOfLink, noteSuggestions, type VaultNote, withNoteLink } from "./notes";
@@ -249,7 +250,8 @@ class Call {
 		this.store = store;
 		this.identity = new TaskIdentity(context.ids);
 		this.rules = new TaskRules(store, clock, this.identity, context.ids !== undefined, { list: () => context.projects ?? [], ready: () => true });
-		this.reads = new TaskReads(this.rules, store, clock, { tree: () => this.tree(), screen: () => this.projectsScreen });
+		/** The iPhone app draws Rows until it drops it (Decision 176). */
+		this.reads = new TaskReads(this.rules, store, clock, { tree: () => this.tree(), screen: () => this.projectsScreen }, true);
 		this.writes = new TaskWrites(this.rules, this.reads);
 		this.text = context.tasks ?? null;
 	}
@@ -446,6 +448,10 @@ const TASKS: Readonly<Record<string, Handler>> = {
 		if (note !== true) c.keepProjectsScreen(gestureGone(c.projectsScreen));
 		return c.reads.firstView(wide === true, note === true);
 	},
+	foundAt: (c, [item, at]) => {
+		c.run(c.writes.revealUnfold(item as A));
+		return c.ask(c.reads.foundAtRead(item as A, at as A));
+	},
 	filterHides: (c, [item, filter]) => c.ask(c.reads.filterHidesRead(item as A, (filter ?? null) as string | null)),
 	startCarry: (c, [start, wide]) => c.keepProjectsScreen(carryStarted(c.projectsScreen, start as A, wide === true, c.tree())),
 	carryAt: (c, [at, nowMs]) => {
@@ -551,6 +557,7 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	createGroup: (c, [key, list, name, date]) => c.run(c.writes.createGroup(key as A, list as A, name as string, (date ?? undefined) as A)),
 	toSection: (c, [keys, name]) => c.run(c.writes.toSection(KEPT(c), keys as A, (name ?? null) as A)),
 	moveGroup: (c, [list, group, place]) => c.run(c.writes.moveGroup(list as A, (group ?? null) as A, place as A)),
+	groupPreview: (c, [list, group, place, day, filter]) => c.ask(c.writes.groupPreview(list as A, (group ?? null) as A, place as A, day as string, filter as A)),
 	renameGroup: (c, [list, group, name]) => c.run(c.ask(c.writes.renameGroup(list as A, group as string, name as string))),
 	removeGroup: (c, [list, group]) => c.run(c.writes.removeGroup(list as A, group as string)),
 	createSection: (c, [name, place]) => c.run(c.writes.createSection(name as string, place as A)),
@@ -617,6 +624,7 @@ const DAYS: Readonly<Record<string, Handler>> = {
 	dayNamed: (c, [text]) => dayNamed(String(text), c.rules.today()),
 	weekday: (_c, [date]) => weekdayName(date as string),
 	side: (c, [date]) => daySide(date as string, c.rules.today()),
+	firstDueDay: (c) => firstDueDay(c.rules.today()),
 	clockAt: (c, [minute]) => clockOf(boundaryOf(c), minute as number),
 	hourLabels: (c) => hourLabels(boundaryOf(c)),
 	offset: (_c, [from, to]) => daysBetween(from as string, to as string),
@@ -941,14 +949,22 @@ const RULES: Readonly<Record<string, (...args: A[]) => unknown>> = {
 	repeatSentence,
 	onTheDay,
 	canPick,
+	togglePick,
+	pickRun,
+	tapPick,
+	setPicking,
+	pressedBeside,
+	canLift,
+	liftedPicks,
 	listCardMenuFrom,
 	originOf,
+	viewPlates,
 	shownChange: (before: string, after: string) => shownChange(settingsOf(before), settingsOf(after)),
 	undoNotice,
 };
 
 /** contracts.ts's runtime constants, as the UI reads them. */
-const CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
+const CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
 
 /** What the timeline reads of `data.json` beside the shared settings: the zoom's levels, so a host never parses the file. */
 const TIMELINE: Readonly<Record<string, Handler>> = {
@@ -1051,7 +1067,7 @@ const REPEAT_PAGE: Readonly<Record<string, Handler>> = {
 const DESCRIPTION: Readonly<Record<string, Handler>> = {
 	open: (_c, [description]) => descriptionOpen((description ?? null) as string | null),
 	typed: (_c, [state]) => descriptionTyped(state as A),
-	save: (_c, [state]) => descriptionSave(state as A),
+	save: (_c, [state, text]) => descriptionSave(state as A, text === undefined || text === null ? undefined : String(text)),
 	read: (_c, [state, description, editor]) => descriptionRead(state as A, (description ?? null) as string | null, editor as A),
 };
 

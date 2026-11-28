@@ -16,7 +16,7 @@ const file = (now: string) => `## Inbox\n\n## Now\n\n${now}\n## Soon\n\n## Backl
 function setup(text: string) {
 	const store = new InMemoryTaskFileStore(text);
 	const history = new UndoHistory(store);
-	return { store, history, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, history) };
+	return { store, history, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, history, undefined, undefined, undefined, true) };
 }
 
 async function named(svc: TaskServiceImpl, text: string): Promise<TaskItem> {

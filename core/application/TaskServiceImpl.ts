@@ -41,6 +41,8 @@ import {
 	type ProjectsView,
 	type FunnelView,
 	type ViewMode,
+	type FoundAsk,
+	type FoundPlace,
 	type ViewChoice,
 	type CarryEnd,
 	type CarryPoint,
@@ -117,9 +119,11 @@ export class TaskServiceImpl implements TaskService {
 		private readonly legacyProjects: Projects = NO_PROJECTS,
 		private readonly projectsScreenStore: ProjectsScreenStore = memoryProjectsScreen(),
 		identity: TaskIdentity = new TaskIdentity(),
+		/** The host draws the Rows view mode (`composeCore`'s `drawsRows`, Decision 176). */
+		drawsRows: boolean,
 	) {
 		this.rules = new TaskRules(settings, clock, identity, true, { list: () => legacyProjects.list(), ready: () => legacyProjects.ready?.() ?? true });
-		this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() });
+		this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows);
 		this.writes = new TaskWrites(this.rules, this.reads);
 		this.dropGesture();
 	}
@@ -200,6 +204,11 @@ export class TaskServiceImpl implements TaskService {
 	firstView(wide: boolean, note: boolean): ViewChoice {
 		if (!note) this.dropGesture();
 		return this.reads.firstView(wide, note);
+	}
+
+	async foundAt(item: TaskItem, at: FoundAsk): Promise<FoundPlace> {
+		await this.run(this.writes.revealUnfold(item));
+		return this.ask(this.reads.foundAtRead(item, at));
 	}
 
 	filterHides(item: TaskItem, filter: ProjectsNodeId | null): Promise<boolean> {
@@ -676,6 +685,10 @@ export class TaskServiceImpl implements TaskService {
 
 	moveGroup(list: GroupedList, group: GroupName, place: GroupPlace): Promise<void> {
 		return this.run(this.writes.moveGroup(list, group, place));
+	}
+
+	groupPreview(list: GroupedList, group: GroupName, place: GroupPlace, day: LocalDate, filter?: ProjectsNodeId | null): Promise<ScreenView> {
+		return this.ask(this.writes.groupPreview(list, group, place, day, filter));
 	}
 
 	async renameGroup(list: GroupedList, group: string, name: string): Promise<boolean> {

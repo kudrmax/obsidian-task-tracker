@@ -7,11 +7,15 @@ import { menuNow } from "../lib/menu.mjs";
  * opens over the main screen's card, not the note's. A calendar's task held and let go (F106) after another was tapped
  * shows its own corner and time on its copy, not the other's. And finding 11: a selected task standing still keeps its dots
  * where they are without asking the page for a frame every frame.
+ *
+ * The acceptance pass (step 9): a list's card drew its title 6 px right of where the card's padding puts it (the hidden
+ * pick circle of Select tasks took the card's gap), so the title moved left as the menu opened over it. The copy shows
+ * the title where the card shows it, as on the calendar.
  */
 export default {
 	name: "e25-menu-origin",
-	features: ["Part 1 review: the menu opens over the card pressed, beside a note's block too; a held block's copy has its own look; a still task's dots ask for no frames (findings 1, 2, 11)"],
-	cases: ["beside a note", "held block", "still dots"],
+	features: ["Part 1 review: the menu opens over the card pressed, beside a note's block too; a held block's copy has its own look; a still task's dots ask for no frames (findings 1, 2, 11)", "Acceptance: a card's title stands where its menu's copy shows it"],
+	cases: ["beside a note", "held block", "still dots", "title in place"],
 	async run(t, item) {
 		const cal = calendarTools(t);
 		const hold = async (p) => {
@@ -42,6 +46,18 @@ export default {
 			await hold(card);
 			const menu = await menuNow(t);
 			t.expect(menu && Math.abs(menu.copy.left - card.left) < 2 && Math.abs(menu.copy.top - card.top) < 2, `a card held on the main screen opens its menu over that card: copy ${JSON.stringify(menu?.copy)}, card ${JSON.stringify(card)}`);
+			return;
+		}
+
+		if (item === "title in place") {
+			await t.setStop("soon");
+			const card = await t.cdp.eval(`(() => { const el = document.querySelector('[data-list="soon"] .tc-card[data-id]:not(.is-two-line)'); const r = el.getBoundingClientRect(); const title = el.querySelector(".tc-card-title").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, title: title.left - r.left }; })()`);
+			await cal.tap(card);
+			await t.sleep(450);
+			const menu = await menuNow(t);
+			const copyTitle = menu && menu.titleBox.left - menu.copy.left;
+			t.expect(menu && Math.abs(copyTitle - card.title) < 1, `the card's title stands where its menu's copy shows it: card ${card.title.toFixed(1)} px in, copy ${copyTitle?.toFixed(1)} px in`);
+			await close();
 			return;
 		}
 

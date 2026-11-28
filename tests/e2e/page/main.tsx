@@ -1,23 +1,41 @@
 import type { App } from "obsidian";
-import { keptListShare, keptZoom, LIST_SHARE_KEY, type WriteDelay, ZOOM_KEY } from "../../../obsidian/stand/MockPort";
-import type { ListKey } from "../../../obsidian/stand/mockData";
-import { coreSource, mockSource, type StandSource } from "../../../obsidian/stand/standSource";
+import { failureText } from "../../../obsidian/host/failureText";
+import { detectHaptics, type Haptics, type HapticsHost } from "../../../obsidian/host/haptics";
+import { ScreenMounts } from "../../../obsidian/host/ScreenMounts";
+import { keptDevice, MemoryModel } from "../../../obsidian/memoryCore";
+import { AssistantAnswers } from "../../../obsidian/host/AssistantAnswers";
+import { standApi } from "../../../obsidian/stand/standApi";
+import { type StandSource, standSource } from "../../../obsidian/stand/standSource";
 import { STAND_STEPS, type StandStep, WHOLE_SCREEN } from "../../../obsidian/stand/steps";
 import { KEYS, takesKeys } from "../../../obsidian/ui/engine/keys";
-import type { Place } from "../../../obsidian/ui/engine/layout/Layout";
-import { type MountedScreen, mountScreen } from "../../../obsidian/ui/engine/mount";
-import type { Stop } from "../../../obsidian/ui/engine/store";
-import { detectHaptics, type HapticsHost } from "../../../obsidian/ui/haptics";
-import { showPriorityColors } from "../../../obsidian/ui/priorityColors";
+import type { MountedScreen } from "../../../obsidian/ui/engine/mount";
+import { showScreenPaint } from "../../../obsidian/ui/paint/screenPaint";
+import { EVERY_TASK, type ScreenContext } from "../../../obsidian/ui/engine/port";
+import { projectNodeOf } from "../../../core/application/contracts";
 
 /**
- * The end-to-end checks' page: the stand (obsidian/stand) off Obsidian. The engine over `MockPort` (or, with `?port=core`,
- * over `CorePort` and the core over the made-up tasks file in memory) in a leaf's content element, Obsidian's body classes for the theme and the platform (`?theme=dark|light&platform=desktop|phone`), the
+ * The end-to-end checks' page: the stand (obsidian/stand) off Obsidian. The engine over `CorePort` and the core over the
+ * made-up tasks file in memory, mounted by the host's `ScreenMounts` as the plugin and the stand mount it, in a leaf's content element, Obsidian's body classes for the theme and the platform (`?theme=dark|light&platform=desktop|phone`), the
  * screen's key table on the window as the stand's view scope has it, and `window.__tcStand` as the stand plugin gives it,
  * with `step(id)` for the stand's step commands and `openNote()` for the note's block.
  */
 
-/** The device's storage for the calendar's zoom and the list's share, as Obsidian's local storage keeps them; a page whose storage is blocked keeps nothing. */
+/** Haptics that count their ticks for the checks, each still felt where the host has them. */
+function countedTicks(haptics: Haptics): Haptics & { readonly count: number } {
+	let count = 0;
+	return {
+		tap: () => {
+			count++;
+			haptics.tap();
+		},
+		get count() {
+			return count;
+		},
+	};
+}
+
+/** The device's storage for the screen's keys, as Obsidian's local storage keeps them; a page whose storage is blocked keeps nothing. */
+const DEVICE_KEY = "task-calendar-stand:device";
 const load = (key: string): unknown => {
 	try {
 		const text = window.localStorage.getItem(key);
@@ -47,19 +65,23 @@ const plainMarkdown = (text: string, el: HTMLElement): (() => void) => {
 const NOTE_PATH = "Заметка о доме.md";
 
 class StandPage {
-	private readonly screens = new Set<MountedScreen>();
 	private leafScreen: MountedScreen | null = null;
 	/** A note's block open beside the leaf, ahead of it in the page (`openNoteBeside`). */
 	private beside: HTMLElement | null = null;
-	private readonly app = {} as App;
-	private readonly haptics = detectHaptics(window as unknown as HapticsHost);
-	/** The notices shown, in order, as Obsidian's `Notice` would show them. */
-	private readonly notices: string[] = [];
+	/** The notes opened by their links, in order, as Obsidian would open them in a new tab. */
+	private readonly opened: string[] = [];
+	readonly mounts: ScreenMounts;
+	/** The host's haptics, counted: each tick a person would feel (F171, F288). */
+	private readonly ticks = countedTicks(detectHaptics(window as unknown as HapticsHost));
 
 	constructor(
 		private readonly leaf: HTMLElement,
 		private readonly source: StandSource,
-	) {}
+		/** The notices shown, in order, as Obsidian's `Notice` would show them: the screen's and a failed write's, as the plugin shows both. */
+		private readonly notices: string[],
+	) {
+		this.mounts = new ScreenMounts({ port: source.port, device: source.device, app: {} as App, haptics: this.ticks, markdown: plainMarkdown, notice: (text) => void this.notices.push(text), desk: !document.body.classList.contains("is-mobile"), fingers: null, notes: { pick: async () => NOTE_PATH.replace(/\.md$/, ""), open: (link) => void this.opened.push(link) } });
+	}
 
 	showLeaf(step: StandStep): void {
 		this.clear();
@@ -77,7 +99,8 @@ class StandPage {
 		this.showLeaf(step);
 	}
 
-	openNote(): void {
+	/** The note's block, in `project`'s context when given (a project note's block, as the plugin mounts one), else every task's. */
+	openNote(project: string | null = null): void {
 		this.clear();
 		const doc = this.leaf.ownerDocument;
 		const view = doc.createElement("div");
@@ -87,18 +110,18 @@ class StandPage {
 		const text = doc.createElement("p");
 		text.textContent = "Дом.";
 		const block = doc.createElement("div");
-		block.className = "tc-stand-block";
+		block.className = "tc-note-block";
 		preview.append(text, block);
 		view.appendChild(preview);
 		this.leaf.appendChild(view);
-		this.mount(block, "note", NOTE_PATH);
+		this.mount(block, "note", NOTE_PATH, project === null ? EVERY_TASK : { node: projectNodeOf(project), project });
 	}
 
 	/** A note's block open beside the leaf's screen and ahead of it in the page, as a note and the view stand side by side in Obsidian: the same tasks on two screens. */
 	openNoteBeside(): void {
 		const doc = this.leaf.ownerDocument;
 		const block = doc.createElement("div");
-		block.className = "tc-stand-block";
+		block.className = "tc-note-block";
 		/** Out of the way of the leaf's screen: it is there to share the tasks' ids, not to be pressed. */
 		block.style.cssText = "position: absolute; left: 0; top: 0; width: 320px; visibility: hidden;";
 		doc.body.insertBefore(block, this.leaf);
@@ -112,43 +135,30 @@ class StandPage {
 		const held = [...(event.metaKey || event.ctrlKey ? ["Mod"] : []), ...(event.shiftKey ? ["Shift"] : []), ...(event.altKey ? ["Alt"] : [])];
 		const key = KEYS.find((k) => k.key.toLowerCase() === event.key.toLowerCase() && k.modifiers.length === held.length && k.modifiers.every((m) => held.includes(m)));
 		const screen = this.leafScreen?.store.getState();
-		if (!key || !screen || !takesKeys(screen)) return;
+		if (!key || !screen || !takesKeys(screen, key)) return;
 		key.run(screen);
 		event.preventDefault();
 	};
 
-	api() {
-		const source = this.source;
+	api(model: MemoryModel | null) {
 		return {
-			port: source.kind,
-			fileText: () => source.fileText(),
-			reset: () => source.reset(),
-			setDelay: (delay: WriteDelay) => source.setDelay(delay),
-			addFromOutside: (list: ListKey, title: string) => source.addFromOutside(list, title),
-			moveFromOutside: (title: string, list: ListKey, before: string | null) => source.moveFromOutside(title, list, before),
-			setStop: (stop: Stop) => this.screens.forEach((screen) => screen.store.getState().setStop(stop)),
-			setProject: (project: string | null) => this.screens.forEach((screen) => screen.store.getState().setContext({ project })),
-			debug: () =>
-				[...this.screens].map((screen) => {
-					const { stop, gesture, lifted, layer, entry, pending, dayOffset } = screen.store.getState();
-					return { stop, gesture, lifted, layer: layer?.kind ?? null, entry, pending, dayOffset };
-				}),
+			...standApi(this.source, () => this.mounts.open, model),
 			step: (id: string) => this.showStep(id),
 			notices: () => [...this.notices],
-			openNote: () => this.openNote(),
+			ticks: () => this.ticks.count,
+			/** What the screen opened elsewhere: the stand's lines and events, then the notes opened by their links. */
+			opened: () => [...this.source.opened(), ...this.opened.map((link) => `note ${link}`)],
+			openNote: (project?: string) => this.openNote(project ?? null),
 			openNoteBeside: () => this.openNoteBeside(),
 		};
 	}
 
-	private mount(el: HTMLElement, place: Place, sourcePath: string): MountedScreen {
-		const screen = mountScreen(el, { port: this.source.port, place, app: this.app, sourcePath, haptics: this.haptics, zoom: keptZoom(() => load(ZOOM_KEY), (value) => save(ZOOM_KEY, value)), listShare: keptListShare(() => load(LIST_SHARE_KEY), (value) => save(LIST_SHARE_KEY, value)), markdown: plainMarkdown, notice: (text: string) => void this.notices.push(text), desk: !document.body.classList.contains("is-mobile") });
-		this.screens.add(screen);
-		return screen;
+	private mount(el: HTMLElement, place: "leaf" | "note", sourcePath: string, context: ScreenContext = EVERY_TASK): MountedScreen {
+		return this.mounts.mount(el, place, sourcePath, place === "note" ? context : undefined);
 	}
 
 	private clear(): void {
-		for (const screen of this.screens) screen.unmount();
-		this.screens.clear();
+		this.mounts.dispose();
 		this.leafScreen = null;
 		this.leaf.replaceChildren();
 		this.beside?.remove();
@@ -159,13 +169,22 @@ class StandPage {
 const params = new URLSearchParams(location.search);
 const phone = params.get("platform") === "phone";
 document.body.classList.add(params.get("theme") === "light" ? "theme-light" : "theme-dark", ...(phone ? ["is-mobile", "is-phone", "is-floating-nav", "auto-full-screen"] : ["is-desktop"]));
-showPriorityColors([]);
 const leaf = document.createElement("div");
 leaf.className = "workspace-leaf-content";
 document.body.appendChild(leaf);
-void (params.get("port") === "core" ? coreSource((error) => console.error("write failed", error)) : Promise.resolve(mockSource())).then((source) => {
-	const stand = new StandPage(leaf, source);
+/** The assistant answers on the desktop only, as the plugin's Claude does (F266); its model is the page's own, answered by the checks. */
+const model = phone ? null : new MemoryModel();
+let shown: { readonly stand: StandPage; readonly source: StandSource } | null = null;
+const place = async () => {
+	if (!shown) throw new Error("the page is not up yet");
+	return { port: shown.source.port, host: shown.stand.mounts.answerHost(), doc: document };
+};
+const notices: string[] = [];
+void standSource(keptDevice(() => load(DEVICE_KEY), (value) => save(DEVICE_KEY, value)), (error) => void notices.push(failureText(error)), undefined, undefined, model ? { model, more: (service) => new AssistantAnswers(service, place) } : undefined).then((source) => {
+	showScreenPaint(source.paint.get());
+	const stand = new StandPage(leaf, source, notices);
+	shown = { stand, source };
 	window.addEventListener("keydown", stand.onKey);
-	(window as unknown as { __tcStand: ReturnType<StandPage["api"]> }).__tcStand = stand.api();
+	(window as unknown as { __tcStand: ReturnType<StandPage["api"]> }).__tcStand = stand.api(model);
 	stand.showLeaf(WHOLE_SCREEN);
 });

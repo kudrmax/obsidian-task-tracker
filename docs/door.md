@@ -155,6 +155,9 @@ TaskServiceImpl over the same text, as `tests/application/PhoneCalls.test.ts` ch
   is asked as for any screen, with `tasks` standing for the file. Then `tasks.drop`; the next read equals the preview
   unless the file changed meanwhile. Don't keep the `ids` an answer gives over `tasks` before the drop is written.
   Example: `tasks.dropPreview([{ key, from: "soon" }], { kind: "list", column: "day", before: null }, "2026-11-09")`.
+- `tasks.groupPreview(list, group, place, day, filter?)`: the `ScreenView` that `tasks.screen(day)` reads after
+  `tasks.moveGroup(list, group, place)`, writing nothing: draw it as a lifted section is let go, then write the move.
+  Example: `tasks.groupPreview("inbox", null, { before: "Идеи" }, "2026-11-09")`.
 - `tasks.toggleCollapsed(key)`: a tap on a card's subtask counter (offered while `item.can.fold`).
 - `tasks.firstStep(key, text)`: the menu's First step row (`firstStep` in `TaskMenuModel.edits`, offered while
   `item.can.firstStep`, from a list column or the timeline). `text` becomes the task's first subtask, before every one
@@ -271,9 +274,10 @@ as one tree, the first name winning, and is written back as one under the first 
   mode); `ProjectsCard.over` is gone.
 - `tasks.createProject(name, { parent, before })`: the plus let go in the tree; answers the `ProjectRef` (chosen at
   once), `null` for a blank name or one the tree has. `tasks.moveProject(name, place)`: a project lifted and let go.
-  The place comes from `rules.projectsGap(rows, gap, depth, lifted?)` → `{ place, depth }` (`gap` before row `gap`, the
-  depth from the finger's shift, kept within `rules.projectsLevels(rows, gap, lifted?)` → `{ min, max }`).
-  `rules.projectsGap(view.rows, 4, 2)` → `{ place: { parent: "Где знакомиться", before: null }, depth: 2 }`.
+  The place comes from `rules.projectsGap(rows, gap, depth, lifted?)` → `{ place, depth, moves }` (`gap` before row `gap`, the
+  depth from the finger's shift, kept within `rules.projectsLevels(rows, gap, lifted?)` → `{ min, max }`; `moves` false
+  where the lifted project already stands: a let-go there writes nothing and gives no tick).
+  `rules.projectsGap(view.rows, 4, 2)` → `{ place: { parent: "Где знакомиться", before: null }, depth: 2, moves: true }`.
   `rules.projectsDrop(rows, gap, shift, lifted?)` takes the finger's sideways way `shift` (px or pt) since the lift: a
   step per `PROJECTS_INDENT` (12) from the lifted project's own depth (the plus: the row above the gap's), so a lifted
   project keeps its depth until the finger shifts. A held card waits `PROJECTS_HOVER_MS` (600) over a row before
@@ -360,6 +364,10 @@ adds to the calls above; the old ones answer as before.
 - `tasks.filterHides(item, filter)` → boolean: the filter hides that task (a search's find, a subtask by its task, a
   timeline or Done task): true → `tasks.clearProjectFilter()` before showing it. Example: `tasks.filterHides(hit.item,
   "project:Стиль")` → `true`.
+- `tasks.foundAt(item, { node, wide, note })` → `{ kind: "full" }` or `{ kind: "screen", screen, clearsFilter }`: a
+  found task unfolded (as `reveal`) and where the screen's view shows it. `full`: no place of that view shows it (Done
+  outside two columns, Decision 177): open it full screen and keep the filter; else go to `screen`, taking the filter
+  off first when `clearsFilter`. Example: in By project a task of Done → `{ kind: "full" }`.
 - `tasks.dayView(date, filter?)`: `tasks.screen(date, filter).day`.
 - **The carry to a project is the core's.** The frontend reports the finger, the core keeps the session in
   `ProjectsScreenState.carry` (the app hands it back as any `projectsScreen`):
@@ -609,7 +617,8 @@ host's: it checks the clock (once a minute while a screen is open), and when `da
 `["2026-11-23", …, "2026-11-29"]`). `days(from, count)`: `count` days from `from` on. `dayNamed(text)`: the day words name,
 `YYYY-MM-DD`, `today`, `tomorrow`, `yesterday`, `+N`, `-N`, by today; `null` for anything else (`"+2"` →
 `"2026-11-20"`). `weekday(date)`: the weekday's whole name, `"Wednesday"`. `side(date)`: `"past"`, `"today"` or
-`"future"`.
+`"future"`. `firstDueDay()`: the first day Pick a date offers (the menu's and the new task's bar's), today: an open
+task's due date before it becomes today's as the file is read, so the days before are drawn but can't be picked.
 
 `clockAt(minute)`: the clock `minute` minutes after the day's start, by the hour the day starts at, past midnight from
 `"00:00"` again (`days.clockAt(615)` → `"15:15"` with the day starting at 5). `hourLabels()`: the timeline's hour lines'
@@ -917,9 +926,23 @@ escapes and embeds stay text), `oneLine`, `sameLevels`, `labelTitle`, `sameLabel
 `usableLabelColor` (a colour a label may have: `usableColor`'s, or `"clear"`, no colour; `usableLabelColor("clear")` →
 `true`), `acceptsDrop`,
 `placesInGap`, `canPick(from)` (Select tasks picks a card drawn at `from`, a `MenuFrom`: a list column's, never the
-timeline's, Done's, a stack's or the full screen's), `originOf(item)` (the column a task's card is dragged from, its
+timeline's, Done's, a stack's or the full screen's), Select tasks' picks (`Picks` `{ picking, picked, anchor }`: on or
+off, the picked ids in the order picked, the card a Shift-click runs from; `rules.constants().NO_PICKS` is none, Select
+tasks off): `tapPick(picks, id, from, cards, keys)` (a list card drawn at `from` tapped with `keys` `{ mod, shift }`,
+`cards` its list's ids in order → `{ took, picks, opens }`: in Select tasks a tap picks or lets go, a card it can't pick
+changes nothing; ⌘ picks or lets go; Shift picks the run from `anchor` while something is picked; a tap on one of several
+picked opens `"bulk"`, their menu; otherwise `took: false`, the picks gone, `opens: "own"`, the card's own menu;
+`rules.tapPick({ picking: false, picked: ["a"], anchor: "a" }, "c", "inbox", ["a","b","c"], { mod: false, shift: true })`
+→ `{ took: true, picks: { picking: false, picked: ["a","b","c"], anchor: "c" }, opens: null }`), `togglePick(picks, id)`
+(picked, or let go, which leaves no `anchor`), `pickRun(picks, id, cards)` (the run from `anchor` to `id`, `id` last;
+without `anchor` in `cards`, `togglePick`), `setPicking(picks, on)` (on keeps the ⌘-picks; off is `NO_PICKS`),
+`pressedBeside(picks)` (a press beside the cards: the ⌘-picks go, Select tasks keeps its picks), `canLift(picks, id)`
+(any card may be lifted, picked or not, in Select tasks or not: `true`), `liftedPicks(picks, id)` (the picks once `id`
+is lifted: a card not picked, outside Select tasks, lets the ⌘-picks go), `originOf(item)` (the column a task's card is dragged from, its
 `DroppedTask.from`: `"timeline"` on a time, `"day"` for Now's and a dated Soon task, else its list; `null` for a closed
 task), `listCardMenuFrom(item)` (the `MenuFrom` of its card in its list column: Now's `"day"`, Done's `"done"`),
+`viewPlates(node, mode)` (each funnel list's No tasks plate words under the filter `node` or in rows, `null` for none:
+`rules.viewPlates(null, "twoColumns").inbox` → `null`, `rules.viewPlates("project:Дом", "twoColumns").inbox` → `"No tasks"`),
 `shownChange(before, after)` (two `data.json` texts, `""` for the defaults: what going from one to the other changes on the
 screen, `ShownChange` `{ tasks, drawn, cards, timeline, gestures, calendars }`, each part true drawn anew; `null` when the
 screen shows none of it, the assistant's or Google's settings; `rules.shownChange("", '{"labelPaint":"blend"}')` →

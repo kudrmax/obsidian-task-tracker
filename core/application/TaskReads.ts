@@ -54,7 +54,7 @@ import { placesInGap, takesDrop } from "./drops";
 import { originOf } from "./projectsLift";
 import type { Clock, SettingsStore } from "./ports";
 import { ProjectIndex, projectTreeOf } from "./projects";
-import type { DropTo, FunnelView, ProjectFilter, ProjectNote, ProjectRef, ProjectsNodeId, ProjectsScreenState, ProjectsView } from "./contracts";
+import type { DropTo, FoundAsk, FoundPlace, FunnelView, ProjectFilter, ProjectNote, ProjectRef, ProjectsNodeId, ProjectsScreenState, ProjectsView } from "./contracts";
 import { ProjectTree } from "../domain/ProjectTree";
 import { chosenNode, filterNode, nodeHeader, panelRows, projectHistory, PROJECTS_WORDS, projectNodeOf, projectOfNode, projectsView, subprojectsOn } from "./projectsScreen";
 import { filterTest, hasSubprojects, noteProject } from "./projectFilter";
@@ -146,6 +146,8 @@ export class TaskReads {
 		private readonly settings: SettingsStore,
 		private readonly clock: Clock,
 		private readonly source: ProjectSource = NO_PROJECT_SOURCE,
+		/** The host draws Rows (`ViewAsk.rows`, Decision 176). */
+		private readonly rows: boolean,
 	) {}
 
 	/** The projects of the tree read last, in its order: the Project page and the quick entry's Project button. */
@@ -186,7 +188,7 @@ export class TaskReads {
 		const node = chosenNode(state, tree);
 		const filter = node === null ? null : this.filterOf(node, tree, s?.doc ?? null, true);
 		const closed = node !== null && nodeHeader(node, tree, s?.doc ?? null).closed;
-		const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null) });
+		const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows });
 		const reason = panelReason(state);
 		return {
 			filter,
@@ -197,6 +199,19 @@ export class TaskReads {
 			searchPaths: filter !== null,
 			place: funnelPlaceOf(state.place),
 		};
+	}
+
+	/**
+	 * The main screen's view under `node` (null: no filter), whatever node the device chose, or with `note` a project
+	 * note's block's: a screen drawn in its own context reads its view in it. Without a file, the unfiltered view.
+	 */
+	viewInRead(node: ProjectsNodeId | null, wide: boolean, note = false): Read<ViewChoice> {
+		const view = (s: Snapshot | null, at: ProjectsNodeId | null) => {
+			const tree = s ? projectTreeOf(s.doc) : ProjectTree.EMPTY;
+			const closed = at !== null && nodeHeader(at, tree, s?.doc ?? null).closed;
+			return viewChoice(this.source.screen(), { node: at, closed, wide, note, title: this.columnTitle, branches: hasSubprojects(at, tree, s?.doc ?? null), rows: this.rows });
+		};
+		return { reads: true, tidies: true, missing: () => view(null, null), answer: (s) => view(s, node) };
 	}
 
 	/** The block at the end of the note at `path`: null for a note no project has, and without a file. */
@@ -210,14 +225,14 @@ export class TaskReads {
 		if (name === null) return null;
 		const node = projectNodeOf(name);
 		const closed = nodeHeader(node, tree, s.doc).closed;
-		const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc) });
+		const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc), rows: this.rows });
 		return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: true, place: funnelPlaceOf(this.source.screen().place) };
 	}
 
 	/** The view before the first read: the device's state alone (`firstViewOf`). */
 	firstView(wide: boolean, note: boolean): ViewChoice {
 		const state = this.source.screen();
-		return firstViewOf(state, wide, note, this.columnTitle, hasSubprojects(state.selected, this.source.tree(), null));
+		return firstViewOf(state, wide, note, this.columnTitle, hasSubprojects(state.selected, this.source.tree(), null), this.rows);
 	}
 
 	/** The device's Subprojects setting (`subprojectsOn`): what every filtered read and write goes by. */
@@ -228,6 +243,20 @@ export class TaskReads {
 	/** Whether `filter` hides `item`'s task from the screen: a subtask goes by its top task. */
 	filterHidesRead(item: TaskItem, filter: ProjectsNodeId | null): Read<boolean> {
 		return { reads: filter !== null, tidies: true, missing: () => false, answer: (s) => (s ? this.filterHides(s, item, filter) : false) };
+	}
+
+	/** Where a found task is shown in `at`'s view (`TaskService.foundAt`). */
+	foundAtRead(item: TaskItem, at: FoundAsk): Read<FoundPlace> {
+		return { reads: true, tidies: true, answer: (s) => this.foundAt(s!, item, at) };
+	}
+
+	foundAt(s: Snapshot, item: TaskItem, at: FoundAsk): FoundPlace {
+		const screen = this.screenOf(s, item);
+		const tree = projectTreeOf(s.doc);
+		const closed = at.node !== null && nodeHeader(at.node, tree, s.doc).closed;
+		const view = viewChoice(this.source.screen(), { node: at.node, closed, wide: at.wide, note: at.note, title: this.columnTitle, branches: hasSubprojects(at.node, tree, s.doc), rows: this.rows });
+		if (screen.kind === "list" && screen.list === "done" && !view.ribbon) return { kind: "full" };
+		return { kind: "screen", screen, clearsFilter: this.filterHides(s, item, at.node) };
 	}
 
 	filterHides({ doc }: Snapshot, item: TaskItem, filter: ProjectsNodeId | null): boolean {

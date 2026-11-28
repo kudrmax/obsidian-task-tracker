@@ -24,7 +24,7 @@ const toSoon = (): Destination => ({ list: "soon", before: null, dayOffset: 0, d
 
 /**
  * The `ScreenPort` contract (spec 2026-11-18, «Data and writes»; the plan's step 5): what every port answers, whatever
- * rules sit behind it. The stand's `MockPort` and `CorePort` both run it.
+ * rules sit behind it. `CorePort` runs it (tests/adapters/corePortContract.test.ts).
  */
 export function describeScreenPort(name: string, make: PortMaker): void {
 	describe(`${name} keeps the ScreenPort contract`, () => {
@@ -71,10 +71,25 @@ export function describeScreenPort(name: string, make: PortMaker): void {
 		}
 
 		for (const delay of CONTRACT_DELAYS) {
+			it(`draws a section's move as the move's result (F63), the write landing after ${delay} ms`, async () => {
+				const port = await make(delay);
+				const heads = port.read(0).lists.soon.rows.flatMap((row) => (row.kind === "section" ? [row.section] : []));
+				if (heads.length < 2) throw new Error("Soon needs two sections");
+				const [first, , last = heads[1]] = heads;
+				expect(port.sectionMoves("soon", 0, last, first)).toBe(true);
+				expect(port.sectionMoves("soon", 0, first, heads[1])).toBe(false);
+				const preview = port.previewSection("soon", 0, last, first);
+				expect(shapeOf(preview)).not.toEqual(shapeOf(port.read(0)));
+				await port.moveSection("soon", 0, last, first);
+				expect(shapeOf(port.read(0))).toEqual(shapeOf(preview));
+			});
+		}
+
+		for (const delay of CONTRACT_DELAYS) {
 			it(`writes two tasks typed in a row in their order, the second a level in under the first, its write not awaited (${delay} ms)`, async () => {
 				const port = await make(delay);
-				const draft = { level: null, projects: [], descriptionLine: null, section: false };
-				const first = { at: port.listEnd("inbox", 0), renaming: null, stack: false };
+				const draft = { level: null, labels: [], projects: [], descriptionLine: null, section: false, repeat: null };
+				const first = { at: port.listEnd("inbox", 0)!, renaming: null, stack: false };
 				const typed = port.commit(first, "AAA", draft, true);
 				if (!typed.next) throw new Error("no next field");
 				await new Promise((resolve) => setTimeout(resolve, delay / 2));
@@ -115,7 +130,7 @@ export function describeScreenPort(name: string, make: PortMaker): void {
 			expect(port.read(0).cards[id]?.inProgress).toBe(true);
 			await port.move(id, { list: "day", before: null, dayOffset: 0, at: 23 * 60 });
 			expect(port.read(0).day.blocks.some((block) => block.id === id)).toBe(true);
-			const typed = port.commit({ at: port.listEnd("inbox", 0), renaming: null, stack: false }, "Совсем новая", { level: null, projects: [], descriptionLine: null, section: false }, false);
+			const typed = port.commit({ at: port.listEnd("inbox", 0)!, renaming: null, stack: false }, "Совсем новая", { level: null, labels: [], projects: [], descriptionLine: null, section: false, repeat: null }, false);
 			await typed.write;
 			const fresh = Object.keys(port.read(0).cards).find((key) => port.read(0).cards[key].title === "Совсем новая");
 			expect(fresh !== undefined && !seen.has(fresh)).toBe(true);
@@ -149,8 +164,8 @@ export function describeScreenPort(name: string, make: PortMaker): void {
 
 		it("shifts a field a level in under the card above and back out; never past what the rules let it", async () => {
 			const port = await make(0);
-			const draft = { level: null, projects: [], descriptionLine: null, section: false };
-			const field = { at: port.listEnd("inbox", 0), renaming: null, stack: false };
+			const draft = { level: null, labels: [], projects: [], descriptionLine: null, section: false, repeat: null };
+			const field = { at: port.listEnd("inbox", 0)!, renaming: null, stack: false };
 			const shifted = port.entryShift(field, draft, "", 1);
 			expect(shifted?.at.depth).toBe(1);
 			expect(port.entryShift(shifted!, draft, "", 1)).toBeNull();
@@ -208,8 +223,19 @@ export function describeScreenPort(name: string, make: PortMaker): void {
 
 		it("opens the plus's field in the day's list while it shows, else in Inbox", async () => {
 			const port = await make(0);
-			expect(port.newTaskPlace(0, ["day"]).list).toBe("day");
-			expect(port.newTaskPlace(0, ["inbox", "soon"]).list).toBe("inbox");
+			expect(port.newTaskPlace(0, ["day"])?.list).toBe("day");
+			expect(port.newTaskPlace(0, ["inbox", "soon"])?.list).toBe("inbox");
+		});
+
+		it("takes a card let go on a column's title into that list (F159); Done's title takes none", async () => {
+			const port = await make(0);
+			expect(port.titleDrop("done", 0)).toBeNull();
+			const to = port.titleDrop("soon", 0);
+			expect(to).toMatchObject({ list: "soon", title: true });
+			const id = firstTask(port.read(0), "inbox");
+			expect(port.takes(id, to!)).toBe(true);
+			await port.move(id, to!);
+			expect(port.read(0).lists.soon.rows.some((row) => row.kind === "task" && row.id === id)).toBe(true);
 		});
 	});
 }

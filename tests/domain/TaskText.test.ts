@@ -2,6 +2,17 @@ import { describe, expect, it } from "vitest";
 import { plainText, textParts } from "../../core/domain/TaskText";
 
 describe("textParts", () => {
+	it("opens only the web, mail and Obsidian's own addresses; a link of another scheme stays text as typed", () => {
+		expect(textParts("[сайт](https://a.ru) [письмо](mailto:a@b.ru) [заметка](obsidian://open?vault=V)")).toEqual([
+			{ kind: "url", label: "сайт", target: "https://a.ru" },
+			{ kind: "text", text: " " },
+			{ kind: "url", label: "письмо", target: "mailto:a@b.ru" },
+			{ kind: "text", text: " " },
+			{ kind: "url", label: "заметка", target: "obsidian://open?vault=V" },
+		]);
+		expect(textParts("Не [жми](javascript:alert(1)) и [файл](file:///etc/passwd)")).toEqual([{ kind: "text", text: "Не [жми](javascript:alert(1)) и [файл](file:///etc/passwd)" }]);
+	});
+
 	it("keeps text without links whole", () => {
 		expect(textParts("Купить молоко")).toEqual([{ kind: "text", text: "Купить молоко" }]);
 	});

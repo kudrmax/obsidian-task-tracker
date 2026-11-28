@@ -2779,8 +2779,13 @@ function projectHolder(doc, entry) {
 
 // core/application/projects.ts
 var NO_PROJECT = "No project";
+var treesOf = /* @__PURE__ */ new WeakMap();
 function projectTreeOf(doc) {
-  return doc.projectTree().withMissing(taskProjects(doc));
+  const known = treesOf.get(doc);
+  if (known) return known;
+  const tree = doc.projectTree().withMissing(taskProjects(doc));
+  treesOf.set(doc, tree);
+  return tree;
 }
 var ProjectIndex = class {
   constructor(tree) {
@@ -3333,7 +3338,7 @@ function taskMenu(items, today, levels, labels, offer, of = A_LIST_CARD, project
     repeatOf: repeatOf(items, today),
     statuses: menuStatuses(layout),
     statusTasks: statusFor,
-    peek: of.kind === "task" && statusFor[0]?.description != null ? statusFor[0] : null,
+    peek: of.kind === "task" && of.from !== "full" && statusFor[0]?.description != null ? statusFor[0] : null,
     levels: { tiles: levels.map((level) => ({ level, on: levelOn(items, level.prefix) })), disabled: priorityHolders(items).length === 0 },
     labels: { tiles: labels.map((label) => ({ label, on: labelOn(items, label.name) })), disabled: labelHolders(items).length === 0 },
     moves,
@@ -4075,6 +4080,9 @@ function dayNamed(text, today) {
 function weekdayName(date) {
   return REPEAT_WORDS.weekdays[weekdayOf(date)].name;
 }
+function firstDueDay(today) {
+  return today;
+}
 function daySide(date, today) {
   if (date === today) return "today";
   return date < today ? "past" : "future";
@@ -4759,6 +4767,9 @@ var DayServiceImpl = class {
   side(date) {
     return daySide(date, this.today());
   }
+  firstDueDay() {
+    return firstDueDay(this.today());
+  }
   clockAt(minute) {
     return clockOf(this.boundary(), minute);
   }
@@ -4961,6 +4972,7 @@ var TOKEN_RE = new RegExp(
   "gu"
 );
 var SCHEME_RE = /^[a-z][a-z\d+.-]*:/i;
+var SAFE_SCHEME_RE = /^(?:https?|mailto|obsidian):/i;
 var TRAILING_PUNCTUATION_RE = /[.,;:!?)\]}'"»]+$/u;
 function textParts(text) {
   const parts = [];
@@ -4992,8 +5004,8 @@ function linkOf(g) {
   }
   if (g.label !== void 0 && g.href !== void 0) {
     const href = g.href.startsWith("<") ? g.href.slice(1, -1) : g.href;
-    const part2 = SCHEME_RE.test(href) ? { kind: "url", label: g.label, target: href } : { kind: "note", label: g.label, target: decoded(href) };
-    return { part: part2, rest: "" };
+    if (!SCHEME_RE.test(href)) return { part: { kind: "note", label: g.label, target: decoded(href) }, rest: "" };
+    return SAFE_SCHEME_RE.test(href) ? { part: { kind: "url", label: g.label, target: href }, rest: "" } : null;
   }
   if (g.bare !== void 0) {
     const rest = TRAILING_PUNCTUATION_RE.exec(g.bare)?.[0] ?? "";
@@ -6174,19 +6186,38 @@ function tasksOf(doc) {
 function counts(entry) {
   return isOpen(entry.task.status) ? entry.section !== "done" : true;
 }
+var statusesOf = /* @__PURE__ */ new WeakMap();
 function projectStatuses(tree, doc) {
-  const tasks = tasksOf(doc).filter(counts);
+  const ofDoc = statusesOf.get(doc) ?? /* @__PURE__ */ new WeakMap();
+  statusesOf.set(doc, ofDoc);
+  const known = ofDoc.get(tree);
+  if (known) return known;
+  const byProject = tasksByProject(doc);
   const statuses = /* @__PURE__ */ new Map();
   const visit = (node) => {
     const children = node.children.map(visit);
-    const own = tasks.filter((entry) => namesProject(entry.task.projects, node.name));
+    const key = projectKey(node.name);
+    const own = byProject.get(key) ?? [];
     const total = own.length + children.reduce((sum, child) => sum + child.tasks, 0);
     const status = own.some((e) => isOpen(e.task.status)) || children.some((c) => c.status === "active") ? "active" : total === 0 || children.some((c) => c.status !== "done") ? "waiting" : "done";
-    statuses.set(projectKey(node.name), status);
+    statuses.set(key, status);
     return { status, tasks: total };
   };
   tree.roots.forEach(visit);
+  ofDoc.set(tree, statuses);
   return statuses;
+}
+function tasksByProject(doc) {
+  const byProject = /* @__PURE__ */ new Map();
+  for (const entry of tasksOf(doc)) {
+    if (!counts(entry)) continue;
+    for (const key of new Set(entry.task.projects.map(projectKey))) {
+      const own = byProject.get(key);
+      if (own) own.push(entry);
+      else byProject.set(key, [entry]);
+    }
+  }
+  return byProject;
 }
 function subprojectsOn(state) {
   return state.subprojects !== false;
@@ -6539,7 +6570,18 @@ function projectsGap(rows, gap, depth, lifted2) {
   }
   const below = live.rows[i];
   const place = { parent, before: below && below.depth === level ? below.title : null };
-  return { place, depth: level };
+  const now = lifted2 ? standing(rows, lifted2) : null;
+  return { place, depth: level, moves: now === null || now.parent !== place.parent || now.before !== place.before };
+}
+function standing(rows, node) {
+  const end = rows.findIndex((row) => row.kind === "none");
+  const tree = rows.slice(0, end < 0 ? rows.length : end).filter((row) => row.kind === "project");
+  const at = tree.findIndex((row) => sameNode(row.node, node));
+  if (at < 0) return null;
+  const depth = tree[at].depth;
+  const parent = depth === 0 ? null : tree.slice(0, at).reverse().find((row) => row.depth === depth - 1)?.title ?? null;
+  const next = tree.slice(at + 1).find((row) => row.depth <= depth);
+  return { parent, before: next && next.depth === depth ? next.title : null };
 }
 var PROJECTS_HOVER_MS = 600;
 var PROJECTS_INDENT = 12;
@@ -6563,11 +6605,12 @@ var SUBPROJECTS_WORD = "Subprojects";
 var ICONS = { twoColumns: "columns-2", allColumns: "columns-4", rows: "rows-3", byProject: "folder-tree" };
 var ROW_LISTS = ["inbox", "backlog", "soon", "day"];
 function offered(ask) {
-  if (ask.note) return ["rows", "byProject"];
-  return ["twoColumns", ...ask.wide ? ["allColumns"] : [], "rows", "byProject"];
+  const rows = ask.rows ? ["rows"] : [];
+  if (ask.note) return [...rows, "byProject"];
+  return ["twoColumns", ...ask.wide ? ["allColumns"] : [], ...rows, "byProject"];
 }
 function defaultMode(ask) {
-  return ask.note ? "rows" : "twoColumns";
+  return ask.note ? offered(ask)[0] : "twoColumns";
 }
 function keptMode(state, ask) {
   return ask.note ? state.noteView : state.view;
@@ -6576,6 +6619,10 @@ function viewContext(node, mode, note, subprojects = true) {
   const base = note ? ["note", mode] : ["screen", node, mode];
   return JSON.stringify(subprojects ? base : [...base, "own"]);
 }
+function viewPlates(node, mode) {
+  const plate = node !== null || mode === "rows" ? PROJECTS_WORDS.noTasks : null;
+  return { inbox: plate, backlog: plate, soon: plate, day: plate };
+}
 function viewChoice(state, ask) {
   const modes = offered(ask);
   const kept = keptMode(state, ask);
@@ -6583,8 +6630,7 @@ function viewChoice(state, ask) {
   const mode = ask.closed && ask.node !== null ? "byProject" : chosen;
   const label = (m) => m === "twoColumns" && !ask.wide ? VIEW_WORDS.columns : VIEW_WORDS[m];
   const options = modes.map((m) => ({ mode: m, label: label(m), icon: ICONS[m], checked: m === chosen }));
-  const plate = ask.node !== null || mode === "rows" ? PROJECTS_WORDS.noTasks : null;
-  const plates = { inbox: plate, backlog: plate, soon: plate, day: plate };
+  const plates = viewPlates(ask.node, mode);
   const ribbon = mode === "twoColumns" && !ask.note;
   const subprojects = ask.branches ? { label: SUBPROJECTS_WORD, checked: subprojectsOn(state) } : null;
   return {
@@ -6603,9 +6649,9 @@ function viewChoice(state, ask) {
     subprojects
   };
 }
-function firstViewOf(state, wide, note, title, branches) {
+function firstViewOf(state, wide, note, title, branches, rows) {
   const node = note ? "note" : state.selected === void 0 || state.selected === "all" ? null : state.selected;
-  return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches });
+  return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches, rows });
 }
 function toggledSubprojects(state) {
   return { ...state, subprojects: !subprojectsOn(state) };
@@ -6789,8 +6835,9 @@ function descriptionOpen(description) {
 function descriptionTyped(state) {
   return { ...state, typed: true };
 }
-function descriptionSave(state) {
-  return { state: { ...state, typed: false }, write: state.typed };
+function descriptionSave(state, text) {
+  const write = state.typed;
+  return { state: { file: write && text !== void 0 ? text : state.file, typed: false }, write };
 }
 function descriptionRead(state, description, editor) {
   const elsewhere = description !== state.file;
@@ -7136,6 +7183,40 @@ function dropMoves(tasks, to, day) {
     return move.kind === "toTime" || move.kind === "clearSlot" ? [] : [{ key, change: move }];
   });
   return { kind: "many", steps };
+}
+
+// core/application/picks.ts
+var NO_PICKS = { picking: false, picked: [], anchor: null };
+function togglePick(picks, id) {
+  if (picks.picked.includes(id)) return { ...picks, picked: picks.picked.filter((other) => other !== id), anchor: null };
+  return { ...picks, picked: [...picks.picked, id], anchor: id };
+}
+function pickRun(picks, id, cards) {
+  const from = picks.anchor === null ? -1 : cards.indexOf(picks.anchor);
+  const to = cards.indexOf(id);
+  if (from < 0 || to < 0) return togglePick(picks, id);
+  const run = cards.slice(Math.min(from, to), Math.max(from, to) + 1).filter((other) => other !== id && !picks.picked.includes(other));
+  return { ...picks, picked: [...picks.picked, ...run, ...picks.picked.includes(id) ? [] : [id]], anchor: id };
+}
+function tapPick(picks, id, from, cards, keys) {
+  const pickable = canPick(from);
+  if (picks.picking) return { took: true, picks: pickable ? togglePick(picks, id) : picks, opens: null };
+  if (pickable && keys.mod) return { took: true, picks: togglePick(picks, id), opens: null };
+  if (pickable && keys.shift && picks.picked.length > 0) return { took: true, picks: pickRun(picks, id, cards), opens: null };
+  if (picks.picked.includes(id) && picks.picked.length > 1) return { took: true, picks, opens: "bulk" };
+  return { took: false, picks: NO_PICKS, opens: "own" };
+}
+function setPicking(picks, on) {
+  return on ? { ...picks, picking: true } : NO_PICKS;
+}
+function pressedBeside(picks) {
+  return picks.picking ? picks : NO_PICKS;
+}
+function canLift(_picks, _id) {
+  return true;
+}
+function liftedPicks(picks, id) {
+  return picks.picking || picks.picked.includes(id) ? picks : NO_PICKS;
 }
 
 // core/application/projectsDrop.ts
@@ -8706,11 +8787,12 @@ function slotted(item) {
   return { slot: item.slot, open: item.open };
 }
 var TaskReads = class {
-  constructor(rules, settings, clock, source = NO_PROJECT_SOURCE) {
+  constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows) {
     this.rules = rules;
     this.settings = settings;
     this.clock = clock;
     this.source = source;
+    this.rows = rows;
     /** A funnel list's column title: its name; the day's list draws the day's own. */
     this.columnTitle = (list) => list === "day" ? null : this.listName(list);
   }
@@ -8748,7 +8830,7 @@ var TaskReads = class {
     const node = chosenNode(state, tree);
     const filter = node === null ? null : this.filterOf(node, tree, s?.doc ?? null, true);
     const closed = node !== null && nodeHeader(node, tree, s?.doc ?? null).closed;
-    const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null) });
+    const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows });
     const reason = panelReason(state);
     return {
       filter,
@@ -8760,6 +8842,18 @@ var TaskReads = class {
       place: funnelPlaceOf(state.place)
     };
   }
+  /**
+   * The main screen's view under `node` (null: no filter), whatever node the device chose, or with `note` a project
+   * note's block's: a screen drawn in its own context reads its view in it. Without a file, the unfiltered view.
+   */
+  viewInRead(node, wide, note = false) {
+    const view = (s, at) => {
+      const tree = s ? projectTreeOf(s.doc) : ProjectTree.EMPTY;
+      const closed = at !== null && nodeHeader(at, tree, s?.doc ?? null).closed;
+      return viewChoice(this.source.screen(), { node: at, closed, wide, note, title: this.columnTitle, branches: hasSubprojects(at, tree, s?.doc ?? null), rows: this.rows });
+    };
+    return { reads: true, tidies: true, missing: () => view(null, null), answer: (s) => view(s, node) };
+  }
   /** The block at the end of the note at `path`: null for a note no project has, and without a file. */
   projectNoteViewRead(path, wide) {
     return { reads: true, tidies: true, missing: () => null, answer: (s) => this.projectNoteView(s, path, wide) };
@@ -8770,13 +8864,13 @@ var TaskReads = class {
     if (name === null) return null;
     const node = projectNodeOf(name);
     const closed = nodeHeader(node, tree, s.doc).closed;
-    const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc) });
+    const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc), rows: this.rows });
     return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: true, place: funnelPlaceOf(this.source.screen().place) };
   }
   /** The view before the first read: the device's state alone (`firstViewOf`). */
   firstView(wide, note) {
     const state = this.source.screen();
-    return firstViewOf(state, wide, note, this.columnTitle, hasSubprojects(state.selected, this.source.tree(), null));
+    return firstViewOf(state, wide, note, this.columnTitle, hasSubprojects(state.selected, this.source.tree(), null), this.rows);
   }
   /** The device's Subprojects setting (`subprojectsOn`): what every filtered read and write goes by. */
   subprojects() {
@@ -8785,6 +8879,18 @@ var TaskReads = class {
   /** Whether `filter` hides `item`'s task from the screen: a subtask goes by its top task. */
   filterHidesRead(item, filter) {
     return { reads: filter !== null, tidies: true, missing: () => false, answer: (s) => s ? this.filterHides(s, item, filter) : false };
+  }
+  /** Where a found task is shown in `at`'s view (`TaskService.foundAt`). */
+  foundAtRead(item, at) {
+    return { reads: true, tidies: true, answer: (s) => this.foundAt(s, item, at) };
+  }
+  foundAt(s, item, at) {
+    const screen = this.screenOf(s, item);
+    const tree = projectTreeOf(s.doc);
+    const closed = at.node !== null && nodeHeader(at.node, tree, s.doc).closed;
+    const view = viewChoice(this.source.screen(), { node: at.node, closed, wide: at.wide, note: at.note, title: this.columnTitle, branches: hasSubprojects(at.node, tree, s.doc), rows: this.rows });
+    if (screen.kind === "list" && screen.list === "done" && !view.ribbon) return { kind: "full" };
+    return { kind: "screen", screen, clearsFilter: this.filterHides(s, item, at.node) };
   }
   filterHides({ doc }, item, filter) {
     const tree = projectTreeOf(doc);
@@ -9517,6 +9623,17 @@ var TaskWrites = class {
   moveGroup(list, group, place) {
     return nothing(this.rules.moveGroup(list, group, place));
   }
+  /** The screen of `day` once `moveGroup(list, group, place)` is written, writing nothing: the move tried over the file as read, as `dropPreview` tries a drop. */
+  groupPreview(list, group, place, day, filter) {
+    const move = this.moveGroup(list, group, place);
+    return {
+      reads: true,
+      answer: (s) => {
+        const after = move.operation ? this.rules.trial(s.doc, move.operation).after : s.doc;
+        return this.reads.screen({ text: after.serialize(), doc: after, today: s.today, boundary: s.boundary }, day, filter);
+      }
+    };
+  }
   /** Reads first only when there is a name to write: a blank one or the section's own answers false at once. */
   renameGroup(list, group, name) {
     const operation = this.rules.renameGroup(list, group, name);
@@ -9819,6 +9936,10 @@ var SnapshotReader = class _SnapshotReader {
     this.screens.set(date, screen);
     return screen;
   }
+  view(wide, notePath) {
+    if (notePath === null) return this.answer(this.reads.viewInRead(this.filter, wide));
+    return this.answer(this.reads.projectNoteViewRead(notePath, wide))?.view ?? this.answer(this.reads.viewInRead(this.filter, wide, true));
+  }
   columnView(column, date) {
     return this.reads.columnView(this.screen(date), column);
   }
@@ -9828,6 +9949,9 @@ var SnapshotReader = class _SnapshotReader {
   }
   dropPreview(tasks, to, day) {
     return this.answer(this.writes.dropPreview(tasks, to, day, this.filter, this.carry()));
+  }
+  groupPreview(list, group, place, day) {
+    return this.answer(this.writes.groupPreview(list, group, place, day, this.filter));
   }
   takes(origins, to) {
     return this.answer(this.reads.takesRead(origins, to));
@@ -9857,7 +9981,7 @@ var SnapshotReader = class _SnapshotReader {
 
 // core/application/TaskServiceImpl.ts
 var TaskServiceImpl = class {
-  constructor(store, settings, clock, history = null, legacyProjects = NO_PROJECTS, projectsScreenStore = memoryProjectsScreen(), identity = new TaskIdentity()) {
+  constructor(store, settings, clock, history = null, legacyProjects = NO_PROJECTS, projectsScreenStore = memoryProjectsScreen(), identity = new TaskIdentity(), drawsRows) {
     this.store = store;
     this.settings = settings;
     this.history = history;
@@ -9869,7 +9993,7 @@ var TaskServiceImpl = class {
     this.unsubscribeProjects = null;
     this.normalized = null;
     this.rules = new TaskRules(settings, clock, identity, true, { list: () => legacyProjects.list(), ready: () => legacyProjects.ready?.() ?? true });
-    this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() });
+    this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows);
     this.writes = new TaskWrites(this.rules, this.reads);
     this.dropGesture();
   }
@@ -9932,6 +10056,10 @@ var TaskServiceImpl = class {
   firstView(wide, note) {
     if (!note) this.dropGesture();
     return this.reads.firstView(wide, note);
+  }
+  async foundAt(item, at) {
+    await this.run(this.writes.revealUnfold(item));
+    return this.ask(this.reads.foundAtRead(item, at));
   }
   filterHides(item, filter) {
     return this.ask(this.reads.filterHidesRead(item, filter));
@@ -10297,6 +10425,9 @@ var TaskServiceImpl = class {
   moveGroup(list, group, place) {
     return this.run(this.writes.moveGroup(list, group, place));
   }
+  groupPreview(list, group, place, day, filter) {
+    return this.ask(this.writes.groupPreview(list, group, place, day, filter));
+  }
   async renameGroup(list, group, name) {
     return this.run(await this.ask(this.writes.renameGroup(list, group, name)));
   }
@@ -10578,7 +10709,7 @@ var UndoHistory = class {
 function composeCore(ports) {
   const identity = new TaskIdentity();
   const undo = new UndoHistory(ports.tasksFile, identity);
-  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity);
+  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows);
   const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
   const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker);
   const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });
@@ -10672,6 +10803,7 @@ function countOf(text) {
 var SECTION_ORDER = ["inbox", "now", "soon", "backlog", "done"];
 var MARKER_ORDER = ["dueDateMarker", "slotMarker", "alarmSlotMarker", "liveSlotMarker", "silentSlotMarker", "repeatMarker", "collapsedMarker"];
 var DAY_START_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+var DAY_START_CHOICES = DAY_START_HOURS.map((hour) => ({ hour, label: minutesToHHMM(hour * 60) }));
 var SettingsServiceImpl = class {
   constructor(store) {
     this.store = store;
@@ -10714,6 +10846,7 @@ var SettingsServiceImpl = class {
       refreshSeconds: s.google.refreshSeconds,
       workCalendarFile: s.workCalendarFile,
       dayStartHours: DAY_START_HOURS,
+      dayStartChoices: DAY_START_CHOICES,
       googleClientReady: s.google.clientId !== "",
       googleLoggedIn: googleLoggedIn(s)
     };
@@ -10996,6 +11129,10 @@ var TASKS = {
     if (note !== true) c.keepProjectsScreen(gestureGone(c.projectsScreen));
     return c.reads.firstView(wide === true, note === true);
   },
+  foundAt: (c, [item, at]) => {
+    c.run(c.writes.revealUnfold(item));
+    return c.ask(c.reads.foundAtRead(item, at));
+  },
   filterHides: (c, [item, filter]) => c.ask(c.reads.filterHidesRead(item, filter ?? null)),
   startCarry: (c, [start2, wide]) => c.keepProjectsScreen(carryStarted(c.projectsScreen, start2, wide === true, c.tree())),
   carryAt: (c, [at, nowMs]) => {
@@ -11101,6 +11238,7 @@ var TASKS = {
   createGroup: (c, [key, list, name, date]) => c.run(c.writes.createGroup(key, list, name, date ?? void 0)),
   toSection: (c, [keys, name]) => c.run(c.writes.toSection(KEPT(c), keys, name ?? null)),
   moveGroup: (c, [list, group, place]) => c.run(c.writes.moveGroup(list, group ?? null, place)),
+  groupPreview: (c, [list, group, place, day, filter]) => c.ask(c.writes.groupPreview(list, group ?? null, place, day, filter)),
   renameGroup: (c, [list, group, name]) => c.run(c.ask(c.writes.renameGroup(list, group, name))),
   removeGroup: (c, [list, group]) => c.run(c.writes.removeGroup(list, group)),
   createSection: (c, [name, place]) => c.run(c.writes.createSection(name, place)),
@@ -11151,6 +11289,7 @@ var DAYS = {
   dayNamed: (c, [text]) => dayNamed(String(text), c.rules.today()),
   weekday: (_c, [date]) => weekdayName(date),
   side: (c, [date]) => daySide(date, c.rules.today()),
+  firstDueDay: (c) => firstDueDay(c.rules.today()),
   clockAt: (c, [minute]) => clockOf(boundaryOf2(c), minute),
   hourLabels: (c) => hourLabels(boundaryOf2(c)),
   offset: (_c, [from, to]) => daysBetween(from, to),
@@ -11419,12 +11558,20 @@ var RULES = {
   repeatSentence,
   onTheDay,
   canPick,
+  togglePick,
+  pickRun,
+  tapPick,
+  setPicking,
+  pressedBeside,
+  canLift,
+  liftedPicks,
   listCardMenuFrom,
   originOf,
+  viewPlates,
   shownChange: (before, after) => shownChange(settingsOf(before), settingsOf(after)),
   undoNotice
 };
-var CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
+var CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
 var TIMELINE = {
   zoomLevels: (c) => zoomLevelsOf(c.context.settings?.trim() ? JSON.parse(c.context.settings) : null)
 };
@@ -11503,7 +11650,7 @@ var REPEAT_PAGE = {
 var DESCRIPTION = {
   open: (_c, [description]) => descriptionOpen(description ?? null),
   typed: (_c, [state]) => descriptionTyped(state),
-  save: (_c, [state]) => descriptionSave(state),
+  save: (_c, [state, text]) => descriptionSave(state, text === void 0 || text === null ? void 0 : String(text)),
   read: (_c, [state, description, editor]) => descriptionRead(state, description ?? null, editor)
 };
 var NOTES = {
@@ -11770,7 +11917,9 @@ async function composeAgent(host) {
     work: { export: () => void 0 },
     isPhone: () => false,
     projects: NO_NOTES,
-    projectsScreen: runProjectsScreen(host.subprojects)
+    projectsScreen: runProjectsScreen(host.subprojects),
+    /** The program answers as the plugin's screen reads, which has no Rows (Decision 176). */
+    drawsRows: false
   });
   return core.agent;
 }

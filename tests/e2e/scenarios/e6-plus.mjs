@@ -104,7 +104,9 @@ export default {
 		await key("Escape", "Escape", 27);
 		await sleep(300);
 		inbox = await file();
-		t.expect(inbox.indexOf("Через плюс:0") === inbox.indexOf(`${target.title}:0`) - 1, `the task written where the plus was let go, before «${target.title}»: ${JSON.stringify(inbox)}`);
+		/** Before the card it was let go on, at that card's level: a sibling of a subtask is a subtask too. */
+		const before = inbox.findIndex((x) => x.startsWith(`${target.title}:`));
+		t.expect(before > 0 && inbox[before - 1] === `Через плюс:${inbox[before].split(":").at(-1)}`, `the task written where the plus was let go, before «${target.title}», at its level: ${JSON.stringify(inbox)}`);
 
 		await press("down", plus);
 		for (let i = 1; i <= 8; i++) {

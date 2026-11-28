@@ -69,7 +69,7 @@ import type { ViewLayout } from "./viewLayout";
 export { endsSelection } from "./projectsCarry";
 export { FUNNEL_PLACES, funnelPlaceOf, funnelPlaceShowing, stepFunnel, type FunnelAt, type FunnelPlace, type FunnelSpot } from "./screenPlaces";
 /** The view modes' words, the lists the rows mode stacks, and the lists a field can stand in for a mode and a place. */
-export { ROW_LISTS, VIEW_WORDS, viewContext, viewEntryLists } from "./viewModes";
+export { ROW_LISTS, VIEW_WORDS, viewContext, viewEntryLists, viewPlates } from "./viewModes";
 /** The Projects screen's list as the quick entry reads it: a list the field stands in, like a funnel's column. */
 export { projectsEntryLook, type EntryListLook, type EntryPart } from "./projectsEntry";
 /**
@@ -603,6 +603,8 @@ export interface ScreenReader {
 	item(id: string): TaskItem | null;
 	/** `TaskService.dropPreview(tasks, to, day, filter)`. */
 	dropPreview(tasks: readonly DroppedTask[], to: DropTo, day: LocalDate): DropPreview;
+	/** The screen of `day` once the section `group` of `list` is moved to `place` (`TaskService.moveGroup`), writing nothing. */
+	groupPreview(list: GroupedList, group: GroupName, place: GroupPlace, day: LocalDate): ScreenView;
 	/** `TaskService.takes(origins, to)`. */
 	takes(origins: readonly DropOrigin[], to: DropTo): boolean;
 	/** `TaskService.menu` of the task `id`, opened `from` a place of the screen of `day`; null for no such task. */
@@ -613,6 +615,12 @@ export interface ScreenReader {
 	resizedSlot(id: string, day: LocalDate, edge: ResizeEdge, minute: number, minDurationMin: number): Slot | null;
 	/** A reader over the same read under another project filter, at once: no read of the file; itself for its own filter. */
 	within(filter: ProjectsNodeId | null): ScreenReader;
+	/**
+	 * The view a screen in this reader's filter draws, on a `wide` screen or not: the main screen's (`funnelView`'s choice,
+	 * but under this filter, never the device's chosen node), or, for the block of the note at `notePath`, that block's
+	 * (`projectNoteView`'s). The device's mode and Subprojects as kept now.
+	 */
+	view(wide: boolean, notePath: string | null): ViewChoice;
 }
 
 /** A quick move of a task menu: Today, Tomorrow, or Pick a date, which asks for the day. */
@@ -661,6 +669,8 @@ export type MenuFrom = DropColumn | "timeline" | "done" | "stack" | "full" | "fu
 export { canPick } from "./menus";
 /** The `MenuFrom` of a task's card in its list column: Now's in the day's list, Done's in Done. */
 export { listCardMenuFrom } from "./menus";
+/** Select tasks' picks (`Picks`) and what a tap, ⌘-click, Shift-click, a press beside the cards and a lift do to them; any card may be lifted. */
+export { canLift, liftedPicks, NO_PICKS, pickRun, type PickKeys, type Picks, type PickTap, pressedBeside, setPicking, tapPick, togglePick } from "./picks";
 
 /** A picked task of the bulk menu and the column its card stands in. */
 export interface PickedTask {
@@ -804,7 +814,7 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	/**
 	 * The task whose description stands by one task's menu, a tap on it opening that task on the whole screen: the task
 	 * the status tiles write (a folded card's shown step, else the task itself), when it has a description. Null without
-	 * one, and in the bulk menu.
+	 * one, in the bulk menu, and in the menu of the task the full screen shows (its «⋯»: the notes stand on the screen).
 	 */
 	readonly peek: TaskItem | null;
 	/** In the settings' order; `disabled` while none of the tasks may have a priority (they carry labels). */
@@ -1130,6 +1140,16 @@ export interface ProjectsDropPreview {
  * Backlog, Soon and the day's list stacked (`ViewChoice.rows`), the timeline beside them; `byProject` the chosen node's
  * tasks in its subprojects' parts (`projectsScreen(node)`).
  */
+/** The view a found task is shown in: the screen's filter (null: none), its width, a note's block or the main screen. */
+export interface FoundAsk {
+	readonly node: ProjectsNodeId | null;
+	readonly wide: boolean;
+	readonly note: boolean;
+}
+
+/** Where a found task is shown (`TaskService.foundAt`). */
+export type FoundPlace = { readonly kind: "full" } | { readonly kind: "screen"; readonly screen: TaskScreen; readonly clearsFilter: boolean };
+
 export type ViewMode = "twoColumns" | "allColumns" | "rows" | "byProject";
 
 /** A row of the view button's menu: the mode, its words, its icon (a Lucide name), and the check on the current one. */
@@ -1292,6 +1312,8 @@ export interface FunnelView {
 export interface ProjectsLanding {
 	readonly place: TreePlace;
 	readonly depth: number;
+	/** The lifted project would stand elsewhere than it stands (always for the plus): a let-go there moves it. */
+	readonly moves: boolean;
 }
 /**
  * The tree's gaps: `projectsLevels(rows, gap, lifted)` the depths a gap may take (`gap` before row `gap`, `rows.length`
@@ -1572,6 +1594,12 @@ export interface TaskService {
 	 */
 	filterHides(item: TaskItem, filter: ProjectsNodeId | null): Promise<boolean>;
 	/**
+	 * A found task shown in a screen's view (`at`): as `reveal` unfolds it, then where that view shows it. `full`: no place of
+	 * the view shows it (Done outside two columns' ribbon, Decision 177), it opens on the full screen and the filter stays;
+	 * else its screen, and whether `at`'s filter hides it (`filterHides`: a main screen takes the filter off first).
+	 */
+	foundAt(item: TaskItem, at: FoundAsk): Promise<FoundPlace>;
+	/**
 	 * A card or several, or the plus, lifted for a carry that may reach the projects' panel, on a `wide` screen or not: the
 	 * core keeps what it carries and the filter it was lifted under. A carry under way is replaced.
 	 */
@@ -1824,6 +1852,8 @@ export interface TaskService {
 	toSection(keys: readonly TaskKey[], name: GroupName): Promise<void>;
 	/** A lifted section let go (sections spec §5.4); No section moves too. */
 	moveGroup(list: GroupedList, group: GroupName, place: GroupPlace): Promise<void>;
+	/** The screen of `day` (under `filter`) once `moveGroup(list, group, place)` is written, writing nothing: what a lifted section let go draws until the write is read back. */
+	groupPreview(list: GroupedList, group: GroupName, place: GroupPlace, day: LocalDate, filter?: ProjectsNodeId | null): Promise<ScreenView>;
 	/**
 	 * The name as typed, trimmed: a blank one or the section's own writes nothing; a name the list has merges the two; the No
 	 * section name hands the tasks to it. Resolves true when it wrote.
@@ -1939,6 +1969,8 @@ export interface DayService {
 	weekday(date: LocalDate): string;
 	/** Which side of today `date` is. */
 	side(date: LocalDate): DaySide;
+	/** The first day Pick a date offers (the menu's and the new task's bar's): the days before it are drawn but can't be picked (`firstDueDay`). */
+	firstDueDay(): LocalDate;
 	/** The clock `minute` minutes after the day's start, by the hour the day starts at: `"14:15"`; past midnight from `"00:00"`. */
 	clockAt(minute: number): string;
 	/** The labels of the timeline's hour lines, from the hour the day starts at: `"05"`, `"06"`, …, `"04"`. */
@@ -1954,6 +1986,12 @@ export interface DayService {
 	onDayChange(listener: (change: DayChange) => void, ready?: () => boolean): () => void;
 	/** A minute's check that waited for a listener to be ready runs now; without one waiting, nothing happens. */
 	catchUp(): void;
+}
+
+/** An hour Day starts at offers: the hour, and how the clock writes it. */
+export interface DayStartChoice {
+	readonly hour: number;
+	readonly label: string;
 }
 
 /** What a step back or forward did: changed the file, found nothing to do, or found its lines edited since and left the file as it is. */
@@ -2236,6 +2274,8 @@ export interface SettingsForm {
 	readonly workCalendarFile: string;
 	/** The hours a day may start at, in order: Day starts at offers them. */
 	readonly dayStartHours: readonly number[];
+	/** The same hours with their words as Day starts at shows them (`05:00`): the label is the core's, never a frontend's. */
+	readonly dayStartChoices: readonly DayStartChoice[];
 	/** A client id is filled in, so Log in can open Google; without one the account asks for it first. */
 	readonly googleClientReady: boolean;
 	/** Google is logged in (in Obsidian: the settings keep its token), so the plugin fetches its calendars. */

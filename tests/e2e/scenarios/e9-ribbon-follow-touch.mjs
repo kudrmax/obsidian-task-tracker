@@ -45,7 +45,8 @@ export default {
 		await is(["Soon", "Today"], "a flick back: one stop");
 		t.expect(one.length === 0, `frames of a flick: ${JSON.stringify(one.slice(0, 3))}`);
 
-		const far = await t.frames(() => t.input.swipe({ x: view.left + view.width * 0.05, y }, { x: view.left + view.width * 0.98, y: y + 2 }, { steps: 5, stepMs: 10 }), { cast: "far-flick", maxStep: 260 });
+		/** From just past the folder button, which stands at the start of the titles' row (F208): a press on it is the button's. */
+		const far = await t.frames(() => t.input.swipe({ x: view.left + view.width * 0.15, y }, { x: view.left + view.width * 0.98, y: y + 2 }, { steps: 5, stepMs: 10 }), { cast: "far-flick", maxStep: 260 });
 		await t.sleep(500);
 		await is(["Inbox", "Soon"], "a long fast flick back: still one stop");
 		t.expect(far.length === 0, `frames of a long flick: ${JSON.stringify(far.slice(0, 3))}`);

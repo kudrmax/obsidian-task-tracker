@@ -3,14 +3,14 @@
  * поля»): on the phone a bar on the view's bottom, on the Mac a capsule right under the field, right edges together, 8 px
  * from it. The level buttons move the field in and out, the focus staying in the field; the flag's levels colour the flag
  * and the field and are written with the task; a project picked lights its button, is written, and stays for the next
- * field; the place moves the field to the end of another list (the ribbon turning to it) or a picked day, or writes to
- * Backlog with the field where it stands; the calendar's field has the flag and the project only. While a task is typed
+ * field; the place moves the field to the end of another list (the ribbon turning to it; Backlog under Inbox, F27) or a
+ * picked day; the calendar's field has the flag and the project only. While a task is typed
  * the screen is `is-entering`, which keeps Obsidian's phone toolbar away.
  */
 export default {
 	name: "e15-quick-bar",
 	features: ["E4: the new task's bar (F184–F189)"],
-	cases: ["levels and flag", "project", "place", "calendar", "panels and escape", "picked day", "place out of sight"],
+	cases: ["levels and flag", "labels", "labels alone", "project", "place", "calendar", "panels and escape", "picked day", "place out of sight"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const enter = async () => {
@@ -75,6 +75,43 @@ export default {
 			await t.sleep(200);
 			t.expect((await box(".tc-bar-flag"))?.priority === "orange", "a typed prefix lights the flag");
 		}
+		/**
+		 * The acceptance pass (step 9): the flag's panel showed the levels alone, the labels docs/plugin/tasks.md promises
+		 * under them gone with the rebuilt bar. They come from the core through the port, as the menu's do.
+		 */
+		if (item === "labels") {
+			await t.cdp.eval(`(async () => { await window.__tcStand.setLabels(["Фан", "Важное"]); return 1; })()`);
+			await t.setStop("soon");
+			await plus();
+			await press(".tc-bar-flag");
+			const words = () => t.cdp.eval(`[...document.querySelectorAll(".tc-quick-panel .tc-menu-tile")].map((b) => ({ word: b.querySelector(".tc-menu-tile-label")?.textContent, on: b.classList.contains("is-on") || b.getAttribute("aria-pressed") === "true", off: b.disabled }))`);
+			const shown = await words();
+			t.expect(JSON.stringify(shown.map((w) => w.word)) === JSON.stringify(["p1", "p2", "Фан", "Важное"]), `the flag's panel: the levels, then the labels: ${JSON.stringify(shown)}`);
+			await t.shot("flag-labels");
+			await tile("Фан");
+			t.expect((await t.cdp.eval(`!!document.querySelector(".tc-quick-panel")`)) === true, "a label tapped keeps the panel open");
+			await tile("Важное");
+			const dimmed = await words();
+			t.expect(dimmed.filter((w) => w.word === "p1" || w.word === "p2").every((w) => w.off), `a label on dims the levels, as the core's marks say: ${JSON.stringify(dimmed)}`);
+			t.expect(dimmed.filter((w) => w.word === "Фан" || w.word === "Важное").every((w) => !w.off), `the labels stay to be chosen: ${JSON.stringify(dimmed)}`);
+			const flag = await box(".tc-bar-flag");
+			t.expect(flag?.set === true, `the flag takes the first label's colour: ${JSON.stringify(flag)}`);
+			await press(".tc-bar-flag");
+			await type("Дело с метками");
+			await enter();
+			const written = await line("Дело с метками");
+			t.expect(written.includes("#label/Фан") && written.includes("#label/Важное"), `written with both labels: ${written}`);
+		}
+		/** Max's settings have labels and no levels: the flag stood out of the bar, drawn by its level action alone. */
+		if (item === "labels alone") {
+			await t.cdp.eval(`(async () => { await window.__tcStand.setLevels([]); await window.__tcStand.setLabels(["Фан", "Важное"]); return 1; })()`);
+			await t.setStop("soon");
+			await plus();
+			await press(".tc-bar-flag");
+			const words = await t.cdp.eval(`[...document.querySelectorAll(".tc-quick-panel .tc-menu-tile-label")].map((e) => e.textContent)`);
+			t.expect(JSON.stringify(words) === JSON.stringify(["Фан", "Важное"]), `the flag stands for the labels alone, its panel holding them: ${JSON.stringify(words)}`);
+			t.expect((await t.cdp.eval(`document.querySelectorAll(".tc-quick-panel .tc-menu-tiles").length`)) === 1, "no empty group of levels over them");
+		}
 		if (item === "project") {
 			await t.setStop("soon");
 			await plus();
@@ -109,7 +146,7 @@ export default {
 			await press(".tc-bar-place");
 			await tile("Backlog");
 			const stays = await field();
-			t.expect(stays?.list === "inbox" && (await box(".tc-bar-place"))?.text === "Backlog", `Backlog: the field stays, the button says Backlog: ${JSON.stringify(stays)}`);
+			t.expect(stays?.list === "backlog" && (await box(".tc-bar-place"))?.text === "Backlog", `Backlog: the field goes to the end of Backlog under Inbox, the button says Backlog: ${JSON.stringify(stays)}`);
 			await type("В бэклог");
 			await enter();
 			t.expect((await t.oracle.tasks("Backlog")).some((task) => task.title === "В бэклог"), "written to Backlog");
@@ -168,19 +205,22 @@ export default {
 			t.expect(Math.abs((await field())?.left - before.left - 20) <= 1, "and Tab takes it there, as the button");
 		}
 		if (item === "place out of sight") {
-			/** A note's block shows Inbox alone: a place it can't bring into sight keeps the field where it stands (the audit's 9). */
+			/** A note's block shows its lists and today's alone (Decision 168): another day is a place it can't bring into sight, which keeps the field where it stands (the audit's 9). */
 			await t.stand("openNote()");
 			await t.sleep(600);
 			await plus();
 			const here = await field();
 			await type("Флажок");
 			await press(".tc-bar-place");
-			await tile("Soon");
+			await tile("Date");
+			const later = await t.cdp.eval(`[...document.querySelectorAll(".tc-quick-panel .tc-day:not(.is-other)")].find((b) => b.classList.contains("is-today")).nextElementSibling?.nextElementSibling?.dataset.date ?? null`);
+			await tile(later);
 			await t.sleep(400);
 			const kept = await field();
-			t.expect(kept && kept.list === here?.list && (await text()) === "Флажок" && (await box(".tc-bar-place"))?.text === "Soon", `a place the block can't show keeps the field where it stands, its text in it, the place Soon (the audit's 9): ${JSON.stringify(kept)}`);
+			const place = (await box(".tc-bar-place"))?.text;
+			t.expect(kept && kept.list === here?.list && (await text()) === "Флажок" && place !== "Now", `a place the block can't show keeps the field where it stands, its text in it, the place the day picked (the audit's 9): ${JSON.stringify(kept)} ${place}`);
 			await enter();
-			t.expect((await t.oracle.tasks("Soon")).some((task) => task.title === "Флажок"), "and the task is written to Soon");
+			t.expect((await line("Флажок")).includes("📅"), `and the task is written for tomorrow: ${await line("Флажок")}`);
 		}
 		if (item === "calendar") {
 			await t.setClock("12:00");

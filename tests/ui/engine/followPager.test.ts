@@ -3,9 +3,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FLICK_SPEED, FollowPager } from "../../../obsidian/ui/engine/gestures/followPager";
 import { WheelFollow } from "../../../obsidian/ui/engine/gestures/wheelFollow";
-import { COLUMN_SHARE, offsetOf, placeOf, shownAt, standAt, STRIP_WIDTH } from "../../../obsidian/ui/engine/layout/columns";
-import { MockPort } from "../../../obsidian/stand/MockPort";
+import { COLUMN_SHARE, DayLine, offsetOf, shownAt, STRIP_WIDTH } from "../../../obsidian/ui/engine/layout/columns";
 import { createScreenStore, type ScreenStore } from "../../../obsidian/ui/engine/store";
+import { standPort } from "./standPort";
 
 const NOW = new Date(2026, 10, 18, 14, 20);
 const RECORDINGS = join(__dirname, "..", "..", "e2e", "recordings");
@@ -21,26 +21,25 @@ function swipeStep(moved: number, width: number, flick: number): number {
 function ribbon(store: ScreenStore) {
 	const width = 195;
 	const { stop, dayOffset } = store.getState();
-	const pager = new FollowPager(placeOf(stop, dayOffset), Infinity);
+	const line = DayLine.plain(dayOffset);
+	const pager = new FollowPager(line.placeOf(stop, dayOffset), Infinity);
 	return {
 		step(shift: -1 | 1) {
 			pager.begin(pager.stop, true);
-			standAt(store.getState(), pager.release(pager.move(shift * width, width), 0, width));
+			line.standAt(store.getState(), pager.release(pager.move(shift * width, width), 0, width));
 		},
 	};
 }
 
-function screen() {
-	const port = new MockPort(() => NOW);
-	port.delay = 0;
-	return createScreenStore(port);
+async function screen() {
+	return createScreenStore((await standPort(NOW)).port);
 }
 
 /**
  * Max asked twice (CLAUDE.md, «Behaviours Max had to ask for twice»): one swipe of the lists moves them one place, never
  * two, from the very first swipe after launch. In the engine the swipe's rule is `FollowPager`, the ribbon's one pager on
  * every stop (moved here from the stage-0 pager's `swipeStep` and `store.step`, Decision 129), and where it lands is where
- * the store stands (`standAt`).
+ * the store stands (`DayLine.standAt`).
  */
 describe("one swipe, one place (Max)", () => {
 	it("a swipe goes at most one place whatever its length or speed", () => {
@@ -51,8 +50,8 @@ describe("one swipe, one place (Max)", () => {
 		expect(swipeStep(-20, 195, -1)).toBe(-1);
 	});
 
-	it("the first step after the screen opens moves the ribbon one stop", () => {
-		const store = screen();
+	it("the first step after the screen opens moves the ribbon one stop", async () => {
+		const store = await screen();
 		const { step } = ribbon(store);
 		expect(store.getState().stop).toBe("calendar");
 		step(-1);
@@ -63,8 +62,8 @@ describe("one swipe, one place (Max)", () => {
 		expect(store.getState().stop).toBe("inbox");
 	});
 
-	it("past the day's calendar a step turns the day, and back on today returns to Soon", () => {
-		const store = screen();
+	it("past the day's calendar a step turns the day, and back on today returns to Soon", async () => {
+		const store = await screen();
 		const { step } = ribbon(store);
 		step(1);
 		expect(store.getState()).toMatchObject({ stop: "calendar", dayOffset: 1 });
@@ -79,7 +78,7 @@ describe("one swipe, one place (Max)", () => {
 /**
  * Max asked twice: at Inbox and at Soon the two columns split the screen in half. The ribbon's strip (`RibbonTrack` in
  * `Layout.tsx`) is `STRIP_WIDTH` of the window, each column `COLUMN_SHARE` of it, and it stands at `offsetOf` its stop
- * (through `placeOf`, where the pager lands).
+ * (through `DayLine.placeOf`, where the pager lands).
  */
 describe("halves at Inbox and Soon (Max)", () => {
 	it("each shown column is half the window", () => {
@@ -94,7 +93,7 @@ describe("halves at Inbox and Soon (Max)", () => {
 	});
 
 	it("is where the ribbon stands at each stop", () => {
-		for (const stop of ["inbox", "soon", "calendar"] as const) expect(placeOf(stop, 0)).toBe(offsetOf(stop));
+		for (const stop of ["inbox", "soon", "calendar"] as const) expect(DayLine.plain(0).placeOf(stop, 0)).toBe(offsetOf(stop));
 	});
 });
 
@@ -198,5 +197,30 @@ describe("the ribbon's drag, on @use-gesture's documented options (review of par
 	it("reads the drawn widths through the layout's one reader", () => {
 		expect(source).not.toMatch(/clientWidth/);
 		expect(source).toMatch(/drawnWidths\(/);
+	});
+});
+
+describe("Done, one place before Inbox (F257, Decision 159)", () => {
+	const width = 195;
+	it("from Done a swipe on lands on Inbox, and back never goes past Done", () => {
+		const pager = new FollowPager(offsetOf("done"), Infinity);
+		pager.first = -1;
+		pager.begin(-1, true);
+		expect(pager.move(-3 * width, width)).toBe(-1);
+		expect(pager.release(-1, -FLICK_SPEED, width)).toBe(-1);
+		pager.begin(-1, true);
+		expect(pager.release(pager.move(width, width), FLICK_SPEED, width)).toBe(0);
+	});
+
+	it("once the ribbon left Done (its first place Inbox's again), a swipe back from Inbox stays at Inbox", () => {
+		const pager = new FollowPager(0, Infinity);
+		pager.begin(0, true);
+		expect(pager.move(-width, width)).toBe(0);
+		expect(pager.release(0, -FLICK_SPEED, width)).toBe(0);
+	});
+
+	it("draws Done and Inbox at Done; the stop Done stands one column before Inbox's", () => {
+		expect(shownAt("done")).toEqual(["done", "inbox"]);
+		expect(offsetOf("done")).toBe(offsetOf("inbox") - 1);
 	});
 });

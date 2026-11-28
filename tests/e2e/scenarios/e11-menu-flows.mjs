@@ -116,6 +116,16 @@ export default {
 			t.expect(!picker?.words.includes("Remove due date"), "no Remove due date for a task without one");
 			t.expect(frames.every((f) => f.panels.length > 0), "the panel never leaves the screen between the pages");
 			await t.shot("picker");
+			/** The acceptance pass (step 9): past days were tappable, and the core wrote today for them; they are drawn, never picked (Decision 184). */
+			const days0 = await t.cdp.eval(`[...document.querySelectorAll(".tc-menu-layer .tc-day")].map((b) => ({ date: b.dataset.date, off: b.disabled, today: b.classList.contains("is-today") }))`);
+			const todayAt = days0.findIndex((d) => d.today);
+			t.expect(todayAt >= 0 && days0.every((d, i) => d.off === i < todayAt), `the days before today are disabled, today and later are not: ${JSON.stringify(days0.map((d) => d.off ? 0 : 1).join(""))}`);
+			if (todayAt > 0) {
+				const before = await line(inbox);
+				await press(days0[todayAt - 1].date);
+				await t.sleep(300);
+				t.expect((await line(inbox)) === before && (await menuNow(t))?.words.some((w) => /^[A-Z][a-z]+ \d{4}$/.test(w)), "a tap on a past day writes nothing and the month stays");
+			}
 			const nextMonth = await t.cdp.eval(`document.querySelector(".tc-menu-layer .tc-picker-title").textContent`);
 			await tap(await t.cdp.eval(`(() => { const r = document.querySelector(".tc-menu-layer .tc-picker-next").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`));
 			await t.sleep(250);

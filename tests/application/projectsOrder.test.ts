@@ -53,7 +53,7 @@ const FILE = [
 
 async function setup(node = "project:P", _mode: "byProject" | "byStage" = "byProject", text = FILE) {
 	const store = new InMemoryTaskFileStore(text);
-	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, memoryProjectsScreen());
+	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, memoryProjectsScreen(), undefined, true);
 	await svc.selectProjectNode(node);
 	return { store, svc };
 }

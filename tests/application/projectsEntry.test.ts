@@ -67,7 +67,7 @@ class Writes implements WriteLine {
  */
 async function projectsScreen(node = "project:P", _mode: "byProject" | "byStage" = "byProject", text = FILE) {
 	const store = new InMemoryTaskFileStore(text);
-	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, memoryProjectsScreen());
+	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, memoryProjectsScreen(), undefined, true);
 	await svc.selectProjectNode(node);
 	let view: ProjectsView = await svc.projectsScreen();
 	const hidden: Partial<Record<EntryList, ListCard[]>> = {};

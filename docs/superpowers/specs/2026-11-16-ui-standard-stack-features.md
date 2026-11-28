@@ -18,17 +18,17 @@ Companion to [`2026-11-16-ui-standard-stack.md`](2026-11-16-ui-standard-stack.md
 
 - F10. One view mode per screen, kept on the device; default Two columns (on the phone named Columns). [`docs/plugin/screen.md` Режимы вида]
 - F11. View button: a round button (like the plus) wearing the current mode's icon; a tap opens the "View" list with a check at the current mode. [`docs/plugin/screen.md` Режимы вида]
-- F12. Modes: Two columns / Columns (everywhere), All columns (desktop only), Rows (everywhere), By project (everywhere). [`docs/plugin/screen.md` Режимы вида]
+- F12. Modes: Two columns / Columns (everywhere), All columns (desktop only), By project (everywhere); Rows removed by Max (2026-11-28, Decision 176). [`docs/plugin/screen.md` Режимы вида]
 - F13. View menu: under the modes, a separate "Subprojects" row with a check, only while a project or folder with subprojects is chosen; a tap toggles it and closes the menu; kept on the device, shared with the note block. [`docs/plugin/screen.md` Режимы вида]
 - F14. Subprojects off: subprojects' tasks leave every list, row, the timeline and By project, which keeps only the project's own part; a folder without the check is empty. [`docs/plugin/screen.md` Режимы вида]
 - F15. Choosing or clearing a project never changes the mode, and the mode never changes the project. [`docs/plugin/screen.md` Проекты: панель и фильтр]
 - F16. All columns (desktop): Inbox over Backlog, Soon, the day list and the timeline side by side, nothing slides; the three lists are equally wide; the divider sets the lists against the timeline, all four equal at the middle; the width is shared with Two columns. [`docs/plugin/screen.md` Режимы вида]
-- F17. Rows: Inbox, Backlog, Soon and the day list stacked, each under a small label (Inbox, Backlog, Soon, the day's name), the timeline on the right behind the divider with the day's title over it. [`docs/plugin/screen.md` Режимы вида]
-- F18. Rows: while all fit, each list is as tall as its tasks; long lists share the rest and scroll each by itself, each ending on a whole card with an empty strip under it (no card peeking); rows end above the bottom row of buttons. [`docs/plugin/screen.md` Режимы вида]
-- F19. Rows: while a card or the plus is carried, row heights stay; room for one more card opens only at the end of the list under the finger, inside its scroll. [`docs/plugin/screen.md` Режимы вида]
-- F20. Rows: a new task field grows its list while all fit; with no room, its list grows once just enough to show the field (and, on desktop, the capsule under it), taken from the tallest other list, and scrolls to the field. [`docs/plugin/screen.md` Режимы вида]
-- F21. Rows: a card that arrives, leaves or returns by Undo grows and shifts the rows along with its own motion. [`docs/plugin/screen.md` Режимы вида]
-- F22. Rows: the day changes only by the arrows over the timeline; a screen swipe doesn't turn days. [`docs/plugin/screen.md` Режимы вида]
+- F17. **Removed by Max (2026-11-28, Decision 176): no Rows mode.** Rows: Inbox, Backlog, Soon and the day list stacked, each under a small label (Inbox, Backlog, Soon, the day's name), the timeline on the right behind the divider with the day's title over it. [`docs/plugin/screen.md` Режимы вида]
+- F18. **Removed by Max (2026-11-28, Decision 176): no Rows mode.** Rows: while all fit, each list is as tall as its tasks; long lists share the rest and scroll each by itself, each ending on a whole card with an empty strip under it (no card peeking); rows end above the bottom row of buttons. [`docs/plugin/screen.md` Режимы вида]
+- F19. **Removed by Max (2026-11-28, Decision 176): no Rows mode.** Rows: while a card or the plus is carried, row heights stay; room for one more card opens only at the end of the list under the finger, inside its scroll. [`docs/plugin/screen.md` Режимы вида]
+- F20. **Removed by Max (2026-11-28, Decision 176): no Rows mode.** Rows: a new task field grows its list while all fit; with no room, its list grows once just enough to show the field (and, on desktop, the capsule under it), taken from the tallest other list, and scrolls to the field. [`docs/plugin/screen.md` Режимы вида]
+- F21. **Removed by Max (2026-11-28, Decision 176): no Rows mode.** Rows: a card that arrives, leaves or returns by Undo grows and shifts the rows along with its own motion. [`docs/plugin/screen.md` Режимы вида]
+- F22. **Removed by Max (2026-11-28, Decision 176): no Rows mode.** Rows: the day changes only by the arrows over the timeline; a screen swipe doesn't turn days. [`docs/plugin/screen.md` Режимы вида]
 - F23. Another project, mode, cleared filter or Subprojects toggle redraws the screen in place: no card flies in or slides apart. Only changes in the same view move (added, moved, removed card, Undo). [`docs/plugin/screen.md` Режимы вида]
 
 ## Ribbon, wheel and screen swipe (Two columns)
@@ -101,9 +101,9 @@ Companion to [`2026-11-16-ui-standard-stack.md`](2026-11-16-ui-standard-stack.md
 - F77. Links in a title (`[[note]]`, `[[note|alias]]`, `[text](url)`, bare URLs) show by their word; other markdown shows as typed. [`docs/plugin/file.md` Строка задачи]
 - F78. A link in a title opens only from the card's copy in the menu (note in a new tab, address in the browser), never from the card itself. [`obsidian/ui/menu/TaskMenu.ts`] (code only)
 - F79. Folded task with open subtasks: two-line card, slightly taller (44 px vs 35 px): small task title in caption colour on top, the next open step (deepest first open subtask) below; counter, folder, date, repeat, description, colours from the task; the folded edge under it. [`docs/plugin/screen.md` Карточка задачи]
-- F80. Subtasks under their task, indented, with branch lines like a folder tree. [`docs/plugin/screen.md` Карточка задачи]
+- F80. Subtasks under their task, indented, without branch lines (Max, 2026-11-28; ui-engine Decision 189). [`docs/plugin/screen.md` Карточка задачи]
 - F81. A folded card shows the edge of a second card peeking under it. [`docs/plugin/screen.md` Карточка задачи]
-- F82. Card height and gap come from settings (Cards) and apply everywhere cards are drawn, including lifted copies. [`docs/plugin/settings.md` Cards]
+- F82. Card height and gap are the design's (35 and 2) everywhere cards are drawn, including lifted copies; no setting (Max, 2026-11-28; ui-engine Decision 191). [`docs/plugin/settings.md`]
 - F83. Desktop: right click on a card opens the menu too; double click on a card starts Rename. [`docs/plugin/screen.md` Тема и платформы; `docs/plugin/tasks.md` Меню задачи]
 - F84. Desktop: hovering the subtask counter brightens it. [`docs/plugin/tasks.md` Подзадачи]
 
@@ -179,7 +179,7 @@ Companion to [`2026-11-16-ui-standard-stack.md`](2026-11-16-ui-standard-stack.md
 
 ## Drag and drop
 
-- F146. Phone: long press (default 250 ms, setting) with a light vibration lifts a card; desktop: just drag. [`docs/plugin/tasks.md` Перетаскивание]
+- F146. Phone: long press (250 ms, fixed; no setting since Max, 2026-11-28, ui-engine Decision 191) with a light vibration lifts a card; desktop: just drag. [`docs/plugin/tasks.md` Перетаскивание]
 - F147. The card follows the finger; its place stays as a dashed outline (its subtasks fold away under it); the carried copy stretches right to show its whole title. [`docs/plugin/tasks.md` Перетаскивание; `obsidian/ui/drag/FloatingCard.ts`]
 - F148. A task with subtasks is carried with them, drawn as a stack of layers under the card. [`docs/plugin/tasks.md` Перетаскивание; `obsidian/ui/drag/FloatingCard.ts`]
 - F149. Several picked tasks are carried as a stack with their number on the top card's corner. [`docs/plugin/tasks.md` Массовые действия; `obsidian/ui/drag/FloatingCard.ts`]
@@ -344,10 +344,10 @@ Companion to [`2026-11-16-ui-standard-stack.md`](2026-11-16-ui-standard-stack.md
 
 ## Note block (project note)
 
-- F278. At the end of a note attached to a project, a frame with that project's view: default Rows, By project via its view button; no tree, calendar or cross. [`docs/plugin/screen.md` Блок в заметке проекта]
+- F278. At the end of a note attached to a project, a frame with that project's tasks By project (Rows removed, Decision 176); no tree, calendar or cross. [`docs/plugin/screen.md` Блок в заметке проекта]
 - F279. Bottom of the frame: Undo, view button and plus. [`docs/plugin/screen.md` Блок в заметке проекта]
 - F280. The frame is as tall as its tasks, the note scrolls; a very long one scrolls inside. [`docs/plugin/screen.md` Блок в заметке проекта]
-- F281. The block's mode is kept on the device, one for all notes; its Subprojects row is the same setting as the main screen's. [`docs/plugin/screen.md` Блок в заметке проекта]
+- F281. The block's one mode is By project, checked in its view menu; its Subprojects row is the same setting as the main screen's. [`docs/plugin/screen.md` Блок в заметке проекта]
 - F282. Shown in Reading view and Live Preview, never written into the note; no block in a note without a project. [`docs/plugin/screen.md` Блок в заметке проекта]
 - F283. While focus is in the block, Cmd+Z, Cmd+Shift+Z and Cmd+F are the block's (not the note's); clicks inside don't put the note into editing. [`obsidian/ui/ProjectBlocks.ts`] (code only)
 - F284. The block redraws when the note switches between Reading and Live Preview or its content is replaced. [`obsidian/ui/ViewWatch.ts`] (code only) (check)
@@ -389,7 +389,7 @@ Companion to [`2026-11-16-ui-standard-stack.md`](2026-11-16-ui-standard-stack.md
 - F305. Sections: Presets reorderable by grip, "Add preset", a bin ("Delete preset") per row; No section name. [`docs/plugin/settings.md` Sections; `obsidian/ui/SettingsTab.ts`]
 - F306. Cards: height (28–40) and gap (0–10); applied live to every card. [`docs/plugin/settings.md` Cards]
 - F307. Calendars page: Calendars shown (by account, toggle each), Google Calendar (Account with Log in/Log out, Client id, Client secret, Refresh interval), Work calendar (File path, Scriptable script → Copy), All sources → Stale after. [`docs/plugin/settings.md` More → Calendars]
-- F308. Day and timeline page: Day starts at, Scroll to hour, Long press delay, Zoom levels. [`docs/plugin/settings.md` More → Day and timeline]
+- F308. Day and timeline page: Day starts at, Scroll to hour, Zoom levels (Long press delay removed: Max, 2026-11-28, ui-engine Decision 191). [`docs/plugin/settings.md` More → Day and timeline]
 - F309. Tasks file page: File path, Section headings (Inbox, Now, Soon, Backlog, Done), line markers (due, slot, alarm, Live Activity, no-reminder, repeat, collapsed, label tag); names here name the column headers and place tiles. [`docs/plugin/settings.md` More → Tasks file]
 - F310. Assistant page: Model, Model (Claude), Path to claude with the found path or "Not found" under it, Timeout (10–600, invalid reverts), Prompts → Best task with Reset to default, Label (None or a label); on iPhone "Claude works in Obsidian on the Mac." and only Timeout, prompts and Label. [`docs/plugin/settings.md` More → Assistant]
 
@@ -399,3 +399,8 @@ Companion to [`2026-11-16-ui-standard-stack.md`](2026-11-16-ui-standard-stack.md
 - F312. Best task's answer popup: under the explanation a field «What did Claude miss?» (grows with its text, card-wide); empty: Close alone; with text: Save and Save and ask again (main; ⌘Enter in the field); Esc or a click outside close and write nothing; a failed write keeps the popup and the text, «Couldn't save to this task.» under the field; no field on an error popup. [`docs/plugin/assistant.md` Что Claude не учёл]
 - F313. A menu over a card that fits nowhere keeps only its whole groups of tiles, never one cut mid-tile. [`obsidian/ui/menu/`] (code only)
 - F314. Settings: a priority's or label's colour code follows a theme changed while the settings are open. [`obsidian/ui/SettingsTab.ts`] (code only)
+
+## Added from master (0.4.216–0.4.217, merged in step 0)
+
+- F315. A task's time after midnight (before Day starts at) written with the next date stands on that night's calendar, after midnight, not on the next day's. [`docs/plugin/file.md` Начало дня; the core's `Days`, master f76f7d77]
+- F316. The agents read the tasks through `obsidian-task-calendar` in the vault; nothing of it is on the screen, the screen and the program answer from the same core. [`docs/plugin/agents.md`; `CLAUDE.md`] (no screen)

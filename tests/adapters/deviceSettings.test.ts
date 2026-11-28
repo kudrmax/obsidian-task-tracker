@@ -38,12 +38,17 @@ describe("the engine's device settings are the old screen's keys", () => {
 	});
 
 	it("reads the view mode, a note block's mode and Subprojects from the core's Projects screen, and keeps them there", async () => {
-		const { storage, device: settings } = await device({ [PROJECTS_SCREEN_KEY]: JSON.stringify({ view: "rows", noteView: "byProject", subprojects: false }) });
-		expect(settings.viewOf(true, false).chosen).toBe("rows");
+		const { storage, device: settings } = await device({ [PROJECTS_SCREEN_KEY]: JSON.stringify({ view: "allColumns", noteView: "byProject", subprojects: false }) });
+		expect(settings.viewOf(true, false).chosen).toBe("allColumns");
 		expect(settings.viewOf(true, true).chosen).toBe("byProject");
-		await settings.keepView("twoColumns", false);
-		await settings.keepView("rows", true);
+		await settings.keepView("byProject", false);
 		await settings.toggleSubprojects();
-		expect(JSON.parse(storage.local[PROJECTS_SCREEN_KEY] as string)).toMatchObject({ view: "twoColumns", noteView: "rows", subprojects: true });
+		expect(JSON.parse(storage.local[PROJECTS_SCREEN_KEY] as string)).toMatchObject({ view: "byProject", noteView: "byProject", subprojects: true });
+	});
+
+	it("opens a device that kept Rows, gone from the plugin, in Two columns, and a note's block by project (Decision 176)", async () => {
+		const { device: settings } = await device({ [PROJECTS_SCREEN_KEY]: JSON.stringify({ view: "rows", noteView: "rows" }) });
+		expect(settings.viewOf(true, false)).toMatchObject({ mode: "twoColumns", chosen: "twoColumns", wheel: true });
+		expect(settings.viewOf(false, true)).toMatchObject({ mode: "byProject", chosen: "byProject" });
 	});
 });

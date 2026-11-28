@@ -1,16 +1,17 @@
 import { memo, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import type { IconName } from "../../kit/icons";
+import type { IconName } from "../../shared/icons";
 import { type BlockLook, MenuLayer, secondaryClick, useMenuFrom, useMenuOrigin } from "../layers/Layers";
 import { monthGrid, monthOf, monthTitle } from "../layout/month";
-import type { ListPlaceId, MenuAction, MenuActionGroup, MenuStatusId, ReminderKind, TaskMenuActionId, TaskMenuModel } from "../port";
+import type { ListPlaceId, MenuAction, MenuActionGroup, MenuStatusId, ReminderKind, RepeatChange, TaskMenuActionId, TaskMenuModel } from "../port";
 import { type Asking, type Layer, useScreen, useScreenApi } from "../store";
-import { CardFace } from "./Card";
+import { CardFace, type OnLink } from "./Card";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
 import { Row, RowGroup } from "./MenuRows";
 import { MovingRow, MovingRows } from "./MovingRow";
 import { NewProjectRow, ProjectNameField, ProjectRows } from "./Projects";
 import { EntryField } from "./QuickAdd";
+import { RepeatPanel } from "./Repeat";
 import { paintStyle } from "./Timeline";
 
 /** A status tile's words and icon, by the status it writes: the progress tile is In progress, or Stop progress on a task in progress. */
@@ -34,9 +35,16 @@ interface MenuSteps {
 	startRename(): void;
 	startSubtask(): void;
 	startNotes(): void;
+	startFirstStep(): void;
 	pick(action: MenuAction): void;
 	actHere(action: MenuAction): void;
 	nameMenuProject(name: string): void;
+	menuRepeat(change: RepeatChange): void;
+	openFullFromMenu(): void;
+	openFull(id: string): void;
+	/** First step is the subtasks batch's (7B); until it lands here the tile closes the menu and writes nothing. */
+	closeLayer(): void;
+	startNewSection(): void;
 }
 
 interface ActionLook {
@@ -50,8 +58,8 @@ interface ActionLook {
 	readonly onPick: (action: Offered, steps: MenuSteps) => void;
 }
 
-/** A tap that leaves the menu for the action's own screen, part 2's: on the stand it closes the menu and writes nothing. */
-const leave = (action: Offered, steps: MenuSteps) => steps.pick({ kind: "row", id: action.id });
+/** Open in Obsidian: the menu closes and the host opens the tasks file at the task's line (F126). */
+const openInObsidian = (_: Offered, steps: MenuSteps) => steps.pick({ kind: "row", id: "openInObsidian" });
 const day = (action: Offered, steps: MenuSteps) => steps.pick({ kind: "date", date: action.date });
 
 /**
@@ -69,16 +77,16 @@ const MENU_ACTIONS: Readonly<Record<TaskMenuActionId, ActionLook | { readonly ti
 	today: { label: "Today", icon: "now", onPick: day },
 	tomorrow: { label: "Tomorrow", icon: "tomorrow", onPick: day },
 	pickDate: { label: "Pick a date", icon: "calendar", onPick: (_, steps) => steps.menuPage("picker") },
-	repeat: { label: "Repeat", icon: "repeat", onPick: leave },
+	repeat: { label: "Repeat", icon: "repeat", onPick: (_, steps) => steps.menuPage("repeat") },
 	reminder: { label: "Reminder", icon: "reminder", onPick: (_, steps) => steps.menuPage("reminders") },
 	rename: { label: "Rename", icon: "rename", onPick: (_, steps) => steps.startRename() },
 	description: { label: "Notes", icon: "description", onPick: (_, steps) => steps.startNotes() },
 	project: { label: "Project", icon: "project", onPick: (_, steps) => steps.menuPage("projects") },
-	section: { label: "Section", icon: "section", onPick: leave },
+	section: { label: "Section", icon: "section", onPick: (_, steps) => steps.menuPage("sections") },
 	subtask: { label: "Subtask", icon: "subtask", onPick: (_, steps) => steps.startSubtask(), tile: "steps" },
-	firstStep: { label: "First step", icon: "firstStep", onPick: leave, tile: "steps" },
-	openFull: { label: "Open full screen", icon: "fullScreen", onPick: leave, tile: "opens" },
-	openInObsidian: { label: "Open in Obsidian", icon: "openFile", onPick: leave, tile: "opens" },
+	firstStep: { label: "First step", icon: "firstStep", onPick: (_, steps) => steps.startFirstStep(), tile: "steps" },
+	openFull: { label: "Open full screen", icon: "fullScreen", onPick: (_, steps) => steps.openFullFromMenu(), tile: "opens" },
+	openInObsidian: { label: "Open in Obsidian", icon: "openFile", onPick: openInObsidian, tile: "opens" },
 	delete: { label: "Delete", icon: "delete", onPick: (action, steps) => (action.asks ? steps.ask("delete") : steps.pick({ kind: "delete" })) },
 };
 
@@ -118,7 +126,8 @@ export const TaskMenu = memo(function TaskMenu() {
 	const api = useScreenApi();
 	const { layerRoot } = useHost();
 	const origin = useMenuOrigin();
-	const layer = useScreen((s) => s.layer);
+	/** The menu for several picked tasks is `BulkMenu`'s. */
+	const layer = useScreen((s) => (s.layer?.many ? null : s.layer));
 	/** A field typed in the menu itself: a stack's card renamed in its place, or a new subtask at the stack's end (F108). */
 	const typing = useScreen((s) => (s.entry?.stack ? (s.entry.renaming === null ? "subtask" : "rename") : null));
 	const last = useRef<{ layer: Layer; reference: Element | null; look: BlockLook | null; seq: number } | null>(null);
@@ -134,7 +143,12 @@ export const TaskMenu = memo(function TaskMenu() {
 	if (!shown) return null;
 	const { model } = shown.layer;
 	const pick = (action: MenuAction) => api.getState().pick(action);
-	const groups = model.kind === "event" ? [<RowGroup key="open" rows={[{ label: "Open in Calendar", icon: "calendar", onPick: () => pick({ kind: "row", id: "calendar" }) }]} />] : taskGroups(shown.layer, typing !== null, model, { ...api.getState(), pick });
+	const groups =
+		model.kind === "event"
+			? [<RowGroup key="open" rows={[{ label: "Open in Calendar", icon: "calendar", onPick: () => pick({ kind: "row", id: "calendar" }) }]} />]
+			: model.kind === "section"
+				? [<RowGroup key="section" rows={[...(model.rename ? [{ label: "Rename", icon: "rename" as const, onPick: () => api.getState().startSectionRename() }] : []), ...(model.remove ? [{ label: "Remove section", icon: "removeSection" as const, onPick: () => api.getState().removeSection() }] : [])]} />]
+				: taskGroups(shown.layer, typing !== null, model, { ...api.getState(), pick });
 	return (
 		<MenuLayer
 			key={shown.seq}
@@ -145,10 +159,16 @@ export const TaskMenu = memo(function TaskMenu() {
 			escapes={typing === null}
 			root={layerRoot}
 			reference={shown.reference}
-			label={model.kind === "event" ? "Event menu" : "Task menu"}
+			label={model.kind === "event" ? "Event menu" : model.kind === "section" ? "Section menu" : "Task menu"}
 			over={
 				<>
-					<MenuCopy id={shown.layer.stack?.of ?? shown.layer.id} look={shown.look} notes={model.kind === "task" && !shown.layer.stack && typing === null ? model.peek : null} />
+					{model.kind === "section" ? (
+						<div className="tc-lifted is-head" data-lifted={shown.layer.id}>
+							<span className="tc-group-name">{model.title}</span>
+						</div>
+					) : (
+						<MenuCopy id={shown.layer.stack?.of ?? shown.layer.id} look={shown.look} notes={model.kind === "task" && !shown.layer.stack && typing === null ? model.peek : null} notesOf={model.kind === "task" ? model.peekTask : null} />
+					)}
 					{shown.layer.stack ? (
 						<Stack ids={shown.layer.stack.ids} typing={false} renaming={typing === "rename" ? shown.layer.id : null} pressed={shown.layer.id} />
 					) : model.kind === "task" && (model.subtasks.length > 0 || typing === "subtask") ? (
@@ -157,7 +177,7 @@ export const TaskMenu = memo(function TaskMenu() {
 				</>
 			}
 			groups={groups}
-			panelClass={model.kind === "event" ? "is-event" : shown.layer.page === "picker" ? "is-task is-picker" : "is-task"}
+			panelClass={model.kind === "event" ? "is-event" : model.kind === "section" ? "is-section" : shown.layer.page === "picker" ? "is-task is-picker" : shown.layer.page === "repeat" ? "is-task is-repeat" : "is-task"}
 			page={`${shown.layer.id}:${shown.layer.page}`}
 			shape={shown.layer.asking ?? ""}
 			keepWidth={model.kind === "event"}
@@ -166,15 +186,18 @@ export const TaskMenu = memo(function TaskMenu() {
 });
 
 /** The groups of a task's menu on its page (the menu itself, Pick a date, the Reminder kinds, the projects and a new one's name), all under its copy. */
-function taskGroups(layer: Layer, typing: boolean, model: TaskMenuModel, steps: MenuSteps): readonly ReactNode[] {
+export function taskGroups(layer: Layer, typing: boolean, model: TaskMenuModel, steps: MenuSteps): readonly ReactNode[] {
 	const { pick } = steps;
 	/** Typing in the menu: the panel gives its room to the field (the plugin's `giveToField`). */
 	if (typing) return [];
+	/** One group: the panel's height is its groups', so the page's room around them is its own. */
 	if (layer.page === "picker")
 		return [
-			...(model.places.length > 0 ? [<TileGroup key="places" kind="is-place" rows={[model.places.map((list) => ({ label: list.title, icon: PLACE_ICONS[list.id], on: list.on, onPick: () => pick({ kind: "sendTo", list: list.id }) }))]} />] : []),
-			<MonthPage key={`month-${layer.id}`} model={model} pick={pick} />,
-			...(model.date.removable ? [<Row key="remove" label="Remove due date" icon="removeDue" className="tc-picker-remove" onPick={() => pick({ kind: "date", date: null })} />] : []),
+			<div key="picker" className="tc-picker-page">
+				{model.places.length > 0 ? <TileGroup kind="is-place" rows={[model.places.map((list) => ({ label: list.title, icon: PLACE_ICONS[list.id], on: list.on, onPick: () => pick({ kind: "sendTo", list: list.id }) }))]} /> : null}
+				<MonthPage key={`month-${layer.id}`} model={model} pick={pick} />
+				{model.date.removable ? <Row label="Remove due date" icon="removeDue" className="tc-picker-remove" onPick={() => pick({ kind: "date", date: null })} /> : null}
+			</div>,
 		];
 	if (layer.page === "projects")
 		return [
@@ -186,6 +209,13 @@ function taskGroups(layer: Layer, typing: boolean, model: TaskMenuModel, steps: 
 		return [
 			<ProjectNameField key="name" onEnd={(name) => (name === null ? steps.menuPage("projects") : steps.nameMenuProject(name))} />,
 		];
+	if (layer.page === "sections" && model.sections)
+		return [
+			<Row key="back" label="Section" icon="chevronLeft" className="tc-menu-back" lead onPick={() => steps.menuPage("menu")} />,
+			<RowGroup key="sections" rows={model.sections.options.map((option) => ({ label: option.label, icon: option.checked ? "check" : undefined, choice: true, quiet: option.name === null, onPick: () => pick({ kind: "section", name: option.name }) }))} />,
+			...(model.sections.create ? [<Row key="new" label="New section" icon="plus" className="is-apart is-add" onPick={() => steps.startNewSection()} />] : []),
+		];
+	if (layer.page === "repeat") return [<RepeatPanel key="repeat" page={layer.repeat?.page ?? model.repeat} onChange={steps.menuRepeat} onRemove={() => pick({ kind: "repeat", rule: null })} />];
 	if (layer.page === "reminders")
 		return [
 			<Row key="back" label="Reminder" icon="chevronLeft" className="tc-menu-back" lead onPick={() => steps.menuPage("menu")} />,
@@ -207,7 +237,7 @@ function taskGroups(layer: Layer, typing: boolean, model: TaskMenuModel, steps: 
 				groups.push(<TileGroup key={group} kind="is-priority" rows={tileRows(model.levels.map((level) => ({ label: level.prefix, icon: "priority" as const, color: level.color, on: level.on, disabled: actions[0]?.disabled, onPick: () => pick({ kind: "priority", prefix: level.prefix }) })))} />);
 				break;
 			case "labels":
-				groups.push(<TileGroup key={group} kind="is-priority is-label" rows={tileRows(model.labels.map((label) => ({ label: label.name, icon: "label" as const, color: label.color, on: label.on, disabled: actions[0]?.disabled, onPick: () => pick({ kind: "label", name: label.name }) })))} />);
+				groups.push(<TileGroup key={group} kind="is-priority is-label" rows={tileRows(model.labels.map((label) => ({ label: label.title, icon: "label" as const, color: label.color, on: label.on, disabled: actions[0]?.disabled, onPick: () => steps.actHere({ kind: "label", name: label.name }) })))} />);
 				break;
 			case "copy":
 				/** The copy stands over the whole panel (Decision 120): its place among the groups draws nothing. */
@@ -234,7 +264,7 @@ function taskGroups(layer: Layer, typing: boolean, model: TaskMenuModel, steps: 
 					if (look)
 						groups.push(
 							<div key={group} className="tc-menu-tiles is-remove">
-								<Row label={look.label} icon={look.icon} className="is-danger" focus={layer.asked === "delete"} onPick={() => look.onPick(action, steps)} />
+								<Row label={model.deleteLabel ?? look.label} icon={look.icon} className="is-danger" focus={layer.asked === "delete"} onPick={() => look.onPick(action, steps)} />
 							</div>,
 						);
 				}
@@ -323,11 +353,11 @@ function Ask({ what, title, onCancel, onConfirm }: { readonly what: Asking; read
 
 /** Pick a date (F116): the month of the task's day (today's without one), six weeks from Monday, arrows to the months around it. */
 function MonthPage({ model, pick }: { readonly model: TaskMenuModel; readonly pick: (action: MenuAction) => void }) {
-	return <MonthGrid today={model.date.today} picked={model.date.picked} onPick={(date) => pick({ kind: "date", date })} />;
+	return <MonthGrid today={model.date.today} picked={model.date.picked} first={model.date.first} onPick={(date) => pick({ kind: "date", date })} />;
 }
 
-/** The month picker of the menu and the bar (the plugin's `MonthPicker`). */
-export function MonthGrid({ today, picked, onPick }: { readonly today: string; readonly picked: string | null; readonly onPick: (date: string) => void }) {
+/** The month picker of the menu and the bar (the plugin's `MonthPicker`): the days before the port's `first` are drawn, never picked. */
+export function MonthGrid({ today, picked, first, onPick }: { readonly today: string; readonly picked: string | null; readonly first: string; readonly onPick: (date: string) => void }) {
 	const [month, setMonth] = useState(() => monthOf(picked ?? today));
 	return (
 		<div className="tc-picker">
@@ -349,7 +379,7 @@ export function MonthGrid({ today, picked, onPick }: { readonly today: string; r
 					</span>
 				))}
 				{monthGrid(month).map((cell) => (
-					<button key={cell.date} type="button" data-date={cell.date} className={`tc-btn tc-day${cell.other ? " is-other" : ""}${cell.date === today ? " is-today" : ""}${cell.date === picked ? " is-selected" : ""}`} onClick={() => onPick(cell.date)}>
+					<button key={cell.date} type="button" data-date={cell.date} className={`tc-btn tc-day${cell.other ? " is-other" : ""}${cell.date === today ? " is-today" : ""}${cell.date === picked ? " is-selected" : ""}`} disabled={cell.date < first} onClick={() => onPick(cell.date)}>
 						{cell.day}
 					</button>
 				))}
@@ -363,8 +393,16 @@ export function MonthGrid({ today, picked, onPick }: { readonly today: string; r
  * list's card, a calendar's block in its look there, or an event (F90). A task's notes stand in it under the title, in
  * Obsidian's own markdown as on the full screen, the copy as wide as the menu (Decision 124, Max's variant 2).
  */
-function MenuCopy({ id, look, notes }: { readonly id: string; readonly look: BlockLook | null; readonly notes: string | null }) {
-	const face = useScreen((s) => s.shown.cards[id]);
+function MenuCopy({ id, look, notes, notesOf }: { readonly id: string; readonly look: BlockLook | null; readonly notes: string | null; readonly notesOf: string | null }) {
+	const api = useScreenApi();
+	const { notes: vault, win } = useHost();
+	/** A link of the title tapped (F78): the menu closes, a note opens in a new tab, an address in the browser. */
+	const onLink: OnLink = (link) => {
+		api.getState().closeLayer();
+		if (link.kind === "note") vault?.open(link.target);
+		else win.open(link.target, "_blank", "noopener");
+	};
+	const face = useScreen((s) => s.shown.cards[id] ?? s.full?.task.faces[id]);
 	const block = useScreen((s) => s.shown.day.blocks.find((b) => b.id === id));
 	const event = useScreen((s) => s.shown.day.events.find((e) => e.id === id) ?? s.shown.day.allDay.find((e) => e.id === id));
 	const selected = useScreen((s) => s.selected === id);
@@ -383,14 +421,14 @@ function MenuCopy({ id, look, notes }: { readonly id: string; readonly look: Blo
 	if (block)
 		return (
 			<div className={`tc-lifted is-block is-whole${notes ? " has-notes" : ""}`} data-lifted={id}>
-				<CardFace face={face} block={look ?? { corner: null, pill: null, clock: block.clock }} className={`tc-block-card${selected ? " is-selected" : ""}`}>
-					{notes ? <CopyNotes text={notes} /> : null}
+				<CardFace face={face} block={look ?? { corner: null, pill: null, clock: block.clock }} onLink={onLink} className={`tc-block-card${selected ? " is-selected" : ""}`}>
+					{notes ? <CopyNotes text={notes} of={notesOf} /> : null}
 				</CardFace>
 			</div>
 		);
 	return (
-		<CardFace face={face} className={`tc-lifted is-whole${notes ? " has-notes" : ""}`} data-lifted={id}>
-			{notes ? <CopyNotes text={notes} /> : null}
+		<CardFace face={face} onLink={onLink} className={`tc-lifted is-whole${notes ? " has-notes" : ""}`} data-lifted={id}>
+			{notes ? <CopyNotes text={notes} of={notesOf} /> : null}
 		</CardFace>
 	);
 }
@@ -400,13 +438,14 @@ function MenuCopy({ id, look, notes }: { readonly id: string; readonly look: Blo
  * look of notes, read here and typed in the field's notes line); a long one fades at its foot. They unfold as the menu
  * opens.
  */
-function CopyNotes({ text }: { readonly text: string }) {
+function CopyNotes({ text, of }: { readonly text: string; readonly of: string | null }) {
+	const api = useScreenApi();
 	const { markdown, sourcePath } = useHost();
 	const el = useRef<HTMLDivElement>(null);
 	useEffect(() => (el.current ? markdown(text, el.current, sourcePath) : undefined), [markdown, text, sourcePath]);
 	return (
 		<div className="tc-copy-notes">
-			<div ref={el} className="tc-desc-text tc-notes markdown-rendered" />
+			<div ref={el} className="tc-desc-text tc-notes markdown-rendered" onClick={(event) => ((event.target as Element).closest("a") ? api.getState().closeLayer() : of !== null && api.getState().openFull(of))} />
 		</div>
 	);
 }

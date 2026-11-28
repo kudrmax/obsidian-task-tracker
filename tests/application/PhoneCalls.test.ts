@@ -60,7 +60,7 @@ const LUNCH = "- [ ] Lunch ⏰ 2026-11-04 13:00-14:00 🔁 every day";
 
 function service(text: string | null = FILE): { store: InMemoryTaskFileStore; svc: TaskServiceImpl } {
 	const store = new InMemoryTaskFileStore(text);
-	return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(settingsFrom(JSON.parse(SETTINGS))), clock, new UndoHistory(store)) };
+	return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(settingsFrom(JSON.parse(SETTINGS))), clock, new UndoHistory(store), undefined, undefined, undefined, true) };
 }
 
 const context = (tasks: string | null = FILE, extra: Partial<DoorContext> = {}): DoorContext => ({ tasks, settings: SETTINGS, nowMs: NOW.getTime(), ...extra });
@@ -219,6 +219,7 @@ const TASK_CASES: readonly Case[] = [
 	{ method: "toSection", args: (s) => [[key(s, "Idea")], "Home"] },
 	{ method: "toSection", args: (s) => [[key(s, "Idea"), key(s, "Call the bank")], null] },
 	{ method: "moveGroup", args: () => ["now", "Errands", "end"] },
+	{ method: "groupPreview", args: () => ["now", "Errands", "end", T] },
 	{ method: "renameGroup", args: () => ["now", "Errands", "Shopping"] },
 	{ method: "renameGroup", args: () => ["now", "Errands", "Errands"] },
 	{ method: "removeGroup", args: () => ["now", "Errands"] },
@@ -249,6 +250,8 @@ const TASK_CASES: readonly Case[] = [
 	{ method: "filterHides", args: (s) => [named(s, "Idea"), "project:Окружение"] },
 	{ method: "filterHides", args: (s) => [named(s, "Someday"), "project:Окружение"] },
 	{ method: "filterHides", args: (s) => [named(s, "Idea"), null], text: null },
+	{ method: "foundAt", args: (s) => [named(s, "Idea"), { node: "project:Окружение", wide: false, note: false }] },
+	{ method: "foundAt", args: (s) => [named(s, "Someday"), { node: null, wide: true, note: false }] },
 	{ method: "setProjectsPanel", args: () => [true] },
 	{ method: "setViewMode", args: () => ["rows"] },
 	{ method: "setNoteViewMode", args: () => ["byProject"] },
@@ -465,6 +468,17 @@ describe("a label with no colour through the door", () => {
 	});
 });
 
+describe("the door's Select tasks", () => {
+	const ok = (answer: DoorAnswer) => (answer as Extract<DoorAnswer, { ok: true }>).result;
+	it("answers what a tap does to the picks and that any card may be lifted, from the picks as the app holds them", () => {
+		const none = ok(callDoor("rules.constants", [], context())) as { NO_PICKS: unknown };
+		expect(none.NO_PICKS).toEqual({ picking: false, picked: [], anchor: null });
+		const run = ok(callDoor("rules.tapPick", [{ picking: false, picked: ["a"], anchor: "a" }, "c", "inbox", ["a", "b", "c"], { mod: false, shift: true }], context()));
+		expect(run).toEqual({ took: true, picks: { picking: false, picked: ["a", "b", "c"], anchor: "c" }, opens: null });
+		expect(ok(callDoor("rules.canLift", [{ picking: true, picked: ["a"], anchor: "a" }, "b"], context()))).toBe(true);
+	});
+});
+
 describe("the door's timeline", () => {
 	const levels = (settings?: string) => callDoor("timeline.zoomLevels", [], { tasks: null, settings, nowMs: NOW.getTime() });
 
@@ -633,6 +647,7 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 		plain("days.dayNamed", "soon"),
 		plain("days.weekday", T),
 		plain("days.side", LATER),
+		plain("days.firstDueDay"),
 		plain("days.clockAt", 615),
 		plain("days.hourLabels"),
 		plain("days.offset", T, LATER),
@@ -759,10 +774,18 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 		plain("rules.dividerAt", 190, { width: 187, min: 110, max: 280, center: 187 }, 0.01),
 		plain("rules.dayMonth", "2026-11-05"),
 		plain("rules.canPick", "timeline"),
+		plain("rules.tapPick", { picking: false, picked: ["a"], anchor: "a" }, "c", "inbox", ["a", "b", "c"], { mod: false, shift: true }),
+		plain("rules.togglePick", { picking: true, picked: ["a"], anchor: "a" }, "a"),
+		plain("rules.pickRun", { picking: false, picked: ["c"], anchor: "c" }, "a", ["a", "b", "c"]),
+		plain("rules.setPicking", { picking: false, picked: ["a"], anchor: "a" }, true),
+		plain("rules.pressedBeside", { picking: false, picked: ["a"], anchor: "a" }),
+		plain("rules.canLift", { picking: true, picked: ["a"], anchor: "a" }, "b"),
+		plain("rules.liftedPicks", { picking: false, picked: ["a"], anchor: "a" }, "b"),
 		plain("rules.originOf", named(screen, "Morning run")),
 		plain("rules.shownChange", "", JSON.stringify({ cardGap: 4 })),
 		plain("rules.undoNotice", "redo", "conflict"),
 		plain("rules.listCardMenuFrom", named(screen, "Parent")),
+		plain("rules.viewPlates", "project:Окружение", "twoColumns"),
 		plain("rules.repeatValue", { kind: "schedule", every: 2, unit: "month", days: [], dayOfMonth: 5, from: "2026-11-05" }),
 		plain("rules.repeatValue", { kind: "schedule", every: 1, unit: "week", days: [0, 2], dayOfMonth: null, from: null }),
 		plain("rules.repeatSentence", { kind: "schedule", every: 1, unit: "week", days: [0, 2], dayOfMonth: null, from: null }),

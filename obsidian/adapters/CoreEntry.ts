@@ -1,17 +1,24 @@
-import { type DayService, type DropColumn, type EntryList, type EntryState, type LocalDate, type MenuProject, type ProjectsNodeId, type Placement, type QuickEntryView, QuickEntrySession, type ScreenReader, type TaskItem, type TaskService, type WriteLine } from "../../core/application/contracts";
-import { WriteQueue } from "../ui/quick/WriteQueue";
-import type { Destination, EntryBar, EntryCommit, EntryDraft, EntryField, ListId, MenuFrom, PlaceId, RenameStart } from "../ui/engine/port";
+import { type DayService, type DropColumn, type EntryList, type EntryState, type LocalDate, type MenuProject, type ProjectsNodeId, type Placement, type QuickEntryView, QuickEntrySession, type ScreenReader, sameRule, type TaskItem, type TaskService, textParts, type WriteLine } from "../../core/application/contracts";
+import type { WriteQueue } from "./WriteQueue";
+import type { CardFace, Destination, EntryBar, EntryCommit, EntryDraft, EntryField, FullEntryAt, FunnelList, ListId, MenuFrom, PlaceId, RenameStart } from "../ui/engine/port";
+import type { ProjectsList } from "./ProjectsList";
 import { ListCards } from "./ListCards";
-import { projectPageOf } from "./menuModel";
+import { projectPageOf, repeatPageFor } from "./menuModel";
 import type { ScreenDrawing } from "./ScreenDrawing";
 
-const NO_DRAFT: EntryDraft = { level: null, projects: [], descriptionLine: null, section: false };
-const ENTRY_LISTS: readonly ListId[] = ["day", "soon", "inbox"];
+const NO_DRAFT: EntryDraft = { level: null, labels: [], projects: [], descriptionLine: null, section: false, repeat: null };
+const ENTRY_LISTS: readonly ListId[] = ["day", "soon", "inbox", "backlog"];
 /** A field with no Project button of its own (a subtask's, a section's name): an empty page, never drawn. */
 const NO_PROJECT_PAGE: MenuProject = { current: null, options: [], none: true, noneLabel: "", value: "", disabled: true, newLabel: "" };
 
 /** The writes a session only asked where a field opens queues: none, it writes nothing. */
 const NO_WRITES: WriteLine = { push: () => undefined, idle: () => Promise.resolve() };
+
+/** A menu opened on the full screen: its fields stand there. */
+const onFull = (from: MenuFrom) => from === "full" || from === "fullSubtask";
+
+/** A field of the full screen: a new last subtask of `under`, or `renaming` renamed there. */
+const fullField = (under: string, renaming: string | null, dayOffset: number): EntryField => ({ at: { list: "day", before: null, dayOffset, under }, renaming, stack: false, full: true });
 
 /** A field the engine names, but for its depth: two such are the same field, shifted or not. */
 const placeOf = (field: EntryField) => JSON.stringify({ ...field, at: { ...field.at, depth: undefined } });
@@ -24,12 +31,11 @@ interface Look {
 
 /**
  * The new task's field over the core's quick entry (`QuickEntrySession`, which holds every rule of it). One session lives
- * as long as the port, with one write queue, as the old screen's: the engine's field is followed on it (its depth by the
+ * as long as its screen's port, every screen's fields writing through the one write queue: the engine's field is followed on it (its depth by the
  * session's own shifts, its text and bar by the session's setters), so what Enter queued is still known to the next field
  * and every write lands in the order typed. Where a new field would open is asked of a session that writes nothing.
  */
 export class CoreEntry {
-	private readonly queue: WriteQueue;
 	private readonly look: Look;
 	private readonly session: QuickEntrySession;
 	/** The engine's field the live session stands at; null while none is open. */
@@ -41,10 +47,14 @@ export class CoreEntry {
 		private readonly drawing: ScreenDrawing,
 		private readonly reader: () => ScreenReader,
 		private readonly refresh: () => Promise<void>,
-		onError: (error: unknown) => void,
+		/** The one write queue every screen's field writes through, in the order typed. */
+		private readonly queue: WriteQueue,
 		private readonly filter: () => { readonly node: ProjectsNodeId; readonly project: string | null } | null = () => null,
+		/** By project's list as the screen draws it; null while the mode draws none. */
+		private readonly projects: () => ProjectsList | null = () => null,
+		/** The task a card of the screen names (By project's rows by their own ids). */
+		private readonly taskOf: (id: string) => TaskItem | null = (id) => this.reader().item(id),
 	) {
-		this.queue = new WriteQueue(onError);
 		this.look = { date: core.days.today(), shown: ENTRY_LISTS };
 		const counted: WriteLine = {
 			push: (job) => {
@@ -56,10 +66,10 @@ export class CoreEntry {
 		this.session = new QuickEntrySession(core.tasks, this.viewOf(this.look), counted);
 	}
 
-	plus(dayOffset: number, shown: readonly ListId[]): Destination {
+	/** Where the plus opens a field on the screen showing `shown`; null where it opens none (a list writing by parts with none that takes it). */
+	plus(dayOffset: number, shown: readonly ListId[]): Destination | null {
 		const asked = this.asking(dayOffset, shown);
-		asked.openFromPlus();
-		return this.fieldOf(asked.state, dayOffset).at;
+		return asked.openFromPlus() ? this.fieldOf(asked.state, dayOffset).at : null;
 	}
 
 	end(list: ListId, dayOffset: number): Destination {
@@ -68,8 +78,9 @@ export class CoreEntry {
 		return this.fieldOf(asked.state, dayOffset).at;
 	}
 
-	/** A new last subtask of `id`: in the list that shows it, else in its menu's stack (a calendar's task): the core's `subtaskSpot`. */
-	subtask(id: string, dayOffset: number): EntryField {
+	/** A new last subtask of `id`: on the full screen there, else in the list that shows it, else in its menu's stack (a calendar's task): the core's `subtaskSpot`. */
+	subtask(id: string, dayOffset: number, from: MenuFrom): EntryField {
+		if (onFull(from)) return fullField(id, null, dayOffset);
 		const asked = this.asking(dayOffset);
 		asked.open(asked.subtaskSpot(this.item(id).key));
 		const field = this.fieldOf(asked.state, dayOffset);
@@ -87,6 +98,11 @@ export class CoreEntry {
 	}
 
 	rename(id: string, from: MenuFrom, dayOffset: number): RenameStart {
+		if (onFull(from)) {
+			const field = fullField(id, id, dayOffset);
+			const state = this.follow(field, null, null);
+			return { field, draft: this.draftOf(state), text: state.text };
+		}
 		const asked = this.asking(dayOffset);
 		const item = this.item(id);
 		const spot = asked.renameSpot(item, from === "stack");
@@ -96,16 +112,52 @@ export class CoreEntry {
 		return { field: this.fieldOf(state, dayOffset), draft: this.draftOf(state), text: state.text };
 	}
 
+	/** The screen let `field` go without a commit: its live session ends as Escape ends it. A field already followed by another (a commit's next) is no longer live, and ending it ends nothing. */
+	ended(field: EntryField): void {
+		if (this.field !== field) return;
+		if (this.session.state) this.session.escape();
+		this.field = null;
+	}
+
+	/** Where the full screen of `id` draws the live field: its title, a card's place, or a new subtask's (the core's `stackEntry`). */
+	fullEntry(id: string): FullEntryAt | null {
+		const item = this.reader().item(id);
+		const at = item && this.field?.full ? this.session.stackEntry(item)?.at : null;
+		if (!at) return null;
+		return at.kind === "title" ? { kind: "title" } : { kind: at.kind, index: at.index, depth: at.level };
+	}
+
+	/** The field opened where `field` names, as the core opens it: the session there, and its place among the drawn rows. */
+	at(field: EntryField): EntryField {
+		const state = this.follow(field, null, null);
+		this.field = { ...this.fieldOf(state, field.at.dayOffset), renaming: field.renaming, stack: field.stack, ...(field.full ? { full: true } : {}) };
+		return this.field;
+	}
+
+	/** What is set once the flag's label `name` is tapped, as the core's quick entry toggles it. */
+	label(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft {
+		this.follow(field, draft, text);
+		this.session.toggleLabel(name);
+		return this.draftOf(this.session.state!);
+	}
+
+	/** What a new field at `field` starts with: the session opened there, as the core sets it (a project's screen, a list's part). */
+	draft(field: EntryField): EntryDraft {
+		return this.draftOf(this.follow(field, null, null));
+	}
+
 	bar(field: EntryField, draft: EntryDraft, text: string): EntryBar {
 		const state = this.follow(field, draft, text);
 		return {
 			bar: state.bar,
-			levels: state.marks.tiles.levels.map((tile) => ({ prefix: tile.mark.prefix, color: tile.mark.color, on: tile.on })),
+			levels: state.marks.tiles.levels.map((tile) => ({ prefix: tile.mark.prefix, color: tile.mark.color, on: tile.on, enabled: tile.enabled })),
+			labels: state.marks.tiles.labels.map((tile) => ({ name: tile.mark.name, color: tile.mark.color, on: tile.on, enabled: tile.enabled })),
 			tint: state.marks.tint,
 			project: projectPageOf(state.project?.page ?? NO_PROJECT_PAGE),
 			where: state.place && { id: state.place.kind, title: this.core.tasks.placementTitle(state.place) },
 			places: state.places.map((choice) => ({ id: choice.kind, title: choice.kind === "date" ? null : this.core.tasks.listName(choice.kind), on: choice.on })),
-			date: { today: this.core.days.today(), picked: state.place && this.core.tasks.dayOfPlacement(state.place) },
+			date: { today: this.core.days.today(), first: this.core.days.firstDueDay(), picked: state.place && this.core.tasks.dayOfPlacement(state.place) },
+			repeat: repeatPageFor(state.repeatDay, state.repeat),
 		};
 	}
 
@@ -113,10 +165,10 @@ export class CoreEntry {
 		this.follow(field, null, null);
 		const move = this.session.choosePlace(this.placementOf(choice, date));
 		if (!move) return field;
-		const home = { ...field.at, backlog: undefined, away: undefined };
+		const home = { ...field.at, away: undefined };
 		const dayOffset = move.day === null ? field.at.dayOffset : this.core.days.offset(this.core.days.today(), move.day);
 		this.look.date = this.dateOf(dayOffset);
-		const moved = move.column === "backlog" ? { ...field, at: { ...home, backlog: true } } : this.landed(field, home, dayOffset, reach);
+		const moved = this.landed(field, home, dayOffset, reach);
 		this.field = moved;
 		return moved;
 	}
@@ -133,18 +185,24 @@ export class CoreEntry {
 		this.field = after ? this.nextOf(field, after) : null;
 		return {
 			write: written ? this.queue.idle().then(() => this.refresh()) : null,
-			face: renamed && pending && written ? { ...this.drawing.face(renamed, null), title: pending.title, color: before.marks.tint } : null,
+			face: renamed && pending && written ? this.pendingFace(this.drawing.face(renamed, null), pending.title, before.marks.tint) : null,
 			next: this.field,
 			draft: after ? this.draftOf(after) : NO_DRAFT,
 		};
 	}
 
+	/** A renamed card as it shows until the write is drawn (F298): its new title, and its title's line with it where it shows no step. */
+	private pendingFace(face: CardFace, title: string, color: string | null): CardFace {
+		return { ...face, title, color, parts: face.step === null ? textParts(title) : face.parts };
+	}
+
 	/**
 	 * The field open after a commit: where the session stands; but a field kept where it stood while it writes elsewhere
-	 * (Backlog, a list out of reach) stays so, as the next one types to the same place.
+	 * (a list out of reach) stays so, as the next one types to the same place.
 	 */
 	private nextOf(field: EntryField, after: EntryState): EntryField {
-		return field.at.backlog || field.at.away ? { ...field, renaming: after.renaming?.id ?? null } : this.fieldOf(after, field.at.dayOffset);
+		if (field.full) return { ...this.fieldOf(after, field.at.dayOffset), stack: false, full: true };
+		return field.at.away ? { ...field, renaming: after.renaming?.id ?? null } : this.fieldOf(after, field.at.dayOffset);
 	}
 
 	/** The field a place moved to: where the session now stands, or kept where it stood when the screen can't bring that list into sight. */
@@ -178,8 +236,8 @@ export class CoreEntry {
 		this.look.date = this.dateOf(away?.dayOffset ?? at.dayOffset);
 		this.look.shown = ENTRY_LISTS;
 		const session = this.session;
-		if (field.renaming !== null) this.openRename(field);
-		else if (at.backlog) session.openAtEnd("backlog");
+		if (field.full) this.openFull(field);
+		else if (field.renaming !== null) this.openRename(field);
 		else if (away) session.openAtEnd(away.list);
 		else if (field.stack) session.open({ kind: "stack", parent: this.item(at.under!).key });
 		else if (at.at !== undefined) session.openSlot(this.core.tasks.newSlot(this.look.date, at.at));
@@ -191,6 +249,12 @@ export class CoreEntry {
 		}
 	}
 
+	/** A field on the full screen: the stack of the task renamed (its title or its card), or of the task a new subtask goes under. */
+	private openFull(field: EntryField): void {
+		const renamed = field.renaming === null ? null : this.item(field.renaming);
+		this.session.open({ kind: "stack", parent: (renamed ?? this.item(field.at.under!)).key }, renamed ?? undefined);
+	}
+
 	/** A rename's field at its own card, moved where the bar's place sends it. */
 	private openRename(field: EntryField): void {
 		const item = this.item(field.renaming!);
@@ -198,19 +262,21 @@ export class CoreEntry {
 		if (!spot) throw new Error(`no place to rename ${item.id}`);
 		this.session.open(spot, item);
 		const { at } = field;
-		const target = at.backlog ? ({ kind: "backlog" } as const) : at.away ? this.placementOfList(at.away.list, at.away.dayOffset) : null;
+		const target = at.away ? this.placementOfList(at.away.list, at.away.dayOffset) : null;
 		if (target) this.session.choosePlace(target);
 	}
 
 	private setDraft(draft: EntryDraft): void {
 		const state = () => this.session.state!;
 		if (draft.level !== state().priority) this.session.setPriority(draft.level);
+		if (!sameNames(draft.labels, state().labels)) this.session.setLabels(draft.labels);
 		this.setProjects(draft.projects);
 		if (draft.descriptionLine !== null && draft.descriptionLine !== state().description) {
 			this.session.openDescription();
 			this.session.typeDescription(draft.descriptionLine);
 		}
 		if (draft.section !== (state().section === true) && state().section !== null) this.session.toggleSection();
+		if (!sameRule(draft.repeat, state().repeat)) this.session.setRepeat(draft.repeat);
 	}
 
 	private setProjects(names: readonly string[]): void {
@@ -225,7 +291,7 @@ export class CoreEntry {
 	}
 
 	private draftOf(state: EntryState): EntryDraft {
-		return { level: state.priority, projects: this.projectsOf(state), descriptionLine: state.description, section: state.section === true };
+		return { level: state.priority, labels: state.labels, projects: this.projectsOf(state), descriptionLine: state.description, section: state.section === true, repeat: state.repeat };
 	}
 
 	/** The engine's field for the core's: a list's gap as the card it goes before, a slot as its minute, a stack by its task. */
@@ -248,10 +314,11 @@ export class CoreEntry {
 	/** What the quick entry reads of the screen: each list's cards and sections as the core's held read draws them on `look`'s day. */
 	private viewOf(look: Look): QuickEntryView {
 		const column = (list: EntryList) => this.drawing.column(this.reader().screen(look.date), list as DropColumn);
-		const cards = (list: EntryList) => (list === "projects" ? [] : new ListCards(column(list)).cards);
+		const cards = (list: EntryList) => (list === "projects" ? (this.projects()?.entryLook().cards ?? []) : new ListCards(column(list)).cards);
 		return {
 			cards,
-			sections: (list) => (list === "projects" ? [] : column(list).groups.filter((group) => group.header).map((group) => group.name)),
+			sections: (list) => (list === "projects" ? (this.projects()?.entryLook().sections ?? []) : column(list).groups.filter((group) => group.header).map((group) => group.name)),
+			parts: (list) => (list === "projects" ? (this.projects()?.entryLook().parts ?? []) : []),
 			sectioned: (list) => list !== "projects" && column(list).sections !== null,
 			day: () => look.date,
 			today: () => this.core.days.today(),
@@ -266,8 +333,9 @@ export class CoreEntry {
 	}
 
 	private cards(list: ListId, dayOffset: number): ListCards {
+		if (list === "projects") return this.projects()?.cards() ?? new ListCards({ groups: [] });
 		const date = this.dateOf(dayOffset);
-		return new ListCards(this.drawing.column(this.reader().screen(date), list));
+		return new ListCards(this.drawing.column(this.reader().screen(date), list), null, (group) => this.drawing.headerRow(list, date, group));
 	}
 
 	private placementOf(choice: PlaceId, date: string | null): Placement {
@@ -275,12 +343,13 @@ export class CoreEntry {
 		return { kind: choice };
 	}
 
-	private placementOfList(list: ListId, dayOffset: number): Placement {
-		return list === "day" ? this.core.tasks.placementOfDay(this.dateOf(dayOffset)) : { kind: list };
+	private placementOfList(list: ListId, dayOffset: number): Placement | null {
+		if (list === "projects") return null;
+		return list === "day" ? this.core.tasks.placementOfDay(this.dateOf(dayOffset)) : { kind: list satisfies Exclude<FunnelList, "day"> };
 	}
 
 	private item(id: string): TaskItem {
-		const item = this.reader().item(id);
+		const item = this.taskOf(id);
 		if (!item) throw new Error(`no task ${id}`);
 		return item;
 	}
@@ -288,4 +357,9 @@ export class CoreEntry {
 	private dateOf(dayOffset: number): LocalDate {
 		return this.core.days.step(this.core.days.today(), dayOffset);
 	}
+}
+
+/** The same names in the same order. */
+function sameNames(a: readonly string[], b: readonly string[]): boolean {
+	return a.length === b.length && a.every((name, i) => name === b[i]);
 }

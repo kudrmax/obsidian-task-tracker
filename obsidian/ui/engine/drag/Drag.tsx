@@ -4,13 +4,13 @@ import { CSS, getEventCoordinates } from "@dnd-kit/utilities";
 import { createContext, type CSSProperties, memo, type ReactNode, type TouchEvent as ReactTouchEvent, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ROW_PX } from "../layout/columns";
-import type { Destination, ListId, Row } from "../port";
+import type { Destination, ListId, Row, ShownList } from "../port";
 import { secondaryClick, useFocusWhen } from "../layers/Layers";
 import { cssEase, FLY } from "../layers/motion";
 import { useScreen, useScreenApi } from "../store";
 import { EdgeHeading } from "./edgeHeading";
 import { holdsPointer, LONG_PRESS_TOLERANCE_PX, NEW_SLOT, PLUS, PlusTouchSensor, type PressOptions, PressMouseSensor, PressTouchSensor, TouchPresses } from "./sensors";
-import { descendantsOf, finalOrder, levelAt, levelBetween, spotKey, shiftOf, type Slot, slotOf, SwipeLevel } from "./tree";
+import { descendantsOf, finalOrder, levelAt, levelBetween, type Levels, sectionBefore, sectionOrder, spotKey, shiftOf, type Slot, slotOf, SwipeLevel } from "./tree";
 
 /**
  * Drag and drop (spec, «The owners»): one `DndContext` per screen, one `DragOverlay`, one `onDragEnd` that makes one write
@@ -27,6 +27,16 @@ const gestureNow = (): number => performance.now();
 
 /** The plus, or the calendar's new place: either opens a new task's field where it is let go. */
 const isPlus = (id: UniqueIdentifier): boolean => id === PLUS || id === NEW_SLOT;
+
+/** A row of the projects' tree as a drop target (`tree:` and its node), the tree's own room, and a project lifted from it. */
+const TREE_ROW = "tree:";
+const TREE_ROOM = "tree-room:";
+const TREE_LIFT = "tree-lift:";
+/** A project lifted in the tree, by its node; null for anything else. */
+const liftedNode = (id: UniqueIdentifier): string | null => (String(id).startsWith(TREE_LIFT) ? String(id).slice(TREE_LIFT.length) : null);
+/** How near the narrow screen's left edge a carried card brings the projects' panel out (F222): the panel's own edge swipe width. */
+const CARRY_EDGE_PX = 24;
+const SCREEN_ROOM = "screen-room:";
 
 /** The touches the screen tells the drag of (`useTouchPresses`): the screen's root hears them, the sensors listen to nothing more. */
 const PressesContext = createContext<TouchPresses | null>(null);
@@ -110,12 +120,14 @@ export interface DragProps {
 	readonly carried: (id: string, grab: Grab, landing: Landing) => ReactNode;
 	/** How the carried plus is drawn. */
 	readonly plus: ReactNode;
-	/** A tick under the finger as a card lifts: the host's haptics. */
-	readonly onLift: () => void;
+	/** How a project lifted in the tree is drawn, by its node (F215). */
+	readonly project: (node: string) => ReactNode;
+	/** A tick under the finger as a card, the plus, a section or a project lifts, and as it lands in a new place (F171): the host's haptics. */
+	readonly tick: () => void;
 	readonly children: ReactNode;
 }
 
-export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
+export function Drag({ doc, carried, plus, project, tick, children }: DragProps) {
 	const api = useScreenApi();
 	const [presses] = useState(() => new TouchPresses());
 	const options = useMemo((): PressOptions & MouseSensorOptions => ({ busy: () => holdsPointer(api.getState().gesture), presses }), [api, presses]);
@@ -137,7 +149,7 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 	const lastOver = useRef<UniqueIdentifier | null>(null);
 	/** Where the pointer is and where the targets stand, as dnd-kit gives them to the collision detection. */
 	const pointer = useRef<{ readonly x: number; readonly y: number } | null>(null);
-	const rects = useRef<ReadonlyMap<UniqueIdentifier, { readonly top: number; readonly bottom: number; readonly height: number }>>(new Map());
+	const rects = useRef<ReadonlyMap<UniqueIdentifier, { readonly top: number; readonly bottom: number; readonly height: number; readonly left: number }>>(new Map());
 	const heading = useRef(new EdgeHeading());
 	/** The carried task went further than a long press's tolerance since it was lifted: let go, it is a drop, not a hold. */
 	const moved = useRef(false);
@@ -151,7 +163,45 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 	const collision: CollisionDetection = useCallback((args) => {
 		pointer.current = args.pointerCoordinates;
 		rects.current = args.droppableRects;
-		const underPointer = pointerWithin(args);
+		/** A lifted section goes only between groups of its own list (the design's «Поднятая секция»): the header nearest it is the target. */
+		const sectionList = liftedSection(args.active);
+		if (sectionList !== null) {
+			const heads = sectionsOf(sectionList);
+			const nearest = closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => heads.has(String(c.id))) })[0]?.id ?? args.active.id;
+			lastOver.current = nearest;
+			return [{ id: nearest }];
+		}
+		/**
+		 * The screen's own room only measures its left edge (F222): it is never a place a card is let go at. A list's row counts
+		 * only inside its list's room: a row drawn past the list's scrolled edge (TanStack Virtual's overscan) is clipped there,
+		 * though its box still lies over the list below it (Backlog under Inbox).
+		 */
+		const pointerAt = args.pointerCoordinates;
+		const inRoom = (hit: { readonly data?: { readonly droppableContainer?: { readonly data: { readonly current?: { readonly sortable?: { readonly containerId: UniqueIdentifier } } } } } }) => {
+			const list = hit.data?.droppableContainer?.data.current?.sortable?.containerId;
+			const room = list === undefined ? undefined : args.droppableRects.get(`${LIST_TARGET}${list}`);
+			return !room || !pointerAt || (pointerAt.y >= room.top && pointerAt.y <= room.bottom);
+		};
+		const underPointer = pointerWithin(args).filter((hit) => hit.id !== SCREEN_ROOM && inRoom(hit));
+		/** A project lifted in the tree has no target: its gap is the rows' (`treeGapAt`). Over the tree a card's target is the row under it, the plus's the tree. */
+		if (liftedNode(args.active.id) !== null) return [];
+		const treeHit = underPointer.find((hit) => String(hit.id).startsWith(TREE_ROW)) ?? underPointer.find((hit) => hit.id === TREE_ROOM);
+		if (treeHit && args.active.id !== NEW_SLOT) {
+			lastOver.current = null;
+			return [{ id: args.active.id === PLUS ? TREE_ROOM : treeHit.id }];
+		}
+		/** A stack over the plus's place, its ring with a cross: let go there, every task goes back (F169). */
+		if (underPointer.some((hit) => hit.id === CANCEL)) {
+			lastOver.current = CANCEL;
+			return [{ id: CANCEL }];
+		}
+		/** A card over a column's title that takes it is over the title (F159); off it, the title is no longer the target. */
+		const title = underPointer.find((hit) => String(hit.id).startsWith(TITLE_TARGET));
+		if (title && titleTakes(args.active, title.data?.droppableContainer?.data.current as TitleData | undefined)) {
+			lastOver.current = title.id;
+			return [{ id: title.id }];
+		}
+		if (String(lastOver.current ?? "").startsWith(TITLE_TARGET)) lastOver.current = null;
 		/** Over the calendar the target is the calendar itself: the card's place there is at the minute under its top, among no rows. */
 		const onCalendar = underPointer.some((hit) => hit.id === CALENDAR_TARGET || hit.id === CALENDAR_ROOM);
 		if (onCalendar) {
@@ -183,6 +233,16 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 		return lastOver.current !== null ? [{ id: lastOver.current }] : [];
 	}, []);
 
+	/** Where a card let go on a column's title goes (F159): the port's, for the day the title shows; null where it takes none. */
+	const titleTo = (data: TitleData | undefined): Destination | null => (data ? api.getState().titleDrop(data.list, data.day ?? api.getState().dayOffset) : null);
+	/** A task's card (not the plus, a section or a project) over a title whose drop takes it. */
+	const titleTakes = (lifted: { readonly id: UniqueIdentifier; readonly data: { readonly current?: unknown } }, data: TitleData | undefined): boolean => {
+		if (isPlus(lifted.id) || liftedNode(lifted.id) !== null || liftedSection(lifted as Sortable) !== null) return false;
+		const to = titleTo(data);
+		return to !== null && api.getState().takes(String(lifted.id), to);
+	};
+	const overTitle = (over: { readonly id: UniqueIdentifier; readonly data: { readonly current?: unknown } } | null): Destination | null => (over && String(over.id).startsWith(TITLE_TARGET) ? titleTo(over.data.current as TitleData | undefined) : null);
+
 	/** Where the card was lifted, and at which level: let go there, nothing is written. */
 	const [origin, setOrigin] = useState<(Slot & { readonly container: string; readonly depth: number; readonly at: number | null }) | null>(null);
 	/** The minute the carried card's place stands at on the calendar, while it stands there. */
@@ -196,8 +256,16 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 	const refusedNow = useRef(false);
 
 	const rowsOf = (list: string) => api.getState().shown.lists[list as ListId]?.rows ?? [];
+	/** The headers of `list`'s sections as drawn. */
+	const sectionsOf = (list: string): ReadonlySet<string> => new Set(rowsOf(list).flatMap((row) => (row.kind === "section" ? [row.id] : [])));
+	/** The list of the section lifted (F63), or null when what is lifted is no section's header. */
+	const liftedSection = (lifted: Sortable): string | null => {
+		const list = containerOf(lifted);
+		return list !== null && list !== CALENDAR && sectionsOf(list).has(String(lifted.id)) ? list : null;
+	};
 	/** The carried card's (or plus's) level on the place it stands at, by its sideways swipes there (`SwipeLevel`). */
 	const swipe = useRef(new SwipeLevel(null, 0, 0, 0));
+	const levels: Levels = (above, below) => api.getState().levels(above, below);
 	const sideLevel = (event: { readonly activatorEvent: Event; readonly delta: { readonly x: number } }, spot: string, allowed: (wanted: number) => number): number => swipe.current.at((getEventCoordinates(event.activatorEvent)?.x ?? 0) + event.delta.x, gestureNow(), spot, allowed);
 	/** The level the carried plus's field would take where the plus stands now among its list's rows: drawn by its place. */
 	const plusLevel = (plus: Sortable, over: Sortable | null, wanted: number): number | null => {
@@ -206,7 +274,7 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 		const rows = rowsOf(container);
 		const byId = new Map(rows.map((row) => [row.id, row]));
 		const order = itemsOf(plus).map((id): Row => byId.get(id) ?? { kind: "task", id, depth: 0 });
-		return levelAt(order, PLUS, over ? String(over.id) : PLUS, wanted);
+		return levelAt(levels, order, PLUS, over ? String(over.id) : PLUS, wanted);
 	};
 	/** The level the carried card takes where it stands now, among the rows of its list, its own subtasks folded away. */
 	const projected = (lifted: Sortable, over: Sortable | null, wanted: number): number | null => {
@@ -216,7 +284,7 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 		const rows = rowsOf(container);
 		const under = descendantsOf(rows, id);
 		const visible = under.size === 0 ? rows : rows.filter((row) => !under.has(row.id));
-		return levelAt(visible, id, over ? String(over.id) : id, wanted);
+		return levelAt(levels, visible, id, over ? String(over.id) : id, wanted);
 	};
 	/**
 	 * The carried plus comes into a list the way a card crosses into another (dnd-kit's «multiple containers»): it becomes
@@ -251,6 +319,11 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 		justMoved.current = true;
 		api.getState().setPlusAt({ into: list as ListId, index: order.indexOf(overId) + (below ? 1 : 0) });
 	};
+	/** What a let-go does, with its tick when it lands somewhere new (F171). */
+	const landed = (write: () => void, moves = true) => {
+		if (moves) tick();
+		write();
+	};
 	/** The plus let go in a list: the field opens where the rows parted for it, at the level its swipes there set. */
 	const dropPlus = (event: DragEndEvent) => {
 		const list = containerOf(event.active);
@@ -259,14 +332,14 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 		api.getState().setPlusAt(null);
 		api.getState().setPlusMinute(null);
 		api.getState().release("drag");
-		if (minute !== null) return api.getState().openEntry({ list: "day", before: null, dayOffset: api.getState().dayOffset, at: minute });
+		if (minute !== null) return landed(() => api.getState().openEntry({ list: "day", before: null, dayOffset: api.getState().dayOffset, at: minute }));
 		/** Let go over nothing (its ring, between the columns), the plus opens nothing. */
 		if (list === null || event.over === null || event.active.id === NEW_SLOT) return;
 		const rows = rowsOf(list);
 		const index = order.indexOf(PLUS);
 		const near = (id: string | undefined) => rows.find((row) => row.id === id);
-		const depth = sideLevel(event, spotKey(list, order, PLUS), (wanted) => levelBetween(near(order[index - 1]), near(order[index + 1]), wanted));
-		api.getState().openEntry({ list: list as ListId, ...slotOf(rows, order, PLUS), dayOffset: api.getState().dayOffset, depth });
+		const depth = sideLevel(event, spotKey(list, order, PLUS), (wanted) => levelBetween(levels, near(order[index - 1]), near(order[index + 1]), wanted));
+		landed(() => api.getState().openEntry({ list: list as ListId, ...slotOf(rows, order, PLUS), dayOffset: api.getState().dayOffset, depth }));
 	};
 	/**
 	 * Over a place that refuses the card, its place goes back where it was taken (the screen as read): let go there, it
@@ -332,20 +405,66 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 		const edge = !box || y === undefined ? 0 : y < box.top + box.height * AUTO_SCROLL.threshold.y ? -1 : y > box.bottom - box.height * AUTO_SCROLL.threshold.y ? 1 : 0;
 		api.getState().scrollToward(heading.current.feed(room, y ?? 0, edge));
 	};
+	/** The gap of the tree's rows the pointer stands at (before the first row whose middle is below it), as dnd-kit measured the rows. */
+	const treeGapAt = (): number | null => {
+		const y = pointer.current?.y;
+		const rows = api.getState().projects?.panel.rows ?? [];
+		if (y === undefined || rows.length === 0) return null;
+		const box = rects.current.get(TREE_ROOM);
+		if (!box || y < box.top || y > box.bottom) return null;
+		const gap = rows.findIndex((row) => {
+			const rect = rects.current.get(`${TREE_ROW}${row.node}`);
+			return rect !== undefined && rect.top + rect.height / 2 > y;
+		});
+		return gap < 0 ? rows.length : gap;
+	};
+	/** How far sideways the pointer went since the lift: a step per the tree's indent nests a project or takes it out (F215). */
+	const shiftNow = (event: { readonly delta: { readonly x: number } }) => event.delta.x;
+	/**
+	 * Over the projects' tree (F215, F221–F226): a lifted project or the plus shows the gap it would land at; a card lights
+	 * the row that takes it, and the port opens a row it stays over, or the panel at the narrow screen's left edge.
+	 * Whether the pointer is the tree's now.
+	 */
+	const overTree = (event: DragMoveEvent): boolean => {
+		const screen = api.getState();
+		const { active: lifted, over } = event;
+		if (liftedNode(lifted.id) !== null) {
+			screen.setTreeGap(treeGapAt(), shiftNow(event));
+			return true;
+		}
+		if (lifted.id === PLUS) {
+			const gap = over?.id === TREE_ROOM ? treeGapAt() : null;
+			screen.setTreeGap(gap, shiftNow(event));
+			if (gap !== null) screen.setPlusAt(null);
+			return gap !== null;
+		}
+		const row = over && String(over.id).startsWith(TREE_ROW) ? String(over.id).slice(TREE_ROW.length) : null;
+		const panel = screen.projects?.panel;
+		const edge = row === null && !!panel && !panel.docked && !panel.open && (pointer.current?.x ?? Infinity) - (rects.current.get(SCREEN_ROOM)?.left ?? 0) < CARRY_EDGE_PX;
+		screen.setTreeOver(row);
+		screen.carryAt(edge, row);
+		return row !== null;
+	};
 	const move = (event: DragMoveEvent) => {
 		const { active: lifted, over } = event;
+		if (over?.id === CANCEL) return refused();
 		if (Math.hypot(event.delta.x, event.delta.y) > LONG_PRESS_TOLERANCE_PX) moved.current = true;
+		if (overTree(event)) return;
 		followEdge(over);
+		if (liftedSection(lifted) !== null) return;
 		if (isPlus(lifted.id)) {
 			plusOver(event, over);
 			if (lifted.id === NEW_SLOT || over?.id === CALENDAR_TARGET) return;
 		} else if (over?.id === CALENDAR_TARGET) overCalendar(event, over);
 		if (refusedNow.current) return;
+		if (overTitle(over) !== null) return api.getState().setLiftedDepth(0);
 		const container = containerOf(lifted);
 		if (container === null) return api.getState().setLiftedDepth(null);
 		if (container === CALENDAR) return api.getState().setLiftedDepth(0);
 		const allowed = (wanted: number) => (lifted.id === PLUS ? plusLevel(lifted, over, wanted) : projected(lifted, over, wanted)) ?? 0;
-		api.getState().setLiftedDepth(sideLevel(event, spotKey(container, orderAfter(lifted, over), String(lifted.id)), allowed));
+		const depth = sideLevel(event, spotKey(container, orderAfter(lifted, over), String(lifted.id)), allowed);
+		api.getState().setLiftedDepth(depth);
+		if (lifted.id !== PLUS) api.getState().aim(String(lifted.id), { list: container as ListId, ...slotOf(rowsOf(container), orderAfter(lifted, over), String(lifted.id)), dayOffset: api.getState().dayOffset, depth });
 	};
 
 	const start = (event: DragStartEvent) => {
@@ -363,14 +482,22 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 		liftAt.current = null;
 		homeTop.current = null;
 		swipe.current = new SwipeLevel(null, 0, liftX, gestureNow());
-		setFlies(lifted.id !== NEW_SLOT);
+		setFlies(lifted.id !== NEW_SLOT && liftedNode(lifted.id) === null);
+		const project = liftedNode(lifted.id);
+		if (project !== null) {
+			screen.liftProject(project);
+			setActive(String(lifted.id));
+			return tick();
+		}
 		if (isPlus(lifted.id)) {
 			screen.openEntry(null);
 			screen.select(null);
+			if (lifted.id === PLUS) screen.startCarry([], true);
 			setActive(String(lifted.id));
-			return onLift();
+			return tick();
 		}
 		screen.lift(String(lifted.id));
+		screen.startCarry([String(lifted.id)], false);
 		setActive(String(lifted.id));
 		const container = containerOf(lifted);
 		const rows = container === null ? [] : rowsOf(container);
@@ -382,7 +509,7 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 		carriedAt.current = block?.start ?? null;
 		liftAt.current = block?.start ?? null;
 		setOrigin(container === null ? null : { container, ...slotOf(rows, itemsOf(lifted), String(lifted.id)), depth, at: block?.start ?? null });
-		onLift();
+		tick();
 	};
 	/**
 	 * Over another list, the card moves into it at once, as dnd-kit's «multiple containers» example does: the screen draws
@@ -390,9 +517,20 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 	 */
 	const overList = (event: DragOverEvent) => {
 		const { active: lifted, over } = event;
+		/** The tree's row or room under the pointer is the tree's: dnd-kit tells a new target here, between the pointer's moves. */
+		if (liftedNode(lifted.id) !== null || (over && (String(over.id).startsWith(TREE_ROW) || over.id === TREE_ROOM))) return void overTree(event);
 		followEdge(over);
+		if (liftedSection(lifted) !== null) return;
+		if (over?.id === CANCEL) return refused();
 		if (isPlus(lifted.id)) return plusOver(event, over);
 		if (over?.id === CALENDAR_TARGET) return overCalendar(event, over);
+		/** Over a column's title the card stands where the title puts it, at the end of the list's part without a section (F159). */
+		const onTitle = overTitle(over);
+		if (onTitle !== null) {
+			refusedNow.current = false;
+			carriedAt.current = null;
+			return api.getState().carryInto(String(lifted.id), onTitle);
+		}
 		const into = crossing(lifted, over);
 		if (!into) {
 			/** Back over its own list the card is no longer refused: its place goes where the pointer is, as in any list. */
@@ -402,7 +540,7 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 		const rows = rowsOf(into.list);
 		const id = String(lifted.id);
 		const order = [...into.order.slice(0, into.index), id, ...into.order.slice(into.index)];
-		const to: Destination = { list: into.list as ListId, ...slotOf(rows, order, id), dayOffset: api.getState().dayOffset, depth: sideLevel(event, spotKey(into.list, order, id), (wanted) => levelBetween(rows[into.index - 1], rows[into.index], wanted)) };
+		const to: Destination = { list: into.list as ListId, ...slotOf(rows, order, id), dayOffset: api.getState().dayOffset, depth: sideLevel(event, spotKey(into.list, order, id), (wanted) => levelBetween(levels, rows[into.index - 1], rows[into.index], wanted)) };
 		if (!api.getState().takes(id, to)) return refused();
 		refusedNow.current = false;
 		carriedAt.current = null;
@@ -412,7 +550,30 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 	const end = (event: DragEndEvent) => {
 		const { active: lifted, over } = event;
 		setActive(null);
+		const screen = api.getState();
+		if (liftedNode(lifted.id) !== null) {
+			if (screen.dropProject(treeGapAt(), shiftNow(event))) tick();
+			return screen.release("drag");
+		}
+		if (lifted.id === PLUS && screen.treeGap !== null) {
+			if (screen.openTreeName(screen.treeGap.gap, shiftNow(event))) tick();
+			return screen.release("drag");
+		}
+		if (lifted.id === PLUS) screen.endCarry("nowhere");
 		if (isPlus(lifted.id)) return dropPlus(event);
+		const onRow = screen.treeOver;
+		if (onRow !== null) {
+			tick();
+			screen.carryOnNode(onRow);
+			return screen.drop(String(lifted.id), null);
+		}
+		/** Let go over a list, the carry ends there and the filter it opened stays; anywhere else it ends nowhere, the lift's filter back (F225). */
+		screen.endCarry(containerOf(lifted) !== null && over !== null && !refusedNow.current ? "dropped" : "nowhere");
+		dropCard(event);
+	};
+	/** A card let go: where the list or the calendar under it puts it, or back home. */
+	const dropCard = (event: DragEndEvent) => {
+		const { active: lifted, over } = event;
 		const id = String(lifted.id);
 		const container = containerOf(lifted);
 		if (api.getState().gesture !== "drag") return;
@@ -431,19 +592,34 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 			if (row && press) press(row, true);
 			return;
 		}
+		const sectionList = liftedSection(lifted);
+		if (sectionList !== null) {
+			const ids = itemsOf(lifted);
+			const heads = sectionsOf(sectionList);
+			const order = sectionOrder(ids, heads, ids.indexOf(id), over ? ids.indexOf(String(over.id)) : -1);
+			return landed(() => api.getState().dropSection(sectionList as ListId, id, order === ids ? null : { before: sectionBefore(order, heads, id) }), order !== ids);
+		}
+		const onTitle = overTitle(over);
+		if (onTitle !== null) return landed(() => api.getState().drop(id, onTitle));
 		if (container === CALENDAR) {
 			const at = carriedAt.current;
 			const to: Destination | null = at === null ? null : { list: "day", before: null, dayOffset: api.getState().dayOffset, at };
 			const still = to === null || !api.getState().changes(id, to) || !api.getState().takes(id, to);
-			return api.getState().drop(id, still ? null : to);
+			return landed(() => api.getState().drop(id, still ? null : to), !still);
 		}
 		const depth = sideLevel(event, spotKey(container, orderAfter(lifted, over), id), (wanted) => projected(lifted, over, wanted) ?? 0);
 		const slot = slotOf(rowsOf(container), orderAfter(lifted, over), id);
 		const to: Destination = { list: container as ListId, ...slot, dayOffset: api.getState().dayOffset, depth };
-		api.getState().drop(id, !api.getState().changes(id, to) || !api.getState().takes(id, to) ? null : to);
+		const moves = api.getState().changes(id, to) && api.getState().takes(id, to);
+		landed(() => api.getState().drop(id, moves ? to : null), moves);
 	};
 	const cancel = () => {
-		if (active !== null && isPlus(active)) {
+		api.getState().endCarry("nowhere");
+		api.getState().setTreeGap(null, 0);
+		if (active !== null && liftedNode(active) !== null) {
+			api.getState().dropProject(null, 0);
+			api.getState().release("drag");
+		} else if (active !== null && isPlus(active)) {
 			api.getState().setPlusAt(null);
 			api.getState().setPlusMinute(null);
 			api.getState().release("drag");
@@ -460,7 +636,7 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 			{children}
 			{createPortal(
 				<DragOverlay className="tc-overlay" dropAnimation={flies ? DROP_ANIMATION : null}>
-					{active === PLUS ? plus : active === NEW_SLOT ? null : active ? <Carried id={active} carried={carried} /> : null}
+					{active === PLUS ? plus : active === NEW_SLOT ? null : active && liftedNode(active) !== null ? project(liftedNode(active)!) : active ? <Carried id={active} carried={carried} /> : null}
 				</DragOverlay>,
 				doc.body,
 			)}
@@ -564,6 +740,33 @@ const STAND_STILL: SortingStrategy = () => null;
 
 /** A list's own drop target, for when no row of it is under the pointer: an empty list, or past its last row. */
 const LIST_TARGET = "list:";
+/** A column's title as a drop target (F159): `${TITLE_TARGET}${list}`, a day's page's with its day. */
+const TITLE_TARGET = "title:";
+/** What a column's title tells the drag: its list, and the day its page shows (null: the screen's day). */
+interface TitleData {
+	readonly list: ShownList;
+	readonly day: number | null;
+}
+
+/**
+ * A column's title (F159; the old plugin's `ListDrop` title): a task's card let go on it goes into its list at the end of
+ * the part without a section, the port's `titleDrop`; it lights while a card that it takes is over it. A day's page drawn
+ * beside the shown day (`away`) takes nothing.
+ */
+export function useTitleTarget(list: ShownList, day: number | null, away: boolean): { readonly ref: (element: HTMLElement | null) => void; readonly hot: boolean } {
+	const data = useMemo((): TitleData => ({ list, day }), [list, day]);
+	const { setNodeRef, isOver } = useDroppable({ id: day === null ? `${TITLE_TARGET}${list}` : `${TITLE_TARGET}${list}@${day}`, disabled: away || list === "done" || list === "projects", data });
+	return { ref: setNodeRef, hot: isOver };
+}
+
+/** The plus's place while a stack is carried: its ring with a cross, where the stack is let go to go back (F169). */
+const CANCEL = "cancel";
+
+/** The ring with a cross in the plus's place while a stack is carried (F169): a target that takes nothing, and whether the stack is over it. */
+export function useCancelTarget(): { readonly ref: (element: HTMLElement | null) => void; readonly hot: boolean } {
+	const { setNodeRef, isOver } = useDroppable({ id: CANCEL });
+	return { ref: setNodeRef, hot: isOver };
+}
 
 /**
  * The carried card is over another list: where it goes there, as dnd-kit's «multiple containers» example puts it — at the
@@ -587,8 +790,8 @@ function crossing(active: Sortable & { readonly rect: { readonly current: { read
 }
 
 /** A list's sortable tasks: `ids` keeps its identity between draws, or dnd-kit stops gliding (stage 0, finding 4). */
-export function SortableList({ list, ids, children }: { readonly list: ListId; readonly ids: readonly string[]; readonly children: ReactNode }) {
-	const strategy = useMemo(() => finalOrderStrategy(ids), [ids]);
+export function SortableList({ list, ids, sections, children }: { readonly list: ShownList; readonly ids: readonly string[]; readonly sections: ReadonlySet<string>; readonly children: ReactNode }) {
+	const strategy = useMemo(() => finalOrderStrategy(ids, sections), [ids, sections]);
 	return (
 		<SortableContext id={list} items={ids as string[]} strategy={strategy}>
 			{children}
@@ -602,13 +805,58 @@ export function SortableList({ list, ids, children }: { readonly list: ListId; r
  * otherwise). Goes on the list's scroller. A day's page drawn beside the shown day (`away`, its day) gets a target of its
  * own, off: dnd-kit keeps one target an id, and a page going away took the shown day's target with it (Decision 129).
  */
-export function useListTarget(list: ListId, ids: readonly string[], away: number | null = null): (element: HTMLElement | null) => void {
+export function useListTarget(list: ShownList, ids: readonly string[], away: number | null = null): (element: HTMLElement | null) => void {
 	return useDroppable({ id: away === null ? `${LIST_TARGET}${list}` : `${LIST_TARGET}${list}@${away}`, disabled: away !== null, data: { items: ids } }).setNodeRef;
 }
 
+/**
+ * A row of the projects' tree for the drag (F215, F221): a target a carried card is let go on, and, while it `lifts`, a
+ * project a long press (a mouse's drag) lifts to reorder or nest. `shown`: the panel is out; else it takes nothing.
+ */
+export function useTreeRow(node: string, lifts: boolean, shown: boolean): { readonly ref: (element: HTMLElement | null) => void; readonly handlers: object } {
+	const target = useDroppable({ id: `${TREE_ROW}${node}`, disabled: !shown });
+	const lift = useDraggable({ id: `${TREE_LIFT}${node}`, disabled: !lifts || !shown });
+	const ref = useCallback(
+		(element: HTMLElement | null) => {
+			target.setNodeRef(element);
+			lift.setNodeRef(element);
+		},
+		[target, lift],
+	);
+	return { ref, handlers: lifts ? { ...lift.attributes, ...lift.listeners } : {} };
+}
+
+/**
+ * The tree's targets measured again where they now stand (dnd-kit's `measureDroppableContainers`): the panel slid out
+ * under a carried card (F222) after the drag measured them hidden off the screen.
+ */
+export function useTreeMeasure(): () => void {
+	const { measureDroppableContainers, droppableContainers } = useDndContext();
+	return useCallback(() => measureDroppableContainers([...droppableContainers.keys()].filter((id) => String(id).startsWith(TREE_ROW) || id === TREE_ROOM)), [measureDroppableContainers, droppableContainers]);
+}
+
+/** The tree's own room, so the plus over it is over the tree, and the rows' gaps are read inside it. */
+export function useTreeRoom(shown: boolean): (element: HTMLElement | null) => void {
+	return useDroppable({ id: TREE_ROOM, disabled: !shown }).setNodeRef;
+}
+
+/** The screen's own room: where its left edge stands, for a carry brought to it (F222). */
+export function useScreenRoom(): (element: HTMLElement | null) => void {
+	return useDroppable({ id: SCREEN_ROOM }).setNodeRef;
+}
+
 /** What a carried row tells dnd-kit besides its place (its sortable `data`): how it opens its menu, from the row pressed, held or tapped. */
+/** The keys held with a mouse's click on a row: ⌘ (Ctrl elsewhere) and Shift pick cards (F138). */
+export interface TapKeys {
+	readonly mod: boolean;
+	readonly shift: boolean;
+}
+
+/** A row's tap: the row, whether a held press let go unmoved, and the keys held with a mouse's click. */
+export type RowTap = (row: Element, held: boolean, keys?: TapKeys) => void;
+
 interface RowData {
-	readonly press?: (row: Element, held: boolean) => void;
+	readonly press?: RowTap;
 }
 
 /**
@@ -617,8 +865,9 @@ interface RowData {
  * A section's header moves aside like cards but is not carried (`onTap` absent): a card goes after it into its section.
  * A calendar's block is `placed`: its box says where it stands, so dnd-kit never moves it (its box glides by CSS).
  */
-export const SortableRow = memo(function SortableRow({ id, onTap, gap = false, placed = false, children }: { readonly id: string; readonly onTap?: (row: Element, held: boolean) => void; readonly gap?: boolean; readonly placed?: boolean; readonly children: ReactNode }) {
-	const carried = onTap !== undefined;
+export const SortableRow = memo(function SortableRow({ id, onTap, lifts = onTap !== undefined, gap = false, placed = false, children }: { readonly id: string; readonly onTap?: RowTap; readonly lifts?: boolean; readonly gap?: boolean; readonly placed?: boolean; readonly children: ReactNode }) {
+	/** Carried unless it says not: a section's header that can't move, a card of Done (F257), tapped only. */
+	const carried = lifts;
 	const data = useMemo((): RowData => ({ press: onTap }), [onTap]);
 	const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id, data, disabled: { draggable: !carried, droppable: false }, animateLayoutChanges: placed ? STAY : undefined });
 	const style: CSSProperties = placed ? {} : { transform: CSS.Translate.toString(transform), transition };
@@ -633,7 +882,7 @@ export const SortableRow = memo(function SortableRow({ id, onTap, gap = false, p
 		[setNodeRef],
 	);
 	return (
-		<div ref={hold} className={`tc-drag-source${isDragging || gap ? " is-lifted" : ""}`} style={style} {...(carried ? attributes : {})} {...(carried ? listeners : {})} onClick={carried ? (event) => onTap(event.currentTarget, false) : undefined} onContextMenu={carried ? (event) => secondaryClick(event) && onTap(event.currentTarget, false) : undefined}>
+		<div ref={hold} className={`tc-drag-source${isDragging || gap ? " is-lifted" : ""}`} style={style} {...(carried ? attributes : {})} {...(carried ? listeners : {})} onClick={onTap ? (event) => onTap(event.currentTarget, false, { mod: event.metaKey || event.ctrlKey, shift: event.shiftKey }) : undefined} onContextMenu={onTap ? (event) => secondaryClick(event) && onTap(event.currentTarget, false) : undefined}>
 			{children}
 		</div>
 	);
@@ -661,7 +910,7 @@ export function CarriedPlus({ onTap, children, ring, hidden = false }: { readonl
  * another, so what the rows show while the card is held is what the list will be. Headers move aside like cards: under
  * an empty section's header the card's place opens as it does anywhere.
  */
-function finalOrderStrategy(ids: readonly string[]): SortingStrategy {
+function finalOrderStrategy(ids: readonly string[], sections: ReadonlySet<string>): SortingStrategy {
 	let key = "";
 	let final: readonly string[] = ids;
 	return ({ activeIndex, overIndex, index, rects, activeNodeRect }) => {
@@ -669,7 +918,7 @@ function finalOrderStrategy(ids: readonly string[]): SortingStrategy {
 		const nextKey = `${activeIndex}:${overIndex}`;
 		if (nextKey !== key) {
 			key = nextKey;
-			final = finalOrder(ids, activeIndex, overIndex);
+			final = sections.has(ids[activeIndex]) ? sectionOrder(ids, sections, activeIndex, overIndex) : finalOrder(ids, activeIndex, overIndex);
 		}
 		const id = ids[index];
 		const heightOf = (other: string) => {

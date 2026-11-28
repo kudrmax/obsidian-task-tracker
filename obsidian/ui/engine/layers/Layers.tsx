@@ -1,10 +1,11 @@
-import { autoUpdate, flip, FloatingFocusManager, FloatingOverlay, FloatingPortal, hide, type Middleware, type MiddlewareState, offset, type Placement, useDismiss, useFloating, useInteractions, useRole, useTransitionStatus } from "@floating-ui/react";
+import { autoUpdate, flip, FloatingFocusManager, FloatingOverlay, FloatingPortal, hide, type Middleware, type MiddlewareState, offset, type Placement, shift, useDismiss, useFloating, useInteractions, useRole, useTransitionStatus } from "@floating-ui/react";
 import { type CSSProperties, createContext, type MouseEvent as ReactMouseEvent, type MutableRefObject, type ReactNode, type RefObject, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { DESIGN, PROPERTY } from "../../design";
-import type { MenuFrom } from "../port";
+import { DESIGN, PROPERTY } from "../../shared/design";
+import type { ListId, MenuFrom } from "../port";
 import { useScreenApi } from "../store";
 import { blockTop } from "./block";
 import { LAYER_MS } from "./motion";
+import { motionClass, useGone } from "./transition";
 
 /**
  * Layers and focus (spec, «The owners»): every menu, popover and sheet is a Floating UI element. It is placed against the
@@ -69,6 +70,12 @@ function useOrigin(): MutableRefObject<MenuOrigin> {
 	return origin;
 }
 
+/** Says what a menu about to open stands by (the menu for several picked tasks opened by a click on one of them, F139). */
+export function useOriginSetter(): (element: Element) => void {
+	const origin = useOrigin();
+	return useCallback((element) => void (origin.current = { element, look: null }), [origin]);
+}
+
 /** Where the menu last opened from, for the menu to stand over it. */
 export function useMenuOrigin(): MenuOrigin {
 	return useOrigin().current;
@@ -86,6 +93,19 @@ export function useMenuFrom(): (id: string, from: MenuFrom, element: Element, lo
 		(id, from, element, look = null, reveal = false) => {
 			origin.current = { element, look };
 			api.getState().openMenu(id, from, reveal);
+		},
+		[origin, api],
+	);
+}
+
+/** A section header's menu opens the same way (F62), standing over the header pressed. */
+export function useSectionMenuFrom(): (list: ListId, id: string, element: Element) => void {
+	const origin = useOrigin();
+	const api = useScreenApi();
+	return useCallback(
+		(list, id, element) => {
+			origin.current = { element, look: null };
+			api.getState().openSectionMenu(list, id);
 		},
 		[origin, api],
 	);
@@ -135,7 +155,6 @@ export interface MenuLayerProps {
 
 
 /** How a part of the menu stands while it opens, is open and closes: the design's classes, which its CSS transitions run between. */
-const motionClass = (status: string, ready: boolean) => (status === "open" && ready ? " is-shown" : status === "close" ? " is-closing" : "");
 
 /**
  * The menu over a pressed card, block or event (the plugin's `LiftedMenu`, F110, F297), as Floating UI builds a menu, and
@@ -191,12 +210,7 @@ export function MenuLayer({ open, onClose, escapes = true, root, reference, labe
 		if (page !== firstPage.current && lower && !lower.contains(lower.ownerDocument.activeElement)) lower.focus({ preventScroll: true });
 	}, [page]);
 	const { isMounted, status } = useTransitionStatus(block.context, { duration: { open: LAYER_MS.open, close: LAYER_MS.close } });
-	const gone = useRef(onGone);
-	gone.current = onGone;
-	useEffect(() => {
-		if (!isMounted) gone.current?.();
-	}, [isMounted]);
-	useEffect(() => () => gone.current?.(), []);
+	useGone(isMounted, onGone);
 	const shownOnce = useRef(false);
 	/** Closed by the click, not the press: the finger's tap ends on the backdrop, never on a card under the fading menu. */
 	const dismiss = useDismiss(block.context, { escapeKey: escapes, outsidePressEvent: "click", outsidePress: (event) => !(event.target instanceof Element && (block.refs.floating.current?.contains(event.target) || event.target.closest(".tc-quick-bar, .tc-quick-panel"))) });
@@ -419,5 +433,73 @@ export function BarPanel({ open, onClose, reference, capsule, away, className, c
 		>
 			{children}
 		</div>
+	);
+}
+
+/**
+ * A menu over a control (the view button's «View», F11, the old `ViewMenu` on the board V1DeskCols; the filter's name, F216, `below`): the
+ * backdrop, a copy of the control standing where it stands over it, and the panel over the control, centred on it and kept
+ * inside the window (Floating UI's `top` and `shift`), its title (if it has one) over its groups. It fades in and out as
+ * every menu does; Escape and a click on the backdrop close it (`useDismiss`). The calendar sources window over the wheel
+ * (F277) is one too, `panelClass` naming its panel.
+ */
+export function ControlMenu({ open, onClose, root, reference, label, title, copy, groups, below = false, panelClass = "is-view" }: { readonly open: boolean; readonly onClose: () => void; readonly root: HTMLElement; readonly reference: HTMLElement | null; readonly label: string; readonly title: string | null; readonly copy: ReactNode; readonly groups: readonly ReactNode[]; readonly below?: boolean; readonly panelClass?: string }) {
+	const { refs, context, floatingStyles, isPositioned } = useFloating({
+		open,
+		onOpenChange: (next) => {
+			if (!next) onClose();
+		},
+		placement: below ? "bottom-start" : "top",
+		strategy: "fixed",
+		transform: false,
+		middleware: [offset(DESIGN.menuGap), shift({ padding: DESIGN.wholeMargin })],
+		whileElementsMounted: autoUpdate,
+		elements: { reference },
+	});
+	/** The copy of the control right over it: Floating UI's offset back by the control's own height. */
+	const copyAt = useFloating({ placement: "bottom", strategy: "fixed", transform: false, middleware: [offset(({ rects }) => -rects.reference.height)], whileElementsMounted: autoUpdate, elements: { reference } });
+	const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePressEvent: "click" }), useRole(context, { role: "menu" })]);
+	const { isMounted, status } = useTransitionStatus(context, { duration: { open: LAYER_MS.open, close: LAYER_MS.close } });
+	if (!isMounted || !reference) return null;
+	const motion = motionClass(status, isPositioned);
+	return (
+		<FloatingPortal root={root}>
+			<FloatingOverlay className={`tc-backdrop tc-menu-layer${motion}`} />
+			<div ref={copyAt.refs.setFloating} style={copyAt.floatingStyles} className={`tc-pinned tc-control-copy tc-menu-layer${motion}`} aria-hidden="true">
+				{copy}
+			</div>
+			<FloatingFocusManager context={context} modal={false} initialFocus={-1}>
+				<div ref={refs.setFloating} style={floatingStyles} role="menu" aria-label={label} className={`tc-panel ${panelClass} tc-menu-layer${motion}`} {...getFloatingProps()}>
+					{title === null ? null : <div className="tc-menu-title">{title}</div>}
+					{groups}
+				</div>
+			</FloatingFocusManager>
+		</FloatingPortal>
+	);
+}
+
+/**
+ * A sheet over the whole screen (the full-screen task, F239): one layer of the layer stack, a Floating UI element with
+ * the menu's transition status (`is-shown`, `is-closing`, mounted while it fades) and its focus kept inside
+ * (`FloatingFocusManager`: Tab goes round the sheet's own controls); Escape closes it while `escapes` (no
+ * menu over it, nothing typed in it: `useDismiss`, the key table takes no Escape then). It stands in the screen's own
+ * element, under the menus' layers.
+ */
+export function Sheet({ open, onClose, escapes, className, children }: { readonly open: boolean; readonly onClose: () => void; readonly escapes: boolean; readonly className: string; readonly children: ReactNode }) {
+	const { refs, context } = useFloating({
+		open,
+		onOpenChange: (next) => {
+			if (!next) onClose();
+		},
+	});
+	const { getFloatingProps } = useInteractions([useDismiss(context, { escapeKey: escapes, outsidePress: false })]);
+	const { isMounted, status } = useTransitionStatus(context, { duration: { open: LAYER_MS.open, close: LAYER_MS.close } });
+	if (!isMounted) return null;
+	return (
+		<FloatingFocusManager context={context} modal initialFocus={refs.floating} returnFocus={false} closeOnFocusOut={false}>
+			<div ref={refs.setFloating} tabIndex={-1} className={`tc-sheet ${className}${motionClass(status, true)}`} {...getFloatingProps()}>
+				{children}
+			</div>
+		</FloatingFocusManager>
 	);
 }

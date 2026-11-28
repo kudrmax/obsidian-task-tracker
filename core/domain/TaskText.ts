@@ -22,6 +22,8 @@ const TOKEN_RE = new RegExp(
 	"gu",
 );
 const SCHEME_RE = /^[a-z][a-z\d+.-]*:/i;
+/** The addresses a title may open: the web, mail and Obsidian's own; a link of another scheme stays text as typed. */
+const SAFE_SCHEME_RE = /^(?:https?|mailto|obsidian):/i;
 const TRAILING_PUNCTUATION_RE = /[.,;:!?)\]}'"»]+$/u;
 
 export function textParts(text: string): TextPart[] {
@@ -59,8 +61,8 @@ function linkOf(g: Record<string, string | undefined>): { part: TextPart; rest: 
 	}
 	if (g.label !== undefined && g.href !== undefined) {
 		const href = g.href.startsWith("<") ? g.href.slice(1, -1) : g.href;
-		const part: TextPart = SCHEME_RE.test(href) ? { kind: "url", label: g.label, target: href } : { kind: "note", label: g.label, target: decoded(href) };
-		return { part, rest: "" };
+		if (!SCHEME_RE.test(href)) return { part: { kind: "note", label: g.label, target: decoded(href) }, rest: "" };
+		return SAFE_SCHEME_RE.test(href) ? { part: { kind: "url", label: g.label, target: href }, rest: "" } : null;
 	}
 	if (g.bare !== undefined) {
 		const rest = TRAILING_PUNCTUATION_RE.exec(g.bare)?.[0] ?? "";

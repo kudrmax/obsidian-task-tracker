@@ -71,6 +71,7 @@ export function createServices(app: App, host: ServicesHost, settings: SettingsS
 		projects,
 		projectsScreen: new LocalProjectsScreenStore(app),
 		models: hostModels(app, host.pluginDir),
+		drawsRows: false,
 	});
 	return {
 		...core,
