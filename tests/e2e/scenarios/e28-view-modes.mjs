@@ -72,6 +72,8 @@ export default {
 		t.expect((await titles()).includes("Tomorrow"), `By project: the arrow over the calendar turns the day to tomorrow (F49): ${JSON.stringify(await titles())}`);
 		t.expect(!(await t.cdp.eval(`!!document.querySelector(".tc-stage-col.is-timeline .tc-now")`)), "By project: the calendar is tomorrow's");
 		await press(`.tc-stage-col.is-timeline .tc-day-title`);
+		await t.sleep(400);
+		t.expect(JSON.stringify((await titles()).slice(-1)) === JSON.stringify(["Today"]), `By project: a tap on the day's title over the calendar goes back to today (F42): ${JSON.stringify(await titles())}`);
 
 		await t.cdp.eval(`(async () => { window.__tcStand.step("whole-screen"); await new Promise((r) => setTimeout(r, 500)); return 1; })()`);
 		t.expect(await t.cdp.eval(`!!document.querySelector(".tc-ribbon.is-byProject")`), "the mode is kept on the device: a screen opened again draws By project (F10)");
