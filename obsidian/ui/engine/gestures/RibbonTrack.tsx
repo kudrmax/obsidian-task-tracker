@@ -7,12 +7,13 @@ import { PROPERTY } from "../../shared/design";
  * The strip of columns, `width` percent of the window, each column `share` percent of it, standing where the ribbon puts it.
  * Its place is its own `transform`, not Motion's `x`: Motion, measuring a moving card inside the strip, takes the `x` of
  * the card's ancestors off (`resetTransform`, «none») and puts it back at its next render, which a card measured as a
- * stroke begins left to the next frame, so the strip stood at Inbox for a frame (Decision 126).
+ * stroke begins left to the next frame, so the strip stood at Inbox for a frame (Decision 126). Its place is also
+ * `--tc-ribbon-at`, by which the column at the window's left edge makes the folder button its room.
  */
 export function RibbonTrack({ at, className, width, share, children }: { readonly at: MotionValue<number>; readonly className: string; readonly width: number; readonly share: number; readonly children: ReactNode }) {
 	const transform = useTransform(at, (columns) => `translateX(${-columns * share}%)`);
 	return (
-		<motion.div className={className} style={{ transform, width: `${width}%` } as unknown as CSSProperties}>
+		<motion.div className={className} style={{ transform, width: `${width}%`, [PROPERTY.ribbonAt]: at } as unknown as CSSProperties}>
 			{children}
 		</motion.div>
 	);

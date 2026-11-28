@@ -23,17 +23,16 @@ export { type Place, reachOf } from "./columns";
 
 /**
  * Where the projects put the screen (F205–F208, F54): the panel shown, docked beside the lists, the top row over the
- * columns or the folder button in the titles' row before the first column's title (the column the ribbon stands or goes
- * at), and the tree's width its divider set. The root's classes and style; none on a screen fixed to its project.
+ * columns or the folder button in the titles' row before the first column's title (the column at the window's left edge
+ * makes its room by the ribbon's place, `--tc-ribbon-at`, as the strip moves), and the tree's width its divider set. The root's classes and style; none on a screen fixed to its project.
  */
 export function useProjectsPlace(): { readonly className: string; readonly style: CSSProperties | undefined } {
 	const projects = useScreen((s) => s.projects);
-	const lead = useScreen((s) => (s.view.ribbon ? s.stop : "inbox"));
 	const width = useScreen((s) => s.treeWidth);
 	const following = useScreen((s) => s.treeFollow);
 	if (!projects) return { className: "", style: undefined };
 	const { panel, topRow } = projects;
-	const classes = [panel.open ? "has-tree" : "", panel.open && panel.docked ? "has-dock" : "", topRow ? "has-top-row" : `has-head-lead is-lead-${lead}`, width === null ? "" : "has-tree-width", following ? "is-tree-following" : ""];
+	const classes = [panel.open ? "has-tree" : "", panel.open && panel.docked ? "has-dock" : "", topRow ? "has-top-row" : "has-head-lead", width === null ? "" : "has-tree-width", following ? "is-tree-following" : ""];
 	return { className: classes.filter(Boolean).map((c) => ` ${c}`).join(""), style: width === null ? undefined : ({ [PROPERTY.treeKept]: `${width}px` } as CSSProperties) };
 }
 
