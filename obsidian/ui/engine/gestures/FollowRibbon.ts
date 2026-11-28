@@ -1,7 +1,7 @@
 import { useGesture, useWheel } from "@use-gesture/react";
 import { animate, type AnimationPlaybackControls, type MotionValue, useMotionValue, useTransform } from "motion/react";
 import { createContext, type RefObject, useEffect, useRef, useState } from "react";
-import { CALENDAR, DayLine, drawnWidths, landingWidth, type PlaceWidths, placesAfter, type Stop } from "../layout/columns";
+import { CALENDAR, DayLine, drawnWidths, firstPlace, landingWidth, type PlaceWidths, placesAfter, type Stop } from "../layout/columns";
 import { useScreen, useScreenApi } from "../store";
 import { type ChangeTiming, changeLook, changeTiming, type DayChange } from "./dayChange";
 import { FollowPager, LANDING, landingAt, landingVelocity } from "./followPager";
@@ -113,6 +113,10 @@ export function useFollowRibbon(ribbon: RefObject<HTMLElement | null>, calendar:
 	const pager = useRef(new FollowPager(line.get().placeOf(stop, dayOffset), Infinity));
 	/** Where taps sent the ribbon while it landed (an arrow, the day's title, a key): each taken in turn once it rests (F46); fingers drop them (F47). */
 	const queued = useRef<{ readonly stop: Stop; readonly day: number }[]>([]);
+	/** Done is reached only while the screen stands at it (F257): a stroke from there may land on it, any other never. */
+	useEffect(() => {
+		pager.current.first = firstPlace(stop);
+	}, [stop]);
 	const wheelFingers = useRef(new WheelFollow());
 	/** Without macOS's signals: the wheel gesture has begun a stroke of the ribbon, so it scrolls nothing else until it ends. */
 	const wheelLocked = useRef(false);

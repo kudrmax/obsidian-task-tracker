@@ -4,7 +4,7 @@ import { CSS, getEventCoordinates } from "@dnd-kit/utilities";
 import { createContext, type CSSProperties, memo, type ReactNode, type TouchEvent as ReactTouchEvent, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ROW_PX } from "../layout/columns";
-import type { Destination, ListId, Row } from "../port";
+import type { Destination, ListId, Row, ShownList } from "../port";
 import { secondaryClick, useFocusWhen } from "../layers/Layers";
 import { cssEase, FLY } from "../layers/motion";
 import { useScreen, useScreenApi } from "../store";
@@ -160,6 +160,11 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 			return [{ id: nearest }];
 		}
 		const underPointer = pointerWithin(args);
+		/** A stack over the plus's place, its ring with a cross: let go there, every task goes back (F169). */
+		if (underPointer.some((hit) => hit.id === CANCEL)) {
+			lastOver.current = CANCEL;
+			return [{ id: CANCEL }];
+		}
 		/** Over the calendar the target is the calendar itself: the card's place there is at the minute under its top, among no rows. */
 		const onCalendar = underPointer.some((hit) => hit.id === CALENDAR_TARGET || hit.id === CALENDAR_ROOM);
 		if (onCalendar) {
@@ -350,6 +355,7 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 	};
 	const move = (event: DragMoveEvent) => {
 		const { active: lifted, over } = event;
+		if (over?.id === CANCEL) return refused();
 		if (Math.hypot(event.delta.x, event.delta.y) > LONG_PRESS_TOLERANCE_PX) moved.current = true;
 		followEdge(over);
 		if (liftedSection(lifted) !== null) return;
@@ -409,6 +415,7 @@ export function Drag({ doc, carried, plus, onLift, children }: DragProps) {
 		const { active: lifted, over } = event;
 		followEdge(over);
 		if (liftedSection(lifted) !== null) return;
+		if (over?.id === CANCEL) return refused();
 		if (isPlus(lifted.id)) return plusOver(event, over);
 		if (over?.id === CALENDAR_TARGET) return overCalendar(event, over);
 		const into = crossing(lifted, over);
@@ -589,6 +596,14 @@ const STAND_STILL: SortingStrategy = () => null;
 
 /** A list's own drop target, for when no row of it is under the pointer: an empty list, or past its last row. */
 const LIST_TARGET = "list:";
+/** The plus's place while a stack is carried: its ring with a cross, where the stack is let go to go back (F169). */
+const CANCEL = "cancel";
+
+/** The ring with a cross in the plus's place while a stack is carried (F169): a target that takes nothing, and whether the stack is over it. */
+export function useCancelTarget(): { readonly ref: (element: HTMLElement | null) => void; readonly hot: boolean } {
+	const { setNodeRef, isOver } = useDroppable({ id: CANCEL });
+	return { ref: setNodeRef, hot: isOver };
+}
 
 /**
  * The carried card is over another list: where it goes there, as dnd-kit's «multiple containers» example puts it — at the
@@ -612,7 +627,7 @@ function crossing(active: Sortable & { readonly rect: { readonly current: { read
 }
 
 /** A list's sortable tasks: `ids` keeps its identity between draws, or dnd-kit stops gliding (stage 0, finding 4). */
-export function SortableList({ list, ids, sections, children }: { readonly list: ListId; readonly ids: readonly string[]; readonly sections: ReadonlySet<string>; readonly children: ReactNode }) {
+export function SortableList({ list, ids, sections, children }: { readonly list: ShownList; readonly ids: readonly string[]; readonly sections: ReadonlySet<string>; readonly children: ReactNode }) {
 	const strategy = useMemo(() => finalOrderStrategy(ids, sections), [ids, sections]);
 	return (
 		<SortableContext id={list} items={ids as string[]} strategy={strategy}>
@@ -627,13 +642,22 @@ export function SortableList({ list, ids, sections, children }: { readonly list:
  * otherwise). Goes on the list's scroller. A day's page drawn beside the shown day (`away`, its day) gets a target of its
  * own, off: dnd-kit keeps one target an id, and a page going away took the shown day's target with it (Decision 129).
  */
-export function useListTarget(list: ListId, ids: readonly string[], away: number | null = null): (element: HTMLElement | null) => void {
+export function useListTarget(list: ShownList, ids: readonly string[], away: number | null = null): (element: HTMLElement | null) => void {
 	return useDroppable({ id: away === null ? `${LIST_TARGET}${list}` : `${LIST_TARGET}${list}@${away}`, disabled: away !== null, data: { items: ids } }).setNodeRef;
 }
 
 /** What a carried row tells dnd-kit besides its place (its sortable `data`): how it opens its menu, from the row pressed, held or tapped. */
+/** The keys held with a mouse's click on a row: ⌘ (Ctrl elsewhere) and Shift pick cards (F138). */
+export interface TapKeys {
+	readonly mod: boolean;
+	readonly shift: boolean;
+}
+
+/** A row's tap: the row, whether a held press let go unmoved, and the keys held with a mouse's click. */
+export type RowTap = (row: Element, held: boolean, keys?: TapKeys) => void;
+
 interface RowData {
-	readonly press?: (row: Element, held: boolean) => void;
+	readonly press?: RowTap;
 }
 
 /**
@@ -642,7 +666,8 @@ interface RowData {
  * A section's header moves aside like cards but is not carried (`onTap` absent): a card goes after it into its section.
  * A calendar's block is `placed`: its box says where it stands, so dnd-kit never moves it (its box glides by CSS).
  */
-export const SortableRow = memo(function SortableRow({ id, onTap, lifts = onTap !== undefined, gap = false, placed = false, children }: { readonly id: string; readonly onTap?: (row: Element, held: boolean) => void; readonly lifts?: boolean; readonly gap?: boolean; readonly placed?: boolean; readonly children: ReactNode }) {
+export const SortableRow = memo(function SortableRow({ id, onTap, lifts = onTap !== undefined, gap = false, placed = false, children }: { readonly id: string; readonly onTap?: RowTap; readonly lifts?: boolean; readonly gap?: boolean; readonly placed?: boolean; readonly children: ReactNode }) {
+	/** Carried unless it says not: a section's header that can't move, a card of Done (F257), tapped only. */
 	const carried = lifts;
 	const data = useMemo((): RowData => ({ press: onTap }), [onTap]);
 	const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id, data, disabled: { draggable: !carried, droppable: false }, animateLayoutChanges: placed ? STAY : undefined });
@@ -658,7 +683,7 @@ export const SortableRow = memo(function SortableRow({ id, onTap, lifts = onTap 
 		[setNodeRef],
 	);
 	return (
-		<div ref={hold} className={`tc-drag-source${isDragging || gap ? " is-lifted" : ""}`} style={style} {...(carried ? attributes : {})} {...(carried ? listeners : {})} onClick={onTap ? (event) => onTap(event.currentTarget, false) : undefined} onContextMenu={onTap ? (event) => secondaryClick(event) && onTap(event.currentTarget, false) : undefined}>
+		<div ref={hold} className={`tc-drag-source${isDragging || gap ? " is-lifted" : ""}`} style={style} {...(carried ? attributes : {})} {...(carried ? listeners : {})} onClick={onTap ? (event) => onTap(event.currentTarget, false, { mod: event.metaKey || event.ctrlKey, shift: event.shiftKey }) : undefined} onContextMenu={onTap ? (event) => secondaryClick(event) && onTap(event.currentTarget, false) : undefined}>
 			{children}
 		</div>
 	);

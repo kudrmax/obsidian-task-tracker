@@ -1,4 +1,4 @@
-import { type CSSProperties, type HTMLAttributes, memo, type ReactNode, useRef } from "react";
+import { type CSSProperties, type HTMLAttributes, memo, type ReactNode, type Ref, useRef } from "react";
 import { PROPERTY } from "../../shared/design";
 import type { BlockLook } from "../layers/Layers";
 import type { CardFace as Face } from "../port";
@@ -17,6 +17,8 @@ export interface CardProps {
 	readonly block?: BlockLook;
 	/** A list's card: a tap on its counter folds its subtasks away or shows them (F196); the rest of the card keeps its tap. */
 	readonly onFold?: () => void;
+	/** On the carried copy's corner: how many tasks the stack holds (F149). */
+	readonly badge?: ReactNode;
 }
 
 /**
@@ -25,17 +27,29 @@ export interface CardProps {
  * right, the counter and the description's mark, the date in a list; on the calendar, its look there (`BlockLook`). A card
  * whose task has left the screen keeps its last face while its row fades (`MovingRows`).
  */
-export const Card = memo(function Card({ id, depth = 0, copy = false, block, onFold }: CardProps) {
+export const Card = memo(function Card({ id, depth = 0, copy = false, block, onFold, badge = null }: CardProps) {
 	const read = useData((d) => d.cards[id]);
 	const leaving = useLeaving();
 	const last = useRef(read);
 	if (read) last.current = read;
+	/** Picked for actions on several tasks (F135, F138): the selection's ground, and in Select tasks the circle's check. */
+	const picked = useScreen((s) => !block && s.picked.includes(id));
+	/** The task the search led to: the ring until the screen is touched (F256). */
+	const ringed = useScreen((s) => !copy && s.ringed === id);
+	/** Carried along in a stack, it waits in its place, dashed, until the stack lands (F149, the design's «Массовые действия»). */
+	const waiting = useScreen((s) => !copy && s.along.includes(id));
 	const face = read ?? (leaving ? last.current : undefined);
 	const stepping = useScreen((s) => !copy && s.firstStep === id);
 	if (!face) return null;
 	const marked = copy ? { "data-copy": id } : block ? { "data-block": id, "data-own-press": "" } : { "data-id": id };
 	if (stepping) return <FirstStepCard face={face} block={block} depth={depth} />;
-	return <CardFace face={face} block={block} onFold={onFold} className={block ? "tc-block-card" : "tc-card"} {...marked} data-collapsed={!block && face.folded ? "true" : undefined} style={block ? undefined : ({ [PROPERTY.level]: String(depth) } as CSSProperties)} />;
+	const marks = `${picked ? " is-selected" : ""}${ringed ? " is-found" : ""}${waiting ? " is-waiting" : ""}`;
+	return (
+		<CardFace face={face} block={block} onFold={onFold} className={`${block ? "tc-block-card" : "tc-card"}${marks}`} {...marked} data-collapsed={!block && face.folded ? "true" : undefined} style={block ? undefined : ({ [PROPERTY.level]: String(depth) } as CSSProperties)}>
+			{block ? null : PICK_CIRCLE}
+			{badge}
+		</CardFace>
+	);
 });
 
 /**
@@ -70,6 +84,13 @@ function FirstStepCard({ face, block, depth }: { readonly face: Face; readonly b
 	);
 }
 
+/** The circle Select tasks shows at a list card's start (the design's «Выбор задач»): empty, or the accent with a check once picked; out of sight otherwise. */
+const PICK_CIRCLE = (
+	<span className="tc-pick" aria-hidden="true">
+		<Icon name="check" />
+	</span>
+);
+
 /** The element's own attributes besides the face: its marks (`data-…`), its handlers and its style. */
 type FaceAttributes = Omit<HTMLAttributes<HTMLDivElement>, "className" | "children"> & { readonly [mark: `data-${string}`]: string | undefined };
 
@@ -78,11 +99,46 @@ type FaceAttributes = Omit<HTMLAttributes<HTMLDivElement>, "className" | "childr
  * over a menu's backdrop and a card of a menu's stack. Its status and level on the element, two lines for a folded task's
  * step in a list; `children` after its insides (a task's notes in the menu's copy).
  */
-export function CardFace({ face, block, onFold, className, children, ...attributes }: { readonly face: Face; readonly block?: BlockLook; readonly onFold?: () => void; readonly className: string; readonly children?: ReactNode } & FaceAttributes) {
+export function CardFace({ face, block, lines, onFold, className, children, ref, ...attributes }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void; readonly className: string; readonly children?: ReactNode; readonly ref?: Ref<HTMLDivElement> } & FaceAttributes) {
+	const twoLine = !block && (lines ? lines.over !== null : face.step !== null);
 	return (
-		<div className={`${className}${!block && face.step !== null ? " is-two-line" : ""}`} data-status={face.inProgress ? "inProgress" : "open"} data-priority={face.color ?? undefined} {...attributes}>
-			<CardInsides face={face} block={block} onFold={onFold} />
+		<div ref={ref} className={`${className}${twoLine ? " is-two-line" : ""}`} data-status={face.inProgress ? "inProgress" : "open"} data-priority={face.color ?? undefined} {...attributes}>
+			<CardInsides face={face} block={block} lines={lines} onFold={onFold} />
 			{children}
+		</div>
+	);
+}
+
+/**
+ * A found task's title lines on its card (the search, F252, F254): its found words picked out (`title`, null: as the card
+ * draws it), its place among the projects small over it (`over`, in place of a folded task's own title), the found line of
+ * its project's name or its notes under it (`under`).
+ */
+export interface FoundLines {
+	readonly over: string | null;
+	readonly title: ReactNode | null;
+	readonly under: ReactNode | null;
+}
+
+/** A folded task is found by its own title, its next step not shown (docs/plugin/screen.md: «В поиске … задача — своим названием»). */
+function FoundTitle({ face, lines }: { readonly face: Face; readonly lines: FoundLines }) {
+	const over = lines.over;
+	const title = <div className="tc-card-title">{lines.title ?? face.title}</div>;
+	const main = lines.under ? (
+		<div className="tc-hit-text">
+			{title}
+			{lines.under}
+		</div>
+	) : (
+		title
+	);
+	if (over === null) return main;
+	return (
+		<div className="tc-card-lines">
+			<div className="tc-card-over">
+				<span className="tc-card-over-text">{over}</span>
+			</div>
+			{main}
 		</div>
 	);
 }
@@ -92,10 +148,12 @@ export function CardFace({ face, block, onFold, className, children, ...attribut
  * the step alone, F94), the counter and the description's mark, the date in a list, its look on
  * the calendar. The card and its copy over a menu's backdrop draw the same insides.
  */
-function CardInsides({ face, block, onFold }: { readonly face: Face; readonly block?: BlockLook; readonly onFold?: () => void }) {
+function CardInsides({ face, block, lines, onFold }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void }) {
 	return (
 		<>
-			{block || face.step === null ? (
+			{lines ? (
+				<FoundTitle face={face} lines={lines} />
+			) : block || face.step === null ? (
 				<div className="tc-card-title">{face.step ?? face.title}</div>
 			) : (
 				<div className="tc-card-lines">

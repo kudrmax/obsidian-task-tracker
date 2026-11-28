@@ -3,9 +3,10 @@ import { DESIGN } from "../../shared/design";
 import { useDivider } from "../gestures/Divider";
 import { DayTurnContext, type FollowGestures, useFollowRibbon } from "../gestures/FollowRibbon";
 import { RibbonTrack, StripColumn, StripRule } from "../gestures/RibbonTrack";
-import type { DropColumn, LayoutColumnId, LayoutStack, ListId, ViewLayout } from "../port";
+import type { DropColumn, LayoutColumnId, LayoutStack, ListId, ShownList, ViewLayout } from "../port";
 import { DayContext, useData, useScreen, useScreenApi } from "../store";
-import { Capsule } from "../view/Capsule";
+import { BulkMenu } from "../view/BulkMenu";
+import { Capsule, PickedButton } from "../view/Capsule";
 import { useHost } from "../view/host";
 import { Icon } from "../view/Icon";
 import { PlusButton } from "../view/QuickAdd";
@@ -36,9 +37,11 @@ export const Layout = memo(function Layout({ place }: { readonly place: Place })
 		<>
 			{place === "leaf" ? <ViewColumns key={layout.mode} layout={layout} /> : <NoteColumn list={shown[0]} />}
 			<PlusButton shown={shown} />
+			<PickedButton />
 			<Capsule />
 			{place === "leaf" ? <ViewButton /> : null}
 			<TaskMenu />
+			<BulkMenu />
 		</>
 	);
 });
@@ -81,6 +84,11 @@ function RibbonStrip({ at, stack, ribbon, calendar }: { readonly at: RibbonAt; r
 			<DayColumnBox at={at}>{stack ? <StackedRows lists={stack.lists} /> : <TurningDay />}</DayColumnBox>
 			<ListDivider at={at} ribbon={ribbon} calendar={calendar} />
 			<CalendarColumn ref={calendar} nav={rows} />
+			{/* Done stands left of the strip (F257): out of the strip's flow, so the columns and their rules keep their order. */}
+			<ListColumn list="done" />
+			<div className="tc-done-edge">
+				<ColumnRule at={at} stop="done" />
+			</div>
 		</RibbonTrack>
 	);
 }
@@ -341,7 +349,7 @@ function DayNav({ standing }: { readonly standing: boolean }) {
 	);
 }
 
-function NoteColumn({ list }: { readonly list: ListId }) {
+function NoteColumn({ list }: { readonly list: ShownList }) {
 	return (
 		<div className="tc-note-column">
 			<ListColumn list={list} share={WHOLE} />
@@ -352,7 +360,7 @@ function NoteColumn({ list }: { readonly list: ListId }) {
 /** A note's one column takes the whole block. */
 const WHOLE = 100;
 
-const ListColumn = memo(function ListColumn({ list, share = COLUMN_SHARE }: { readonly list: ListId; readonly share?: number }) {
+const ListColumn = memo(function ListColumn({ list, share = COLUMN_SHARE }: { readonly list: ShownList; readonly share?: number }) {
 	return (
 		<ColumnBox className={`is-${list}`} share={share}>
 			<ListLists list={list} />
@@ -361,7 +369,7 @@ const ListColumn = memo(function ListColumn({ list, share = COLUMN_SHARE }: { re
 });
 
 /** A list under its column's title. */
-function ListLists({ list }: { readonly list: ListId }) {
+function ListLists({ list }: { readonly list: ShownList }) {
 	const title = useData((d) => d.lists[list].title);
 	return (
 		<>

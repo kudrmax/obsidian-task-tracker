@@ -1,4 +1,4 @@
-import { type CSSProperties, type MouseEvent, type PointerEvent, type TouchEvent, useEffect, useId, useRef } from "react";
+import { type CSSProperties, type MouseEvent, type PointerEvent, type TouchEvent, useEffect, useId, useRef, useState } from "react";
 import { PROPERTY } from "../../shared/design";
 import { Drag, type Grab, type Landing, useTouchPresses } from "../drag/Drag";
 import { Layers } from "../layers/Layers";
@@ -9,6 +9,7 @@ import { RowScreen } from "./MovingRow";
 import { MissingFile } from "./MissingFile";
 import { QuickBar } from "./QuickBar";
 import { FullScreen } from "./FullScreen";
+import { Search } from "./Search";
 import { Icon } from "./Icon";
 import { HostContext, type ScreenHost, useHost } from "./host";
 
@@ -41,13 +42,19 @@ const carried = (id: string, grab: Grab, landing: Landing) => (
  */
 function CarriedFace({ id }: { readonly id: string }) {
 	const section = useScreen((s) => Object.values(s.shown.lists).flatMap((list) => list.rows).find((row) => row.kind === "section" && row.id === id));
-	if (section?.kind !== "section") return <Card id={id} copy />;
+	if (section?.kind !== "section") return <Card id={id} copy badge={<StackCount />} />;
 	return (
 		<div className="tc-card tc-section-plate" data-copy={id}>
 			<div className="tc-card-title">{section.title}</div>
 			<span className="tc-count">{section.tasks}</span>
 		</div>
 	);
+}
+
+/** How many tasks a carried stack holds, on its top card's corner (F149); none for one task. */
+function StackCount() {
+	const count = useScreen((s) => s.along.length);
+	return count === 0 ? null : <span className="tc-float-count">{count + 1}</span>;
 }
 
 /** A tap anywhere on the screen but on a calendar's task or its dots lets the selected task go (F102); one on a layer (the menu, its backdrop) leaves it. */
@@ -91,6 +98,9 @@ function useDrawn(store: ScreenStore) {
 	}, [notice, show]);
 }
 
+/** What a press keeps the ⌘-picked cards on (F145): a card, the menu over them, a carried stack. */
+const KEEPS_PICKS = ".tc-card, .tc-panel, .tc-backdrop, .tc-carried";
+
 /** Where a press keeps the typing going: the field itself, its bar and the bar's panels. */
 const TYPING = ".tc-quick-row, .tc-quick-bar, .tc-quick-panel";
 
@@ -99,6 +109,8 @@ function Root({ place, store }: { readonly place: Place; readonly store: ScreenS
 	/** A task typed: a new one, one renamed in place (both the plugin's quick entry), a first step on its card, or a new section's name. */
 	const entering = useScreen((s) => s.entry !== null || s.firstStep !== null || s.namingSection !== null);
 	const layout = useScreen((s) => s.view.layout);
+	const picking = useScreen((s) => s.picking);
+	const [view, setView] = useState<HTMLDivElement | null>(null);
 	const touches = useTouchPresses();
 	useDrawn(store);
 	/**
@@ -107,6 +119,10 @@ function Root({ place, store }: { readonly place: Place; readonly store: ScreenS
 	 */
 	const ending = useRef(false);
 	const pressed = (event: PointerEvent) => {
+		const s = store.getState();
+		/** Any touch of the screen lets the found task's ring go (F256); a press beside the cards lets the ⌘-picked ones go (F145), Select tasks keeps them. */
+		s.touched();
+		if (!s.picking && s.picked.length > 0 && !(event.target as Element).closest?.(KEEPS_PICKS)) s.clearPicks();
 		ending.current = event.pointerType === "touch" && store.getState().entry !== null && !(event.target as Element).closest?.(TYPING);
 	};
 	const clicked = (event: MouseEvent) => {
@@ -117,11 +133,12 @@ function Root({ place, store }: { readonly place: Place; readonly store: ScreenS
 		if (s.entry && !s.entry.stack) s.commitEntry(s.entryText, false);
 	};
 	return (
-		<div className={`task-calendar is-engine is-${place}${entering ? " is-entering" : ""}`} onPointerDownCapture={pressed} onClickCapture={clicked} {...touches} onTouchStart={keepTouch} onTouchMove={keepTouch} onTouchEnd={keepTouch} onClick={(event) => letSelectionGo(event, store)}>
+		<div ref={setView} className={`task-calendar is-engine is-${place}${entering ? " is-entering" : ""}${picking ? " is-selecting" : ""}`} onPointerDownCapture={pressed} onClickCapture={clicked} {...touches} onTouchStart={keepTouch} onTouchMove={keepTouch} onTouchEnd={keepTouch} onClick={(event) => letSelectionGo(event, store)}>
 			<Layout place={place} />
 			<FullScreen />
 			<QuickBar reach={reachOf(place, layout)} />
 			<MissingFile />
+			<Search view={view} />
 		</div>
 	);
 }

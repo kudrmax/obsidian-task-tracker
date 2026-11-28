@@ -2,7 +2,7 @@ import { DESIGN } from "../../shared/design";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { EVERY_TASK } from "../port";
 import { type Stop, stopShowing } from "../layout/columns";
-import type { LayoutWidths, ViewChoice, ViewMode, Destination, SectionNameEnd, DividerStop, Edge, ScreenContext, UndoOutcome, EntryBar, EntryDraft, EntryField, FieldActionId, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, MenuStatusId, RepeatChange, RepeatPage, ScreenData, ScreenPort, FullEntryAt, FullTask } from "../port";
+import type { LayoutWidths, ViewChoice, ViewMode, Destination, SectionNameEnd, DividerStop, Edge, ScreenContext, UndoOutcome, EntryBar, EntryDraft, EntryField, FieldActionId, FoundGroup, LevelRange, ListId, ListAbilities, MenuAction, MenuFrom, MenuModel, MoreRow, Now, PlaceId, MenuStatusId, RepeatChange, RepeatPage, ScreenData, ScreenPort, ShownList, FullEntryAt, FullTask } from "../port";
 import { share } from "./share";
 
 export type { Stop };
@@ -10,6 +10,8 @@ export type { Stop };
 /** Nothing came or went: one object, so a selector of it draws nothing again. */
 const NONE: ReadonlySet<string> = new Set();
 const NO_DRAFT: EntryDraft = { level: null, projects: [], descriptionLine: null, section: false, repeat: null };
+/** The search with nothing typed: nothing shows (F253). */
+const NOTHING_FOUND = { query: "", groups: [] } as const;
 /** No field open: what closing one leaves. */
 const NO_ENTRY = { entry: null, draft: NO_DRAFT, entryText: "", entryPanel: null, entryRepeat: null } as const;
 
@@ -48,7 +50,12 @@ export interface Layer {
 	readonly asked: Asking | null;
 	/** The Repeat page as it stands (null: not opened yet), and whether a tap changed it: a changed rule is written as the menu closes (F120). */
 	readonly repeat: { readonly page: RepeatPage; readonly changed: boolean } | null;
+	/** The menu for the tasks picked at once (F137–F144): their ids; null for one task's or an event's menu. */
+	readonly many: readonly string[] | null;
 }
+
+/** A layer of the screen besides a task's menu (spec, «Layers and focus»): «⋯»'s menu over the capsule (F261), the search (F251). */
+export type Sheet = "more" | "search";
 
 interface ScreenState {
 	/** What the screen draws: the last read, or a drop's preview until its write is read back. */
@@ -66,6 +73,8 @@ interface ScreenState {
 	readonly gesture: Gesture | null;
 	/** The task carried now. */
 	readonly lifted: string | null;
+	/** The other picked tasks carried with it as a stack (F149): they wait in their places and go where it lands, in one write. */
+	readonly along: readonly string[];
 	/** The level the carried task would take where it stands now (its swipes there, `SwipeLevel`); null: its own. */
 	readonly liftedDepth: number | null;
 	/** Data came while a drag or its write held the screen still: read once they end. */
@@ -161,6 +170,21 @@ interface ScreenState {
 	readonly firstStep: string | null;
 	/** A section's header renamed in place (F62): its row, its list and the section while its name is typed. */
 	readonly sectionField: { readonly row: string; readonly list: ListId; readonly section: string } | null;
+	/** «⋯»'s menu or the search, open over the screen; null for neither. */
+	readonly sheet: Sheet | null;
+	/** What the search found for what is typed in it, and what is typed (F252, F253). */
+	readonly found: { readonly query: string; readonly groups: readonly FoundGroup[] };
+	/** The task the search led to: its card wears the ring until the screen is touched (F256). */
+	readonly ringed: string | null;
+	/** «⋯»'s rows the assistant offers (the port's), and whether its run waits: the dots spin (F261–F263). */
+	readonly moreRows: readonly MoreRow[];
+	readonly busy: boolean;
+	/** Select tasks is on (F135): every list card shows its circle, a tap picks it. */
+	readonly picking: boolean;
+	/** The tasks picked, in the order they were picked (F135, F138); the menu for them all opens over them. */
+	readonly picked: readonly string[];
+	/** The card a Shift-click picks a run from: the one picked or run to last; none once a ⌘-click let one go (F138). */
+	readonly pickAnchor: string | null;
 }
 
 interface ScreenActions {
@@ -323,7 +347,7 @@ interface ScreenActions {
 	/** The plus tapped while the lists `shown` are on the screen: the field opens at the port's place for new tasks (F174). */
 	plusTap(shown: readonly ListId[]): void;
 	/** A mouse's double click on a list's free room: a new task's field at the list's end (F67, `docs/plugin/tasks.md`). */
-	openAtEnd(list: ListId): void;
+	openAtEnd(list: ShownList): void;
 	/** The field one level deeper (1) or shallower (-1), as Tab and Shift+Tab do. */
 	indentEntry(by: -1 | 1): void;
 	/**
@@ -369,6 +393,39 @@ interface ScreenActions {
 	redo(): void;
 	/** The screen has drawn the read `seq`: what came in it no longer comes in. */
 	drawn(seq: number): void;
+	/** «⋯» tapped: its menu over the capsule (F261); null closes it, or the search. */
+	openSheet(sheet: Sheet | null): void;
+	/** The search's field typed (F252): what it finds comes in as the port answers, an older answer never over a newer. */
+	searchFor(query: string): void;
+	/**
+	 * A found task picked (F255): the search closes and the screen goes where the port shows the task, its card ringed and
+	 * brought into sight; a project chosen that hides it is let go, a found task of Done brings Done into sight.
+	 */
+	goToFound(id: string): void;
+	/** The screen touched: the found task's ring goes (F256). */
+	touched(): void;
+	/** An assistant's row of «⋯» tapped: «⋯» closes and the run starts, or stops while it runs (F262, F263). */
+	pressMore(id: string): void;
+	/** Select tasks on (F135), or off: the picked tasks go (F137). */
+	setPicking(on: boolean): void;
+	/** A card picked or let go: a tap in Select tasks, ⌘-click (F135, F138). */
+	togglePick(id: string): void;
+	/** Shift-click (F138): the run of `list`'s cards from the one picked last to this one joins; without one in that list, only this one. */
+	pickRun(id: string, list: ShownList): void;
+	/** The picked tasks let go, and Select tasks ends (F137, F145). */
+	clearPicks(): void;
+	/** What the cards of `list` take besides a tap (the port's, F135, F257). */
+	listDoes(list: ShownList): ListAbilities;
+	/** The menu for every picked task (F137, F139). */
+	openBulk(): void;
+	/**
+	 * A list card tapped or clicked, with the keys held (F135–F139): in Select tasks it is picked or let go; ⌘ picks it, Shift
+	 * a run; a click on one of several picked opens their menu. Whether the selection took the tap; else the picks go and
+	 * the card's own menu opens.
+	 */
+	tapPick(id: string, list: ShownList, keys: { readonly mod: boolean; readonly shift: boolean }): boolean;
+	/** The picked tasks that go along with `id` carried (the port's, F149): none when it is not picked. */
+	carriedWith(id: string): readonly string[];
 	/** Starts following the port and the clock; returns the stop. Called by the screen as it mounts. */
 	start(): () => void;
 }
@@ -396,6 +453,8 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 	/** The edge a carried card heads into, and the wait before its room may scroll. */
 	let scrollEdge: string | null = null;
 	let scrollWait = 0;
+	/** Counts the searches asked: an answer to an older one comes too late to show. */
+	let searches = 0;
 	/** What was tapped in a closing menu, written once the menu has faded out (`layerGone`). */
 	let picked: (() => void) | null = null;
 	/** A context chosen while a drag or a resize held the screen still: set as it ends. */
@@ -421,12 +480,14 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 		let repeatWritten: Promise<unknown> = Promise.resolve();
 		/**
 		 * The one exit of a menu's Repeat page (F120): whatever takes the menu away (a close, a tap that leaves it, another
-		 * menu over it, a field or the full screen opening), a rule changed there is written once, as it goes.
+		 * menu over it, a field or the full screen opening), a rule changed there is written once, as it goes; on every picked
+		 * task from the bulk menu (`actAll`).
 		 */
 		const leftRepeat = (was: Layer | null, next: Layer | null) => {
 			const repeat = was?.repeat;
 			if (!was || !repeat?.changed || (next !== null && next.repeat !== null)) return;
-			repeatWritten = port.act(was.id, { kind: "repeat", rule: repeat.page.draft.rule }, was.from, get().dayOffset);
+			const rule = { kind: "repeat", rule: repeat.page.draft.rule } as const;
+			repeatWritten = was.many ? port.actAll(was.many, rule, get().dayOffset) : port.act(was.id, rule, was.from, get().dayOffset);
 			write(repeatWritten);
 		};
 		/** The full screen read again: each level as the file now has it, a level whose task left its place falling back (F248), none left closing it. */
@@ -443,7 +504,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 		const menuOver = (s: Screen, data: ScreenData, full: Screen["full"] = s.full): Partial<Screen> => {
 			const layer = s.layer;
 			if (layer?.model.kind === "section") return data.lists[layer.model.list].rows.some((row) => row.id === layer.id) ? {} : closed(s);
-			if (!layer || layer.model.kind !== "task") return {};
+			if (!layer || layer.model.kind !== "task" || layer.many) return {};
 			return layer.id in data.cards || (full !== null && layer.id in full.task.faces) ? { layer: { ...layer, model: port.menu(layer.id, layer.from, s.dayOffset) } } : closed(s);
 		};
 		/**
@@ -472,7 +533,9 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				if (!s.pending) set({ pending: true });
 				return;
 			}
-			const next = share(s.read, s.firstStep === null ? port.read(s.dayOffset, s.context) : port.firstStepView(s.firstStep, s.dayOffset, s.context));
+			/** Done left behind (the ribbon went on to Inbox): it is drawn no more, in place, from the next read on (F257). */
+			const context = s.context.done && s.stop !== "done" ? { ...s.context, done: false } : s.context;
+			const next = share(s.read, s.firstStep === null ? port.read(s.dayOffset, context) : port.firstStepView(s.firstStep, s.dayOffset, context));
 			const known = s.read.cards;
 			/** A read that changed nothing (a write's read-back after its own change came) keeps what came and went in the last one. */
 			const same = next === s.read;
@@ -480,9 +543,21 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			const went = Object.keys(known).filter((id) => !(id in next.cards));
 			const full = fullOver(s);
 			const menu = menuOver(s, next, "full" in full ? (full.full ?? null) : s.full);
-			const undo = { canUndo: port.canUndo(), canRedo: port.canRedo(), ...viewed(s) };
+			const undo = { canUndo: port.canUndo(), canRedo: port.canRedo(), moreRows: port.moreRows(), busy: port.busy(), ...viewed(s), ...(context === s.context ? {} : { context }) };
 			if (same) return set({ shown: share(s.shown, next), pending: false, ...menu, ...undo, ...full });
-			set({ ...full, read: next, shown: share(s.shown, next), pending: false, readSeq: s.readSeq + 1, fresh: came.length === 0 ? NONE : new Set(came), gone: went.length === 0 ? NONE : new Set(went), ...menu, ...undo });
+			const picked = s.picked.filter((id) => id in next.cards);
+			set({
+				...full,
+				read: next,
+				shown: share(s.shown, next),
+				pending: false,
+				readSeq: s.readSeq + 1,
+				...(picked.length === s.picked.length ? {} : { picked }),
+				fresh: came.length === 0 ? NONE : new Set(came),
+				gone: went.length === 0 ? NONE : new Set(went),
+				...menu,
+				...undo,
+			});
 		};
 
 		const write = (done: Promise<unknown>) => {
@@ -562,6 +637,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			},
 			gesture: null,
 			lifted: null,
+			along: [],
 			liftedDepth: null,
 			pending: false,
 			now: port.now(),
@@ -653,6 +729,14 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			full: null,
 			fullAt: null,
 			fullTyping: false,
+			sheet: null,
+			found: NOTHING_FOUND,
+			ringed: null,
+			moreRows: port.moreRows(),
+			busy: port.busy(),
+			picking: false,
+			picked: [],
+			pickAnchor: null,
 
 			setStop(stop) {
 				set({ stop });
@@ -694,13 +778,17 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			},
 			lift(id) {
 				home = get().shown;
-				set({ lifted: id, liftedDepth: null, layer: null, selected: null });
+				const along = get().carriedWith(id);
+				/** A card not picked carried alone lets the ⌘-picks go; Select tasks keeps its picks (F145). */
+				if (along.length === 0 && !get().picked.includes(id) && !get().picking) get().clearPicks();
+				set({ lifted: id, along, liftedDepth: null, layer: null, selected: null });
 			},
 			setLiftedDepth(liftedDepth) {
 				if (get().liftedDepth !== liftedDepth) set({ liftedDepth });
 			},
 			takes(id, to) {
-				return port.takes(id, to);
+				const along = get().along;
+				return port.takes(id, along.length > 0 ? { ...to, along } : to);
 			},
 			changes(id, to) {
 				return port.changes(id, to);
@@ -713,8 +801,11 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				set({ shown: share(get().shown, port.preview(id, to, get().context)) });
 			},
 			drop(id, to) {
-				letGo(id, to);
-				set({ lifted: null, liftedDepth: null });
+				const along = get().along;
+				letGo(id, to && along.length > 0 ? { ...to, along } : to);
+				set({ lifted: null, along: [], liftedDepth: null });
+				/** A carry that landed ends Select tasks, however many it carried (the core's `endsSelection`). */
+				if (port.endsPicking(to !== null)) get().clearPicks();
 				get().release("drag");
 			},
 			dropSection(list, id, to) {
@@ -739,7 +830,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				const over = get().layer;
 				const stack = from !== "stack" || !over ? null : (over.stack ?? (over.model.kind === "task" ? { of: over.id, ids: over.model.subtasks } : null));
 				const model = port.menu(id, from, get().dayOffset);
-				set({ layer: { kind: "menu", id, from, model, page: "menu", asking: null, asked: null, stack, repeat: null }, ...(from === "list" ? { selected: null } : {}) });
+				set({ layer: { kind: "menu", id, from, model, page: "menu", asking: null, asked: null, stack, repeat: null, many: null }, ...(from === "list" ? { selected: null } : {}) });
 			},
 			startRename() {
 				const layer = get().layer;
@@ -852,7 +943,9 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				if (!layer) return;
 				/** Remove repeat is the page's write itself: the rule changed there goes unwritten. */
 				if (action.kind === "repeat" && layer.repeat) set({ layer: { ...layer, repeat: { ...layer.repeat, changed: false } } });
-				afterClose(() => port.act(layer.id, action, layer.from, get().dayOffset));
+				const many = layer.many;
+				afterClose(() => (many ? port.actAll(many, action, get().dayOffset) : port.act(layer.id, action, layer.from, get().dayOffset)));
+				if (many) get().clearPicks();
 			},
 			startFirstStep() {
 				const layer = get().layer;
@@ -874,7 +967,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			openSectionMenu(list, id) {
 				const row = get().shown.lists[list].rows.find((r) => r.id === id);
 				if (row?.kind !== "section" || !row.menu) return;
-				set({ layer: { kind: "menu", id, from: "list", model: { kind: "section", list, section: row.section, title: row.title, ...row.menu }, page: "menu", asking: null, asked: null, stack: null, repeat: null }, selected: null });
+				set({ layer: { kind: "menu", id, from: "list", model: { kind: "section", list, section: row.section, title: row.title, ...row.menu }, page: "menu", asking: null, asked: null, stack: null, repeat: null, many: null }, selected: null });
 			},
 			startSectionRename() {
 				const layer = get().layer;
@@ -906,6 +999,17 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 					const now = get().layer;
 					if (id !== null && now && now.id === layer.id && id !== layer.id) set({ layer: { ...now, id } });
 				};
+				if (layer.many) {
+					/** A label or a project on them all keeps the menu and the picks for the next (F143, F144): the menu drawn for them as they now stand. */
+					const many = layer.many;
+					return write(
+						port.actAll(many, action, get().dayOffset).then((ids) => {
+							const kept = ids.flatMap((id) => (id === null ? [] : [id]));
+							const now = get().layer;
+							if (now?.many === many && kept.length > 0) set({ layer: { ...now, many: kept, model: port.bulkMenu(kept, get().dayOffset) } });
+						}),
+					);
+				}
 				write(port.act(layer.id, action, layer.from, get().dayOffset).then(follow));
 			},
 			nameMenuProject(name) {
@@ -1001,7 +1105,8 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				get().openEntry(port.newTaskPlace(get().dayOffset, shown));
 			},
 			openAtEnd(list) {
-				get().openEntry(port.listEnd(list, get().dayOffset));
+				const at = port.listEnd(list, get().dayOffset);
+				if (at) get().openEntry(at);
 			},
 			indentEntry(by) {
 				const { entry, draft, entryText } = get();
@@ -1024,7 +1129,8 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 					entry: done.next,
 					draft: done.draft,
 					entryText: "",
-					entrySeq: get().entrySeq + 1, entryPanel: null,
+					entrySeq: get().entrySeq + 1,
+					entryPanel: null,
 					/** The new name on every card at once, until the write is read back (F298). */
 					...(face ? { shown: { ...shown, cards: { ...shown.cards, [face.id]: face } } } : {}),
 					/** A field in a menu's stack ends with the menu. */
@@ -1038,13 +1144,100 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				/** What the finger holds stays still under it (principle 5): another context waits for the drag or the resize, and its write, to end. */
 				if (HOLDING.includes(s.gesture) || writing > 0) return void (waitingContext = context);
 				waitingContext = null;
-				if (s.context.project === context.project) return void (s.pending && refresh());
+				if (s.context.project === context.project && !!s.context.done === !!context.done) return void (s.pending && refresh());
 				const next = port.read(s.dayOffset, context);
 				const left = Object.fromEntries(Object.keys(s.left).map((day) => [day, ((data) => ({ shown: data, read: data }))(port.read(Number(day), context))]));
 				set({ context, contextSeq: s.contextSeq + 1, read: next, shown: next, left, pending: false, readSeq: s.readSeq + 1, fresh: NONE, gone: NONE, selected: null, ...menuOver(s, next) });
 			},
 			createFile() {
 				void port.createFile();
+			},
+			openSheet(sheet) {
+				if (get().sheet === sheet) return;
+				set({ sheet, layer: null, ...(sheet === "search" ? { found: NOTHING_FOUND } : {}) });
+			},
+			searchFor(query) {
+				const asked = ++searches;
+				if (query === "") return set({ found: NOTHING_FOUND });
+				void port.search(query).then((groups) => {
+					if (asked === searches && get().sheet === "search") set({ found: { query, groups } });
+				});
+			},
+			goToFound(id) {
+				searches++;
+				set({ sheet: null, found: NOTHING_FOUND });
+				write(
+					port.reveal(id).then((at) => {
+						if (!at) return;
+						get().setContext(at.context);
+						get().showDay(at.day ?? 0);
+						get().setStop(at.day === null ? stopShowing(get().stop, at.list) : "calendar");
+						set({ ringed: id, reveal: { id, seq: (get().reveal?.seq ?? 0) + 1 } });
+					}),
+				);
+			},
+			touched() {
+				if (get().ringed !== null) set({ ringed: null });
+			},
+			pressMore(id) {
+				set({ sheet: null });
+				port.pressMore(id);
+			},
+			setPicking(picking) {
+				if (picking) set({ picking, sheet: null });
+				else get().clearPicks();
+			},
+			togglePick(id) {
+				const { picked } = get();
+				/** A card let go leaves no card a run is picked from (the plugin's `TaskSelection.toggle`). */
+				if (picked.includes(id)) set({ picked: picked.filter((other) => other !== id), pickAnchor: null });
+				else set({ picked: [...picked, id], pickAnchor: id });
+			},
+			pickRun(id, list) {
+				const { picked, shown } = get();
+				const cards = shown.lists[list].rows.flatMap((row) => (row.kind === "task" ? [row.id] : []));
+				const from = cards.indexOf(get().pickAnchor ?? "");
+				const to = cards.indexOf(id);
+				if (from < 0 || to < 0) return get().togglePick(id);
+				const run = cards.slice(Math.min(from, to), Math.max(from, to) + 1).filter((other) => !picked.includes(other) && other !== id);
+				set({ picked: [...picked, ...run, ...(picked.includes(id) ? [] : [id])], pickAnchor: id });
+			},
+			clearPicks() {
+				if (get().picking || get().picked.length > 0) set({ picking: false, picked: [], pickAnchor: null });
+			},
+			listDoes(list) {
+				return port.listDoes(list);
+			},
+			openBulk() {
+				const { picked, dayOffset } = get();
+				if (picked.length === 0) return;
+				set({ sheet: null, layer: { kind: "menu", id: picked[0], from: "list", model: port.bulkMenu(picked, dayOffset), page: "menu", asking: null, asked: null, stack: null, repeat: null, many: picked } });
+			},
+			tapPick(id, list, keys) {
+				const s = get();
+				const pickable = port.listDoes(list).pick;
+				if (s.picking) {
+					if (pickable) s.togglePick(id);
+					return true;
+				}
+				if (pickable && keys.mod) {
+					s.togglePick(id);
+					return true;
+				}
+				if (pickable && keys.shift && s.picked.length > 0) {
+					s.pickRun(id, list);
+					return true;
+				}
+				if (s.picked.includes(id) && s.picked.length > 1) {
+					s.openBulk();
+					return true;
+				}
+				s.clearPicks();
+				return false;
+			},
+			carriedWith(id) {
+				const { picked } = get();
+				return picked.includes(id) ? port.carriedWith(id, picked) : [];
 			},
 			snap: (minute, hourPx, tolerancePx) => port.snap(minute, hourPx, tolerancePx),
 			levels: (above, below) => port.levels(above, below),

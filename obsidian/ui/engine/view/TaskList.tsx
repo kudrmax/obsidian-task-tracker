@@ -1,11 +1,11 @@
 import { defaultRangeExtractor, type Range, useVirtualizer } from "@tanstack/react-virtual";
-import { type CSSProperties, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, memo, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PROPERTY } from "../../shared/design";
 import { PLUS, SortableList, SortableRow, useListTarget } from "../drag/Drag";
 import { descendantsOf } from "../drag/tree";
-import { pressedIn, useMenuFrom, useSectionMenuFrom } from "../layers/Layers";
+import { pressedIn, useMenuFrom, useOriginSetter, useSectionMenuFrom } from "../layers/Layers";
 import { ROW_PX } from "../layout/columns";
-import type { EntryField as Field, ListId, Row, SectionRow } from "../port";
+import type { EntryField as Field, ListId, Row, SectionRow, ShownList } from "../port";
 import { DayContext, useData, useScreen, useScreenApi } from "../store";
 import { Card } from "./Card";
 import { MovingRow, MovingRows } from "./MovingRow";
@@ -25,12 +25,12 @@ const OVERSCAN = 6;
  * screen's context is the list's React key (spec, principle 3): another project mounts the list anew, drawn in place, its
  * rows coming in without motion and its scroll at the top.
  */
-export const TaskList = memo(function TaskList({ list }: { readonly list: ListId }) {
+export const TaskList = memo(function TaskList({ list }: { readonly list: ShownList }) {
 	const context = useScreen((s) => s.contextSeq);
 	return <ContextList key={context} list={list} context={context} />;
 });
 
-const ContextList = memo(function ContextList({ list, context }: { readonly list: ListId; readonly context: number }) {
+const ContextList = memo(function ContextList({ list, context }: { readonly list: ShownList; readonly context: number }) {
 	const api = useScreenApi();
 	const allRows = useData((d) => d.lists[list].rows);
 	const plate = useData((d) => d.lists[list].plate);
@@ -134,11 +134,13 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 	const hold = scrollHold(held, virtualizer.getTotalSize(), virtualizer.scrollOffset ?? 0);
 	if (hold !== held) setHeld(hold);
 	const height = Math.max(hold.total, hold.floor);
+	/** Its cards show Select tasks' circle (the port's, F135): a list's, not Done's. */
+	const pickable = useMemo(() => api.getState().listDoes(list).pick, [api, list]);
 	/** Whether the pointer that pressed last was a mouse: the phone has no double click. */
 	const mouse = useRef(false);
 	return (
 		<div
-			className="tc-list"
+			className={`tc-list${pickable ? " is-pickable" : ""}`}
 			ref={setRoom}
 			data-list={list}
 			onPointerDown={(event) => void (mouse.current = event.pointerType === "mouse")}
@@ -192,19 +194,28 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 });
 
 /** A row's face: a section's header, or a task's card as a drag source that opens its menu when tapped. */
-const RowFace = memo(function RowFace({ list, row }: { readonly list: ListId; readonly row: Row }) {
-	const openMenuFrom = useMenuFrom();
+const RowFace = memo(function RowFace({ list, row }: { readonly list: ShownList; readonly row: Row }) {
 	const api = useScreenApi();
+	const openMenuFrom = useMenuFrom();
+	const standBy = useOriginSetter();
 	const { haptics } = useHost();
+	/** Whether its cards are carried (the port's): Done's are tapped for their menu only (F257). */
+	const carried = useMemo(() => api.getState().listDoes(list).carry, [api, list]);
 	const fold = useCallback(() => {
 		haptics.tap();
 		api.getState().fold(row.id);
 	}, [api, haptics, row.id]);
-	if (row.kind === "section") return <SectionHead list={list} row={row} />;
+	/** Done draws its tasks only, never a section. */
+	if (row.kind === "section") return list === "done" ? null : <SectionHead list={list} row={row} />;
 	return (
 		<SortableRow
 			id={row.id}
-			onTap={(target, held) => openMenuFrom(row.id, "list", pressedIn(target, "[data-id]"), null, !held)}
+			lifts={carried}
+			onTap={(target, held, keys = NO_KEYS) => {
+				const card = pressedIn(target, "[data-id]");
+				standBy(card);
+				if (!api.getState().tapPick(row.id, list, keys)) openMenuFrom(row.id, "list", card, null, !held);
+			}}
 		>
 			<Card id={row.id} depth={row.depth} onFold={fold} />
 		</SortableRow>
@@ -270,12 +281,15 @@ function NewSectionName() {
 	);
 }
 
+/** A touch's tap: no keys held. */
+const NO_KEYS = { mod: false, shift: false } as const;
+
 /**
  * The list's rows with the field put in its slot: before the task it goes before, else at the end of its section; a
  * rename's in its card's place, the card hidden wherever the field stands (moved by the bar's place). Its level is no
  * deeper than one under the task above it.
  */
-function withEntry(all: readonly Drawn[], list: ListId, field: Field | null): readonly Drawn[] {
+function withEntry(all: readonly Drawn[], list: ShownList, field: Field | null): readonly Drawn[] {
 	if (!field) return all;
 	const entry = field.at;
 	const { list: where, section, before } = entry;
@@ -298,4 +312,31 @@ function withEntry(all: readonly Drawn[], list: ListId, field: Field | null): re
 	const depth = Math.min(entry.depth ?? 0, above?.kind === "task" ? above.depth + 1 : 0);
 	const slot: Drawn = { kind: "entry", id: "entry", depth };
 	return [...rows.slice(0, at), slot, ...rows.slice(at)];
+}
+
+/**
+ * A long list that only reads (the search's finds, F252): the same TanStack Virtual dynamic list as `TaskList` (spec,
+ * «Long lists»), rows in flow translated to the first one's start, each measured; the row `reveal` is brought into sight
+ * by the virtualizer's `scrollToIndex` (spec, «Scroll»), as the arrows walk to it.
+ */
+export function ReadingList({ count, keyOf, reveal, className, children }: { readonly count: number; readonly keyOf: (index: number) => string; readonly reveal: number | null; readonly className: string; readonly children: (index: number) => ReactNode }) {
+	const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+	const virtualizer = useVirtualizer({ count, getScrollElement: () => scroller, estimateSize: useCallback(() => ROW_PX, []), getItemKey: keyOf, overscan: OVERSCAN });
+	useEffect(() => {
+		if (reveal !== null && reveal < count) virtualizer.scrollToIndex(reveal, { align: "auto" });
+	}, [reveal, count, virtualizer]);
+	const items = virtualizer.getVirtualItems();
+	return (
+		<div ref={setScroller} className={className}>
+			<div className="tc-list-items" style={{ height: virtualizer.getTotalSize() }}>
+				<div className="tc-list-block" style={{ transform: `translateY(${items[0]?.start ?? 0}px)` }}>
+					{items.map((item) => (
+						<div key={item.key} ref={virtualizer.measureElement} data-index={item.index} className="tc-list-item">
+							{children(item.index)}
+						</div>
+					))}
+				</div>
+			</div>
+		</div>
+	);
 }

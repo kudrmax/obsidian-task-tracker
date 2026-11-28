@@ -17,8 +17,11 @@ const ICONS: readonly { readonly name: IconName; readonly label: string; readonl
 	{ name: "calendar", label: "Calendar", shows: null },
 ];
 
-/** The stop a tap on an icon turns to: where it stands, when it shows the icon's column; else the nearest that does; the calendar's own for the calendar. */
-const stopFor = (list: ListId | null, from: Stop): Stop => (list === null ? "calendar" : stopShowing(from, list));
+/**
+ * The stop a tap on an icon turns to: where it stands, when it shows the icon's column; else the nearest that does; the
+ * calendar's own for the calendar. From Done the wheel leaves it, as Inbox's own stop does (F257).
+ */
+const stopFor = (list: ListId | null, from: Stop): Stop => (list === null ? "calendar" : stopShowing(from === "done" ? "inbox" : from, list));
 
 /**
  * The wheel at the bottom centre (F28–F30, F33; the design's «Колёсико»): a window two icons wide stands still, the four

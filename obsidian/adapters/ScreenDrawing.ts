@@ -7,6 +7,8 @@ export interface ScreenSource {
 	readonly screen: ScreenView;
 	readonly lists: Readonly<Record<ListId, ColumnList>>;
 	readonly events: DayEvents | null;
+	/** Done is drawn: the screen stands at it (F257); else its list is drawn empty. */
+	readonly done?: boolean;
 	/** A task held by a dot, drawn at the span the core stretches it to instead of its own. */
 	readonly held?: { readonly id: string; readonly start: number; readonly end: number | null };
 }
@@ -46,6 +48,7 @@ export class ScreenDrawing {
 				backlog: this.list("backlog", this.tasks.listName("backlog"), lists.backlog, screen, cards, null, plates.backlog),
 				soon: this.list("soon", this.tasks.listName("soon"), lists.soon, screen, cards, null, plates.soon),
 				day: this.list("day", title, lists.day, screen, cards, date, plates.day),
+				done: { title: this.tasks.listName("done"), rows: source.done ? screen.done.map((item) => this.row(item, cards)) : [], plate: null },
 			},
 			cards,
 			missing: screen.missing ? { text: `No tasks file at ${this.tasksFile()}`, create: "Create file" } : null,
@@ -79,6 +82,11 @@ export class ScreenDrawing {
 			step: item.card.over === null ? null : item.card.title,
 			folded: item.collapsed,
 		};
+	}
+
+	private row(item: TaskItem, cards: Record<string, CardFace>): Row {
+		cards[item.id] = this.face(item, null);
+		return { kind: "task", id: item.id, depth: 0 };
 	}
 
 	private list(which: ListId, title: string, column: ColumnList, screen: ScreenView, cards: Record<string, CardFace>, day: LocalDate | null, plate: string | null): ListData {

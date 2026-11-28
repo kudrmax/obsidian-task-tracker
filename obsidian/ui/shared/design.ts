@@ -38,6 +38,8 @@ export const DESIGN = {
 	wholeMargin: 10,
 	/** An icon of the wheel at the screen's foot: a finger travelling its width turns the wheel one place. */
 	wheelIcon: 38,
+	/** The desktop's search panel hangs this far under the view's top, and keeps as far from its bottom (the design's «Поиск»). */
+	searchTop: 16,
 } as const;
 
 export type DesignMeasure = keyof typeof DESIGN;
@@ -64,12 +66,15 @@ export const DESIGN_TOKENS: Readonly<Record<DesignMeasure, string>> = {
 	menuGap: "--tc-space-12",
 	wholeMargin: "--tc-space-10",
 	wheelIcon: "--tc-seg-btn-w",
+	searchTop: "--tc-space-16",
 };
 
 /** The custom properties the code sets on elements; styles.css does the arithmetic with them. */
 export const PROPERTY = {
 	/** Where the wheel at the screen's foot stands, in places: the stylesheet turns its icons and sizes its track from it. */
 	wheelAt: "--tc-wheel-at",
+	/** How far the ribbon stands into Done, 0 to 1: the wheel's window narrows to Inbox alone there (F257). */
+	wheelDone: "--tc-wheel-done",
 	/** A wheel icon's place on the wheel: how far from the window it stands, so how much it shrinks and fades. */
 	wheelIcon: "--tc-seg-i",
 	/** How far the menu's block stands above the task it opened from: it lifts from the task by that much as it opens. */
