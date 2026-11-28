@@ -1,11 +1,11 @@
-import type { DividerStop, EntryBarGroup, PickKeys, Picks, PickTap, FieldActionId, FieldGroup, ListWidths, MenuActionGroup, DropColumn, LayoutColumnId, LayoutStack, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskActionId, TaskMenuActionId, TaskMenuGroup, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday } from "../../../core/application/contracts";
+import type { DividerStop, EntryBarGroup, PickKeys, Picks, PickTap, FieldActionId, FieldGroup, ListWidths, MenuActionGroup, DropColumn, LayoutColumnId, LayoutStack, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskActionId, TaskMenuActionId, TaskMenuGroup, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday } from "../../../core/application/contracts";
 
 /**
  * The task actions are the core's (`core/application/taskActions.ts`, task actions spec): the ids, the groups and the
  * offered actions a surface lays out. The port answers with them; the engine keeps only each action's look and handler,
  * an exhaustive `Record` over the surface's ids. Types only: the engine runs no code of the core.
  */
-export type { DividerStop, EntryBarGroup, PickKeys, Picks, PickTap, FieldActionId, FieldGroup, ListWidths, MenuActionGroup, DropColumn, LayoutColumnId, LayoutStack, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskActionId, TaskMenuActionId, TaskMenuGroup, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday };
+export type { DividerStop, EntryBarGroup, PickKeys, Picks, PickTap, FieldActionId, FieldGroup, ListWidths, MenuActionGroup, DropColumn, LayoutColumnId, LayoutStack, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskActionId, TaskMenuActionId, TaskMenuGroup, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday };
 
 /**
  * The screen's one port (docs/superpowers/specs/2026-11-18-ui-engine.md, «The owners», «Data and writes»): what the screen
@@ -46,6 +46,8 @@ export interface CardFace {
 	 * calendar it names the block alone. Null: no step shows, the task's own title is its name everywhere.
 	 */
 	readonly step: string | null;
+	/** The line the card's title draws (the step's where it shows one, else the title), each link by its word (F77, the core's `textParts`). */
+	readonly parts: readonly TextPart[];
 	/** Its subtasks are folded away under its card: a card peeks out under it in a list (F81). */
 	readonly folded: boolean;
 	/** By project's mark of its stage, in the date's place (F232); null elsewhere. */
@@ -523,6 +525,8 @@ export interface Revealed {
 	/** The day it stands on, in days from today: shown beside its calendar; null for a list of no day. */
 	readonly day: number | null;
 	readonly context: ScreenContext;
+	/** No place of this screen shows it (Done outside Two columns' ribbon, F258): it opens on the full screen instead. */
+	readonly full: boolean;
 }
 
 /**

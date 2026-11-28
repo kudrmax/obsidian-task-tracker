@@ -1,6 +1,6 @@
-import { type DayService, type DropColumn, type EntryList, type EntryState, type LocalDate, type MenuProject, type ProjectsNodeId, type Placement, type QuickEntryView, QuickEntrySession, type ScreenReader, sameRule, type TaskItem, type TaskService, type WriteLine } from "../../core/application/contracts";
+import { type DayService, type DropColumn, type EntryList, type EntryState, type LocalDate, type MenuProject, type ProjectsNodeId, type Placement, type QuickEntryView, QuickEntrySession, type ScreenReader, sameRule, type TaskItem, type TaskService, textParts, type WriteLine } from "../../core/application/contracts";
 import type { WriteQueue } from "./WriteQueue";
-import type { Destination, EntryBar, EntryCommit, EntryDraft, EntryField, FullEntryAt, FunnelList, ListId, MenuFrom, PlaceId, RenameStart } from "../ui/engine/port";
+import type { CardFace, Destination, EntryBar, EntryCommit, EntryDraft, EntryField, FullEntryAt, FunnelList, ListId, MenuFrom, PlaceId, RenameStart } from "../ui/engine/port";
 import type { ProjectsList } from "./ProjectsList";
 import { ListCards } from "./ListCards";
 import { projectPageOf, repeatPageFor } from "./menuModel";
@@ -163,7 +163,7 @@ export class CoreEntry {
 		this.field = after ? this.nextOf(field, after) : null;
 		return {
 			write: written ? this.queue.idle().then(() => this.refresh()) : null,
-			face: renamed && pending && written ? { ...this.drawing.face(renamed, null), title: pending.title, color: before.marks.tint } : null,
+			face: renamed && pending && written ? this.pendingFace(this.drawing.face(renamed, null), pending.title, before.marks.tint) : null,
 			next: this.field,
 			draft: after ? this.draftOf(after) : NO_DRAFT,
 		};
@@ -173,6 +173,11 @@ export class CoreEntry {
 	 * The field open after a commit: where the session stands; but a field kept where it stood while it writes elsewhere
 	 * (a list out of reach) stays so, as the next one types to the same place.
 	 */
+	/** A renamed card as it shows until the write is drawn (F298): its new title, and its title's line with it where it shows no step. */
+	private pendingFace(face: CardFace, title: string, color: string | null): CardFace {
+		return { ...face, title, color, parts: face.step === null ? textParts(title) : face.parts };
+	}
+
 	private nextOf(field: EntryField, after: EntryState): EntryField {
 		if (field.full) return { ...this.fieldOf(after, field.at.dayOffset), stack: false, full: true };
 		return field.at.away ? { ...field, renaming: after.renaming?.id ?? null } : this.fieldOf(after, field.at.dayOffset);

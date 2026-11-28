@@ -491,7 +491,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 		/**
 		 * The one exit of a menu's Repeat page (F120): whatever takes the menu away (a close, a tap that leaves it, another
 		 * menu over it, a field or the full screen opening), a rule changed there is written once, as it goes; on every picked
-		 * task from the bulk menu (`actAll`).
+		 * task from the bulk menu (`actAll`), which ends Select tasks.
 		 */
 		const leftRepeat = (was: Layer | null, next: Layer | null) => {
 			const repeat = was?.repeat;
@@ -499,6 +499,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			const rule = { kind: "repeat", rule: repeat.page.draft.rule } as const;
 			repeatWritten = was.many ? port.actAll(was.many, rule, get().dayOffset) : port.act(was.id, rule, was.from, get().dayOffset);
 			write(repeatWritten);
+			if (was.many) get().clearPicks();
 		};
 		/** The full screen read again: each level as the file now has it, a level whose task left its place falling back (F248), none left closing it. */
 		const fullOver = (s: Screen): Partial<Screen> => {
@@ -1219,6 +1220,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				write(
 					port.reveal(id).then((at) => {
 						if (!at) return;
+						if (at.full) return get().openFull(id);
 						get().setContext(at.context);
 						get().showDay(at.day ?? 0);
 						get().setStop(at.day === null ? stopShowing(get().stop, at.list) : "calendar");

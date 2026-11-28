@@ -1,7 +1,7 @@
 import { type CSSProperties, type HTMLAttributes, memo, type ReactNode, type Ref, useRef } from "react";
 import { PROPERTY } from "../../shared/design";
 import type { BlockLook } from "../layers/Layers";
-import type { CardFace as Face } from "../port";
+import type { CardFace as Face, TextPart } from "../port";
 import { useData, useScreen, useScreenApi } from "../store";
 import { ObsidianEditor } from "./ObsidianEditor";
 import { Icon } from "./Icon";
@@ -102,11 +102,11 @@ type FaceAttributes = Omit<HTMLAttributes<HTMLDivElement>, "className" | "childr
  * over a menu's backdrop and a card of a menu's stack. Its status and level on the element, two lines for a folded task's
  * step in a list; `children` after its insides (a task's notes in the menu's copy).
  */
-export function CardFace({ face, block, lines, onFold, onProject, className, children, ref, ...attributes }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void; readonly onProject?: (node: string) => void; readonly className: string; readonly children?: ReactNode; readonly ref?: Ref<HTMLDivElement> } & FaceAttributes) {
+export function CardFace({ face, block, lines, onFold, onProject, onLink, className, children, ref, ...attributes }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void; readonly onProject?: (node: string) => void; readonly onLink?: OnLink; readonly className: string; readonly children?: ReactNode; readonly ref?: Ref<HTMLDivElement> } & FaceAttributes) {
 	const twoLine = !block && (lines ? lines.over !== null : face.step !== null);
 	return (
 		<div ref={ref} className={`${className}${twoLine ? " is-two-line" : ""}`} data-status={face.inProgress ? "inProgress" : "open"} data-priority={face.color ?? undefined} {...attributes}>
-			<CardInsides face={face} block={block} lines={lines} onFold={onFold} onProject={onProject} />
+			<CardInsides face={face} block={block} lines={lines} onFold={onFold} onProject={onProject} onLink={onLink} />
 			{children}
 		</div>
 	);
@@ -151,19 +151,24 @@ function FoundTitle({ face, lines }: { readonly face: Face; readonly lines: Foun
  * the step alone, F94), its project's folder, the counter and the description's mark, the date and the repeat's mark in a
  * list, its look on the calendar. The card and its copy over a menu's backdrop draw the same insides.
  */
-function CardInsides({ face, block, lines, onFold, onProject }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void; readonly onProject?: (node: string) => void }) {
+function CardInsides({ face, block, lines, onFold, onProject, onLink }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void; readonly onProject?: (node: string) => void; readonly onLink?: OnLink }) {
+	const title = (
+		<div className="tc-card-title">
+			<Title parts={face.parts} onLink={onLink} />
+		</div>
+	);
 	return (
 		<>
 			{lines ? (
 				<FoundTitle face={face} lines={lines} />
 			) : block || face.step === null ? (
-				<div className="tc-card-title">{face.step ?? face.title}</div>
+				title
 			) : (
 				<div className="tc-card-lines">
 					<div className="tc-card-over">
 						<span className="tc-card-over-text">{face.title}</span>
 					</div>
-					<div className="tc-card-title">{face.step}</div>
+					{title}
 				</div>
 			)}
 			{face.project ? <ProjectMark project={face.project} onPick={onProject} /> : null}
@@ -243,5 +248,28 @@ function Due({ due, repeats }: { readonly due: Face["due"]; readonly repeats: bo
 			)}
 			{due ? <span className="tc-due-mon">{due.month}</span> : null}
 		</span>
+	);
+}
+
+/** A link of a title the menu's copy opens (F78): a note by the link text Obsidian resolves, or an address. */
+export type OnLink = (link: Extract<TextPart, { readonly kind: "note" | "url" }>) => void;
+
+/**
+ * A title's line as typed, each link by its word in the accent (F77). On a card a link is only its word, the tap the
+ * card's; in the menu's copy (`onLink`) a tap on it opens it: a note in a new tab, an address in the browser (F78).
+ */
+function Title({ parts, onLink }: { readonly parts: readonly TextPart[]; readonly onLink?: OnLink }) {
+	return (
+		<>
+			{parts.map((part, i) =>
+				part.kind === "text" ? (
+					part.text
+				) : (
+					<span key={i} className="tc-link" data-kind={part.kind} data-target={part.target} onClick={onLink && (() => onLink(part))}>
+						{part.label}
+					</span>
+				),
+			)}
+		</>
 	);
 }

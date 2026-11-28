@@ -887,9 +887,9 @@ export class CorePort implements ScreenPort {
 		if (hides && !this.fixed) await this.clearFilter();
 		await this.refresh();
 		const context = hides || !filter ? { node: null, project: null } : { node: filter.node, project: filter.project };
-		if (screen.kind === "day") return { list: "day", day: this.core.days.offset(this.core.days.today(), screen.date), context };
+		if (screen.kind === "day") return { list: "day", day: this.core.days.offset(this.core.days.today(), screen.date), context, full: false };
 		const list = FOUND_LIST[screen.list];
-		return { list, day: null, context: { ...context, done: SHOWS_DONE[list] } };
+		return { list, day: null, context: { ...context, done: SHOWS_DONE[list] }, full: list === "done" && !this.view().ribbon };
 	}
 
 	moreRows(): readonly MoreRow[] {

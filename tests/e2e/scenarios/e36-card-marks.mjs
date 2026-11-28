@@ -2,20 +2,37 @@
  * The marks on a card (docs/plugin/screen.md «Карточка задачи»; F70–F74): a repeating task wears the repeat's mark by its
  * date, or alone in the corner; a task in a project wears its folder, named on the Mac by its tooltip, and a tap on it
  * chooses the project in the filter instead of opening the menu; under the chosen project no card wears it; in Select
- * tasks a tap on it picks the task.
+ * tasks a tap on it picks the task. A link in a title shows by its word in the accent; the card's tap is the card's, and
+ * only the menu's copy opens it (F77, F78).
  */
 const card = (title) => `[...document.querySelectorAll('[data-list] .tc-card[data-id]')].find((c) => c.querySelector('.tc-card-title')?.textContent === ${JSON.stringify(title)})`;
 
 export default {
 	name: "e36-card-marks",
-	features: ["F70", "F71", "F72", "F73", "F74"],
+	features: ["F70", "F71", "F72", "F73", "F74", "F77", "F78"],
 	async run(t) {
 		await t.setStop("inbox");
 		await t.stand('addFromOutside("inbox", "Полить цветы 🔁 every day")');
 		await t.stand('addFromOutside("inbox", "Купить краску 🗂️ Дом")');
+		await t.stand('addFromOutside("inbox", "Прочитать [[Статья о красках|статью]] вечером")');
 		await t.sleep(900);
 		const repeat = await t.cdp.eval(`(() => { const c = ${card("Полить цветы")}; const due = c?.querySelector(".tc-due"); return due ? { only: due.classList.contains("is-repeat-only"), mark: !!due.querySelector(".tc-due-repeat") } : null; })()`);
 		t.expect(repeat?.mark && repeat.only, `a repeating task without a date wears the repeat's mark alone in its corner (F70): ${JSON.stringify(repeat)}`);
+
+		const linked = await t.cdp.eval(`(() => { const c = ${card("Прочитать статью вечером")}; const l = c?.querySelector(".tc-link"); if (!l) return null; const r = l.getBoundingClientRect(); return { word: l.textContent, accent: getComputedStyle(l).color !== getComputedStyle(c.querySelector(".tc-card-title")).color, x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+		if (t.expect(linked?.word === "статью" && linked.accent, `a link in a title shows by its word in the accent (F77): ${JSON.stringify(linked)}`)) {
+			const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
+			await tap(linked);
+			await t.sleep(700);
+			t.expect((await t.stand("opened()")).every((o) => !o.includes("Статья")), "a tap on the card's link opens no note: the card's tap is its menu (F78)");
+			const inCopy = await t.cdp.eval(`(() => { const l = document.querySelector(".tc-menu-layer .tc-lifted .tc-link"); if (!l) return null; const r = l.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+			if (t.expect(inCopy !== null, "the menu's copy shows the link")) {
+				await tap(inCopy);
+				await t.sleep(700);
+				t.expect((await t.stand("opened()")).includes("note Статья о красках"), `a tap on the copy's link opens its note (F78): ${JSON.stringify(await t.stand("opened()"))}`);
+				t.expect(!(await t.cdp.eval(`!!document.querySelector(".tc-menu-layer .tc-panel:not(.is-closing)")`)), "and the menu closes");
+			}
+		}
 
 		const mark = await t.cdp.eval(`(() => { const m = ${card("Купить краску")}?.querySelector(".tc-project-mark"); if (!m) return null; const r = m.getBoundingClientRect(); const title = ${card("Купить краску")}.querySelector(".tc-card-title").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, name: m.getAttribute("title"), right: r.left >= title.right - 1, height: ${card("Купить краску")}.getBoundingClientRect().height }; })()`);
 		if (!t.expect(mark !== null, "a task in a project wears its folder (F71)")) return;
