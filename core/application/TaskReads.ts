@@ -54,7 +54,7 @@ import { placesInGap, takesDrop } from "./drops";
 import { originOf } from "./projectsLift";
 import type { Clock, SettingsStore } from "./ports";
 import { ProjectIndex, projectTreeOf } from "./projects";
-import type { DropTo, FunnelView, ProjectFilter, ProjectNote, ProjectRef, ProjectsNodeId, ProjectsScreenState, ProjectsView } from "./contracts";
+import type { DropTo, FoundAsk, FoundPlace, FunnelView, ProjectFilter, ProjectNote, ProjectRef, ProjectsNodeId, ProjectsScreenState, ProjectsView } from "./contracts";
 import { ProjectTree } from "../domain/ProjectTree";
 import { chosenNode, filterNode, nodeHeader, panelRows, projectHistory, PROJECTS_WORDS, projectNodeOf, projectOfNode, projectsView, subprojectsOn } from "./projectsScreen";
 import { filterTest, hasSubprojects, noteProject } from "./projectFilter";
@@ -243,6 +243,20 @@ export class TaskReads {
 	/** Whether `filter` hides `item`'s task from the screen: a subtask goes by its top task. */
 	filterHidesRead(item: TaskItem, filter: ProjectsNodeId | null): Read<boolean> {
 		return { reads: filter !== null, tidies: true, missing: () => false, answer: (s) => (s ? this.filterHides(s, item, filter) : false) };
+	}
+
+	/** Where a found task is shown in `at`'s view (`TaskService.foundAt`). */
+	foundAtRead(item: TaskItem, at: FoundAsk): Read<FoundPlace> {
+		return { reads: true, tidies: true, answer: (s) => this.foundAt(s!, item, at) };
+	}
+
+	foundAt(s: Snapshot, item: TaskItem, at: FoundAsk): FoundPlace {
+		const screen = this.screenOf(s, item);
+		const tree = projectTreeOf(s.doc);
+		const closed = at.node !== null && nodeHeader(at.node, tree, s.doc).closed;
+		const view = viewChoice(this.source.screen(), { node: at.node, closed, wide: at.wide, note: at.note, title: this.columnTitle, branches: hasSubprojects(at.node, tree, s.doc), rows: this.rows });
+		if (screen.kind === "list" && screen.list === "done" && !view.ribbon) return { kind: "full" };
+		return { kind: "screen", screen, clearsFilter: this.filterHides(s, item, at.node) };
 	}
 
 	filterHides({ doc }: Snapshot, item: TaskItem, filter: ProjectsNodeId | null): boolean {

@@ -280,12 +280,12 @@ describe("the tree's gaps", () => {
 		const view = await setup().svc.projectsScreen();
 		const gap = view.rows.findIndex((r) => r.title === "Свидание");
 		expect(projectsLevels(view.rows, gap)).toEqual({ min: 1, max: 3 });
-		expect(projectsGap(view.rows, gap, 1)).toEqual({ place: { parent: "Окружение в Сербии", before: "Свидание" }, depth: 1 });
-		expect(projectsGap(view.rows, gap, 3)).toEqual({ place: { parent: "Приложения для знакомств", before: null }, depth: 3 });
+		expect(projectsGap(view.rows, gap, 1)).toEqual({ place: { parent: "Окружение в Сербии", before: "Свидание" }, depth: 1, moves: true });
+		expect(projectsGap(view.rows, gap, 3)).toEqual({ place: { parent: "Приложения для знакомств", before: null }, depth: 3, moves: true });
 		expect(projectsGap(view.rows, gap, 0)).toMatchObject({ depth: 1 });
 		const end = view.rows.findIndex((r) => r.kind === "none");
-		expect(projectsGap(view.rows, end, 0)).toEqual({ place: { parent: null, before: null }, depth: 0 });
-		expect(projectsGap(view.rows, 0, 0)).toEqual({ place: { parent: null, before: "Окружение в Сербии" }, depth: 0 });
+		expect(projectsGap(view.rows, end, 0)).toEqual({ place: { parent: null, before: null }, depth: 0, moves: true });
+		expect(projectsGap(view.rows, 0, 0)).toEqual({ place: { parent: null, before: "Окружение в Сербии" }, depth: 0, moves: true });
 	});
 
 	it("leave the lifted project and its branch out", async () => {
@@ -293,7 +293,7 @@ describe("the tree's gaps", () => {
 		const lifted = "project:Где знакомиться";
 		const gap = view.rows.findIndex((r) => r.title === "Свидание");
 		expect(projectsLevels(view.rows, gap, lifted)).toEqual({ min: 1, max: 1 });
-		expect(projectsGap(view.rows, gap, 2, lifted)).toEqual({ place: { parent: "Окружение в Сербии", before: "Свидание" }, depth: 1 });
+		expect(projectsGap(view.rows, gap, 2, lifted)).toEqual({ place: { parent: "Окружение в Сербии", before: "Свидание" }, depth: 1, moves: false });
 	});
 });
 

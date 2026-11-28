@@ -527,14 +527,11 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 		setActive(null);
 		const screen = api.getState();
 		if (liftedNode(lifted.id) !== null) {
-			const gap = treeGapAt();
-			if (gap !== null) tick();
-			screen.dropProject(gap, shiftNow(event));
+			if (screen.dropProject(treeGapAt(), shiftNow(event))) tick();
 			return screen.release("drag");
 		}
 		if (lifted.id === PLUS && screen.treeGap !== null) {
-			tick();
-			screen.openTreeName(screen.treeGap.gap, shiftNow(event));
+			if (screen.openTreeName(screen.treeGap.gap, shiftNow(event))) tick();
 			return screen.release("drag");
 		}
 		if (lifted.id === PLUS) screen.endCarry("nowhere");

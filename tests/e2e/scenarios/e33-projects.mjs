@@ -146,6 +146,7 @@ export default {
 		if (item === "lift a project") {
 			await openPanel();
 			const before = treeOf(await t.file());
+			const ticked = await t.stand("ticks()");
 			const from = await row("Отпуск");
 			await carry(t, from, async () => {
 				const home = await row("Дом");
@@ -154,6 +155,13 @@ export default {
 			await t.sleep(500);
 			const after = treeOf(await t.file());
 			t.expect(after[0]?.includes("Отпуск") && after.length === before.length, `Отпуск lifted over Дом stands first: ${JSON.stringify(after)}`);
+			t.expect((await t.stand("ticks()")) - ticked === 2, `a project ticks as it lifts and as it lands (F171): ${(await t.stand("ticks()")) - ticked}`);
+			const nowhere = await t.stand("ticks()");
+			const again = await row("Отпуск");
+			await carry(t, again, async () => ({ x: again.x, y: again.y }));
+			await t.sleep(500);
+			t.expect(JSON.stringify(treeOf(await t.file())) === JSON.stringify(after), "let go where it was lifted, it moves nowhere");
+			t.expect((await t.stand("ticks()")) - nowhere === 1, `and only its lift ticks: ${(await t.stand("ticks()")) - nowhere}`);
 		}
 
 		if (item === "plus in the tree") {

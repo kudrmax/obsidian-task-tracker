@@ -447,6 +447,10 @@ const TASKS: Readonly<Record<string, Handler>> = {
 		if (note !== true) c.keepProjectsScreen(gestureGone(c.projectsScreen));
 		return c.reads.firstView(wide === true, note === true);
 	},
+	foundAt: (c, [item, at]) => {
+		c.run(c.writes.revealUnfold(item as A));
+		return c.ask(c.reads.foundAtRead(item as A, at as A));
+	},
 	filterHides: (c, [item, filter]) => c.ask(c.reads.filterHidesRead(item as A, (filter ?? null) as string | null)),
 	startCarry: (c, [start, wide]) => c.keepProjectsScreen(carryStarted(c.projectsScreen, start as A, wide === true, c.tree())),
 	carryAt: (c, [at, nowMs]) => {

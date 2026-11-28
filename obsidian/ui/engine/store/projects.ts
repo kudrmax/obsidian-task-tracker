@@ -69,10 +69,10 @@ export interface ProjectsActions {
 	/** The gap a lifted project or the plus stands at, `shift` px sideways since the lift (null: off the tree). */
 	setTreeGap(gap: number | null, shift: number): void;
 	liftProject(node: string | null): void;
-	/** The lifted project let go at `gap`, `shift` px sideways (null: nowhere, nothing written). */
-	dropProject(gap: number | null, shift: number): void;
-	/** The plus let go at a gap of the tree: a new project's name is typed there. */
-	openTreeName(gap: number, shift: number): void;
+	/** The lifted project let go at `gap`, `shift` px sideways (null: nowhere, nothing written); whether it moves. */
+	dropProject(gap: number | null, shift: number): boolean;
+	/** The plus let go at a gap of the tree: a new project's name is typed there; whether the gap takes one. */
+	openTreeName(gap: number, shift: number): boolean;
 	/** The new project's name ended: Enter with a name makes it there and chooses it; Escape (null) makes none. */
 	endTreeName(name: string | null): void;
 }
@@ -157,11 +157,14 @@ export function projectsSlice(
 		dropProject(gap, shift) {
 			const node = get().liftedProject;
 			set({ liftedProject: null, treeGap: null });
-			if (node !== null && gap !== null && port.treeLanding(gap, shift, node)) write(port.moveProject(node, gap, shift));
+			const moves = node !== null && gap !== null && port.treeLanding(gap, shift, node)?.moves === true;
+			if (moves) write(port.moveProject(node, gap, shift));
+			return moves;
 		},
 		openTreeName(gap, shift) {
 			const landing = port.treeLanding(gap, shift, null);
 			set({ treeGap: null, treeName: landing && { gap, shift, depth: landing.depth } });
+			return landing !== null;
 		},
 		endTreeName(name) {
 			const at = get().treeName;

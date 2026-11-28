@@ -6539,7 +6539,18 @@ function projectsGap(rows, gap, depth, lifted2) {
   }
   const below = live.rows[i];
   const place = { parent, before: below && below.depth === level ? below.title : null };
-  return { place, depth: level };
+  const now = lifted2 ? standing(rows, lifted2) : null;
+  return { place, depth: level, moves: now === null || now.parent !== place.parent || now.before !== place.before };
+}
+function standing(rows, node) {
+  const end = rows.findIndex((row) => row.kind === "none");
+  const tree = rows.slice(0, end < 0 ? rows.length : end).filter((row) => row.kind === "project");
+  const at = tree.findIndex((row) => sameNode(row.node, node));
+  if (at < 0) return null;
+  const depth = tree[at].depth;
+  const parent = depth === 0 ? null : tree.slice(0, at).reverse().find((row) => row.depth === depth - 1)?.title ?? null;
+  const next = tree.slice(at + 1).find((row) => row.depth <= depth);
+  return { parent, before: next && next.depth === depth ? next.title : null };
 }
 var PROJECTS_HOVER_MS = 600;
 var PROJECTS_INDENT = 12;
@@ -8838,6 +8849,18 @@ var TaskReads = class {
   filterHidesRead(item, filter) {
     return { reads: filter !== null, tidies: true, missing: () => false, answer: (s) => s ? this.filterHides(s, item, filter) : false };
   }
+  /** Where a found task is shown in `at`'s view (`TaskService.foundAt`). */
+  foundAtRead(item, at) {
+    return { reads: true, tidies: true, answer: (s) => this.foundAt(s, item, at) };
+  }
+  foundAt(s, item, at) {
+    const screen = this.screenOf(s, item);
+    const tree = projectTreeOf(s.doc);
+    const closed = at.node !== null && nodeHeader(at.node, tree, s.doc).closed;
+    const view = viewChoice(this.source.screen(), { node: at.node, closed, wide: at.wide, note: at.note, title: this.columnTitle, branches: hasSubprojects(at.node, tree, s.doc), rows: this.rows });
+    if (screen.kind === "list" && screen.list === "done" && !view.ribbon) return { kind: "full" };
+    return { kind: "screen", screen, clearsFilter: this.filterHides(s, item, at.node) };
+  }
   filterHides({ doc }, item, filter) {
     const tree = projectTreeOf(doc);
     const node = filterNode(filter, tree);
@@ -10003,6 +10026,10 @@ var TaskServiceImpl = class {
     if (!note) this.dropGesture();
     return this.reads.firstView(wide, note);
   }
+  async foundAt(item, at) {
+    await this.run(this.writes.revealUnfold(item));
+    return this.ask(this.reads.foundAtRead(item, at));
+  }
   filterHides(item, filter) {
     return this.ask(this.reads.filterHidesRead(item, filter));
   }
@@ -11070,6 +11097,10 @@ var TASKS = {
   firstView: (c, [wide, note]) => {
     if (note !== true) c.keepProjectsScreen(gestureGone(c.projectsScreen));
     return c.reads.firstView(wide === true, note === true);
+  },
+  foundAt: (c, [item, at]) => {
+    c.run(c.writes.revealUnfold(item));
+    return c.ask(c.reads.foundAtRead(item, at));
   },
   filterHides: (c, [item, filter]) => c.ask(c.reads.filterHidesRead(item, filter ?? null)),
   startCarry: (c, [start2, wide]) => c.keepProjectsScreen(carryStarted(c.projectsScreen, start2, wide === true, c.tree())),

@@ -274,9 +274,10 @@ as one tree, the first name winning, and is written back as one under the first 
   mode); `ProjectsCard.over` is gone.
 - `tasks.createProject(name, { parent, before })`: the plus let go in the tree; answers the `ProjectRef` (chosen at
   once), `null` for a blank name or one the tree has. `tasks.moveProject(name, place)`: a project lifted and let go.
-  The place comes from `rules.projectsGap(rows, gap, depth, lifted?)` → `{ place, depth }` (`gap` before row `gap`, the
-  depth from the finger's shift, kept within `rules.projectsLevels(rows, gap, lifted?)` → `{ min, max }`).
-  `rules.projectsGap(view.rows, 4, 2)` → `{ place: { parent: "Где знакомиться", before: null }, depth: 2 }`.
+  The place comes from `rules.projectsGap(rows, gap, depth, lifted?)` → `{ place, depth, moves }` (`gap` before row `gap`, the
+  depth from the finger's shift, kept within `rules.projectsLevels(rows, gap, lifted?)` → `{ min, max }`; `moves` false
+  where the lifted project already stands: a let-go there writes nothing and gives no tick).
+  `rules.projectsGap(view.rows, 4, 2)` → `{ place: { parent: "Где знакомиться", before: null }, depth: 2, moves: true }`.
   `rules.projectsDrop(rows, gap, shift, lifted?)` takes the finger's sideways way `shift` (px or pt) since the lift: a
   step per `PROJECTS_INDENT` (12) from the lifted project's own depth (the plus: the row above the gap's), so a lifted
   project keeps its depth until the finger shifts. A held card waits `PROJECTS_HOVER_MS` (600) over a row before
@@ -363,6 +364,10 @@ adds to the calls above; the old ones answer as before.
 - `tasks.filterHides(item, filter)` → boolean: the filter hides that task (a search's find, a subtask by its task, a
   timeline or Done task): true → `tasks.clearProjectFilter()` before showing it. Example: `tasks.filterHides(hit.item,
   "project:Стиль")` → `true`.
+- `tasks.foundAt(item, { node, wide, note })` → `{ kind: "full" }` or `{ kind: "screen", screen, clearsFilter }`: a
+  found task unfolded (as `reveal`) and where the screen's view shows it. `full`: no place of that view shows it (Done
+  outside two columns, Decision 177): open it full screen and keep the filter; else go to `screen`, taking the filter
+  off first when `clearsFilter`. Example: in By project a task of Done → `{ kind: "full" }`.
 - `tasks.dayView(date, filter?)`: `tasks.screen(date, filter).day`.
 - **The carry to a project is the core's.** The frontend reports the finger, the core keeps the session in
   `ProjectsScreenState.carry` (the app hands it back as any `projectsScreen`):

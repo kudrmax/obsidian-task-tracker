@@ -98,6 +98,7 @@ export default {
 			const before = await linesOf(t, "Inbox");
 			const ideas = before.slice(before.indexOf("### Идеи") + 1, before.indexOf("### Пустая секция"));
 			const from = await headBy(t, "Идеи");
+			const ticked = await t.stand("ticks()");
 			let during = null;
 			const faults = await t.frames(
 				() =>
@@ -119,6 +120,7 @@ export default {
 			await t.sleep(700);
 			t.expect(during?.plate?.startsWith("Идеи"), `the header is carried as a plate with its name and count: ${JSON.stringify(during)}`);
 			t.expect(during?.folded === true, "its tasks fold under it while it is carried");
+			t.expect((await t.stand("ticks()")) - ticked === 2, `a section ticks as it lifts and as it lands (F171): ${(await t.stand("ticks()")) - ticked}`);
 			const after = await linesOf(t, "Inbox");
 			t.expect(after.indexOf("### Пустая секция") < after.indexOf("### Идеи"), `let go under the next section: written after it: ${JSON.stringify(after)}`);
 			t.expect(JSON.stringify(after.slice(after.indexOf("### Идеи") + 1, after.indexOf("### Идеи") + 1 + ideas.length)) === JSON.stringify(ideas), "its tasks with it, in their order");

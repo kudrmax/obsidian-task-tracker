@@ -41,6 +41,8 @@ import {
 	type ProjectsView,
 	type FunnelView,
 	type ViewMode,
+	type FoundAsk,
+	type FoundPlace,
 	type ViewChoice,
 	type CarryEnd,
 	type CarryPoint,
@@ -201,6 +203,11 @@ export class TaskServiceImpl implements TaskService {
 	firstView(wide: boolean, note: boolean): ViewChoice {
 		if (!note) this.dropGesture();
 		return this.reads.firstView(wide, note);
+	}
+
+	async foundAt(item: TaskItem, at: FoundAsk): Promise<FoundPlace> {
+		await this.run(this.writes.revealUnfold(item));
+		return this.ask(this.reads.foundAtRead(item, at));
 	}
 
 	filterHides(item: TaskItem, filter: ProjectsNodeId | null): Promise<boolean> {

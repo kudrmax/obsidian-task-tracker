@@ -633,6 +633,8 @@ export interface ProjectsData {
 /** Where a project lifted in the tree, or the plus, lands at a gap of its rows: the depth its line is drawn at; null where nothing lands. */
 export interface TreeLanding {
 	readonly depth: number;
+	/** A lifted project let go there stands elsewhere than it stands (the core's `ProjectsLanding.moves`). */
+	readonly moves: boolean;
 }
 
 /** What a carry over the tree ends with (the core's `CarryEnd`): let go nowhere or cancelled, dropped in a list, the plus let go in the tree. */

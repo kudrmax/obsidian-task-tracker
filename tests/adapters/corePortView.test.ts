@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { projectNodeOf } from "../../core/application/contracts";
 import { corePortOver, NOW, standText } from "./standCore";
 
@@ -65,6 +65,23 @@ describe("CorePort's view", () => {
 		await port.within(undefined, WIDE).setViewMode("allColumns");
 		const note = port.within({ node: projectNodeOf("Дом"), project: "Дом" }, { wide: true, note: "Дом.md" });
 		expect(note.view()).toMatchObject({ mode: "byProject", modes: [{ mode: "byProject", checked: true }] });
+	});
+
+	it("reads a note's By project list while its block is open, and no more once the block is gone (principle 7)", async () => {
+		const { port, core } = await corePortOver(TREE, NOW);
+		const asks = vi.spyOn(core.tasks, "projectsScreen");
+		/** A read of the file, as a write or Sync brings one. */
+		const fileRead = () => (port as unknown as { refresh(): Promise<void> }).refresh();
+		const note = port.within({ node: projectNodeOf("Дом"), project: "Дом" }, { wide: true, note: "Дом.md" });
+		note.read(0);
+		await vi.waitFor(() => expect(note.read(0).lists.projects.rows.length).toBeGreaterThan(0));
+		const open = asks.mock.calls.length;
+		await fileRead();
+		const read = asks.mock.calls.length;
+		expect(read).toBeGreaterThan(open);
+		note.release();
+		await fileRead();
+		expect(asks.mock.calls.length).toBe(read);
 	});
 
 	it("draws Two columns' empty list without a filter with no plate (F64)", async () => {

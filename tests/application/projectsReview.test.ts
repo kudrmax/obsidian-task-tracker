@@ -125,10 +125,10 @@ describe("the parity rules", () => {
 		const view = await setup().svc.projectsScreen();
 		const rows = view.rows;
 		const gap = rows.findIndex((r) => r.kind === "none");
-		expect(projectsDrop(rows, gap, 0, "project:Small talk")).toEqual({ place: { parent: "Дружба", before: null }, depth: 1 });
+		expect(projectsDrop(rows, gap, 0, "project:Small talk")).toEqual({ place: { parent: "Дружба", before: null }, depth: 1, moves: false });
 		expect(projectsDrop(rows, gap, -5, "project:Small talk")).toMatchObject({ depth: 1 });
-		expect(projectsDrop(rows, gap, -7, "project:Small talk")).toEqual({ place: { parent: null, before: null }, depth: 0 });
-		expect(projectsDrop(rows, gap, 0)).toEqual({ place: { parent: "Дружба", before: null }, depth: 1 });
+		expect(projectsDrop(rows, gap, -7, "project:Small talk")).toEqual({ place: { parent: null, before: null }, depth: 0, moves: true });
+		expect(projectsDrop(rows, gap, 0)).toEqual({ place: { parent: "Дружба", before: null }, depth: 1, moves: true });
 	});
 });
 
