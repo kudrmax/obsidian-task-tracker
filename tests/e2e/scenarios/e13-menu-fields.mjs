@@ -8,11 +8,14 @@ import { closingFaults, menuButton, menuFrames, menuNow } from "../lib/menu.mjs"
  * subtasks shows them between its copy and the panel; a tap on one opens its own menu in the same sheet (no Add subtask,
  * no First step), where Rename turns that card into the field. Add subtask in a list opens the field under the task's last
  * subtask, a level deeper; on the calendar it types at the end of the stack, a subtask each Enter.
+ *
+ * The acceptance pass (step 9), on Max's file: a section's last task renamed, Enter opened the next field under the next
+ * section's header, in the group the task is not written to; it stands at the end of its own section, over that header.
  */
 export default {
 	name: "e13-menu-fields",
 	features: ["E4: Rename and Add subtask from the menu (F107, F108, F117, F124, F298)"],
-	cases: ["list rename", "calendar", "list subtask"],
+	cases: ["list rename", "calendar", "list subtask", "section's last"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const key = async (k, code = k, vk = 0, text = undefined) => {
@@ -28,6 +31,26 @@ export default {
 		const field = () => t.cdp.eval(`(() => { const f = document.activeElement; if (!f?.isContentEditable) return null; const row = f.closest(".tc-quick-row"); const r = row.getBoundingClientRect(); const sel = getSelection(); return { text: f.textContent, atEnd: sel.anchorOffset === (sel.anchorNode?.textContent?.length ?? -1) || sel.anchorNode === f, left: r.left, top: r.top, width: r.width, renaming: row.dataset.renaming ?? null }; })()`);
 		const bars = () => t.cdp.eval(`(() => { const b = document.querySelector(".tc-quick-bar"); if (!b) return null; const shifts = b.querySelector(".tc-bar-shifts")?.hidden ? [] : [...b.querySelectorAll(".tc-bar-shift")]; return { shifts: shifts.length, shiftsOff: shifts.filter((x) => x.disabled).length, flag: !!b.querySelector(".tc-bar-flag"), project: !!b.querySelector(".tc-bar-project"), place: b.querySelector(".tc-bar-place")?.textContent ?? null }; })()`);
 		const file = async (title) => (await t.file()).split("\n").find((l) => l.includes(title)) ?? "";
+
+		if (item === "section's last") {
+			await t.setStop("soon");
+			await t.cdp.eval(`(async () => { const list = document.querySelector('[data-list="day"]'); for (let i = 0; i < 40; i++) { const head = [...list.querySelectorAll(".tc-group-head")].find((h) => h.closest(".tc-list-item")?.previousElementSibling); if (head) { list.scrollTop += head.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 2; break; } list.scrollTop += 150; await new Promise((r) => setTimeout(r, 50)); } return 1; })()`);
+			await t.sleep(300);
+			const last = await t.cdp.eval(`(() => { const rows = [...document.querySelectorAll('[data-list="day"] :is(.tc-card[data-id], .tc-group-head)')]; const head = rows.findIndex((r, i) => i > 0 && r.classList.contains("tc-group-head") && rows[i - 1].matches(".tc-card")); return head < 0 ? null : { title: rows[head - 1].querySelector(".tc-card-title").textContent, head: rows[head].textContent }; })()`);
+			if (!t.expect(last !== null, "today's list has a section after a task")) return;
+			await tap(await cardBy(t, last.title, "day"));
+			await t.sleep(500);
+			await tap(await menuButton(t, "Rename"));
+			await t.sleep(300);
+			await key("Enter", "Enter", 13);
+			await t.sleep(600);
+			const next = await field();
+			const head = await t.cdp.eval(`(() => { const h = [...document.querySelectorAll('[data-list="day"] .tc-group-head')].find((e) => e.textContent === ${JSON.stringify(last.head)}); return h ? h.getBoundingClientRect().top : null; })()`);
+			const card = await cardBy(t, last.title, "day");
+			t.expect(next && next.renaming === null && head !== null && next.top > card.top && next.top < head, `the next field opens at the end of the renamed task's own section, over «${last.head}»: field ${next?.top}, header ${head}`);
+			await key("Escape", "Escape", 27);
+			return;
+		}
 
 		if (item === "list rename") {
 			await t.setStop("soon");

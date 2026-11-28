@@ -294,7 +294,8 @@ function NewSectionName() {
 const NO_KEYS = { mod: false, shift: false } as const;
 
 /**
- * The list's rows with the field put in its slot: before the task it goes before, else at the end of its section; a
+ * The list's rows with the field put in its slot: before the task it goes before where that task stands in the field's
+ * section, else at the end of its section (the task after a section's last is the next section's first); a
  * rename's in its card's place, the card hidden wherever the field stands (moved by the bar's place). Its level is no
  * deeper than one under the task above it.
  */
@@ -311,6 +312,7 @@ function withEntry(all: readonly Drawn[], list: ShownList, field: Field | null):
 	const rows = renamed === null || !all.some((row) => row.id === renamed) ? all : all.filter((row) => row.id !== renamed);
 	if (!here) return rows;
 	let at = before === null ? -1 : rows.findIndex((row) => row.id === before);
+	if (at >= 0 && section !== undefined && sectionAbove(rows, at) !== section) at = -1;
 	if (at < 0) {
 		const head = section === null || section === undefined ? -1 : rows.findIndex((row) => row.kind === "section" && row.section === section);
 		const from = head + 1;
@@ -321,6 +323,15 @@ function withEntry(all: readonly Drawn[], list: ShownList, field: Field | null):
 	const depth = Math.min(entry.depth ?? 0, above?.kind === "task" ? above.depth + 1 : 0);
 	const slot: Drawn = { kind: "entry", id: "entry", depth };
 	return [...rows.slice(0, at), slot, ...rows.slice(at)];
+}
+
+/** The section of the row at `at`, as the header above it names it (`Destination.section`): null under none. */
+function sectionAbove(rows: readonly Drawn[], at: number): string | null {
+	for (let i = at - 1; i >= 0; i--) {
+		const row = rows[i];
+		if (row.kind === "section") return row.section;
+	}
+	return null;
 }
 
 /**
