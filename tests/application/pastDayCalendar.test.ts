@@ -14,7 +14,7 @@ const FILE = "## Inbox\n\n## Now\n\n- [ ] A\n\n## Soon\n\n- [ ] S\n\n## Backlog\
 
 function setup() {
 	const store = new InMemoryTaskFileStore(FILE);
-	return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock) };
+	return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, undefined, undefined, undefined, undefined, true) };
 }
 
 describe("a past day's calendar", () => {
