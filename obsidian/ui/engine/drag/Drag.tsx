@@ -171,7 +171,18 @@ export function Drag({ doc, carried, plus, project, onLift, children }: DragProp
 			lastOver.current = nearest;
 			return [{ id: nearest }];
 		}
-		const underPointer = pointerWithin(args);
+		/**
+		 * The screen's own room only measures its left edge (F222): it is never a place a card is let go at. A list's row counts
+		 * only inside its list's room: a row drawn past the list's scrolled edge (TanStack Virtual's overscan) is clipped there,
+		 * though its box still lies over the list below it (Backlog under Inbox).
+		 */
+		const pointerAt = args.pointerCoordinates;
+		const inRoom = (hit: { readonly data?: { readonly droppableContainer?: { readonly data: { readonly current?: { readonly sortable?: { readonly containerId: UniqueIdentifier } } } } } }) => {
+			const list = hit.data?.droppableContainer?.data.current?.sortable?.containerId;
+			const room = list === undefined ? undefined : args.droppableRects.get(`${LIST_TARGET}${list}`);
+			return !room || !pointerAt || (pointerAt.y >= room.top && pointerAt.y <= room.bottom);
+		};
+		const underPointer = pointerWithin(args).filter((hit) => hit.id !== SCREEN_ROOM && inRoom(hit));
 		/** A project lifted in the tree has no target: its gap is the rows' (`treeGapAt`). Over the tree a card's target is the row under it, the plus's the tree. */
 		if (liftedNode(args.active.id) !== null) return [];
 		const treeHit = underPointer.find((hit) => String(hit.id).startsWith(TREE_ROW)) ?? underPointer.find((hit) => hit.id === TREE_ROOM);

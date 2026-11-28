@@ -81,8 +81,8 @@ const readyKey = (id: string, to: Destination): string => JSON.stringify([id, to
 const COLUMNS: Readonly<Record<FunnelList, DropColumn>> = { inbox: "inbox", backlog: "backlog", soon: "soon", day: "day" };
 /** The column of the core a list is, where a task is carried and typed into; Done and By project are none (Done's cards are only tapped, By project's go by their parts). */
 const DROP_COLUMNS: Readonly<Record<ShownList, DropColumn | null>> = { ...COLUMNS, done: null, projects: null };
-/** By project's cards are carried and typed in by their parts, never picked for actions on several tasks (Decision 175). */
-const BY_PROJECT_DOES: ListAbilities = { pick: false, carry: true, type: true };
+/** By project's cards are carried and typed in by their parts, and picked as their tasks' own columns allow (F235, Decision 175). */
+const BY_PROJECT_DOES: ListAbilities = { pick: true, carry: true, type: true };
 /** Whether a found task's list draws Done in sight. */
 const SHOWS_DONE: Readonly<Record<ShownList, boolean>> = { done: true, inbox: false, backlog: false, soon: false, day: false, projects: false };
 /** The list a found task's screen shows it in. */
@@ -846,19 +846,20 @@ export class CorePort implements ScreenPort {
 	}
 
 	carriedWith(lifted: string, picked: readonly string[]): readonly string[] {
-		const item = this.reader.item(lifted);
+		const item = this.item(lifted);
 		if (!item) return [];
 		const byKey = new Map(picked.flatMap((id) => {
-			const found = this.reader.item(id);
+			const found = this.item(id);
 			return found ? [[keyId(found.key), id] as const] : [];
 		}));
-		return this.core.tasks.carried(item.key, picked.flatMap((id) => this.reader.item(id)?.key ?? [])).flatMap((key) => byKey.get(keyId(key)) ?? []);
+		return this.core.tasks.carried(item.key, picked.flatMap((id) => this.item(id)?.key ?? [])).flatMap((key) => byKey.get(keyId(key)) ?? []);
 	}
 
 	readonly noPicks = NO_PICKS;
 
 	tapPick(picks: Picks, id: string, list: ShownList, cards: readonly string[], keys: PickKeys): PickTap {
-		return tapPick(picks, id, DROP_COLUMNS[list] ?? "done", cards, keys);
+		const item = list === "projects" ? this.item(id) : null;
+		return tapPick(picks, id, item ? listCardMenuFrom(item) : (DROP_COLUMNS[list] ?? "done"), cards, keys);
 	}
 
 	setPicking(picks: Picks, on: boolean): Picks {
@@ -937,7 +938,7 @@ export class CorePort implements ScreenPort {
 	}
 
 	private items(ids: readonly string[]): readonly TaskItem[] {
-		return ids.flatMap((id) => this.reader.item(id) ?? []);
+		return ids.flatMap((id) => this.item(id) ?? []);
 	}
 
 	/** The column `list` of the day `dayOffset` as it draws, and the grouped list whose sections it shows; null for one that shows none. */
@@ -1057,7 +1058,7 @@ export class CorePort implements ScreenPort {
 	/** The picked tasks carried along with another (F149), each from where it stands. */
 	private droppedAlong(ids: readonly string[]): DroppedTask[] {
 		return ids.flatMap((id) => {
-			const item = this.reader.item(id);
+			const item = this.item(id);
 			const from = item && originOf(item);
 			return item && from ? [{ key: item.key, from }] : [];
 		});

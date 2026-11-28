@@ -125,7 +125,8 @@ class StandPage {
 			...standApi(this.source, () => this.mounts.open, model),
 			step: (id: string) => this.showStep(id),
 			notices: () => [...this.notices],
-			opened: () => [...this.opened],
+			/** What the screen opened elsewhere: the stand's lines and events, then the notes opened by their links. */
+			opened: () => [...this.source.opened(), ...this.opened.map((link) => `note ${link}`)],
 			openNote: () => this.openNote(),
 			openNoteBeside: () => this.openNoteBeside(),
 		};
