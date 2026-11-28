@@ -14,13 +14,11 @@ import { useHost } from "./host";
 import { EntryField } from "./QuickAdd";
 import { NO_HOLD, scrollHold } from "./scrollHold";
 
-/** Rows drawn past each edge of the list's room. */
-const OVERSCAN = 6;
-
 /**
  * The one list component (spec, «Long lists»): a list scrolls natively in its own room and mounts only the rows in sight,
  * as TanStack Virtual's dynamic list draws them (the rows in flow inside one block translated to the first one's start,
- * each measured; a carried card's row kept mounted). Every task's id stays in the list's `SortableContext`, mounted or not (stage 0, second round); every row
+ * each measured; a carried card's row kept mounted; one row past each edge, TanStack Virtual's default overscan: every row
+ * mounted is a target dnd-kit measures as a card lifts and crosses, Decision 182). Every task's id stays in the list's `SortableContext`, mounted or not (stage 0, second round); every row
  * is a `MovingRow`. A task the store asks to reveal is scrolled into sight by the virtualizer's `scrollToIndex`. The
  * screen's context is the list's React key (spec, principle 3): another project mounts the list anew, drawn in place, its
  * rows coming in without motion and its scroll at the top.
@@ -100,7 +98,6 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 		getScrollElement: () => scroller,
 		estimateSize: useCallback(() => ROW_PX, []),
 		getItemKey: useCallback((i: number) => drawn[i]?.id ?? i, [drawn]),
-		overscan: OVERSCAN,
 	});
 
 	/** A field just opened (or the next one after Enter) is brought into sight. */
@@ -326,7 +323,7 @@ function withEntry(all: readonly Drawn[], list: ShownList, field: Field | null):
  */
 export function ReadingList({ count, keyOf, reveal, className, children }: { readonly count: number; readonly keyOf: (index: number) => string; readonly reveal: number | null; readonly className: string; readonly children: (index: number) => ReactNode }) {
 	const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
-	const virtualizer = useVirtualizer({ count, getScrollElement: () => scroller, estimateSize: useCallback(() => ROW_PX, []), getItemKey: keyOf, overscan: OVERSCAN });
+	const virtualizer = useVirtualizer({ count, getScrollElement: () => scroller, estimateSize: useCallback(() => ROW_PX, []), getItemKey: keyOf });
 	useEffect(() => {
 		if (reveal !== null && reveal < count) virtualizer.scrollToIndex(reveal, { align: "auto" });
 	}, [reveal, count, virtualizer]);
