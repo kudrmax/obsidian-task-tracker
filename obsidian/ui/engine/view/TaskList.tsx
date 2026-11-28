@@ -1,10 +1,10 @@
 import { defaultRangeExtractor, type Range, useVirtualizer } from "@tanstack/react-virtual";
 import { type CSSProperties, memo, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { PROPERTY } from "../../shared/design";
+import { DESIGN, PROPERTY } from "../../shared/design";
 import { PLUS, SortableList, SortableRow, useListTarget } from "../drag/Drag";
 import { descendantsOf } from "../drag/tree";
 import { pressedIn, useMenuFrom, useOriginSetter, useSectionMenuFrom } from "../layers/Layers";
-import { ROW_PX } from "../layout/columns";
+import { ROW_PX, useDrawnBox } from "../layout/columns";
 import type { EntryField as Field, ListId, Row, SectionRow, ShownList } from "../port";
 import { DayContext, useData, useScreen, useScreenApi } from "../store";
 import { Card } from "./Card";
@@ -23,6 +23,9 @@ import { NO_HOLD, scrollHold } from "./scrollHold";
  * screen's context is the list's React key (spec, principle 3): another project mounts the list anew, drawn in place, its
  * rows coming in without motion and its scroll at the top.
  */
+/** The top of a scrolled list fades over half a card (`--tc-scroll-fade`): a card brought into sight stands under it. */
+const SCROLL_FADE = DESIGN.cardHeight / 2;
+
 export const TaskList = memo(function TaskList({ list }: { readonly list: ShownList }) {
 	const context = useScreen((s) => s.contextSeq);
 	return <ContextList key={context} list={list} context={context} />;
@@ -92,12 +95,17 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 		},
 		[liftedAt],
 	);
+	/** The list's foot, the room under the screen's foot controls and their fade: a card brought into sight stands above it. */
+	const foot = useRef<HTMLDivElement | null>(null);
+	const footRoom = useDrawnBox(foot)?.height ?? 0;
 	const virtualizer = useVirtualizer({
 		rangeExtractor,
 		count: drawn.length,
 		getScrollElement: () => scroller,
 		estimateSize: useCallback(() => ROW_PX, []),
 		getItemKey: useCallback((i: number) => drawn[i]?.id ?? i, [drawn]),
+		scrollPaddingStart: SCROLL_FADE,
+		scrollPaddingEnd: footRoom,
 	});
 
 	/** A field just opened (or the next one after Enter) is brought into sight. */
@@ -116,14 +124,11 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [naming]);
 
-	/**
-	 * Before the screen is painted, so a menu opening over the card finds it where it is shown. In the list's middle: the
-	 * nearest edge put a found task at the list's foot, under the undo capsule, the wheel and the plus.
-	 */
+	/** Before the screen is painted, so a menu opening over the card finds it where it is shown. */
 	useLayoutEffect(() => {
 		if (!reveal) return;
 		const at = rows.findIndex((row) => row.id === reveal.id);
-		if (at >= 0) virtualizer.scrollToIndex(at, { align: "center" });
+		if (at >= 0) virtualizer.scrollToIndex(at, { align: "auto" });
 		// The reveal is asked once per `seq`; the rows it looks in are those drawn then.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [reveal?.seq]);
@@ -189,6 +194,7 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 					</SortableList>
 				</div>
 			</div>
+			<div className="tc-list-foot" ref={foot} />
 		</div>
 	);
 });

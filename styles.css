@@ -912,9 +912,9 @@ body.is-mobile .task-calendar > .tc-seg { left: calc(var(--tc-foot-mid) + (var(-
 .tc-list, .tc-timeline, .tc-panel { overflow-anchor: none; }
 /* A row on its way out of a list: it fades and folds away and takes no tap. */
 .tc-list > .is-leaving, .tc-items > .is-leaving { pointer-events: none; }
-/* The room at a list's end, so its last card can rise to where the fade starts; while a task is typed, at least the room over the bar. */
-.tc-list::after { content: ""; flex-shrink: 0; height: var(--tc-foot-fade-day); }
-.task-calendar.is-entering .tc-list::after { height: max(var(--tc-foot-fade-day), var(--tc-entry-room)); }
+/* The room at a list's end, so its last card can rise to where the fade starts; while a task is typed, at least the room over the bar. A card the list reveals stands clear of it (its height is the virtualizer's scroll padding). */
+.tc-list-foot { flex-shrink: 0; height: var(--tc-foot-fade-day); pointer-events: none; }
+.task-calendar.is-entering .tc-list-foot { height: max(var(--tc-foot-fade-day), var(--tc-entry-room)); }
 /* A scrolled list whose rows fold away keeps room under them for as long as its scroll needs it (obsidian/ui/motion/ScrollHold.ts). */
 .tc-list::-webkit-scrollbar { display: none; }
 /*
@@ -1507,7 +1507,7 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
 /* The first column is Inbox over Backlog, half and half, each list scrolling by itself; Backlog's title stands in its half under a line, as a column's stands over it; Inbox's list ends over the line. */
 .tc-backlog { position: relative; flex: 1 1 var(--tc-backlog-extra); min-height: 0; display: flex; flex-direction: column; border-top: var(--tc-hairline) solid var(--tc-line); }
 .tc-backlog-head { flex: none; height: var(--tc-day-row); margin: var(--tc-space-8) 0 var(--tc-space-12); box-sizing: border-box; display: flex; align-items: center; }
-.task-calendar .tc-stage-body.is-inbox-half .tc-list::after { height: var(--tc-space-8); }
+.task-calendar .tc-stage-body.is-inbox-half .tc-list-foot { height: var(--tc-space-8); }
 /* A region that slides (the shown day's list and its calendar): one layer filling its column, the next sliding in beside it. */
 .tc-slide { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .tc-slide > .tc-stage-body > .tc-timeline { top: 0; }
