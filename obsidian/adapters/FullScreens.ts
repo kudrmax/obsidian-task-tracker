@@ -1,4 +1,4 @@
-import { DescriptionDraft, type ScreenReader, type TaskItem, type TaskService } from "../../core/application/contracts";
+import { DescriptionDraft, projectNodeOf, type ScreenReader, type TaskItem, type TaskService } from "../../core/application/contracts";
 import type { FullTask } from "../ui/engine/port";
 import type { ScreenDrawing } from "./ScreenDrawing";
 
@@ -41,7 +41,7 @@ export class FullScreens {
 			id,
 			title: item.title,
 			parent: parent && { id: parent.id, title: parent.title },
-			project: tree.project?.name ?? null,
+			project: tree.project ? { name: tree.project.name, node: projectNodeOf(tree.project.name) } : null,
 			rows: tree.rows.map((row) => ({ id: row.item.id, depth: row.level, status: row.item.status, open: row.item.open })),
 			faces,
 			notes: this.notesOf(item),

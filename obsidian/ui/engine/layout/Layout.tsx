@@ -1,5 +1,5 @@
 import { type CSSProperties, Fragment, memo, type PointerEvent, type ReactNode, type RefObject, useContext, useRef } from "react";
-import { DESIGN } from "../../shared/design";
+import { DESIGN, PROPERTY } from "../../shared/design";
 import { useDivider } from "../gestures/Divider";
 import { DayTurnContext, type FollowGestures, useFollowRibbon } from "../gestures/FollowRibbon";
 import { RibbonTrack, StripColumn, StripRule } from "../gestures/RibbonTrack";
@@ -14,11 +14,28 @@ import { DaySlide } from "../view/Slide";
 import { TaskList } from "../view/TaskList";
 import { TaskMenu } from "../view/TaskMenu";
 import { ViewButton } from "../view/ViewButton";
+import { ProjectsChrome } from "../view/ProjectsPanel";
 import { Timeline } from "../view/Timeline";
 import { Wheel } from "../view/Wheel";
 import { COLUMN_SHARE, columnsOf, dayColumnWidth, drawnWidths, useDrawnWidth, type Place, ruleShift, type Stop, STRIP_WIDTH } from "./columns";
 
 export { type Place, reachOf } from "./columns";
+
+/**
+ * Where the projects put the screen (F205–F208, F54): the panel shown, docked beside the lists, the top row over the
+ * columns or the folder button in the titles' row before the first column's title (the column the ribbon stands or goes
+ * at), and the tree's width its divider set. The root's classes and style; none on a screen fixed to its project.
+ */
+export function useProjectsPlace(): { readonly className: string; readonly style: CSSProperties | undefined } {
+	const projects = useScreen((s) => s.projects);
+	const lead = useScreen((s) => (s.view.ribbon ? s.stop : "inbox"));
+	const width = useScreen((s) => s.treeWidth);
+	const following = useScreen((s) => s.treeFollow);
+	if (!projects) return { className: "", style: undefined };
+	const { panel, topRow } = projects;
+	const classes = [panel.open ? "has-tree" : "", panel.open && panel.docked ? "has-dock" : "", topRow ? "has-top-row" : `has-head-lead is-lead-${lead}`, width === null ? "" : "has-tree-width", following ? "is-tree-following" : ""];
+	return { className: classes.filter(Boolean).map((c) => ` ${c}`).join(""), style: width === null ? undefined : ({ [PROPERTY.treeKept]: `${width}px` } as CSSProperties) };
+}
 
 /** Where the ribbon stands, in places: what moves its columns and dividers each frame. */
 type RibbonAt = FollowGestures["at"];
@@ -40,6 +57,7 @@ export const Layout = memo(function Layout({ place }: { readonly place: Place })
 			<PickedButton />
 			<Capsule />
 			{place === "leaf" ? <ViewButton /> : null}
+			{place === "leaf" ? <ProjectsChrome /> : null}
 			<TaskMenu />
 			<BulkMenu />
 		</>
@@ -93,6 +111,15 @@ function RibbonStrip({ at, stack, ribbon, calendar }: { readonly at: RibbonAt; r
 	);
 }
 
+/** By project (F229–F237): the chosen node's tasks in their parts, one list scrolling by itself, beside the calendar. */
+function ByProjectList() {
+	return (
+		<div className="tc-stage-body tc-projects-body">
+			<TaskList list="projects" />
+		</div>
+	);
+}
+
 /**
  * A still layout's columns side by side (All columns, F16; the core's `ViewLayout`): each column the core's list, nothing
  * slides; the divider before the calendar sets the lists against it, each column as wide as the core's `layoutWidths`
@@ -110,19 +137,22 @@ function StillColumns({ layout, ribbon, calendar }: { readonly layout: ViewLayou
 			{layout.columns.map((column, i) => (
 				<Fragment key={column.id}>
 					{i === 0 ? null : column.id === "timeline" ? layout.divider ? <StillDivider ribbon={ribbon} calendar={calendar} /> : null : <StillRule />}
-					<StillColumn id={column.id} calendar={calendar} style={width(i)} />
+					<StillColumn id={column.id} calendar={calendar} style={width(i)} nav={!layout.columns.some((one) => one.id === "day")} />
 				</Fragment>
 			))}
 		</div>
 	);
 }
 
-/** One column of a still layout, by the core's id: a list (Inbox over Backlog, Soon, the day's turning), the calendar, or By project's list, drawn empty until the engine draws it (Decision 149). */
-function StillColumn({ id, calendar, style }: { readonly id: LayoutColumnId; readonly calendar: RefObject<HTMLElement | null>; readonly style: CSSProperties | undefined }) {
-	if (id === "timeline") return <CalendarColumn ref={calendar} nav={false} />;
+/**
+ * One column of a still layout, by the core's id: a list (Inbox over Backlog, Soon, the day's turning), the calendar, or By
+ * project's list. Where no column turns the day (By project), the calendar carries the day's title and arrows (`nav`).
+ */
+function StillColumn({ id, calendar, style, nav }: { readonly id: LayoutColumnId; readonly calendar: RefObject<HTMLElement | null>; readonly style: CSSProperties | undefined; readonly nav: boolean }) {
+	if (id === "timeline") return <CalendarColumn ref={calendar} nav={nav} />;
 	return (
 		<section className={`tc-stage-col is-${id}`} style={style}>
-			{id === "inbox" ? <InboxLists /> : id === "soon" ? <ListLists list="soon" /> : id === "day" ? <TurningDay /> : null}
+			{id === "inbox" ? <InboxLists /> : id === "soon" ? <ListLists list="soon" /> : id === "day" ? <TurningDay /> : id === "projects" ? <ByProjectList /> : null}
 		</section>
 	);
 }

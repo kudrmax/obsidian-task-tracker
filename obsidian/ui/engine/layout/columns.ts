@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useState } from "react";
 import { DESIGN } from "../../shared/design";
-import type { ListId, ShownList, ViewLayout } from "../port";
+import type { FunnelList, ListId, ShownList, ViewLayout } from "../port";
 import type { Screen } from "../store";
 
 /** Where the ribbon stands: Inbox–Soon, Soon–the day, the day–its calendar; Done–Inbox while the search keeps Done in sight (F257). */
@@ -17,7 +17,7 @@ export type Place = "leaf" | "note";
 export const ROW_PX = DESIGN.cardHeight + DESIGN.cardGap;
 
 /** The strip of columns the ribbon slides, left to right: the first is Inbox over Backlog; Done stands left of it. */
-export type Column = Exclude<ShownList, "backlog"> | "timeline";
+export type Column = Exclude<FunnelList, "backlog"> | "done" | "timeline";
 const STRIP: readonly Column[] = ["inbox", "soon", "day", "timeline"];
 
 /** The lists a column of the strip shows: Inbox over Backlog in the first, one list in the others, none on the calendar or Done (its own column). */
@@ -37,8 +37,8 @@ export function shownAt(stop: Stop): readonly [Column, Column] {
 	return [STRIP[at], STRIP[at + 1]];
 }
 
-/** The engine's lists a still layout's columns draw, left to right and top to bottom (the core's `ViewLayout`). */
-const listsOf = (layout: ViewLayout): readonly ListId[] => layout.columns.flatMap((column) => column.lists.map((one) => one.list)).filter((list): list is ListId => list !== "projects");
+/** The engine's lists a still layout's columns draw, left to right and top to bottom (the core's `ViewLayout`): By project's its one list. */
+const listsOf = (layout: ViewLayout): readonly ListId[] => layout.columns.flatMap((column) => column.lists.map((one) => one.list));
 
 /**
  * What each stop shows (the one place it is said): the lists a screen mounted at `place` shows at `stop`; a note's block

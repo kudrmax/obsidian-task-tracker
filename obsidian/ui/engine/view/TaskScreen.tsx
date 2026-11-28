@@ -1,8 +1,8 @@
-import { type CSSProperties, type MouseEvent, type PointerEvent, type TouchEvent, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent, type PointerEvent, type TouchEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { PROPERTY } from "../../shared/design";
-import { Drag, type Grab, type Landing, useTouchPresses } from "../drag/Drag";
+import { Drag, type Grab, type Landing, useScreenRoom, useTouchPresses } from "../drag/Drag";
 import { Layers } from "../layers/Layers";
-import { Layout, type Place, reachOf } from "../layout/Layout";
+import { Layout, type Place, reachOf, useProjectsPlace } from "../layout/Layout";
 import { StoreContext, type ScreenStore, useScreen } from "../store";
 import { Card } from "./Card";
 import { RowScreen } from "./MovingRow";
@@ -35,6 +35,17 @@ const carried = (id: string, grab: Grab, landing: Landing) => (
 		<CarriedFace id={id} />
 	</div>
 );
+
+/** A project lifted in the tree (F215): its row under the finger, lifted. */
+function CarriedProject({ node }: { readonly node: string }) {
+	const row = useScreen((s) => s.projects?.panel.rows.find((r) => r.node === node));
+	if (!row) return null;
+	return (
+		<div className={`tc-tree-row tc-tree-float ${row.tile ? "is-tile" : "is-line"}`}>
+			<span className="tc-tree-name">{row.title}</span>
+		</div>
+	);
+}
 
 /**
  * What is carried, as the card it lifted: a task's card, or a section's header drawn as a plate of a card's look, its
@@ -74,7 +85,7 @@ export function TaskScreen({ store, host, place }: { readonly store: ScreenStore
 		<StoreContext.Provider value={store}>
 			<HostContext.Provider value={host}>
 				<Layers>
-					<Drag doc={host.doc} carried={carried} plus={CARRIED_PLUS} onLift={() => host.haptics.tap()}>
+					<Drag doc={host.doc} carried={carried} plus={CARRIED_PLUS} project={(node) => <CarriedProject node={node} />} onLift={() => host.haptics.tap()}>
 						<Root place={place} store={store} />
 					</Drag>
 				</Layers>
@@ -111,7 +122,17 @@ function Root({ place, store }: { readonly place: Place; readonly store: ScreenS
 	const layout = useScreen((s) => s.view.layout);
 	const picking = useScreen((s) => s.picking);
 	const [view, setView] = useState<HTMLDivElement | null>(null);
+	/** The screen's element: the room a carried card is over (dnd-kit's), and what the search hangs from. */
 	const touches = useTouchPresses();
+	const projects = useProjectsPlace();
+	const room = useScreenRoom();
+	const holdView = useCallback(
+		(el: HTMLDivElement | null) => {
+			room(el);
+			setView(el);
+		},
+		[room],
+	);
 	useDrawn(store);
 	/**
 	 * A finger's tap elsewhere ends the typing and does only that (the audit's 17, as the menu's backdrop does, Decision 74):
@@ -133,7 +154,7 @@ function Root({ place, store }: { readonly place: Place; readonly store: ScreenS
 		if (s.entry && !s.entry.stack) s.commitEntry(s.entryText, false);
 	};
 	return (
-		<div ref={setView} className={`task-calendar is-engine is-${place}${entering ? " is-entering" : ""}${picking ? " is-selecting" : ""}`} onPointerDownCapture={pressed} onClickCapture={clicked} {...touches} onTouchStart={keepTouch} onTouchMove={keepTouch} onTouchEnd={keepTouch} onClick={(event) => letSelectionGo(event, store)}>
+		<div ref={holdView} className={`task-calendar is-engine is-${place}${entering ? " is-entering" : ""}${picking ? " is-selecting" : ""}${projects.className}`} style={projects.style} onPointerDownCapture={pressed} onClickCapture={clicked} {...touches} onTouchStart={keepTouch} onTouchMove={keepTouch} onTouchEnd={keepTouch} onClick={(event) => letSelectionGo(event, store)}>
 			<Layout place={place} />
 			<FullScreen />
 			<QuickBar reach={reachOf(place, layout)} />

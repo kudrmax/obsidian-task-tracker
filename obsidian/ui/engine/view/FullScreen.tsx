@@ -83,9 +83,9 @@ function FullColumn({ task, notesFocus }: { readonly task: FullTask; readonly no
 			) : null}
 			<div className="tc-full-title">{at?.kind === "title" ? <EntryField key={`title-${entrySeq}`} className="tc-full-title-field" /> : task.title}</div>
 			{task.project ? (
-				<button type="button" className="tc-full-project" onClick={() => api.getState().showProject(task.project!)}>
+				<button type="button" className="tc-full-project" onClick={() => api.getState().showProject(task.project!.node)}>
 					<Icon name="project" />
-					<span className="tc-full-project-text">{task.project}</span>
+					<span className="tc-full-project-text">{task.project.name}</span>
 				</button>
 			) : null}
 			<FullList task={task} />

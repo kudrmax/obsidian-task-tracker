@@ -194,6 +194,10 @@ function CardInsides({ face, block, lines, onFold }: { readonly face: Face; read
 					<span className="tc-due-day">{face.due.day}</span>
 					<span className="tc-due-mon">{face.due.month}</span>
 				</span>
+			) : face.stage ? (
+				<span className="tc-stage-mark">
+					<Icon name={face.stage} />
+				</span>
 			) : null}
 		</>
 	);

@@ -4,6 +4,7 @@ import { EVERY_TASK } from "../port";
 import { type Stop, stopShowing } from "../layout/columns";
 import type { LayoutWidths, ViewChoice, ViewMode, Destination, SectionNameEnd, DividerStop, Edge, ScreenContext, UndoOutcome, EntryBar, EntryDraft, EntryField, FieldActionId, FoundGroup, LevelRange, ListId, ListAbilities, MenuAction, MenuFrom, MenuModel, MoreRow, Now, PlaceId, MenuStatusId, PickKeys, Picks, RepeatChange, RepeatPage, ScreenData, ScreenPort, ShownList, FullEntryAt, FullTask } from "../port";
 import { share } from "./share";
+import { type ProjectsActions, projectsSlice, type ProjectsState } from "./projects";
 
 export type { Stop };
 
@@ -215,6 +216,8 @@ interface ScreenActions {
 	setLiftedDepth(depth: number | null): void;
 	/** The carried task drawn in another list while carried: the port's preview of it there (dnd-kit's «multiple containers»). */
 	carryInto(id: string, to: Destination): void;
+	/** The carried task's place as it stands now (the port readies its preview). */
+	aim(id: string, to: Destination): void;
 	/** Whether `to` takes the carried task (the port's answer): a place that refuses opens no place. */
 	takes(id: string, to: Destination): boolean;
 	/** Whether letting the task go at `to` changes anything (the port's answer). */
@@ -373,8 +376,8 @@ interface ScreenActions {
 	setFullTyping(typing: boolean): void;
 	/** Done on the full screen, or Escape in its notes: what was typed in them is written now. */
 	saveNotes(): void;
-	/** The project under the full screen's title: the screen closes, that project chosen (F243). */
-	showProject(name: string): void;
+	/** The project under the full screen's title: the screen closes, its node chosen in the projects' tree (F243). */
+	showProject(node: string): void;
 	/** New section on the Section page: the menu closes and the task waits at its list's end under the section's name field. */
 	startNewSection(): void;
 	/** The section's name ended: Enter (or a tap elsewhere) with `name` makes the section with the task in it (the core's `toSection`, a blank name writing nothing); null (Escape) puts the card back. */
@@ -428,7 +431,7 @@ interface ScreenActions {
 	start(): () => void;
 }
 
-export type Screen = ScreenState & ScreenActions;
+export type Screen = ScreenState & ScreenActions & ProjectsState & ProjectsActions;
 export type ScreenStore = StoreApi<Screen>;
 
 const MINUTE_MS = 60_000;
@@ -443,7 +446,7 @@ const HOLDING: readonly (Gesture | null)[] = ["drag", "resize"];
 const HALVES = 0.5;
 
 /** One store per mounted screen, over its port (spec, «Screen state»); `zoom`, the calendar's zoom the host kept. */
-export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, listShare = HALVES, opening: ScreenContext = EVERY_TASK): ScreenStore {
+export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, listShare = HALVES, opening: ScreenContext = EVERY_TASK, wide = false, treeWidth: number | null = null): ScreenStore {
 	/** Writes of the screen's own not yet read back: their reads come together once the last is in. */
 	let writing = 0;
 	/** The screen as it stood when the carried task was lifted: its place's home, a drop's in-flight write drawn in it. */
@@ -457,7 +460,9 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 	let picked: (() => void) | null = null;
 	/** A context chosen while a drag or a resize held the screen still: set as it ends. */
 	let waitingContext: ScreenContext | null = null;
-	const first = port.read(0, opening);
+	/** The main screen opens in the device's filter; a screen fixed to its project in its own. */
+	const context = port.projects(wide)?.context ?? opening;
+	const first = port.read(0, context);
 	return createStore<Screen>()((setRaw, get) => {
 		/**
 		 * The store's one way to change: the field's bar is worked out again in the same change whenever the field, what the
@@ -510,10 +515,12 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 		 * (principle 3, F23); a layout that doesn't swipe stands at the day and its calendar, where the days turn.
 		 */
 		const viewed = (s: Screen): Partial<Screen> => {
+			const projects = port.projects(wide);
+			const kept = JSON.stringify(projects) === JSON.stringify(s.projects) ? {} : { projects };
 			const view = port.view();
-			if (JSON.stringify(view) === JSON.stringify(s.view)) return {};
-			if (view.context === s.view.context) return { view };
-			return { view, contextSeq: s.contextSeq + 1, ...(view.layout.swipe === "pages" ? {} : { stop: "calendar" as const }) };
+			if (JSON.stringify(view) === JSON.stringify(s.view)) return kept;
+			if (view.context === s.view.context) return { view, ...kept };
+			return { view, ...kept, contextSeq: s.contextSeq + 1, ...(view.layout.swipe === "pages" ? {} : { stop: "calendar" as const }) };
 		};
 		/** The divider's rule in the layout drawn: the ribbon's own list beside the calendar, or a still layout's, the core's `layoutWidths`. */
 		const dividerWidths = (viewWidth: number) => {
@@ -527,10 +534,19 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 		/** The port's data again; held while a drag or a drop's write keeps the screen still (spec, principle 5). */
 		const refresh = () => {
 			const s = get();
+			const projects = port.projects(wide);
 			if (HOLDING.includes(s.gesture) || writing > 0) {
-				if (!s.pending) set({ pending: true });
+				/**
+				 * The panel and the tree follow a carry at once: a card held at the edge brings the panel out, held over a row it
+				 * opens it (F222, F223), the screen drawn in that project under the card (the one context set while the finger holds, Decision 164).
+				 */
+				const opened = s.gesture === "drag" && projects && projects.context.node !== s.context.node;
+				if (opened) return drawIn(projects.context, true);
+				if (!s.pending || JSON.stringify(projects) !== JSON.stringify(s.projects)) set({ pending: true, projects });
 				return;
 			}
+			/** The device's filter chose another node: the screen is drawn in it, in place. */
+			if (projects && projects.context.node !== s.context.node) return get().setContext(projects.context);
 			/** Done left behind (the ribbon went on to Inbox): it is drawn no more, in place, from the next read on (F257). */
 			const context = s.context.done && s.stop !== "done" ? { ...s.context, done: false } : s.context;
 			const next = share(s.read, s.firstStep === null ? port.read(s.dayOffset, context) : port.firstStepView(s.firstStep, s.dayOffset, context));
@@ -556,6 +572,15 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				...menu,
 				...undo,
 			});
+		};
+
+		/** The screen drawn in `context`, in place; `held`: under a carried card, which stays carried (its place home, its drop not yet known). */
+		const drawIn = (context: ScreenContext, held: boolean) => {
+			const s = get();
+			const next = port.read(s.dayOffset, context);
+			const left = Object.fromEntries(Object.keys(s.left).map((day) => [day, ((data) => ({ shown: data, read: data }))(port.read(Number(day), context))]));
+			if (held) home = next;
+			set({ context, contextSeq: s.contextSeq + 1, read: next, shown: next, left, pending: false, readSeq: s.readSeq + 1, fresh: NONE, gone: NONE, selected: null, ...menuOver(s, next), ...viewed(s), canUndo: port.canUndo(), canRedo: port.canRedo() });
 		};
 
 		const write = (done: Promise<unknown>) => {
@@ -619,6 +644,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 		const focusOn = (id: string) => set({ focusCard: { id, seq: (get().focusCard?.seq ?? 0) + 1 } });
 
 		return {
+			...projectsSlice(port, wide, treeWidth, get, set, write),
 			shown: first,
 			read: first,
 			left: {},
@@ -627,7 +653,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			view: port.view(),
 			viewMenu: false,
 			openViewMenu() {
-				set({ viewMenu: true, layer: null, selected: null });
+				set({ viewMenu: true, layer: null, selected: null, projectMenu: null });
 			},
 			closeViewMenu() {
 				if (get().viewMenu) set({ viewMenu: false });
@@ -724,7 +750,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			canUndo: port.canUndo(),
 			canRedo: port.canRedo(),
 			notice: null,
-			context: opening,
+			context,
 			contextSeq: 0,
 			reveal: null,
 			focusCard: null,
@@ -791,6 +817,9 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			setLiftedDepth(liftedDepth) {
 				if (get().liftedDepth !== liftedDepth) set({ liftedDepth });
 			},
+			aim(id, to) {
+				port.ready(id, to);
+			},
 			takes(id, to) {
 				const along = get().along;
 				return port.takes(id, along.length > 0 ? { ...to, along } : to);
@@ -835,7 +864,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				const over = get().layer;
 				const stack = from !== "stack" || !over ? null : (over.stack ?? (over.model.kind === "task" ? { of: over.id, ids: over.model.subtasks } : null));
 				const model = port.menu(id, from, get().dayOffset);
-				set({ layer: { kind: "menu", id, from, model, page: "menu", asking: null, asked: null, stack, repeat: null, many: null }, ...(from === "list" ? { selected: null } : {}) });
+				set({ layer: { kind: "menu", id, from, model, page: "menu", asking: null, asked: null, stack, repeat: null, many: null }, projectMenu: null, ...(from === "list" ? { selected: null } : {}) });
 			},
 			startRename() {
 				const layer = get().layer;
@@ -905,9 +934,9 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				const full = get().full;
 				if (full) write(port.leaveNotes(topOf(full)));
 			},
-			showProject(name) {
+			showProject(node) {
 				get().closeFull();
-				get().setContext({ project: name });
+				get().pickNode(node);
 			},
 			setFullTyping(fullTyping) {
 				if (get().fullTyping !== fullTyping) set({ fullTyping });
@@ -1149,10 +1178,8 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				/** What the finger holds stays still under it (principle 5): another context waits for the drag or the resize, and its write, to end. */
 				if (HOLDING.includes(s.gesture) || writing > 0) return void (waitingContext = context);
 				waitingContext = null;
-				if (s.context.project === context.project && !!s.context.done === !!context.done) return void (s.pending && refresh());
-				const next = port.read(s.dayOffset, context);
-				const left = Object.fromEntries(Object.keys(s.left).map((day) => [day, ((data) => ({ shown: data, read: data }))(port.read(Number(day), context))]));
-				set({ context, contextSeq: s.contextSeq + 1, read: next, shown: next, left, pending: false, readSeq: s.readSeq + 1, fresh: NONE, gone: NONE, selected: null, ...menuOver(s, next) });
+				if (s.context.node === context.node && !!s.context.done === !!context.done) return void (s.pending && refresh());
+				drawIn(context, false);
 			},
 			createFile() {
 				void port.createFile();

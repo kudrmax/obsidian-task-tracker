@@ -71,6 +71,8 @@ export const DESIGN_TOKENS: Readonly<Record<DesignMeasure, string>> = {
 
 /** The custom properties the code sets on elements; styles.css does the arithmetic with them. */
 export const PROPERTY = {
+	/** The docked tree's width as its divider set it (F54): the stylesheet builds the dock and the lists' room from it. */
+	treeKept: "--tc-tree-kept",
 	/** Where the wheel at the screen's foot stands, in places: the stylesheet turns its icons and sizes its track from it. */
 	wheelAt: "--tc-wheel-at",
 	/** How far the ribbon stands into Done, 0 to 1: the wheel's window narrows to Inbox alone there (F257). */

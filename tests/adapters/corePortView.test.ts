@@ -8,10 +8,10 @@ const TREE = `${standText(NOW)}\n## Projects\n\n- Дом\n\t- Ремонт\n`;
 
 /** The view a screen draws, as the core gives it, in the screen's own context (F10–F14; Decisions 148, 149). */
 describe("CorePort's view", () => {
-	it("passes the core's choice: All columns on a wide screen only, Two columns chosen first, the layout and the wheel the core's", async () => {
+	it("passes the core's choice: All columns on a wide screen only, By project everywhere (Decision 165), Two columns chosen first, the layout and the wheel the core's", async () => {
 		const { port } = await corePortOver(standText(NOW), NOW);
-		expect(port.within(undefined, WIDE).view().modes.map((m) => m.label)).toEqual(["Two columns", "All columns", "Rows"]);
-		expect(port.within(undefined, NARROW).view().modes.map((m) => m.label)).toEqual(["Columns", "Rows"]);
+		expect(port.within(undefined, WIDE).view().modes.map((m) => m.label)).toEqual(["Two columns", "All columns", "Rows", "By project"]);
+		expect(port.within(undefined, NARROW).view().modes.map((m) => m.label)).toEqual(["Columns", "Rows", "By project"]);
 		const view = port.within(undefined, WIDE).view();
 		expect(view).toMatchObject({ mode: "twoColumns", chosen: "twoColumns", wheel: true, icon: "columns-2", layout: { swipe: "pages" } });
 	});
@@ -29,9 +29,17 @@ describe("CorePort's view", () => {
 		expect(screen.view().plates).toMatchObject({ inbox: "No tasks", day: "No tasks" });
 	});
 
-	it("leaves By project out of the menu until the engine draws it", async () => {
+	it("draws By project as the core reads it: the chosen node's parts in one list, its cards known by their tasks (F229, Decision 165)", async () => {
 		const { port } = await corePortOver(standText(NOW), NOW);
-		expect(port.within(undefined, WIDE).view().modes.some((m) => m.mode === "byProject")).toBe(false);
+		const screen = port.within(undefined, WIDE);
+		await screen.setViewMode("byProject");
+		expect(screen.view()).toMatchObject({ mode: "byProject", ribbon: false, layout: { columns: [{ id: "projects" }, { id: "timeline" }] } });
+		expect(screen.view().modes.find((m) => m.checked)?.mode).toBe("byProject");
+		const list = screen.read(0).lists.projects;
+		const tasks = list.rows.filter((row) => row.kind === "task");
+		expect(tasks.length).toBeGreaterThan(0);
+		expect(tasks.every((row) => row.id in screen.read(0).cards)).toBe(true);
+		expect(list.rows.some((row) => row.kind === "section")).toBe(true);
 	});
 
 	it("reads the main screen's view in its own context, never the device's chosen node (review finding 5)", async () => {
@@ -44,7 +52,7 @@ describe("CorePort's view", () => {
 
 	it("offers the Subprojects row in a project with subprojects, turns its check over, and tells the context apart (F13)", async () => {
 		const { port } = await corePortOver(TREE, NOW);
-		const home = port.within({ project: "Дом" }, WIDE);
+		const home = port.within({ node: projectNodeOf("Дом"), project: "Дом" }, WIDE);
 		const on = home.view();
 		expect(on.subprojects).toEqual({ label: "Subprojects", checked: true });
 		await home.toggleSubprojects();
@@ -56,7 +64,7 @@ describe("CorePort's view", () => {
 	it("gives a note's block its own view, not the main screen's (review finding 8)", async () => {
 		const { port } = await corePortOver(TREE, NOW);
 		await port.within(undefined, WIDE).setViewMode("allColumns");
-		const note = port.within({ project: "Дом" }, { wide: true, note: "Дом.md" });
+		const note = port.within({ node: projectNodeOf("Дом"), project: "Дом" }, { wide: true, note: "Дом.md" });
 		expect(note.view().mode).not.toBe("allColumns");
 	});
 
