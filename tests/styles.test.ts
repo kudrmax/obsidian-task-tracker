@@ -528,7 +528,7 @@ describe("a plain card", () => {
 	it("draws a settings row carried by its grip opaque, over the rows it passes", () => {
 		const carried = sheet.declarations.filter((d) => d.selector === ".tc-level-row.is-dragging");
 		expect(carried.some((d) => d.property === "opacity")).toBe(false);
-		expect(carried.find((d) => d.property === "background")?.value).toBe("var(--tc-bg)");
+		expect(carried.find((d) => d.property === "box-shadow")?.value).toBe("var(--tc-shadow-lift)");
 		expect(carried.find((d) => d.property === "z-index")).toBeDefined();
 	});
 });
