@@ -322,7 +322,7 @@ export function budgetSummary(b: Budget): string {
 	const average = worked.length ? worked.reduce((s, f) => s + f.scriptMs, 0) / worked.length : 0;
 	const worst = worked.reduce((m, f) => Math.max(m, f.scriptMs), 0);
 	const longest = b.frames.reduce((m, f) => Math.max(m, f.interval), 0);
-	return `${b.frames.length} frames, script ${average.toFixed(2)} ms average over the ${worked.length} that ran script, ${worst.toFixed(1)} ms at most; the longest frame ${longest.toFixed(0)} ms; ${b.longTasks.length} tasks over 16 ms`;
+	return `${b.frames.length} frames, script ${average.toFixed(2)} ms average over the ${worked.length} that ran script, ${worst.toFixed(1)} ms at most; the longest frame ${longest.toFixed(0)} ms; ${b.longTasks.length} tasks over 16 ms, the longest ${b.longTasks.reduce((m, t) => Math.max(m, t.ms), 0).toFixed(0)} ms`;
 }
 
 interface TraceEvent {
@@ -405,4 +405,81 @@ export function budgetOfTrace(events: readonly TraceEvent[]): Budget {
 	}
 	const longTasks = main.filter((e) => (e.name === "RunTask" || e.name === "ThreadControllerImpl::RunTask") && e.dur! > 16_000).map((e) => ({ t: e.ts / 1000, ms: e.dur! / 1000 }));
 	return { frames, longTasks, scriptEvents };
+}
+
+/** A function the CPU profiler sampled inside a task: its own time (the samples it was on top in) and its time with what it called. */
+export interface HotFunction {
+	readonly fn: string;
+	readonly selfMs: number;
+	readonly totalMs: number;
+}
+
+interface ProfileNode {
+	readonly id: number;
+	readonly parent?: number;
+	readonly callFrame: { readonly functionName: string; readonly url?: string; readonly lineNumber?: number };
+}
+
+interface ProfileEvent {
+	readonly name: string;
+	readonly id?: string;
+	readonly pid: number;
+	readonly tid: number;
+	readonly args?: { readonly data?: { readonly startTime?: number; readonly cpuProfile?: { readonly nodes?: readonly ProfileNode[]; readonly samples?: readonly number[] }; readonly timeDeltas?: readonly number[] } };
+}
+
+/** Frames the profiler adds of its own: never a function of the page's. */
+const NOT_FUNCTIONS = new Set(["(root)", "(program)", "(idle)", "(garbage collector)"]);
+
+/**
+ * The functions the sampling profiler (`disabled-by-default-v8.cpu_profiler`, its `Profile` and `ProfileChunk` events)
+ * found inside `span` (µs on the trace's clock), most time first: what a long task spent its time on, by name and place.
+ * A sample's time is the gap to the next sample, cut at the span's end; a function on the stack twice (recursion) counts once in its total.
+ */
+export function hotFunctions(events: readonly ProfileEvent[], span: readonly [number, number]): HotFunction[] {
+	const profiles = new Map<string, { start: number; nodes: Map<number, ProfileNode>; samples: number[]; deltas: number[] }>();
+	for (const e of events) {
+		const key = `${e.pid}:${e.id ?? ""}`;
+		if (e.name === "Profile") profiles.set(key, { start: e.args?.data?.startTime ?? 0, nodes: new Map(), samples: [], deltas: [] });
+		if (e.name !== "ProfileChunk") continue;
+		const p = profiles.get(key);
+		const data = e.args?.data;
+		if (!p || !data) continue;
+		for (const n of data.cpuProfile?.nodes ?? []) p.nodes.set(n.id, n);
+		p.samples.push(...(data.cpuProfile?.samples ?? []));
+		p.deltas.push(...(data.timeDeltas ?? []));
+	}
+	const self = new Map<string, number>();
+	const total = new Map<string, number>();
+	const nameOf = (n: ProfileNode) => `${n.callFrame.functionName || "(anonymous)"} ${(n.callFrame.url ?? "").split("/").pop() ?? ""}:${(n.callFrame.lineNumber ?? -1) + 1}`;
+	for (const p of profiles.values()) {
+		const times: number[] = [];
+		let t = p.start;
+		for (const d of p.deltas) times.push((t += d));
+		for (let i = 0; i + 1 < p.samples.length; i++) {
+			if (times[i] < span[0] || times[i] >= span[1]) continue;
+			const ms = (Math.min(times[i + 1], span[1]) - times[i]) / 1000;
+			let node = p.nodes.get(p.samples[i]);
+			if (!node || NOT_FUNCTIONS.has(node.callFrame.functionName)) continue;
+			const leaf = nameOf(node);
+			self.set(leaf, (self.get(leaf) ?? 0) + ms);
+			const seen = new Set<string>();
+			while (node && !NOT_FUNCTIONS.has(node.callFrame.functionName)) {
+				const name = nameOf(node);
+				if (!seen.has(name)) total.set(name, (total.get(name) ?? 0) + ms);
+				seen.add(name);
+				node = node.parent === undefined ? undefined : p.nodes.get(node.parent);
+			}
+		}
+	}
+	return [...total].map(([fn, totalMs]) => ({ fn, selfMs: self.get(fn) ?? 0, totalMs })).sort((a, b) => b.totalMs - a.totalMs);
+}
+
+/** Each long task of a budget with what the profiler found inside it: the heaviest by time with callees, and by own time. */
+export function namedLongTasks(events: readonly ProfileEvent[], b: Budget, top = 12) {
+	return b.longTasks.map((task) => {
+		const hot = hotFunctions(events, [task.t * 1000, (task.t + task.ms) * 1000]);
+		const line = (h: HotFunction) => `${h.totalMs.toFixed(1)} total, ${h.selfMs.toFixed(1)} self  ${h.fn}`;
+		return { ...task, byTotal: hot.slice(0, top).map(line), bySelf: [...hot].sort((x, y) => y.selfMs - x.selfMs).slice(0, top).map(line) };
+	});
 }

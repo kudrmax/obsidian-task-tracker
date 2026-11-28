@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Driver, type Outcome } from "./driver";
 import type { Fixture } from "./fixture";
-import { budgetOfTrace, budgetSummary, judgeBudget } from "./frames";
+import { budgetOfTrace, budgetSummary, judgeBudget, namedLongTasks } from "./frames";
 import type { Platform, TestObsidian } from "./obsidian";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -10,7 +10,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** How long a trace runs on after the gesture: longer than any transition the screen runs (the slowest is under 400 ms). */
 export const TRACE_TAIL_MS = 1200;
 
-/** The page's trace while `act` runs (CDP Tracing: the timeline's tasks, script and frames). */
+/** The page's trace while `act` runs (CDP Tracing: the timeline's tasks, script and frames, and the sampling profiler that names what ran in them). */
 export async function traced(obsidian: TestObsidian, act: () => Promise<void>): Promise<Parameters<typeof budgetOfTrace>[0]> {
 	const events: Parameters<typeof budgetOfTrace>[0][number][] = [];
 	const offData = obsidian.cdp.on("Tracing.dataCollected", (p) => void events.push(...(p.value as typeof events)));
@@ -20,7 +20,7 @@ export async function traced(obsidian: TestObsidian, act: () => Promise<void>): 
 			resolve();
 		});
 	});
-	await obsidian.cdp.call("Tracing.start", { transferMode: "ReportEvents", traceConfig: { includedCategories: ["devtools.timeline", "disabled-by-default-devtools.timeline", "toplevel", "v8.execute", "__metadata"] } });
+	await obsidian.cdp.call("Tracing.start", { transferMode: "ReportEvents", traceConfig: { includedCategories: ["devtools.timeline", "disabled-by-default-devtools.timeline", "toplevel", "v8.execute", "__metadata", "disabled-by-default-v8.cpu_profiler"] } });
 	try {
 		await act();
 	} finally {
@@ -78,7 +78,7 @@ export async function budget(obsidian: TestObsidian, fx: Fixture, run: string): 
 				const dir = join(run, `budget-${platform}`);
 				mkdirSync(dir, { recursive: true });
 				const file = join(dir, `${name}.json`);
-				writeFileSync(file, JSON.stringify({ summary: budgetSummary(b), ...b, failures }, null, 1));
+				writeFileSync(file, JSON.stringify({ summary: budgetSummary(b), ...b, longTasks: namedLongTasks(events, b), failures }, null, 1));
 				outcomes.push({ combo: `budget-${platform}`, name: `${name}: ${budgetSummary(b)}`, kind: "step", failures, file });
 			}
 		} finally {

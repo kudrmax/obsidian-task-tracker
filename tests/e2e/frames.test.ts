@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetOfTrace, type Frame, FRAME_RULES, HARNESS, judge, judgeBudget, type PageAnimation, type Row, type StepLog } from "../../scripts/e2e/frames";
+import { budgetOfTrace, type Frame, FRAME_RULES, HARNESS, hotFunctions, judge, judgeBudget, type PageAnimation, type Row, type StepLog } from "../../scripts/e2e/frames";
 
 /**
  * The frame recorder's rules (spec §Tests 6), each shown to trip on a frame log made to reproduce one of Max's past
@@ -166,5 +166,29 @@ describe("the budget", () => {
 		expect(b.frames[0].interval).toBe(16);
 		expect(b.frames[0].scriptMs).toBeCloseTo(6);
 		expect(b.longTasks.map((t) => t.ms)).toEqual([20]);
+	});
+
+	it("names the functions the sampling profiler found inside a task, with and without what they called", () => {
+		const node = (id: number, functionName: string, parent?: number) => ({ id, parent, callFrame: { functionName, url: "app://obsidian.md/main.js", lineNumber: id } });
+		const events = [
+			{ name: "Profile", ph: "P", id: "0x1", pid: 1, tid: 1, ts: 0, args: { data: { startTime: 1000 } } },
+			{
+				name: "ProfileChunk",
+				ph: "P",
+				id: "0x1",
+				pid: 1,
+				tid: 1,
+				ts: 0,
+				args: { data: { cpuProfile: { nodes: [node(1, "(root)"), node(2, "dispatch", 1), node(3, "stringify", 2), node(4, "render", 2)], samples: [3, 3, 4, 2, 3] }, timeDeltas: [0, 1000, 1000, 1000, 5000] } },
+			},
+		];
+		/** Samples at 1000, 2000, 3000, 4000 and 9000 µs; the task runs 1000–5000, so the 4000 one counts to 5000 only and the last is out. */
+		const hot = hotFunctions(events, [1000, 5000]);
+		const of = (name: string) => hot.find((h) => h.fn.startsWith(`${name} `));
+		expect(of("dispatch")).toMatchObject({ totalMs: 4, selfMs: 1 });
+		expect(of("stringify")).toMatchObject({ totalMs: 2, selfMs: 2 });
+		expect(of("render")).toMatchObject({ totalMs: 1, selfMs: 1 });
+		expect(hot.some((h) => h.fn.startsWith("(root)"))).toBe(false);
+		expect(hot[0].fn).toBe("dispatch main.js:3");
 	});
 });
