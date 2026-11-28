@@ -98,6 +98,7 @@ export class CoreEntry {
 	}
 
 	rename(id: string, from: MenuFrom, dayOffset: number): RenameStart {
+		this.forget();
 		if (onFull(from)) {
 			const field = fullField(id, id, dayOffset);
 			const state = this.follow(field, null, null);
@@ -122,7 +123,17 @@ export class CoreEntry {
 
 	/** What a new field at `field` starts with: the session opened there, as the core sets it (a project's screen, a list's part). */
 	draft(field: EntryField): EntryDraft {
+		this.forget();
 		return this.draftOf(this.follow(field, null, null));
+	}
+
+	/**
+	 * A field is opened afresh (the plus, a place's end, Add subtask, Rename): the one before it ended, by Escape or a tap
+	 * that the port never hears of, so its live session is dropped as Escape drops it and the new field starts from the file.
+	 */
+	private forget(): void {
+		if (this.session.state) this.session.escape();
+		this.field = null;
 	}
 
 	bar(field: EntryField, draft: EntryDraft, text: string): EntryBar {
