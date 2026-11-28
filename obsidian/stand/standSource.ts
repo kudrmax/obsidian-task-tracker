@@ -1,7 +1,7 @@
 import { CorePort, type MoreAssistant } from "../adapters/CorePort";
 import { DeviceSettings, type DeviceViewKeys } from "../adapters/DeviceSettings";
 import type { ScreenHostOptions } from "../host/ScreenHost";
-import { labelsNamed, type MemoryCore, memoryCore, type MemoryModel, type MemoryTasksFile } from "../memoryCore";
+import { labelsNamed, levelsNamed, type MemoryCore, memoryCore, type MemoryModel, type MemoryTasksFile } from "../memoryCore";
 import { dateOf, dayOf, fileText, LIST_NAMES, type ListKey, type MockFile, mockFile } from "./mockData";
 import { standEvents } from "./standEvents";
 
@@ -33,6 +33,8 @@ export interface StandSource {
 	removeFromOutside(title: string): void;
 	/** The settings' labels: these names, each in the next preset colour. */
 	setLabels(names: readonly string[]): Promise<void>;
+	/** The levels of the settings' Priorities, none for an empty list. */
+	setLevels(prefixes: readonly string[]): Promise<void>;
 }
 
 /** The made-up file as the core reads it: its lists, then the made-up projects' tree (`## Projects`, a folder marked 🗃️). */
@@ -75,6 +77,7 @@ export async function standSource(device: DeviceViewKeys, onError: (error: unkno
 		moveFromOutside: (title, list, before) => file.replace(movedLine(file, title, list, before)),
 		removeFromOutside: (title) => file.replace(withoutTask(file, title)),
 		setLabels: (names) => made.settings.update({ labels: labelsNamed(names) }),
+		setLevels: (prefixes) => made.settings.update({ priorities: levelsNamed(prefixes) }),
 	};
 }
 const isTaskOf = (line: string, title: string) => new RegExp(`^\\s*- \\[.\\] (?:p\\d )?${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?: |$)`).test(line);

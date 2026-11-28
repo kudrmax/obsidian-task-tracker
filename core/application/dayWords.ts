@@ -36,6 +36,14 @@ export function weekdayName(date: LocalDate): string {
 	return REPEAT_WORDS.weekdays[weekdayOf(date)].name;
 }
 
+/**
+ * The first day Pick a date offers, the days before it shown but not picked: an open task's due date before today becomes
+ * today's as the file is read, so a past day would write today.
+ */
+export function firstDueDay(today: LocalDate): LocalDate {
+	return today;
+}
+
 /** Which side of `today` the day is. */
 export function daySide(date: LocalDate, today: LocalDate): DaySide {
 	if (date === today) return "today";

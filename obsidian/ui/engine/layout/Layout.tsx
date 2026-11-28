@@ -17,7 +17,7 @@ import { ViewButton } from "../view/ViewButton";
 import { ProjectsChrome } from "../view/ProjectsPanel";
 import { Timeline } from "../view/Timeline";
 import { Wheel } from "../view/Wheel";
-import { COLUMN_SHARE, columnsOf, dayColumnWidth, drawnWidths, useDrawnWidth, type Place, ruleShift, type Stop, STRIP_WIDTH } from "./columns";
+import { COLUMN_SHARE, columnsOf, dayColumnWidth, drawnWidths, useDrawnBox, type Place, ruleShift, type Stop, STRIP_WIDTH } from "./columns";
 
 export { type Place, reachOf } from "./columns";
 
@@ -125,7 +125,7 @@ function StillColumns({ layout, ribbon, calendar }: { readonly layout: ViewLayou
 	const api = useScreenApi();
 	const { follow } = useListWidth();
 	const share = useScreen((s) => s.listShare);
-	const view = useDrawnWidth(ribbon);
+	const view = useDrawnBox(ribbon)?.width ?? null;
 	const widths = view === null ? null : (api.getState().stillWidths(view, share)?.widths ?? null);
 	const width = (i: number): CSSProperties | undefined => (widths ? { width: `${widths[i]}px` } : undefined);
 	return (

@@ -912,9 +912,9 @@ body.is-mobile .task-calendar > .tc-seg { left: calc(var(--tc-foot-mid) + (var(-
 .tc-list, .tc-timeline, .tc-panel { overflow-anchor: none; }
 /* A row on its way out of a list: it fades and folds away and takes no tap. */
 .tc-list > .is-leaving, .tc-items > .is-leaving { pointer-events: none; }
-/* The room at a list's end, so its last card can rise to where the fade starts; while a task is typed, at least the room over the bar. */
-.tc-list::after { content: ""; flex-shrink: 0; height: var(--tc-foot-fade-day); }
-.task-calendar.is-entering .tc-list::after { height: max(var(--tc-foot-fade-day), var(--tc-entry-room)); }
+/* The room at a list's end, so its last card can rise to where the fade starts; while a task is typed, at least the room over the bar. A card the list reveals stands clear of it (its height is the virtualizer's scroll padding). */
+.tc-list-foot { flex-shrink: 0; height: var(--tc-foot-fade-day); pointer-events: none; }
+.task-calendar.is-entering .tc-list-foot { height: max(var(--tc-foot-fade-day), var(--tc-entry-room)); }
 /* A scrolled list whose rows fold away keeps room under them for as long as its scroll needs it (obsidian/ui/motion/ScrollHold.ts). */
 .tc-list::-webkit-scrollbar { display: none; }
 /*
@@ -1223,6 +1223,8 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-weekday { height: var(--tc-weekday-h); text-align: center; font-size: var(--tc-font-weekday); font-weight: var(--tc-weight-semibold); color: var(--tc-muted); }
 .tc-picker button.tc-day { justify-self: center; padding: 0; display: flex; align-items: center; justify-content: center; width: var(--tc-day); height: var(--tc-day); border-radius: var(--tc-radius-day); font-size: var(--tc-font-day); font-weight: var(--tc-weight-normal); font-variant-numeric: tabular-nums; color: var(--tc-text); }
 .tc-picker .tc-day.is-other { color: var(--tc-ink-dim); }
+/* A day before the first one the core lets a task be put on: drawn as another month's, and not pressed. */
+.tc-picker button.tc-day:disabled { color: var(--tc-ink-dim); cursor: default; }
 .tc-picker .tc-day.is-today { color: var(--tc-accent-ui); font-weight: var(--tc-weight-bold); }
 .tc-picker .tc-day.is-selected { background: var(--tc-accent-ui); color: var(--tc-text); font-weight: var(--tc-weight-bold); }
 .tc-panel button.tc-picker-remove { margin-top: var(--tc-picker-remove-gap); padding: 0 var(--tc-space-4); border-top: var(--tc-rule); }
@@ -1316,7 +1318,8 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-level-row input[type="text"].tc-label-name { flex: 1 1 var(--tc-label-name-w); width: auto; min-width: var(--tc-label-name-w); margin: 0; }
 .tc-row-grip { touch-action: none; cursor: grab; }
 .is-phone .tc-level-row .tc-row-grip { margin: 0; }
-.tc-level-row.is-dragging { position: relative; z-index: var(--tc-layer-block); opacity: var(--tc-pressed); }
+/* The row carried by its grip is lifted whole, as dnd-kit's drag overlay draws the thing carried: opaque on its own ground (the settings' row card), its shadow the lifted card's, over the rows it passes. */
+.tc-level-row.is-dragging { position: relative; z-index: var(--tc-layer-block); box-shadow: var(--tc-shadow-lift); }
 .tc-swatches { display: flex; align-items: center; gap: var(--tc-space-6); flex-shrink: 0; }
 .tc-swatch-well { position: relative; width: var(--tc-swatch); height: var(--tc-swatch); flex-shrink: 0; border-radius: var(--tc-radius-circle); background: var(--tc-swatch-well); display: flex; align-items: center; justify-content: center; }
 .tc-swatch-well.is-on { box-shadow: 0 0 0 var(--tc-swatch-ring) var(--tc-swatch-halo), 0 0 0 calc(2 * var(--tc-swatch-ring)) var(--tc-priority-ink); }
@@ -1510,7 +1513,7 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
 /* The first column is Inbox over Backlog, half and half, each list scrolling by itself; Backlog's title stands in its half under a line, as a column's stands over it; Inbox's list ends over the line. */
 .tc-backlog { position: relative; flex: 1 1 var(--tc-backlog-extra); min-height: 0; display: flex; flex-direction: column; border-top: var(--tc-hairline) solid var(--tc-line); }
 .tc-backlog-head { flex: none; height: var(--tc-day-row); margin: var(--tc-space-8) 0 var(--tc-space-12); box-sizing: border-box; display: flex; align-items: center; }
-.task-calendar .tc-stage-body.is-inbox-half .tc-list::after { height: var(--tc-space-8); }
+.task-calendar .tc-stage-body.is-inbox-half .tc-list-foot { height: var(--tc-space-8); }
 /* A region that slides (the shown day's list and its calendar): one layer filling its column, the next sliding in beside it. */
 .tc-slide { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .tc-slide > .tc-stage-body > .tc-timeline { top: 0; }
@@ -1793,10 +1796,10 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 .tc-full-list > .tc-card { padding-left: var(--tc-pick-pad-start); }
 .tc-full-list > :is(.tc-card, .tc-quick-row) { flex-shrink: 0; margin-left: calc(var(--tc-level) * var(--tc-subtask-indent)); }
 .tc-full-list > .tc-card > .tc-progress-dot { display: none; }
-.tc-full .tc-card > button.tc-pick { order: -1; display: flex; opacity: 1; width: var(--tc-pick-size); height: var(--tc-pick-size); flex-shrink: 0; box-sizing: border-box; margin: 0 var(--tc-full-pick-gap) 0 0; padding: 0; border: var(--tc-pick-ring) solid var(--tc-muted); border-radius: var(--tc-radius-circle); background: none; box-shadow: none; color: var(--tc-on-accent); align-items: center; justify-content: center; cursor: pointer; }
-.tc-full .tc-card > button.tc-pick svg { width: var(--tc-pick-check); height: var(--tc-pick-check); stroke: currentColor; stroke-width: var(--tc-stroke-pick); visibility: hidden; }
-.tc-full .tc-card[data-mark="done"] > .tc-pick { border-color: transparent; background: var(--tc-accent); }
-.tc-full .tc-card[data-mark="done"] > .tc-pick svg { visibility: visible; }
+.tc-full .tc-card > .tc-full-tick { order: -1; display: flex; width: var(--tc-pick-size); height: var(--tc-pick-size); flex-shrink: 0; box-sizing: border-box; margin: 0 var(--tc-full-pick-gap) 0 0; padding: 0; border: var(--tc-pick-ring) solid var(--tc-muted); border-radius: var(--tc-radius-circle); background: none; box-shadow: none; color: var(--tc-on-accent); align-items: center; justify-content: center; cursor: pointer; }
+.tc-full .tc-card > .tc-full-tick svg { width: var(--tc-pick-check); height: var(--tc-pick-check); stroke: currentColor; stroke-width: var(--tc-stroke-pick); visibility: hidden; }
+.tc-full .tc-card[data-mark="done"] > .tc-full-tick { border-color: transparent; background: var(--tc-accent); }
+.tc-full .tc-card[data-mark="done"] > .tc-full-tick svg { visibility: visible; }
 .tc-full .tc-card.is-closed > .tc-card-title { color: var(--tc-muted); text-decoration: line-through; }
 .tc-full-desc { margin-top: var(--tc-full-desc-gap); }
 .tc-full .tc-capsule, .tc-full button.tc-plus { position: absolute; bottom: calc(var(--tc-chrome-room) + var(--tc-foot-gap) + (var(--tc-wheel) - var(--tc-plus-size)) / 2); z-index: var(--tc-layer-plus); }

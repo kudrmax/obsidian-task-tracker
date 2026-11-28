@@ -2779,8 +2779,13 @@ function projectHolder(doc, entry) {
 
 // core/application/projects.ts
 var NO_PROJECT = "No project";
+var treesOf = /* @__PURE__ */ new WeakMap();
 function projectTreeOf(doc) {
-  return doc.projectTree().withMissing(taskProjects(doc));
+  const known = treesOf.get(doc);
+  if (known) return known;
+  const tree = doc.projectTree().withMissing(taskProjects(doc));
+  treesOf.set(doc, tree);
+  return tree;
 }
 var ProjectIndex = class {
   constructor(tree) {
@@ -4075,6 +4080,9 @@ function dayNamed(text, today) {
 function weekdayName(date) {
   return REPEAT_WORDS.weekdays[weekdayOf(date)].name;
 }
+function firstDueDay(today) {
+  return today;
+}
 function daySide(date, today) {
   if (date === today) return "today";
   return date < today ? "past" : "future";
@@ -4758,6 +4766,9 @@ var DayServiceImpl = class {
   }
   side(date) {
     return daySide(date, this.today());
+  }
+  firstDueDay() {
+    return firstDueDay(this.today());
   }
   clockAt(minute) {
     return clockOf(this.boundary(), minute);
@@ -6175,19 +6186,38 @@ function tasksOf(doc) {
 function counts(entry) {
   return isOpen(entry.task.status) ? entry.section !== "done" : true;
 }
+var statusesOf = /* @__PURE__ */ new WeakMap();
 function projectStatuses(tree, doc) {
-  const tasks = tasksOf(doc).filter(counts);
+  const ofDoc = statusesOf.get(doc) ?? /* @__PURE__ */ new WeakMap();
+  statusesOf.set(doc, ofDoc);
+  const known = ofDoc.get(tree);
+  if (known) return known;
+  const byProject = tasksByProject(doc);
   const statuses = /* @__PURE__ */ new Map();
   const visit = (node) => {
     const children = node.children.map(visit);
-    const own = tasks.filter((entry) => namesProject(entry.task.projects, node.name));
+    const key = projectKey(node.name);
+    const own = byProject.get(key) ?? [];
     const total = own.length + children.reduce((sum, child) => sum + child.tasks, 0);
     const status = own.some((e) => isOpen(e.task.status)) || children.some((c) => c.status === "active") ? "active" : total === 0 || children.some((c) => c.status !== "done") ? "waiting" : "done";
-    statuses.set(projectKey(node.name), status);
+    statuses.set(key, status);
     return { status, tasks: total };
   };
   tree.roots.forEach(visit);
+  ofDoc.set(tree, statuses);
   return statuses;
+}
+function tasksByProject(doc) {
+  const byProject = /* @__PURE__ */ new Map();
+  for (const entry of tasksOf(doc)) {
+    if (!counts(entry)) continue;
+    for (const key of new Set(entry.task.projects.map(projectKey))) {
+      const own = byProject.get(key);
+      if (own) own.push(entry);
+      else byProject.set(key, [entry]);
+    }
+  }
+  return byProject;
 }
 function subprojectsOn(state) {
   return state.subprojects !== false;
@@ -11259,6 +11289,7 @@ var DAYS = {
   dayNamed: (c, [text]) => dayNamed(String(text), c.rules.today()),
   weekday: (_c, [date]) => weekdayName(date),
   side: (c, [date]) => daySide(date, c.rules.today()),
+  firstDueDay: (c) => firstDueDay(c.rules.today()),
   clockAt: (c, [minute]) => clockOf(boundaryOf2(c), minute),
   hourLabels: (c) => hourLabels(boundaryOf2(c)),
   offset: (_c, [from, to]) => daysBetween(from, to),

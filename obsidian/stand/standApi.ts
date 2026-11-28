@@ -15,6 +15,7 @@ export interface StandApi {
 	moveFromOutside(title: string, list: ListKey, before: string | null): void;
 	removeFromOutside(title: string): void;
 	setLabels(names: readonly string[]): Promise<void>;
+	setLevels(prefixes: readonly string[]): Promise<void>;
 	/** Puts every open screen's ribbon at `stop`, as a scenario's setup. */
 	setStop(stop: Stop): void;
 	/** Chooses a made-up project in the device's filter (null: none): a change of context on every main screen, as the projects panel makes it. */
@@ -43,6 +44,7 @@ export function standApi(source: StandSource, screens: () => readonly MountedScr
 		moveFromOutside: (title, list, before) => source.moveFromOutside(title, list, before),
 		removeFromOutside: (title) => source.removeFromOutside(title),
 		setLabels: (names) => source.setLabels(names),
+		setLevels: (prefixes) => source.setLevels(prefixes),
 		setStop: (stop) => screens().forEach((screen) => screen.store.getState().setStop(stop)),
 		setProject: (project) => source.port.chooseProject(project),
 		debug: () =>

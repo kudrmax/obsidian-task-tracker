@@ -244,6 +244,8 @@ export type PlaceId = "inbox" | "backlog" | "soon" | "now" | "date";
  */
 export interface EntryDraft {
 	readonly level: string | null;
+	/** The labels chosen on the flag's panel, kept while a level hides them (the core writes a level or labels, never both). */
+	readonly labels: readonly string[];
 	readonly projects: readonly string[];
 	/** The description's line under the title: what is typed in it while it is open, null while it is closed. */
 	readonly descriptionLine: string | null;
@@ -347,6 +349,8 @@ export interface EntryBar {
 	readonly bar: readonly EntryBarGroup[];
 	/** The flag's levels, the one set (or typed as a prefix) on; `tint` the colour of the flag and the field. */
 	readonly levels: readonly LevelTile[];
+	/** The flag's labels under the levels: each on while the task is written with it, off while it can't be chosen (a level set). */
+	readonly labels: readonly { readonly name: string; readonly color: string; readonly on: boolean; readonly enabled: boolean }[];
 	readonly tint: string | null;
 	/** The Project page: the tree, each project checked while the field has it, folders not to be chosen. */
 	readonly project: ProjectPage;
@@ -354,8 +358,8 @@ export interface EntryBar {
 	readonly where: { readonly id: PlaceId; readonly title: string } | null;
 	/** `title` null: Date, whose word is the bar's own look. */
 	readonly places: readonly { readonly id: PlaceId; readonly title: string | null; readonly on: boolean }[];
-	/** The month page of Date: today, and the day the field stands on (`YYYY-MM-DD`). */
-	readonly date: { readonly today: string; readonly picked: string | null };
+	/** The month page of Date: today, the day the field stands on, and the first day it can be put on (`YYYY-MM-DD`). */
+	readonly date: { readonly today: string; readonly picked: string | null; readonly first: string };
 	/** The Repeat panel as it opens: the field's rule, a new one drawn from the day of the field's place (F204). */
 	readonly repeat: RepeatPage;
 }
@@ -411,8 +415,11 @@ export interface TaskMenuModel {
 	/** The label tiles (the `label` action's group): a label's name, its colour, whether the task has it. */
 	/** The labels' tiles: `name` the tag's own (what a tap writes), `title` as the screen shows it (the core's `labelTitle`). */
 	readonly labels: readonly { readonly name: string; readonly title: string; readonly color: string; readonly on: boolean }[];
-	/** Pick a date's page: today, the task's due day (shown picked), and whether Remove due date is offered. Days are `YYYY-MM-DD`. */
-	readonly date: { readonly today: string; readonly picked: string | null; readonly removable: boolean };
+	/**
+	 * Pick a date's page: today, the task's due day (shown picked), the first day that can be picked (the days before it
+	 * drawn disabled), and whether Remove due date is offered. Days are `YYYY-MM-DD`.
+	 */
+	readonly date: { readonly today: string; readonly picked: string | null; readonly first: string; readonly removable: boolean };
 	/** Pick a date's list tiles above the month (the core's `places`), each on while the task goes there; none for a subtask. */
 	readonly places: readonly { readonly id: ListPlaceId; readonly title: string; readonly on: boolean }[];
 	/** The Project page (F122, F123): the tree, each project checked while the task has it, folders not to be chosen. */
@@ -748,6 +755,8 @@ export interface ScreenPort {
 	entryDraft(field: EntryField): EntryDraft;
 	/** The bar of `field`, with what is set (`draft`) and typed (`text`). */
 	entryBar(field: EntryField, draft: EntryDraft, text: string): EntryBar;
+	/** What is set once the flag's label `name` is tapped: on when the task is not written with it, else off (the core's quick entry). */
+	entryLabel(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft;
 	/**
 	 * Where the field goes for a place picked on the bar (`date` with Date): the end of that list or day, when it is one of
 	 * the lists the screen can bring into sight (`reach`); else the field stays and the task is written there.

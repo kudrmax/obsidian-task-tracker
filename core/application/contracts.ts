@@ -1969,6 +1969,8 @@ export interface DayService {
 	weekday(date: LocalDate): string;
 	/** Which side of today `date` is. */
 	side(date: LocalDate): DaySide;
+	/** The first day Pick a date offers (the menu's and the new task's bar's): the days before it are drawn but can't be picked (`firstDueDay`). */
+	firstDueDay(): LocalDate;
 	/** The clock `minute` minutes after the day's start, by the hour the day starts at: `"14:15"`; past midnight from `"00:00"`. */
 	clockAt(minute: number): string;
 	/** The labels of the timeline's hour lines, from the hour the day starts at: `"05"`, `"06"`, …, `"04"`. */

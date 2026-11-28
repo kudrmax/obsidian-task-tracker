@@ -192,21 +192,28 @@ export function drawnWidths(ribbon: HTMLElement | null, calendar: HTMLElement | 
 	return { view, calendar: calendar?.clientWidth ?? view / 2 };
 }
 
+/** A box as the browser draws it, px. */
+export interface DrawnBox {
+	readonly width: number;
+	readonly height: number;
+}
+
 /**
- * The width the browser draws `el` at, as it changes (a `ResizeObserver` of its own window, named in the owners' guard):
- * a still layout's columns are the core's widths for it. Null before it is drawn.
+ * The box the browser draws `el` in, as it changes (a `ResizeObserver` of its own window, named in the owners' guard):
+ * a still layout's columns are the core's widths for its width; a list's foot is the room a revealed card keeps clear
+ * of. Null before it is drawn.
  */
-export function useDrawnWidth(el: RefObject<HTMLElement | null>): number | null {
-	const [width, setWidth] = useState<number | null>(null);
+export function useDrawnBox(el: RefObject<HTMLElement | null>): DrawnBox | null {
+	const [box, setBox] = useState<DrawnBox | null>(null);
 	useEffect(() => {
 		const node = el.current;
 		const view = node?.ownerDocument.defaultView;
 		if (!node || !view) return;
-		const observer = new view.ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+		const observer = new view.ResizeObserver(([entry]) => setBox({ width: entry.contentRect.width, height: entry.contentRect.height }));
 		observer.observe(node);
 		return () => observer.disconnect();
 	}, [el]);
-	return width;
+	return box;
 }
 
 /** How wide a place is drawn, px: a stop's step is half the ribbon; past the calendar a day is the day list's column. */

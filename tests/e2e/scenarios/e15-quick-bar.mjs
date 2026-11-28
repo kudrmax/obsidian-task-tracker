@@ -10,7 +10,7 @@
 export default {
 	name: "e15-quick-bar",
 	features: ["E4: the new task's bar (F184–F189)"],
-	cases: ["levels and flag", "project", "place", "calendar", "panels and escape", "picked day", "place out of sight"],
+	cases: ["levels and flag", "labels", "labels alone", "project", "place", "calendar", "panels and escape", "picked day", "place out of sight"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const enter = async () => {
@@ -74,6 +74,40 @@ export default {
 			await type("p2 Префикс");
 			await t.sleep(200);
 			t.expect((await box(".tc-bar-flag"))?.priority === "orange", "a typed prefix lights the flag");
+		}
+		/**
+		 * The acceptance pass (step 9): the flag's panel showed the levels alone, the labels docs/plugin/tasks.md promises
+		 * under them gone with the rebuilt bar. They come from the core through the port, as the menu's do.
+		 */
+		if (item === "labels") {
+			await t.cdp.eval(`(async () => { await window.__tcStand.setLabels(["Фан", "Важное"]); return 1; })()`);
+			await t.setStop("soon");
+			await plus();
+			await press(".tc-bar-flag");
+			const words = () => t.cdp.eval(`[...document.querySelectorAll(".tc-quick-panel .tc-menu-tile")].map((b) => ({ word: b.querySelector(".tc-menu-tile-label")?.textContent, on: b.classList.contains("is-on") || b.getAttribute("aria-pressed") === "true", off: b.disabled }))`);
+			const shown = await words();
+			t.expect(JSON.stringify(shown.map((w) => w.word)) === JSON.stringify(["p1", "p2", "Фан", "Важное"]), `the flag's panel: the levels, then the labels: ${JSON.stringify(shown)}`);
+			await t.shot("flag-labels");
+			await tile("Фан");
+			t.expect((await t.cdp.eval(`!!document.querySelector(".tc-quick-panel")`)) === true, "a label tapped keeps the panel open");
+			await tile("Важное");
+			const flag = await box(".tc-bar-flag");
+			t.expect(flag?.set === true, `the flag takes the first label's colour: ${JSON.stringify(flag)}`);
+			await press(".tc-bar-flag");
+			await type("Дело с метками");
+			await enter();
+			const written = await line("Дело с метками");
+			t.expect(written.includes("#label/Фан") && written.includes("#label/Важное"), `written with both labels: ${written}`);
+		}
+		/** Max's settings have labels and no levels: the flag stood out of the bar, drawn by its level action alone. */
+		if (item === "labels alone") {
+			await t.cdp.eval(`(async () => { await window.__tcStand.setLevels([]); await window.__tcStand.setLabels(["Фан", "Важное"]); return 1; })()`);
+			await t.setStop("soon");
+			await plus();
+			await press(".tc-bar-flag");
+			const words = await t.cdp.eval(`[...document.querySelectorAll(".tc-quick-panel .tc-menu-tile-label")].map((e) => e.textContent)`);
+			t.expect(JSON.stringify(words) === JSON.stringify(["Фан", "Важное"]), `the flag stands for the labels alone, its panel holding them: ${JSON.stringify(words)}`);
+			t.expect((await t.cdp.eval(`document.querySelectorAll(".tc-quick-panel .tc-menu-tiles").length`)) === 1, "no empty group of levels over them");
 		}
 		if (item === "project") {
 			await t.setStop("soon");

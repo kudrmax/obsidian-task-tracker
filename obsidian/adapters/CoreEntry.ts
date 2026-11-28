@@ -6,7 +6,7 @@ import { ListCards } from "./ListCards";
 import { projectPageOf, repeatPageFor } from "./menuModel";
 import type { ScreenDrawing } from "./ScreenDrawing";
 
-const NO_DRAFT: EntryDraft = { level: null, projects: [], descriptionLine: null, section: false, repeat: null };
+const NO_DRAFT: EntryDraft = { level: null, labels: [], projects: [], descriptionLine: null, section: false, repeat: null };
 const ENTRY_LISTS: readonly ListId[] = ["day", "soon", "inbox", "backlog"];
 /** A field with no Project button of its own (a subtask's, a section's name): an empty page, never drawn. */
 const NO_PROJECT_PAGE: MenuProject = { current: null, options: [], none: true, noneLabel: "", value: "", disabled: true, newLabel: "" };
@@ -134,6 +134,13 @@ export class CoreEntry {
 		return this.field;
 	}
 
+	/** What is set once the flag's label `name` is tapped, as the core's quick entry toggles it. */
+	label(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft {
+		this.follow(field, draft, text);
+		this.session.toggleLabel(name);
+		return this.draftOf(this.session.state!);
+	}
+
 	/** What a new field at `field` starts with: the session opened there, as the core sets it (a project's screen, a list's part). */
 	draft(field: EntryField): EntryDraft {
 		return this.draftOf(this.follow(field, null, null));
@@ -144,11 +151,12 @@ export class CoreEntry {
 		return {
 			bar: state.bar,
 			levels: state.marks.tiles.levels.map((tile) => ({ prefix: tile.mark.prefix, color: tile.mark.color, on: tile.on })),
+			labels: state.marks.tiles.labels.map((tile) => ({ name: tile.mark.name, color: tile.mark.color, on: tile.on, enabled: tile.enabled })),
 			tint: state.marks.tint,
 			project: projectPageOf(state.project?.page ?? NO_PROJECT_PAGE),
 			where: state.place && { id: state.place.kind, title: this.core.tasks.placementTitle(state.place) },
 			places: state.places.map((choice) => ({ id: choice.kind, title: choice.kind === "date" ? null : this.core.tasks.listName(choice.kind), on: choice.on })),
-			date: { today: this.core.days.today(), picked: state.place && this.core.tasks.dayOfPlacement(state.place) },
+			date: { today: this.core.days.today(), first: this.core.days.firstDueDay(), picked: state.place && this.core.tasks.dayOfPlacement(state.place) },
 			repeat: repeatPageFor(state.repeatDay, state.repeat),
 		};
 	}
@@ -261,6 +269,7 @@ export class CoreEntry {
 	private setDraft(draft: EntryDraft): void {
 		const state = () => this.session.state!;
 		if (draft.level !== state().priority) this.session.setPriority(draft.level);
+		if (!sameNames(draft.labels, state().labels)) this.session.setLabels(draft.labels);
 		this.setProjects(draft.projects);
 		if (draft.descriptionLine !== null && draft.descriptionLine !== state().description) {
 			this.session.openDescription();
@@ -282,7 +291,7 @@ export class CoreEntry {
 	}
 
 	private draftOf(state: EntryState): EntryDraft {
-		return { level: state.priority, projects: this.projectsOf(state), descriptionLine: state.description, section: state.section === true, repeat: state.repeat };
+		return { level: state.priority, labels: state.labels, projects: this.projectsOf(state), descriptionLine: state.description, section: state.section === true, repeat: state.repeat };
 	}
 
 	/** The engine's field for the core's: a list's gap as the card it goes before, a slot as its minute, a stack by its task. */
@@ -348,4 +357,9 @@ export class CoreEntry {
 	private dateOf(dayOffset: number): LocalDate {
 		return this.core.days.step(this.core.days.today(), dayOffset);
 	}
+}
+
+/** The same names in the same order. */
+function sameNames(a: readonly string[], b: readonly string[]): boolean {
+	return a.length === b.length && a.every((name, i) => name === b[i]);
 }

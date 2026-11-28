@@ -815,6 +815,10 @@ export class CorePort implements ScreenPort {
 		return this.entry.bar(field, draft, text);
 	}
 
+	entryLabel(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft {
+		return this.entry.label(field, draft, text, name);
+	}
+
 	entryEnded(field: EntryField): void {
 		this.entry.ended(field);
 	}
@@ -870,7 +874,7 @@ export class CorePort implements ScreenPort {
 		const row = this.projectsList()?.rowOf(id);
 		const model = this.reader.menu(item.id, row?.card?.menuFrom ?? this.coreFrom(item, from), this.dateOf(dayOffset));
 		if (!model) throw new Error(`no task ${id}`);
-		return menuModelOf(item, model, from === "calendar" ? item.subtasks.map((sub) => sub.id) : [], (list) => this.core.tasks.listName(list), this.core.days.today());
+		return menuModelOf(item, model, from === "calendar" ? item.subtasks.map((sub) => sub.id) : [], (list) => this.core.tasks.listName(list), this.core.days.today(), this.core.days.firstDueDay());
 	}
 
 	/** The core's ids stay through every write it makes (`TaskItem.id`): the task's own id, null once it is gone. */
@@ -945,7 +949,7 @@ export class CorePort implements ScreenPort {
 
 	bulkMenu(ids: readonly string[], dayOffset: number): TaskMenuModel {
 		const items = this.items(ids);
-		return bulkMenuModelOf(items.length, this.coreBulkMenu(items, dayOffset), (list) => this.core.tasks.listName(list), this.core.days.today());
+		return bulkMenuModelOf(items.length, this.coreBulkMenu(items, dayOffset), (list) => this.core.tasks.listName(list), this.core.days.today(), this.core.days.firstDueDay());
 	}
 
 	async actAll(ids: readonly string[], action: MenuAction, dayOffset: number): Promise<readonly (string | null)[]> {

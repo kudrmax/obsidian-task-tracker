@@ -353,11 +353,11 @@ function Ask({ what, title, onCancel, onConfirm }: { readonly what: Asking; read
 
 /** Pick a date (F116): the month of the task's day (today's without one), six weeks from Monday, arrows to the months around it. */
 function MonthPage({ model, pick }: { readonly model: TaskMenuModel; readonly pick: (action: MenuAction) => void }) {
-	return <MonthGrid today={model.date.today} picked={model.date.picked} onPick={(date) => pick({ kind: "date", date })} />;
+	return <MonthGrid today={model.date.today} picked={model.date.picked} first={model.date.first} onPick={(date) => pick({ kind: "date", date })} />;
 }
 
-/** The month picker of the menu and the bar (the plugin's `MonthPicker`). */
-export function MonthGrid({ today, picked, onPick }: { readonly today: string; readonly picked: string | null; readonly onPick: (date: string) => void }) {
+/** The month picker of the menu and the bar (the plugin's `MonthPicker`): the days before the port's `first` are drawn, never picked. */
+export function MonthGrid({ today, picked, first, onPick }: { readonly today: string; readonly picked: string | null; readonly first: string; readonly onPick: (date: string) => void }) {
 	const [month, setMonth] = useState(() => monthOf(picked ?? today));
 	return (
 		<div className="tc-picker">
@@ -379,7 +379,7 @@ export function MonthGrid({ today, picked, onPick }: { readonly today: string; r
 					</span>
 				))}
 				{monthGrid(month).map((cell) => (
-					<button key={cell.date} type="button" data-date={cell.date} className={`tc-btn tc-day${cell.other ? " is-other" : ""}${cell.date === today ? " is-today" : ""}${cell.date === picked ? " is-selected" : ""}`} onClick={() => onPick(cell.date)}>
+					<button key={cell.date} type="button" data-date={cell.date} className={`tc-btn tc-day${cell.other ? " is-other" : ""}${cell.date === today ? " is-today" : ""}${cell.date === picked ? " is-selected" : ""}`} disabled={cell.date < first} onClick={() => onPick(cell.date)}>
 						{cell.day}
 					</button>
 				))}
