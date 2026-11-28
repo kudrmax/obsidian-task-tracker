@@ -439,8 +439,9 @@ export function BarPanel({ open, onClose, reference, capsule, away, className, c
 /**
  * A menu over a control (the view button's «View», F11, the old `ViewMenu` on the board V1DeskCols; the filter's name, F216, `below`): the
  * backdrop, a copy of the control standing where it stands over it, and the panel over the control, centred on it and kept
- * inside the window (Floating UI's `top` and `shift`), its title over its groups. It fades in and out as every menu does;
- * Escape and a click on the backdrop close it (`useDismiss`).
+ * inside the window (Floating UI's `top` and `shift`), its title (if it has one) over its groups. It fades in and out as
+ * every menu does; Escape and a click on the backdrop close it (`useDismiss`). The calendar sources window over the wheel
+ * (F277) is one too, `panelClass` naming its panel.
  */
 export function ControlMenu({ open, onClose, root, reference, label, title, copy, groups, below = false, panelClass = "is-view" }: { readonly open: boolean; readonly onClose: () => void; readonly root: HTMLElement; readonly reference: HTMLElement | null; readonly label: string; readonly title: string | null; readonly copy: ReactNode; readonly groups: readonly ReactNode[]; readonly below?: boolean; readonly panelClass?: string }) {
 	const { refs, context, floatingStyles, isPositioned } = useFloating({

@@ -8,6 +8,7 @@ import { MOCK_PROJECTS } from "./mockData";
 import { type StandApi, standApi } from "./standApi";
 import { type StandSource, standSource, WRITE_DELAYS } from "./standSource";
 import { STAND_STEPS, type StandStep, WHOLE_SCREEN } from "./steps";
+import { EVERY_TASK } from "../ui/engine/port";
 
 /** The stand's own view type and code block language: never the plugin's. */
 const STAND_VIEW = "task-calendar-stand";
@@ -50,7 +51,7 @@ export default class TaskCalendarStand extends Plugin {
 		(window as unknown as { __tcStand?: StandApi }).__tcStand = api;
 		this.register(() => delete (window as unknown as { __tcStand?: StandApi }).__tcStand);
 
-		this.registerMarkdownCodeBlockProcessor(BLOCK_LANGUAGE, (_source, el, ctx) => ctx.addChild(new ScreenBlock(el, host, ctx.sourcePath)));
+		this.registerMarkdownCodeBlockProcessor(BLOCK_LANGUAGE, (_source, el, ctx) => ctx.addChild(new ScreenBlock(el, host, ctx.sourcePath, EVERY_TASK)));
 		this.addRibbonIcon("flask-conical", "Task Calendar Stand", () => void host.open());
 		this.addCommand({ id: "open", name: "Open the screen", callback: () => void host.open() });
 		if (!Platform.isMobile) this.addCommand({ id: "open-window", name: "Open the screen in a new window", callback: () => void host.open(true) });

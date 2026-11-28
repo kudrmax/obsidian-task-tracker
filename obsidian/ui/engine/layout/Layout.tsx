@@ -42,7 +42,7 @@ type RibbonAt = FollowGestures["at"];
 
 /**
  * Where things stand (spec, «The owners»): the place's columns. The only module that reads the place. A leaf shows the
- * ribbon of four columns, two at a time; a note's block shows one list. Sizes are CSS: each column is its share of the
+ * ribbon of four columns, two at a time; a note's block shows its lists stacked (Rows, F278). Sizes are CSS: each column is its share of the
  * strip, the strip slides by its own percent. At Inbox and at Soon the two columns split the window in half (CLAUDE.md,
  * «Behaviours Max had to ask for twice»); at the day's calendar the divider sets the list against the calendar (F51–F53).
  */
@@ -52,11 +52,11 @@ export const Layout = memo(function Layout({ place }: { readonly place: Place })
 	const shown = columnsOf(place, stop, layout);
 	return (
 		<>
-			{place === "leaf" ? <ViewColumns key={layout.mode} layout={layout} /> : <NoteColumn list={shown[0]} />}
+			{place === "leaf" ? <ViewColumns key={layout.mode} layout={layout} /> : <NoteRows key={layout.mode} layout={layout} />}
 			<PlusButton shown={shown} />
 			<PickedButton />
 			<Capsule />
-			{place === "leaf" ? <ViewButton /> : null}
+			<ViewButton />
 			{place === "leaf" ? <ProjectsChrome /> : null}
 			<TaskMenu />
 			<BulkMenu />
@@ -223,7 +223,7 @@ function TurningRow() {
 	);
 }
 
-const StackedRow = memo(function StackedRow({ list }: { readonly list: Exclude<ListId, "day"> }) {
+const StackedRow = memo(function StackedRow({ list }: { readonly list: ListId }) {
 	return (
 		<div className={`tc-row is-${list}`}>
 			<RowLabel list={list} />
@@ -379,16 +379,26 @@ function DayNav({ standing }: { readonly standing: boolean }) {
 	);
 }
 
-function NoteColumn({ list }: { readonly list: ShownList }) {
+/**
+ * A project note's block (F278–F280, the design's D5), as its own view's layout has it (the core's, a note's): Rows' lists
+ * stacked under their labels, no calendar beside them and no day turning, today's list last, each as tall as its cards
+ * and the block as tall as all of them (the stylesheet's `.tc-note-rows`); By project's one list.
+ */
+function NoteRows({ layout }: { readonly layout: ViewLayout }) {
 	return (
-		<div className="tc-note-column">
-			<ListColumn list={list} share={WHOLE} />
+		<div className="tc-note-rows">
+			{layout.stack ? (
+				<div className="tc-rows-stack">
+					{layout.stack.lists.map((list) => (
+						<StackedRow key={list} list={list} />
+					))}
+				</div>
+			) : (
+				<ByProjectList />
+			)}
 		</div>
 	);
 }
-
-/** A note's one column takes the whole block. */
-const WHOLE = 100;
 
 const ListColumn = memo(function ListColumn({ list, share = COLUMN_SHARE }: { readonly list: ShownList; readonly share?: number }) {
 	return (

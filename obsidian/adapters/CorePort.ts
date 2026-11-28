@@ -1,4 +1,4 @@
-import { type AssistantOffer, type AssistantOutcome, canPick, endsSelection, keyId, liftedPicks, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, setPicking, tapPick, DIVIDER_SNAP, type ColumnList, groupPlaceOf, SectionNameEntry, levelRange, sameSlot, type CalendarEvent, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayChange, type DayService, type DropColumn, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, type ViewChoice, type ViewMode, type ViewLayout, type LayoutWidths, layoutWidths, layoutShareAt, projectNodeOf, type ProjectsNodeId, RepeatPage as CoreRepeatPage, type RepeatRule, type UndoService, type FunnelView, type ListPlace, type ProjectsDrop, projectsTakes, projectsDrop, type ProjectsRow } from "../../core/application/contracts";
+import { type AssistantOffer, type AssistantOutcome, canPick, endsSelection, keyId, liftedPicks, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, setPicking, tapPick, DIVIDER_SNAP, type ColumnList, groupPlaceOf, SectionNameEntry, levelRange, sameSlot, type CalendarEvent, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayChange, type DayService, type DropColumn, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, type ViewChoice, type ViewMode, type ViewLayout, type LayoutWidths, layoutWidths, layoutShareAt, projectNodeOf, type ProjectsNodeId, RepeatPage as CoreRepeatPage, type RepeatRule, type UndoService, type FunnelView, type ListPlace, type ProjectsDrop, projectsTakes, projectsDrop, type ProjectsRow, type CalendarPoll } from "../../core/application/contracts";
 import type { Answer, AnswerField, ListAbilities, ShownList, FoundGroup, MoreRow, Revealed, TaskMenuModel, FullEntryAt, FullTask, RepeatChange, RepeatPage, ScreenContext, SectionNameEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, RenameStart, ScreenData, ScreenPort, FunnelList, CarryEnd, ProjectsData, TreeLanding } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
 import { FullScreens } from "./FullScreens";
@@ -101,6 +101,8 @@ class CoreReads {
 	private readonly funnels = new Map<boolean, ProjectsData>();
 	/** The projects a screen has asked for, a wide one and a narrow one: read again with every read of the file. */
 	private readonly wanted = new Set<boolean>();
+	/** The calendars kept fresh while a screen is on view (`keepFresh`, the host's); none until the host asks. */
+	private poll: CalendarPoll | null = null;
 	private readonly events = new Map<LocalDate, DayEvents>();
 	private readonly asked = new Set<LocalDate>();
 	private readonly offs: (() => void)[];
@@ -134,6 +136,26 @@ class CoreReads {
 	dispose(): void {
 		for (const off of this.offs) off();
 		this.screens.clear();
+		this.poll?.stop();
+		this.poll = null;
+	}
+
+	/** The calendars kept fresh by the core's polling (F109) from now until `dispose`: each tick reads the shown days' events anew. */
+	keepFresh(hidden: () => boolean): CalendarPoll {
+		this.poll?.stop();
+		this.poll = this.core.calendars.keepFresh({ refresh: () => this.refreshEvents(), hidden });
+		return this.poll;
+	}
+
+	/** Refresh now (F276): through the polling, which asks the phone first; without it, the day's events fetched afresh. */
+	refreshSources(): Promise<void> {
+		return this.poll ? this.poll.refreshNow() : this.refreshEvents();
+	}
+
+	/** The sources refreshed and the files read again (the core's `events` for a refresh); every day drawn from them anew. */
+	private async refreshEvents(): Promise<void> {
+		await this.core.calendars.events(this.core.days.today(), "refresh").fresh?.();
+		this.forgetEvents();
 	}
 
 	/** The held read within `context`: the same read, another filter, at once. */
@@ -154,6 +176,7 @@ class CoreReads {
 			this.queued = null;
 			this.base = await this.core.tasks.reader(null);
 			this.readers.clear();
+			this.fixedLists.clear();
 			this.changed();
 			for (const wide of [...this.funnels.keys()].filter((kept) => !this.wanted.has(kept))) this.funnels.delete(wide);
 			await Promise.all([...this.wanted].map((wide) => this.askView(wide)));
@@ -199,6 +222,23 @@ class CoreReads {
 	treeRows: readonly ProjectsRow[] = [];
 	/** By project's list of each node the main screen draws it for (`EVERY` for All), as the core read it last; none while the mode draws none. */
 	readonly projectLists = new Map<string, ProjectsList>();
+	/** By project's list of each node a fixed screen (a note's block) draws it for, read once per read of the file. */
+	private readonly fixedLists = new Map<string, ProjectsList | "asked">();
+
+	/** By project's list of `node` for a screen fixed to it: as read once for this read of the file; null until it is in. */
+	fixedList(node: string): ProjectsList | null {
+		const kept = this.fixedLists.get(node);
+		if (kept !== undefined) return kept === "asked" ? null : kept;
+		this.fixedLists.set(node, "asked");
+		void this.core.tasks.projectsScreen(node === EVERY ? undefined : (node as ProjectsNodeId)).then(
+			(view) => {
+				this.fixedLists.set(node, new ProjectsList(view));
+				this.changed();
+			},
+			() => this.fixedLists.delete(node),
+		);
+		return null;
+	}
 
 	/** A write of the device's view (the mode, Subprojects): every screen reads its view again once it is kept. */
 	async keepView(write: Promise<void>): Promise<void> {
@@ -447,6 +487,7 @@ export class CorePort implements ScreenPort {
 		return this.shared.keepView(this.core.tasks.endCarry(how));
 	}
 
+	/** A mode picked: the main screen's, or in a note's block every block's (the core's `setNoteViewMode`). */
 	setViewMode(mode: ViewMode): Promise<void> {
 		return this.shared.keepView(this.screen.note === null ? this.core.tasks.setViewMode(mode) : this.core.tasks.setNoteViewMode(mode));
 	}
@@ -457,6 +498,15 @@ export class CorePort implements ScreenPort {
 
 	layoutShareAt(layout: ViewLayout, at: number, viewWidth: number, dividerWidth: number): number | null {
 		return layoutShareAt(layout, at, viewWidth, dividerWidth);
+	}
+
+	/** The calendars kept fresh while the host's screens are on view (F109); the host wakes it and stops it with the plugin. */
+	keepFresh(hidden: () => boolean): CalendarPoll {
+		return this.shared.keepFresh(hidden);
+	}
+
+	refreshSources(): Promise<void> {
+		return this.shared.refreshSources();
 	}
 
 	toggleSubprojects(): Promise<void> {
@@ -1035,7 +1085,8 @@ export class CorePort implements ScreenPort {
 
 	/** By project's list as this screen draws it; null while the mode draws none. */
 	private projectsList(): ProjectsList | null {
-		return this.fixed ? null : (this.shared.projectLists.get(this.context) ?? null);
+		if (this.fixed) return this.view().source === "projectsScreen" ? this.shared.fixedList(this.context) : null;
+		return this.shared.projectLists.get(this.context) ?? null;
 	}
 
 	/** `data` with By project's list drawn in it, from `list` (the one read now when absent). */

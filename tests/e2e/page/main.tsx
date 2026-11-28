@@ -9,6 +9,7 @@ import { STAND_STEPS, type StandStep, WHOLE_SCREEN } from "../../../obsidian/sta
 import { KEYS, takesKeys } from "../../../obsidian/ui/engine/keys";
 import type { MountedScreen } from "../../../obsidian/ui/engine/mount";
 import { showScreenPaint } from "../../../obsidian/ui/paint/screenPaint";
+import { EVERY_TASK } from "../../../obsidian/ui/engine/port";
 
 /**
  * The end-to-end checks' page: the stand (obsidian/stand) off Obsidian. The engine over `CorePort` and the core over the
@@ -133,7 +134,7 @@ class StandPage {
 	}
 
 	private mount(el: HTMLElement, place: "leaf" | "note", sourcePath: string): MountedScreen {
-		return this.mounts.mount(el, place, sourcePath);
+		return this.mounts.mount(el, place, sourcePath, place === "note" ? EVERY_TASK : undefined);
 	}
 
 	private clear(): void {

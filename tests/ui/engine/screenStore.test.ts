@@ -140,10 +140,10 @@ describe("what each stop shows, said once by the layout (review of part 1, findi
 		expect(columnsOf("leaf", "inbox", two)).toEqual(["inbox", "backlog", "soon"]);
 		expect(columnsOf("leaf", "soon", two)).toEqual(["soon", "day"]);
 		expect(columnsOf("leaf", "calendar", two)).toEqual(["day"]);
-		expect(columnsOf("note", "calendar", two)).toEqual(["inbox"]);
+		expect(columnsOf("note", "calendar", viewLayout("rows", true, () => null))).toEqual(["inbox", "backlog", "soon", "day"]);
 		expect(columnsOf("leaf", "calendar", rows)).toEqual(["inbox", "backlog", "soon", "day"]);
 		expect(reachOf("leaf", two)).toEqual(["inbox", "backlog", "soon", "day"]);
-		expect(reachOf("note", two)).toEqual(["inbox"]);
+		expect(reachOf("note", viewLayout("rows", true, () => null))).toEqual(["inbox", "backlog", "soon", "day"]);
 		expect(stopShowing("calendar", "day")).toBe("calendar");
 		expect(stopShowing("calendar", "inbox")).toBe("inbox");
 		expect(stopShowing("calendar", "soon")).toBe("soon");

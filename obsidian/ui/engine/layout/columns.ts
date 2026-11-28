@@ -42,14 +42,14 @@ const listsOf = (layout: ViewLayout): readonly ListId[] => layout.columns.flatMa
 
 /**
  * What each stop shows (the one place it is said): the lists a screen mounted at `place` shows at `stop`; a note's block
- * shows its Inbox alone; a layout that doesn't swipe, every list its columns draw at once.
+ * shows the lists of its own view's layout (Rows' stacked, By project's one); a layout that doesn't swipe, every list its
+ * columns draw at once.
  */
 export function columnsOf(place: Place, stop: Stop, layout: ViewLayout): readonly ListId[] {
-	if (place === "note") return ["inbox"];
-	return layout.swipe === "pages" ? shownAt(stop).flatMap((column) => LISTS_OF[column]) : listsOf(layout);
+	return place === "leaf" && layout.swipe === "pages" ? shownAt(stop).flatMap((column) => LISTS_OF[column]) : listsOf(layout);
 }
 
-/** The lists a screen mounted at `place` can bring into sight: the ribbon turns to any; a note's block shows its Inbox. */
+/** The lists a screen mounted at `place` can bring into sight: the ribbon turns to any; a note's block shows its own. */
 export function reachOf(place: Place, layout: ViewLayout): readonly ListId[] {
 	return [...new Set(STOPS.flatMap((stop) => columnsOf(place, stop, layout)))];
 }

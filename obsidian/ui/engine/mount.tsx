@@ -43,6 +43,8 @@ const NO_TREE_WIDTH = { kept: null, keep: () => undefined };
 
 export interface MountedScreen {
 	readonly store: ScreenStore;
+	/** The element the screen is drawn in. */
+	readonly el: HTMLElement;
 	unmount(): void;
 }
 
@@ -62,6 +64,7 @@ export function mountScreen(el: HTMLElement, { port, place, app, sourcePath, hap
 	root.render(<TaskScreen store={store} place={place} host={{ doc, win: doc.defaultView ?? window, layerRoot: doc.body, app, sourcePath, haptics, zoomMost: zoom.most, markdown, desk, notice, fingers, notes }} />);
 	return {
 		store,
+		el,
 		unmount: () => {
 			keep();
 			root.unmount();

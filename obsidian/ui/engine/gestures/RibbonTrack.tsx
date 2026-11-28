@@ -1,5 +1,5 @@
 import { motion, type MotionValue, useMotionValueEvent, useSpring, useTransform } from "motion/react";
-import { type CSSProperties, type HTMLAttributes, type ReactNode, useLayoutEffect } from "react";
+import { type CSSProperties, type HTMLAttributes, type ReactNode, type Ref, useLayoutEffect } from "react";
 import { LANDING } from "./followPager";
 import { PROPERTY } from "../../shared/design";
 
@@ -46,7 +46,7 @@ export function StripRule({ at, leftAt, children }: { readonly at: MotionValue<n
  * `landing`, it lands there from where the finger left it by the ribbon's own spring (`LANDING`), and follows the ribbon
  * again once both stand there (`onLanded`): no second curve, no wait on a stylesheet's glide.
  */
-export function StripWheel({ at, last, held, landing, onLanded, className, children, ...rest }: { readonly at: MotionValue<number>; readonly last: number; readonly held: number | null; readonly landing: { readonly from: number; readonly to: number } | null; readonly onLanded: () => void; readonly className: string; readonly children: ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, "className" | "children">) {
+export function StripWheel({ ref, at, last, held, landing, onLanded, className, children, ...rest }: { readonly ref?: Ref<HTMLDivElement>; readonly at: MotionValue<number>; readonly last: number; readonly held: number | null; readonly landing: { readonly from: number; readonly to: number } | null; readonly onLanded: () => void; readonly className: string; readonly children: ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, "className" | "children">) {
 	const turned = useTransform(at, (columns) => Math.min(last, Math.max(0, columns)));
 	/** Done stands before the wheel's first icon (F257): the window narrows to Inbox as the ribbon goes there, the icons stay. */
 	const done = useTransform(at, (columns) => Math.min(1, Math.max(0, -columns)));
@@ -61,7 +61,7 @@ export function StripWheel({ at, last, held, landing, onLanded, className, child
 	useMotionValueEvent(lands, "change", () => arrived() && onLanded());
 	useMotionValueEvent(turned, "change", () => arrived() && onLanded());
 	return (
-		<motion.div className={className} style={{ [PROPERTY.wheelAt]: held === null ? (landing ? landed : turned) : Math.max(0, held), [PROPERTY.wheelDone]: done } as unknown as CSSProperties} {...(rest as object)}>
+		<motion.div ref={ref} className={className} style={{ [PROPERTY.wheelAt]: held === null ? (landing ? landed : turned) : Math.max(0, held), [PROPERTY.wheelDone]: done } as unknown as CSSProperties} {...(rest as object)}>
 			{children}
 		</motion.div>
 	);
