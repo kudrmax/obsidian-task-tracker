@@ -112,12 +112,9 @@ export class ScreenHost {
 		if (this.ended) {
 			fingers?.dispose();
 			source.port.dispose();
-		} else {
-			this.fingers = fingers;
-			this.keepCalendarsFresh(source.port);
-		}
+		} else this.fingers = fingers;
 		const app = this.plugin.app;
-		this.assembled = new ScreenMounts({
+		const mounts = new ScreenMounts({
 			port: source.port,
 			device: source.device,
 			app,
@@ -146,34 +143,41 @@ export class ScreenHost {
 			fingers: this.fingers,
 			notes: vaultNotes(app),
 		});
-		return this.assembled;
+		this.assembled = mounts;
+		if (!this.ended) this.keepCalendarsFresh(source.port, mounts);
+		return mounts;
+	}
+
+	/**
+	 * The calendars' events kept fresh while a screen is in sight (F109, Decision 170): the core's polling at the settings'
+	 * refresh interval; woken when a window gets the focus or Obsidian comes back, a tick missed off screen caught up when
+	 * a leaf comes to the front.
+	 */
+	private keepCalendarsFresh(port: CorePort, mounts: ScreenMounts): void {
+		const poll = port.keepFresh(() => !mounts.anyShown);
+		this.poll = poll;
+		const { workspace } = this.plugin.app;
+		const wakeOn = (win: Window) => {
+			this.plugin.registerDomEvent(win, "focus", () => poll.wake());
+			this.plugin.registerDomEvent(win.document, "visibilitychange", () => {
+				if (!win.document.hidden) poll.wake();
+			});
+		};
+		wakeOn(window);
+		this.plugin.registerEvent(workspace.on("window-open", (win) => wakeOn(win.win)));
+		this.plugin.registerEvent(workspace.on("active-leaf-change", () => poll.catchUp()));
 	}
 
 	private end(): void {
 		this.ended = true;
+		this.poll?.stop();
+		this.poll = null;
 		void this.ready?.then((mounts) => {
 			mounts.dispose();
 			mounts.parts.port.dispose();
 		});
 		this.fingers?.dispose();
 		this.fingers = null;
-		this.poll?.stop();
-		this.poll = null;
-	}
-
-	/**
-	 * The calendars kept fresh while a screen is on view (F109; the core's `keepFresh`, polling being the host's): a tick
-	 * every refresh interval, one when Obsidian or its window comes back, the missed one when a screen's tab is shown again.
-	 */
-	private keepCalendarsFresh(port: CorePort): void {
-		const shown = (screen: MountedScreen) => !screen.el.ownerDocument.hidden && screen.el.isShown();
-		const poll = port.keepFresh(() => !this.openScreens().some(shown));
-		this.poll = poll;
-		this.plugin.registerDomEvent(window, "focus", () => poll.wake());
-		this.plugin.registerDomEvent(document, "visibilitychange", () => {
-			if (!document.hidden) poll.wake();
-		});
-		this.plugin.registerEvent(this.plugin.app.workspace.on("active-leaf-change", () => poll.catchUp()));
 	}
 
 	/** The settings' levels, labels and card size on every window's body, as they change. */

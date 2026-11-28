@@ -1,4 +1,4 @@
-import { type AssistantOffer, type AssistantOutcome, canPick, endsSelection, keyId, liftedPicks, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, setPicking, tapPick, DIVIDER_SNAP, type ColumnList, groupPlaceOf, SectionNameEntry, levelRange, sameSlot, type CalendarEvent, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayChange, type DayService, type DropColumn, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, type ViewChoice, type ViewMode, type ViewLayout, type LayoutWidths, layoutWidths, layoutShareAt, projectNodeOf, type ProjectsNodeId, RepeatPage as CoreRepeatPage, type RepeatRule, type UndoService, type FunnelView, type ListPlace, type ProjectsDrop, projectsTakes, projectsDrop, type ProjectsRow, type CalendarPoll } from "../../core/application/contracts";
+import { type AssistantOffer, type AssistantOutcome, canPick, endsSelection, keyId, liftedPicks, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, setPicking, tapPick, DIVIDER_SNAP, type ColumnList, groupPlaceOf, SectionNameEntry, levelRange, sameSlot, type CalendarEvent, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayChange, type DayService, type DropColumn, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, type ViewChoice, type ViewMode, type ViewLayout, type LayoutWidths, layoutWidths, layoutShareAt, projectNodeOf, type ProjectsNodeId, RepeatPage as CoreRepeatPage, type RepeatRule, type UndoService, type FunnelView, type ListPlace, type ProjectsDrop, projectsTakes, projectsDrop, type ProjectsRow, type CalendarPoll, StaleTaskError } from "../../core/application/contracts";
 import type { Answer, AnswerField, ListAbilities, ShownList, FoundGroup, MoreRow, Revealed, TaskMenuModel, FullEntryAt, FullTask, RepeatChange, RepeatPage, ScreenContext, SectionNameEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, RenameStart, ScreenData, ScreenPort, FunnelList, CarryEnd, ProjectsData, TreeLanding } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
 import { FullScreens } from "./FullScreens";
@@ -152,11 +152,6 @@ class CoreReads {
 		return this.poll ? this.poll.refreshNow() : this.refreshEvents();
 	}
 
-	/** The sources refreshed and the files read again (the core's `events` for a refresh); every day drawn from them anew. */
-	private async refreshEvents(): Promise<void> {
-		await this.core.calendars.events(this.core.days.today(), "refresh").fresh?.();
-		this.forgetEvents();
-	}
 
 	/** The held read within `context`: the same read, another filter, at once. */
 	reader(context: string): ScreenReader {
@@ -260,6 +255,17 @@ class CoreReads {
 		return ask.cached;
 	}
 
+	/**
+	 * The calendars kept fresh while a screen is in sight (F109): the core's polling every refresh interval of the
+	 * settings, the shown days' events fetched afresh at each tick; `hidden` is the host's word that no screen shows.
+	 */
+	/** Both sources fetched afresh (`refresh`), then every day drawn asks for its events again. */
+	private async refreshEvents(): Promise<void> {
+		const day = this.asked.values().next().value ?? this.core.days.today();
+		await this.core.calendars.events(day, "refresh").fresh?.();
+		this.forgetEvents();
+	}
+
 	eventNamed(id: string) {
 		for (const day of this.events.values()) {
 			const found = day.events.find((event) => event.id === id);
@@ -304,6 +310,8 @@ export class CorePort implements ScreenPort {
 	private readonly cache = new Map<string, ScreenData>();
 	/** By project's drops as they will stand, asked while carried (`ready`), by the card and its place. */
 	private readonly readied = new Map<string, ScreenData>();
+	/** What each day was last read as, in each context: what the screen draws while a drag holds it still. */
+	private readonly given = new Map<string, ScreenData>();
 	private readonly entry: CoreEntry;
 	private readonly fulls: FullScreens;
 	/** Done is drawn: the screen stands at it. */
@@ -376,6 +384,25 @@ export class CorePort implements ScreenPort {
 		return this.shared.refresh();
 	}
 
+	/**
+	 * A write of the core's, in the one write queue: one that fails reaches the host's notice (`onError`: the core's
+	 * «the task changed in the file», «tasks file not found»), and the file is read anew after it either way.
+	 */
+	private async written<T>(job: () => Promise<T>, otherwise: T): Promise<T> {
+		let result = otherwise;
+		this.shared.queue.push(async () => {
+			result = await job();
+		});
+		await this.shared.queue.idle();
+		await this.refresh();
+		return result;
+	}
+
+	/** A task the screen drew that the file no longer has as it was: changed or gone from outside since (`TaskItem.id`). */
+	private changedOutside(id: string): boolean {
+		return this.item(id) === null && this.shared.eventNamed(id) === null;
+	}
+
 	private eventsOf(date: LocalDate): DayEvents | null {
 		return this.shared.eventsOf(date);
 	}
@@ -396,6 +423,8 @@ export class CorePort implements ScreenPort {
 			data = this.withProjects(this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date), done: this.done }, this.plates()));
 			this.cache.set(key, data);
 		}
+		if (this.given.size > 16) this.given.clear();
+		this.given.set(this.givenKey(dayOffset), data);
 		return data;
 	}
 
@@ -535,6 +564,7 @@ export class CorePort implements ScreenPort {
 
 	preview(id: string, to: Destination, context?: ScreenContext): ScreenData {
 		this.use(context);
+		if (this.changedOutside(id)) return this.given.get(this.givenKey(to.dayOffset)) ?? this.read(to.dayOffset);
 		const move = this.moveOf(id, to);
 		const date = this.dateOf(to.dayOffset);
 		if (!move || move.kind === "home") return this.drawnNow(to.dayOffset);
@@ -561,6 +591,7 @@ export class CorePort implements ScreenPort {
 
 	/** Nothing changes where the core leaves the task as it is: a card let go where it was lifted (`placeOfDrop`), a time it has already (`sameSlot`). */
 	changes(id: string, to: Destination): boolean {
+		if (this.changedOutside(id)) return true;
 		const move = this.moveOf(id, to);
 		const item = this.item(id);
 		if (!move || !item || move.kind === "home") return false;
@@ -571,7 +602,9 @@ export class CorePort implements ScreenPort {
 		return !(landed?.kind === "timeline" && sameSlot(landed.item.slot, item.slot));
 	}
 
+	/** A task changed from outside while it is carried is taken anywhere: its drop is the core's to refuse, with its notice. */
 	takes(id: string, to: Destination): boolean {
+		if (this.changedOutside(id)) return true;
 		const move = this.moveOf(id, to);
 		if (!move) return false;
 		if (move.kind === "projects") return projectsTakes(this.projectsList()!.view, move.cards, move.place);
@@ -593,13 +626,15 @@ export class CorePort implements ScreenPort {
 		return { list: "day", before: null, dayOffset, at: span.start, end: span.end };
 	}
 
-	async move(id: string, to: Destination): Promise<void> {
-		const move = this.moveOf(id, to);
-		if (!move || move.kind === "home") return;
-		if (move.kind === "slot") await this.core.tasks.setSlot(move.key, move.slot);
-		else if (move.kind === "projects") await this.core.tasks.dropInProjects(move.cards, move.place, this.node());
-		else await this.core.tasks.drop(move.tasks, move.to, move.day, this.filter()?.node ?? null);
-		await this.refresh();
+	move(id: string, to: Destination): Promise<void> {
+		return this.written(async () => {
+			if (this.changedOutside(id)) throw new StaleTaskError();
+			const move = this.moveOf(id, to);
+			if (!move || move.kind === "home") return;
+			if (move.kind === "slot") await this.core.tasks.setSlot(move.key, move.slot);
+			else if (move.kind === "projects") await this.core.tasks.dropInProjects(move.cards, move.place, this.node());
+			else await this.core.tasks.drop(move.tasks, move.to, move.day, this.filter()?.node ?? null);
+		}, undefined);
 	}
 
 	firstStepView(id: string, dayOffset: number, context?: ScreenContext): ScreenData {
@@ -693,10 +728,11 @@ export class CorePort implements ScreenPort {
 		return this.core.tasks.isBlankProjectName(name);
 	}
 
-	async newProject(name: string): Promise<string | null> {
-		const made = await this.core.tasks.newProject(name, []);
-		await this.refresh();
-		return made && !made.folder ? made.name : null;
+	newProject(name: string): Promise<string | null> {
+		return this.written(async () => {
+			const made = await this.core.tasks.newProject(name, []);
+			return made && !made.folder ? made.name : null;
+		}, null);
 	}
 
 	canUndo(): boolean {
@@ -707,16 +743,12 @@ export class CorePort implements ScreenPort {
 		return this.core.undo.canRedo();
 	}
 
-	async undo(): Promise<UndoOutcome> {
-		const outcome = await this.core.undo.undo();
-		await this.refresh();
-		return outcome;
+	undo(): Promise<UndoOutcome> {
+		return this.written(() => this.core.undo.undo(), "nothing");
 	}
 
-	async redo(): Promise<UndoOutcome> {
-		const outcome = await this.core.undo.redo();
-		await this.refresh();
-		return outcome;
+	redo(): Promise<UndoOutcome> {
+		return this.written(() => this.core.undo.redo(), "nothing");
 	}
 
 	undoNotice(step: "undo" | "redo", outcome: UndoOutcome): string | null {
@@ -752,9 +784,8 @@ export class CorePort implements ScreenPort {
 		return levelRange(cards, above === null ? 0 : 1, null);
 	}
 
-	async createFile(): Promise<void> {
-		await this.core.tasks.createFile();
-		await this.refresh();
+	createFile(): Promise<void> {
+		return this.written(() => this.core.tasks.createFile(), undefined);
 	}
 
 	entryDraft(field: EntryField): EntryDraft {
@@ -823,10 +854,9 @@ export class CorePort implements ScreenPort {
 	async act(id: string, action: MenuAction, from: MenuFrom, dayOffset: number): Promise<string | null> {
 		const item = this.item(id);
 		if (action.kind === "row") return this.open(id, item, action.id);
-		if (!item) return null;
-		const model = this.reader.menu(id, this.coreFrom(item, from), this.dateOf(dayOffset));
-		const [after] = await this.write([item], model?.statusTasks ?? [item], action);
-		return after;
+		const model = item && this.reader.menu(id, this.coreFrom(item, from), this.dateOf(dayOffset));
+		const [after] = await this.write(item ? [item] : [], model?.statusTasks ?? (item ? [item] : []), action);
+		return after ?? null;
 	}
 
 	async search(query: string): Promise<readonly FoundGroup[]> {
@@ -935,14 +965,21 @@ export class CorePort implements ScreenPort {
 	/**
 	 * What a tap in a menu writes on its tasks `items` (one task's or the picked ones'), one write: a status on the tasks the
 	 * core's menu names for it (`statusTasks`: a folded card's shown step, never the folded task with its open subtasks),
-	 * anything else on the tasks themselves. Resolves to their ids as the file now has them, null for one gone.
+	 * anything else on the tasks themselves, in the one write queue (`written`); none left to write on (changed or gone from
+	 * outside since the menu opened) is the core's refusal. Resolves to their ids as the file now has them, null for one gone.
 	 */
 	private async write(items: readonly TaskItem[], statusTasks: readonly TaskItem[], action: MenuAction): Promise<readonly (string | null)[]> {
+		await this.written(() => this.writeOn(items, statusTasks, action), undefined);
+		return items.map((item) => (this.reader.item(item.id) ? item.id : null));
+	}
+
+	private async writeOn(items: readonly TaskItem[], statusTasks: readonly TaskItem[], action: MenuAction): Promise<void> {
+		if (items.length === 0) throw new StaleTaskError();
 		const tasks = this.core.tasks;
 		const keys = items.map((item) => item.key);
 		switch (action.kind) {
 			case "row":
-				return items.map((item) => item.id);
+				return;
 			case "status":
 				await tasks.pickStatus(statusTasks.map((task) => task.key), action.id);
 				break;
@@ -976,8 +1013,6 @@ export class CorePort implements ScreenPort {
 			case "delete":
 				await tasks.removeAll(keys);
 		}
-		await this.refresh();
-		return items.map((item) => (this.reader.item(item.id) ? item.id : null));
 	}
 
 	/** The core's menu for the picked `items` over the screen of the day `dayOffset`, each from the column its card stands in. */
@@ -1029,6 +1064,10 @@ export class CorePort implements ScreenPort {
 			}
 		}
 		return item ? id : null;
+	}
+
+	private givenKey(dayOffset: number): string {
+		return `${dayOffset}#${this.context}`;
 	}
 
 	/** The day `dayOffset` days from today, as the core steps days. */

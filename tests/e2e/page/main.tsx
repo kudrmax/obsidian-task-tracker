@@ -1,4 +1,5 @@
 import type { App } from "obsidian";
+import { failureText } from "../../../obsidian/host/failureText";
 import { detectHaptics, type HapticsHost } from "../../../obsidian/host/haptics";
 import { ScreenMounts } from "../../../obsidian/host/ScreenMounts";
 import { keptDevice, MemoryModel } from "../../../obsidian/memoryCore";
@@ -52,8 +53,6 @@ class StandPage {
 	private leafScreen: MountedScreen | null = null;
 	/** A note's block open beside the leaf, ahead of it in the page (`openNoteBeside`). */
 	private beside: HTMLElement | null = null;
-	/** The notices shown, in order, as Obsidian's `Notice` would show them. */
-	private readonly notices: string[] = [];
 	/** The notes opened by their links, in order, as Obsidian would open them in a new tab. */
 	private readonly opened: string[] = [];
 	readonly mounts: ScreenMounts;
@@ -61,6 +60,8 @@ class StandPage {
 	constructor(
 		private readonly leaf: HTMLElement,
 		private readonly source: StandSource,
+		/** The notices shown, in order, as Obsidian's `Notice` would show them: the screen's and a failed write's, as the plugin shows both. */
+		private readonly notices: string[],
 	) {
 		this.mounts = new ScreenMounts({ port: source.port, device: source.device, app: {} as App, haptics: detectHaptics(window as unknown as HapticsHost), markdown: plainMarkdown, notice: (text) => void this.notices.push(text), desk: !document.body.classList.contains("is-mobile"), fingers: null, notes: { pick: async () => NOTE_PATH.replace(/\.md$/, ""), open: (link) => void this.opened.push(link) } });
 	}
@@ -159,9 +160,10 @@ const place = async () => {
 	if (!shown) throw new Error("the page is not up yet");
 	return { port: shown.source.port, host: shown.stand.mounts.answerHost(), doc: document };
 };
-void standSource(keptDevice(() => load(DEVICE_KEY), (value) => save(DEVICE_KEY, value)), (error) => console.error("write failed", error), undefined, undefined, model ? { model, more: (service) => new AssistantAnswers(service, place) } : undefined).then((source) => {
+const notices: string[] = [];
+void standSource(keptDevice(() => load(DEVICE_KEY), (value) => save(DEVICE_KEY, value)), (error) => void notices.push(failureText(error)), undefined, undefined, model ? { model, more: (service) => new AssistantAnswers(service, place) } : undefined).then((source) => {
 	showScreenPaint(source.paint.get());
-	const stand = new StandPage(leaf, source);
+	const stand = new StandPage(leaf, source, notices);
 	shown = { stand, source };
 	window.addEventListener("keydown", stand.onKey);
 	(window as unknown as { __tcStand: ReturnType<StandPage["api"]> }).__tcStand = stand.api(model);
