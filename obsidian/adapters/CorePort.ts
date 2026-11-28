@@ -1,4 +1,4 @@
-import { type AssistantOffer, type AssistantOutcome, canPick, endsSelection, keyId, DIVIDER_SNAP, type ColumnList, groupPlaceOf, SectionNameEntry, levelRange, sameSlot, type CalendarEvent, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayChange, type DayService, type DropColumn, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, type ViewChoice, type ViewMode, type ViewLayout, type LayoutWidths, layoutWidths, layoutShareAt, projectNodeOf, type ProjectsNodeId, RepeatPage as CoreRepeatPage, type RepeatRule, type UndoService } from "../../core/application/contracts";
+import { type AssistantOffer, type AssistantOutcome, canPick, endsSelection, keyId, liftedPicks, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, setPicking, tapPick, DIVIDER_SNAP, type ColumnList, groupPlaceOf, SectionNameEntry, levelRange, sameSlot, type CalendarEvent, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayChange, type DayService, type DropColumn, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, type ViewChoice, type ViewMode, type ViewLayout, type LayoutWidths, layoutWidths, layoutShareAt, projectNodeOf, type ProjectsNodeId, RepeatPage as CoreRepeatPage, type RepeatRule, type UndoService } from "../../core/application/contracts";
 import type { Answer, AnswerField, ListAbilities, ShownList, FoundGroup, MoreRow, Revealed, TaskMenuModel, FullEntryAt, FullTask, RepeatChange, RepeatPage, ScreenContext, SectionNameEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, RenameStart, ScreenData, ScreenPort } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
 import { FullScreens } from "./FullScreens";
@@ -685,6 +685,24 @@ export class CorePort implements ScreenPort {
 			return found ? [[keyId(found.key), id] as const] : [];
 		}));
 		return this.core.tasks.carried(item.key, picked.flatMap((id) => this.reader.item(id)?.key ?? [])).flatMap((key) => byKey.get(keyId(key)) ?? []);
+	}
+
+	readonly noPicks = NO_PICKS;
+
+	tapPick(picks: Picks, id: string, list: ShownList, cards: readonly string[], keys: PickKeys): PickTap {
+		return tapPick(picks, id, DROP_COLUMNS[list] ?? "done", cards, keys);
+	}
+
+	setPicking(picks: Picks, on: boolean): Picks {
+		return setPicking(picks, on);
+	}
+
+	pressedBeside(picks: Picks): Picks {
+		return pressedBeside(picks);
+	}
+
+	liftedPicks(picks: Picks, id: string): Picks {
+		return liftedPicks(picks, id);
 	}
 
 	/** What an assistant's run came to in the engine's words (F264, F265): the chosen task's card as the list draws it; `field`, the answer's field for what the model missed. */

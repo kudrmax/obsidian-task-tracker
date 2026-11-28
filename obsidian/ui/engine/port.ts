@@ -1,11 +1,11 @@
-import type { DividerStop, EntryBarGroup, FieldActionId, FieldGroup, ListWidths, MenuActionGroup, DropColumn, LayoutColumnId, LayoutStack, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskActionId, TaskMenuActionId, TaskMenuGroup, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday } from "../../../core/application/contracts";
+import type { DividerStop, EntryBarGroup, PickKeys, Picks, PickTap, FieldActionId, FieldGroup, ListWidths, MenuActionGroup, DropColumn, LayoutColumnId, LayoutStack, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskActionId, TaskMenuActionId, TaskMenuGroup, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday } from "../../../core/application/contracts";
 
 /**
  * The task actions are the core's (`core/application/taskActions.ts`, task actions spec): the ids, the groups and the
  * offered actions a surface lays out. The port answers with them; the engine keeps only each action's look and handler,
  * an exhaustive `Record` over the surface's ids. Types only: the engine runs no code of the core.
  */
-export type { DividerStop, EntryBarGroup, FieldActionId, FieldGroup, ListWidths, MenuActionGroup, DropColumn, LayoutColumnId, LayoutStack, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskActionId, TaskMenuActionId, TaskMenuGroup, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday };
+export type { DividerStop, EntryBarGroup, PickKeys, Picks, PickTap, FieldActionId, FieldGroup, ListWidths, MenuActionGroup, DropColumn, LayoutColumnId, LayoutStack, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskActionId, TaskMenuActionId, TaskMenuGroup, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday };
 
 /**
  * The screen's one port (docs/superpowers/specs/2026-11-18-ui-engine.md, «The owners», «Data and writes»): what the screen
@@ -684,6 +684,19 @@ export interface ScreenPort {
 	actAll(ids: readonly string[], action: MenuAction, dayOffset: number): Promise<readonly (string | null)[]>;
 	/** The picked tasks that go along when `lifted`, one of them, is carried (the core's `carried`, F149): the others, but those under another picked one. */
 	carriedWith(lifted: string, picked: readonly string[]): readonly string[];
+	/** Nothing picked, Select tasks off (the core's `NO_PICKS`): a screen's picks as it opens. */
+	readonly noPicks: Picks;
+	/**
+	 * A card of `list` tapped or clicked with `keys` (the core's `tapPick`, F135, F138, F145); `cards`, its list's cards in
+	 * order: the picks after it, whether the selection took the tap, and what opens (the picked tasks' menu, the card's own).
+	 */
+	tapPick(picks: Picks, id: string, list: ShownList, cards: readonly string[], keys: PickKeys): PickTap;
+	/** Select tasks turned on, keeping the ⌘-picks, or off, every pick let go (the core's `setPicking`). */
+	setPicking(picks: Picks, on: boolean): Picks;
+	/** A press beside the cards (the core's `pressedBeside`, F145): the ⌘-picks go, Select tasks keeps its picks. */
+	pressedBeside(picks: Picks): Picks;
+	/** The picks once the card `id` is lifted (the core's `liftedPicks`): one not picked, outside Select tasks, lets the ⌘-picks go. */
+	liftedPicks(picks: Picks, id: string): Picks;
 	/** The day list's width beside the calendar (the core's `listWidth`, core audit pair E8): its bounds on a phone, the width `share` draws in a window `viewWidth` wide. */
 	readonly listBounds: { readonly min: number; readonly max: number };
 	listWidths(share: number, viewWidth: number, dividerWidth: number): ListWidths;

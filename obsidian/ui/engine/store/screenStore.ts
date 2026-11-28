@@ -2,7 +2,7 @@ import { DESIGN } from "../../shared/design";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { EVERY_TASK } from "../port";
 import { type Stop, stopShowing } from "../layout/columns";
-import type { LayoutWidths, ViewChoice, ViewMode, Destination, SectionNameEnd, DividerStop, Edge, ScreenContext, UndoOutcome, EntryBar, EntryDraft, EntryField, FieldActionId, FoundGroup, LevelRange, ListId, ListAbilities, MenuAction, MenuFrom, MenuModel, MoreRow, Now, PlaceId, MenuStatusId, RepeatChange, RepeatPage, ScreenData, ScreenPort, ShownList, FullEntryAt, FullTask } from "../port";
+import type { LayoutWidths, ViewChoice, ViewMode, Destination, SectionNameEnd, DividerStop, Edge, ScreenContext, UndoOutcome, EntryBar, EntryDraft, EntryField, FieldActionId, FoundGroup, LevelRange, ListId, ListAbilities, MenuAction, MenuFrom, MenuModel, MoreRow, Now, PlaceId, MenuStatusId, PickKeys, Picks, RepeatChange, RepeatPage, ScreenData, ScreenPort, ShownList, FullEntryAt, FullTask } from "../port";
 import { share } from "./share";
 
 export type { Stop };
@@ -408,22 +408,20 @@ interface ScreenActions {
 	pressMore(id: string): void;
 	/** Select tasks on (F135), or off: the picked tasks go (F137). */
 	setPicking(on: boolean): void;
-	/** A card picked or let go: a tap in Select tasks, ⌘-click (F135, F138). */
-	togglePick(id: string): void;
-	/** Shift-click (F138): the run of `list`'s cards from the one picked last to this one joins; without one in that list, only this one. */
-	pickRun(id: string, list: ShownList): void;
 	/** The picked tasks let go, and Select tasks ends (F137, F145). */
 	clearPicks(): void;
+	/** A press beside the cards (F145): the ⌘-picked ones go, Select tasks keeps its picks (the port's `pressedBeside`). */
+	pressedBeside(): void;
 	/** What the cards of `list` take besides a tap (the port's, F135, F257). */
 	listDoes(list: ShownList): ListAbilities;
 	/** The menu for every picked task (F137, F139). */
 	openBulk(): void;
 	/**
-	 * A list card tapped or clicked, with the keys held (F135–F139): in Select tasks it is picked or let go; ⌘ picks it, Shift
-	 * a run; a click on one of several picked opens their menu. Whether the selection took the tap; else the picks go and
-	 * the card's own menu opens.
+	 * A list card tapped or clicked, with the keys held (F135–F139), as the port's `tapPick` says: in Select tasks it is
+	 * picked or let go; ⌘ picks it, Shift a run; a click on one of several picked opens their menu. Whether the selection
+	 * took the tap; else the picks go and the card's own menu opens.
 	 */
-	tapPick(id: string, list: ShownList, keys: { readonly mod: boolean; readonly shift: boolean }): boolean;
+	tapPick(id: string, list: ShownList, keys: PickKeys): boolean;
 	/** The picked tasks that go along with `id` carried (the port's, F149): none when it is not picked. */
 	carriedWith(id: string): readonly string[];
 	/** Starts following the port and the clock; returns the stop. Called by the screen as it mounts. */
@@ -610,6 +608,13 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			const after = repeatWritten;
 			picked = () => void after.then(act).finally(done);
 		};
+		/** Select tasks' picks as the port's rules take them, and set back from what they give. */
+		const picksOf = (s: Screen): Picks => ({ picking: s.picking, picked: s.picked, anchor: s.pickAnchor });
+		const setPicks = (picks: Picks) => {
+			const s = get();
+			const samePicked = picks.picked.length === s.picked.length && picks.picked.every((id, i) => id === s.picked[i]);
+			if (picks.picking !== s.picking || !samePicked || picks.anchor !== s.pickAnchor) set({ picking: picks.picking, picked: picks.picked, pickAnchor: picks.anchor });
+		};
 		/** The card `id` takes the focus back, as a menu closing gives it back (Decision 58). */
 		const focusOn = (id: string) => set({ focusCard: { id, seq: (get().focusCard?.seq ?? 0) + 1 } });
 
@@ -734,9 +739,9 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			ringed: null,
 			moreRows: port.moreRows(),
 			busy: port.busy(),
-			picking: false,
-			picked: [],
-			pickAnchor: null,
+			picking: port.noPicks.picking,
+			picked: port.noPicks.picked,
+			pickAnchor: port.noPicks.anchor,
 
 			setStop(stop) {
 				set({ stop });
@@ -779,8 +784,8 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			lift(id) {
 				home = get().shown;
 				const along = get().carriedWith(id);
-				/** A card not picked carried alone lets the ⌘-picks go; Select tasks keeps its picks (F145). */
-				if (along.length === 0 && !get().picked.includes(id) && !get().picking) get().clearPicks();
+				/** A card not picked carried alone lets the ⌘-picks go; Select tasks keeps its picks (F145, the port's `liftedPicks`). */
+				setPicks(port.liftedPicks(picksOf(get()), id));
 				set({ lifted: id, along, liftedDepth: null, layer: null, selected: null });
 			},
 			setLiftedDepth(liftedDepth) {
@@ -1183,27 +1188,15 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				set({ sheet: null });
 				port.pressMore(id);
 			},
-			setPicking(picking) {
-				if (picking) set({ picking, sheet: null });
-				else get().clearPicks();
-			},
-			togglePick(id) {
-				const { picked } = get();
-				/** A card let go leaves no card a run is picked from (the plugin's `TaskSelection.toggle`). */
-				if (picked.includes(id)) set({ picked: picked.filter((other) => other !== id), pickAnchor: null });
-				else set({ picked: [...picked, id], pickAnchor: id });
-			},
-			pickRun(id, list) {
-				const { picked, shown } = get();
-				const cards = shown.lists[list].rows.flatMap((row) => (row.kind === "task" ? [row.id] : []));
-				const from = cards.indexOf(get().pickAnchor ?? "");
-				const to = cards.indexOf(id);
-				if (from < 0 || to < 0) return get().togglePick(id);
-				const run = cards.slice(Math.min(from, to), Math.max(from, to) + 1).filter((other) => !picked.includes(other) && other !== id);
-				set({ picked: [...picked, ...run, ...(picked.includes(id) ? [] : [id])], pickAnchor: id });
+			setPicking(on) {
+				setPicks(port.setPicking(picksOf(get()), on));
+				if (on) set({ sheet: null });
 			},
 			clearPicks() {
-				if (get().picking || get().picked.length > 0) set({ picking: false, picked: [], pickAnchor: null });
+				setPicks(port.noPicks);
+			},
+			pressedBeside() {
+				setPicks(port.pressedBeside(picksOf(get())));
 			},
 			listDoes(list) {
 				return port.listDoes(list);
@@ -1214,26 +1207,11 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				set({ sheet: null, layer: { kind: "menu", id: picked[0], from: "list", model: port.bulkMenu(picked, dayOffset), page: "menu", asking: null, asked: null, stack: null, repeat: null, many: picked } });
 			},
 			tapPick(id, list, keys) {
-				const s = get();
-				const pickable = port.listDoes(list).pick;
-				if (s.picking) {
-					if (pickable) s.togglePick(id);
-					return true;
-				}
-				if (pickable && keys.mod) {
-					s.togglePick(id);
-					return true;
-				}
-				if (pickable && keys.shift && s.picked.length > 0) {
-					s.pickRun(id, list);
-					return true;
-				}
-				if (s.picked.includes(id) && s.picked.length > 1) {
-					s.openBulk();
-					return true;
-				}
-				s.clearPicks();
-				return false;
+				const cards = get().shown.lists[list].rows.flatMap((row) => (row.kind === "task" ? [row.id] : []));
+				const tap = port.tapPick(picksOf(get()), id, list, cards, keys);
+				setPicks(tap.picks);
+				if (tap.opens === "bulk") get().openBulk();
+				return tap.took;
 			},
 			carriedWith(id) {
 				const { picked } = get();

@@ -122,7 +122,7 @@ function Root({ place, store }: { readonly place: Place; readonly store: ScreenS
 		const s = store.getState();
 		/** Any touch of the screen lets the found task's ring go (F256); a press beside the cards lets the ⌘-picked ones go (F145), Select tasks keeps them. */
 		s.touched();
-		if (!s.picking && s.picked.length > 0 && !(event.target as Element).closest?.(KEEPS_PICKS)) s.clearPicks();
+		if (!(event.target as Element).closest?.(KEEPS_PICKS)) s.pressedBeside();
 		ending.current = event.pointerType === "touch" && store.getState().entry !== null && !(event.target as Element).closest?.(TYPING);
 	};
 	const clicked = (event: MouseEvent) => {
