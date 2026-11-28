@@ -8,6 +8,7 @@ import { Card } from "./Card";
 import { RowScreen } from "./MovingRow";
 import { MissingFile } from "./MissingFile";
 import { QuickBar } from "./QuickBar";
+import { FullScreen } from "./FullScreen";
 import { Icon } from "./Icon";
 import { HostContext, type ScreenHost, useHost } from "./host";
 
@@ -95,8 +96,8 @@ const TYPING = ".tc-quick-row, .tc-quick-bar, .tc-quick-panel";
 
 /** The screen's element: its place's class, `is-entering` while a task is typed, new or renamed (Obsidian's phone toolbar stays away then, the design's «Полоса»). */
 function Root({ place, store }: { readonly place: Place; readonly store: ScreenStore }) {
-	/** A task typed: a new one, one renamed in place (both the plugin's quick entry), or a first step on its card. */
-	const entering = useScreen((s) => s.entry !== null || s.firstStep !== null);
+	/** A task typed: a new one, one renamed in place (both the plugin's quick entry), a first step on its card, or a new section's name. */
+	const entering = useScreen((s) => s.entry !== null || s.firstStep !== null || s.namingSection !== null);
 	const layout = useScreen((s) => s.view.layout);
 	const touches = useTouchPresses();
 	useDrawn(store);
@@ -118,6 +119,7 @@ function Root({ place, store }: { readonly place: Place; readonly store: ScreenS
 	return (
 		<div className={`task-calendar is-engine is-${place}${entering ? " is-entering" : ""}`} onPointerDownCapture={pressed} onClickCapture={clicked} {...touches} onTouchStart={keepTouch} onTouchMove={keepTouch} onTouchEnd={keepTouch} onClick={(event) => letSelectionGo(event, store)}>
 			<Layout place={place} />
+			<FullScreen />
 			<QuickBar reach={reachOf(place, layout)} />
 			<MissingFile />
 		</div>

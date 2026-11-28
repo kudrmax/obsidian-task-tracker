@@ -1,11 +1,11 @@
-import type { DividerStop, EntryBarGroup, FieldActionId, FieldGroup, ListWidths, MenuActionGroup, DropColumn, LayoutColumnId, LayoutStack, LayoutWidths, MenuStatusId, TaskActionId, TaskMenuActionId, TaskMenuGroup, UndoOutcome, ViewChoice, ViewLayout, ViewMode } from "../../../core/application/contracts";
+import type { DividerStop, EntryBarGroup, FieldActionId, FieldGroup, ListWidths, MenuActionGroup, DropColumn, LayoutColumnId, LayoutStack, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskActionId, TaskMenuActionId, TaskMenuGroup, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday } from "../../../core/application/contracts";
 
 /**
  * The task actions are the core's (`core/application/taskActions.ts`, task actions spec): the ids, the groups and the
  * offered actions a surface lays out. The port answers with them; the engine keeps only each action's look and handler,
  * an exhaustive `Record` over the surface's ids. Types only: the engine runs no code of the core.
  */
-export type { DividerStop, EntryBarGroup, FieldActionId, FieldGroup, ListWidths, MenuActionGroup, DropColumn, LayoutColumnId, LayoutStack, LayoutWidths, MenuStatusId, TaskActionId, TaskMenuActionId, TaskMenuGroup, UndoOutcome, ViewChoice, ViewLayout, ViewMode };
+export type { DividerStop, EntryBarGroup, FieldActionId, FieldGroup, ListWidths, MenuActionGroup, DropColumn, LayoutColumnId, LayoutStack, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskActionId, TaskMenuActionId, TaskMenuGroup, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday };
 
 /**
  * The screen's one port (docs/superpowers/specs/2026-11-18-ui-engine.md, «The owners», «Data and writes»): what the screen
@@ -199,6 +199,8 @@ export interface EntryDraft {
 	/** The description's line under the title: what is typed in it while it is open, null while it is closed. */
 	readonly descriptionLine: string | null;
 	readonly section: boolean;
+	/** The rule the task is written with (the bar's Repeat), none without one. */
+	readonly repeat: RepeatRule | null;
 }
 
 /**
@@ -212,6 +214,39 @@ export interface EntryField {
 	readonly renaming: string | null;
 	/** The field stands in an open menu's stack (a calendar task's new subtask, or a card of the stack renamed), not on the screen. */
 	readonly stack: boolean;
+	/**
+	 * The field stands on the full screen (F245, F246): a new last subtask of the task `at.under`, or the task `renaming`
+	 * renamed in its title or its card there; the full screen draws it where the port says (`fullEntry`).
+	 */
+	readonly full?: boolean;
+}
+
+/** Where the full screen draws its field (the core's `StackEntry`): in the title (the task shown renamed), or among its rows at `index`, a card renamed in its place or a new subtask at its depth. */
+export type FullEntryAt = { readonly kind: "title" } | { readonly kind: "row" | "new"; readonly index: number; readonly depth: number };
+
+/** A subtask's row on the full screen, every one at every depth, done and given up too (the core's `FullTree.rows`). */
+export interface FullRow {
+	readonly id: string;
+	readonly depth: number;
+	/** Its status, drawn: done fills its circle. */
+	readonly status: "todo" | "inProgress" | "done" | "cancelled";
+	/** Still to do: a closed one's title is struck. */
+	readonly open: boolean;
+}
+
+/**
+ * A task on the full screen (F239–F249; the design's «Задача на весь экран»): its title, the task it lies in (a level up),
+ * its first project (a subtask's its parent's), every subtask unfolded, the faces of the task and of every row, and its
+ * notes as the editor holds them (`seq`: a change made elsewhere replaces what the editor shows, a new `seq`).
+ */
+export interface FullTask {
+	readonly id: string;
+	readonly title: string;
+	readonly parent: { readonly id: string; readonly title: string } | null;
+	readonly project: string | null;
+	readonly rows: readonly FullRow[];
+	readonly faces: Readonly<Record<string, CardFace>>;
+	readonly notes: { readonly text: string; readonly seq: number };
 }
 
 /** A rename's field as it opens: where it stands, what its bar starts with (the task's level and project), its text. */
@@ -233,6 +268,26 @@ export interface EntryCommit {
 	readonly draft: EntryDraft;
 }
 
+/** The words of the Repeat page (the core's `REPEAT_WORDS`): its kinds, «Every», its units, the weekdays short and whole, Monday first, and Remove repeat. */
+export interface RepeatWords {
+	readonly kinds: Readonly<Record<RepeatKind, string>>;
+	readonly every: string;
+	readonly units: Readonly<Record<RepeatUnit, string>>;
+	readonly weekdays: readonly { readonly short: string; readonly name: string }[];
+	readonly remove: string;
+}
+
+/**
+ * The Repeat page (F202–F204; the design's «Повторы», variant А), the menu's and the bar's alike: the core's draft of the
+ * rule (what is offered, what is chosen, whether − may go down, whether Remove repeat shows), a monthly schedule's day in
+ * words («On the 5th»), the page's words. A tap is the core's `editRepeat` through the port (`repeatEdit`).
+ */
+export interface RepeatPage {
+	readonly draft: RepeatDraft;
+	readonly monthDay: string;
+	readonly words: RepeatWords;
+}
+
 /**
  * The bar of a task being typed (F184–F189, the core's `EntryState`), as the port answers for the field where it stands
  * and what is set and typed: its buttons group by group as the table of task actions places them (`bar`, each with
@@ -251,6 +306,8 @@ export interface EntryBar {
 	readonly places: readonly { readonly id: PlaceId; readonly title: string | null; readonly on: boolean }[];
 	/** The month page of Date: today, and the day the field stands on (`YYYY-MM-DD`). */
 	readonly date: { readonly today: string; readonly picked: string | null };
+	/** The Repeat panel as it opens: the field's rule, a new one drawn from the day of the field's place (F204). */
+	readonly repeat: RepeatPage;
 }
 
 /** A project of a Project page (the bar's and the menu's), the tree in its order (the core's `MenuProjectOption`): how deep, whether the task has it, whether it can't be picked (a folder it hasn't). */
@@ -269,8 +326,8 @@ export interface ProjectPage {
 	readonly newLabel: string;
 }
 
-/** Where a task's menu is opened from: a list's card, a calendar's block, a card of a block's stack in its menu (F107). */
-export type MenuFrom = "list" | "calendar" | "stack";
+/** Where a task's menu is opened from: a list's card, a calendar's block, a card of a block's stack in its menu (F107), the full screen's task («⋯») or a subtask's card there. */
+export type MenuFrom = "list" | "calendar" | "stack" | "full" | "fullSubtask";
 
 /** How a timed task reminds on the iPhone. */
 export type ReminderKind = "live" | "notification" | "alarm" | "none";
@@ -311,8 +368,18 @@ export interface TaskMenuModel {
 	readonly project: ProjectPage;
 	/** The Reminder page's kinds, the task's own checked. */
 	readonly reminders: readonly { readonly kind: ReminderKind; readonly checked: boolean }[];
+	/**
+	 * The Section page (F121; the core's `MenuSections`), where the task's column shows its list's sections: each section
+	 * the list offers (empty ones and the presets too) with its name, `name` null for the tasks outside any (named
+	 * `label`), a check on the one the task stands in; `create`, whether New section ends it. Null where it isn't offered.
+	 */
+	readonly sections: { readonly options: readonly { readonly name: string | null; readonly label: string; readonly checked: boolean }[]; readonly create: boolean } | null;
+	/** The Repeat page as it opens: the task's rule, a new one drawn from the task's day (the core's `repeatOf`, F204). */
+	readonly repeat: RepeatPage;
 	/** The start of the task's description, over its copy (markdown); null without one. */
 	readonly peek: string | null;
+	/** The task whose notes the copy shows (a folded card's shown step, else the task): a tap on them opens it full screen (F129). */
+	readonly peekTask: string | null;
 	/** A calendar's task: its open subtasks, standing between its copy and the panel (F107); none elsewhere. */
 	readonly subtasks: readonly string[];
 }
@@ -349,13 +416,20 @@ export type MenuAction =
 	/** A list tile of Pick a date's page: the task goes there as it is (the core's `sendTo`). */
 	| { readonly kind: "sendTo"; readonly list: ListPlaceId }
 	| { readonly kind: "reminder"; readonly reminder: ReminderKind }
+	/** A section of the Section page, or a new one's name as typed (the core's `toSection`: null outside any section, a blank name writing nothing). */
+	| { readonly kind: "section"; readonly name: string | null }
+	/**
+	 * The Repeat page's rule as the menu closes (null: Remove repeat): written once, unless it is the task's own again (the
+	 * core's `RepeatPage`, F120).
+	 */
+	| { readonly kind: "repeat"; readonly rule: RepeatRule | null }
 	/** A project of the Project page: on beside the task's others, or off (the core's `toggleProject`); null: No project, all off. */
 	| { readonly kind: "project"; readonly name: string | null }
 	/** «New project…» named `name` (F220): made at the tree's top unless the tree has it, and the task gets it (the core's `newProject`). */
 	| { readonly kind: "newProject"; readonly name: string }
 	| { readonly kind: "delete" }
-	/** An action whose own screen is part 2's (Repeat, Section, First step, the opens, Open in Calendar): on the stand it closes the menu and writes nothing. */
-	| { readonly kind: "row"; readonly id: TaskActionId | "calendar" };
+	/** A row that leaves the screen for another tab or app: Open in Obsidian (the tasks file at the task's line), Open in Calendar (an event's). */
+	| { readonly kind: "row"; readonly id: "openInObsidian" | "calendar" };
 
 /**
  * What the screen is drawn in besides the day: the chosen project (null: every task). Another one is a change of context,
@@ -453,6 +527,20 @@ export interface ScreenPort {
 	 * (a name of nothing, a folder's).
 	 */
 	newProject(name: string): Promise<string | null>;
+	/** The task `id` on the full screen, as the file now has it; null once it is gone from its place (F248). */
+	full(id: string): FullTask | null;
+	/** Where the full screen of `id` draws the open field (`EntryField.full`); null where it draws none. */
+	fullEntry(id: string): FullEntryAt | null;
+	/** The circle of a subtask on the full screen: done, or open again (F241). Resolves once written and read back. */
+	tick(id: string): Promise<void>;
+	/** The full screen's notes of `id` typed: written by the port after a pause in typing (F244). */
+	typeNotes(id: string, text: string): void;
+	/** The notes' editor took or lost the focus: a change made elsewhere replaces its text only while it has none. */
+	focusNotes(id: string, focused: boolean): void;
+	/** The full screen leaves `id` (Done, another level, Close): what waits is written now. */
+	leaveNotes(id: string): Promise<void>;
+	/** The Repeat page after a tap on it (the core's `editRepeat`); null when the tap changes nothing or would make a rule the file can't take. */
+	repeatEdit(page: RepeatPage, change: RepeatChange): RepeatPage | null;
 	/** What the menu of the task or event `id` offers, opened `from` there on the screen of the day `dayOffset` days from today. */
 	menu(id: string, from: MenuFrom, dayOffset: number): MenuModel;
 	/**

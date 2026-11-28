@@ -1,9 +1,10 @@
-import { DIVIDER_SNAP, type ColumnList, groupPlaceOf, SectionNameEntry, levelRange, sameSlot, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayChange, type DayService, type DropColumn, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, type ViewChoice, type ViewMode, type ViewLayout, type LayoutWidths, layoutWidths, layoutShareAt, projectNodeOf, type ProjectsNodeId, type UndoService } from "../../core/application/contracts";
-import type { ScreenContext, SectionNameEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, RenameStart, ScreenData, ScreenPort } from "../ui/engine/port";
+import { DIVIDER_SNAP, type ColumnList, groupPlaceOf, SectionNameEntry, levelRange, sameSlot, type CalendarEvent, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayChange, type DayService, type DropColumn, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, type ViewChoice, type ViewMode, type ViewLayout, type LayoutWidths, layoutWidths, layoutShareAt, projectNodeOf, type ProjectsNodeId, RepeatPage as CoreRepeatPage, type RepeatRule, type UndoService } from "../../core/application/contracts";
+import type { FullEntryAt, FullTask, RepeatChange, RepeatPage, ScreenContext, SectionNameEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, RenameStart, ScreenData, ScreenPort } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
+import { FullScreens } from "./FullScreens";
 import { WriteQueue } from "./WriteQueue";
 import { ListCards } from "./ListCards";
-import { menuModelOf } from "./menuModel";
+import { menuModelOf, repeatPageEdited } from "./menuModel";
 import { ScreenDrawing, type ScreenSource } from "./ScreenDrawing";
 
 /** The core's services `CorePort` forwards to, as `composeCore` gives them. */
@@ -17,6 +18,14 @@ export interface CorePortServices {
 	readonly onError: (error: unknown) => void;
 	/** Where the tasks file is looked for, as the settings name it: what the screen says when it is missing. */
 	readonly tasksFile: () => string;
+	/** What leaves the screen for another tab or app: the host's. */
+	readonly opens: ScreenOpens;
+}
+
+/** The tasks file at a task's line (Open in Obsidian, F126), Apple's Calendar at an event (Open in Calendar). */
+export interface ScreenOpens {
+	line(line: number): void | Promise<void>;
+	event(event: CalendarEvent): void;
 }
 
 /**
@@ -43,6 +52,16 @@ export interface ScreenPlace {
 }
 
 const MAIN_NARROW: ScreenPlace = { wide: false, note: null };
+
+/** The Repeat page's rule written as the menu closes, as the core's `RepeatPage` says: once, never the task's own rule again. */
+async function repeatWrite(item: TaskItem, rule: RepeatRule | null, write: (rule: RepeatRule | null) => Promise<void>): Promise<void> {
+	let written: Promise<void> = Promise.resolve();
+	const page = new CoreRepeatPage(item, (end) => (written = write(end)));
+	if (rule === null) page.remove();
+	else page.change(rule);
+	page.close();
+	await written;
+}
 
 /** The context of every task: no project chosen. */
 const EVERY = "";
@@ -180,6 +199,7 @@ export class CorePort implements ScreenPort {
 	private readonly todayListeners = new Set<() => void>();
 	private readonly cache = new Map<string, ScreenData>();
 	private readonly entry: CoreEntry;
+	private readonly fulls: FullScreens;
 
 	/** @internal Made by `CoreReads.view`. */
 	constructor(
@@ -190,6 +210,7 @@ export class CorePort implements ScreenPort {
 		private readonly screen: ScreenPlace,
 	) {
 		this.entry = new CoreEntry(shared.core, shared.drawing, () => this.reader, () => this.refresh(), shared.queue, () => this.filter());
+		this.fulls = new FullScreens(shared.core.tasks, shared.drawing, () => this.reader, () => this.refresh(), shared.core.onError);
 	}
 
 	/** The port over `core`, once the file is read, in every task's context. */
@@ -478,8 +499,8 @@ export class CorePort implements ScreenPort {
 		return this.entry.end(list, dayOffset);
 	}
 
-	subtaskPlace(id: string, dayOffset: number): EntryField {
-		return this.entry.subtask(id, dayOffset);
+	subtaskPlace(id: string, dayOffset: number, from: MenuFrom): EntryField {
+		return this.entry.subtask(id, dayOffset, from);
 	}
 
 	entryShift(field: EntryField, draft: EntryDraft, text: string, by: 1 | -1): EntryField | null {
@@ -524,6 +545,34 @@ export class CorePort implements ScreenPort {
 		return this.entry.commit(field, text, draft, next);
 	}
 
+	full(id: string): FullTask | null {
+		return this.fulls.task(id);
+	}
+
+	fullEntry(id: string): FullEntryAt | null {
+		return this.entry.fullEntry(id);
+	}
+
+	tick(id: string): Promise<void> {
+		return this.fulls.tick(id);
+	}
+
+	typeNotes(id: string, text: string): void {
+		this.fulls.typed(id, text);
+	}
+
+	focusNotes(id: string, focused: boolean): void {
+		this.fulls.focus(id, focused);
+	}
+
+	leaveNotes(id: string): Promise<void> {
+		return this.fulls.leave(id);
+	}
+
+	repeatEdit(page: RepeatPage, change: RepeatChange): RepeatPage | null {
+		return repeatPageEdited(page, change);
+	}
+
 	menu(id: string, from: MenuFrom, dayOffset: number): MenuModel {
 		const event = this.shared.eventNamed(id);
 		if (event) return { kind: "event", title: event.title };
@@ -536,7 +585,8 @@ export class CorePort implements ScreenPort {
 	/** The core's ids stay through every write it makes (`TaskItem.id`): the task's own id, null once it is gone. */
 	async act(id: string, action: MenuAction, from: MenuFrom, dayOffset: number): Promise<string | null> {
 		const item = this.reader.item(id);
-		if (action.kind === "row" || !item) return item ? id : null;
+		if (action.kind === "row") return this.open(id, item, action.id);
+		if (!item) return null;
 		const tasks = this.core.tasks;
 		const keys = [item.key];
 		switch (action.kind) {
@@ -559,6 +609,12 @@ export class CorePort implements ScreenPort {
 				break;
 			case "reminder":
 				await tasks.setReminder(item.key, action.reminder);
+				break;
+			case "section":
+				await tasks.toSection(keys, action.name);
+				break;
+			case "repeat":
+				await repeatWrite(item, action.rule, (rule) => tasks.setRepeat(item.key, rule));
 				break;
 			case "project":
 				await (action.name === null ? tasks.setProject(keys, null) : tasks.toggleProject(keys, action.name));
@@ -598,6 +654,20 @@ export class CorePort implements ScreenPort {
 		return place && { list: found.list, name: groups[lifted].name, place };
 	}
 
+	/** A row that leaves the screen: the tasks file at the task's line, Apple's Calendar at the event. */
+	private async open(id: string, item: TaskItem | null, row: string): Promise<string | null> {
+		const event = this.shared.eventNamed(id);
+		if (row === "calendar" && event) this.core.opens.event(event);
+		if (row === "openInObsidian" && item) {
+			try {
+				await this.core.opens.line(await this.core.tasks.lineOf(item.key));
+			} catch (error) {
+				this.core.onError(error);
+			}
+		}
+		return item ? id : null;
+	}
+
 	/** The day `dayOffset` days from today, as the core steps days. */
 	private dateOf(dayOffset: number): LocalDate {
 		return this.core.days.step(this.core.days.today(), dayOffset);
@@ -616,7 +686,7 @@ export class CorePort implements ScreenPort {
 	}
 
 	private coreFrom(item: TaskItem, from: MenuFrom): CoreMenuFrom {
-		return from === "calendar" ? "timeline" : from === "stack" ? "stack" : listCardMenuFrom(item);
+		return from === "calendar" ? "timeline" : from === "list" ? listCardMenuFrom(item) : from;
 	}
 
 	/**
