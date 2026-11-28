@@ -37,7 +37,7 @@ const FILE = [
 
 function setup(text = FILE, projects?: Projects) {
 	const store = new InMemoryTaskFileStore(text);
-	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, null, projects, memoryProjectsScreen());
+	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, null, projects, memoryProjectsScreen(), undefined, true);
 	return { store, svc };
 }
 
@@ -125,10 +125,10 @@ describe("the parity rules", () => {
 		const view = await setup().svc.projectsScreen();
 		const rows = view.rows;
 		const gap = rows.findIndex((r) => r.kind === "none");
-		expect(projectsDrop(rows, gap, 0, "project:Small talk")).toEqual({ place: { parent: "Дружба", before: null }, depth: 1 });
+		expect(projectsDrop(rows, gap, 0, "project:Small talk")).toEqual({ place: { parent: "Дружба", before: null }, depth: 1, moves: false });
 		expect(projectsDrop(rows, gap, -5, "project:Small talk")).toMatchObject({ depth: 1 });
-		expect(projectsDrop(rows, gap, -7, "project:Small talk")).toEqual({ place: { parent: null, before: null }, depth: 0 });
-		expect(projectsDrop(rows, gap, 0)).toEqual({ place: { parent: "Дружба", before: null }, depth: 1 });
+		expect(projectsDrop(rows, gap, -7, "project:Small talk")).toEqual({ place: { parent: null, before: null }, depth: 0, moves: true });
+		expect(projectsDrop(rows, gap, 0)).toEqual({ place: { parent: "Дружба", before: null }, depth: 1, moves: true });
 	});
 });
 
@@ -180,7 +180,7 @@ describe("re-review", () => {
 	it("a typed name loses the settings' own field marks standing as words", async () => {
 		const settings = new FakeSettingsStore();
 		await settings.update({ dueDateMarker: "🗓" });
-		const svc = new TaskServiceImpl(new InMemoryTaskFileStore(FILE), settings, clock, null, undefined, memoryProjectsScreen());
+		const svc = new TaskServiceImpl(new InMemoryTaskFileStore(FILE), settings, clock, null, undefined, memoryProjectsScreen(), undefined, true);
 		expect(svc.isBlankProjectName(" 🗓 ")).toBe(true);
 		expect(await svc.createProject("Бег 🗓 утро", { parent: null, before: null })).toMatchObject({ name: "Бег утро" });
 	});

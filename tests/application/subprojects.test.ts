@@ -52,7 +52,7 @@ const PEOPLE = "project:Люди";
 function setup(text = FILE) {
 	const store = new InMemoryTaskFileStore(text);
 	const state = memoryProjectsScreen();
-	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, state);
+	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, state, undefined, true);
 	return { store, svc, state };
 }
 

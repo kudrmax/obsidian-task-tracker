@@ -4,7 +4,7 @@ import { ScreenSettingsImpl } from "../core/application/ScreenSettingsImpl";
 import type { CalendarFile } from "../core/application/calendarFile";
 import type { EventFile } from "../core/application/EventSource";
 import type { Clock, ProjectsScreenStore, SettingsStore, TaskFileStore } from "../core/application/ports";
-import { DEFAULT_SETTINGS, type TaskCalendarSettings } from "../core/settings";
+import { DEFAULT_SETTINGS, type LabelLevel, PRIORITY_COLORS, type TaskCalendarSettings } from "../core/settings";
 import type { DeviceViewKeys } from "./adapters/DeviceSettings";
 import { type ViewSettings, viewSettingsFrom } from "./settingsFile";
 
@@ -134,6 +134,7 @@ export function memoryCore(text: string | null, clock: Clock, settings: Partial<
 		feeds: [],
 		work: { export: () => undefined },
 		isPhone: () => false,
+		drawsRows: false,
 		...(projectsScreen && { projectsScreen }),
 		...(models && { models }),
 	});
@@ -204,4 +205,9 @@ export function keptDevice(load: () => unknown, save: (value: ViewSettings) => v
 		get: () => viewSettingsFrom(load()),
 		update: async (patch) => save({ ...viewSettingsFrom(load()), ...patch }),
 	};
+}
+
+/** Labels of these names, each in the next preset colour: the stand's checks set them (F114). */
+export function labelsNamed(names: readonly string[]): LabelLevel[] {
+	return names.map((name, i) => ({ name, color: PRIORITY_COLORS[i % PRIORITY_COLORS.length] }));
 }

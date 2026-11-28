@@ -1140,6 +1140,16 @@ export interface ProjectsDropPreview {
  * Backlog, Soon and the day's list stacked (`ViewChoice.rows`), the timeline beside them; `byProject` the chosen node's
  * tasks in its subprojects' parts (`projectsScreen(node)`).
  */
+/** The view a found task is shown in: the screen's filter (null: none), its width, a note's block or the main screen. */
+export interface FoundAsk {
+	readonly node: ProjectsNodeId | null;
+	readonly wide: boolean;
+	readonly note: boolean;
+}
+
+/** Where a found task is shown (`TaskService.foundAt`). */
+export type FoundPlace = { readonly kind: "full" } | { readonly kind: "screen"; readonly screen: TaskScreen; readonly clearsFilter: boolean };
+
 export type ViewMode = "twoColumns" | "allColumns" | "rows" | "byProject";
 
 /** A row of the view button's menu: the mode, its words, its icon (a Lucide name), and the check on the current one. */
@@ -1302,6 +1312,8 @@ export interface FunnelView {
 export interface ProjectsLanding {
 	readonly place: TreePlace;
 	readonly depth: number;
+	/** The lifted project would stand elsewhere than it stands (always for the plus): a let-go there moves it. */
+	readonly moves: boolean;
 }
 /**
  * The tree's gaps: `projectsLevels(rows, gap, lifted)` the depths a gap may take (`gap` before row `gap`, `rows.length`
@@ -1581,6 +1593,12 @@ export interface TaskService {
 	 * lacks, and for a task gone.
 	 */
 	filterHides(item: TaskItem, filter: ProjectsNodeId | null): Promise<boolean>;
+	/**
+	 * A found task shown in a screen's view (`at`): as `reveal` unfolds it, then where that view shows it. `full`: no place of
+	 * the view shows it (Done outside two columns' ribbon, Decision 177), it opens on the full screen and the filter stays;
+	 * else its screen, and whether `at`'s filter hides it (`filterHides`: a main screen takes the filter off first).
+	 */
+	foundAt(item: TaskItem, at: FoundAsk): Promise<FoundPlace>;
 	/**
 	 * A card or several, or the plus, lifted for a carry that may reach the projects' panel, on a `wide` screen or not: the
 	 * core keeps what it carries and the filter it was lifted under. A carry under way is replaced.

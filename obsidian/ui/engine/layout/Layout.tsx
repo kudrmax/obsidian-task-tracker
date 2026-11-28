@@ -3,7 +3,7 @@ import { DESIGN, PROPERTY } from "../../shared/design";
 import { useDivider } from "../gestures/Divider";
 import { DayTurnContext, type FollowGestures, useFollowRibbon } from "../gestures/FollowRibbon";
 import { RibbonTrack, StripColumn, StripRule } from "../gestures/RibbonTrack";
-import type { DropColumn, LayoutColumnId, LayoutStack, ListId, ShownList, ViewLayout } from "../port";
+import type { LayoutColumnId, ShownList, ViewLayout } from "../port";
 import { DayContext, useData, useScreen, useScreenApi } from "../store";
 import { BulkMenu } from "../view/BulkMenu";
 import { Capsule, PickedButton } from "../view/Capsule";
@@ -42,7 +42,7 @@ type RibbonAt = FollowGestures["at"];
 
 /**
  * Where things stand (spec, «The owners»): the place's columns. The only module that reads the place. A leaf shows the
- * ribbon of four columns, two at a time; a note's block shows its lists stacked (Rows, F278). Sizes are CSS: each column is its share of the
+ * ribbon of four columns, two at a time; a note's block shows its project's list by project (F278). Sizes are CSS: each column is its share of the
  * strip, the strip slides by its own percent. At Inbox and at Soon the two columns split the window in half (CLAUDE.md,
  * «Behaviours Max had to ask for twice»); at the day's calendar the divider sets the list against the calendar (F51–F53).
  */
@@ -52,7 +52,7 @@ export const Layout = memo(function Layout({ place }: { readonly place: Place })
 	const shown = columnsOf(place, stop, layout);
 	return (
 		<>
-			{place === "leaf" ? <ViewColumns key={layout.mode} layout={layout} /> : <NoteRows key={layout.mode} layout={layout} />}
+			{place === "leaf" ? <ViewColumns key={layout.mode} layout={layout} /> : <NoteBlock key={layout.mode} />}
 			<PlusButton shown={shown} />
 			<PickedButton />
 			<Capsule />
@@ -79,29 +79,26 @@ function ViewColumns({ layout }: { readonly layout: ViewLayout }) {
 	return (
 		<>
 			<div className={`tc-ribbon is-${layout.mode}`} ref={ribbon} {...bind()}>
-				<DayTurnContext.Provider value={turn}>{layout.swipe === "pages" || layout.stack ? <RibbonStrip at={at} stack={layout.stack} ribbon={ribbon} calendar={calendar} /> : <StillColumns layout={layout} ribbon={ribbon} calendar={calendar} />}</DayTurnContext.Provider>
+				<DayTurnContext.Provider value={turn}>{layout.swipe === "pages" ? <RibbonStrip at={at} ribbon={ribbon} calendar={calendar} /> : <StillColumns layout={layout} ribbon={ribbon} calendar={calendar} />}</DayTurnContext.Provider>
 			</div>
 			{wheel ? <Wheel at={at} /> : null}
 		</>
 	);
 }
 
-/**
- * Two columns' strip (F24) and Rows' (F17): Rows is the strip standing at the day and its calendar, the day's column holding
- * the lists stacked and the day's title with its arrows over the calendar; the strip's own Inbox and Soon stand empty there,
- * never in sight.
- */
-function RibbonStrip({ at, stack, ribbon, calendar }: { readonly at: RibbonAt; readonly stack: LayoutStack | null; readonly ribbon: RefObject<HTMLDivElement | null>; readonly calendar: RefObject<HTMLElement | null> }) {
-	const rows = stack !== null;
+/** Two columns' strip (F24). */
+function RibbonStrip({ at, ribbon, calendar }: { readonly at: RibbonAt; readonly ribbon: RefObject<HTMLDivElement | null>; readonly calendar: RefObject<HTMLElement | null> }) {
 	return (
 		<RibbonTrack at={at} className="tc-ribbon-track" width={STRIP_WIDTH} share={COLUMN_SHARE}>
-			{rows ? <ColumnBox className="is-inbox" /> : <InboxColumn />}
+			<InboxColumn />
 			<ColumnRule at={at} stop="inbox" />
-			{rows ? <ColumnBox className="is-soon" /> : <ListColumn list="soon" />}
+			<ListColumn list="soon" />
 			<ColumnRule at={at} stop="soon" />
-			<DayColumnBox at={at}>{stack ? <StackedRows lists={stack.lists} /> : <TurningDay />}</DayColumnBox>
+			<DayColumnBox at={at}>
+				<TurningDay />
+			</DayColumnBox>
 			<ListDivider at={at} ribbon={ribbon} calendar={calendar} />
-			<CalendarColumn ref={calendar} nav={rows} />
+			<CalendarColumn ref={calendar} nav={false} />
 			{/* Done stands left of the strip (F257): out of the strip's flow, so the columns and their rules keep their order. */}
 			<ListColumn list="done" />
 			<div className="tc-done-edge">
@@ -189,52 +186,6 @@ function TurningDay() {
 			<DayNav standing={false} />
 		</>
 	);
-}
-
-/**
- * Rows (F17, F18): Inbox, Backlog, Soon and the day's list stacked, each under its small label; while all fit each is as
- * tall as its cards, long ones share the rest and scroll each by itself (CSS flex). The day's list turns with the days as
- * its pages, its label the day's name; the day changes only by the arrows over the calendar (F22).
- */
-function StackedRows({ lists }: { readonly lists: readonly DropColumn[] }) {
-	return (
-		<div className="tc-rows-stack">
-			{lists.map((list) => (list === "day" ? <TurningRow key={list} /> : <StackedRow key={list} list={list} />))}
-		</div>
-	);
-}
-
-/** The day's row: its pages turning with the days, each under the day's name. */
-function TurningRow() {
-	const turn = useContext(DayTurnContext);
-	return (
-		<div className="tc-row is-day">
-			<div className="tc-day-lane">
-				{turn?.days.map((day) => (
-					<DaySlide key={day} day={day} at={turn.at} line={turn.line} window="lane" className="tc-slide">
-						<DayContext.Provider value={day}>
-							<RowLabel list="day" />
-							<TaskList list="day" />
-						</DayContext.Provider>
-					</DaySlide>
-				))}
-			</div>
-		</div>
-	);
-}
-
-const StackedRow = memo(function StackedRow({ list }: { readonly list: ListId }) {
-	return (
-		<div className={`tc-row is-${list}`}>
-			<RowLabel list={list} />
-			<TaskList list={list} />
-		</div>
-	);
-});
-
-function RowLabel({ list }: { readonly list: ListId }) {
-	const title = useData((d) => d.lists[list].title);
-	return <div className="tc-row-label">{title}</div>;
 }
 
 /**
@@ -339,7 +290,7 @@ function StillDivider({ ribbon, calendar }: { readonly ribbon: RefObject<HTMLDiv
 	);
 }
 
-/** A day's title (F41): a tap goes back to today (F42). On a turning page, the page's day; over the calendar (Rows), the shown day's. */
+/** A day's title (F41): a tap goes back to today (F42). On a turning page, the page's day; over the calendar (By project), the shown day's. */
 function DayTitle() {
 	const title = useData((d) => d.lists.day.title);
 	const api = useScreenApi();
@@ -353,7 +304,7 @@ function DayTitle() {
 /**
  * The day's arrows either side of its title (F41, the design's «Колонка дня»): a day back and on. Over the day's turning
  * pages they stand still, the shown day's title drawn unseen between them for its width, so a quick second tap finds the
- * same arrow (F46); over the calendar (Rows, F17) the title itself stands between them.
+ * same arrow (F46); over the calendar (By project, Decision 149) the title itself stands between them.
  */
 function DayNav({ standing }: { readonly standing: boolean }) {
 	const api = useScreenApi();
@@ -379,23 +330,11 @@ function DayNav({ standing }: { readonly standing: boolean }) {
 	);
 }
 
-/**
- * A project note's block (F278–F280, the design's D5), as its own view's layout has it (the core's, a note's): Rows' lists
- * stacked under their labels, no calendar beside them and no day turning, today's list last, each as tall as its cards
- * and the block as tall as all of them (the stylesheet's `.tc-note-rows`); By project's one list.
- */
-function NoteRows({ layout }: { readonly layout: ViewLayout }) {
+/** A project note's block (F278–F280, the design's D5): its project's tasks by project, no calendar beside them, as tall as its cards (the stylesheet's `.tc-note-rows`). */
+function NoteBlock() {
 	return (
 		<div className="tc-note-rows">
-			{layout.stack ? (
-				<div className="tc-rows-stack">
-					{layout.stack.lists.map((list) => (
-						<StackedRow key={list} list={list} />
-					))}
-				</div>
-			) : (
-				<ByProjectList />
-			)}
+			<ByProjectList />
 		</div>
 	);
 }

@@ -242,6 +242,13 @@ body {
 	--tc-stroke-card-over: var(--tc-stroke-2-2);
 	--tc-due-w: 24px;
 	--tc-due-gap: 1px;
+	/* The repeat's mark beside the date's day (F70), its gap from the day. */
+	--tc-due-repeat-size: 10px;
+	--tc-due-repeat-gap: 2px;
+	--tc-stroke-due-repeat: var(--tc-stroke-2-8);
+	/* The project's folder on a card (F71): as wide as the icon, its tap as wide as the date. */
+	--tc-project-mark-w: var(--tc-icon-s);
+	--tc-project-mark-hit: var(--tc-due-w);
 	--tc-fade-card: 24px;
 	/* A section's header in a list: its label at the bottom, a gap over every header but the first. */
 	--tc-group-head-h: 26px;
@@ -375,9 +382,6 @@ body {
 	--tc-menu-switch-knob: var(--tc-seg-btn-h);
 	--tc-radius-menu-switch: calc(var(--tc-menu-switch-h) / 2);
 	--tc-menu-switch-travel: calc(var(--tc-menu-switch-w) - var(--tc-menu-switch-knob) - 2 * var(--tc-menu-switch-pad));
-	/* Where the screen's foot fade starts from the left: the rows' column keeps its own end, the fade lies only over what runs under the foot (the code sets it in rows). */
-	/* The room a rows list keeps at its end while a task is typed in it: the bar stands there (the desktop's capsule under the field, the phone's bar over the keyboard). */
-	/* What a rows list typed in must show besides the field: the desktop's capsule under it; on the phone the bar stands over the keyboard, outside the list. */
 	--tc-columns-head: 40px;
 	--tc-view-menu-w: var(--tc-popover-w);
 	/* The wheel's width as the code turns it: its window and the neighbours it holds. */
@@ -970,6 +974,13 @@ body.is-mobile .task-calendar > .tc-seg { left: calc(var(--tc-foot-mid) + (var(-
 .tc-due { width: var(--tc-due-w); flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: var(--tc-due-gap); }
 .tc-due-day { font-size: var(--tc-font-due-day); line-height: var(--tc-leading-due-day); font-weight: var(--tc-weight-bold); color: var(--tc-ink-strong); font-variant-numeric: tabular-nums; }
 .tc-due-mon { font-size: var(--tc-font-due-mon); line-height: var(--tc-leading-due-mon); font-weight: var(--tc-weight-semibold); color: var(--tc-muted); letter-spacing: var(--tc-tracking-mon); }
+.tc-due-top { display: flex; align-items: center; justify-content: center; gap: var(--tc-due-repeat-gap); height: var(--tc-leading-due-day); }
+.tc-due-repeat { display: block; flex-shrink: 0; width: var(--tc-due-repeat-size); height: var(--tc-due-repeat-size); stroke-width: var(--tc-stroke-due-repeat); color: var(--tc-muted); }
+[data-priority] .tc-due-repeat { color: var(--tc-priority-meta); }
+.tc-project-mark { position: relative; width: var(--tc-project-mark-w); height: var(--tc-leading-card); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--tc-muted); }
+.tc-project-mark::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc((var(--tc-project-mark-w) - var(--tc-project-mark-hit)) / 2); right: calc((var(--tc-project-mark-w) - var(--tc-project-mark-hit)) / 2); }
+.tc-project-mark svg { width: var(--tc-icon-s); height: var(--tc-icon-s); stroke-width: var(--tc-stroke-project-mark); }
+[data-priority] .tc-project-mark { color: var(--tc-priority-meta); }
 
 .tc-quick-row.is-section { margin-top: var(--tc-section-gap); }
 .tc-quick-row { position: relative; flex-shrink: 0; }
@@ -1097,6 +1108,9 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-lifted { position: fixed; z-index: var(--tc-layer-panel); box-sizing: border-box; background: var(--tc-card-bg); border-radius: var(--tc-radius-card); padding: 0 var(--tc-card-pad-end) 0 var(--tc-card-pad-start); display: flex; align-items: center; gap: var(--tc-space-6); font-size: var(--tc-font-body); overflow: hidden; pointer-events: none; }
 /* With the menu open, the title of the copy over the blur is text to select and copy, as on any page. */
 .tc-lifted .tc-card-title { pointer-events: auto; cursor: text; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+/* A link of a title by its word in the accent (F77); only the menu's copy opens it (F78). */
+.tc-link { color: var(--tc-accent); }
+.tc-lifted .tc-link { cursor: pointer; }
 .tc-lifted.is-title { background: none; border-radius: 0; padding: 0 var(--tc-space-4); align-items: center; }
 
 .tc-lifted.is-head { background: none; border-radius: 0; padding: 0 var(--tc-space-4) 0 var(--tc-card-pad-start); align-items: flex-end; }
@@ -1442,20 +1456,18 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
 
 
 
-/* A project note's block (D5, T6): its view alone, rows or by project, the whole width, no titles and no timeline. */
+/* A project note's block (D5, T6): its project's tasks by project, the whole width, no titles and no timeline. */
 /* Live Preview stretches its text to fill a short note's view: with the block under it, the text keeps its own height and the block stands under its last line, the rest of the view under the block. */
 /*
- * The block is as tall as its rows (F280): each list as tall as its cards, the stack under the block's own bottom row; past
- * the tallest a block may be, the stack scrolls inside it and the note scrolls past it. Sizes are the browser's: nothing
+ * The block is as tall as its list (F280): the list as tall as its cards, ending above the block's own bottom row; past the
+ * tallest a block may be, the list scrolls inside it and the note scrolls past it. Sizes are the browser's: nothing
  * measures the block.
  */
 .tc-note-block { position: relative; max-height: var(--tc-block-max-h); }
 .task-calendar.is-note { height: auto; max-height: var(--tc-block-max-h); display: flex; flex-direction: column; }
 .tc-note-rows { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; }
 .tc-note-rows::-webkit-scrollbar { display: none; }
-.tc-note-rows > .tc-rows-stack { height: auto; padding: var(--tc-block-inset) var(--tc-block-inset) var(--tc-foot-fade-day); }
-.tc-note-rows .tc-row, .tc-note-rows .tc-row > .tc-list { flex: none; }
-.tc-note-rows .tc-row > .tc-list { overflow: visible; }
+.tc-note-rows > .tc-stage-body, .tc-note-rows .tc-list { flex: none; overflow: visible; }
 /* No tasks file (F6): what the screen says instead of its lists, over them, and the button that creates the file. */
 .tc-missing { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--tc-space-12); padding: var(--tc-space-16); background: var(--tc-bg); color: var(--tc-muted); text-align: center; }
 .task-calendar button.tc-btn.tc-missing-btn { height: var(--tc-card-h); padding: 0 var(--tc-space-16); border-radius: var(--tc-radius-card); background: var(--tc-card-bg); color: var(--tc-text); font-size: var(--tc-font-body); }
@@ -1558,16 +1570,6 @@ body.is-mobile .task-calendar > button.tc-view-btn { left: calc(var(--tc-foot-mi
 .tc-all-columns > .tc-rule { width: var(--tc-divider); }
 .tc-all-columns > .tc-rule > .tc-rule-strip { left: 0; }
 
-/* Rows (F17, F18): the lists stacked under their small labels, each as tall as its cards while all fit; the day's list takes the rest and turns with the days. */
-.tc-rows-stack { height: 100%; box-sizing: border-box; padding: var(--tc-column-pad-ribbon); padding-bottom: var(--tc-foot-fade-day); display: flex; flex-direction: column; }
-.tc-row { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.tc-row + .tc-row { margin-top: var(--tc-section-gap); }
-/* The day's pages lie in one cell, so the day's row is as tall as its page, as the other rows are as tall as their lists. */
-.tc-row > .tc-day-lane { flex: 0 1 auto; display: grid; grid-template-rows: minmax(0, 1fr); }
-.tc-row > .tc-day-lane > .tc-slide { position: relative; inset: auto; grid-area: 1 / 1; min-height: 0; }
-.tc-row > .tc-list, .tc-row .tc-slide > .tc-list { flex: 0 1 auto; min-height: calc(var(--tc-card-h) + var(--tc-card-gap)); padding-top: var(--tc-card-gap); }
-.tc-row .tc-list::after { content: none; }
-.tc-row-label { flex-shrink: 0; height: var(--tc-group-head-h); box-sizing: border-box; padding: 0 var(--tc-space-4) 0 var(--tc-card-pad-start); display: flex; align-items: flex-end; font-size: var(--tc-font-group); line-height: var(--tc-leading-group); font-weight: var(--tc-weight-semibold); color: var(--tc-pull-ink); white-space: nowrap; overflow: hidden; }
 .task-calendar.is-engine .tc-timeline { overflow-x: hidden; }
 .tc-now-lane { position: absolute; top: 0; bottom: 0; left: var(--tc-items-left); right: var(--tc-items-right); z-index: var(--tc-layer-now); pointer-events: none; }
 .tc-now-lane > .tc-now { left: calc(-1 * var(--tc-items-left)); right: calc(-1 * var(--tc-items-right)); }

@@ -590,7 +590,20 @@ export function projectsGap(rows: readonly ProjectsRow[], gap: number, depth: nu
 	}
 	const below = live.rows[i];
 	const place: TreePlace = { parent, before: below && below.depth === level ? below.title : null };
-	return { place, depth: level };
+	const now = lifted ? standing(rows, lifted) : null;
+	return { place, depth: level, moves: now === null || now.parent !== place.parent || now.before !== place.before };
+}
+
+/** Where the project `node` stands in the tree now: its parent and the sibling after it; null for a row the tree lacks. */
+function standing(rows: readonly ProjectsRow[], node: ProjectsNodeId): TreePlace | null {
+	const end = rows.findIndex((row) => row.kind === "none");
+	const tree = rows.slice(0, end < 0 ? rows.length : end).filter((row) => row.kind === "project");
+	const at = tree.findIndex((row) => sameNode(row.node, node));
+	if (at < 0) return null;
+	const depth = tree[at].depth;
+	const parent = depth === 0 ? null : (tree.slice(0, at).reverse().find((row) => row.depth === depth - 1)?.title ?? null);
+	const next = tree.slice(at + 1).find((row) => row.depth <= depth);
+	return { parent, before: next && next.depth === depth ? next.title : null };
 }
 
 /** How long a held card waits over a row before it unfolds or opens (`hovered`), ms. */

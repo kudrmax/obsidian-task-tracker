@@ -1,7 +1,7 @@
 import { type CSSProperties, type HTMLAttributes, memo, type ReactNode, type Ref, useRef } from "react";
 import { PROPERTY } from "../../shared/design";
 import type { BlockLook } from "../layers/Layers";
-import type { CardFace as Face } from "../port";
+import type { CardFace as Face, TextPart } from "../port";
 import { useData, useScreen, useScreenApi } from "../store";
 import { ObsidianEditor } from "./ObsidianEditor";
 import { Icon } from "./Icon";
@@ -40,12 +40,15 @@ export const Card = memo(function Card({ id, depth = 0, copy = false, block, onF
 	const waiting = useScreen((s) => !copy && s.along.includes(id));
 	const face = read ?? (leaving ? last.current : undefined);
 	const stepping = useScreen((s) => !copy && s.firstStep === id);
+	/** In Select tasks a tap on the folder picks the task as the rest of the card does (F72); a copy's folder chooses nothing. */
+	const choosing = useScreen((s) => !copy && !s.picking);
+	const api = useScreenApi();
 	if (!face) return null;
 	const marked = copy ? { "data-copy": id } : block ? { "data-block": id, "data-own-press": "" } : { "data-id": id };
 	if (stepping) return <FirstStepCard face={face} block={block} depth={depth} />;
 	const marks = `${picked ? " is-selected" : ""}${ringed ? " is-found" : ""}${waiting ? " is-waiting" : ""}`;
 	return (
-		<CardFace face={face} block={block} onFold={onFold} className={`${block ? "tc-block-card" : "tc-card"}${marks}`} {...marked} data-collapsed={!block && face.folded ? "true" : undefined} style={block ? undefined : ({ [PROPERTY.level]: String(depth) } as CSSProperties)}>
+		<CardFace face={face} block={block} onFold={onFold} onProject={choosing ? (node) => api.getState().pickNode(node) : undefined} className={`${block ? "tc-block-card" : "tc-card"}${marks}`} {...marked} data-collapsed={!block && face.folded ? "true" : undefined} style={block ? undefined : ({ [PROPERTY.level]: String(depth) } as CSSProperties)}>
 			{block ? null : PICK_CIRCLE}
 			{badge}
 		</CardFace>
@@ -99,11 +102,11 @@ type FaceAttributes = Omit<HTMLAttributes<HTMLDivElement>, "className" | "childr
  * over a menu's backdrop and a card of a menu's stack. Its status and level on the element, two lines for a folded task's
  * step in a list; `children` after its insides (a task's notes in the menu's copy).
  */
-export function CardFace({ face, block, lines, onFold, className, children, ref, ...attributes }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void; readonly className: string; readonly children?: ReactNode; readonly ref?: Ref<HTMLDivElement> } & FaceAttributes) {
+export function CardFace({ face, block, lines, onFold, onProject, onLink, className, children, ref, ...attributes }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void; readonly onProject?: (node: string) => void; readonly onLink?: OnLink; readonly className: string; readonly children?: ReactNode; readonly ref?: Ref<HTMLDivElement> } & FaceAttributes) {
 	const twoLine = !block && (lines ? lines.over !== null : face.step !== null);
 	return (
 		<div ref={ref} className={`${className}${twoLine ? " is-two-line" : ""}`} data-status={face.inProgress ? "inProgress" : "open"} data-priority={face.color ?? undefined} {...attributes}>
-			<CardInsides face={face} block={block} lines={lines} onFold={onFold} />
+			<CardInsides face={face} block={block} lines={lines} onFold={onFold} onProject={onProject} onLink={onLink} />
 			{children}
 		</div>
 	);
@@ -145,24 +148,30 @@ function FoundTitle({ face, lines }: { readonly face: Face; readonly lines: Foun
 
 /**
  * What a card shows inside its edge: its title (a folded task's in a list small over its next step, F79; on the calendar
- * the step alone, F94), the counter and the description's mark, the date in a list, its look on
- * the calendar. The card and its copy over a menu's backdrop draw the same insides.
+ * the step alone, F94), its project's folder, the counter and the description's mark, the date and the repeat's mark in a
+ * list, its look on the calendar. The card and its copy over a menu's backdrop draw the same insides.
  */
-function CardInsides({ face, block, lines, onFold }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void }) {
+function CardInsides({ face, block, lines, onFold, onProject, onLink }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void; readonly onProject?: (node: string) => void; readonly onLink?: OnLink }) {
+	const title = (
+		<div className="tc-card-title">
+			<Title parts={face.parts} onLink={onLink} />
+		</div>
+	);
 	return (
 		<>
 			{lines ? (
 				<FoundTitle face={face} lines={lines} />
 			) : block || face.step === null ? (
-				<div className="tc-card-title">{face.step ?? face.title}</div>
+				title
 			) : (
 				<div className="tc-card-lines">
 					<div className="tc-card-over">
 						<span className="tc-card-over-text">{face.title}</span>
 					</div>
-					<div className="tc-card-title">{face.step}</div>
+					{title}
 				</div>
 			)}
+			{face.project ? <ProjectMark project={face.project} onPick={onProject} /> : null}
 			{face.count || face.description ? (
 				<span className={`tc-meta${face.count && face.description ? " is-pair" : ""}`}>
 					{face.count ? (
@@ -189,16 +198,79 @@ function CardInsides({ face, block, lines, onFold }: { readonly face: Face; read
 					<span className="tc-block-pill">{block.pill}</span>
 					<span className="tc-slot-time">{block.clock}</span>
 				</>
-			) : face.due ? (
-				<span className="tc-due">
-					<span className="tc-due-day">{face.due.day}</span>
-					<span className="tc-due-mon">{face.due.month}</span>
-				</span>
+			) : face.due || face.repeats ? (
+				<Due due={face.due} repeats={face.repeats} />
 			) : face.stage ? (
 				<span className="tc-stage-mark">
 					<Icon name={face.stage} />
 				</span>
 			) : null}
+		</>
+	);
+}
+
+/**
+ * The folder of the card's project (F71–F73): right of the title, left of the counter and the date, its tap a little
+ * wider than itself; on the Mac its tooltip names the project. Tapped, it chooses the project in the filter in place of
+ * the card's menu (`onPick`); without `onPick`, or with ⌘ or Shift held, the tap is the card's.
+ */
+function ProjectMark({ project, onPick }: { readonly project: NonNullable<Face["project"]>; readonly onPick?: (node: string) => void }) {
+	return (
+		<span
+			className="tc-project-mark"
+			title={project.name}
+			aria-label={project.name}
+			onClick={
+				onPick &&
+				((event) => {
+					if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+					event.stopPropagation();
+					onPick(project.node);
+				})
+			}
+		>
+			<Icon name="project" />
+		</span>
+	);
+}
+
+/** The corner's date, its day over its month, the repeat's mark beside the day; a repeat with no date its mark alone (F69, F70). */
+function Due({ due, repeats }: { readonly due: Face["due"]; readonly repeats: boolean }) {
+	const day = due ? <span className="tc-due-day">{due.day}</span> : null;
+	return (
+		<span className={`tc-due${due ? "" : " is-repeat-only"}`}>
+			{repeats ? (
+				<span className="tc-due-top">
+					{day}
+					<Icon name="repeat" className="tc-due-repeat" />
+				</span>
+			) : (
+				day
+			)}
+			{due ? <span className="tc-due-mon">{due.month}</span> : null}
+		</span>
+	);
+}
+
+/** A link of a title the menu's copy opens (F78): a note by the link text Obsidian resolves, or an address. */
+export type OnLink = (link: Extract<TextPart, { readonly kind: "note" | "url" }>) => void;
+
+/**
+ * A title's line as typed, each link by its word in the accent (F77). On a card a link is only its word, the tap the
+ * card's; in the menu's copy (`onLink`) a tap on it opens it: a note in a new tab, an address in the browser (F78).
+ */
+function Title({ parts, onLink }: { readonly parts: readonly TextPart[]; readonly onLink?: OnLink }) {
+	return (
+		<>
+			{parts.map((part, i) =>
+				part.kind === "text" ? (
+					part.text
+				) : (
+					<span key={i} className="tc-link" data-kind={part.kind} data-target={part.target} onClick={onLink && (() => onLink(part))}>
+						{part.label}
+					</span>
+				),
+			)}
 		</>
 	);
 }

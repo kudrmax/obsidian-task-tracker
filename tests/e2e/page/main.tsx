@@ -1,6 +1,6 @@
 import type { App } from "obsidian";
 import { failureText } from "../../../obsidian/host/failureText";
-import { detectHaptics, type HapticsHost } from "../../../obsidian/host/haptics";
+import { detectHaptics, type Haptics, type HapticsHost } from "../../../obsidian/host/haptics";
 import { ScreenMounts } from "../../../obsidian/host/ScreenMounts";
 import { keptDevice, MemoryModel } from "../../../obsidian/memoryCore";
 import { AssistantAnswers } from "../../../obsidian/host/AssistantAnswers";
@@ -19,6 +19,20 @@ import { projectNodeOf } from "../../../core/application/contracts";
  * screen's key table on the window as the stand's view scope has it, and `window.__tcStand` as the stand plugin gives it,
  * with `step(id)` for the stand's step commands and `openNote()` for the note's block.
  */
+
+/** Haptics that count their ticks for the checks, each still felt where the host has them. */
+function countedTicks(haptics: Haptics): Haptics & { readonly count: number } {
+	let count = 0;
+	return {
+		tap: () => {
+			count++;
+			haptics.tap();
+		},
+		get count() {
+			return count;
+		},
+	};
+}
 
 /** The device's storage for the screen's keys, as Obsidian's local storage keeps them; a page whose storage is blocked keeps nothing. */
 const DEVICE_KEY = "task-calendar-stand:device";
@@ -57,6 +71,8 @@ class StandPage {
 	/** The notes opened by their links, in order, as Obsidian would open them in a new tab. */
 	private readonly opened: string[] = [];
 	readonly mounts: ScreenMounts;
+	/** The host's haptics, counted: each tick a person would feel (F171, F288). */
+	private readonly ticks = countedTicks(detectHaptics(window as unknown as HapticsHost));
 
 	constructor(
 		private readonly leaf: HTMLElement,
@@ -64,7 +80,7 @@ class StandPage {
 		/** The notices shown, in order, as Obsidian's `Notice` would show them: the screen's and a failed write's, as the plugin shows both. */
 		private readonly notices: string[],
 	) {
-		this.mounts = new ScreenMounts({ port: source.port, device: source.device, app: {} as App, haptics: detectHaptics(window as unknown as HapticsHost), markdown: plainMarkdown, notice: (text) => void this.notices.push(text), desk: !document.body.classList.contains("is-mobile"), fingers: null, notes: { pick: async () => NOTE_PATH.replace(/\.md$/, ""), open: (link) => void this.opened.push(link) } });
+		this.mounts = new ScreenMounts({ port: source.port, device: source.device, app: {} as App, haptics: this.ticks, markdown: plainMarkdown, notice: (text) => void this.notices.push(text), desk: !document.body.classList.contains("is-mobile"), fingers: null, notes: { pick: async () => NOTE_PATH.replace(/\.md$/, ""), open: (link) => void this.opened.push(link) } });
 	}
 
 	showLeaf(step: StandStep): void {
@@ -129,6 +145,7 @@ class StandPage {
 			...standApi(this.source, () => this.mounts.open, model),
 			step: (id: string) => this.showStep(id),
 			notices: () => [...this.notices],
+			ticks: () => this.ticks.count,
 			/** What the screen opened elsewhere: the stand's lines and events, then the notes opened by their links. */
 			opened: () => [...this.source.opened(), ...this.opened.map((link) => `note ${link}`)],
 			openNote: (project?: string) => this.openNote(project ?? null),

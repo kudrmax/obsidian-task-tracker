@@ -122,12 +122,12 @@ export interface DragProps {
 	readonly plus: ReactNode;
 	/** How a project lifted in the tree is drawn, by its node (F215). */
 	readonly project: (node: string) => ReactNode;
-	/** A tick under the finger as a card lifts: the host's haptics. */
-	readonly onLift: () => void;
+	/** A tick under the finger as a card, the plus, a section or a project lifts, and as it lands in a new place (F171): the host's haptics. */
+	readonly tick: () => void;
 	readonly children: ReactNode;
 }
 
-export function Drag({ doc, carried, plus, project, onLift, children }: DragProps) {
+export function Drag({ doc, carried, plus, project, tick, children }: DragProps) {
 	const api = useScreenApi();
 	const [presses] = useState(() => new TouchPresses());
 	const options = useMemo((): PressOptions & MouseSensorOptions => ({ busy: () => holdsPointer(api.getState().gesture), presses }), [api, presses]);
@@ -302,6 +302,11 @@ export function Drag({ doc, carried, plus, project, onLift, children }: DragProp
 		justMoved.current = true;
 		api.getState().setPlusAt({ into: list as ListId, index: order.indexOf(overId) + (below ? 1 : 0) });
 	};
+	/** What a let-go does, with its tick when it lands somewhere new (F171). */
+	const landed = (write: () => void, moves = true) => {
+		if (moves) tick();
+		write();
+	};
 	/** The plus let go in a list: the field opens where the rows parted for it, at the level its swipes there set. */
 	const dropPlus = (event: DragEndEvent) => {
 		const list = containerOf(event.active);
@@ -310,14 +315,14 @@ export function Drag({ doc, carried, plus, project, onLift, children }: DragProp
 		api.getState().setPlusAt(null);
 		api.getState().setPlusMinute(null);
 		api.getState().release("drag");
-		if (minute !== null) return api.getState().openEntry({ list: "day", before: null, dayOffset: api.getState().dayOffset, at: minute });
+		if (minute !== null) return landed(() => api.getState().openEntry({ list: "day", before: null, dayOffset: api.getState().dayOffset, at: minute }));
 		/** Let go over nothing (its ring, between the columns), the plus opens nothing. */
 		if (list === null || event.over === null || event.active.id === NEW_SLOT) return;
 		const rows = rowsOf(list);
 		const index = order.indexOf(PLUS);
 		const near = (id: string | undefined) => rows.find((row) => row.id === id);
 		const depth = sideLevel(event, spotKey(list, order, PLUS), (wanted) => levelBetween(levels, near(order[index - 1]), near(order[index + 1]), wanted));
-		api.getState().openEntry({ list: list as ListId, ...slotOf(rows, order, PLUS), dayOffset: api.getState().dayOffset, depth });
+		landed(() => api.getState().openEntry({ list: list as ListId, ...slotOf(rows, order, PLUS), dayOffset: api.getState().dayOffset, depth }));
 	};
 	/**
 	 * Over a place that refuses the card, its place goes back where it was taken (the screen as read): let go there, it
@@ -464,14 +469,14 @@ export function Drag({ doc, carried, plus, project, onLift, children }: DragProp
 		if (project !== null) {
 			screen.liftProject(project);
 			setActive(String(lifted.id));
-			return onLift();
+			return tick();
 		}
 		if (isPlus(lifted.id)) {
 			screen.openEntry(null);
 			screen.select(null);
 			if (lifted.id === PLUS) screen.startCarry([], true);
 			setActive(String(lifted.id));
-			return onLift();
+			return tick();
 		}
 		screen.lift(String(lifted.id));
 		screen.startCarry([String(lifted.id)], false);
@@ -486,7 +491,7 @@ export function Drag({ doc, carried, plus, project, onLift, children }: DragProp
 		carriedAt.current = block?.start ?? null;
 		liftAt.current = block?.start ?? null;
 		setOrigin(container === null ? null : { container, ...slotOf(rows, itemsOf(lifted), String(lifted.id)), depth, at: block?.start ?? null });
-		onLift();
+		tick();
 	};
 	/**
 	 * Over another list, the card moves into it at once, as dnd-kit's «multiple containers» example does: the screen draws
@@ -522,17 +527,18 @@ export function Drag({ doc, carried, plus, project, onLift, children }: DragProp
 		setActive(null);
 		const screen = api.getState();
 		if (liftedNode(lifted.id) !== null) {
-			screen.dropProject(treeGapAt(), shiftNow(event));
+			if (screen.dropProject(treeGapAt(), shiftNow(event))) tick();
 			return screen.release("drag");
 		}
 		if (lifted.id === PLUS && screen.treeGap !== null) {
-			screen.openTreeName(screen.treeGap.gap, shiftNow(event));
+			if (screen.openTreeName(screen.treeGap.gap, shiftNow(event))) tick();
 			return screen.release("drag");
 		}
 		if (lifted.id === PLUS) screen.endCarry("nowhere");
 		if (isPlus(lifted.id)) return dropPlus(event);
 		const onRow = screen.treeOver;
 		if (onRow !== null) {
+			tick();
 			screen.carryOnNode(onRow);
 			return screen.drop(String(lifted.id), null);
 		}
@@ -566,18 +572,19 @@ export function Drag({ doc, carried, plus, project, onLift, children }: DragProp
 			const ids = itemsOf(lifted);
 			const heads = sectionsOf(sectionList);
 			const order = sectionOrder(ids, heads, ids.indexOf(id), over ? ids.indexOf(String(over.id)) : -1);
-			return api.getState().dropSection(sectionList as ListId, id, order === ids ? null : { before: sectionBefore(order, heads, id) });
+			return landed(() => api.getState().dropSection(sectionList as ListId, id, order === ids ? null : { before: sectionBefore(order, heads, id) }), order !== ids);
 		}
 		if (container === CALENDAR) {
 			const at = carriedAt.current;
 			const to: Destination | null = at === null ? null : { list: "day", before: null, dayOffset: api.getState().dayOffset, at };
 			const still = to === null || !api.getState().changes(id, to) || !api.getState().takes(id, to);
-			return api.getState().drop(id, still ? null : to);
+			return landed(() => api.getState().drop(id, still ? null : to), !still);
 		}
 		const depth = sideLevel(event, spotKey(container, orderAfter(lifted, over), id), (wanted) => projected(lifted, over, wanted) ?? 0);
 		const slot = slotOf(rowsOf(container), orderAfter(lifted, over), id);
 		const to: Destination = { list: container as ListId, ...slot, dayOffset: api.getState().dayOffset, depth };
-		api.getState().drop(id, !api.getState().changes(id, to) || !api.getState().takes(id, to) ? null : to);
+		const moves = api.getState().changes(id, to) && api.getState().takes(id, to);
+		landed(() => api.getState().drop(id, moves ? to : null), moves);
 	};
 	const cancel = () => {
 		api.getState().endCarry("nowhere");

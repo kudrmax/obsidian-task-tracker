@@ -1,7 +1,7 @@
 /** The block a person sees in the note's reading view. */
 const BLOCK = ".markdown-reading-view .tc-note-block";
 
-/** The block as it stands: its height, what its rows hold and show, its labels, its last card's bottom, its foot's top. */
+/** The block as it stands: its height, what its list holds and shows, its last card's bottom, its foot's top. */
 const blockNow = (t) =>
 	t.cdp.eval(`(() => {
 		const block = document.querySelector('${BLOCK}');
@@ -10,19 +10,19 @@ const blockNow = (t) =>
 		const cards = [...block.querySelectorAll(".tc-note-rows .tc-card[data-id]")];
 		const last = cards.length ? Math.max(...cards.map((c) => c.getBoundingClientRect().bottom)) : null;
 		const foot = block.querySelector("button.tc-plus").getBoundingClientRect();
-		return { height: block.getBoundingClientRect().height, top: block.getBoundingClientRect().top, scrolls: rows.scrollHeight > rows.clientHeight + 1, cards: cards.length, labels: [...block.querySelectorAll(".tc-row-label")].map((e) => e.textContent), last, footTop: foot.top, view: !!block.querySelector("button.tc-view-btn"), tallest: parseFloat(getComputedStyle(block).maxHeight) };
+		return { height: block.getBoundingClientRect().height, top: block.getBoundingClientRect().top, scrolls: rows.scrollHeight > rows.clientHeight + 1, cards: cards.length, byProject: !!block.querySelector(".tc-note-rows [data-list=projects]"), last, footTop: foot.top, view: !!block.querySelector("button.tc-view-btn"), tallest: parseFloat(getComputedStyle(block).maxHeight) };
 	})()`);
 
 /**
- * A project note's block (F278–F282; `docs/plugin/screen.md` «Блок в заметке проекта»): its lists stacked under their
- * labels as Rows draws them, no calendar; the frame as tall as its tasks, growing with a new one, the note scrolling past
- * it; a very long one scrolls inside the frame, which stops at the tallest a block may be. Its bottom row: Undo, the view
- * button with the note's own modes, the plus.
+ * A project note's block (F278–F282; `docs/plugin/screen.md` «Блок в заметке проекта»; Decision 176): its project's
+ * tasks by project, no calendar; the frame as tall as its tasks, growing with a new one, the note scrolling past it; a very
+ * long one scrolls inside the frame, which stops at the tallest a block may be. Its bottom row: Undo, the view button with
+ * the note's own modes, the plus.
  */
 export default {
 	name: "e34-note-block",
 	features: ["F278–F282: a project note's block, as tall as its tasks"],
-	cases: ["as tall as its tasks", "a long one scrolls inside", "rows and the view button"],
+	cases: ["as tall as its tasks", "a long one scrolls inside", "by project and the view button"],
 	async run(t, item) {
 		if (item === "as tall as its tasks") {
 			/** A project's block as the plugin mounts it: «Отпуск», with one task of its own. */
@@ -50,19 +50,19 @@ export default {
 			await t.shot("note-long");
 		}
 
-		if (item === "rows and the view button") {
+		if (item === "by project and the view button") {
 			await t.stand('step("step-one-column")');
 			await t.stand("openNote()");
 			await t.sleep(1200);
 			const now = await blockNow(t);
-			t.expect(JSON.stringify(now.labels) === JSON.stringify(["Inbox", "Backlog", "Soon", "Today"]), `the block's lists stacked under their labels: ${JSON.stringify(now.labels)}`);
+			t.expect(now.byProject, `the block shows its project's tasks by project: ${JSON.stringify(now)}`);
 			t.expect(now.view, "the view button stands in the block's bottom row");
 			t.expect((await t.oracle.rect(`${BLOCK} .tc-timeline`)) === null, "no calendar in the block");
 			const button = await t.oracle.rect(`${BLOCK} button.tc-view-btn`);
 			if (t.platform === "phone") await t.input.tap(button.left + button.width / 2, button.top + button.height / 2);
 			else await t.input.click(button.left + button.width / 2, button.top + button.height / 2);
 			const menu = await t.waitFor(() => t.cdp.eval(`(() => { const p = document.querySelector(".tc-panel.is-view"); return p ? [...p.querySelectorAll(".tc-menu-row")].map((r) => r.textContent) : null; })()`));
-			t.expect(JSON.stringify(menu) === JSON.stringify(["Rows", "By project"]), `the block's View offers the note's own modes, Rows and By project (Decisions 165, 168): ${JSON.stringify(menu)}`);
+			t.expect(JSON.stringify(menu) === JSON.stringify(["By project"]), `the block's View offers the note's one mode, By project (Decisions 165, 176): ${JSON.stringify(menu)}`);
 			await t.shot("note-view");
 		}
 	},

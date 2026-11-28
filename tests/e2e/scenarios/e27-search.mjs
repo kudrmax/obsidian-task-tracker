@@ -10,8 +10,8 @@ const capsuleMore = ".task-calendar > .tc-capsule:not(.tc-select-capsule) .tc-mo
 
 export default {
 	name: "e27-search",
-	features: ["«⋯» (F261), Search (F250–F256), the Done column (F257)"],
-	cases: ["more", "find", "nothing", "done", "cmd-f"],
+	features: ["«⋯» (F261), Search (F250–F256), the Done column (F257), a found Done task outside Two columns (F258)"],
+	cases: ["more", "find", "nothing", "done", "cmd-f", "path", "done by project"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const rows = () => t.cdp.eval(`[...document.querySelectorAll(".tc-panel.is-more .tc-menu-label")].map((e) => e.textContent)`);
@@ -55,6 +55,45 @@ export default {
 			const panel = await t.oracle.rect(".tc-search.is-desk");
 			const view = await t.oracle.rect(".task-calendar");
 			t.expect(panel && Math.abs(panel.top - view.top - 16) < 1.5 && Math.abs(panel.x - view.x) < 1.5, `the panel hangs 16 under the view's top, in its middle: ${JSON.stringify({ panel, view })}`);
+			return;
+		}
+
+		if (item === "path") {
+			/** A project chosen (F254): each find shows its place among the projects small over its title. */
+			await t.setStop("inbox");
+			await t.stand('addFromOutside("inbox", "Покрасить стены 🗂️ Ремонт")');
+			await t.sleep(800);
+			const mark = await t.cdp.eval(`(() => { const c = [...document.querySelectorAll('[data-list] .tc-card[data-id]')].find((e) => e.querySelector('.tc-card-title')?.textContent === "Покрасить стены"); const m = c?.querySelector(".tc-project-mark"); if (!m) return null; const r = m.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+			if (!t.expect(mark !== null, "the task wears its project's folder")) return;
+			await tap(mark);
+			await t.sleep(700);
+			t.expect((await t.cdp.eval(`document.querySelector(".tc-filter-title")?.textContent ?? null`)) === "Ремонт", "a tap on the folder chooses the project");
+			await openMore();
+			await pressRow("Search");
+			await type("Покрасить");
+			const over = await t.cdp.eval(`[...document.querySelectorAll(".tc-search .tc-search-results .tc-card")].map((c) => [c.querySelector(".tc-card-over-text")?.textContent ?? null, c.querySelector(".tc-card-title")?.textContent])`);
+			t.expect(over.some(([path, title]) => title?.includes("Покрасить") && path === "Дом › Ремонт"), `under a chosen project a find shows its tree path over its title: ${JSON.stringify(over)}`);
+			await t.shot("search-path");
+			return;
+		}
+
+		if (item === "done by project") {
+			/** Outside Two columns no place shows Done (F258): a found task of Done opens on the full screen. */
+			await tap(await t.oracle.rect(".tc-view-btn"));
+			await t.sleep(400);
+			const by = await t.cdp.eval(`(() => { const b = [...document.querySelectorAll(".tc-panel.is-view .tc-menu-row")].find((e) => e.textContent.trim() === "By project"); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+			await tap(by);
+			await t.sleep(600);
+			await openMore();
+			await pressRow("Search");
+			const title = (await t.oracle.tasks("Done"))[0].title;
+			await type(title);
+			const row = await t.cdp.eval(`(() => { let inDone = false; for (const e of document.querySelectorAll(".tc-search .tc-search-results .tc-list-item > *")) { if (e.classList.contains("tc-group-head")) inDone = e.textContent.trim() === "Done"; else if (inDone && e.querySelector(".tc-card-title")?.textContent === ${JSON.stringify(title)}) { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; } } return null; })()`);
+			if (!t.expect(row !== null, `«${title}» is found under Done`)) return;
+			await tap(row);
+			await t.sleep(1000);
+			t.expect((await t.cdp.eval(`document.querySelector(".tc-full.is-shown .tc-full-title")?.textContent ?? null`)) === title, `By project: the found Done task opens on the full screen: «${title}»`);
+			await t.shot("done-full");
 			return;
 		}
 
@@ -110,6 +149,8 @@ export default {
 		await t.sleep(1000);
 		t.expect(JSON.stringify(await t.oracle.columns()) === JSON.stringify(["Done", "Inbox"]), `Done stands left of Inbox: ${JSON.stringify(await t.oracle.columns())}`);
 		t.expect((await ringed()).includes(done), `the found card of Done wears the ring: ${JSON.stringify(await ringed())}`);
+		const pill = await t.cdp.eval(`(() => { const wheel = document.querySelector(".task-calendar > .tc-seg"); const pill = wheel.querySelector(".tc-seg-pill").getBoundingClientRect(); return [...wheel.querySelectorAll(".tc-seg-view .tc-seg-icon")].filter((e) => { const r = e.getBoundingClientRect(); const x = r.left + r.width / 2; return x > pill.left && x < pill.right; }).map((e) => e.getAttribute("aria-label")); })()`);
+		t.expect(pill.length === 1, `at Done the wheel's pill narrows to Inbox alone (F257): ${JSON.stringify(pill)}`);
 		const view = await t.oracle.rect(".task-calendar");
 		if (t.platform === "phone") await t.input.swipe({ x: view.x + 100, y: view.y }, { x: view.x - 120, y: view.y }, { steps: 8 });
 		else {

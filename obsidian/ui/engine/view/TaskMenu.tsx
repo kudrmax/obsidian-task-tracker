@@ -4,7 +4,7 @@ import { type BlockLook, MenuLayer, secondaryClick, useMenuFrom, useMenuOrigin }
 import { monthGrid, monthOf, monthTitle } from "../layout/month";
 import type { ListPlaceId, MenuAction, MenuActionGroup, MenuStatusId, ReminderKind, RepeatChange, TaskMenuActionId, TaskMenuModel } from "../port";
 import { type Asking, type Layer, useScreen, useScreenApi } from "../store";
-import { CardFace } from "./Card";
+import { CardFace, type OnLink } from "./Card";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
 import { Row, RowGroup } from "./MenuRows";
@@ -237,7 +237,7 @@ export function taskGroups(layer: Layer, typing: boolean, model: TaskMenuModel, 
 				groups.push(<TileGroup key={group} kind="is-priority" rows={tileRows(model.levels.map((level) => ({ label: level.prefix, icon: "priority" as const, color: level.color, on: level.on, disabled: actions[0]?.disabled, onPick: () => pick({ kind: "priority", prefix: level.prefix }) })))} />);
 				break;
 			case "labels":
-				groups.push(<TileGroup key={group} kind="is-priority is-label" rows={tileRows(model.labels.map((label) => ({ label: label.name, icon: "label" as const, color: label.color, on: label.on, disabled: actions[0]?.disabled, onPick: () => pick({ kind: "label", name: label.name }) })))} />);
+				groups.push(<TileGroup key={group} kind="is-priority is-label" rows={tileRows(model.labels.map((label) => ({ label: label.name, icon: "label" as const, color: label.color, on: label.on, disabled: actions[0]?.disabled, onPick: () => steps.actHere({ kind: "label", name: label.name }) })))} />);
 				break;
 			case "copy":
 				/** The copy stands over the whole panel (Decision 120): its place among the groups draws nothing. */
@@ -394,6 +394,14 @@ export function MonthGrid({ today, picked, onPick }: { readonly today: string; r
  * Obsidian's own markdown as on the full screen, the copy as wide as the menu (Decision 124, Max's variant 2).
  */
 function MenuCopy({ id, look, notes, notesOf }: { readonly id: string; readonly look: BlockLook | null; readonly notes: string | null; readonly notesOf: string | null }) {
+	const api = useScreenApi();
+	const { notes: vault, win } = useHost();
+	/** A link of the title tapped (F78): the menu closes, a note opens in a new tab, an address in the browser. */
+	const onLink: OnLink = (link) => {
+		api.getState().closeLayer();
+		if (link.kind === "note") vault?.open(link.target);
+		else win.open(link.target, "_blank", "noopener");
+	};
 	const face = useScreen((s) => s.shown.cards[id] ?? s.full?.task.faces[id]);
 	const block = useScreen((s) => s.shown.day.blocks.find((b) => b.id === id));
 	const event = useScreen((s) => s.shown.day.events.find((e) => e.id === id) ?? s.shown.day.allDay.find((e) => e.id === id));
@@ -413,13 +421,13 @@ function MenuCopy({ id, look, notes, notesOf }: { readonly id: string; readonly 
 	if (block)
 		return (
 			<div className={`tc-lifted is-block is-whole${notes ? " has-notes" : ""}`} data-lifted={id}>
-				<CardFace face={face} block={look ?? { corner: null, pill: null, clock: block.clock }} className={`tc-block-card${selected ? " is-selected" : ""}`}>
+				<CardFace face={face} block={look ?? { corner: null, pill: null, clock: block.clock }} onLink={onLink} className={`tc-block-card${selected ? " is-selected" : ""}`}>
 					{notes ? <CopyNotes text={notes} of={notesOf} /> : null}
 				</CardFace>
 			</div>
 		);
 	return (
-		<CardFace face={face} className={`tc-lifted is-whole${notes ? " has-notes" : ""}`} data-lifted={id}>
+		<CardFace face={face} onLink={onLink} className={`tc-lifted is-whole${notes ? " has-notes" : ""}`} data-lifted={id}>
 			{notes ? <CopyNotes text={notes} of={notesOf} /> : null}
 		</CardFace>
 	);

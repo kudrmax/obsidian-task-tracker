@@ -79,6 +79,9 @@ const EVERY = "";
 const readyKey = (id: string, to: Destination): string => JSON.stringify([id, to.before, to.depth ?? null, to.section ?? null]);
 
 const COLUMNS: Readonly<Record<FunnelList, DropColumn>> = { inbox: "inbox", backlog: "backlog", soon: "soon", day: "day" };
+/** No filter: every task's context. */
+const NO_FILTER = { node: null, project: null } as const;
+
 /** The column of the core a list is, where a task is carried and typed into; Done and By project are none (Done's cards are only tapped, By project's go by their parts). */
 const DROP_COLUMNS: Readonly<Record<ShownList, DropColumn | null>> = { ...COLUMNS, done: null, projects: null };
 /** By project's cards are carried and typed in by their parts, and picked as their tasks' own columns allow (F235, Decision 175). */
@@ -129,8 +132,11 @@ class CoreReads {
 		return view;
 	}
 
+	/** A screen gone: a note's By project list no screen fixed to its node draws any more is read no more. */
 	release(view: CorePort): void {
 		this.screens.delete(view);
+		const node = view.fixedNode();
+		if (node !== null && ![...this.screens].some((other) => other.fixedNode() === node)) this.fixedLists.delete(node);
 	}
 
 	dispose(): void {
@@ -169,9 +175,10 @@ class CoreReads {
 		if (this.queued) return this.queued;
 		const run = this.reads.then(async () => {
 			this.queued = null;
-			this.base = await this.core.tasks.reader(null);
+			const base = await this.core.tasks.reader(null);
+			await Promise.all([...this.fixedLists.keys()].map((node) => this.readFixed(node)));
+			this.base = base;
 			this.readers.clear();
-			this.fixedLists.clear();
 			this.changed();
 			for (const wide of [...this.funnels.keys()].filter((kept) => !this.wanted.has(kept))) this.funnels.delete(wide);
 			await Promise.all([...this.wanted].map((wide) => this.askView(wide)));
@@ -217,22 +224,25 @@ class CoreReads {
 	treeRows: readonly ProjectsRow[] = [];
 	/** By project's list of each node the main screen draws it for (`EVERY` for All), as the core read it last; none while the mode draws none. */
 	readonly projectLists = new Map<string, ProjectsList>();
-	/** By project's list of each node a fixed screen (a note's block) draws it for, read once per read of the file. */
-	private readonly fixedLists = new Map<string, ProjectsList | "asked">();
+	/** By project's list of each node a fixed screen (a note's block) draws it for, read again with every read of the file; null until first in. */
+	private readonly fixedLists = new Map<string, ProjectsList | null>();
 
-	/** By project's list of `node` for a screen fixed to it: as read once for this read of the file; null until it is in. */
+	/** By project's list of `node` for a screen fixed to it, as read with the last read of the file; null until it is first in. */
 	fixedList(node: string): ProjectsList | null {
-		const kept = this.fixedLists.get(node);
-		if (kept !== undefined) return kept === "asked" ? null : kept;
-		this.fixedLists.set(node, "asked");
-		void this.core.tasks.projectsScreen(node === EVERY ? undefined : (node as ProjectsNodeId)).then(
-			(view) => {
-				this.fixedLists.set(node, new ProjectsList(view));
-				this.changed();
-			},
-			() => this.fixedLists.delete(node),
-		);
+		if (this.fixedLists.has(node)) return this.fixedLists.get(node) ?? null;
+		this.fixedLists.set(node, null);
+		void this.readFixed(node).then(() => this.changed());
 		return null;
+	}
+
+	/** `node`'s By project list read anew while a screen still draws it; a failed read keeps the last one. */
+	private async readFixed(node: string): Promise<void> {
+		try {
+			const list = new ProjectsList(await this.core.tasks.projectsScreen(node === EVERY ? undefined : (node as ProjectsNodeId)));
+			if (this.fixedLists.has(node)) this.fixedLists.set(node, list);
+		} catch {
+			if (this.fixedLists.get(node) === null) this.fixedLists.delete(node);
+		}
 	}
 
 	/** A write of the device's view (the mode, Subprojects): every screen reads its view again once it is kept. */
@@ -346,6 +356,11 @@ export class CorePort implements ScreenPort {
 	/** Another screen's port over the same read, fixed to `context` (without one, a main screen in the device's filter), standing at `screen` (the main screen, a narrow one, when absent). */
 	within(context?: ScreenContext, screen: ScreenPlace = MAIN_NARROW): CorePort {
 		return this.shared.view(context ?? null, screen);
+	}
+
+	/** The node a fixed screen (a note's block) is drawn for; null for a main screen. */
+	fixedNode(): string | null {
+		return this.fixed ? (this.fixed.node ?? EVERY) : null;
 	}
 
 	/** This screen's port is let go: its screen is gone. */
@@ -478,7 +493,7 @@ export class CorePort implements ScreenPort {
 		const rows = this.shared.treeRows;
 		if (lifted !== null && !rows.some((row) => row.node === lifted)) return null;
 		const landing = projectsDrop(rows, gap, shift, lifted);
-		return { depth: landing.depth };
+		return { depth: landing.depth, moves: landing.moves };
 	}
 
 	async moveProject(node: string, gap: number, shift: number): Promise<void> {
@@ -877,16 +892,21 @@ export class CorePort implements ScreenPort {
 	async reveal(id: string): Promise<Revealed | null> {
 		const item = this.reader.item(id) ?? this.shared.reader(EVERY).item(id);
 		if (!item) return null;
-		const screen = await this.core.tasks.reveal(item);
 		const filter = this.filter();
-		const hides = filter !== null && (await this.core.tasks.filterHides(item, filter.node));
+		const found = await this.core.tasks.foundAt(item, { node: filter?.node ?? null, wide: this.screen.wide, note: this.screen.note !== null });
+		const kept = filter ? { node: filter.node, project: filter.project } : NO_FILTER;
+		if (found.kind === "full") {
+			await this.refresh();
+			return { list: "done", day: null, context: kept, full: true };
+		}
 		/** A main screen follows the device's filter (Decision 162): a found task it hides takes the filter off there. */
-		if (hides && !this.fixed) await this.clearFilter();
+		if (found.clearsFilter && !this.fixed) await this.clearFilter();
 		await this.refresh();
-		const context = hides || !filter ? { node: null, project: null } : { node: filter.node, project: filter.project };
-		if (screen.kind === "day") return { list: "day", day: this.core.days.offset(this.core.days.today(), screen.date), context };
+		const context = found.clearsFilter ? NO_FILTER : kept;
+		const screen = found.screen;
+		if (screen.kind === "day") return { list: "day", day: this.core.days.offset(this.core.days.today(), screen.date), context, full: false };
 		const list = FOUND_LIST[screen.list];
-		return { list, day: null, context: { ...context, done: SHOWS_DONE[list] } };
+		return { list, day: null, context: { ...context, done: SHOWS_DONE[list] }, full: false };
 	}
 
 	moreRows(): readonly MoreRow[] {
@@ -1124,7 +1144,8 @@ export class CorePort implements ScreenPort {
 
 	/** By project's list as this screen draws it; null while the mode draws none. */
 	private projectsList(): ProjectsList | null {
-		if (this.fixed) return this.view().source === "projectsScreen" ? this.shared.fixedList(this.context) : null;
+		const node = this.fixedNode();
+		if (node !== null) return this.view().source === "projectsScreen" ? this.shared.fixedList(node) : null;
 		return this.shared.projectLists.get(this.context) ?? null;
 	}
 

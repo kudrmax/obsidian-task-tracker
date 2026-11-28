@@ -56,7 +56,7 @@ const FILE = [
 async function setup(node = "project:Q") {
 	const store = new InMemoryTaskFileStore(FILE);
 	const state = memoryProjectsScreen();
-	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, state);
+	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, state, undefined, true);
 	await svc.selectProjectNode(node);
 	const openDone = () => state.set({ ...state.get(), doneOpen: true });
 	return { store, svc, openDone };
@@ -189,7 +189,7 @@ describe("a folder (🗃️) under a held card", () => {
 
 	async function folderSetup(node: string) {
 		const store = new InMemoryTaskFileStore(WITH_FOLDER);
-		const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, memoryProjectsScreen());
+		const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, memoryProjectsScreen(), undefined, true);
 		await svc.selectProjectNode(node);
 		return { store, svc };
 	}

@@ -48,7 +48,7 @@ const FILE = [
 function setup(text = FILE) {
 	const store = new InMemoryTaskFileStore(text);
 	const settings = new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "Fast", color: "green" }] });
-	return { store, svc: new TaskServiceImpl(store, settings, clock) };
+	return { store, svc: new TaskServiceImpl(store, settings, clock, undefined, undefined, undefined, undefined, true) };
 }
 
 type Svc = ReturnType<typeof setup>["svc"];
@@ -163,7 +163,7 @@ describe("a key given before another write moved the lines", () => {
 		const settings = new FakeSettingsStore();
 		const identity = new TaskIdentity();
 		const history = new UndoHistory(store, identity);
-		const svc = new TaskServiceImpl(store, settings, clock, history, undefined, undefined, identity);
+		const svc = new TaskServiceImpl(store, settings, clock, history, undefined, undefined, identity, true);
 		const read = await byTitle(svc);
 		await svc.setPriority(read.B.key, "p1");
 		await svc.rename(read.B.key, "B renamed");

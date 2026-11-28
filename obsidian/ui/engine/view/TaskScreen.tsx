@@ -85,7 +85,7 @@ export function TaskScreen({ store, host, place }: { readonly store: ScreenStore
 		<StoreContext.Provider value={store}>
 			<HostContext.Provider value={host}>
 				<Layers>
-					<Drag doc={host.doc} carried={carried} plus={CARRIED_PLUS} project={(node) => <CarriedProject node={node} />} onLift={() => host.haptics.tap()}>
+					<Drag doc={host.doc} carried={carried} plus={CARRIED_PLUS} project={(node) => <CarriedProject node={node} />} tick={() => host.haptics.tap()}>
 						<Root place={place} store={store} />
 					</Drag>
 				</Layers>

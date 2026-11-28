@@ -6,10 +6,13 @@
  * the Mac ⌘-click picks, Shift-click a run, a click on a picked card opens the menu beside it, Escape lets them go. The
  * tasks file says what was written.
  */
+/** A task's own line of the file: its title whole, not the start of another's («… 1» is not «… 12»). */
+const lineOf = (title) => (line) => line.startsWith("- [") && ` ${line} `.includes(` ${title} `);
+
 export default {
 	name: "e28-select",
 	features: ["Select tasks and bulk actions (F135–F145)"],
-	cases: ["select", "exit", "mod-click"],
+	cases: ["select", "exit", "mod-click", "repeat and section"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const key = async (k, code, vk, modifiers = 0) => {
@@ -72,6 +75,50 @@ export default {
 
 		await tap(await t.oracle.rect(".task-calendar > button.tc-select-menu"));
 		await t.sleep(500);
+		if (item === "repeat and section") {
+			const words = (await bulk())?.words ?? [];
+			t.expect(words.includes("Repeat") && words.includes("Section"), `the menu for both offers Repeat and Section (F140): ${JSON.stringify(words)}`);
+			const repeat = await tile("Repeat");
+			if (!t.expect(repeat !== null, "Repeat is a row of the menu")) return;
+			await tap(repeat);
+			await t.sleep(500);
+			const days = await tile("days");
+			if (!t.expect(days !== null, "Repeat's page offers days")) return;
+			await tap(days);
+			await t.sleep(300);
+			t.expect(!(await t.stand("fileText()")).includes("🔁"), "nothing is written while the menu is open");
+			await key("Escape", "Escape", 27);
+			await t.sleep(900);
+			const file = (await t.stand("fileText()")).split("\n");
+			const repeats = [first, second].map((title) => file.find(lineOf(title)) ?? "");
+			t.expect(repeats.every((line) => line.includes("🔁 every day")), `both repeat every day once the menu closes (F140): ${JSON.stringify(repeats)}`);
+
+			t.expect(await t.cdp.eval(`!document.querySelector(".task-calendar.is-selecting")`), "Repeat ends Select tasks once the menu closes");
+			/** Section, for tasks of one list with sections: both move into the section picked. */
+			await tap(await t.oracle.rect(".task-calendar > .tc-capsule:not(.tc-select-capsule) .tc-more-open"));
+			await t.sleep(400);
+			await tap(await t.cdp.eval(`(() => { const b = [...document.querySelectorAll(".tc-panel.is-more button")].find((e) => e.textContent.trim() === "Select tasks"); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`));
+			await t.sleep(500);
+			const [, , , fourth, fifth] = (await t.oracle.tasks("Inbox")).filter((task) => task.status === " ").map((task) => task.title);
+			await tap(await card(fourth));
+			await tap(await card(fifth));
+			await tap(await t.oracle.rect(".task-calendar > button.tc-select-menu"));
+			await t.sleep(500);
+			const section = await tile("Section");
+			if (!t.expect(section !== null, "Section is a row of the menu")) return;
+			await tap(section);
+			await t.sleep(500);
+			const morning = await tile("Morning");
+			if (!t.expect(morning !== null, `Section's page offers the presets: ${JSON.stringify((await bulk())?.words)}`)) return;
+			await tap(morning);
+			await t.sleep(900);
+			const text = (await t.stand("fileText()")).split("\n");
+			const head = text.findIndex((line) => line === "### Morning");
+			const at = [fourth, fifth].map((title) => text.findIndex(lineOf(title)));
+			t.expect(head >= 0 && at.every((i) => i > head), `both stand under «Morning» in the file: ${head} ${JSON.stringify(at)}`);
+			t.expect(await t.cdp.eval(`!document.querySelector(".task-calendar.is-selecting")`), "Section ends Select tasks");
+			return;
+		}
 		const menu = await bulk();
 		t.expect(menu?.title === "2 tasks" && menu.words.includes("Done") && menu.words.includes("Delete") === false, `«⋯» opens the menu for both: ${JSON.stringify(menu)}`);
 		const done = await tile("Done");

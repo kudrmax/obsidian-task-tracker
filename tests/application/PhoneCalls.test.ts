@@ -60,7 +60,7 @@ const LUNCH = "- [ ] Lunch ⏰ 2026-11-04 13:00-14:00 🔁 every day";
 
 function service(text: string | null = FILE): { store: InMemoryTaskFileStore; svc: TaskServiceImpl } {
 	const store = new InMemoryTaskFileStore(text);
-	return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(settingsFrom(JSON.parse(SETTINGS))), clock, new UndoHistory(store)) };
+	return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(settingsFrom(JSON.parse(SETTINGS))), clock, new UndoHistory(store), undefined, undefined, undefined, true) };
 }
 
 const context = (tasks: string | null = FILE, extra: Partial<DoorContext> = {}): DoorContext => ({ tasks, settings: SETTINGS, nowMs: NOW.getTime(), ...extra });
@@ -250,6 +250,8 @@ const TASK_CASES: readonly Case[] = [
 	{ method: "filterHides", args: (s) => [named(s, "Idea"), "project:Окружение"] },
 	{ method: "filterHides", args: (s) => [named(s, "Someday"), "project:Окружение"] },
 	{ method: "filterHides", args: (s) => [named(s, "Idea"), null], text: null },
+	{ method: "foundAt", args: (s) => [named(s, "Idea"), { node: "project:Окружение", wide: false, note: false }] },
+	{ method: "foundAt", args: (s) => [named(s, "Someday"), { node: null, wide: true, note: false }] },
 	{ method: "setProjectsPanel", args: () => [true] },
 	{ method: "setViewMode", args: () => ["rows"] },
 	{ method: "setNoteViewMode", args: () => ["byProject"] },

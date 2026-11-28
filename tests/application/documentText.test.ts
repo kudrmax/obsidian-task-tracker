@@ -13,7 +13,7 @@ const TEXT = "## Now\n\n- [ ] A ⏰ 2026-10-29 10:00\n- [ ] B 🚨 2026-10-30 10
 describe("documentText", () => {
 	it("TaskRules.change writes what the service writes", async () => {
 		const store = new InMemoryTaskFileStore(TEXT);
-		const svc = new TaskServiceImpl(store, new FakeSettingsStore(), { now: () => NOW });
+		const svc = new TaskServiceImpl(store, new FakeSettingsStore(), { now: () => NOW }, undefined, undefined, undefined, undefined, true);
 		const view = await svc.dayView("2026-10-30");
 		await svc.setStatus(view.slotted[0].key, "done");
 		const rules = new TaskRules(new FakeSettingsStore(), { now: () => NOW });

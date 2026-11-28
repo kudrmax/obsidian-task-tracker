@@ -57,7 +57,7 @@ const FILE = [
 function setup(text = FILE) {
 	const store = new InMemoryTaskFileStore(text);
 	const state = memoryProjectsScreen();
-	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, state);
+	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, state, undefined, true);
 	return { store, svc, state };
 }
 
@@ -280,12 +280,12 @@ describe("the tree's gaps", () => {
 		const view = await setup().svc.projectsScreen();
 		const gap = view.rows.findIndex((r) => r.title === "Свидание");
 		expect(projectsLevels(view.rows, gap)).toEqual({ min: 1, max: 3 });
-		expect(projectsGap(view.rows, gap, 1)).toEqual({ place: { parent: "Окружение в Сербии", before: "Свидание" }, depth: 1 });
-		expect(projectsGap(view.rows, gap, 3)).toEqual({ place: { parent: "Приложения для знакомств", before: null }, depth: 3 });
+		expect(projectsGap(view.rows, gap, 1)).toEqual({ place: { parent: "Окружение в Сербии", before: "Свидание" }, depth: 1, moves: true });
+		expect(projectsGap(view.rows, gap, 3)).toEqual({ place: { parent: "Приложения для знакомств", before: null }, depth: 3, moves: true });
 		expect(projectsGap(view.rows, gap, 0)).toMatchObject({ depth: 1 });
 		const end = view.rows.findIndex((r) => r.kind === "none");
-		expect(projectsGap(view.rows, end, 0)).toEqual({ place: { parent: null, before: null }, depth: 0 });
-		expect(projectsGap(view.rows, 0, 0)).toEqual({ place: { parent: null, before: "Окружение в Сербии" }, depth: 0 });
+		expect(projectsGap(view.rows, end, 0)).toEqual({ place: { parent: null, before: null }, depth: 0, moves: true });
+		expect(projectsGap(view.rows, 0, 0)).toEqual({ place: { parent: null, before: "Окружение в Сербии" }, depth: 0, moves: true });
 	});
 
 	it("leave the lifted project and its branch out", async () => {
@@ -293,7 +293,7 @@ describe("the tree's gaps", () => {
 		const lifted = "project:Где знакомиться";
 		const gap = view.rows.findIndex((r) => r.title === "Свидание");
 		expect(projectsLevels(view.rows, gap, lifted)).toEqual({ min: 1, max: 1 });
-		expect(projectsGap(view.rows, gap, 2, lifted)).toEqual({ place: { parent: "Окружение в Сербии", before: "Свидание" }, depth: 1 });
+		expect(projectsGap(view.rows, gap, 2, lifted)).toEqual({ place: { parent: "Окружение в Сербии", before: "Свидание" }, depth: 1, moves: false });
 	});
 });
 
@@ -302,12 +302,12 @@ describe("the one move to projects, whatever the first write is", () => {
 	const notes = { list: () => [{ name: "Дружба", path: "Дружба.md", link: "Дружба" }, { name: "Спорт", path: "Спорт.md", link: "Спорт" }], onChange: () => () => undefined };
 	const service = (text: string) => {
 		const store = new InMemoryTaskFileStore(text);
-		return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, null, notes) };
+		return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, null, notes, undefined, undefined, true) };
 	};
 
 	it("is written as soon as the file is read, as tidying is, no step of undo", async () => {
 		const store = new InMemoryTaskFileStore(OLD);
-		const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), notes);
+		const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), notes, undefined, undefined, true);
 		await svc.screen(T);
 		expect(store.text).toBe(["## Inbox", "", "- [ ] Позвонить 🗂️ Дружба", "- [ ] iPhone", "\t- [ ] План", "", "## Projects", "", "- Дружба [[Дружба]]", "- Спорт [[Спорт]]", "", "## Now", "", "## Soon", "", "## Backlog", "", "## Done", ""].join("\n"));
 		expect(await svc.projectsScreen()).toMatchObject({ missing: false });

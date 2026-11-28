@@ -1,7 +1,7 @@
 import { CorePort, type MoreAssistant } from "../adapters/CorePort";
 import { DeviceSettings, type DeviceViewKeys } from "../adapters/DeviceSettings";
 import type { ScreenHostOptions } from "../host/ScreenHost";
-import { type MemoryCore, memoryCore, type MemoryModel, type MemoryTasksFile } from "../memoryCore";
+import { labelsNamed, type MemoryCore, memoryCore, type MemoryModel, type MemoryTasksFile } from "../memoryCore";
 import { dateOf, dayOf, fileText, LIST_NAMES, type ListKey, type MockFile, mockFile } from "./mockData";
 import { standEvents } from "./standEvents";
 
@@ -31,6 +31,8 @@ export interface StandSource {
 	moveFromOutside(title: string, list: ListKey, before: string | null): void;
 	/** The task titled `title` and its subtasks deleted from outside, as a hand edit or Sync deletes them. */
 	removeFromOutside(title: string): void;
+	/** The settings' labels: these names, each in the next preset colour. */
+	setLabels(names: readonly string[]): Promise<void>;
 }
 
 /** The made-up file as the core reads it: its lists, then the made-up projects' tree (`## Projects`, a folder marked 🗃️). */
@@ -72,6 +74,7 @@ export async function standSource(device: DeviceViewKeys, onError: (error: unkno
 		addFromOutside: (list, title) => file.replace(withLine(file, list, `- [ ] ${title}${list === "now" ? ` 📅 ${dateOf(dayOf(clock()))}` : ""}`)),
 		moveFromOutside: (title, list, before) => file.replace(movedLine(file, title, list, before)),
 		removeFromOutside: (title) => file.replace(withoutTask(file, title)),
+		setLabels: (names) => made.settings.update({ labels: labelsNamed(names) }),
 	};
 }
 const isTaskOf = (line: string, title: string) => new RegExp(`^\\s*- \\[.\\] (?:p\\d )?${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?: |$)`).test(line);

@@ -12,7 +12,7 @@ const labelled = () => new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ n
 
 function setup(text: string) {
 	const store = new InMemoryTaskFileStore(text);
-	return { store, svc: new TaskServiceImpl(store, labelled(), clock) };
+	return { store, svc: new TaskServiceImpl(store, labelled(), clock, undefined, undefined, undefined, undefined, true) };
 }
 
 describe("what a task may be given in its menu", () => {

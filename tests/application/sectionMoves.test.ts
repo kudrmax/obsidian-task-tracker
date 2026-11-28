@@ -64,7 +64,7 @@ class Phone {
 /** The plugin: its service over the same text. */
 async function pluginSections(text: string, move: { group: GroupName; place: GroupPlace } | null): Promise<GroupName[]> {
 	const store = new InMemoryTaskFileStore(text);
-	const svc = new TaskServiceImpl(store, new FakeSettingsStore(settingsFrom(SETTINGS as never)), { now: () => NOW }, new UndoHistory(store));
+	const svc = new TaskServiceImpl(store, new FakeSettingsStore(settingsFrom(SETTINGS as never)), { now: () => NOW }, new UndoHistory(store), undefined, undefined, undefined, true);
 	await svc.screen(T);
 	if (move) await svc.moveGroup("now", move.group, move.place);
 	const screen = await svc.screen(T);

@@ -250,7 +250,8 @@ class Call {
 		this.store = store;
 		this.identity = new TaskIdentity(context.ids);
 		this.rules = new TaskRules(store, clock, this.identity, context.ids !== undefined, { list: () => context.projects ?? [], ready: () => true });
-		this.reads = new TaskReads(this.rules, store, clock, { tree: () => this.tree(), screen: () => this.projectsScreen });
+		/** The iPhone app draws Rows until it drops it (Decision 176). */
+		this.reads = new TaskReads(this.rules, store, clock, { tree: () => this.tree(), screen: () => this.projectsScreen }, true);
 		this.writes = new TaskWrites(this.rules, this.reads);
 		this.text = context.tasks ?? null;
 	}
@@ -446,6 +447,10 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	firstView: (c, [wide, note]) => {
 		if (note !== true) c.keepProjectsScreen(gestureGone(c.projectsScreen));
 		return c.reads.firstView(wide === true, note === true);
+	},
+	foundAt: (c, [item, at]) => {
+		c.run(c.writes.revealUnfold(item as A));
+		return c.ask(c.reads.foundAtRead(item as A, at as A));
 	},
 	filterHides: (c, [item, filter]) => c.ask(c.reads.filterHidesRead(item as A, (filter ?? null) as string | null)),
 	startCarry: (c, [start, wide]) => c.keepProjectsScreen(carryStarted(c.projectsScreen, start as A, wide === true, c.tree())),

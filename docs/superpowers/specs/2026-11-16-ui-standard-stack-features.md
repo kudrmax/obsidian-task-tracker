@@ -18,17 +18,17 @@ Companion to [`2026-11-16-ui-standard-stack.md`](2026-11-16-ui-standard-stack.md
 
 - F10. One view mode per screen, kept on the device; default Two columns (on the phone named Columns). [`docs/plugin/screen.md` Режимы вида]
 - F11. View button: a round button (like the plus) wearing the current mode's icon; a tap opens the "View" list with a check at the current mode. [`docs/plugin/screen.md` Режимы вида]
-- F12. Modes: Two columns / Columns (everywhere), All columns (desktop only), Rows (everywhere), By project (everywhere). [`docs/plugin/screen.md` Режимы вида]
+- F12. Modes: Two columns / Columns (everywhere), All columns (desktop only), By project (everywhere); Rows removed by Max (2026-11-28, Decision 176). [`docs/plugin/screen.md` Режимы вида]
 - F13. View menu: under the modes, a separate "Subprojects" row with a check, only while a project or folder with subprojects is chosen; a tap toggles it and closes the menu; kept on the device, shared with the note block. [`docs/plugin/screen.md` Режимы вида]
 - F14. Subprojects off: subprojects' tasks leave every list, row, the timeline and By project, which keeps only the project's own part; a folder without the check is empty. [`docs/plugin/screen.md` Режимы вида]
 - F15. Choosing or clearing a project never changes the mode, and the mode never changes the project. [`docs/plugin/screen.md` Проекты: панель и фильтр]
 - F16. All columns (desktop): Inbox over Backlog, Soon, the day list and the timeline side by side, nothing slides; the three lists are equally wide; the divider sets the lists against the timeline, all four equal at the middle; the width is shared with Two columns. [`docs/plugin/screen.md` Режимы вида]
-- F17. Rows: Inbox, Backlog, Soon and the day list stacked, each under a small label (Inbox, Backlog, Soon, the day's name), the timeline on the right behind the divider with the day's title over it. [`docs/plugin/screen.md` Режимы вида]
-- F18. Rows: while all fit, each list is as tall as its tasks; long lists share the rest and scroll each by itself, each ending on a whole card with an empty strip under it (no card peeking); rows end above the bottom row of buttons. [`docs/plugin/screen.md` Режимы вида]
-- F19. Rows: while a card or the plus is carried, row heights stay; room for one more card opens only at the end of the list under the finger, inside its scroll. [`docs/plugin/screen.md` Режимы вида]
-- F20. Rows: a new task field grows its list while all fit; with no room, its list grows once just enough to show the field (and, on desktop, the capsule under it), taken from the tallest other list, and scrolls to the field. [`docs/plugin/screen.md` Режимы вида]
-- F21. Rows: a card that arrives, leaves or returns by Undo grows and shifts the rows along with its own motion. [`docs/plugin/screen.md` Режимы вида]
-- F22. Rows: the day changes only by the arrows over the timeline; a screen swipe doesn't turn days. [`docs/plugin/screen.md` Режимы вида]
+- F17. **Removed by Max (2026-11-28, Decision 176): no Rows mode.** Rows: Inbox, Backlog, Soon and the day list stacked, each under a small label (Inbox, Backlog, Soon, the day's name), the timeline on the right behind the divider with the day's title over it. [`docs/plugin/screen.md` Режимы вида]
+- F18. **Removed by Max (2026-11-28, Decision 176): no Rows mode.** Rows: while all fit, each list is as tall as its tasks; long lists share the rest and scroll each by itself, each ending on a whole card with an empty strip under it (no card peeking); rows end above the bottom row of buttons. [`docs/plugin/screen.md` Режимы вида]
+- F19. **Removed by Max (2026-11-28, Decision 176): no Rows mode.** Rows: while a card or the plus is carried, row heights stay; room for one more card opens only at the end of the list under the finger, inside its scroll. [`docs/plugin/screen.md` Режимы вида]
+- F20. **Removed by Max (2026-11-28, Decision 176): no Rows mode.** Rows: a new task field grows its list while all fit; with no room, its list grows once just enough to show the field (and, on desktop, the capsule under it), taken from the tallest other list, and scrolls to the field. [`docs/plugin/screen.md` Режимы вида]
+- F21. **Removed by Max (2026-11-28, Decision 176): no Rows mode.** Rows: a card that arrives, leaves or returns by Undo grows and shifts the rows along with its own motion. [`docs/plugin/screen.md` Режимы вида]
+- F22. **Removed by Max (2026-11-28, Decision 176): no Rows mode.** Rows: the day changes only by the arrows over the timeline; a screen swipe doesn't turn days. [`docs/plugin/screen.md` Режимы вида]
 - F23. Another project, mode, cleared filter or Subprojects toggle redraws the screen in place: no card flies in or slides apart. Only changes in the same view move (added, moved, removed card, Undo). [`docs/plugin/screen.md` Режимы вида]
 
 ## Ribbon, wheel and screen swipe (Two columns)
@@ -344,10 +344,10 @@ Companion to [`2026-11-16-ui-standard-stack.md`](2026-11-16-ui-standard-stack.md
 
 ## Note block (project note)
 
-- F278. At the end of a note attached to a project, a frame with that project's view: default Rows, By project via its view button; no tree, calendar or cross. [`docs/plugin/screen.md` Блок в заметке проекта]
+- F278. At the end of a note attached to a project, a frame with that project's tasks By project (Rows removed, Decision 176); no tree, calendar or cross. [`docs/plugin/screen.md` Блок в заметке проекта]
 - F279. Bottom of the frame: Undo, view button and plus. [`docs/plugin/screen.md` Блок в заметке проекта]
 - F280. The frame is as tall as its tasks, the note scrolls; a very long one scrolls inside. [`docs/plugin/screen.md` Блок в заметке проекта]
-- F281. The block's mode is kept on the device, one for all notes; its Subprojects row is the same setting as the main screen's. [`docs/plugin/screen.md` Блок в заметке проекта]
+- F281. The block's one mode is By project, checked in its view menu; its Subprojects row is the same setting as the main screen's. [`docs/plugin/screen.md` Блок в заметке проекта]
 - F282. Shown in Reading view and Live Preview, never written into the note; no block in a note without a project. [`docs/plugin/screen.md` Блок в заметке проекта]
 - F283. While focus is in the block, Cmd+Z, Cmd+Shift+Z and Cmd+F are the block's (not the note's); clicks inside don't put the note into editing. [`obsidian/ui/ProjectBlocks.ts`] (code only)
 - F284. The block redraws when the note switches between Reading and Live Preview or its content is replaced. [`obsidian/ui/ViewWatch.ts`] (code only) (check)

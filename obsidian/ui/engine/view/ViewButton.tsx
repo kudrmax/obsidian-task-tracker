@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 import { RowGroup } from "./MenuRows";
 
 /** The core's icon of a mode (a Lucide name, the Swift app's symbol) as the design draws it (board «Режим вида внизу»). */
-const ICON_OF: Readonly<Record<string, IconName>> = { "columns-2": "columns2", "columns-4": "columns4", "rows-3": "rows", "folder-tree": "byProject" };
+const ICON_OF: Readonly<Record<string, IconName>> = { "columns-2": "columns2", "columns-4": "columns4", "folder-tree": "byProject" };
 
 const iconOf = (name: string): IconName => ICON_OF[name] ?? "columns2";
 
