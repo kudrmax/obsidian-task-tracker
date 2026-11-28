@@ -195,6 +195,13 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 			lastOver.current = CANCEL;
 			return [{ id: CANCEL }];
 		}
+		/** A card over a column's title that takes it is over the title (F159); off it, the title is no longer the target. */
+		const title = underPointer.find((hit) => String(hit.id).startsWith(TITLE_TARGET));
+		if (title && titleTakes(args.active, title.data?.droppableContainer?.data.current as TitleData | undefined)) {
+			lastOver.current = title.id;
+			return [{ id: title.id }];
+		}
+		if (String(lastOver.current ?? "").startsWith(TITLE_TARGET)) lastOver.current = null;
 		/** Over the calendar the target is the calendar itself: the card's place there is at the minute under its top, among no rows. */
 		const onCalendar = underPointer.some((hit) => hit.id === CALENDAR_TARGET || hit.id === CALENDAR_ROOM);
 		if (onCalendar) {
@@ -225,6 +232,16 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 		if (justMoved.current) lastOver.current = args.active.id;
 		return lastOver.current !== null ? [{ id: lastOver.current }] : [];
 	}, []);
+
+	/** Where a card let go on a column's title goes (F159): the port's, for the day the title shows; null where it takes none. */
+	const titleTo = (data: TitleData | undefined): Destination | null => (data ? api.getState().titleDrop(data.list, data.day ?? api.getState().dayOffset) : null);
+	/** A task's card (not the plus, a section or a project) over a title whose drop takes it. */
+	const titleTakes = (lifted: { readonly id: UniqueIdentifier; readonly data: { readonly current?: unknown } }, data: TitleData | undefined): boolean => {
+		if (isPlus(lifted.id) || liftedNode(lifted.id) !== null || liftedSection(lifted as Sortable) !== null) return false;
+		const to = titleTo(data);
+		return to !== null && api.getState().takes(String(lifted.id), to);
+	};
+	const overTitle = (over: { readonly id: UniqueIdentifier; readonly data: { readonly current?: unknown } } | null): Destination | null => (over && String(over.id).startsWith(TITLE_TARGET) ? titleTo(over.data.current as TitleData | undefined) : null);
 
 	/** Where the card was lifted, and at which level: let go there, nothing is written. */
 	const [origin, setOrigin] = useState<(Slot & { readonly container: string; readonly depth: number; readonly at: number | null }) | null>(null);
@@ -440,6 +457,7 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 			if (lifted.id === NEW_SLOT || over?.id === CALENDAR_TARGET) return;
 		} else if (over?.id === CALENDAR_TARGET) overCalendar(event, over);
 		if (refusedNow.current) return;
+		if (overTitle(over) !== null) return api.getState().setLiftedDepth(0);
 		const container = containerOf(lifted);
 		if (container === null) return api.getState().setLiftedDepth(null);
 		if (container === CALENDAR) return api.getState().setLiftedDepth(0);
@@ -506,6 +524,13 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 		if (over?.id === CANCEL) return refused();
 		if (isPlus(lifted.id)) return plusOver(event, over);
 		if (over?.id === CALENDAR_TARGET) return overCalendar(event, over);
+		/** Over a column's title the card stands where the title puts it, at the end of the list's part without a section (F159). */
+		const onTitle = overTitle(over);
+		if (onTitle !== null) {
+			refusedNow.current = false;
+			carriedAt.current = null;
+			return api.getState().carryInto(String(lifted.id), onTitle);
+		}
 		const into = crossing(lifted, over);
 		if (!into) {
 			/** Back over its own list the card is no longer refused: its place goes where the pointer is, as in any list. */
@@ -574,6 +599,8 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 			const order = sectionOrder(ids, heads, ids.indexOf(id), over ? ids.indexOf(String(over.id)) : -1);
 			return landed(() => api.getState().dropSection(sectionList as ListId, id, order === ids ? null : { before: sectionBefore(order, heads, id) }), order !== ids);
 		}
+		const onTitle = overTitle(over);
+		if (onTitle !== null) return landed(() => api.getState().drop(id, onTitle));
 		if (container === CALENDAR) {
 			const at = carriedAt.current;
 			const to: Destination | null = at === null ? null : { list: "day", before: null, dayOffset: api.getState().dayOffset, at };
@@ -713,6 +740,25 @@ const STAND_STILL: SortingStrategy = () => null;
 
 /** A list's own drop target, for when no row of it is under the pointer: an empty list, or past its last row. */
 const LIST_TARGET = "list:";
+/** A column's title as a drop target (F159): `${TITLE_TARGET}${list}`, a day's page's with its day. */
+const TITLE_TARGET = "title:";
+/** What a column's title tells the drag: its list, and the day its page shows (null: the screen's day). */
+interface TitleData {
+	readonly list: ShownList;
+	readonly day: number | null;
+}
+
+/**
+ * A column's title (F159; the old plugin's `ListDrop` title): a task's card let go on it goes into its list at the end of
+ * the part without a section, the port's `titleDrop`; it lights while a card that it takes is over it. A day's page drawn
+ * beside the shown day (`away`) takes nothing.
+ */
+export function useTitleTarget(list: ShownList, day: number | null, away: boolean): { readonly ref: (element: HTMLElement | null) => void; readonly hot: boolean } {
+	const data = useMemo((): TitleData => ({ list, day }), [list, day]);
+	const { setNodeRef, isOver } = useDroppable({ id: day === null ? `${TITLE_TARGET}${list}` : `${TITLE_TARGET}${list}@${day}`, disabled: away || list === "done" || list === "projects", data });
+	return { ref: setNodeRef, hot: isOver };
+}
+
 /** The plus's place while a stack is carried: its ring with a cross, where the stack is let go to go back (F169). */
 const CANCEL = "cancel";
 

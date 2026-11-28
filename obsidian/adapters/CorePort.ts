@@ -782,6 +782,11 @@ export class CorePort implements ScreenPort {
 		return list === "done" ? null : this.entry.end(list, dayOffset);
 	}
 
+	titleDrop(list: ShownList, dayOffset: number): Destination | null {
+		const column = DROP_COLUMNS[list];
+		return column === null || this.projectsList() !== null ? null : { list: list as ListId, before: null, dayOffset, title: true };
+	}
+
 	subtaskPlace(id: string, dayOffset: number, from: MenuFrom): EntryField {
 		return this.entry.subtask(id, dayOffset, from);
 	}
@@ -1138,6 +1143,7 @@ export class CorePort implements ScreenPort {
 		if (to.at !== undefined) return { kind: "drop", tasks, to: { kind: "time", start: to.at }, day };
 		const column: DropColumn | undefined = COLUMNS[to.list as FunnelList];
 		if (!column) return null;
+		if (to.title) return { kind: "drop", tasks, to: this.reader.screen(day).titleDrops[column], day };
 		if (!this.core.tasks.opensGaps(tasks.map((task) => task.from), column, day)) return { kind: "drop", tasks, to: { kind: "place", column, place: null }, day };
 		const place = new ListCards(this.drawing.column(this.reader.screen(day), column), id).dropOf(to);
 		if (place === null) return null;

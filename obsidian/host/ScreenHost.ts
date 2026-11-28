@@ -6,7 +6,6 @@ import type { TrackpadFingers } from "../ui/engine/gestures/trackpadFollow";
 import { trackpadFingers } from "../infrastructure/trackpad";
 import { KEYS } from "../ui/engine/keys";
 import type { MountedScreen } from "../ui/engine/mount";
-import { clearCardSize } from "../ui/paint/cardSize";
 import { clearPriorityColors } from "../ui/paint/priorityColors";
 import { showScreenPaint } from "../ui/paint/screenPaint";
 import { addWindowDocument } from "../ui/paint/windowDocuments";
@@ -180,12 +179,11 @@ export class ScreenHost {
 		this.fingers = null;
 	}
 
-	/** The settings' levels, labels and card size on every window's body, as they change. */
+	/** The settings' levels and labels on every window's body, as they change. */
 	private paint(): void {
 		const show = () => showScreenPaint(this.options.paint.get());
 		show();
 		this.plugin.register(this.options.paint.onChange(show));
-		this.plugin.register(clearCardSize);
 		this.plugin.register(clearPriorityColors);
 	}
 

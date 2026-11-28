@@ -223,6 +223,8 @@ export interface Destination {
 	 * section header's row id), null at the list's end. The same place the core writes the task to.
 	 */
 	readonly row?: string | null;
+	/** A drop on the list's column title (F159; the port's `titleDrop`): into the list, at the end of its part without a section, its projects kept. */
+	readonly title?: true;
 	/** When given, the task goes onto the calendar of the day `dayOffset`, starting at this minute from the day's start (`list` is "day"). */
 	readonly at?: number;
 	/** With `at`: the end it takes (null: no length); absent, a task keeps its length (none when it had no time). */
@@ -347,8 +349,8 @@ export interface RepeatPage {
  */
 export interface EntryBar {
 	readonly bar: readonly EntryBarGroup[];
-	/** The flag's levels, the one set (or typed as a prefix) on; `tint` the colour of the flag and the field. */
-	readonly levels: readonly LevelTile[];
+	/** The flag's levels, the one set (or typed as a prefix) on, off while it can't be chosen (a label set); `tint` the colour of the flag and the field. */
+	readonly levels: readonly (LevelTile & { readonly enabled: boolean })[];
 	/** The flag's labels under the levels: each on while the task is written with it, off while it can't be chosen (a level set). */
 	readonly labels: readonly { readonly name: string; readonly color: string; readonly on: boolean; readonly enabled: boolean }[];
 	readonly tint: string | null;
@@ -737,6 +739,8 @@ export interface ScreenPort {
 	newTaskPlace(dayOffset: number, shown: readonly ListId[]): Destination | null;
 	/** The end of `list` (the day's of `dayOffset`), in its last section, at the top level: where a double click on its free room opens a new task's field; null for a list no task is typed into (Done). */
 	listEnd(list: ShownList, dayOffset: number): Destination | null;
+	/** What a card let go on the column title of `list` (the day's of `dayOffset`) means (F159, the core's `titleDrops`); null for a list whose title takes no card (Done, By project). */
+	titleDrop(list: ShownList, dayOffset: number): Destination | null;
 	/** Where Add subtask opens the field of a new last subtask of `id` opened `from` there: in its list under its last subtask, a level deeper (F124); a calendar task's in its menu's stack (F108). */
 	subtaskPlace(id: string, dayOffset: number, from: MenuFrom): EntryField;
 	/** The field shifted a level in (1) or out (-1) as the rules let it (its depth fitted between its neighbours), with what is set and typed; null where it can't go. */

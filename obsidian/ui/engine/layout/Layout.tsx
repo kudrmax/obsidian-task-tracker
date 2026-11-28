@@ -1,5 +1,6 @@
 import { type CSSProperties, Fragment, memo, type PointerEvent, type ReactNode, type RefObject, useContext, useRef } from "react";
 import { DESIGN, PROPERTY } from "../../shared/design";
+import { useTitleTarget } from "../drag/Drag";
 import { useDivider } from "../gestures/Divider";
 import { DayTurnContext, type FollowGestures, useFollowRibbon } from "../gestures/FollowRibbon";
 import { RibbonTrack, StripColumn, StripRule } from "../gestures/RibbonTrack";
@@ -174,7 +175,7 @@ function TurningDay() {
 				{turn.days.map((day) => (
 					<DaySlide key={day} day={day} at={turn.at} line={turn.line} window="lane" className="tc-slide">
 						<DayContext.Provider value={day}>
-							<ColumnHead title={<DayTitle />} />
+							<ColumnHead title={<DayTitle />} list="day" />
 							<div className="tc-stage-body">
 								<TaskList list="day" />
 							</div>
@@ -351,7 +352,7 @@ function ListLists({ list }: { readonly list: ShownList }) {
 	const title = useData((d) => d.lists[list].title);
 	return (
 		<>
-			<ColumnHead title={title} />
+			<ColumnHead title={title} list={list} />
 			<div className="tc-stage-body">
 				<TaskList list={list} />
 			</div>
@@ -376,13 +377,13 @@ function InboxLists() {
 	const backlog = useData((d) => d.lists.backlog.title);
 	return (
 		<>
-			<ColumnHead title={inbox} />
+			<ColumnHead title={inbox} list="inbox" />
 			<div className="tc-stage-body is-inbox-half">
 				<TaskList list="inbox" />
 			</div>
 			<div className="tc-backlog">
 				<header className="tc-backlog-head">
-					<div className="tc-head-title">{backlog}</div>
+					<ColumnTitle list="backlog">{backlog}</ColumnTitle>
 				</header>
 				<div className="tc-stage-body">
 					<TaskList list="backlog" />
@@ -401,7 +402,19 @@ function ColumnBox({ className, share = COLUMN_SHARE, children = null }: { reado
 	);
 }
 
-function ColumnHead({ title }: { readonly title: ReactNode }) {
-	return <header className="tc-stage-head">{title === null ? null : <div className="tc-head-title">{title}</div>}</header>;
+function ColumnHead({ title, list = null }: { readonly title: ReactNode; readonly list?: ShownList | null }) {
+	return <header className="tc-stage-head">{title === null ? null : list === null ? <div className="tc-head-title">{title}</div> : <ColumnTitle list={list}>{title}</ColumnTitle>}</header>;
+}
+
+/** A list's column title: a card let go on it goes into the list (F159), the title lit while it is over it. */
+function ColumnTitle({ list, children }: { readonly list: ShownList; readonly children: ReactNode }) {
+	const day = useContext(DayContext);
+	const away = useScreen((s) => day !== null && day !== s.dayOffset);
+	const { ref, hot } = useTitleTarget(list, day, away);
+	return (
+		<div ref={ref} className={`tc-head-title${hot ? " is-hot" : ""}`}>
+			{children}
+		</div>
+	);
 }
 
