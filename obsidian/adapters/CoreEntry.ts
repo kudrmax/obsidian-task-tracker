@@ -127,6 +127,13 @@ export class CoreEntry {
 		return at.kind === "title" ? { kind: "title" } : { kind: at.kind, index: at.index, depth: at.level };
 	}
 
+	/** The field opened where `field` names, as the core opens it: the session there, and its place among the drawn rows. */
+	at(field: EntryField): EntryField {
+		const state = this.follow(field, null, null);
+		this.field = { ...this.fieldOf(state, field.at.dayOffset), renaming: field.renaming, stack: field.stack, ...(field.full ? { full: true } : {}) };
+		return this.field;
+	}
+
 	/** What a new field at `field` starts with: the session opened there, as the core sets it (a project's screen, a list's part). */
 	draft(field: EntryField): EntryDraft {
 		return this.draftOf(this.follow(field, null, null));
@@ -319,7 +326,7 @@ export class CoreEntry {
 	private cards(list: ListId, dayOffset: number): ListCards {
 		if (list === "projects") return this.projects()?.cards() ?? new ListCards({ groups: [] });
 		const date = this.dateOf(dayOffset);
-		return new ListCards(this.drawing.column(this.reader().screen(date), list));
+		return new ListCards(this.drawing.column(this.reader().screen(date), list), null, (group) => this.drawing.headerRow(list, date, group));
 	}
 
 	private placementOf(choice: PlaceId, date: string | null): Placement {

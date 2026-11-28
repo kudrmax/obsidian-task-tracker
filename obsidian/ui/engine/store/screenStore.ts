@@ -1090,7 +1090,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				set({ draft: { ...get().draft, repeat: null }, entryPanel: null, entryRepeat: null });
 			},
 			openEntry(at) {
-				const entry = at && { at, renaming: null, stack: false };
+				const entry = at && port.entryAt({ at, renaming: null, stack: false });
 				set({ entry, entrySeq: get().entrySeq + 1, entryPanel: null, layer: null, entryText: "", draft: entry ? port.entryDraft(entry) : NO_DRAFT });
 			},
 			liftMenu(menuLifted) {
