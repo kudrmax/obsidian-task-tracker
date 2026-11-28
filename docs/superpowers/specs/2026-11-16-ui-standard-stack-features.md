@@ -103,7 +103,7 @@ Companion to [`2026-11-16-ui-standard-stack.md`](2026-11-16-ui-standard-stack.md
 - F79. Folded task with open subtasks: two-line card, slightly taller (44 px vs 35 px): small task title in caption colour on top, the next open step (deepest first open subtask) below; counter, folder, date, repeat, description, colours from the task; the folded edge under it. [`docs/plugin/screen.md` Карточка задачи]
 - F80. Subtasks under their task, indented, without branch lines (Max, 2026-11-28; ui-engine Decision 189). [`docs/plugin/screen.md` Карточка задачи]
 - F81. A folded card shows the edge of a second card peeking under it. [`docs/plugin/screen.md` Карточка задачи]
-- F82. Card height and gap come from settings (Cards) and apply everywhere cards are drawn, including lifted copies. [`docs/plugin/settings.md` Cards]
+- F82. Card height and gap are the design's (35 and 2) everywhere cards are drawn, including lifted copies; no setting (Max, 2026-11-28; ui-engine Decision 191). [`docs/plugin/settings.md`]
 - F83. Desktop: right click on a card opens the menu too; double click on a card starts Rename. [`docs/plugin/screen.md` Тема и платформы; `docs/plugin/tasks.md` Меню задачи]
 - F84. Desktop: hovering the subtask counter brightens it. [`docs/plugin/tasks.md` Подзадачи]
 
@@ -179,7 +179,7 @@ Companion to [`2026-11-16-ui-standard-stack.md`](2026-11-16-ui-standard-stack.md
 
 ## Drag and drop
 
-- F146. Phone: long press (default 250 ms, setting) with a light vibration lifts a card; desktop: just drag. [`docs/plugin/tasks.md` Перетаскивание]
+- F146. Phone: long press (250 ms, fixed; no setting since Max, 2026-11-28, ui-engine Decision 191) with a light vibration lifts a card; desktop: just drag. [`docs/plugin/tasks.md` Перетаскивание]
 - F147. The card follows the finger; its place stays as a dashed outline (its subtasks fold away under it); the carried copy stretches right to show its whole title. [`docs/plugin/tasks.md` Перетаскивание; `obsidian/ui/drag/FloatingCard.ts`]
 - F148. A task with subtasks is carried with them, drawn as a stack of layers under the card. [`docs/plugin/tasks.md` Перетаскивание; `obsidian/ui/drag/FloatingCard.ts`]
 - F149. Several picked tasks are carried as a stack with their number on the top card's corner. [`docs/plugin/tasks.md` Массовые действия; `obsidian/ui/drag/FloatingCard.ts`]
@@ -389,7 +389,7 @@ Companion to [`2026-11-16-ui-standard-stack.md`](2026-11-16-ui-standard-stack.md
 - F305. Sections: Presets reorderable by grip, "Add preset", a bin ("Delete preset") per row; No section name. [`docs/plugin/settings.md` Sections; `obsidian/ui/SettingsTab.ts`]
 - F306. Cards: height (28–40) and gap (0–10); applied live to every card. [`docs/plugin/settings.md` Cards]
 - F307. Calendars page: Calendars shown (by account, toggle each), Google Calendar (Account with Log in/Log out, Client id, Client secret, Refresh interval), Work calendar (File path, Scriptable script → Copy), All sources → Stale after. [`docs/plugin/settings.md` More → Calendars]
-- F308. Day and timeline page: Day starts at, Scroll to hour, Long press delay, Zoom levels. [`docs/plugin/settings.md` More → Day and timeline]
+- F308. Day and timeline page: Day starts at, Scroll to hour, Zoom levels (Long press delay removed: Max, 2026-11-28, ui-engine Decision 191). [`docs/plugin/settings.md` More → Day and timeline]
 - F309. Tasks file page: File path, Section headings (Inbox, Now, Soon, Backlog, Done), line markers (due, slot, alarm, Live Activity, no-reminder, repeat, collapsed, label tag); names here name the column headers and place tiles. [`docs/plugin/settings.md` More → Tasks file]
 - F310. Assistant page: Model, Model (Claude), Path to claude with the found path or "Not found" under it, Timeout (10–600, invalid reverts), Prompts → Best task with Reset to default, Label (None or a label); on iPhone "Claude works in Obsidian on the Mac." and only Timeout, prompts and Label. [`docs/plugin/settings.md` More → Assistant]
 

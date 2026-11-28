@@ -94,9 +94,6 @@ export const PROPERTY = {
 	/** The box of the place a carried task lands in (dnd-kit's measure of it): let go, it flies in at that width, and onto the calendar at that height. */
 	landingWidth: "--tc-landing-w",
 	landingHeight: "--tc-landing-h",
-	/** The card's height and the gap between cards, from the settings: set on the body, where the tokens built on them live. */
-	cardHeight: "--tc-card-h",
-	cardGap: "--tc-card-gap",
 	hour: "--tc-hour",
 	allDayExtraRows: "--tc-allday-extra-rows",
 	y: "--tc-y",

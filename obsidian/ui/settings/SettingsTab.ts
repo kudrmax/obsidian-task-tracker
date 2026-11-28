@@ -89,7 +89,6 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		this.prioritiesGroup(containerEl);
 		this.labelsGroup(containerEl);
 		this.sectionsGroup(containerEl);
-		this.cardsGroup(containerEl);
 		this.moreGroup(containerEl);
 	}
 
@@ -350,14 +349,6 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		this.display();
 	}
 
-	/** The cards' size, the same in the list and in a stack on the timeline: they change as the slider moves. */
-	private cardsGroup(el: HTMLElement): void {
-		new Setting(el).setName("Cards").setHeading();
-		const { cardHeights, cardGaps } = this.settings;
-		this.slider(el, "Card height", "Pixels. The ends of a card are round: half its height.", cardHeights.min, cardHeights.max, this.settings.cardHeight, (px) => this.service.setCardHeight(px));
-		this.slider(el, "Gap between cards", "Pixels between cards, in the list and in a stack on the timeline.", cardGaps.min, cardGaps.max, this.settings.cardGap, (px) => this.service.setCardGap(px));
-	}
-
 	private dayPage(el: HTMLElement): void {
 		new Setting(el)
 			.setName("Day starts at")
@@ -367,7 +358,6 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 				d.setValue(String(this.settings.dayStartHour)).onChange((value) => this.service.setDayStartHour(Number(value)));
 			});
 		this.count(el, "scrollToHour", "Scroll to hour", "Hour another day opens at.");
-		this.count(el, "longPressMs", "Long press delay", "Milliseconds before a touch becomes a drag.");
 		new Setting(el)
 			.setName("Zoom levels")
 			.setDesc("Pixels per hour, like 28, 56, 112, 224: a pinch stops wherever the fingers lift, up to the largest. Zoomed out all the way, it shows the whole day instead of the smallest one. A drag snaps to 30 minutes at 28, 15 at 56, 5 from 112 on.")
@@ -457,19 +447,6 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 			.setName(name)
 			.setDesc(desc)
 			.addText((t) => t.setValue(value).onChange(write));
-	}
-
-	private slider(el: HTMLElement, name: string, desc: string, min: number, max: number, value: number, write: (value: number) => Promise<void>): void {
-		new Setting(el)
-			.setName(name)
-			.setDesc(desc)
-			.addSlider((s) =>
-				s
-					.setLimits(min, max, 1)
-					.setValue(value)
-					.setDynamicTooltip()
-					.onChange(write),
-			);
 	}
 
 	/** A count typed as text: the service writes it when it reads as one. */

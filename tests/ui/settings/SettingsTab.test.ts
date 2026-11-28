@@ -447,13 +447,17 @@ describe("the settings tab: the sections", () => {
 });
 
 describe("the settings tab: the cards and the timeline", () => {
-	it("writes the card's height and the gap as the slider moves", async () => {
-		await writes(() => type(input("Card height"), "30"), { cardHeight: 30 });
-		await writes(() => type(input("Gap between cards"), "0"), { cardHeight: 30, cardGap: 0 });
+	/** Max, 2026-11-28: the card's size and the long press are the design's, not settings. */
+	it("offers no card size and no long press delay", async () => {
+		await open();
+		for (const name of ["Card height", "Gap between cards"]) expect(rows(name)).toHaveLength(0);
+		page("Day and timeline");
+		expect(rows("Scroll to hour")).toHaveLength(1);
+		expect(rows("Long press delay")).toHaveLength(0);
 	});
 
 	it("writes a count of zero or more, and nothing for anything else", async () => {
-		const pages = { "Long press delay": "Day and timeline", "Scroll to hour": "Day and timeline", "Stale after": "Calendars" } as const;
+		const pages = { "Scroll to hour": "Day and timeline", "Stale after": "Calendars" } as const;
 		const opened = async (label: keyof typeof pages) => {
 			await open();
 			page(pages[label]);
@@ -462,8 +466,6 @@ describe("the settings tab: the cards and the timeline", () => {
 			await opened(label);
 			for (const bad of ["", "  ", "-1", "abc", "Infinity", "1,5"]) await rejects(() => type(input(label), bad));
 		}
-		await opened("Long press delay");
-		await writes(() => type(input("Long press delay"), " 300 "), { longPressMs: 300 });
 		await opened("Scroll to hour");
 		await writes(() => type(input("Scroll to hour"), "0"), { scrollToHour: 0 });
 		await opened("Stale after");
@@ -594,9 +596,9 @@ describe("the settings tab: the order", () => {
 	}
 
 	it("puts what is changed often first and the set-up-once part on pages under More", () => {
-		expect(headings(tab.containerEl)).toEqual(["Priorities", "Labels", "Sections", "Cards", "More"]);
+		expect(headings(tab.containerEl)).toEqual(["Priorities", "Labels", "Sections", "More"]);
 		for (const name of ["Calendars", "Day and timeline", "Tasks file"]) expect(rows(name)).toHaveLength(1);
-		for (const name of ["Account", "Client id", "Day starts at", "Scroll to hour", "Due date marker", "Long press delay", "Zoom levels", "Stale after"]) expect(rows(name)).toHaveLength(0);
+		for (const name of ["Account", "Client id", "Day starts at", "Scroll to hour", "Due date marker", "Zoom levels", "Stale after"]) expect(rows(name)).toHaveLength(0);
 	});
 
 	it("opens a page over the tab with its title, and draws the tab anew once it closes", async () => {
