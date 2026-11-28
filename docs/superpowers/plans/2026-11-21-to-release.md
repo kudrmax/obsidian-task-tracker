@@ -74,3 +74,9 @@ Steps 0–6 merged in `ui-engine` (602b64cb; full run green: 3313 unit, 327 Swif
 | `ui-engine-7d` | db1282d4 | «⋯», search ⌘F, Done, Select tasks and bulk, stack drag, assistant answers; Decisions 158–161; FollowPager got a `first` field |
 
 To resume: keep 7B's First step (stateless port) and remove 7C's (firstStepOn/firstStep in port and CorePort, startFirstStep/endFirstStep, Card stepField, view/FirstStep.tsx, firstStep.test.ts, e27's «first step» case); teach the wheel the Done stop (F257); bulk Repeat/Section via actAll; a blank card-high row above the first card (7A saw it, likely 7B's hidden section header); the core shows notes in the full screen's «⋯» copy (design: none). Then one reviewer pass per batch, merge in order 7b → 7a → 7c → 7d with a full run at each merge. Then the next wave: projects panel/tree/filter/By project, calendar sources window (+F32), note block details, keyboard commands, phone/desktop-only, motion, file/Sync/notices, settings rows (F300), F311–F314, Rows F18–F21.
+
+## Done (2026-11-29)
+
+**Released as 0.4.218** (master fab34cfd, https://github.com/kudrmax/obsidian-task-tracker/releases/tag/0.4.218), installed in Max's Obsidian through BRAT; the iPhone app installed from that master. Issue #41 closed. The «Paused by Max» section above is history: every branch of step 7 was reviewed, fixed and merged; acceptance ran in two parts plus a parity audit against the old plugin. The real-iPhone gate (step 10) was waived by Max («в мой продовый подмени плагин просто»).
+
+This plan is finished. What remains is in GitHub issues, not here: #42 menu of a long task, #43 the menu's opening easing, #44 speed of project/mode changes, #45 the «next day» arrow, #46 the iPhone app's follow-ups (every «For the Swift frontend» line), #47 small findings, unchecked items and technical debt.

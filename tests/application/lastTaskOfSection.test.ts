@@ -5,7 +5,7 @@ import { FakeSettingsStore } from "../fakes/FakeSettingsStore";
 import { InMemoryTaskFileStore } from "../fakes/InMemoryTaskFileStore";
 
 /**
- * Max's rule of 05.11 (empty sections spec §1, Decision 145): a section goes when an action takes its last task away
+ * Max's rule of 05.11 (empty sections spec §1, Decision 193): a section goes when an action takes its last task away
  * (a drop on the calendar, another list, Done, Delete), and every other line of the file stays as it was; a section
  * made empty stays.
  */

@@ -4,7 +4,7 @@ import { FakeSettingsStore } from "../fakes/FakeSettingsStore";
 import { InMemoryTaskFileStore } from "../fakes/InMemoryTaskFileStore";
 
 /**
- * A past day's calendar (F190, Decision 145): the past is not kept (`docs/plugin/file.md`, rule 1), so what lands there
+ * A past day's calendar (F190, Decision 193): the past is not kept (`docs/plugin/file.md`, rule 1), so what lands there
  * stands first in Now with today's due date and no time, a new task and a dropped one alike.
  */
 
