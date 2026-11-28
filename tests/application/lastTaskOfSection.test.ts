@@ -21,7 +21,7 @@ const FILE = file(["- [ ] A", "", "### Evening", "- [ ] B", "", "### Made empty"
 
 function setup() {
 	const store = new InMemoryTaskFileStore(FILE);
-	return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock) };
+	return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(), clock, undefined, undefined, undefined, undefined, true) };
 }
 
 async function takeB(action: (svc: TaskServiceImpl, b: TaskKey) => Promise<void>): Promise<string> {
