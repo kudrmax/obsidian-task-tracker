@@ -107,7 +107,7 @@ export const QuickBar = memo(function QuickBar({ reach }: { readonly reach: read
 						<span className="tc-bar-spacer" />
 						{drawn(right)}
 						<BarPanel open={panel === "priority"} onClose={close} reference={anchors.priority ?? null} capsule={desk ? capsule : null} away={away} className="is-flag">
-							{offers(bar, "level") ? <TileGroup kind="is-priority" rows={tileRows(bar.levels.map((level) => ({ label: level.prefix, icon: "priority" as const, color: level.color, on: level.on, onPick: () => (api.getState().draftLevel(level.prefix), close()) })))} /> : null}
+							{offers(bar, "level") ? <TileGroup kind="is-priority" rows={tileRows(bar.levels.map((level) => ({ label: level.prefix, icon: "priority" as const, color: level.color, on: level.on, disabled: !level.enabled, onPick: () => (api.getState().draftLevel(level.prefix), close()) })))} /> : null}
 							{offers(bar, "label") ? <TileGroup kind="is-priority is-label" rows={tileRows(bar.labels.map((label) => ({ label: label.name, icon: "label" as const, color: label.color, on: label.on, disabled: !label.enabled, onPick: () => api.getState().draftLabel(label.name) })))} /> : null}
 						</BarPanel>
 						<BarPanel open={panel === "project" || panel === "projectName"} onClose={close} reference={anchors.project ?? null} capsule={desk ? capsule : null} away={away} className="is-project">

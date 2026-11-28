@@ -150,7 +150,7 @@ export class CoreEntry {
 		const state = this.follow(field, draft, text);
 		return {
 			bar: state.bar,
-			levels: state.marks.tiles.levels.map((tile) => ({ prefix: tile.mark.prefix, color: tile.mark.color, on: tile.on })),
+			levels: state.marks.tiles.levels.map((tile) => ({ prefix: tile.mark.prefix, color: tile.mark.color, on: tile.on, enabled: tile.enabled })),
 			labels: state.marks.tiles.labels.map((tile) => ({ name: tile.mark.name, color: tile.mark.color, on: tile.on, enabled: tile.enabled })),
 			tint: state.marks.tint,
 			project: projectPageOf(state.project?.page ?? NO_PROJECT_PAGE),

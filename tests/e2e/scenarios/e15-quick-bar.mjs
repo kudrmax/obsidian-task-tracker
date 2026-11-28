@@ -91,6 +91,9 @@ export default {
 			await tile("Фан");
 			t.expect((await t.cdp.eval(`!!document.querySelector(".tc-quick-panel")`)) === true, "a label tapped keeps the panel open");
 			await tile("Важное");
+			const dimmed = await words();
+			t.expect(dimmed.filter((w) => w.word === "p1" || w.word === "p2").every((w) => w.off), `a label on dims the levels, as the core's marks say: ${JSON.stringify(dimmed)}`);
+			t.expect(dimmed.filter((w) => w.word === "Фан" || w.word === "Важное").every((w) => !w.off), `the labels stay to be chosen: ${JSON.stringify(dimmed)}`);
 			const flag = await box(".tc-bar-flag");
 			t.expect(flag?.set === true, `the flag takes the first label's colour: ${JSON.stringify(flag)}`);
 			await press(".tc-bar-flag");

@@ -347,8 +347,8 @@ export interface RepeatPage {
  */
 export interface EntryBar {
 	readonly bar: readonly EntryBarGroup[];
-	/** The flag's levels, the one set (or typed as a prefix) on; `tint` the colour of the flag and the field. */
-	readonly levels: readonly LevelTile[];
+	/** The flag's levels, the one set (or typed as a prefix) on, off while it can't be chosen (a label set); `tint` the colour of the flag and the field. */
+	readonly levels: readonly (LevelTile & { readonly enabled: boolean })[];
 	/** The flag's labels under the levels: each on while the task is written with it, off while it can't be chosen (a level set). */
 	readonly labels: readonly { readonly name: string; readonly color: string; readonly on: boolean; readonly enabled: boolean }[];
 	readonly tint: string | null;
