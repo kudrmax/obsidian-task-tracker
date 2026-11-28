@@ -119,11 +119,14 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [naming]);
 
-	/** Before the screen is painted, so a menu opening over the card finds it where it is shown. */
+	/**
+	 * Before the screen is painted, so a menu opening over the card finds it where it is shown. In the list's middle: the
+	 * nearest edge put a found task at the list's foot, under the undo capsule, the wheel and the plus.
+	 */
 	useLayoutEffect(() => {
 		if (!reveal) return;
 		const at = rows.findIndex((row) => row.id === reveal.id);
-		if (at >= 0) virtualizer.scrollToIndex(at, { align: "auto" });
+		if (at >= 0) virtualizer.scrollToIndex(at, { align: "center" });
 		// The reveal is asked once per `seq`; the rows it looks in are those drawn then.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [reveal?.seq]);

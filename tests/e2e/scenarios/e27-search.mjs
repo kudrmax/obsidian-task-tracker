@@ -11,7 +11,7 @@ const capsuleMore = ".task-calendar > .tc-capsule:not(.tc-select-capsule) .tc-mo
 export default {
 	name: "e27-search",
 	features: ["«⋯» (F261), Search (F250–F256), the Done column (F257), a found Done task outside Two columns (F258)"],
-	cases: ["more", "find", "nothing", "done", "cmd-f", "path", "done by project"],
+	cases: ["more", "find", "nothing", "done", "cmd-f", "path", "done by project", "far find"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const rows = () => t.cdp.eval(`[...document.querySelectorAll(".tc-panel.is-more .tc-menu-label")].map((e) => e.textContent)`);
@@ -109,6 +109,26 @@ export default {
 			else await t.input.click(20, 20);
 			await t.sleep(400);
 			t.expect(!(await searchOpen()), "Cancel or a click beside the panel closes it");
+			return;
+		}
+
+		/**
+		 * The acceptance pass (step 9), on Max's file: a find far down a long list was scrolled to the list's very foot, its card
+		 * half under the undo capsule, the wheel and the plus. It stands whole in the list's room, clear of them.
+		 */
+		if (item === "far find") {
+			await t.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+			await t.cdp.eval(`(async () => { window.__tcStand.step("step-long-lists"); await new Promise((r) => setTimeout(r, 800)); return 1; })()`);
+			await openMore();
+			await pressRow("Search");
+			const target = { title: "Скоро 58" };
+			await type(target.title);
+			const row = await t.cdp.eval(`(() => { let inList = false; for (const e of document.querySelectorAll(".tc-search .tc-search-results .tc-list-item > *")) { if (e.classList.contains("tc-group-head")) inList = e.textContent.trim() === "Soon"; else if (inList && e.querySelector(".tc-card-title")?.textContent === ${JSON.stringify(target.title)}) { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; } } return null; })()`);
+			if (!t.expect(row !== null, `«${target.title}» is found under Soon`)) return;
+			await tap(row);
+			await t.sleep(900);
+			const seen = await t.cdp.eval(`(() => { const c = document.querySelector(".task-calendar .tc-card.is-found"); if (!c) return null; const r = c.getBoundingClientRect(); const room = c.closest(".tc-list").getBoundingClientRect(); const foot = Math.min(...[...document.querySelectorAll(".task-calendar > .tc-capsule, .task-calendar > .tc-plus, .task-calendar > .tc-seg")].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.left < r.right && b.right > r.left).map((b) => b.top)); return { top: r.top, bottom: r.bottom, room: room.top, foot }; })()`);
+			t.expect(seen && seen.top >= seen.room && seen.bottom <= seen.foot, `the found card stands whole in its list, clear of the controls at the foot: ${JSON.stringify(seen)}`);
 			return;
 		}
 
