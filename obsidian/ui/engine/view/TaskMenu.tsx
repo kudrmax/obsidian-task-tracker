@@ -130,8 +130,6 @@ export const TaskMenu = memo(function TaskMenu() {
 	const layer = useScreen((s) => (s.layer?.many ? null : s.layer));
 	/** A field typed in the menu itself: a stack's card renamed in its place, or a new subtask at the stack's end (F108). */
 	const typing = useScreen((s) => (s.entry?.stack ? (s.entry.renaming === null ? "subtask" : "rename") : null));
-	/** The full screen opened from the menu keeps the focus it took: the fading menu gives none back to the card under it. */
-	const fullOpen = useScreen((s) => s.full !== null);
 	const last = useRef<{ layer: Layer; reference: Element | null; look: BlockLook | null; seq: number } | null>(null);
 	const was = useRef<Layer | null>(null);
 	/** Opened afresh: from the element pressed now; another page or a question of the same menu keeps it. */
@@ -156,7 +154,6 @@ export const TaskMenu = memo(function TaskMenu() {
 			key={shown.seq}
 			open={layer !== null}
 			onClose={() => api.getState().closeLayer()}
-			returnFocus={!fullOpen}
 			onLift={api.getState().liftMenu}
 			onGone={api.getState().layerGone}
 			escapes={typing === null}

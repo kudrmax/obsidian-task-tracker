@@ -82,7 +82,11 @@ export default {
 		}
 		if (item === "keys") {
 			if (t.platform !== "desktop") return;
-			for (let i = 0; i < 12; i++) await key("Tab", "Tab", 9);
+			/** A frame between the presses, as a hand's: Floating UI's focus guard hands the focus round on the next frame, and a Tab within the same frame went past it to the page. */
+			for (let i = 0; i < 12; i++) {
+				await key("Tab", "Tab", 9);
+				await t.sleep(40);
+			}
 			t.expect(await t.cdp.eval(`!!document.activeElement?.closest(".tc-full")`), "Tab goes round the sheet's own controls");
 			/** Tabbed into the notes, the bottom row gives way to Done: Done puts the typing away. */
 			if (await t.cdp.eval(`!!document.querySelector(".tc-full.is-typing")`)) await pressAt(".tc-sheet-bar > button:last-child");

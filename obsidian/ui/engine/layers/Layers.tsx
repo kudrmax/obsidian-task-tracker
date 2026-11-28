@@ -151,8 +151,6 @@ export interface MenuLayerProps {
 	readonly onLift?: (lifted: boolean) => void;
 	/** The menu closed has faded out, or was taken off before it had: what was tapped in it may happen now (F132). */
 	readonly onGone?: () => void;
-	/** The focus goes back to what had it once the menu has faded out; not when something opened over the screen took it meanwhile (the full screen). */
-	readonly returnFocus?: boolean;
 }
 
 
@@ -172,7 +170,7 @@ export interface MenuLayerProps {
  * goes back down into the task. Another page grows or shrinks the panel in place (`scrollWithin`). The parts open and
  * close together (Floating UI's transition status keeps them mounted while they fade, `LAYER_MS`).
  */
-export function MenuLayer({ open, onClose, escapes = true, root, reference, label, over, groups, panelClass, page, shape, keepWidth = false, onLift, onGone, returnFocus = true }: MenuLayerProps) {
+export function MenuLayer({ open, onClose, escapes = true, root, reference, label, over, groups, panelClass, page, shape, keepWidth = false, onLift, onGone }: MenuLayerProps) {
 	const parts = useRef<{ upper: HTMLElement | null; lower: HTMLElement | null }>({ upper: null, lower: null });
 	/** The window less the phone's safe areas (`env(safe-area-inset-*)`, the plugin's `menuRoom`): every part stays inside it. */
 	const safe = useRef<HTMLElement | null>(null);
@@ -229,7 +227,7 @@ export function MenuLayer({ open, onClose, escapes = true, root, reference, labe
 			<FloatingOverlay className={`tc-backdrop tc-menu-layer${motion}`} />
 			<div className={`tc-level tc-menu-layer${motion}`} style={{ [PROPERTY.menuLift]: `${look?.lift ?? 0}px` } as CSSProperties}>
 				<div ref={holdSafe} className="tc-safe-room" aria-hidden="true" />
-				<FloatingFocusManager context={block.context} modal={false} initialFocus={-1} returnFocus={returnFocus}>
+				<FloatingFocusManager context={block.context} modal={false} initialFocus={-1}>
 					<div ref={block.refs.setFloating} style={shown.styles} className="tc-menu-block" aria-label={label} {...getFloatingProps()}>
 						<div className="tc-menu-over" style={look ? ({ [PROPERTY.coverWidth]: `${look.coverWidth}px`, maxWidth: keepWidth ? `${look.coverWidth}px` : undefined, minHeight: `${look.coverHeight}px` } as CSSProperties) : undefined}>
 							{over}
