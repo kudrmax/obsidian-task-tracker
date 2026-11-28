@@ -2,7 +2,7 @@ import { DESIGN } from "../../shared/design";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { EVERY_TASK } from "../port";
 import { type Stop, stopShowing } from "../layout/columns";
-import type { Destination, SectionNameEnd, DividerStop, Edge, ScreenContext, UndoOutcome, EntryBar, EntryDraft, EntryField, FieldActionId, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, MenuStatusId, ScreenData, ScreenPort } from "../port";
+import type { LayoutWidths, ViewChoice, ViewMode, Destination, SectionNameEnd, DividerStop, Edge, ScreenContext, UndoOutcome, EntryBar, EntryDraft, EntryField, FieldActionId, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, MenuStatusId, ScreenData, ScreenPort } from "../port";
 import { share } from "./share";
 
 export type { Stop };
@@ -68,6 +68,10 @@ interface ScreenState {
 	/** The present minute from today's start, ticking each minute (spec, «Time»). */
 	readonly now: Now;
 	readonly layer: Layer | null;
+	/** The view the screen draws (the port's, F10–F14). */
+	readonly view: ViewChoice;
+	/** The view button's menu is open (F11): one layer at a time, a task's menu closed while it is. */
+	readonly viewMenu: boolean;
 	/**
 	 * The field a task is typed in, open while not null (the plugin's one quick entry): a new task's or a rename's, where it
 	 * stands; in a list, on the calendar, or in an open menu's stack.
@@ -145,6 +149,17 @@ interface ScreenActions {
 	 * day turned away from kept for its page still in sight.
 	 */
 	showDay(offset: number): void;
+	/** The view button tapped: its menu opens (F11). */
+	openViewMenu(): void;
+	closeViewMenu(): void;
+	/** A mode picked: the menu closes, the mode is kept and the screen redraws in it, in place (F10, F23). */
+	pickViewMode(mode: ViewMode): void;
+	/** The Subprojects row tapped: the menu closes and the check turns over (F13). */
+	toggleSubprojects(): void;
+	/** A day arrow (F41): the day before or after the shown one, past the calendar where the days turn; the ribbon turns there as a swipe does, a tap while it turns waiting its turn (F46). */
+	turnDay(shift: -1 | 1): void;
+	/** The day's title tapped (F42): back to today, in one turn from however far (F45); today's title does nothing. */
+	backToToday(): void;
 	/** Reads the days `offsets` (other than the shown one) for the pages a finger draws into sight, kept as the days turned away from are. */
 	peekDays(offsets: readonly number[]): void;
 	/** Takes the pointer for `gesture` unless another holds it; whether it got it. A drag takes it from the ribbon (its long press already proved the ribbon still, dnd-kit's activation constraint), never from a pinch or a resize. */
@@ -224,7 +239,12 @@ interface ScreenActions {
 	setZoom(zoom: Zoom): void;
 	/** The list's width that puts the divider in the middle of a ribbon `viewWidth` wide (the port's rule). */
 	dividerMiddle(viewWidth: number): number;
-	/** The divider dragged to make the list `wanted` wide at `speed` px/ms: where the port's rule stands it, the share set to it. */
+	/** A still layout's columns' widths at the divider's `share`, in a view `viewWidth` wide (the core's, through the port); null for the ribbon. */
+	stillWidths(viewWidth: number, share: number): LayoutWidths | null;
+	/**
+	 * The divider dragged to stand `wanted` px from the view's left (on the ribbon, the list that wide) at `speed` px/ms:
+	 * where the layout's rule (the port's) stands it, the share set to it.
+	 */
 	dragDivider(wanted: number, viewWidth: number, speed: number): DividerStop;
 	followList(follow: boolean): void;
 	/** The edge the carried card heads into (`room:edge`; null: none): a new one waits a quarter second before it may scroll. */
@@ -350,6 +370,25 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			if (!layer || layer.model.kind !== "task") return {};
 			return layer.id in data.cards ? { layer: { ...layer, model: port.menu(layer.id, layer.from, s.dayOffset) } } : closed(s);
 		};
+		/**
+		 * The view as the port now gives it: another context of the core's (another mode, Subprojects turned) is drawn in place
+		 * (principle 3, F23); a layout that doesn't swipe stands at the day and its calendar, where the days turn.
+		 */
+		const viewed = (s: Screen): Partial<Screen> => {
+			const view = port.view();
+			if (JSON.stringify(view) === JSON.stringify(s.view)) return {};
+			if (view.context === s.view.context) return { view };
+			return { view, contextSeq: s.contextSeq + 1, ...(view.layout.swipe === "pages" ? {} : { stop: "calendar" as const }) };
+		};
+		/** The divider's rule in the layout drawn: the ribbon's own list beside the calendar, or a still layout's, the core's `layoutWidths`. */
+		const dividerWidths = (viewWidth: number) => {
+			const { layout } = get().view;
+			return layout.swipe === "pages" ? port.listWidths(get().listShare, viewWidth, DESIGN.dividerWidth) : (port.layoutWidths(layout, get().listShare, viewWidth, DESIGN.dividerWidth)?.divider ?? port.listWidths(get().listShare, viewWidth, DESIGN.dividerWidth));
+		};
+		const shareAt = (at: number, viewWidth: number): number => {
+			const { layout } = get().view;
+			return (layout.swipe === "pages" ? null : port.layoutShareAt(layout, at, viewWidth, DESIGN.dividerWidth)) ?? port.listShareOf(at, viewWidth, DESIGN.dividerWidth);
+		};
 		/** The port's data again; held while a drag or a drop's write keeps the screen still (spec, principle 5). */
 		const refresh = () => {
 			const s = get();
@@ -364,7 +403,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			const came = Object.keys(next.cards).filter((id) => !(id in known));
 			const went = Object.keys(known).filter((id) => !(id in next.cards));
 			const menu = menuOver(s, next);
-			const undo = { canUndo: port.canUndo(), canRedo: port.canRedo() };
+			const undo = { canUndo: port.canUndo(), canRedo: port.canRedo(), ...viewed(s) };
 			if (same) return set({ shown: share(s.shown, next), pending: false, ...menu, ...undo });
 			set({ read: next, shown: share(s.shown, next), pending: false, readSeq: s.readSeq + 1, fresh: came.length === 0 ? NONE : new Set(came), gone: went.length === 0 ? NONE : new Set(went), ...menu, ...undo });
 		};
@@ -427,6 +466,22 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			left: {},
 			dayOffset: 0,
 			stop: "calendar",
+			view: port.view(),
+			viewMenu: false,
+			openViewMenu() {
+				set({ viewMenu: true, layer: null, selected: null });
+			},
+			closeViewMenu() {
+				if (get().viewMenu) set({ viewMenu: false });
+			},
+			pickViewMode(mode) {
+				set({ viewMenu: false });
+				if (mode !== get().view.chosen) write(port.setViewMode(mode));
+			},
+			toggleSubprojects() {
+				set({ viewMenu: false });
+				write(port.toggleSubprojects());
+			},
 			gesture: null,
 			lifted: null,
 			liftedDepth: null,
@@ -448,11 +503,14 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			listBounds: port.listBounds,
 			slowSpeed: port.slowSpeed,
 			dividerMiddle(viewWidth) {
-				return port.listWidths(get().listShare, viewWidth, DESIGN.dividerWidth).center;
+				return dividerWidths(viewWidth).center;
+			},
+			stillWidths(viewWidth, share) {
+				return port.layoutWidths(get().view.layout, share, viewWidth, DESIGN.dividerWidth);
 			},
 			dragDivider(wanted, viewWidth, speed) {
-				const stop = port.dividerAt(wanted, port.listWidths(get().listShare, viewWidth, DESIGN.dividerWidth), speed);
-				const next = port.listShareOf(stop.width, viewWidth, DESIGN.dividerWidth);
+				const stop = port.dividerAt(wanted, dividerWidths(viewWidth), speed);
+				const next = shareAt(stop.width, viewWidth);
 				if (next !== get().listShare) set({ listShare: next });
 				return stop;
 			},
@@ -517,6 +575,14 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				set({ stop });
 			},
 			showDay,
+			turnDay(shift) {
+				const day = get().dayOffset + shift;
+				set({ stop: "calendar" });
+				showDay(day);
+			},
+			backToToday() {
+				if (get().dayOffset !== 0) showDay(0);
+			},
 			peekDays(offsets) {
 				const { dayOffset, left } = get();
 				const read = offsets
@@ -745,7 +811,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				if (to.at.dayOffset !== get().dayOffset) get().showDay(to.at.dayOffset);
 				const where = to.at.list;
 				/** Another day than today stands past the calendar, where the ribbon turns the days (Decision 127); a list out of sight, the stop that shows it. */
-				const next = to.at.dayOffset !== 0 ? "calendar" : stopShowing(stop, where);
+				const next = to.at.dayOffset !== 0 || get().view.layout.swipe !== "pages" ? "calendar" : stopShowing(stop, where);
 				/** The field opens again at its new place, with what was typed (a new field brought into sight, F193). */
 				set({ entry: to, entrySeq: get().entrySeq + 1, entryPanel: null, ...(next === stop ? {} : { stop: next }) });
 			},
@@ -812,6 +878,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			},
 			start() {
 				const off = port.subscribe(refresh);
+				const offToday = port.onDayStartMoved(() => get().backToToday());
 				let timer = 0;
 				/** Each minute the clock moves and the screen reads again: what rides the now line moves with it, what is over fades. */
 				const tick = () => {
@@ -822,6 +889,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				tick();
 				return () => {
 					off();
+					offToday();
 					window.clearTimeout(timer);
 					window.clearTimeout(scrollWait);
 					scrollEdge = null;

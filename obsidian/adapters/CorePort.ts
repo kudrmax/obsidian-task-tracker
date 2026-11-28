@@ -1,4 +1,4 @@
-import { DIVIDER_SNAP, viewPlates, type ColumnList, groupPlaceOf, SectionNameEntry, levelRange, sameSlot, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayService, type DropColumn, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, projectNodeOf, type ProjectsNodeId, type UndoService } from "../../core/application/contracts";
+import { DIVIDER_SNAP, type ColumnList, groupPlaceOf, SectionNameEntry, levelRange, sameSlot, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayChange, type DayService, type DropColumn, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, type ViewChoice, type ViewMode, type ViewLayout, type LayoutWidths, layoutWidths, layoutShareAt, projectNodeOf, type ProjectsNodeId, type UndoService } from "../../core/application/contracts";
 import type { ScreenContext, SectionNameEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, RenameStart, ScreenData, ScreenPort } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
 import { WriteQueue } from "./WriteQueue";
@@ -28,6 +28,22 @@ type CoreMove =
 	| { readonly kind: "slot"; readonly key: TaskItem["key"]; readonly slot: NonNullable<TaskItem["slot"]>; readonly day: LocalDate }
 	| { readonly kind: "home" };
 
+/**
+ * The core's view as it is, but for By project left out of the button's menu until the engine draws it (Decision 149): the
+ * one way it is changed on the way.
+ */
+function drawnView(choice: ViewChoice): ViewChoice {
+	return { ...choice, modes: choice.modes.filter((option) => option.mode !== "byProject") };
+}
+
+/** Where a screen stands, for its view: on a wide screen or not, and the note whose block it is (null: the main screen). */
+export interface ScreenPlace {
+	readonly wide: boolean;
+	readonly note: string | null;
+}
+
+const MAIN_NARROW: ScreenPlace = { wide: false, note: null };
+
 /** The context of every task: no project chosen. */
 const EVERY = "";
 
@@ -41,7 +57,7 @@ const COLUMNS: Readonly<Record<ListId, DropColumn>> = { inbox: "inbox", backlog:
 class CoreReads {
 	readonly drawing: ScreenDrawing;
 	readonly queue: WriteQueue;
-	private readonly views = new Set<CorePort>();
+	private readonly screens = new Set<CorePort>();
 	private readonly events = new Map<LocalDate, DayEvents>();
 	private readonly asked = new Set<LocalDate>();
 	private readonly offs: (() => void)[];
@@ -58,23 +74,23 @@ class CoreReads {
 	) {
 		this.drawing = new ScreenDrawing(core.tasks, core.days, core.calendars, core.tasksFile);
 		this.queue = new WriteQueue(core.onError);
-		this.offs = [core.tasks.onChange(() => void this.refresh()), core.tasks.onShownChange((change) => this.settingsChanged(change)), core.days.onDayChange(() => void this.refresh()), core.undo.onChange(() => this.changed()), core.calendars.onChange(() => this.forgetEvents())];
+		this.offs = [core.tasks.onChange(() => void this.refresh()), core.tasks.onShownChange((change) => this.settingsChanged(change)), core.days.onDayChange((change) => this.dayChanged(change)), core.undo.onChange(() => this.changed()), core.calendars.onChange(() => this.forgetEvents())];
 	}
 
 	/** A screen's port in `context`, told of every change from now on. */
-	view(context: string): CorePort {
-		const view = new CorePort(this, context);
-		this.views.add(view);
+	view(context: string, screen: ScreenPlace): CorePort {
+		const view = new CorePort(this, context, screen);
+		this.screens.add(view);
 		return view;
 	}
 
 	release(view: CorePort): void {
-		this.views.delete(view);
+		this.screens.delete(view);
 	}
 
 	dispose(): void {
 		for (const off of this.offs) off();
-		this.views.clear();
+		this.screens.clear();
 	}
 
 	/** The held read within `context`: the same read, another filter, at once. */
@@ -100,6 +116,12 @@ class CoreReads {
 		this.queued = run;
 		this.reads = run.catch(() => undefined);
 		return run;
+	}
+
+	/** A write of the device's view (the mode, Subprojects): every screen reads its view again once it is kept. */
+	async keepView(write: Promise<void>): Promise<void> {
+		await write;
+		this.changed();
 	}
 
 	eventsOf(date: LocalDate): DayEvents | null {
@@ -129,6 +151,12 @@ class CoreReads {
 		if (change.drawn || change.cards || change.timeline || change.gestures) void this.refresh();
 	}
 
+	/** A day ended: the lists read anew. Another hour for the day's start: every screen opens today afresh, its lists read in the new day. */
+	private dayChanged(change: DayChange): void {
+		void this.refresh();
+		if (change === "moved") for (const view of this.screens) view.dayMoved();
+	}
+
 	private forgetEvents(): void {
 		this.events.clear();
 		this.asked.clear();
@@ -136,7 +164,7 @@ class CoreReads {
 	}
 
 	private changed(): void {
-		for (const view of this.views) view.changed();
+		for (const view of this.screens) view.changed();
 	}
 }
 
@@ -149,6 +177,7 @@ class CoreReads {
  */
 export class CorePort implements ScreenPort {
 	private readonly listeners = new Set<() => void>();
+	private readonly todayListeners = new Set<() => void>();
 	private readonly cache = new Map<string, ScreenData>();
 	private readonly entry: CoreEntry;
 
@@ -157,23 +186,26 @@ export class CorePort implements ScreenPort {
 		private readonly shared: CoreReads,
 		/** The context this screen is drawn in: what its writes and menus go by. */
 		private context: string,
+		/** Where the screen stands: its view is the main screen's, or the block's of its note. */
+		private readonly screen: ScreenPlace,
 	) {
 		this.entry = new CoreEntry(shared.core, shared.drawing, () => this.reader, () => this.refresh(), shared.queue, () => this.filter());
 	}
 
 	/** The port over `core`, once the file is read, in every task's context. */
 	static async open(core: CorePortServices): Promise<CorePort> {
-		return new CoreReads(core, await core.tasks.reader(null)).view(EVERY);
+		return new CoreReads(core, await core.tasks.reader(null)).view(EVERY, MAIN_NARROW);
 	}
 
-	/** Another screen's port over the same read, in `context` (every task when absent). */
-	within(context?: ScreenContext): CorePort {
-		return this.shared.view(context?.project ?? EVERY);
+	/** Another screen's port over the same read, in `context` (every task when absent), standing at `screen` (the main screen, a narrow one, when absent). */
+	within(context?: ScreenContext, screen: ScreenPlace = MAIN_NARROW): CorePort {
+		return this.shared.view(context?.project ?? EVERY, screen);
 	}
 
 	/** This screen's port is let go: its screen is gone. */
 	release(): void {
 		this.listeners.clear();
+		this.todayListeners.clear();
 		this.shared.release(this);
 	}
 
@@ -217,10 +249,40 @@ export class CorePort implements ScreenPort {
 			if (this.cache.size > 16) this.cache.clear();
 			const date = this.dateOf(dayOffset);
 			const screen = this.reader.screen(date);
-			data = this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plate());
+			data = this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plates());
 			this.cache.set(key, data);
 		}
 		return data;
+	}
+
+	view(): ViewChoice {
+		return drawnView(this.reader.view(this.screen.wide, this.screen.note));
+	}
+
+	setViewMode(mode: ViewMode): Promise<void> {
+		return this.shared.keepView(this.screen.note === null ? this.core.tasks.setViewMode(mode) : this.core.tasks.setNoteViewMode(mode));
+	}
+
+	layoutWidths(layout: ViewLayout, share: number, viewWidth: number, dividerWidth: number): LayoutWidths | null {
+		return layoutWidths(layout, share, viewWidth, dividerWidth);
+	}
+
+	layoutShareAt(layout: ViewLayout, at: number, viewWidth: number, dividerWidth: number): number | null {
+		return layoutShareAt(layout, at, viewWidth, dividerWidth);
+	}
+
+	toggleSubprojects(): Promise<void> {
+		return this.shared.keepView(this.core.tasks.toggleSubprojects());
+	}
+
+	onDayStartMoved(listener: () => void): () => void {
+		this.todayListeners.add(listener);
+		return () => this.todayListeners.delete(listener);
+	}
+
+	/** @internal The day starts at another hour now. */
+	dayMoved(): void {
+		for (const listener of this.todayListeners) listener();
 	}
 
 	subscribe(listener: () => void): () => void {
@@ -240,7 +302,7 @@ export class CorePort implements ScreenPort {
 		if (!move || move.kind === "home") return this.read(to.dayOffset, context);
 		if (move.kind === "slot") return this.drawn(date, { id, ...this.core.days.boundary().spanOf(move.slot, date) });
 		const { screen } = this.reader.dropPreview(move.tasks, move.to, move.day);
-		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plate());
+		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plates());
 	}
 
 	/** Nothing changes where the core leaves the task as it is: a card let go where it was lifted (`placeOfDrop`), a time it has already (`sameSlot`). */
@@ -289,7 +351,7 @@ export class CorePort implements ScreenPort {
 		const date = this.dateOf(dayOffset);
 		if (!item) return this.read(dayOffset, context);
 		const screen = this.core.tasks.firstStepScreen(this.reader.screen(date), item.key);
-		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plate());
+		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plates());
 	}
 
 	/** A write that fails is said by the host's notice, and the screen reads the file as it is. */
@@ -351,7 +413,7 @@ export class CorePort implements ScreenPort {
 		if (!move) return this.read(dayOffset, context);
 		const date = this.dateOf(dayOffset);
 		const screen = this.reader.groupPreview(move.list, move.name, move.place, date);
-		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plate());
+		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plates());
 	}
 
 	readonly listBounds = LIST_WIDTHS;
@@ -544,7 +606,7 @@ export class CorePort implements ScreenPort {
 	/** The held read's screen of `date`, a task held by a dot drawn at `held`. */
 	private drawn(date: LocalDate, held: ScreenSource["held"] | null): ScreenData {
 		const screen = this.reader.screen(date);
-		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date), ...(held && { held }) }, this.plate());
+		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date), ...(held && { held }) }, this.plates());
 	}
 
 	private itemOf(id: string): TaskItem {
@@ -576,9 +638,9 @@ export class CorePort implements ScreenPort {
 		return place === "home" ? { kind: "home" } : { kind: "drop", tasks, to: { kind: "place", column, place }, day };
 	}
 
-	/** An empty list's plate (F64): the core's plates for this screen's filter in the ribbon's mode (`viewPlates`, as `ViewChoice.plates`). */
-	private plate(): Readonly<Record<DropColumn, string | null>> {
-		return viewPlates(this.filter()?.node ?? null, "twoColumns");
+	/** An empty list's plate (F64): the core's words under a filter, as its view's plates are; none for every task. */
+	private plates(): ViewChoice["plates"] {
+		return this.reader.view(this.screen.wide, this.screen.note).plates;
 	}
 
 	/** The screen drawn in `context` (every task when absent) from now on. */
