@@ -33,8 +33,9 @@ export default {
 		const drag = async (dx, ms) => {
 			const { track } = await wheelNow(t);
 			const from = { x: track.x, y: track.y };
-			const steps = Math.max(4, Math.round(ms / 16));
-			if (t.platform === "phone") await t.input.swipe(from, { x: from.x + dx, y: from.y }, { steps, stepMs: ms / steps });
+			/** A touch event takes the emulated phone about 33 ms to dispatch: a step that long and no wait keeps the drag's own pace (twice as slow, it read as the long press, F32). */
+			const steps = Math.max(4, Math.round(ms / (t.platform === "phone" ? 33 : 16)));
+			if (t.platform === "phone") await t.input.swipe(from, { x: from.x + dx, y: from.y }, { steps, stepMs: 0 });
 			else await t.input.drag(from, { x: from.x + dx, y: from.y }, { steps, stepMs: ms / steps });
 		};
 		await t.setStop("calendar");
