@@ -237,7 +237,7 @@ export function taskGroups(layer: Layer, typing: boolean, model: TaskMenuModel, 
 				groups.push(<TileGroup key={group} kind="is-priority" rows={tileRows(model.levels.map((level) => ({ label: level.prefix, icon: "priority" as const, color: level.color, on: level.on, disabled: actions[0]?.disabled, onPick: () => pick({ kind: "priority", prefix: level.prefix }) })))} />);
 				break;
 			case "labels":
-				groups.push(<TileGroup key={group} kind="is-priority is-label" rows={tileRows(model.labels.map((label) => ({ label: label.name, icon: "label" as const, color: label.color, on: label.on, disabled: actions[0]?.disabled, onPick: () => steps.actHere({ kind: "label", name: label.name }) })))} />);
+				groups.push(<TileGroup key={group} kind="is-priority is-label" rows={tileRows(model.labels.map((label) => ({ label: label.title, icon: "label" as const, color: label.color, on: label.on, disabled: actions[0]?.disabled, onPick: () => steps.actHere({ kind: "label", name: label.name }) })))} />);
 				break;
 			case "copy":
 				/** The copy stands over the whole panel (Decision 120): its place among the groups draws nothing. */

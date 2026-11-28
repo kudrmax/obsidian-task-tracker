@@ -404,7 +404,8 @@ export interface TaskMenuModel {
 	/** The level tiles, in the settings' order (the `level` action's group). */
 	readonly levels: readonly LevelTile[];
 	/** The label tiles (the `label` action's group): a label's name, its colour, whether the task has it. */
-	readonly labels: readonly { readonly name: string; readonly color: string; readonly on: boolean }[];
+	/** The labels' tiles: `name` the tag's own (what a tap writes), `title` as the screen shows it (the core's `labelTitle`). */
+	readonly labels: readonly { readonly name: string; readonly title: string; readonly color: string; readonly on: boolean }[];
 	/** Pick a date's page: today, the task's due day (shown picked), and whether Remove due date is offered. Days are `YYYY-MM-DD`. */
 	readonly date: { readonly today: string; readonly picked: string | null; readonly removable: boolean };
 	/** Pick a date's list tiles above the month (the core's `places`), each on while the task goes there; none for a subtask. */
