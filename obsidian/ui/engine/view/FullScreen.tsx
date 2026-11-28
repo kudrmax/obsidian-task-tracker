@@ -114,7 +114,7 @@ function FullCard({ row, task }: { readonly row: FullRow; readonly task: FullTas
 		<CardFace face={face} className={`tc-card tc-full-card${row.open ? "" : " is-closed"}`} data-mark={row.status} style={{ [PROPERTY.level]: String(row.depth) } as CSSProperties} onClick={(event) => openMenuFrom(row.id, "fullSubtask", event.currentTarget)}>
 			<button
 				type="button"
-				className="tc-pick"
+				className="tc-full-tick"
 				aria-label={row.open ? "Done" : "Not done"}
 				onClick={(event) => {
 					event.stopPropagation();
