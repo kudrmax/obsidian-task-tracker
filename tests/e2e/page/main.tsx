@@ -10,7 +10,8 @@ import { STAND_STEPS, type StandStep, WHOLE_SCREEN } from "../../../obsidian/sta
 import { KEYS, takesKeys } from "../../../obsidian/ui/engine/keys";
 import type { MountedScreen } from "../../../obsidian/ui/engine/mount";
 import { showScreenPaint } from "../../../obsidian/ui/paint/screenPaint";
-import { EVERY_TASK } from "../../../obsidian/ui/engine/port";
+import { EVERY_TASK, type ScreenContext } from "../../../obsidian/ui/engine/port";
+import { projectNodeOf } from "../../../core/application/contracts";
 
 /**
  * The end-to-end checks' page: the stand (obsidian/stand) off Obsidian. The engine over `CorePort` and the core over the
@@ -82,7 +83,8 @@ class StandPage {
 		this.showLeaf(step);
 	}
 
-	openNote(): void {
+	/** The note's block, in `project`'s context when given (a project note's block, as the plugin mounts one), else every task's. */
+	openNote(project: string | null = null): void {
 		this.clear();
 		const doc = this.leaf.ownerDocument;
 		const view = doc.createElement("div");
@@ -96,7 +98,7 @@ class StandPage {
 		preview.append(text, block);
 		view.appendChild(preview);
 		this.leaf.appendChild(view);
-		this.mount(block, "note", NOTE_PATH);
+		this.mount(block, "note", NOTE_PATH, project === null ? EVERY_TASK : { node: projectNodeOf(project), project });
 	}
 
 	/** A note's block open beside the leaf's screen and ahead of it in the page, as a note and the view stand side by side in Obsidian: the same tasks on two screens. */
@@ -129,13 +131,13 @@ class StandPage {
 			notices: () => [...this.notices],
 			/** What the screen opened elsewhere: the stand's lines and events, then the notes opened by their links. */
 			opened: () => [...this.source.opened(), ...this.opened.map((link) => `note ${link}`)],
-			openNote: () => this.openNote(),
+			openNote: (project?: string) => this.openNote(project ?? null),
 			openNoteBeside: () => this.openNoteBeside(),
 		};
 	}
 
-	private mount(el: HTMLElement, place: "leaf" | "note", sourcePath: string): MountedScreen {
-		return this.mounts.mount(el, place, sourcePath, place === "note" ? EVERY_TASK : undefined);
+	private mount(el: HTMLElement, place: "leaf" | "note", sourcePath: string, context: ScreenContext = EVERY_TASK): MountedScreen {
+		return this.mounts.mount(el, place, sourcePath, place === "note" ? context : undefined);
 	}
 
 	private clear(): void {

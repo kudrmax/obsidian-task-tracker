@@ -168,19 +168,22 @@ export default {
 			t.expect(Math.abs((await field())?.left - before.left - 20) <= 1, "and Tab takes it there, as the button");
 		}
 		if (item === "place out of sight") {
-			/** A note's block shows Inbox alone: a place it can't bring into sight keeps the field where it stands (the audit's 9). */
+			/** A note's block shows its lists and today's alone (Decision 168): another day is a place it can't bring into sight, which keeps the field where it stands (the audit's 9). */
 			await t.stand("openNote()");
 			await t.sleep(600);
 			await plus();
 			const here = await field();
 			await type("Флажок");
 			await press(".tc-bar-place");
-			await tile("Soon");
+			await tile("Date");
+			const later = await t.cdp.eval(`[...document.querySelectorAll(".tc-quick-panel .tc-day:not(.is-other)")].find((b) => b.classList.contains("is-today")).nextElementSibling?.nextElementSibling?.dataset.date ?? null`);
+			await tile(later);
 			await t.sleep(400);
 			const kept = await field();
-			t.expect(kept && kept.list === here?.list && (await text()) === "Флажок" && (await box(".tc-bar-place"))?.text === "Soon", `a place the block can't show keeps the field where it stands, its text in it, the place Soon (the audit's 9): ${JSON.stringify(kept)}`);
+			const place = (await box(".tc-bar-place"))?.text;
+			t.expect(kept && kept.list === here?.list && (await text()) === "Флажок" && place !== "Now", `a place the block can't show keeps the field where it stands, its text in it, the place the day picked (the audit's 9): ${JSON.stringify(kept)} ${place}`);
 			await enter();
-			t.expect((await t.oracle.tasks("Soon")).some((task) => task.title === "Флажок"), "and the task is written to Soon");
+			t.expect((await line("Флажок")).includes("📅"), `and the task is written for tomorrow: ${await line("Флажок")}`);
 		}
 		if (item === "calendar") {
 			await t.setClock("12:00");

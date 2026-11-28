@@ -27,8 +27,7 @@ export default {
 		if (item === "as tall as its tasks") {
 			/** A project's block as the plugin mounts it: «Отпуск», with one task of its own. */
 			await t.stand('step("step-one-column")');
-			await t.stand("openNote()");
-			await t.stand('setProject("Отпуск")');
+			await t.stand('openNote("Отпуск")');
 			await t.stand('addFromOutside("inbox", "Взять палатку 🗂️ Отпуск")');
 			await t.sleep(1200);
 			const before = await blockNow(t);
@@ -63,7 +62,7 @@ export default {
 			if (t.platform === "phone") await t.input.tap(button.left + button.width / 2, button.top + button.height / 2);
 			else await t.input.click(button.left + button.width / 2, button.top + button.height / 2);
 			const menu = await t.waitFor(() => t.cdp.eval(`(() => { const p = document.querySelector(".tc-panel.is-view"); return p ? [...p.querySelectorAll(".tc-menu-row")].map((r) => r.textContent) : null; })()`));
-			t.expect(JSON.stringify(menu) === JSON.stringify(["Rows"]), `the block's View offers the note's own modes (By project once the engine draws it, Decision 149): ${JSON.stringify(menu)}`);
+			t.expect(JSON.stringify(menu) === JSON.stringify(["Rows", "By project"]), `the block's View offers the note's own modes, Rows and By project (Decisions 165, 168): ${JSON.stringify(menu)}`);
 			await t.shot("note-view");
 		}
 	},
