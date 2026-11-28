@@ -1104,7 +1104,8 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-level.is-closing { transition-duration: var(--tc-duration-collapse); }
 .tc-lifted, .tc-menu-subtasks { opacity: 0; transition: opacity var(--tc-duration-menu) var(--tc-ease-out); }
 :is(.tc-lifted, .tc-menu-subtasks).is-shown { opacity: 1; }
-.tc-level > :not(.tc-lifted) { pointer-events: auto; }
+/* Only what the level draws takes a press: the menu's block is a frame for its copy and its panel, and a press on its empty room (beside a panel narrower than the copy, in the gap between them) reaches the backdrop and closes the menu. */
+.tc-level > :not(.tc-lifted, .tc-menu-block) { pointer-events: auto; }
 .tc-lifted { position: fixed; z-index: var(--tc-layer-panel); box-sizing: border-box; background: var(--tc-card-bg); border-radius: var(--tc-radius-card); padding: 0 var(--tc-card-pad-end) 0 var(--tc-card-pad-start); display: flex; align-items: center; gap: var(--tc-space-6); font-size: var(--tc-font-body); overflow: hidden; pointer-events: none; }
 /* With the menu open, the title of the copy over the blur is text to select and copy, as on any page. */
 .tc-lifted .tc-card-title { pointer-events: auto; cursor: text; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
@@ -1692,6 +1693,8 @@ body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-car
 /* The lift is the long way of the two (up to a screen): the slide's time and the fly's curve, easing in and settling softly. */
 .tc-level.tc-menu-layer.is-shown .tc-menu-block { transform: none; animation: tc-menu-lift-in var(--tc-duration-slide) var(--tc-ease-fly) backwards; transition: top var(--tc-duration-slide) var(--tc-ease-fly); }
 .tc-menu-block > .tc-menu-over { position: relative; max-width: 100%; }
+.tc-menu-block { pointer-events: none; }
+.tc-menu-block > :is(.tc-menu-over, .tc-panel) { pointer-events: auto; }
 .tc-menu-block > .tc-panel.is-menu { position: relative; top: auto; flex-shrink: 0; outline: none; }
 .tc-menu-block > .tc-panel.is-menu.is-shown { animation: tc-menu-panel-in var(--tc-duration-menu) var(--tc-ease-out) backwards; transition: height var(--tc-duration-slide) var(--tc-ease-fly); }
 .tc-menu-block > .tc-panel.is-empty { display: none; }
