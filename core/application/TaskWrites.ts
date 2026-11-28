@@ -12,11 +12,13 @@ import type {
 	ListPlace,
 	ProjectsDropPreview,
 	ProjectsPlace,
+	ScreenView,
 	GroupedList,
 	GroupName,
 	GroupPlace,
 	MenuStatusId,
 	NewTaskPlace,
+	Placement,
 	RepeatRule,
 	SectionPlace,
 	TaskDraft,
@@ -84,19 +86,21 @@ export class TaskWrites {
 		return nothing(this.rules.createAtTime(date, start, text));
 	}
 
-	createInPlace(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | null, filter?: ProjectsNodeId | null): Write<TaskKey | null> {
-		const write = this.createWithId(text, priority, place, repeat, labels, project, filter);
+	createInPlace(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Write<TaskKey | null> {
+		const write = this.createWithId(text, priority, place, repeat, labels, project, filter, description);
 		return { operation: write.operation, answer: (change) => write.answer(change)?.key ?? null };
 	}
 
-	createWithId(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | null, filter?: ProjectsNodeId | null): Write<CreatedTask | null> {
+	createWithId(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Write<CreatedTask | null> {
 		return {
-			operation:
+			operation: this.rules.withDescription(
 				place.kind === "projects"
 					? this.createInProjects(text, priority, place, repeat, labels, project)
 					: filter !== null && filter !== undefined && !this.rules.isBlank(text)
 						? (doc, today, settings, boundary) => this.rules.placeNew(text, priority, shownPlace(doc, place, filter, today, this.reads.subprojects()), repeat, labels, project)(doc, today, settings, boundary)
 						: this.rules.createInPlace(text, priority, place, repeat, labels, project),
+				description,
+			),
 			answer: (change) => {
 				const created = change?.after.insertedSince(change.before);
 				return created ? { key: keyOf(created), id: created.id } : null;
@@ -105,7 +109,7 @@ export class TaskWrites {
 	}
 
 	/** A task typed in the Projects list: its place read off the screen as the file then stands (`projectsNewPlace`). */
-	private createInProjects(text: string, priority: string | null, place: ProjectsPlace, repeat: RepeatRule | null | undefined, labels: readonly string[], project: string | null | undefined): Operation | null {
+	private createInProjects(text: string, priority: string | null, place: ProjectsPlace, repeat: RepeatRule | null | undefined, labels: readonly string[], project: string | readonly string[] | null | undefined): Operation | null {
 		if (this.rules.isBlank(text)) return null;
 		return (doc, today, settings, boundary) => {
 			const view = this.reads.projectsScreen({ text: "", doc, today, boundary }, place.node);
@@ -126,12 +130,13 @@ export class TaskWrites {
 		return nothing(this.rules.firstStep(key, text));
 	}
 
-	edit(key: TaskKey, draft: TaskDraft): Write<TaskItem | null> {
+	edit(s: Snapshot, key: TaskKey, draft: TaskDraft): Write<TaskItem | null> {
 		const edit = this.rules.edit(key, draft);
+		if (!edit || !this.rules.editChanges(s, key, draft)) return { operation: null, answer: () => null };
 		return {
-			operation: edit?.operation ?? null,
+			operation: edit.operation,
 			answer: (change) => {
-				const place = edit?.place() ?? null;
+				const place = edit.place();
 				if (!change || !place || change.before.serialize() === change.after.serialize()) return null;
 				return this.reads.itemAt(change.after, place, this.rules.today());
 			},
@@ -299,6 +304,18 @@ export class TaskWrites {
 		return this.applyAll(steps);
 	}
 
+	sendTo(s: Snapshot, keys: readonly TaskKey[], placement: Placement): Write<void> {
+		const steps = this.reads.itemsAt(s, keys).flatMap((item): TaskStep[] => (item.can.postpone && !item.isSubtask ? [{ key: item.key, change: { kind: "place", placement } }] : []));
+		return steps.length === 0 ? nothing(null) : this.applyAll(steps);
+	}
+
+	setRepeatAll(s: Snapshot, keys: readonly TaskKey[], rule: RepeatRule | null): Write<void> {
+		const steps = this.reads.itemsAt(s, keys).flatMap((item): TaskStep[] => (item.repeatable ? [{ key: item.key, change: { kind: "repeat", rule } }] : []));
+		if (steps.length === 0) return nothing(null);
+		if (keys.length === 1) return this.setRepeat(steps[0].key, rule);
+		return this.applyAll(steps);
+	}
+
 	removeAll(keys: readonly TaskKey[]): Write<void> {
 		if (keys.length === 1) return this.remove(keys[0]);
 		return this.applyAll(keys.map((key) => ({ key, change: { kind: "remove" } })));
@@ -415,6 +432,18 @@ export class TaskWrites {
 
 	moveGroup(list: GroupedList, group: GroupName, place: GroupPlace): Write<void> {
 		return nothing(this.rules.moveGroup(list, group, place));
+	}
+
+	/** The screen of `day` once `moveGroup(list, group, place)` is written, writing nothing: the move tried over the file as read, as `dropPreview` tries a drop. */
+	groupPreview(list: GroupedList, group: GroupName, place: GroupPlace, day: LocalDate, filter?: ProjectsNodeId | null): Read<ScreenView> {
+		const move = this.moveGroup(list, group, place);
+		return {
+			reads: true,
+			answer: (s) => {
+				const after = move.operation ? this.rules.trial(s!.doc, move.operation).after : s!.doc;
+				return this.reads.screen({ text: after.serialize(), doc: after, today: s!.today, boundary: s!.boundary }, day, filter);
+			},
+		};
 	}
 
 	/** Reads first only when there is a name to write: a blank one or the section's own answers false at once. */

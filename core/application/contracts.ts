@@ -52,7 +52,7 @@ export { fitLevel, gapOfPlace, levelRange, placeOfGap, shiftLevel, type GapPlace
 /** What a drop in a gap means, and none when it changes nothing; which section a gap is in; where a lifted section goes. */
 export { gapAt, groupPlaceOf, placeOfDrop, sameGap } from "./nesting";
 /** Typing tasks in place: every rule of the quick entry, the frontend drawing its state and turning gestures into its calls. */
-export { QuickEntrySession, type EntryAt, type EntryDrawing, type EntryProject, type EntrySpot, type EntryState, type ListEntry as EntryInList, type PendingText, type PlaceChoice, type PlaceMove, type QuickEntryTasks, type QuickEntryView, type StackAt, type StackEntry, type WriteLine } from "./QuickEntrySession";
+export { QuickEntrySession, type EntryAt, type EntryBarAction, type EntryBarGroup, type EntryDrawing, type EntryProject, type EntrySpot, type EntryState, type ListEntry as EntryInList, type PendingText, type PlaceChoice, type PlaceMove, type QuickEntryTasks, type QuickEntryView, type StackAt, type StackEntry, type WriteLine } from "./QuickEntrySession";
 /** Where the screen stands, the lists each place shows, and the place a list is shown from. */
 export { SHOWN_LISTS, SWIPE_FLICK_SPEED, swipeLanding, type EntryList } from "./screenPlaces";
 /** The funnel's places as the wheel and a swipe walk them, without Projects: the tree is a panel whose node filters them. */
@@ -69,7 +69,7 @@ import type { ViewLayout } from "./viewLayout";
 export { endsSelection } from "./projectsCarry";
 export { FUNNEL_PLACES, funnelPlaceOf, funnelPlaceShowing, stepFunnel, type FunnelAt, type FunnelPlace, type FunnelSpot } from "./screenPlaces";
 /** The view modes' words, the lists the rows mode stacks, and the lists a field can stand in for a mode and a place. */
-export { ROW_LISTS, VIEW_WORDS, viewContext, viewEntryLists } from "./viewModes";
+export { ROW_LISTS, VIEW_WORDS, viewContext, viewEntryLists, viewPlates } from "./viewModes";
 /** The Projects screen's list as the quick entry reads it: a list the field stands in, like a funnel's column. */
 export { projectsEntryLook, type EntryListLook, type EntryPart } from "./projectsEntry";
 /**
@@ -493,7 +493,11 @@ export type TaskChange =
 	/** The project `from` gives way to `to` in `from`'s place in the line's order (null `to`: `from` taken off; null `from`: `to` added last), the others kept, as a drop on the tree's row; a subtask's names its top task. */
 	| { readonly kind: "swapProject"; readonly from: string | null; readonly to: string | null }
 	| { readonly kind: "createGroup"; readonly list: GroupedList; readonly name: string; readonly date?: LocalDate }
-	| { readonly kind: "nest"; readonly parent: TaskKey; readonly before: TaskKey | null };
+	| { readonly kind: "nest"; readonly parent: TaskKey; readonly before: TaskKey | null }
+	/** The task sent to a place as it is, its marks kept (Pick a date's list tiles); a subtask stays. */
+	| { readonly kind: "place"; readonly placement: Placement }
+	/** The rule the task repeats by, set as `setRepeat` sets it; null takes it off. */
+	| { readonly kind: "repeat"; readonly rule: RepeatRule | null };
 
 export interface TaskStep {
 	readonly key: TaskKey;
@@ -531,6 +535,9 @@ export type DropTo =
 	 * column shows on the drop's day (`columnSections`): a frontend never picks between them.
 	 */
 	| { readonly kind: "place"; readonly column: DropColumn; readonly place: ListPlace | null };
+
+/** The column a task's card is dragged from (`DroppedTask.from`), by where its task stands; none for a closed one. */
+export { originOf } from "./projectsLift";
 
 /** A task let go, and where it was dragged from. */
 export interface DroppedTask {
@@ -582,6 +589,40 @@ export interface DropPreview {
 /** Whether a target takes the tasks carried from these places, and whether a list shows where in it a task goes or puts it at its end. */
 export { acceptsDrop, placesInGap } from "./drops";
 
+/**
+ * The file as one read saw it, answering at once while a finger moves (`TaskService.reader`): every answer is the one the
+ * service gives over that read, under the reader's filter, and none reads the file again. Without a tasks file, the
+ * screen that says so and no task.
+ */
+export interface ScreenReader {
+	/** `TaskService.screen(date, filter)`. */
+	screen(date: LocalDate): ScreenView;
+	/** `TaskService.columnView` over `screen(date)`. */
+	columnView(column: DropColumn, date: LocalDate): ColumnList;
+	/** The task, or a subtask at any depth, whose `TaskItem.id` is `id`, as the screen draws it; null for none. */
+	item(id: string): TaskItem | null;
+	/** `TaskService.dropPreview(tasks, to, day, filter)`. */
+	dropPreview(tasks: readonly DroppedTask[], to: DropTo, day: LocalDate): DropPreview;
+	/** The screen of `day` once the section `group` of `list` is moved to `place` (`TaskService.moveGroup`), writing nothing. */
+	groupPreview(list: GroupedList, group: GroupName, place: GroupPlace, day: LocalDate): ScreenView;
+	/** `TaskService.takes(origins, to)`. */
+	takes(origins: readonly DropOrigin[], to: DropTo): boolean;
+	/** `TaskService.menu` of the task `id`, opened `from` a place of the screen of `day`; null for no such task. */
+	menu(id: string, from: MenuFrom, day: LocalDate): TaskMenuModel<TaskMenuActionId> | null;
+	/** `TaskService.stretch` of the task `id`; null for no such task or one off the timeline. */
+	stretch(id: string, day: LocalDate, edge: ResizeEdge, minute: number): StretchSpan | null;
+	/** `TaskService.resizedSlot` of the task `id`; null for no such task, one off the timeline, or a time that stays. */
+	resizedSlot(id: string, day: LocalDate, edge: ResizeEdge, minute: number, minDurationMin: number): Slot | null;
+	/** A reader over the same read under another project filter, at once: no read of the file; itself for its own filter. */
+	within(filter: ProjectsNodeId | null): ScreenReader;
+	/**
+	 * The view a screen in this reader's filter draws, on a `wide` screen or not: the main screen's (`funnelView`'s choice,
+	 * but under this filter, never the device's chosen node), or, for the block of the note at `notePath`, that block's
+	 * (`projectNoteView`'s). The device's mode and Subprojects as kept now.
+	 */
+	view(wide: boolean, notePath: string | null): ViewChoice;
+}
+
 /** A quick move of a task menu: Today, Tomorrow, or Pick a date, which asks for the day. */
 export type QuickMoveId = "today" | "tomorrow" | "pick";
 
@@ -621,11 +662,15 @@ export interface MenuSections {
 
 /**
  * Where a task's menu was opened: a card of a list column (`DropColumn`), of the timeline, of Done, a subtask in the stack
- * under a timeline card's menu, or the task on the whole screen.
+ * under a timeline card's menu, the task the whole screen shows (`full`), or a subtask's card on it (`fullSubtask`).
  */
-export type MenuFrom = DropColumn | "timeline" | "done" | "stack" | "full";
+export type MenuFrom = DropColumn | "timeline" | "done" | "stack" | "full" | "fullSubtask";
 /** Whether Select tasks picks a card drawn at a `MenuFrom`: a list column's alone. */
 export { canPick } from "./menus";
+/** The `MenuFrom` of a task's card in its list column: Now's in the day's list, Done's in Done. */
+export { listCardMenuFrom } from "./menus";
+/** Select tasks' picks (`Picks`) and what a tap, ⌘-click, Shift-click, a press beside the cards and a lift do to them; any card may be lifted. */
+export { canLift, liftedPicks, NO_PICKS, pickRun, type PickKeys, type Picks, type PickTap, pressedBeside, setPicking, tapPick, togglePick } from "./picks";
 
 /** A picked task of the bulk menu and the column its card stands in. */
 export interface PickedTask {
@@ -712,12 +757,52 @@ export interface MenuProject {
  * other pick closes it and lets the picked tasks go.
  */
 /**
- * What a task's menu or the bulk menu offers, every row but the frontend's own navigation: the Obsidian plugin's Open
- * full screen and Open in Obsidian are its own ways out of the menu, drawn above Delete, and no part of the model.
+ * The task actions (`core/application/taskActions.ts`): one table, one row per action, one cell per surface (`Surface`),
+ * each a place or the reason it is absent. A frontend keeps only the look and the handler of each action, as an exhaustive
+ * `Record` over the ids its surface offers (`TaskMenuActionId`, `BulkActionId`, `FieldActionId`).
  */
-export interface TaskMenuModel {
-	/** The order every frontend draws the groups in, top to bottom; a group with nothing to offer is skipped. */
+export type { ActionOn, BulkActionId, FieldActionId, FieldGroup, FullScreenActionId, FullScreenGroup, OfferedAction, Surface, TaskActionId, TaskMenuActionId, TaskMenuGroup } from "./taskActions";
+import type { BulkActionId, OfferedAction, TaskActionId, TaskMenuActionId, TaskMenuGroup } from "./taskActions";
+import type { PlaceChoice } from "./placeChoices";
+
+/** An action of a menu as it is offered now: a status tile with the status it writes (`pickStatus`), Today or Tomorrow with its day (`postpone`). */
+export interface MenuAction<Id extends TaskActionId = TaskActionId> extends OfferedAction<Id> {
+	readonly status: MenuStatusId | null;
+	readonly date: LocalDate | null;
+}
+
+/**
+ * A group of the menu, top to bottom (Max, 2026-11-20): the statuses; the levels; the labels; `copy`, where the task's
+ * copy stands (one task's menu only, no actions); `when`, a strip of tiles (Tomorrow or Today, Pick a date, Repeat,
+ * Reminder); `edit`, a strip of smaller tiles (Rename, Description, Project, Section, Subtask); `rows` (First step, Open
+ * full screen, Open in Obsidian); `remove` (Delete).
+ */
+export interface MenuActionGroup<Id extends TaskActionId = TaskActionId> {
+	readonly group: TaskMenuGroup;
+	readonly actions: readonly MenuAction<Id>[];
+}
+
+/** Open full screen and Open in Obsidian, the rows that leave the menu for the task elsewhere. */
+export type MenuOpenId = Extract<TaskActionId, "openFull" | "openInObsidian">;
+
+/** What the bulk menu's or one task's Repeat page starts from: the rule the tasks share (none when they differ), and the day a new one is drawn from. */
+export interface MenuRepeatOf {
+	readonly repeat: RepeatRule | null;
+	readonly repeatDay: LocalDate;
+}
+
+/** What a task's menu or the bulk menu offers, every row of it; `Id`, the actions its surface may offer. */
+export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
+	/** The task actions, group by group, as the table places them: the menu every frontend draws. */
+	readonly layout: readonly MenuActionGroup<Id>[];
+	/** The order the older menu draws its groups in, top to bottom; a group with nothing to offer is skipped. */
 	readonly groups: readonly MenuGroupId[];
+	/** The older menu's opens group: Open full screen (not for the task the full screen shows), then Open in Obsidian; none in the bulk menu. */
+	readonly opens: readonly MenuOpenId[];
+	/** Pick a date's page: the lists above the calendar, the field's place panel's own (`ENTRY_PLACES`); a tap sends the tasks there (`TaskService.sendTo`). None for subtasks. */
+	readonly places: readonly PlaceChoice[];
+	/** What the Repeat page starts from; its rule is written by `setRepeat` for one task, `setRepeatAll` for the picked ones. */
+	readonly repeatOf: MenuRepeatOf;
 	/** Done, the progress tile, Won't do, in this order; Stop last on one task that may be stopped. A task done or given up has them all too. */
 	readonly statuses: readonly MenuStatus[];
 	/**
@@ -729,7 +814,7 @@ export interface TaskMenuModel {
 	/**
 	 * The task whose description stands by one task's menu, a tap on it opening that task on the whole screen: the task
 	 * the status tiles write (a folded card's shown step, else the task itself), when it has a description. Null without
-	 * one, and in the bulk menu.
+	 * one, in the bulk menu, and in the menu of the task the full screen shows (its «⋯»: the notes stand on the screen).
 	 */
 	readonly peek: TaskItem | null;
 	/** In the settings' order; `disabled` while none of the tasks may have a priority (they carry labels). */
@@ -754,7 +839,7 @@ export interface TaskMenuModel {
 	 * Section (with `sections`); Project, always; Add subtask, except for a subtask of a timeline card's stack; First step
 	 * (`firstStep`, right after Add subtask) on an open task (`can.firstStep`) opened from a list column or the timeline,
 	 * a folded card's for the whole task, never the step it shows (none from a stack, Done or the full screen). The bulk
-	 * menu's: Section (with `sections`), then Project. The result rows (`result.rows`) stand right after Project.
+	 * menu's: Repeat (while one of the tasks may repeat), Section (with `sections`), then Project. Read from `layout`. The result rows (`result.rows`) stand right after Project.
 	 */
 	readonly edits: readonly MenuEditId[];
 	/** The Reminder page's rows, Off last; none without the Reminder row. */
@@ -1055,6 +1140,16 @@ export interface ProjectsDropPreview {
  * Backlog, Soon and the day's list stacked (`ViewChoice.rows`), the timeline beside them; `byProject` the chosen node's
  * tasks in its subprojects' parts (`projectsScreen(node)`).
  */
+/** The view a found task is shown in: the screen's filter (null: none), its width, a note's block or the main screen. */
+export interface FoundAsk {
+	readonly node: ProjectsNodeId | null;
+	readonly wide: boolean;
+	readonly note: boolean;
+}
+
+/** Where a found task is shown (`TaskService.foundAt`). */
+export type FoundPlace = { readonly kind: "full" } | { readonly kind: "screen"; readonly screen: TaskScreen; readonly clearsFilter: boolean };
+
 export type ViewMode = "twoColumns" | "allColumns" | "rows" | "byProject";
 
 /** A row of the view button's menu: the mode, its words, its icon (a Lucide name), and the check on the current one. */
@@ -1217,6 +1312,8 @@ export interface FunnelView {
 export interface ProjectsLanding {
 	readonly place: TreePlace;
 	readonly depth: number;
+	/** The lifted project would stand elsewhere than it stands (always for the plus): a let-go there moves it. */
+	readonly moves: boolean;
 }
 /**
  * The tree's gaps: `projectsLevels(rows, gap, lifted)` the depths a gap may take (`gap` before row `gap`, `rows.length`
@@ -1347,12 +1444,12 @@ export interface TaskService {
 	 * `filter`, the screen's (`ProjectFilter.node`): a task typed at the end of a section of a list (`before` null) goes right
 	 * after the last task of that section the filter shows, not after the tasks it hides (none shown: the section's end).
 	 */
-	createInPlace(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels?: readonly string[], project?: string | null, filter?: ProjectsNodeId | null): Promise<TaskKey | null>;
+	createInPlace(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels?: readonly string[], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Promise<TaskKey | null>;
 	/**
 	 * `createInPlace`, answering the new task's id with its key: the key names it as the file stands right after this write,
 	 * the id for as long as the service runs, whatever writes come before the screen draws it. Null when nothing was created.
 	 */
-	createWithId(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels?: readonly string[], project?: string | null, filter?: ProjectsNodeId | null): Promise<CreatedTask | null>;
+	createWithId(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels?: readonly string[], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Promise<CreatedTask | null>;
 	/**
 	 * The marks `createInPlace`, `create` or `edit` writes for a title typed as `text` with `priority` (a level's prefix or
 	 * null) and `labels` chosen: the chosen priority, else the level the text's first word is; the labels only without one.
@@ -1497,6 +1594,12 @@ export interface TaskService {
 	 */
 	filterHides(item: TaskItem, filter: ProjectsNodeId | null): Promise<boolean>;
 	/**
+	 * A found task shown in a screen's view (`at`): as `reveal` unfolds it, then where that view shows it. `full`: no place of
+	 * the view shows it (Done outside two columns' ribbon, Decision 177), it opens on the full screen and the filter stays;
+	 * else its screen, and whether `at`'s filter hides it (`filterHides`: a main screen takes the filter off first).
+	 */
+	foundAt(item: TaskItem, at: FoundAsk): Promise<FoundPlace>;
+	/**
 	 * A card or several, or the plus, lifted for a carry that may reach the projects' panel, on a `wide` screen or not: the
 	 * core keeps what it carries and the filter it was lifted under. A carry under way is replaced.
 	 */
@@ -1607,12 +1710,19 @@ export interface TaskService {
 	/** Remove due date in a menu of these tasks: the due date goes from each that can lose it (not today's); the rest stay as they are. One write. */
 	removeDue(keys: readonly TaskKey[]): Promise<void>;
 	/**
+	 * A list tile of Pick a date's page (`TaskMenuModel.places`): each task that may be put off, of the top level, goes
+	 * there as it is, its marks kept: to the end of Inbox, Backlog or Soon, or Now. One write.
+	 */
+	sendTo(keys: readonly TaskKey[], placement: Placement): Promise<void>;
+	/** The bulk menu's Repeat page: the rule on each task that may repeat (null takes it off), as `setRepeat` sets it; the rest stay. One write. */
+	setRepeatAll(keys: readonly TaskKey[], rule: RepeatRule | null): Promise<void>;
+	/**
 	 * The menu of one task, opened `from` a place of `screen` (see `TaskMenuModel`): a card of a column that shows its
 	 * list's sections offers them (`sectionChoice`); a timeline card, Done, a stack's subtask and the whole screen none.
 	 */
-	menu(item: TaskItem, from: MenuFrom, screen: MenuScreen): TaskMenuModel;
+	menu(item: TaskItem, from: MenuFrom, screen: MenuScreen): TaskMenuModel<TaskMenuActionId>;
 	/** The bulk menu of the picked tasks: sections only when every card stands in a column that shows its list's. */
-	bulkMenu(picked: readonly PickedTask[], screen: MenuScreen): TaskMenuModel;
+	bulkMenu(picked: readonly PickedTask[], screen: MenuScreen): TaskMenuModel<BulkActionId>;
 	/** A status tile of a menu of these tasks (`MenuStatusId`): Won't do gives them up, Stop stops them as `stop` does. One write. */
 	pickStatus(keys: readonly TaskKey[], id: MenuStatusId): Promise<void>;
 	/** A move of a menu of these tasks: each that may be put off is, as `postpone` does; the rest stay as they are. One write. */
@@ -1742,6 +1852,8 @@ export interface TaskService {
 	toSection(keys: readonly TaskKey[], name: GroupName): Promise<void>;
 	/** A lifted section let go (sections spec §5.4); No section moves too. */
 	moveGroup(list: GroupedList, group: GroupName, place: GroupPlace): Promise<void>;
+	/** The screen of `day` (under `filter`) once `moveGroup(list, group, place)` is written, writing nothing: what a lifted section let go draws until the write is read back. */
+	groupPreview(list: GroupedList, group: GroupName, place: GroupPlace, day: LocalDate, filter?: ProjectsNodeId | null): Promise<ScreenView>;
 	/**
 	 * The name as typed, trimmed: a blank one or the section's own writes nothing; a name the list has merges the two; the No
 	 * section name hands the tasks to it. Resolves true when it wrote.
@@ -1789,6 +1901,26 @@ export interface TaskService {
 	 * screen at the moment of the drop; a task the filter no longer shows lands `away`. Rejects as `drop` would.
 	 */
 	dropPreview(tasks: readonly DroppedTask[], to: DropTo, day: LocalDate, filter?: ProjectsNodeId | null): Promise<DropPreview>;
+	/**
+	 * Whether the place `to` takes the tasks carried from `origins` (the one under the finger first; `"new"` for the plus),
+	 * as `acceptsDrop` says of the column it lands in: a section of Now, or of Soon on a later day, is the day's list; a
+	 * place under a task, the column that task is dragged from (`originOf`; none under a closed task). Inbox and Backlog
+	 * take only undated tasks from Inbox, Backlog, Soon or the plus; Soon refuses a task from the timeline; the timeline
+	 * one task. A refused drop writes nothing: the card goes back.
+	 */
+	takes(origins: readonly DropOrigin[], to: DropTo): Promise<boolean>;
+	/**
+	 * Whether `column`, showing `day`, opens a place between its cards for the tasks carried from `origins`: a list that
+	 * shows sections for any, one without only for its own cards and the plus (`placesInGap`); else they go to its end.
+	 */
+	opensGaps(origins: readonly DropOrigin[], column: DropColumn, day: LocalDate): boolean;
+	/** The slot `resize` with the same arguments writes, writing nothing; null where it writes nothing. */
+	resizedSlot(item: TaskItem, day: LocalDate, edge: ResizeEdge, minute: number, minDurationMin: number): Slot | null;
+	/**
+	 * One read of the file, the file tidied first, answering the screen's reads at once under `filter` (`ScreenReader`):
+	 * a frontend asks it while a finger moves and takes a new one when `onChange` fires.
+	 */
+	reader(filter?: ProjectsNodeId | null): Promise<ScreenReader>;
 
 	/** Applies the normalization rules (spec §4.4). Writes only when something changed. */
 	normalize(): Promise<void>;
@@ -1797,6 +1929,12 @@ export interface TaskService {
 
 	/** Fires after the file changed, by the plugin or by hand. Returns the unsubscribe. */
 	onChange(listener: () => void): () => void;
+	/**
+	 * Fires once per change of the settings that changes what the screen shows, with what it changes (`ShownChange`); a
+	 * setting no screen shows (the assistant, Google's token) fires nothing. The one subscription a screen needs to the
+	 * settings; `onChange` fires as well when the tasks read anew. Returns the unsubscribe.
+	 */
+	onShownChange(listener: (change: ShownChange) => void): () => void;
 }
 
 /** How today changed: `passed`, the clock passed the hour the day starts at; `moved`, the setting moved that hour. */
@@ -1831,6 +1969,14 @@ export interface DayService {
 	weekday(date: LocalDate): string;
 	/** Which side of today `date` is. */
 	side(date: LocalDate): DaySide;
+	/** The first day Pick a date offers (the menu's and the new task's bar's): the days before it are drawn but can't be picked (`firstDueDay`). */
+	firstDueDay(): LocalDate;
+	/** The clock `minute` minutes after the day's start, by the hour the day starts at: `"14:15"`; past midnight from `"00:00"`. */
+	clockAt(minute: number): string;
+	/** The labels of the timeline's hour lines, from the hour the day starts at: `"05"`, `"06"`, …, `"04"`. */
+	hourLabels(): readonly string[];
+	/** Whole days from `from` to `to`, negative for an earlier `to`: `offset("2026-11-05", "2026-11-08")` → 3. */
+	offset(from: LocalDate, to: LocalDate): number;
 	/**
 	 * Fires when today changes. `passed` is checked once a minute while anyone listens, and the tasks file is normalized
 	 * before it fires; while a listener is not `ready` (a screen hidden or held by a gesture) the minute's check waits for
@@ -1842,8 +1988,15 @@ export interface DayService {
 	catchUp(): void;
 }
 
+/** An hour Day starts at offers: the hour, and how the clock writes it. */
+export interface DayStartChoice {
+	readonly hour: number;
+	readonly label: string;
+}
+
 /** What a step back or forward did: changed the file, found nothing to do, or found its lines edited since and left the file as it is. */
 export type UndoOutcome = "done" | "nothing" | "conflict";
+export { undoNotice } from "./undoNotice";
 
 /**
  * The plugin's own changes of the tasks file, one step per action, taken back and done again. Edits by hand and through
@@ -2056,6 +2209,22 @@ export interface SizeBounds {
 	readonly max: number;
 }
 
+/** What a change of the settings changes on the screen, part by part: each part true is drawn anew. */
+export interface ShownChange {
+	/** The tasks read anew: the file, the sections' names, the marks, the levels and labels (`onChange` fires too). */
+	readonly tasks: boolean;
+	/** What the screen draws straight from the settings: a list's name, No section's, the preset sections, the file's path, the levels, the labels and how a card of several is painted. */
+	readonly drawn: boolean;
+	/** A card's height or the gap between two cards: the lists and the timeline's stacks lay out anew. */
+	readonly cards: boolean;
+	/** The timeline's hours: the hour the day starts at (its clock and hour lines), the zoom's levels, the hour another day opens at. */
+	readonly timeline: boolean;
+	/** When a touch becomes a drag. */
+	readonly gestures: boolean;
+	/** The calendars shown and their sources: the hidden ones, the work file, when a source counts as stale. */
+	readonly calendars: boolean;
+}
+
 /** The shared settings as a screen sees them. */
 export interface ScreenSettingsStore {
 	/** The same object while the settings stay the same. */
@@ -2105,6 +2274,8 @@ export interface SettingsForm {
 	readonly workCalendarFile: string;
 	/** The hours a day may start at, in order: Day starts at offers them. */
 	readonly dayStartHours: readonly number[];
+	/** The same hours with their words as Day starts at shows them (`05:00`): the label is the core's, never a frontend's. */
+	readonly dayStartChoices: readonly DayStartChoice[];
 	/** A client id is filled in, so Log in can open Google; without one the account asks for it first. */
 	readonly googleClientReady: boolean;
 	/** Google is logged in (in Obsidian: the settings keep its token), so the plugin fetches its calendars. */

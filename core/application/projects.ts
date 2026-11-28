@@ -8,9 +8,18 @@ import type { ProjectNote, ProjectRef } from "./contracts";
 /** The title of the tasks without a project. */
 export const NO_PROJECT = "No project";
 
-/** The projects the screens know: the file's tree, and each project a task names that the tree lacks, last at the top. */
+const treesOf = new WeakMap<TaskDocument, ProjectTree>();
+
+/**
+ * The projects the screens know: the file's tree, and each project a task names that the tree lacks, last at the top.
+ * Read once per file: the document never changes, and every read of the screen asks for its tree.
+ */
 export function projectTreeOf(doc: TaskDocument): ProjectTree {
-	return doc.projectTree().withMissing(taskProjects(doc));
+	const known = treesOf.get(doc);
+	if (known) return known;
+	const tree = doc.projectTree().withMissing(taskProjects(doc));
+	treesOf.set(doc, tree);
+	return tree;
 }
 
 /** The projects of a tree as the screens name them: by name, with their path and their note. */

@@ -25,6 +25,7 @@ import {
 	type DropPreview,
 	type DropOrigin,
 	type FullTree,
+	type ScreenReader,
 	type DropTo,
 	type EndList,
 	type GroupedList,
@@ -40,6 +41,8 @@ import {
 	type ProjectsView,
 	type FunnelView,
 	type ViewMode,
+	type FoundAsk,
+	type FoundPlace,
 	type ViewChoice,
 	type CarryEnd,
 	type CarryPoint,
@@ -54,10 +57,13 @@ import {
 	type TaskItem,
 	type TaskKey,
 	type TaskMenuModel,
+	type TaskMenuActionId,
+	type BulkActionId,
 	type MenuFrom,
 	type MenuScreen,
 	type MenuStatusId,
 	type PickedTask,
+	type ShownChange,
 	type TaskService,
 	type TaskStep,
 } from "./contracts";
@@ -69,7 +75,7 @@ import { toggledSubprojects, withMode } from "./viewModes";
 import { carriedAt, carryEnded, carryStarted, gestureGone, nameEnded } from "./projectsCarry";
 import { funnelPlaceOf, type FunnelPlace } from "./screenPlaces";
 import { ProjectTree, type TreePlace } from "../domain/ProjectTree";
-import { readsAnew } from "./readingSettings";
+import { readsAnew, shownChange } from "./readingSettings";
 import { type Moment, type Operation, TaskRules, type TextChange } from "./TaskRules";
 import { type Read, type Snapshot, TaskReads } from "./TaskReads";
 import { type DocChange, TaskWrites, type Write } from "./TaskWrites";
@@ -77,6 +83,7 @@ import type { UndoHistory } from "./UndoHistory";
 import { TaskIdentity } from "./TaskIdentity";
 import type { ResizeEdge, StretchSpan } from "./TimelineSpans";
 import { snapMinute } from "./snapGrid";
+import { SnapshotReader } from "./SnapshotReader";
 import type { ListedTasks } from "./assistant/tasks";
 
 /** The file's text read last, normalized: `changed` when normalizing it changes what the file says. */
@@ -112,9 +119,11 @@ export class TaskServiceImpl implements TaskService {
 		private readonly legacyProjects: Projects = NO_PROJECTS,
 		private readonly projectsScreenStore: ProjectsScreenStore = memoryProjectsScreen(),
 		identity: TaskIdentity = new TaskIdentity(),
+		/** The host draws the Rows view mode (`composeCore`'s `drawsRows`, Decision 176). */
+		drawsRows: boolean,
 	) {
 		this.rules = new TaskRules(settings, clock, identity, true, { list: () => legacyProjects.list(), ready: () => legacyProjects.ready?.() ?? true });
-		this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() });
+		this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows);
 		this.writes = new TaskWrites(this.rules, this.reads);
 		this.dropGesture();
 	}
@@ -195,6 +204,11 @@ export class TaskServiceImpl implements TaskService {
 	firstView(wide: boolean, note: boolean): ViewChoice {
 		if (!note) this.dropGesture();
 		return this.reads.firstView(wide, note);
+	}
+
+	async foundAt(item: TaskItem, at: FoundAsk): Promise<FoundPlace> {
+		await this.run(this.writes.revealUnfold(item));
+		return this.ask(this.reads.foundAtRead(item, at));
 	}
 
 	filterHides(item: TaskItem, filter: ProjectsNodeId | null): Promise<boolean> {
@@ -391,12 +405,12 @@ export class TaskServiceImpl implements TaskService {
 		return this.run(this.writes.createAtTime(date, start, text));
 	}
 
-	createInPlace(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | null, filter?: ProjectsNodeId | null): Promise<TaskKey | null> {
-		return this.run(this.writes.createInPlace(text, priority, place, repeat, labels, project, filter));
+	createInPlace(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Promise<TaskKey | null> {
+		return this.run(this.writes.createInPlace(text, priority, place, repeat, labels, project, filter, description));
 	}
 
-	createWithId(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | null, filter?: ProjectsNodeId | null): Promise<CreatedTask | null> {
-		return this.run(this.writes.createWithId(text, priority, place, repeat, labels, project, filter));
+	createWithId(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Promise<CreatedTask | null> {
+		return this.run(this.writes.createWithId(text, priority, place, repeat, labels, project, filter, description));
 	}
 
 	create(draft: TaskDraft, slot?: Slot): Promise<void> {
@@ -419,8 +433,8 @@ export class TaskServiceImpl implements TaskService {
 		return firstStepProjects(view, key);
 	}
 
-	edit(key: TaskKey, draft: TaskDraft): Promise<TaskItem | null> {
-		return this.run(this.writes.edit(key, draft));
+	async edit(key: TaskKey, draft: TaskDraft): Promise<TaskItem | null> {
+		return this.run(this.writes.edit(await this.snapshot(), key, draft));
 	}
 
 	placementOf(item: TaskItem): Placement {
@@ -512,16 +526,24 @@ export class TaskServiceImpl implements TaskService {
 		return this.run(this.writes.removeDue(await this.snapshot(), keys));
 	}
 
-	menu(item: TaskItem, from: MenuFrom, screen: MenuScreen): TaskMenuModel {
+	menu(item: TaskItem, from: MenuFrom, screen: MenuScreen): TaskMenuModel<TaskMenuActionId> {
 		return this.reads.menu(item, from, screen);
 	}
 
-	bulkMenu(picked: readonly PickedTask[], screen: MenuScreen): TaskMenuModel {
+	bulkMenu(picked: readonly PickedTask[], screen: MenuScreen): TaskMenuModel<BulkActionId> {
 		return this.reads.bulkMenu(picked, screen);
 	}
 
 	pickStatus(keys: readonly TaskKey[], id: MenuStatusId): Promise<void> {
 		return this.run(this.writes.pickStatus(keys, id));
+	}
+
+	async sendTo(keys: readonly TaskKey[], placement: Placement): Promise<void> {
+		return this.run(this.writes.sendTo(await this.snapshot(), keys, placement));
+	}
+
+	async setRepeatAll(keys: readonly TaskKey[], rule: RepeatRule | null): Promise<void> {
+		return this.run(this.writes.setRepeatAll(await this.snapshot(), keys, rule));
 	}
 
 	async postponeAll(keys: readonly TaskKey[], date: LocalDate): Promise<void> {
@@ -665,6 +687,10 @@ export class TaskServiceImpl implements TaskService {
 		return this.run(this.writes.moveGroup(list, group, place));
 	}
 
+	groupPreview(list: GroupedList, group: GroupName, place: GroupPlace, day: LocalDate, filter?: ProjectsNodeId | null): Promise<ScreenView> {
+		return this.ask(this.writes.groupPreview(list, group, place, day, filter));
+	}
+
 	async renameGroup(list: GroupedList, group: string, name: string): Promise<boolean> {
 		return this.run(await this.ask(this.writes.renameGroup(list, group, name)));
 	}
@@ -691,6 +717,24 @@ export class TaskServiceImpl implements TaskService {
 
 	dropPreview(tasks: readonly DroppedTask[], to: DropTo, day: LocalDate, filter?: ProjectsNodeId | null): Promise<DropPreview> {
 		return this.ask(this.writes.dropPreview(tasks, to, day, filter, this.projectsScreenStore.get().carry));
+	}
+
+	takes(origins: readonly DropOrigin[], to: DropTo): Promise<boolean> {
+		return this.ask(this.reads.takesRead(origins, to));
+	}
+
+	opensGaps(origins: readonly DropOrigin[], column: DropColumn, day: LocalDate): boolean {
+		return this.reads.opensGaps(origins, column, day);
+	}
+
+	resizedSlot(item: TaskItem, day: LocalDate, edge: ResizeEdge, minute: number, minDurationMin: number): Slot | null {
+		return this.reads.resizedSlot(item, day, edge, minute, minDurationMin);
+	}
+
+	async reader(filter?: ProjectsNodeId | null): Promise<ScreenReader> {
+		await this.normalize();
+		const s = await this.snapshotOrNull();
+		return new SnapshotReader(this.reads, this.writes, (read) => this.answerOver(s, read), filter ?? null, () => this.projectsScreenStore.get().carry);
 	}
 
 	async normalize(): Promise<void> {
@@ -722,6 +766,16 @@ export class TaskServiceImpl implements TaskService {
 		};
 	}
 
+	onShownChange(listener: (change: ShownChange) => void): () => void {
+		let seen = this.settings.get();
+		return this.settings.onChange(() => {
+			const now = this.settings.get();
+			const change = shownChange(seen, now);
+			seen = now;
+			if (change) listener(change);
+		});
+	}
+
 	/** Settings that change how the file reads change what it says: the listeners read it anew. */
 	private watchReading(): () => void {
 		let seen = this.settings.get();
@@ -737,7 +791,12 @@ export class TaskServiceImpl implements TaskService {
 	private async ask<R>(read: Read<R>): Promise<R> {
 		if (read.tidies) await this.normalize();
 		if (!read.reads) return read.answer(null);
-		const s = await this.snapshotOrNull();
+		return this.answerOver(await this.snapshotOrNull(), read);
+	}
+
+	/** A read over the file as `s` read it: missing without a file, or failing. */
+	private answerOver<R>(s: Snapshot | null, read: Read<R>): R {
+		if (!read.reads) return read.answer(null);
 		if (s) return read.answer(s);
 		if (read.missing) return read.missing();
 		throw new TasksFileMissingError(this.settings.get().tasksFile);

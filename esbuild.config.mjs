@@ -6,7 +6,6 @@ import path from "node:path";
 const { version } = JSON.parse(await readFile("manifest.json", "utf8"));
 
 const production = process.argv.includes("production");
-const demo = process.argv.includes("demo");
 /** `--outfile=<path>`: the build written elsewhere, as tests/build.test.ts loads it. */
 const outfile = process.argv.find((arg) => arg.startsWith("--outfile="))?.slice("--outfile=".length) ?? "main.js";
 
@@ -32,11 +31,12 @@ const eventsInWindow = {
 };
 
 const context = await esbuild.context({
-  entryPoints: [demo ? "obsidian/demo.ts" : "obsidian/main.ts"],
+  entryPoints: ["obsidian/main.ts"],
   bundle: true,
   external: ["obsidian", "electron", "@codemirror/state", "@codemirror/view", ...builtinModules, ...builtinModules.map((name) => `node:${name}`)],
   // The agent SDK calls createRequire(import.meta.url) as it loads; a cjs bundle has no import.meta.
-  define: { "import.meta.url": '"file:///task-calendar/main.js"' },
+  define: { "import.meta.url": '"file:///task-calendar/main.js"', "process.env.NODE_ENV": production ? '"production"' : '"development"' },
+  jsx: "automatic",
   format: "cjs",
   target: "es2020",
   sourcemap: production ? false : "inline",
@@ -44,6 +44,8 @@ const context = await esbuild.context({
   outfile,
   logLevel: "info",
   plugins: [raw, eventsInWindow],
+  /** The trackpad's native module (obsidian/infrastructure/trackpad), embedded and written beside the plugin on load. */
+  loader: { ".node": "base64" },
   // The release checks it: a main.js left from an older build carries another version.
   banner: { js: `// task-calendar ${version}` },
 });

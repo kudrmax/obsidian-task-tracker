@@ -6,44 +6,81 @@ import { doorMethods } from "../core/application/PhoneCalls";
 
 const ROOT = resolve(__dirname, "..");
 
-type Layer = "domain" | "application" | "infrastructure" | "ui" | "phone" | "settings" | "root" | "agentReads" | "agentMain";
+type Layer = "domain" | "application" | "infrastructure" | "ui" | "phone" | "settings" | "root" | "stand" | "host" | "adapters" | "agentReads" | "agentMain";
 
 /** Obsidian's own packages: the app provides them at run time (`external` in esbuild.config.mjs). */
 const OBSIDIAN_PACKAGES = ["obsidian", "@codemirror/state", "@codemirror/view"];
+
+/**
+ * The view's libraries, the stack the UI is built on (docs/superpowers/specs/2026-11-16-ui-standard-stack.md, «The
+ * stack»): drawing and gestures only, no layer of ours. Named one by one, by the exact entry the UI imports.
+ */
+const UI_PACKAGES = ["react", "react/jsx-runtime", "react-dom", "react-dom/client", "zustand", "zustand/vanilla", "zustand/react/shallow", "motion/react", "@use-gesture/react", "@tanstack/react-virtual", "@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities", "@floating-ui/react"];
+
+/**
+ * The engine's port over the core (`CorePort`, the plan's step 5): its own layer between the two, which turns the engine's
+ * words into the core's and back and decides nothing.
+ */
+const ADAPTERS = "obsidian/adapters/";
+/** The core over a tasks file in memory: the stand's and the checks' composition, as `obsidian/compose.ts` is the plugin's. */
+const MEMORY_CORE = "obsidian/memoryCore.ts";
+/** The engine's port, the one file of the engine the adapters see. */
+const ENGINE_PORT = "obsidian/ui/engine/port.ts";
+/**
+ * The host (Decision 142): what the screen needs from Obsidian, assembled once for the plugin and the stand; it may reach
+ * the engine, the adapters and the trackpad's module, and of the core the contract alone.
+ */
+const HOST = "obsidian/host/";
 
 /** The agents' program (`agent/`): its composition over Node's files, as `obsidian/compose.ts` is the plugin's. */
 const AGENT_ROOT = ["agent/compose.ts", "agent/nodePorts.ts"];
 
 function layerOf(file: string): Layer | null {
-	if (["obsidian/main.ts", "obsidian/demo.ts", "obsidian/compose.ts", "obsidian/settingsFile.ts", ...AGENT_ROOT].includes(file)) return "root";
+	if (["obsidian/main.ts", "obsidian/compose.ts", "obsidian/settingsFile.ts", MEMORY_CORE, ...AGENT_ROOT].includes(file)) return "root";
 	if (file === "agent/main.ts") return "agentMain";
 	if (file.startsWith("core/application/agent/")) return "agentReads";
 	if (file === "core/settings.ts") return "settings";
+	if (file.startsWith("obsidian/stand/")) return "stand";
+	if (file.startsWith(HOST)) return "host";
+	if (file.startsWith(ADAPTERS)) return "adapters";
 	const m = /^(?:core|obsidian)\/(domain|application|infrastructure|ui|phone)\//.exec(file);
 	return m ? (m[1] as Layer) : null;
 }
 
 /** The folder each layer lives in: the core (`core/`) or the Obsidian frontend (`obsidian/`). */
-const HOME: Readonly<Record<string, string>> = { domain: "core", application: "core", phone: "core", ui: "obsidian", infrastructure: "obsidian" };
+const HOME: Readonly<Record<string, string>> = { domain: "core", application: "core", phone: "core", ui: "obsidian", infrastructure: "obsidian", stand: "obsidian" };
 
 const under = (target: string, dir: string): boolean => target.startsWith(`${HOME[dir]}/${dir}/`);
 
 /** What the iOS app's entry may use besides the contract: the door, which reaches the same rules the services write with. */
 const PHONE_DOOR = "core/application/PhoneDoor.ts";
 
+/** The trackpad's native module (Decision 126): it reads nothing of the core, so the stand takes it too. */
+const STAND_TRACKPAD = "obsidian/infrastructure/trackpad/";
+
 /** What a layer may import: a path in the repository, or a package's name. */
 const MAY_IMPORT: Readonly<Record<Layer, (target: string) => boolean>> = {
 	domain: (t) => under(t, "domain"),
 	application: (t) => under(t, "domain") || under(t, "application") || t === "core/settings.ts",
 	infrastructure: (t) => !under(t, "ui") && !under(t, "phone") && layerOf(t) !== "root",
-	ui: (t) => under(t, "ui") || t === "core/application/contracts.ts" || OBSIDIAN_PACKAGES.includes(t),
+	ui: (t) => under(t, "ui") || t === "core/application/contracts.ts" || OBSIDIAN_PACKAGES.includes(t) || UI_PACKAGES.includes(t),
 	phone: (t) => under(t, "phone") || t === "core/application/contracts.ts" || t === PHONE_DOOR,
 	/** The program's answers map the screens' reads into its words: the contract only, and their own wire. */
 	agentReads: (t) => t === "core/application/contracts.ts" || t.startsWith("core/application/agent/"),
 	/** argv in, the answer out: the contract only, as a frontend talks to the core. */
 	agentMain: (t) => t === "core/application/contracts.ts",
 	settings: (t) => under(t, "domain"),
-	root: () => true,
+	root: (t) => !under(t, "stand"),
+	/** `CorePort`: the contract and the engine's port; nothing else of the core or the engine. */
+	adapters: (t) => t.startsWith(ADAPTERS) || t === "core/application/contracts.ts" || t === ENGINE_PORT,
+	/** The host: the engine and the rest of the plugin's UI, the adapters, the trackpad's module, the contract; nothing of the stand. */
+	host: (t) => t.startsWith(HOST) || under(t, "ui") || t.startsWith(ADAPTERS) || t.startsWith(STAND_TRACKPAD) || t === "core/application/contracts.ts" || OBSIDIAN_PACKAGES.includes(t),
+	/**
+	 * The stand (`obsidian/stand`, docs/superpowers/specs/2026-11-18-ui-engine.md): the engine mounted by the plugin's host
+	 * (Decision 142) over `CorePort` and the core over its made-up file in memory (Decision 143), never a module of the core
+	 * itself; nothing imports it. Of the infrastructure only the trackpad's native module, as the plugin gets it (Decision 126).
+	 */
+	stand: (t) => under(t, "stand") || under(t, "ui") || t.startsWith(HOST) || t.startsWith(STAND_TRACKPAD) || t.startsWith(ADAPTERS) || t === MEMORY_CORE || OBSIDIAN_PACKAGES.includes(t) || UI_PACKAGES.includes(t),
 };
 
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
@@ -106,7 +143,7 @@ describe("the layers", () => {
 
 	it("reads every form of import it guards", () => {
 		expect(importsOf("core/application/contracts.ts")).toContain("core/domain/Repeat.ts");
-		expect(importsOf("obsidian/main.ts")).toEqual(expect.arrayContaining(["obsidian", "child_process", "obsidian/ui/SettingsTab.ts"]));
+		expect(importsOf("obsidian/main.ts")).toEqual(expect.arrayContaining(["obsidian", "obsidian/ui/settings/SettingsTab.ts", "obsidian/host/ScreenHost.ts"]));
 		expect(importsOf("obsidian/infrastructure/WorkCalendarExportScript.ts")).toContain("scriptable/work-calendar-export.js");
 	});
 
@@ -134,6 +171,30 @@ describe("the guard itself", () => {
 
 	it("keeps the doors narrow", () => {
 		expect(MAY_IMPORT.phone("core/application/TaskServiceImpl.ts")).toBe(false);
+		expect(MAY_IMPORT.ui("react")).toBe(true);
+		expect(MAY_IMPORT.stand("obsidian/ui/engine/mount.tsx")).toBe(true);
+		expect(MAY_IMPORT.stand("core/application/contracts.ts")).toBe(false);
+		expect(MAY_IMPORT.stand("tests/fakes/InMemoryTaskFileStore.ts")).toBe(false);
+		expect(MAY_IMPORT.stand("core/application/TaskServiceImpl.ts")).toBe(false);
+		expect(MAY_IMPORT.stand("obsidian/infrastructure/VaultTaskFileStore.ts")).toBe(false);
+		expect(MAY_IMPORT.stand("obsidian/infrastructure/trackpad/MacTrackpadFingers.ts")).toBe(true);
+		expect(MAY_IMPORT.root("obsidian/stand/main.ts")).toBe(false);
+		expect(MAY_IMPORT.adapters("core/application/contracts.ts")).toBe(true);
+		expect(MAY_IMPORT.adapters(ENGINE_PORT)).toBe(true);
+		expect(MAY_IMPORT.adapters("core/application/TaskServiceImpl.ts")).toBe(false);
+		expect(MAY_IMPORT.adapters("core/application/composeCore.ts")).toBe(false);
+		expect(MAY_IMPORT.adapters("obsidian/ui/engine/store/index.ts")).toBe(false);
+		expect(MAY_IMPORT.adapters("obsidian/ui/shared/design.ts")).toBe(false);
+		expect(MAY_IMPORT.host("obsidian/adapters/CorePort.ts")).toBe(true);
+		expect(MAY_IMPORT.host("core/application/TaskServiceImpl.ts")).toBe(false);
+		expect(MAY_IMPORT.host("obsidian/stand/main.ts")).toBe(false);
+		expect(MAY_IMPORT.ui("obsidian/host/ScreenHost.ts")).toBe(false);
+		expect(MAY_IMPORT.adapters("obsidian/infrastructure/VaultTaskFileStore.ts")).toBe(false);
+		expect(MAY_IMPORT.ui("obsidian/adapters/CorePort.ts")).toBe(false);
+		expect(MAY_IMPORT.stand("obsidian/adapters/CorePort.ts")).toBe(true);
+		expect(MAY_IMPORT.ui("obsidian/stand/main.ts")).toBe(false);
+		expect(MAY_IMPORT.ui("@anthropic-ai/claude-agent-sdk")).toBe(false);
+		expect(MAY_IMPORT.ui("core/application/TaskServiceImpl.ts")).toBe(false);
 		expect(MAY_IMPORT.phone("core/settings.ts")).toBe(false);
 		expect(MAY_IMPORT.phone("core/application/contracts.ts")).toBe(true);
 		expect(MAY_IMPORT.phone("core/application/PhoneDoor.ts")).toBe(true);
@@ -141,8 +202,8 @@ describe("the guard itself", () => {
 		expect(MAY_IMPORT.phone("core/application/composeCore.ts")).toBe(false);
 		expect(MAY_IMPORT.infrastructure("core/phone/main.ts")).toBe(false);
 		expect(MAY_IMPORT.infrastructure("obsidian/compose.ts")).toBe(false);
-		expect(MAY_IMPORT.infrastructure("obsidian/ui/TaskCard.ts")).toBe(false);
-		expect(target("obsidian/ui/x.ts", "./TaskCard")).toBe("obsidian/ui/TaskCard.ts");
+		expect(MAY_IMPORT.infrastructure("obsidian/ui/engine/view/Card.tsx")).toBe(false);
+		expect(target("obsidian/ui/engine/x.ts", "./mount")).toBe("obsidian/ui/engine/mount.tsx");
 	});
 });
 
@@ -267,6 +328,7 @@ const CONTRACT_RUNTIME: Readonly<Record<string, string>> = {
 	cardDue: "./cardDue",
 	DESCRIPTION_TEMPLATE: "../domain/description",
 	textParts: "../domain/TaskText",
+	undoNotice: "./undoNotice",
 	LINE_BREAK: "../domain/TaskTitle",
 	oneLine: "../domain/TaskTitle",
 	sameLevels: "../settings",
@@ -331,6 +393,7 @@ const CONTRACT_RUNTIME: Readonly<Record<string, string>> = {
 	ROW_LISTS: "./viewModes",
 	VIEW_WORDS: "./viewModes",
 	viewEntryLists: "./viewModes",
+	viewPlates: "./viewModes",
 	wholeWidth: "./wholeCard",
 	grownStart: "./wholeCard",
 	CARD_HEIGHTS: "../settings",
@@ -351,6 +414,16 @@ const CONTRACT_RUNTIME: Readonly<Record<string, string>> = {
 	REPEAT_WORDS: "./repeatWords",
 	dayMonth: "./dayLabels",
 	canPick: "./menus",
+	togglePick: "./picks",
+	pickRun: "./picks",
+	tapPick: "./picks",
+	setPicking: "./picks",
+	pressedBeside: "./picks",
+	canLift: "./picks",
+	liftedPicks: "./picks",
+	NO_PICKS: "./picks",
+	listCardMenuFrom: "./menus",
+	originOf: "./projectsLift",
 };
 
 /**
@@ -384,6 +457,7 @@ const DOOR_OF_RUNTIME: Readonly<Record<string, string>> = {
 	REPEAT_WORDS: "rules.constants",
 	DIVIDER_SNAP: "rules.constants",
 	MOST_CARD_COLORS: "rules.constants",
+	NO_PICKS: "rules.constants",
 	LINE_BREAK: "rules.oneLine",
 	DayBoundary: "boundary.dayOf",
 	QuickEntrySession: "entry.enter",
@@ -435,5 +509,217 @@ describe("contracts.ts", () => {
 	it("reads every form of re-export it guards", () => {
 		const sample = 'import { a } from "../domain/A";\nimport type { T } from "../domain/T";\nexport { a, type T };\nexport type { U } from "../domain/U";\nexport { b as c, type V } from "../domain/B";\nexport * from "../domain/D";';
 		expect(contractRuntimeReexports(sample).sort()).toEqual(["* ← ../domain/D", "a ← ../domain/A", "c ← ../domain/B"]);
+	});
+});
+
+/**
+ * The engine's owners (docs/superpowers/specs/2026-11-18-ui-engine.md, «The owners» and «How the owners are kept one»):
+ * every concern of the screen has one owner, a library used the documented way and wrapped once. The table is the spec's,
+ * as data: a library is imported only by its owner, there is one `DndContext`, no component touches the page by hand, the
+ * engine imports nothing from the core, the mounting place is read in the layout only, and the keys are the host's.
+ */
+const ENGINE = "obsidian/ui/engine/";
+const STAND = "obsidian/stand/";
+
+interface Owner {
+	readonly concern: string;
+	/** The imports only the owner may make: a package by its name, or a repository path. */
+	readonly imports: (target: string) => boolean;
+	readonly owners: readonly string[];
+}
+
+/** The one ribbon's landing: the only Motion spring started by hand, from where the fingers let the strip go (Decisions 64, 126). */
+const RIBBON_LANDING = `${ENGINE}gestures/FollowRibbon.ts`;
+/** The ribbon's files that draw with Motion: its landing, its strip and the calendar's quick day change (Decision 127). */
+const RIBBON_MOTION = [RIBBON_LANDING, `${ENGINE}gestures/RibbonTrack.tsx`, `${ENGINE}gestures/dayChange.ts`];
+
+const OWNERS: readonly Owner[] = [
+	{ concern: "Screen state: Zustand", imports: (t) => t === "zustand" || t.startsWith("zustand/"), owners: [`${ENGINE}store/`] },
+	{ concern: "Drag and drop: dnd-kit", imports: (t) => t.startsWith("@dnd-kit/"), owners: [`${ENGINE}drag/`] },
+	{ concern: "Gestures that are not drag: @use-gesture", imports: (t) => t.startsWith("@use-gesture/"), owners: [`${ENGINE}gestures/`] },
+	{ concern: "Layers and focus: Floating UI", imports: (t) => t.startsWith("@floating-ui/"), owners: [`${ENGINE}layers/`] },
+	/** Motion: the rows that move and the regions that slide; of the gestures, only the ribbon's own files: its landing spring, its strip and the calendar's day change (the table's gestures row). */
+	{ concern: "Rows that move, regions that slide: Motion", imports: (t) => t === "motion" || t.startsWith("motion/") || t === "framer-motion", owners: [`${ENGINE}view/MovingRow.tsx`, `${ENGINE}view/Slide.tsx`, ...RIBBON_MOTION] },
+	{ concern: "Long lists: TanStack Virtual", imports: (t) => t.startsWith("@tanstack/"), owners: [`${ENGINE}view/TaskList.tsx`] },
+	{ concern: "Text fields: Obsidian's editor and its CodeMirror", imports: (t) => t === "obsidian/ui/shared/markdown/EmbeddedEditor.ts" || t.startsWith("@codemirror/"), owners: [`${ENGINE}view/ObsidianEditor.tsx`] },
+	/** The overlay of a carried card goes in a portal (stage 0, «Integration findings» 1); the root is made by the mount. */
+	{ concern: "Portals and roots: react-dom", imports: (t) => t === "react-dom" || t === "react-dom/client", owners: [`${ENGINE}drag/`, `${ENGINE}mount.tsx`] },
+];
+
+/**
+ * The task actions spec (2026-11-20, «What the engine and MockPort change»): the port takes the task actions' ids and groups
+ * from the contract, so a new action does not compile in the engine until it gets its look. Types only, in the port only.
+ */
+const CONTRACT_TYPES = { file: `${ENGINE}port.ts`, target: "core/application/contracts.ts" } as const;
+
+/** What the engine may import besides itself, React's stack and Obsidian's packages: the design's icons and measures (`DESIGN`, which agrees with the CSS) and Obsidian's editor. */
+/** What the engine takes from outside itself (Decision 141): one shared folder, `DESIGN`, the icons and the one editor with its `FieldScope`. */
+const ENGINE_MAY_ALSO = "obsidian/ui/shared/";
+
+/**
+ * Touching the page by hand, each with where the standard puts it instead: a library measures and listens, Motion animates,
+ * the store's minute tick is the one timer, the port's clock tells the time, the layers move the focus, TanStack Virtual
+ * and the browser reveal.
+ */
+const BY_HAND: readonly { readonly name: string; readonly pattern: RegExp; readonly allowed: readonly string[] }[] = [
+	{ name: "a listener added by hand", pattern: /\baddEventListener\s*\(/, allowed: [] },
+	{ name: "a size read from the page", pattern: /\bgetBoundingClientRect\s*\(|\bgetClientRects\s*\(|\bgetComputedStyle\s*\(|\.(?:client|offset)(?:Width|Height|Top|Left)\b|\.scroll(?:Top|Left|Width|Height)\b(?!\s*=(?!=))/, allowed: [] },
+	{ name: "an animation frame", pattern: /\brequestAnimationFrame\s*\(/, allowed: [] },
+	{ name: "an animation by hand", pattern: /(?<![.\w])animate\s*\(|\.animate\s*\(/, allowed: [RIBBON_LANDING] },
+	{ name: "a timer", pattern: /\bset(?:Timeout|Interval)\s*\(/, allowed: [] },
+	{ name: "a clock read by hand", pattern: /\bDate\.now\s*\(|\bperformance\.now\s*\(|\bnew Date\s*\(\s*\)/, allowed: [] },
+	{ name: "the focus moved outside the layers", pattern: /\.focus\s*\(/, allowed: [`${ENGINE}layers/`] },
+	{ name: "an observer", pattern: /\b(?:Resize|Mutation|Intersection)Observer\b/, allowed: [] },
+	{ name: "a scroll set by hand", pattern: /\.scrollTop\s*=(?!=)|\.scrollLeft\s*=(?!=)|\bscrollTo\s*\(|\bscrollBy\s*\(/, allowed: [] },
+	{ name: "a reveal that is not TanStack Virtual's or the browser's", pattern: /\bscrollIntoView\s*\(/, allowed: [`${ENGINE}view/Timeline.tsx`] },
+	{ name: "a key handled outside the host's key table", pattern: /\bonKey(?:Down|Up|Press)\b|["']key(?:down|up|press)["']|\bnew Scope\b|\baddCommand\s*\(/, allowed: [] },
+];
+
+/**
+ * The only exceptions to `BY_HAND`, each named with why no library the engine owns does it, each counted in one file:
+ * anything else of the same rule in that file, or one call more than counted, still fails. The calendar's zoom's three
+ * were approved by Max in chat with the lead on 2026-11-19 (F97, F98); its two reads of its room's size and scroll are the
+ * same zoom's measure (part 1's review, finding 12, Decision 139).
+ */
+const BY_HAND_EXCEPTIONS: readonly { readonly file: string; readonly rule: string; readonly call: RegExp; readonly most: number; readonly why: string }[] = [
+	{ file: `${ENGINE}gestures/Zoom.ts`, rule: "a size read from the page", call: /\.getBoundingClientRect\s*\(\s*\)/g, most: 1, why: "the calendar's top on the page once a pinch, for the minute under the pointer (Max, F97)" },
+	{ file: `${ENGINE}gestures/Zoom.ts`, rule: "a scroll set by hand", call: /\.scrollTop\s*=(?!=)/g, most: 1, why: "the minute under the pointer kept there as the zoom draws (Max, F97)" },
+	{ file: `${ENGINE}gestures/Zoom.ts`, rule: "an observer", call: /\.ResizeObserver\s*\(/g, most: 1, why: "the whole day refitted to the calendar's height as it changes (Max, F98)" },
+	{ file: `${ENGINE}gestures/Zoom.ts`, rule: "a size read from the page", call: /\.clientHeight\b/g, most: 2, why: "the room's height and its foot's, for the whole day's fit, read by the observer above" },
+	{ file: `${ENGINE}gestures/Zoom.ts`, rule: "a size read from the page", call: /\.scrollTop\b(?!\s*=(?!=))/g, most: 1, why: "the calendar's scroll as a pinch begins, for the minute under the pointer" },
+	{ file: `${ENGINE}layout/columns.ts`, rule: "an observer", call: /\.ResizeObserver\s*\(/g, most: 1, why: "a drawn box as it changes (`useDrawnBox`): a still layout's width, for the core's widths of its columns (Decision 148); a list's foot, the room a revealed card keeps clear of (Decision 183)" },
+	{ file: `${ENGINE}layout/columns.ts`, rule: "a size read from the page", call: /\.clientWidth\b/g, most: 2, why: "the ribbon's and its calendar's drawn widths as a gesture needs them, read in this one place (@use-gesture's pager example reads the window's)" },
+	{ file: `${ENGINE}store/screenStore.ts`, rule: "a timer", call: /\bsetTimeout\s*\(\s*tick\b/g, most: 1, why: "the store's one minute tick (spec, «Time»)" },
+	{ file: `${ENGINE}store/screenStore.ts`, rule: "a timer", call: /\bsetTimeout\s*\(\s*\(\)\s*=>\s*set\(\{\s*scrollArmed:/g, most: 1, why: "a carried card's quarter second at a room's edge before it scrolls (F162): dnd-kit's auto-scroll has no delay" },
+	{ file: `${ENGINE}store/projects.ts`, rule: "a timer", call: /\bsetTimeout\s*\(\s*\(\)\s*=>\s*carried === at && tell\(\)/g, most: 1, why: "the carry told again where the finger stays once the core's wait is over (`carryAt`'s `CarryWait`, F222–F224): the core keeps the time a row opens" },
+	{ file: `${ENGINE}store/screenStore.ts`, rule: "a clock read by hand", call: /\bDate\.now\s*\(\s*\)/g, most: 1, why: "the minute tick set on the clock's next minute: the port's clock tells minutes, not the milliseconds to the next" },
+	{ file: `${ENGINE}drag/Drag.tsx`, rule: "a clock read by hand", call: /\bperformance\.now\s*\(\s*\)/g, most: 1, why: "a sideways swipe's pace (`SwipeLevel`), the gesture's own time: dnd-kit's move events carry none" },
+];
+
+/** The code a rule reads in `file`: its approved exception's one call taken out, unless there are more of them than approved. */
+function withoutException(file: string, rule: string, code: string): string {
+	return BY_HAND_EXCEPTIONS.filter((e) => e.file === file && e.rule === rule).reduce((text, e) => ((text.match(e.call) ?? []).length <= e.most ? text.replace(e.call, "") : text), code);
+}
+
+/** The mounting place (leaf, note) is read in the layout only; the screen hands it there. */
+const PLACE_READERS = [`${ENGINE}layout/`, `${ENGINE}view/TaskScreen.tsx`, `${ENGINE}mount.tsx`];
+
+const ownedBy = (file: string, owners: readonly string[]): boolean => owners.some((o) => (o.endsWith("/") ? file.startsWith(o) : file === o));
+const engineFiles = (): string[] => FILES.filter((f) => f.startsWith(ENGINE));
+const engineAndStand = (): string[] => FILES.filter((f) => f.startsWith(ENGINE) || f.startsWith(STAND));
+
+function ownerViolations(files: readonly string[], importsOfFile: (file: string) => readonly string[]): string[] {
+	return files.flatMap((file) =>
+		importsOfFile(file).flatMap((t) => OWNERS.filter((o) => o.imports(t) && !ownedBy(file, o.owners)).map((o) => `${file} → ${t} (${o.concern}: only ${o.owners.join(", ")})`)),
+	);
+}
+
+function byHandIn(file: string, text: string): string[] {
+	const code = withoutComments(text);
+	return BY_HAND.filter((rule) => rule.pattern.test(withoutException(file, rule.name, code)) && !ownedBy(file, rule.allowed)).map((rule) => `${file}: ${rule.name}`);
+}
+
+/** The word as a name in the code; a CSS class of the design that ends in it (`tc-bar-place`, `is-place`) names a button, not the mounting place. */
+const readsPlace = (text: string): boolean => /(?<![\w-])place\b(?!-)/.test(withoutComments(text));
+
+describe("the engine's owners", () => {
+	const source = (file: string) => readFileSync(join(ROOT, file), "utf8");
+
+	it("imports each library only in its owner", () => {
+		expect(ownerViolations(engineAndStand(), importsOf)).toEqual([]);
+	});
+
+	/** One for the screen; the settings' reorderable rows are a surface of their own, on the same owner (F300, Decision 172). */
+	it("has one DndContext for the screen and one for the settings' rows", () => {
+		const contexts = engineFiles().flatMap((file) => [...withoutComments(source(file)).matchAll(/<DndContext\b/g)].map(() => file));
+		expect(contexts.sort()).toEqual([`${ENGINE}drag/Drag.tsx`, `${ENGINE}drag/SortableRows.tsx`]);
+	});
+
+	it("touches the page by hand nowhere", () => {
+		expect(engineFiles().flatMap((file) => byHandIn(file, source(file)))).toEqual([]);
+	});
+
+	it("imports nothing from the core, and of the rest of the plugin only the shared folder (the design, the icons, the editor)", () => {
+		const outside = engineFiles().flatMap((file) => importsOf(file).filter((t) => (t.startsWith("core/") || t.startsWith("obsidian/") || t.startsWith("tests/")) && !t.startsWith(ENGINE) && !t.startsWith(ENGINE_MAY_ALSO) && !(file === CONTRACT_TYPES.file && t === CONTRACT_TYPES.target)).map((t) => `${file} → ${t}`));
+		expect(outside).toEqual([]);
+	});
+
+	it("takes the contract's types in the port alone, as types: the task actions' ids and groups, no code of the core", () => {
+		const takers = engineFiles().filter((file) => importsOf(file).includes(CONTRACT_TYPES.target));
+		expect(takers.filter((file) => file !== CONTRACT_TYPES.file)).toEqual([]);
+		const forms = [...withoutComments(source(CONTRACT_TYPES.file)).matchAll(/\b(import|export)\s+(type\s+)?\{[^}]*\}\s+from\s+["']([^"']+)["']/g)].filter((m) => m[3].endsWith("core/application/contracts"));
+		expect(forms.length).toBeGreaterThan(0);
+		expect(forms.filter((m) => !m[2]).map((m) => m[0])).toEqual([]);
+	});
+
+	it("reads the mounting place in the layout only", () => {
+		expect(engineFiles().filter((file) => !ownedBy(file, PLACE_READERS) && readsPlace(source(file)))).toEqual([]);
+	});
+
+	it("leaves the key table to the host: registered once, as commands and on each screen's scope (the leaf's, a note's block's), for the plugin and the stand alike", () => {
+		const registering = FILES.filter((file) => /\bKEYS\b/.test(withoutComments(source(file))) && !file.startsWith(`${ENGINE}keys.ts`));
+		expect(registering).toEqual([`${HOST}ScreenHost.ts`, `${HOST}screenKeys.ts`]);
+	});
+});
+
+describe("the owners' guard itself", () => {
+	it("finds a library imported outside its owner", () => {
+		const imports: Record<string, string[]> = { [`${ENGINE}view/Card.tsx`]: ["@dnd-kit/core", "motion/react", "react"], [`${ENGINE}drag/Sortable.tsx`]: ["@dnd-kit/sortable"], [`${ENGINE}view/MovingRow.tsx`]: ["motion/react"], [`${ENGINE}gestures/Zoom.ts`]: ["motion/react"] };
+		expect(ownerViolations(Object.keys(imports), (f) => imports[f])).toEqual([
+			`${ENGINE}view/Card.tsx → @dnd-kit/core (Drag and drop: dnd-kit: only ${ENGINE}drag/)`,
+			`${ENGINE}view/Card.tsx → motion/react (Rows that move, regions that slide: Motion: only ${ENGINE}view/MovingRow.tsx, ${ENGINE}view/Slide.tsx, ${RIBBON_MOTION.join(", ")})`,
+			`${ENGINE}gestures/Zoom.ts → motion/react (Rows that move, regions that slide: Motion: only ${ENGINE}view/MovingRow.tsx, ${ENGINE}view/Slide.tsx, ${RIBBON_MOTION.join(", ")})`,
+		]);
+	});
+
+	it("finds the page touched by hand, and leaves each standard's own place alone", () => {
+		expect(byHandIn(`${ENGINE}view/Card.tsx`, "el.addEventListener('x', f); const r = el.getBoundingClientRect(); requestAnimationFrame(f); animate(x, 1); setTimeout(f, 1); new ResizeObserver(f); el.scrollTop = 4; <div onKeyDown={f} />")).toEqual(
+			["a listener added by hand", "a size read from the page", "an animation frame", "an animation by hand", "a timer", "an observer", "a scroll set by hand", "a key handled outside the host's key table"].map((name) => `${ENGINE}view/Card.tsx: ${name}`),
+		);
+		expect(byHandIn(RIBBON_LANDING, "animate(x, 1, spring)")).toEqual([]);
+		expect(byHandIn(`${ENGINE}gestures/Zoom.ts`, "animate(x, 1, spring)")).toEqual([`${ENGINE}gestures/Zoom.ts: an animation by hand`]);
+		expect(byHandIn(`${ENGINE}store/screenStore.ts`, "setTimeout(tick, 60000)")).toEqual([]);
+		expect(byHandIn(`${ENGINE}view/Card.tsx`, "// el.addEventListener('x', f)\nconst a = el.scrollTop === 3;")).toEqual([`${ENGINE}view/Card.tsx: a size read from the page`]);
+	});
+
+	it("finds a size read, a timer, a clock and the focus by hand, and leaves a scroll set to its own rule (review of part 1, finding 12)", () => {
+		const card = `${ENGINE}view/Card.tsx`;
+		expect(byHandIn(card, "const w = el.clientWidth; const h = el.offsetHeight; const y = room.scrollTop + 1;")).toEqual([`${card}: a size read from the page`]);
+		expect(byHandIn(card, "room.scrollTop = 4;")).toEqual([`${card}: a scroll set by hand`]);
+		expect(byHandIn(`${ENGINE}store/screenStore.ts`, "window.setTimeout(next, 10);")).toEqual([`${ENGINE}store/screenStore.ts: a timer`]);
+		expect(byHandIn(card, "const t = Date.now(); const p = performance.now(); const d = new Date();")).toEqual([`${card}: a clock read by hand`]);
+		expect(byHandIn(card, "const day = new Date(2026, 10, 1);")).toEqual([]);
+		expect(byHandIn(card, "el.focus({ preventScroll: true });")).toEqual([`${card}: the focus moved outside the layers`]);
+		expect(byHandIn(`${ENGINE}layers/Layers.tsx`, "el.focus();")).toEqual([]);
+		expect(byHandIn(`${ENGINE}store/screenStore.ts`, "timer = window.setTimeout(tick, 1); wait = window.setTimeout(() => set({ scrollArmed: true }), 250); const ms = Date.now();")).toEqual([]);
+		expect(byHandIn(`${ENGINE}store/screenStore.ts`, "timer = window.setTimeout(tick, 1); again = window.setTimeout(tick, 2);")).toEqual([`${ENGINE}store/screenStore.ts: a timer`]);
+		expect(byHandIn(`${ENGINE}layout/columns.ts`, "a.clientWidth; b.clientWidth; c.clientHeight;")).toEqual([`${ENGINE}layout/columns.ts: a size read from the page`]);
+	});
+
+	it("finds CodeMirror taken outside the text fields' owner", () => {
+		expect(ownerViolations([`${ENGINE}view/QuickAdd.tsx`, `${ENGINE}view/ObsidianEditor.tsx`], () => ["@codemirror/view"])).toEqual([`${ENGINE}view/QuickAdd.tsx → @codemirror/view (Text fields: Obsidian's editor and its CodeMirror: only ${ENGINE}view/ObsidianEditor.tsx)`]);
+	});
+
+	it("names why for every exception", () => {
+		expect(BY_HAND_EXCEPTIONS.filter((e) => e.why.trim() === "")).toEqual([]);
+	});
+
+	it("lets the zoom have its one approved call of each kind and nothing more (Max, 2026-11-19)", () => {
+		const zoom = `${ENGINE}gestures/Zoom.ts`;
+		expect(byHandIn(zoom, "const top = room.getBoundingClientRect().top; room.scrollTop = 4; const o = new view.ResizeObserver(f);")).toEqual([]);
+		expect(byHandIn(zoom, "a.getBoundingClientRect(); b.getBoundingClientRect(); room.scrollTop = 1; room.scrollTop = 2; new view.ResizeObserver(f); new view.ResizeObserver(g);")).toEqual(
+			["a size read from the page", "an observer", "a scroll set by hand"].map((name) => `${zoom}: ${name}`),
+		);
+		expect(byHandIn(zoom, "getComputedStyle(room); room.scrollTo(0, 1); room.scrollLeft = 3; new MutationObserver(f); new ResizeObserver(f);")).toEqual(["a size read from the page", "an observer", "a scroll set by hand"].map((name) => `${zoom}: ${name}`));
+		expect(byHandIn(`${ENGINE}view/Timeline.tsx`, "room.getBoundingClientRect(); room.scrollTop = 1; new view.ResizeObserver(f);")).toEqual(
+			["a size read from the page", "an observer", "a scroll set by hand"].map((name) => `${ENGINE}view/Timeline.tsx: ${name}`),
+		);
+	});
+
+	it("tells a word in a comment from the place read in code", () => {
+		expect(readsPlace("/** the place it was mounted */ const x = 1;")).toBe(false);
+		expect(readsPlace("const wide = place === 'leaf';")).toBe(true);
+		expect(readsPlace("const at = { place };")).toBe(true);
+		expect(readsPlace('<button className="tc-btn tc-bar-place" />; <div className="tc-menu-tiles is-place" />')).toBe(false);
 	});
 });

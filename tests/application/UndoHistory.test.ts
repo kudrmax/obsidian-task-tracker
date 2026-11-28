@@ -12,7 +12,7 @@ const FILE = "## Inbox\n\n## Now\n- [ ] A\n- [ ] B\n- [ ] C\n\n## Soon\n\n## Bac
 function setup(text = FILE) {
 	const store = new InMemoryTaskFileStore(text);
 	const history = new UndoHistory(store);
-	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, history);
+	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, history, undefined, undefined, undefined, true);
 	const key = async (i: number) => (await svc.dayView(T)).list[i].key;
 	return { store, history, svc, key };
 }

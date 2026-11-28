@@ -41,7 +41,7 @@ function setup() {
 	const store = new InMemoryTaskFileStore(FILE);
 	const state = memoryProjectsScreen();
 	const history = new UndoHistory(store);
-	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, history, undefined, state);
+	const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, history, undefined, state, undefined, true);
 	const item = async (title: string) => {
 		const s = await svc.screen(T);
 		return [...s.inbox, ...s.soon].find((i) => i.title === title)!;
@@ -198,7 +198,7 @@ describe("a carry never outlives its gesture", () => {
 	const relaunched = (saved: ReturnType<ReturnType<typeof memoryProjectsScreen>["get"]>) => {
 		const store = new InMemoryTaskFileStore(FILE);
 		const state = memoryProjectsScreen(saved);
-		return new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, state);
+		return new TaskServiceImpl(store, new FakeSettingsStore(), clock, new UndoHistory(store), undefined, state, undefined, true);
 	};
 
 	it("a service made over a state with a carry left in it drops it: no panel, the lift's filter back", async () => {

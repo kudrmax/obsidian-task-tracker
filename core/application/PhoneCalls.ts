@@ -1,9 +1,9 @@
 import { firstStepProjects, firstStepScreen } from "./firstStepTyping";
-import { dayNamed, daySide, daysFrom, weekdayName, weekOf } from "./dayWords";
+import { clockOf, dayNamed, daySide, daysFrom, firstDueDay, hourLabels, weekdayName, weekOf } from "./dayWords";
 import type { DayBoundary } from "../domain/DayBoundary";
 import { GROUPED_LISTS } from "../domain/Lists";
 import { dayRelation } from "../domain/Days";
-import { addDays, MINUTES_PER_DAY, minutesToHHMM } from "../domain/LocalDate";
+import { addDays, daysBetween, MINUTES_PER_DAY, minutesToHHMM } from "../domain/LocalDate";
 import { DESCRIPTION_TEMPLATE } from "../domain/description";
 import { isPresetColor, PRIORITY_COLORS, usableColor } from "../domain/Priority";
 import { CLEAR_COLOR, labelTitle, sameLabels, usableLabelColor } from "../domain/Label";
@@ -23,7 +23,7 @@ import { eventLevels } from "./eventLevels";
 import { durationParts, eventLeft, overlayLeft, stackCorner, stackTasks, timeParts } from "./timelineStack";
 import { bgAlphaFor, contrast, EVENT_BG_ALPHA, eventColors, eventHex, inkOf, pastEventPaint, shadesOf } from "./paints";
 import { type EntryList, FUNNEL_PLACES, type FunnelAt, type FunnelPlace, type FunnelSpot, funnelPlaceOf, funnelPlaceShowing, SHOWN_LISTS, stepFunnel, SWIPE_FLICK_SPEED, swipeLanding } from "./screenPlaces";
-import { ROW_LISTS, VIEW_WORDS, toggledSubprojects, viewContext, viewEntryLists, withMode } from "./viewModes";
+import { ROW_LISTS, VIEW_WORDS, toggledSubprojects, viewContext, viewEntryLists, viewPlates, withMode } from "./viewModes";
 import { layoutShareAt, layoutWidths, viewLayout } from "./viewLayout";
 import { stackedLists, stackedRows } from "./stackedRows";
 import { sameNewPlace } from "./newTaskPlaces";
@@ -51,7 +51,9 @@ import { SourceProblemError } from "./EventSource";
 import { branchOf, carriedMiddle, gapBranch, levelAt, placeAt } from "./listDrop";
 import { grownStart, wholeWidth } from "./wholeCard";
 import { onTheDay, REPEAT_WORDS, repeatSentence, repeatValue } from "./repeatWords";
-import { canPick } from "./menus";
+import { canPick, listCardMenuFrom } from "./menus";
+import { canLift, liftedPicks, NO_PICKS, pickRun, pressedBeside, setPicking, tapPick, togglePick } from "./picks";
+import { originOf } from "./projectsLift";
 import { allColumnsDividerAt, allColumnsShare, allColumnsWidthAt, allColumnsWidths, DIVIDER_SNAP, dividerAt, LIST_WIDTHS, listShareOf, listWidths } from "./listWidth";
 import { type LinkQuery, linkQuery, noteOfLink, noteSuggestions, type VaultNote, withNoteLink } from "./notes";
 import { fitLevel, gapAt, gapOfPlace, groupPlaceOf, type Header, levelRange, type ListCard, placeOfDrop, placeOfGap, sameGap, shiftLevel } from "./nesting";
@@ -77,6 +79,8 @@ import { NO_TASK_IDS, TaskIdentity, type TaskIdState } from "./TaskIdentity";
 import type { PatchIds } from "../domain/TextPatch";
 import { snapMinute } from "./snapGrid";
 import { dayOpening } from "./DayServiceImpl";
+import { shownChange } from "./readingSettings";
+import { undoNotice } from "./undoNotice";
 import { repeatPageEnd } from "./RepeatPage";
 import { descriptionOpen, descriptionRead, descriptionSave, descriptionTyped } from "./DescriptionDraft";
 
@@ -246,7 +250,8 @@ class Call {
 		this.store = store;
 		this.identity = new TaskIdentity(context.ids);
 		this.rules = new TaskRules(store, clock, this.identity, context.ids !== undefined, { list: () => context.projects ?? [], ready: () => true });
-		this.reads = new TaskReads(this.rules, store, clock, { tree: () => this.tree(), screen: () => this.projectsScreen });
+		/** The iPhone app draws Rows until it drops it (Decision 176). */
+		this.reads = new TaskReads(this.rules, store, clock, { tree: () => this.tree(), screen: () => this.projectsScreen }, true);
 		this.writes = new TaskWrites(this.rules, this.reads);
 		this.text = context.tasks ?? null;
 	}
@@ -400,14 +405,14 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	createInList: (c, [date, text]) => c.run(c.writes.createInList(date as string, text as string)),
 	createInSoon: (c, [text]) => c.run(c.writes.createInSoon(text as string)),
 	createAtTime: (c, [date, start, text]) => c.run(c.writes.createAtTime(date as string, start as number, text as string)),
-	createInPlace: (c, [text, priority, place, repeat, labels, project, filter]) => c.run(c.writes.createInPlace(text as string, (priority ?? null) as A, place as A, (repeat ?? null) as A, (labels ?? []) as A, project as string | null | undefined, filter as A)),
-	createWithId: (c, [text, priority, place, repeat, labels, project, filter]) => c.run(c.writes.createWithId(text as string, (priority ?? null) as A, place as A, (repeat ?? null) as A, (labels ?? []) as A, project as string | null | undefined, filter as A)),
+	createInPlace: (c, [text, priority, place, repeat, labels, project, filter, description]) => c.run(c.writes.createInPlace(text as string, (priority ?? null) as A, place as A, (repeat ?? null) as A, (labels ?? []) as A, project as A, filter as A, description as A)),
+	createWithId: (c, [text, priority, place, repeat, labels, project, filter, description]) => c.run(c.writes.createWithId(text as string, (priority ?? null) as A, place as A, (repeat ?? null) as A, (labels ?? []) as A, project as A, filter as A, description as A)),
 	create: (c, [draft, slot]) => c.run(c.writes.create(draft as A, (slot ?? undefined) as A)),
 	createSubtask: (c, [parent, draft]) => c.run(c.writes.createSubtask(parent as A, draft as A)),
 	firstStep: (c, [key, text]) => c.run(c.writes.firstStep(key as A, text as string)),
 	firstStepScreen: (_c, [view, key]) => firstStepScreen(view as A, key as A),
 	firstStepProjects: (_c, [view, key]) => firstStepProjects(view as A, key as A),
-	edit: (c, [key, draft]) => c.run(c.writes.edit(key as A, draft as A)),
+	edit: (c, [key, draft]) => c.run(c.writes.edit(KEPT(c), key as A, draft as A)),
 	placementOf: (c, [item]) => c.reads.placementOf(item as A),
 	dayColumn: (c, [date]) => c.reads.dayColumn(date as string),
 	columnSections: (c, [column, date]) => c.reads.columnSections(column as A, date as string),
@@ -442,6 +447,10 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	firstView: (c, [wide, note]) => {
 		if (note !== true) c.keepProjectsScreen(gestureGone(c.projectsScreen));
 		return c.reads.firstView(wide === true, note === true);
+	},
+	foundAt: (c, [item, at]) => {
+		c.run(c.writes.revealUnfold(item as A));
+		return c.ask(c.reads.foundAtRead(item as A, at as A));
 	},
 	filterHides: (c, [item, filter]) => c.ask(c.reads.filterHidesRead(item as A, (filter ?? null) as string | null)),
 	startCarry: (c, [start, wide]) => c.keepProjectsScreen(carryStarted(c.projectsScreen, start as A, wide === true, c.tree())),
@@ -515,6 +524,8 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	bulkMenu: (c, [picked, screen]) => c.reads.bulkMenu(picked as A, screen as A),
 	pickStatus: (c, [keys, id]) => c.run(c.writes.pickStatus(keys as A, id as A)),
 	postponeAll: (c, [keys, date]) => c.run(c.writes.postponeAll(KEPT(c), keys as A, date as string)),
+	sendTo: (c, [keys, placement]) => c.run(c.writes.sendTo(KEPT(c), keys as A, placement as A)),
+	setRepeatAll: (c, [keys, rule]) => c.run(c.writes.setRepeatAll(KEPT(c), keys as A, (rule ?? null) as A)),
 	removeAll: (c, [keys]) => c.run(c.writes.removeAll(keys as A)),
 	carried: (c, [lifted, picked]) => c.reads.carried(lifted as A, picked as A),
 	setCollapsed: (c, [key, collapsed]) => c.run(c.writes.setCollapsed(key as A, collapsed as boolean)),
@@ -546,6 +557,7 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	createGroup: (c, [key, list, name, date]) => c.run(c.writes.createGroup(key as A, list as A, name as string, (date ?? undefined) as A)),
 	toSection: (c, [keys, name]) => c.run(c.writes.toSection(KEPT(c), keys as A, (name ?? null) as A)),
 	moveGroup: (c, [list, group, place]) => c.run(c.writes.moveGroup(list as A, (group ?? null) as A, place as A)),
+	groupPreview: (c, [list, group, place, day, filter]) => c.ask(c.writes.groupPreview(list as A, (group ?? null) as A, place as A, day as string, filter as A)),
 	renameGroup: (c, [list, group, name]) => c.run(c.ask(c.writes.renameGroup(list as A, group as string, name as string))),
 	removeGroup: (c, [list, group]) => c.run(c.writes.removeGroup(list as A, group as string)),
 	createSection: (c, [name, place]) => c.run(c.writes.createSection(name as string, place as A)),
@@ -553,6 +565,9 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	drop: (c, [tasks, to, day, filter]) => c.run(c.ask(c.writes.drop(tasks as A, to as A, day as string, filter as A, c.projectsScreen.carry))),
 	landing: (c, [tasks, to, day, filter]) => c.ask(c.writes.landing(tasks as A, to as A, day as string, filter as A, c.projectsScreen.carry)),
 	dropPreview: (c, [tasks, to, day, filter]) => c.ask(c.writes.dropPreview(tasks as A, to as A, day as string, filter as A, c.projectsScreen.carry)),
+	takes: (c, [origins, to]) => c.ask(c.reads.takesRead(origins as A, to as A)),
+	opensGaps: (c, [origins, column, day]) => c.reads.opensGaps(origins as A, column as A, day as string),
+	resizedSlot: (c, [item, day, edge, minute, min]) => c.reads.resizedSlot(item as A, day as string, edge as A, minute as number, min as number),
 	normalize: (c) => c.normalize(),
 	createFile: (c) => {
 		if (c.hasTasks()) throw new DoorError("failed", "the tasks file is there already");
@@ -560,8 +575,8 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	},
 };
 
-/** The TaskService methods the door leaves to the host: it is the host that watches its files. */
-export const HOST_TASK_METHODS: readonly string[] = ["onChange"];
+/** The TaskService methods the door leaves to the host: it is the host that watches its files and holds a read of them. */
+export const HOST_TASK_METHODS: readonly string[] = ["onChange", "onShownChange", "reader"];
 
 /**
  * Door names an app may still call whose methods left the services (CLAUDE.md: the door keeps its functions' names),
@@ -609,6 +624,10 @@ const DAYS: Readonly<Record<string, Handler>> = {
 	dayNamed: (c, [text]) => dayNamed(String(text), c.rules.today()),
 	weekday: (_c, [date]) => weekdayName(date as string),
 	side: (c, [date]) => daySide(date as string, c.rules.today()),
+	firstDueDay: (c) => firstDueDay(c.rules.today()),
+	clockAt: (c, [minute]) => clockOf(boundaryOf(c), minute as number),
+	hourLabels: (c) => hourLabels(boundaryOf(c)),
+	offset: (_c, [from, to]) => daysBetween(from as string, to as string),
 	/** Where a day begins: the hour it starts at. The `boundary.*` calls place by it. */
 	boundary: (c) => ({ startHour: boundaryOf(c).startHour }),
 };
@@ -930,10 +949,22 @@ const RULES: Readonly<Record<string, (...args: A[]) => unknown>> = {
 	repeatSentence,
 	onTheDay,
 	canPick,
+	togglePick,
+	pickRun,
+	tapPick,
+	setPicking,
+	pressedBeside,
+	canLift,
+	liftedPicks,
+	listCardMenuFrom,
+	originOf,
+	viewPlates,
+	shownChange: (before: string, after: string) => shownChange(settingsOf(before), settingsOf(after)),
+	undoNotice,
 };
 
 /** contracts.ts's runtime constants, as the UI reads them. */
-const CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
+const CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
 
 /** What the timeline reads of `data.json` beside the shared settings: the zoom's levels, so a host never parses the file. */
 const TIMELINE: Readonly<Record<string, Handler>> = {
@@ -987,6 +1018,9 @@ const ENTRY_METHODS: readonly string[] = [
 	"toggleLabel",
 	"setRepeat",
 	"setProject",
+	"toggleProject",
+	"openDescription",
+	"typeDescription",
 	"indent",
 	"toggleSection",
 	"enter",
@@ -1033,7 +1067,7 @@ const REPEAT_PAGE: Readonly<Record<string, Handler>> = {
 const DESCRIPTION: Readonly<Record<string, Handler>> = {
 	open: (_c, [description]) => descriptionOpen((description ?? null) as string | null),
 	typed: (_c, [state]) => descriptionTyped(state as A),
-	save: (_c, [state]) => descriptionSave(state as A),
+	save: (_c, [state, text]) => descriptionSave(state as A, text === undefined || text === null ? undefined : String(text)),
 	read: (_c, [state, description, editor]) => descriptionRead(state as A, (description ?? null) as string | null, editor as A),
 };
 
@@ -1105,6 +1139,7 @@ export const DOOR_COVERAGE: Readonly<Record<string, DoorCoverage>> = {
 	PolledScreen: { hostOwned: "the frontend implements it for keepFresh, which is the host's" },
 	CalendarPoll: { hostOwned: "keepFresh answers it, and polling is the host's" },
 	SecretField: { hostOwned: "the frontend implements it for bindClientSecret, which is the host's" },
+	ScreenReader: { hostOwned: "the door answers each call over the text handed in, so every call is one read already; a read held across calls is the host's (`TaskService.reader`)" },
 	AssistantService: { hostOwned: "no Apple app asks a model yet: prepare and finish come into the door with the iPhone app's assistant (assistant spec, «Platforms»)" },
 };
 

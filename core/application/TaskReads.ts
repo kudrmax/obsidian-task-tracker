@@ -24,6 +24,7 @@ import type {
 	DayView,
 	DraftMarks,
 	DropColumn,
+	DropFrom,
 	DropOrigin,
 	FullTree,
 	GroupedList,
@@ -39,8 +40,9 @@ import type {
 	TaskKey,
 	TaskMenuModel,
 } from "./contracts";
+import type { BulkActionId, TaskMenuActionId } from "./taskActions";
 import { draftMarksOf } from "./marks";
-import { carriedWith, menuOffer, taskMenu } from "./menus";
+import { bulkMenuOf, carriedWith, menuOffer, oneTaskMenu } from "./menus";
 import { listView, NO_SECTION_ID, offeredNames, type SectionOffer, shownSections } from "./sections";
 import { funnelRank, placeOfTask, type TaskPlace } from "./taskPlaces";
 import { samePlace } from "./taskKeys";
@@ -48,9 +50,11 @@ import { fullTree } from "./fullTree";
 import { type ItemLevels, itemLevels, ownCard, toItem } from "./taskItems";
 import type { TaskRules } from "./TaskRules";
 import { droppedSpan, type ResizeEdge, type SlottedTask, type StretchSpan, TimelineSpans } from "./TimelineSpans";
+import { placesInGap, takesDrop } from "./drops";
+import { originOf } from "./projectsLift";
 import type { Clock, SettingsStore } from "./ports";
 import { ProjectIndex, projectTreeOf } from "./projects";
-import type { DropTo, FunnelView, ProjectFilter, ProjectNote, ProjectRef, ProjectsNodeId, ProjectsScreenState, ProjectsView } from "./contracts";
+import type { DropTo, FoundAsk, FoundPlace, FunnelView, ProjectFilter, ProjectNote, ProjectRef, ProjectsNodeId, ProjectsScreenState, ProjectsView } from "./contracts";
 import { ProjectTree } from "../domain/ProjectTree";
 import { chosenNode, filterNode, nodeHeader, panelRows, projectHistory, PROJECTS_WORDS, projectNodeOf, projectOfNode, projectsView, subprojectsOn } from "./projectsScreen";
 import { filterTest, hasSubprojects, noteProject } from "./projectFilter";
@@ -142,6 +146,8 @@ export class TaskReads {
 		private readonly settings: SettingsStore,
 		private readonly clock: Clock,
 		private readonly source: ProjectSource = NO_PROJECT_SOURCE,
+		/** The host draws Rows (`ViewAsk.rows`, Decision 176). */
+		private readonly rows: boolean,
 	) {}
 
 	/** The projects of the tree read last, in its order: the Project page and the quick entry's Project button. */
@@ -182,7 +188,7 @@ export class TaskReads {
 		const node = chosenNode(state, tree);
 		const filter = node === null ? null : this.filterOf(node, tree, s?.doc ?? null, true);
 		const closed = node !== null && nodeHeader(node, tree, s?.doc ?? null).closed;
-		const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null) });
+		const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows });
 		const reason = panelReason(state);
 		return {
 			filter,
@@ -193,6 +199,19 @@ export class TaskReads {
 			searchPaths: filter !== null,
 			place: funnelPlaceOf(state.place),
 		};
+	}
+
+	/**
+	 * The main screen's view under `node` (null: no filter), whatever node the device chose, or with `note` a project
+	 * note's block's: a screen drawn in its own context reads its view in it. Without a file, the unfiltered view.
+	 */
+	viewInRead(node: ProjectsNodeId | null, wide: boolean, note = false): Read<ViewChoice> {
+		const view = (s: Snapshot | null, at: ProjectsNodeId | null) => {
+			const tree = s ? projectTreeOf(s.doc) : ProjectTree.EMPTY;
+			const closed = at !== null && nodeHeader(at, tree, s?.doc ?? null).closed;
+			return viewChoice(this.source.screen(), { node: at, closed, wide, note, title: this.columnTitle, branches: hasSubprojects(at, tree, s?.doc ?? null), rows: this.rows });
+		};
+		return { reads: true, tidies: true, missing: () => view(null, null), answer: (s) => view(s, node) };
 	}
 
 	/** The block at the end of the note at `path`: null for a note no project has, and without a file. */
@@ -206,14 +225,14 @@ export class TaskReads {
 		if (name === null) return null;
 		const node = projectNodeOf(name);
 		const closed = nodeHeader(node, tree, s.doc).closed;
-		const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc) });
+		const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc), rows: this.rows });
 		return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: true, place: funnelPlaceOf(this.source.screen().place) };
 	}
 
 	/** The view before the first read: the device's state alone (`firstViewOf`). */
 	firstView(wide: boolean, note: boolean): ViewChoice {
 		const state = this.source.screen();
-		return firstViewOf(state, wide, note, this.columnTitle, hasSubprojects(state.selected, this.source.tree(), null));
+		return firstViewOf(state, wide, note, this.columnTitle, hasSubprojects(state.selected, this.source.tree(), null), this.rows);
 	}
 
 	/** The device's Subprojects setting (`subprojectsOn`): what every filtered read and write goes by. */
@@ -224,6 +243,20 @@ export class TaskReads {
 	/** Whether `filter` hides `item`'s task from the screen: a subtask goes by its top task. */
 	filterHidesRead(item: TaskItem, filter: ProjectsNodeId | null): Read<boolean> {
 		return { reads: filter !== null, tidies: true, missing: () => false, answer: (s) => (s ? this.filterHides(s, item, filter) : false) };
+	}
+
+	/** Where a found task is shown in `at`'s view (`TaskService.foundAt`). */
+	foundAtRead(item: TaskItem, at: FoundAsk): Read<FoundPlace> {
+		return { reads: true, tidies: true, answer: (s) => this.foundAt(s!, item, at) };
+	}
+
+	foundAt(s: Snapshot, item: TaskItem, at: FoundAsk): FoundPlace {
+		const screen = this.screenOf(s, item);
+		const tree = projectTreeOf(s.doc);
+		const closed = at.node !== null && nodeHeader(at.node, tree, s.doc).closed;
+		const view = viewChoice(this.source.screen(), { node: at.node, closed, wide: at.wide, note: at.note, title: this.columnTitle, branches: hasSubprojects(at.node, tree, s.doc), rows: this.rows });
+		if (screen.kind === "list" && screen.list === "done" && !view.ribbon) return { kind: "full" };
+		return { kind: "screen", screen, clearsFilter: this.filterHides(s, item, at.node) };
 	}
 
 	filterHides({ doc }: Snapshot, item: TaskItem, filter: ProjectsNodeId | null): boolean {
@@ -579,14 +612,14 @@ export class TaskReads {
 		return dayOfPlacement(placement, this.today());
 	}
 
-	menu(item: TaskItem, from: MenuFrom, screen: MenuScreen): TaskMenuModel {
+	menu(item: TaskItem, from: MenuFrom, screen: MenuScreen): TaskMenuModel<TaskMenuActionId> {
 		const offer = menuOffer([from], screen, (column, date) => this.columnSections(column, date));
-		return taskMenu([item], screen.today, this.priorityLevels(), this.labelLevels(), offer, { kind: "task", from }, this.projectChoices(screen));
+		return oneTaskMenu(item, screen.today, this.priorityLevels(), this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item));
 	}
 
-	bulkMenu(picked: readonly PickedTask[], screen: MenuScreen): TaskMenuModel {
+	bulkMenu(picked: readonly PickedTask[], screen: MenuScreen): TaskMenuModel<BulkActionId> {
 		const offer = menuOffer(picked.map((p) => p.from), screen, (column, date) => this.columnSections(column, date));
-		return taskMenu(picked.map((p) => p.item), screen.today, this.priorityLevels(), this.labelLevels(), offer, { kind: "bulk" }, this.projectChoices(screen), picked.map((p) => p.from));
+		return bulkMenuOf(picked.map((p) => p.item), screen.today, this.priorityLevels(), this.labelLevels(), offer, this.projectChoices(screen), picked.map((p) => p.from), picked.map((p) => this.placementOf(p.item)));
 	}
 
 	carried(lifted: TaskKey, picked: readonly TaskKey[]): readonly TaskKey[] {
@@ -611,6 +644,46 @@ export class TaskReads {
 
 	stretch(item: TaskItem, day: LocalDate, edge: ResizeEdge, minute: number): StretchSpan {
 		return this.timeline().stretched(slotted(item), day, edge, minute);
+	}
+
+	resizedSlot(item: TaskItem, day: LocalDate, edge: ResizeEdge, minute: number, minDurationMin: number): Slot | null {
+		return this.timeline().resized(slotted(item), day, edge, minute, minDurationMin);
+	}
+
+	/** Whether `to` takes the tasks carried from `origins` (`takesDrop`); a place under a task reads that task. */
+	takesRead(origins: readonly DropOrigin[], to: DropTo): Read<boolean> {
+		return { reads: to.kind === "nest", missing: () => false, answer: (s) => this.takes(s, origins, to) };
+	}
+
+	takes(s: Snapshot | null, origins: readonly DropOrigin[], to: DropTo): boolean {
+		return takesDrop(origins, to, (parent) => (s ? this.originAt(s.doc, parent) : null));
+	}
+
+	/** Whether `column` on `day` opens a gap for every task carried from `origins` (`placesInGap`). */
+	opensGaps(origins: readonly DropOrigin[], column: DropColumn, day: LocalDate): boolean {
+		const grouped = this.columnSections(column, day) !== null;
+		return origins.every((from) => placesInGap(column, from, grouped));
+	}
+
+	/** Every task of the file, its subtasks at every depth, as `screen` under `filter` draws it, by its id. */
+	itemsRead(filter: ProjectsNodeId | null): Read<ReadonlyMap<string, TaskItem>> {
+		return { reads: true, missing: () => new Map(), answer: (s) => this.itemsById(s!, filter) };
+	}
+
+	private itemsById(s: Snapshot, filter: ProjectsNodeId | null): ReadonlyMap<string, TaskItem> {
+		const { item } = this.filtered(s, filter);
+		const byId = new Map<string, TaskItem>();
+		const visit = (found: TaskItem): void => {
+			byId.set(found.id, found);
+			found.allSubtasks.forEach(visit);
+		};
+		for (const list of SEARCH_ORDER) s.doc.tasks(list).forEach((entry) => visit(item(entry)));
+		return byId;
+	}
+
+	private originAt(doc: TaskDocument, key: TaskKey): DropFrom | null {
+		const entry = this.rules.found(doc, key);
+		return entry ? originOf({ list: entry.section, slot: entry.task.slot, dueDate: entry.task.dueDate }) : null;
 	}
 
 	/** The timeline's rules by the clock and the day's boundary now. */
@@ -647,7 +720,7 @@ export class TaskReads {
 		return known.map((project) => ({ project, depth: project.path.length - 1 }));
 	}
 
-	private today(): LocalDate {
+	today(): LocalDate {
 		return this.rules.today();
 	}
 }

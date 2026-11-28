@@ -6,7 +6,7 @@ import type { ListCard, ListPlace } from "./nesting";
 import type { EntryList } from "./screenPlaces";
 import { type EntryDrawing, type EntryJob, type EntryLook, type EntrySpot, type EntryState, type EntryTasks, type ListEntry, type PendingRename, type PlaceMove, QuickEntry, type StackEntry } from "./QuickEntry";
 
-export { ENTRY_PLACES, type EntryAt, type EntryDrawing, type EntryProject, type EntrySpot, type EntryState, type ListEntry, type PendingRename, type PendingText, type PlaceChoice, type PlaceMove, type StackAt, type StackEntry } from "./QuickEntry";
+export { ENTRY_PLACES, type EntryAt, type EntryBarAction, type EntryBarGroup, type EntryDrawing, type EntryProject, type EntrySpot, type EntryState, type ListEntry, type PendingRename, type PendingText, type PlaceChoice, type PlaceMove, type StackAt, type StackEntry } from "./QuickEntry";
 
 /** What the session reads from the service: the marks, the places and the writes. */
 export type QuickEntryTasks = EntryTasks & Pick<TaskService, "createWithId" | "createSection" | "edit"> & Partial<Pick<TaskService, "unfoldAbove">>;
@@ -144,6 +144,20 @@ export class QuickEntrySession {
 	/** A project picked on the bar's Project button (null: No project): kept by the field, as its labels are. */
 	setProject(link: string | null): void {
 		this.entry.setProject(link);
+	}
+
+	/** A project of the bar's Project page tapped: on beside the field's others, or off (`QuickEntry.toggleProject`). */
+	toggleProject(name: string): void {
+		this.entry.toggleProject(name);
+	}
+
+	/** Description on the bar: the line under the title opens. */
+	openDescription(): void {
+		this.entry.openDescription();
+	}
+
+	typeDescription(text: string): void {
+		this.entry.typeDescription(text);
 	}
 
 	indent(delta: 1 | -1): void {

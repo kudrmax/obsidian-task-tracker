@@ -60,7 +60,7 @@ const LUNCH = "- [ ] Lunch ⏰ 2026-11-04 13:00-14:00 🔁 every day";
 
 function service(text: string | null = FILE): { store: InMemoryTaskFileStore; svc: TaskServiceImpl } {
 	const store = new InMemoryTaskFileStore(text);
-	return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(settingsFrom(JSON.parse(SETTINGS))), clock, new UndoHistory(store)) };
+	return { store, svc: new TaskServiceImpl(store, new FakeSettingsStore(settingsFrom(JSON.parse(SETTINGS))), clock, new UndoHistory(store), undefined, undefined, undefined, true) };
 }
 
 const context = (tasks: string | null = FILE, extra: Partial<DoorContext> = {}): DoorContext => ({ tasks, settings: SETTINGS, nowMs: NOW.getTime(), ...extra });
@@ -181,6 +181,8 @@ const TASK_CASES: readonly Case[] = [
 	{ method: "pickStatus", args: (s) => [[key(s, "Lunch")], "stop"] },
 	{ method: "pickStatus", args: (s) => [[key(s, "Idea"), key(s, "Later")], "wontDo"] },
 	{ method: "postponeAll", args: (s) => [[key(s, "Shop"), key(s, "Long ago")], LATER] },
+	{ method: "sendTo", args: (s) => [[key(s, "Idea"), key(s, "Someday")], { kind: "backlog" }] },
+	{ method: "setRepeatAll", args: (s) => [[key(s, "Idea"), key(s, "Later")], { kind: "schedule", every: 1, unit: "day", days: [], dayOfMonth: null, from: null }] },
 	{ method: "removeAll", args: (s) => [[key(s, "Idea"), key(s, "Someday")]] },
 	{ method: "carried", args: (s) => [key(s, "Parent"), [key(s, "Parent"), key(s, "Child one"), key(s, "Idea")]] },
 	{ method: "setCollapsed", args: (s) => [key(s, "Parent"), true] },
@@ -217,6 +219,7 @@ const TASK_CASES: readonly Case[] = [
 	{ method: "toSection", args: (s) => [[key(s, "Idea")], "Home"] },
 	{ method: "toSection", args: (s) => [[key(s, "Idea"), key(s, "Call the bank")], null] },
 	{ method: "moveGroup", args: () => ["now", "Errands", "end"] },
+	{ method: "groupPreview", args: () => ["now", "Errands", "end", T] },
 	{ method: "renameGroup", args: () => ["now", "Errands", "Shopping"] },
 	{ method: "renameGroup", args: () => ["now", "Errands", "Errands"] },
 	{ method: "removeGroup", args: () => ["now", "Errands"] },
@@ -247,6 +250,8 @@ const TASK_CASES: readonly Case[] = [
 	{ method: "filterHides", args: (s) => [named(s, "Idea"), "project:Окружение"] },
 	{ method: "filterHides", args: (s) => [named(s, "Someday"), "project:Окружение"] },
 	{ method: "filterHides", args: (s) => [named(s, "Idea"), null], text: null },
+	{ method: "foundAt", args: (s) => [named(s, "Idea"), { node: "project:Окружение", wide: false, note: false }] },
+	{ method: "foundAt", args: (s) => [named(s, "Someday"), { node: null, wide: true, note: false }] },
 	{ method: "setProjectsPanel", args: () => [true] },
 	{ method: "setViewMode", args: () => ["rows"] },
 	{ method: "setNoteViewMode", args: () => ["byProject"] },
@@ -278,6 +283,14 @@ const TASK_CASES: readonly Case[] = [
 	{ method: "drop", args: (s) => [[{ key: key(s, "Idea"), from: "inbox" }], { kind: "place", column: "soon", place: { kind: "task", group: null, before: key(s, "Later") } }, T] },
 	{ method: "drop", args: (s) => [[{ key: key(s, "Idea"), from: "inbox" }], { kind: "place", column: "backlog", place: { kind: "task", group: null, before: null } }, T, "none"] },
 	{ method: "dropPreview", args: (s) => [[{ key: key(s, "Idea"), from: "inbox" }], { kind: "place", column: "backlog", place: { kind: "task", group: null, before: null } }, T, "project:Окружение"] },
+	{ method: "takes", args: () => [["timeline"], { kind: "list", column: "inbox", before: null }] },
+	{ method: "takes", args: () => [["soon", "new"], { kind: "title", list: "inbox", date: null }] },
+	{ method: "takes", args: (s) => [["timeline"], { kind: "nest", parent: key(s, "Parent"), before: null }] },
+	{ method: "takes", args: (s) => [["timeline"], { kind: "nest", parent: key(s, "Idea"), before: null }], text: null },
+	{ method: "opensGaps", args: () => [["inbox"], "day", T] },
+	{ method: "opensGaps", args: () => [["inbox"], "day", "2026-11-01"] },
+	{ method: "resizedSlot", args: (s) => [named(s, "Lunch"), T, "end", 900, 15] },
+	{ method: "resizedSlot", args: (s) => [named(s, "Lunch"), T, "end", 840, 15] },
 	{ method: "normalize", args: () => [] },
 	{ method: "normalize", args: () => [], text: "## Now\n\n- [ ] Old ⏰ 2026-10-01 10:00\n" },
 	{ method: "createFile", args: () => [], text: null },
@@ -306,8 +319,11 @@ function doorAnswer(answer: DoorAnswer): { result: unknown; text: string | null;
 	return { result: answer.result, text: answer.tasks ?? null, steps: answer.step === true };
 }
 
+/** Every door method once, each over a fresh read of the file: a few hundred calls, far past vitest's 5 s on a busy machine. */
+const EVERY_METHOD_MS = 30_000;
+
 describe("the door's tasks.* calls", () => {
-	it("answer as TaskServiceImpl does over the same text, and write the same file", async () => {
+	it("answer as TaskServiceImpl does over the same text, and write the same file", { timeout: EVERY_METHOD_MS }, async () => {
 		const screen = await service().svc.screen(T);
 		for (const c of TASK_CASES) {
 			const door = callDoor(`tasks.${c.method}`, wire(c.args(screen)), context(c.text === undefined ? FILE : c.text));
@@ -383,6 +399,32 @@ describe("the door's coverage", () => {
 	});
 });
 
+describe("the door's reads for the engine's port", () => {
+	const result = (method: string, ...args: unknown[]) => (callDoor(method, wire(args), context()) as Extract<DoorAnswer, { ok: true }>).result;
+
+	it("says a card's origin and its list's menu place as the core's rules do", async () => {
+		const screen = await service().svc.screen(T);
+		expect([result("rules.originOf", named(screen, "Morning run")), result("rules.originOf", named(screen, "Idea")), result("rules.originOf", named(screen, "Long ago"))]).toEqual(["timeline", "inbox", null]);
+		expect([result("rules.listCardMenuFrom", named(screen, "Parent")), result("rules.listCardMenuFrom", named(screen, "Someday"))]).toEqual(["day", "backlog"]);
+	});
+
+	it("says the clock and the hour lines by the hour the day starts at", () => {
+		const midnight = (method: string, ...args: unknown[]) => (callDoor(method, args, context(FILE, { settings: JSON.stringify({ dayStartHour: 0 }) })) as Extract<DoorAnswer, { ok: true }>).result;
+		expect([result("days.clockAt", 615), midnight("days.clockAt", 615)]).toEqual(["15:15", "10:15"]);
+		expect([(result("days.hourLabels") as string[]).slice(0, 2), (midnight("days.hourLabels") as string[]).slice(0, 2)]).toEqual([["05", "06"], ["00", "01"]]);
+	});
+
+	it("says the notice of a step the file changed under, and none for another outcome", () => {
+		expect([result("rules.undoNotice", "undo", "conflict"), result("rules.undoNotice", "redo", "done")]).toEqual(["Can’t undo: the tasks file changed", null]);
+	});
+
+	it("counts the days between two dates and says what another data.json changes on the screen", () => {
+		expect(result("days.offset", "2026-11-05", "2026-10-30")).toBe(-6);
+		expect(result("rules.shownChange", JSON.stringify({ labelPaint: "stripes" }), JSON.stringify({ labelPaint: "blend" }))).toEqual({ tasks: false, drawn: true, cards: false, timeline: false, gestures: false, calendars: false });
+		expect(result("rules.shownChange", "", JSON.stringify({ assistant: { model: "other" } }))).toBeNull();
+	});
+});
+
 describe("the door's screen settings", () => {
 	it("answer what ScreenSettingsStore gives a screen over the same settings", () => {
 		const door = callDoor("screenSettings.get", [], { tasks: null, settings: DATA, nowMs: NOW.getTime() });
@@ -423,6 +465,17 @@ describe("a label with no colour through the door", () => {
 		expect(ok(callDoor("settings.form", [], { tasks: null, settings: clear, nowMs: NOW.getTime() }))).toMatchObject({ labelSwatches: ["red", "orange", "yellow", "green", "teal", "blue", "clear"], levelSwatches: ["red", "orange", "yellow", "green", "teal", "blue"] });
 		expect(ok(callDoor("rules.constants", [], context()))).toMatchObject({ CLEAR_COLOR: "clear" });
 		expect(ok(callDoor("rules.usableLabelColor", ["clear"], context()))).toBe(true);
+	});
+});
+
+describe("the door's Select tasks", () => {
+	const ok = (answer: DoorAnswer) => (answer as Extract<DoorAnswer, { ok: true }>).result;
+	it("answers what a tap does to the picks and that any card may be lifted, from the picks as the app holds them", () => {
+		const none = ok(callDoor("rules.constants", [], context())) as { NO_PICKS: unknown };
+		expect(none.NO_PICKS).toEqual({ picking: false, picked: [], anchor: null });
+		const run = ok(callDoor("rules.tapPick", [{ picking: false, picked: ["a"], anchor: "a" }, "c", "inbox", ["a", "b", "c"], { mod: false, shift: true }], context()));
+		expect(run).toEqual({ took: true, picks: { picking: false, picked: ["a", "b", "c"], anchor: "c" }, opens: null });
+		expect(ok(callDoor("rules.canLift", [{ picking: true, picked: ["a"], anchor: "a" }, "b"], context()))).toBe(true);
 	});
 });
 
@@ -594,6 +647,10 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 		plain("days.dayNamed", "soon"),
 		plain("days.weekday", T),
 		plain("days.side", LATER),
+		plain("days.firstDueDay"),
+		plain("days.clockAt", 615),
+		plain("days.hourLabels"),
+		plain("days.offset", T, LATER),
 		...["startHour", "hourAt", "offsetOfHour"].map((m) => plain(`boundary.${m}`, 3)),
 		plain("boundary.dayOf", NOW.getTime()),
 		plain("boundary.dayOfSlot", { date: T, start: 30, end: null }),
@@ -717,6 +774,18 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 		plain("rules.dividerAt", 190, { width: 187, min: 110, max: 280, center: 187 }, 0.01),
 		plain("rules.dayMonth", "2026-11-05"),
 		plain("rules.canPick", "timeline"),
+		plain("rules.tapPick", { picking: false, picked: ["a"], anchor: "a" }, "c", "inbox", ["a", "b", "c"], { mod: false, shift: true }),
+		plain("rules.togglePick", { picking: true, picked: ["a"], anchor: "a" }, "a"),
+		plain("rules.pickRun", { picking: false, picked: ["c"], anchor: "c" }, "a", ["a", "b", "c"]),
+		plain("rules.setPicking", { picking: false, picked: ["a"], anchor: "a" }, true),
+		plain("rules.pressedBeside", { picking: false, picked: ["a"], anchor: "a" }),
+		plain("rules.canLift", { picking: true, picked: ["a"], anchor: "a" }, "b"),
+		plain("rules.liftedPicks", { picking: false, picked: ["a"], anchor: "a" }, "b"),
+		plain("rules.originOf", named(screen, "Morning run")),
+		plain("rules.shownChange", "", JSON.stringify({ cardGap: 4 })),
+		plain("rules.undoNotice", "redo", "conflict"),
+		plain("rules.listCardMenuFrom", named(screen, "Parent")),
+		plain("rules.viewPlates", "project:Окружение", "twoColumns"),
 		plain("rules.repeatValue", { kind: "schedule", every: 2, unit: "month", days: [], dayOfMonth: 5, from: "2026-11-05" }),
 		plain("rules.repeatValue", { kind: "schedule", every: 1, unit: "week", days: [0, 2], dayOfMonth: null, from: null }),
 		plain("rules.repeatSentence", { kind: "schedule", every: 1, unit: "week", days: [0, 2], dayOfMonth: null, from: null }),
@@ -757,7 +826,7 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 			["listEntry", "day"],
 			["placeOf", "day", { kind: "task", group: null, before: null }],
 		].map(([m, ...a]) => entry(m as string, ...a)),
-		...[["type", "x"], ["setPriority", "p1"], ["togglePriority", "p1"], ["setLabels", ["Fast"]], ["toggleLabel", "Fast"], ["setRepeat", rule], ["setProject", "Alpha"], ["indent", 1], ["toggleSection"], ["enter"], ["blur"], ["escape"], ["choosePlace", { kind: "soon" }], ["moveToEnd", "soon"]].map(([m, ...a]) =>
+		...[["type", "x"], ["setPriority", "p1"], ["togglePriority", "p1"], ["setLabels", ["Fast"]], ["toggleLabel", "Fast"], ["setRepeat", rule], ["setProject", "Alpha"], ["toggleProject", "Alpha"], ["openDescription"], ["typeDescription", "Notes"], ["indent", 1], ["toggleSection"], ["enter"], ["blur"], ["escape"], ["choosePlace", { kind: "soon" }], ["moveToEnd", "soon"]].map(([m, ...a]) =>
 			plain(`entry.${m}`, (opened.result as { session: unknown }).session, look, ...a),
 		),
 		...[["call", job], ["job", job], ["shown", job, null, {}], ["unshown", job], ["done", job]].map(([m, ...a]) => plain(`entry.${m}`, session, look, ...a)),
@@ -765,7 +834,7 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 }
 
 describe("every answer of the door", () => {
-	it("is plain JSON: it reads back from its text exactly as it was", async () => {
+	it("is plain JSON: it reads back from its text exactly as it was", { timeout: EVERY_METHOD_MS }, async () => {
 		const screen = await service().svc.screen(T);
 		const calls = everyCall(screen);
 		expect(new Set(calls.map((c) => c.method))).toEqual(new Set(doorMethods()));

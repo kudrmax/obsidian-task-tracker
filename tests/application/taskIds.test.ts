@@ -51,7 +51,7 @@ function setup(text = FILE) {
 	const settings = new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "Fast", color: "green" }] });
 	const identity = new TaskIdentity();
 	const history = new UndoHistory(store, identity);
-	const svc = new TaskServiceImpl(store, settings, clock, history, undefined, undefined, identity);
+	const svc = new TaskServiceImpl(store, settings, clock, history, undefined, undefined, identity, true);
 	return { store, svc, history };
 }
 

@@ -88,7 +88,8 @@ are numbers, every moment is epoch milliseconds (`…Ms`).
 
 ### `tasks.*`: `TaskService`
 
-Every method of `TaskService` but `onChange`, by its name and with its arguments: `tasks.screen(date)`,
+Every method of `TaskService` but `onChange`, `onShownChange` and `reader` (the host watches its files and `data.json`; it asks
+`rules.shownChange` what another `data.json` changes on the screen), by its name and with its arguments: `tasks.screen(date)`,
 `tasks.search(query)`, `tasks.menu(item, from, screen)` (its `groups`: the order the menu is drawn in, the plugin's), `tasks.drop(tasks, to, day)`, `tasks.createInPlace(text,
 priority, place, repeat?, labels?)`, … (every one `methods()` lists). The answers are those of the plugin's
 TaskServiceImpl over the same text, as `tests/application/PhoneCalls.test.ts` checks method by method.
@@ -154,6 +155,9 @@ TaskServiceImpl over the same text, as `tests/application/PhoneCalls.test.ts` ch
   is asked as for any screen, with `tasks` standing for the file. Then `tasks.drop`; the next read equals the preview
   unless the file changed meanwhile. Don't keep the `ids` an answer gives over `tasks` before the drop is written.
   Example: `tasks.dropPreview([{ key, from: "soon" }], { kind: "list", column: "day", before: null }, "2026-11-09")`.
+- `tasks.groupPreview(list, group, place, day, filter?)`: the `ScreenView` that `tasks.screen(day)` reads after
+  `tasks.moveGroup(list, group, place)`, writing nothing: draw it as a lifted section is let go, then write the move.
+  Example: `tasks.groupPreview("inbox", null, { before: "Идеи" }, "2026-11-09")`.
 - `tasks.toggleCollapsed(key)`: a tap on a card's subtask counter (offered while `item.can.fold`).
 - `tasks.firstStep(key, text)`: the menu's First step row (`firstStep` in `TaskMenuModel.edits`, offered while
   `item.can.firstStep`, from a list column or the timeline). `text` becomes the task's first subtask, before every one
@@ -270,9 +274,10 @@ as one tree, the first name winning, and is written back as one under the first 
   mode); `ProjectsCard.over` is gone.
 - `tasks.createProject(name, { parent, before })`: the plus let go in the tree; answers the `ProjectRef` (chosen at
   once), `null` for a blank name or one the tree has. `tasks.moveProject(name, place)`: a project lifted and let go.
-  The place comes from `rules.projectsGap(rows, gap, depth, lifted?)` → `{ place, depth }` (`gap` before row `gap`, the
-  depth from the finger's shift, kept within `rules.projectsLevels(rows, gap, lifted?)` → `{ min, max }`).
-  `rules.projectsGap(view.rows, 4, 2)` → `{ place: { parent: "Где знакомиться", before: null }, depth: 2 }`.
+  The place comes from `rules.projectsGap(rows, gap, depth, lifted?)` → `{ place, depth, moves }` (`gap` before row `gap`, the
+  depth from the finger's shift, kept within `rules.projectsLevels(rows, gap, lifted?)` → `{ min, max }`; `moves` false
+  where the lifted project already stands: a let-go there writes nothing and gives no tick).
+  `rules.projectsGap(view.rows, 4, 2)` → `{ place: { parent: "Где знакомиться", before: null }, depth: 2, moves: true }`.
   `rules.projectsDrop(rows, gap, shift, lifted?)` takes the finger's sideways way `shift` (px or pt) since the lift: a
   step per `PROJECTS_INDENT` (12) from the lifted project's own depth (the plus: the row above the gap's), so a lifted
   project keeps its depth until the finger shifts. A held card waits `PROJECTS_HOVER_MS` (600) over a row before
@@ -359,6 +364,10 @@ adds to the calls above; the old ones answer as before.
 - `tasks.filterHides(item, filter)` → boolean: the filter hides that task (a search's find, a subtask by its task, a
   timeline or Done task): true → `tasks.clearProjectFilter()` before showing it. Example: `tasks.filterHides(hit.item,
   "project:Стиль")` → `true`.
+- `tasks.foundAt(item, { node, wide, note })` → `{ kind: "full" }` or `{ kind: "screen", screen, clearsFilter }`: a
+  found task unfolded (as `reveal`) and where the screen's view shows it. `full`: no place of that view shows it (Done
+  outside two columns, Decision 177): open it full screen and keep the filter; else go to `screen`, taking the filter
+  off first when `clearsFilter`. Example: in By project a task of Done → `{ kind: "full" }`.
 - `tasks.dayView(date, filter?)`: `tasks.screen(date, filter).day`.
 - **The carry to a project is the core's.** The frontend reports the finger, the core keeps the session in
   `ProjectsScreenState.carry` (the app hands it back as any `projectsScreen`):
@@ -502,6 +511,26 @@ quick entry renames it.
 off the lines). So did grouping by project in the lists, a project's own view and the project parts of places, the
 Project tag and Result mark settings, and the notes «New project…» once wrote (`notes.newProject`, `notes.projectText`).
 
+#### Task actions: one table (2026-11-20)
+
+Every task action (`TaskActionId`) has one row in `core/application/taskActions.ts`, with a place or a reason it is
+absent on each surface: one task's menu, the bulk menu, the field, the full screen. Added, nothing renamed or removed:
+
+- `tasks.menu` and `tasks.bulkMenu` answer `TaskMenuModel.layout`: the menu's groups top to bottom (`statuses`,
+  `levels`, `labels`, `copy` (the task's copy; one task's menu only, no actions), `when`, `edit`, `rows`, `remove`), each
+  `{ group, actions: [{ id, disabled, asks, status, date }] }`: `status` the tile `pickStatus` writes, `date` the day
+  Today or Tomorrow writes. Example: `tasks.menu(item, "day", screen)` → `layout[4]` `{ group: "when", actions: [{ id:
+  "tomorrow", date: "2026-11-21", … }, { id: "pickDate", … }, { id: "repeat", … }] }`. `groups`, `statuses`, `moves`,
+  `edits` and `remove` keep their meaning; `edits` of the bulk menu now carries `"repeat"`.
+- `TaskMenuModel.opens`: `["openFull", "openInObsidian"]`, without `openFull` for the task the full screen shows
+  (`from: "full"`). `MenuFrom` gains `"fullSubtask"`: a subtask's card on the full screen, whose menu offers it.
+- `TaskMenuModel.places`: Pick a date's list tiles, the field's place panel's own (Inbox, Backlog, Soon, Now), each `on`
+  while every task goes there; none for subtasks. A tap: `tasks.sendTo(keys, placement)`, e.g. `tasks.sendTo([key], {
+  kind: "backlog" })`: each task that may be put off, of the top level, goes there as it is, its marks kept. One write.
+- `TaskMenuModel.repeatOf` `{ repeat, repeatDay }`: what the Repeat page starts from (the shared rule, else none). The
+  bulk menu's page writes `tasks.setRepeatAll(keys, rule)`, e.g. `tasks.setRepeatAll([a, b], { kind: "schedule",
+  every: 1, unit: "day", days: [], dayOfMonth: null, from: null })`: on each task that may repeat. One write.
+
 #### Ids: who a task or a section is
 
 - `TaskItem.id` (every task and subtask, wherever it is shown: `tasks.screen`'s lists, the timeline, `tasks.search`'s
@@ -554,6 +583,26 @@ core, never building them themselves:
 - `rules.repeatSentence(rule)`: a rule in a sentence where no row draws the week's letters: `repeatValue`'s words, and
   for weeks on a schedule `"Every week on Mon, Wed"`.
 
+#### The engine's port (2026-11-21)
+
+What the plugin's new screen (the engine, over `CorePort`) asks and a frontend used to assemble itself; added, nothing
+renamed or removed:
+
+- `tasks.takes(origins, to)`: whether the place `to` (a `DropTo`) takes the cards carried from `origins` (`DropOrigin`s,
+  the one under the finger first, `"new"` for the plus), `rules.acceptsDrop` at the column it lands in: a section of Now,
+  or of Soon on a later day, is the day's list; `nest` the column its parent is dragged from (`rules.originOf`), none
+  under a closed task. A refused drop writes nothing. `tasks.takes(["timeline"], { kind: "list", column: "inbox", before:
+  null })` → `false`; `tasks.takes(["soon"], { kind: "title", list: "soon", date: "2026-11-20" })` → `true`.
+- `tasks.opensGaps(origins, column, day)`: whether `column`, showing `day`, opens a place between its cards for the
+  carried ones (`rules.placesInGap` with the sections it shows that day); else they go to its end.
+  `tasks.opensGaps(["inbox"], "day", "2026-11-01")` (a past day) → `false`.
+- `tasks.resizedSlot(item, day, edge, minute, minDurationMin)`: the slot `tasks.resize` with the same arguments writes,
+  writing nothing; `null` where it writes nothing. For a block of 13:00–14:00 on a day starting at midnight,
+  `tasks.resizedSlot(lunch, T, "end", 900, 15)` → `{ date: T, start: 780, end: 900 }`.
+- `TaskService.reader(filter)` is the host's (`DOOR_COVERAGE`): a `ScreenReader` holds one read of the file and answers
+  `screen`, `columnView`, `item(id)`, `dropPreview`, `takes`, `menu(id, from, day)`, `stretch` and `resizedSlot` at once,
+  as the service does. The door reads the text handed in on every call, so each call is one read already.
+
 ### `days.*`: `DayService`
 
 `today()`, `relation(date)`, `step(date, days)`, `stepFunnel({mode, date}, shift)` (the funnel's walk, see «Projects as one view») (where a swipe or a day arrow leads: `{mode, date}` or null past the row's ends;
@@ -568,7 +617,15 @@ host's: it checks the clock (once a minute while a screen is open), and when `da
 `["2026-11-23", …, "2026-11-29"]`). `days(from, count)`: `count` days from `from` on. `dayNamed(text)`: the day words name,
 `YYYY-MM-DD`, `today`, `tomorrow`, `yesterday`, `+N`, `-N`, by today; `null` for anything else (`"+2"` →
 `"2026-11-20"`). `weekday(date)`: the weekday's whole name, `"Wednesday"`. `side(date)`: `"past"`, `"today"` or
-`"future"`.
+`"future"`. `firstDueDay()`: the first day Pick a date offers (the menu's and the new task's bar's), today: an open
+task's due date before it becomes today's as the file is read, so the days before are drawn but can't be picked.
+
+`clockAt(minute)`: the clock `minute` minutes after the day's start, by the hour the day starts at, past midnight from
+`"00:00"` again (`days.clockAt(615)` → `"15:15"` with the day starting at 5). `hourLabels()`: the timeline's hour lines'
+labels from that hour, 24 of them (`["05", "06", …, "04"]`).
+
+`offset(from, to)`: whole days from `from` to `to`, negative for an earlier `to` (`days.offset("2026-11-05", "2026-10-30")` →
+`-6`); a host never counts days itself.
 
 ### `boundary.*`: where a day begins
 
@@ -718,7 +775,9 @@ vault folder (`Projects/Alpha.md`); caret offsets count UTF-16 code units, as `N
 The steps live with the host. Every write that is a step answers `history`; hand it in again in the next context.
 `undo()` and `redo()` take the last step back or do it again over `context.tasks` and answer `"done"` (with `tasks`),
 `"nothing"` or `"conflict"` (its lines were edited since: the step is dropped, the file stays), with the new `history`.
-`canUndo()`, `canRedo()`. The plugin keeps 100 steps; a new step clears the steps to do again.
+`canUndo()`, `canRedo()`. The plugin keeps 100 steps; a new step clears the steps to do again. The notice after a step
+is `rules.undoNotice(step, outcome)` (`step` `"undo"` or `"redo"`): `"Can’t undo: the tasks file changed"` or `"Can’t
+redo: …"` for `"conflict"`, `null` for any other outcome; the app shows these words, never its own.
 
 ### `entry.*`: the quick entry
 
@@ -766,6 +825,20 @@ tap as doing nothing, when false; `openFromPlus()` answers the same boolean as i
 `setPriority(prefix)`, `togglePriority(prefix)`, `setLabels(names)`, `toggleLabel(name)`, `setRepeat(rule)`, `setProject(link)`,
 `indent(1 | -1)`, `toggleSection()`, `enter()`, `blur()`, `escape()`, `choosePlace(placement)`, `moveToEnd(column)`,
 `placeOf(column, listPlace, placement?)`, `state()`, `renaming()`, `listEntry(column, drawn?)`, `stackEntry(task)`.
+
+The bar from the table of task actions (2026-11-20): `state.bar` is `[{ group, actions: [{ id, disabled, lit }] }]`,
+groups `mode` (`newSection`, the new section switch, its own id beside the menu's `section`), `shifts` (`outdent`,
+`indent`), `flag` (`level`, `label`: one button, both in its panel), `marks` (`project`, `repeat`, `description`), `place`
+(`pickDate`, the place button). Draw what it holds; `markable`, `repeatable`, `indents`, `section`, `place` and `project`
+are read from it and stay. A field on the calendar now offers Repeat, written with the task. Added methods:
+`toggleProject(name)` (the Project page's tap, several projects as the menu's page: on beside the others, or off; a
+rename keeps the task's other projects; `setProject(link)` still makes one alone, `null` none), `openDescription()`
+(Description on the bar: `state.description` turns from `null` to `""`, or to a renamed task's own description; a rename writes it only when changed) and
+`typeDescription(text)`; Enter or `blur()` writes it with the title, a blank one nothing. A created task's job then
+hands `createInPlace` an eighth argument, the description, with `null` in the slots before it; a rename's `edit` draft
+carries `description`. A line with several projects hands their names as an array in the sixth argument (one stays a
+string, none `null`). Example: `entry.toggleProject(session, look, "Beta")` → `state.project.page.options` with
+Alpha and Beta checked; `entry.openDescription(session, look)` → `state.description` `""`.
 
 Where a field opens: `subtaskSpot(parent)` for Add Subtask from a list or the calendar (a `"stack"` spot means the task
 shows in no list: open its full screen and the field last in its stack there), `renameSpot(item, inStack)` for Rename
@@ -853,7 +926,28 @@ escapes and embeds stay text), `oneLine`, `sameLevels`, `labelTitle`, `sameLabel
 `usableLabelColor` (a colour a label may have: `usableColor`'s, or `"clear"`, no colour; `usableLabelColor("clear")` →
 `true`), `acceptsDrop`,
 `placesInGap`, `canPick(from)` (Select tasks picks a card drawn at `from`, a `MenuFrom`: a list column's, never the
-timeline's, Done's, a stack's or the full screen's), `repeatValue(rule)` (the Repeat row's words, `null` for weeks on a
+timeline's, Done's, a stack's or the full screen's), Select tasks' picks (`Picks` `{ picking, picked, anchor }`: on or
+off, the picked ids in the order picked, the card a Shift-click runs from; `rules.constants().NO_PICKS` is none, Select
+tasks off): `tapPick(picks, id, from, cards, keys)` (a list card drawn at `from` tapped with `keys` `{ mod, shift }`,
+`cards` its list's ids in order → `{ took, picks, opens }`: in Select tasks a tap picks or lets go, a card it can't pick
+changes nothing; ⌘ picks or lets go; Shift picks the run from `anchor` while something is picked; a tap on one of several
+picked opens `"bulk"`, their menu; otherwise `took: false`, the picks gone, `opens: "own"`, the card's own menu;
+`rules.tapPick({ picking: false, picked: ["a"], anchor: "a" }, "c", "inbox", ["a","b","c"], { mod: false, shift: true })`
+→ `{ took: true, picks: { picking: false, picked: ["a","b","c"], anchor: "c" }, opens: null }`), `togglePick(picks, id)`
+(picked, or let go, which leaves no `anchor`), `pickRun(picks, id, cards)` (the run from `anchor` to `id`, `id` last;
+without `anchor` in `cards`, `togglePick`), `setPicking(picks, on)` (on keeps the ⌘-picks; off is `NO_PICKS`),
+`pressedBeside(picks)` (a press beside the cards: the ⌘-picks go, Select tasks keeps its picks), `canLift(picks, id)`
+(any card may be lifted, picked or not, in Select tasks or not: `true`), `liftedPicks(picks, id)` (the picks once `id`
+is lifted: a card not picked, outside Select tasks, lets the ⌘-picks go), `originOf(item)` (the column a task's card is dragged from, its
+`DroppedTask.from`: `"timeline"` on a time, `"day"` for Now's and a dated Soon task, else its list; `null` for a closed
+task), `listCardMenuFrom(item)` (the `MenuFrom` of its card in its list column: Now's `"day"`, Done's `"done"`),
+`viewPlates(node, mode)` (each funnel list's No tasks plate words under the filter `node` or in rows, `null` for none:
+`rules.viewPlates(null, "twoColumns").inbox` → `null`, `rules.viewPlates("project:Дом", "twoColumns").inbox` → `"No tasks"`),
+`shownChange(before, after)` (two `data.json` texts, `""` for the defaults: what going from one to the other changes on the
+screen, `ShownChange` `{ tasks, drawn, cards, timeline, gestures, calendars }`, each part true drawn anew; `null` when the
+screen shows none of it, the assistant's or Google's settings; `rules.shownChange("", '{"labelPaint":"blend"}')` →
+`{ tasks: false, drawn: true, cards: false, timeline: false, gestures: false, calendars: false }`),
+`repeatValue(rule)` (the Repeat row's words, `null` for weeks on a
 schedule), `onTheDay(rule)` (`"On the 5th"` under a monthly schedule's unit, empty for any other), `dayMonth(date)`
 (`"5 Nov"`), `listWidths(share, viewWidth, dividerWidth)` (the list column beside the calendar, every number in points:
 `{ width, min, max, center }`: the width drawn for the saved share of the columns' width, `viewWidth` less the divider's
@@ -945,6 +1039,9 @@ Open full screen and Open in Obsidian are its own rows, outside the model.
   the door makes no request.
 - `WorkCalendarSetup` (`scriptableLoader`, `export`): the Scriptable script and the Shortcuts export are the Obsidian
   plugin's fallback on the iPhone; an app writes `calendar/iphone.json` itself (`iphoneCalendarText`).
+- `ScreenReader` (`TaskService.reader`): a read held across calls; the door reads the text handed in on every call.
+  Its `within(filter)`, the same read under another project filter, has nothing to hold either: the door takes the
+  filter with each call.
 - `DayEventsAsk`, `PolledScreen`, `CalendarPoll`, `SecretField`: the halves of `events`' fetch, `keepFresh` and
   `bindClientSecret`, which are the host's.
 

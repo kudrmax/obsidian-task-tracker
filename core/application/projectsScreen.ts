@@ -76,6 +76,8 @@ function counts(entry: TaskEntry): boolean {
 	return isOpen(entry.task.status) ? entry.section !== "done" : true;
 }
 
+const statusesOf = new WeakMap<TaskDocument, WeakMap<ProjectTree, ReadonlyMap<string, ProjectStatus>>>();
+
 /**
  * Each project's state, by its key, from its tasks and its subprojects': active, its branch has an open task, in any
  * stage (Inbox, Backlog, Soon, Today); waiting (its name grey), its branch has no open task at all, yet a project
@@ -83,11 +85,16 @@ function counts(entry: TaskEntry): boolean {
  * every subproject is done.
  */
 export function projectStatuses(tree: ProjectTree, doc: TaskDocument): ReadonlyMap<string, ProjectStatus> {
-	const tasks = tasksOf(doc).filter(counts);
+	const ofDoc = statusesOf.get(doc) ?? new WeakMap<ProjectTree, ReadonlyMap<string, ProjectStatus>>();
+	statusesOf.set(doc, ofDoc);
+	const known = ofDoc.get(tree);
+	if (known) return known;
+	const byProject = tasksByProject(doc);
 	const statuses = new Map<string, ProjectStatus>();
 	const visit = (node: ProjectNode): { status: ProjectStatus; tasks: number } => {
 		const children = node.children.map(visit);
-		const own = tasks.filter((entry) => namesProject(entry.task.projects, node.name));
+		const key = projectKey(node.name);
+		const own = byProject.get(key) ?? [];
 		const total = own.length + children.reduce((sum, child) => sum + child.tasks, 0);
 		const status: ProjectStatus =
 			own.some((e) => isOpen(e.task.status)) || children.some((c) => c.status === "active")
@@ -95,11 +102,26 @@ export function projectStatuses(tree: ProjectTree, doc: TaskDocument): ReadonlyM
 				: total === 0 || children.some((c) => c.status !== "done")
 					? "waiting"
 					: "done";
-		statuses.set(projectKey(node.name), status);
+		statuses.set(key, status);
 		return { status, tasks: total };
 	};
 	tree.roots.forEach(visit);
+	ofDoc.set(tree, statuses);
 	return statuses;
+}
+
+/** The tasks that count for a project's state, by the key of each project they name: one pass over the file. */
+function tasksByProject(doc: TaskDocument): ReadonlyMap<string, readonly TaskEntry[]> {
+	const byProject = new Map<string, TaskEntry[]>();
+	for (const entry of tasksOf(doc)) {
+		if (!counts(entry)) continue;
+		for (const key of new Set(entry.task.projects.map(projectKey))) {
+			const own = byProject.get(key);
+			if (own) own.push(entry);
+			else byProject.set(key, [entry]);
+		}
+	}
+	return byProject;
 }
 
 /** What the screen is made of: the file, the device's state, and how a task becomes a card. */
@@ -590,7 +612,20 @@ export function projectsGap(rows: readonly ProjectsRow[], gap: number, depth: nu
 	}
 	const below = live.rows[i];
 	const place: TreePlace = { parent, before: below && below.depth === level ? below.title : null };
-	return { place, depth: level };
+	const now = lifted ? standing(rows, lifted) : null;
+	return { place, depth: level, moves: now === null || now.parent !== place.parent || now.before !== place.before };
+}
+
+/** Where the project `node` stands in the tree now: its parent and the sibling after it; null for a row the tree lacks. */
+function standing(rows: readonly ProjectsRow[], node: ProjectsNodeId): TreePlace | null {
+	const end = rows.findIndex((row) => row.kind === "none");
+	const tree = rows.slice(0, end < 0 ? rows.length : end).filter((row) => row.kind === "project");
+	const at = tree.findIndex((row) => sameNode(row.node, node));
+	if (at < 0) return null;
+	const depth = tree[at].depth;
+	const parent = depth === 0 ? null : (tree.slice(0, at).reverse().find((row) => row.depth === depth - 1)?.title ?? null);
+	const next = tree.slice(at + 1).find((row) => row.depth <= depth);
+	return { parent, before: next && next.depth === depth ? next.title : null };
 }
 
 /** How long a held card waits over a row before it unfolds or opens (`hovered`), ms. */

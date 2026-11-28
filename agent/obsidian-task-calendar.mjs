@@ -557,8 +557,8 @@ var CalendarDay = class {
   events(date) {
     const chosen = this.shown().days().day(date);
     const events = chosen.events;
-    const shown2 = (name) => events.filter((e) => e.source === name).length;
-    const statuses = [...this.reading.sources].sort((a, b) => WINDOW_ORDER.indexOf(a) - WINDOW_ORDER.indexOf(b)).map((source) => this.status(source, shown2(source), chosen.used.has(source)));
+    const shown3 = (name) => events.filter((e) => e.source === name).length;
+    const statuses = [...this.reading.sources].sort((a, b) => WINDOW_ORDER.indexOf(a) - WINDOW_ORDER.indexOf(b)).map((source) => this.status(source, shown3(source), chosen.used.has(source)));
     const inUse = statuses.filter((s) => s.used);
     const alert = inUse.map((s) => alertOf(s.tone)).reduce((worst, a) => ALERTS.indexOf(a) > ALERTS.indexOf(worst) ? a : worst, "none");
     return {
@@ -585,9 +585,9 @@ var CalendarDay = class {
     return this.shown().known().map((c) => ({ account: c.key.account, title: c.key.title, accountName: c.accountName, name: c.name, color: c.color, shown: !hidden.has(keyText(c.key)) }));
   }
   /** The settings that show or hide one calendar. */
-  shownChange(account, title, shown2) {
+  shownChange(account, title, shown3) {
     const others = this.hidden().filter((k) => k.account !== account || k.title !== title);
-    return { hiddenCalendars: shown2 ? others : [...others, { account, title }], calendarsMigrated: true };
+    return { hiddenCalendars: shown3 ? others : [...others, { account, title }], calendarsMigrated: true };
   }
   /** On the phone, once both Google's and the phone's files are there: the old choice becomes the list of hidden calendars; null when not now. */
   carryOver(canMigrate) {
@@ -602,7 +602,7 @@ var CalendarDay = class {
   shown() {
     return new ShownCalendars(this.reading.files, this.settings, this.now);
   }
-  status(source, shown2, used) {
+  status(source, shown3, used) {
     const problem = this.problem(source);
     const file = this.reading.files.get(source);
     const updatedAt = file?.exportedAt ?? null;
@@ -618,7 +618,7 @@ var CalendarDay = class {
       detail: this.reading.fed(source) ? null : file?.device ?? null,
       tone
     };
-    return { ...facts, events: shown2, stale: problem !== null || old, used, words: sourceWords(facts) };
+    return { ...facts, events: shown3, stale: problem !== null || old, used, words: sourceWords(facts) };
   }
   /** Google logged out says so, whatever its file: there is none to fetch, or what is left of an old login. */
   problem(source) {
@@ -673,8 +673,8 @@ var CalendarServiceImpl = class {
     await this.readFiles();
     return this.day().known();
   }
-  async setShown(account, title, shown2) {
-    await this.settings.update(this.day().shownChange(account, title, shown2));
+  async setShown(account, title, shown3) {
+    await this.settings.update(this.day().shownChange(account, title, shown3));
   }
   events(date, reason) {
     const cached = this.cached(date);
@@ -1710,7 +1710,7 @@ function changedBlocks(before, after) {
   while (tail < before.length - head && tail < after.length - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
   const b = before.slice(head, before.length - tail);
   const a = after.slice(head, after.length - tail);
-  const same = sharedLines(b, a);
+  const same2 = sharedLines(b, a);
   const blocks = [];
   let i = 0;
   let j = 0;
@@ -1719,7 +1719,7 @@ function changedBlocks(before, after) {
     if (open) blocks.push([head + open[0], head + i, head + open[1], head + j]);
     open = null;
   };
-  for (const [x, y] of [...same, [b.length, a.length]]) {
+  for (const [x, y] of [...same2, [b.length, a.length]]) {
     if (i < x || j < y) {
       open ??= [i, j];
       i = x;
@@ -2042,7 +2042,10 @@ function indentWidth(line) {
   return INDENT_RE2.exec(line)[0].length;
 }
 function sameTask(a, b) {
-  return a.status === b.status && a.statusChar === b.statusChar && a.text === b.text && a.dueDate === b.dueDate && a.priority === b.priority && a.labels.length === b.labels.length && a.labels.every((label, i) => label === b.labels[i]) && (a.repeat?.format() ?? null) === (b.repeat?.format() ?? null) && a.slot?.date === b.slot?.date && a.slot?.start === b.slot?.start && a.slot?.end === b.slot?.end && a.reminder === b.reminder && a.collapsed === b.collapsed && sameLines(a.projects, b.projects) && sameLines(a.children, b.children);
+  return sameOwnLine(a, b) && sameLines(a.children, b.children);
+}
+function sameOwnLine(a, b) {
+  return a.status === b.status && a.statusChar === b.statusChar && a.text === b.text && a.dueDate === b.dueDate && a.priority === b.priority && a.labels.length === b.labels.length && a.labels.every((label, i) => label === b.labels[i]) && (a.repeat?.format() ?? null) === (b.repeat?.format() ?? null) && a.slot?.date === b.slot?.date && a.slot?.start === b.slot?.start && a.slot?.end === b.slot?.end && a.reminder === b.reminder && a.collapsed === b.collapsed && sameLines(a.projects, b.projects);
 }
 function tagNumber(tag) {
   return Number(tag.slice(1));
@@ -2243,17 +2246,19 @@ var TaskDocument = class _TaskDocument {
   }
   /**
    * Each entry of this document becomes its task, as `replace` one after another would, in one rewrite. Only the task's
-   * own line changes unless its description and subtasks do; those rewritten lines may not hold another change.
+   * own line changes unless its description and subtasks do; those rewritten lines may not hold another change. With
+   * `asRead`, the entry as it was read before: a task whose own line says what it said then gets that line back as it was.
    */
   replaceAll(changes) {
     const edits = [];
     const mint = this.mint();
-    for (const [entry, task] of changes) {
+    for (const [entry, task, asRead] of changes) {
       const span = this.spanOf(entry);
       if (sameTask(entry.task, task)) continue;
+      const line = asRead && sameOwnLine(asRead.task, task) && asRead.indent === entry.indent && asRead.bullet === entry.bullet ? asRead.raw : formatTaskLine({ indent: entry.indent, bullet: entry.bullet, task }, this.markers);
       const own = sameLines(entry.task.children, task.children);
       edits.push(
-        own ? { line: span.line, count: 1, rows: this.rewritten({ line: span.line, lineCount: 1 }, [formatTaskLine({ indent: entry.indent, bullet: entry.bullet, task }, this.markers)], mint) } : { line: span.line, count: span.lineCount, rows: this.rewritten(span, this.linesOf(entry.indent, entry.bullet, task), mint) }
+        own ? { line: span.line, count: 1, rows: this.rewritten({ line: span.line, lineCount: 1 }, [line], mint) } : { line: span.line, count: span.lineCount, rows: this.rewritten(span, [line, ...task.children], mint) }
       );
     }
     if (edits.length === 0) return this;
@@ -2774,8 +2779,13 @@ function projectHolder(doc, entry) {
 
 // core/application/projects.ts
 var NO_PROJECT = "No project";
+var treesOf = /* @__PURE__ */ new WeakMap();
 function projectTreeOf(doc) {
-  return doc.projectTree().withMissing(taskProjects(doc));
+  const known = treesOf.get(doc);
+  if (known) return known;
+  const tree = doc.projectTree().withMissing(taskProjects(doc));
+  treesOf.set(doc, tree);
+  return tree;
 }
 var ProjectIndex = class {
   constructor(tree) {
@@ -2832,6 +2842,274 @@ function byName(list) {
   });
 }
 
+// core/application/placeChoices.ts
+var ENTRY_PLACES = ["inbox", "backlog", "soon", "now"];
+function listChoices(places) {
+  return ENTRY_PLACES.map((kind) => ({ kind, on: places.length > 0 && places.every((place) => place.kind === kind) }));
+}
+function placeChoices(place) {
+  const date = place?.kind === "date" ? place.date : null;
+  return [...listChoices(place ? [place] : []), { kind: "date", on: date !== null, date }];
+}
+function placeable(tasks) {
+  return tasks.length > 0 && tasks.every((task) => !task.isSubtask);
+}
+
+// core/application/taskActions.ts
+var shown = (offered2) => offered2 ? "shown" : "hidden";
+var one = (ctx) => ctx.of.kind === "task";
+var always = () => "shown";
+var COLUMNS = /* @__PURE__ */ new Set(["day", "soon", "inbox", "backlog"]);
+var FIRST_STEP_FROM = /* @__PURE__ */ new Set([...COLUMNS, "timeline"]);
+var fromOf = (ctx) => ctx.of.kind === "task" ? ctx.of.from : null;
+function offersDay(ctx, days) {
+  const date = addDays(ctx.today, days);
+  return ctx.items.some((item) => item.can.postpone && item.day !== date);
+}
+var levelOffer = (count, holders) => count === 0 ? "hidden" : holders ? "shown" : "disabled";
+var ONE_TASK = "It is about one task: each picked task has its own.";
+var NOT_WRITTEN = "The task isn't written yet, or a rename edits only its title and marks; Escape cancels a new task.";
+var IN_THE_MENU = "In the task's menu (⋯) on the full screen.";
+var IN_THE_PLACE = "The field's place button sends the task to a list or a day.";
+var TASK_ACTIONS = {
+  done: {
+    name: "Done",
+    places: {
+      taskMenu: { group: "statuses", order: 0, offer: always },
+      bulkMenu: { group: "statuses", order: 0, offer: always },
+      field: { absent: NOT_WRITTEN },
+      fullScreen: { group: "title", order: 0, offer: always }
+    }
+  },
+  progress: {
+    name: "In progress",
+    places: {
+      taskMenu: { group: "statuses", order: 1, offer: always },
+      bulkMenu: { group: "statuses", order: 1, offer: always },
+      field: { absent: NOT_WRITTEN },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  wontDo: {
+    name: "Won't do",
+    places: {
+      taskMenu: { group: "statuses", order: 2, offer: always, asks: one },
+      bulkMenu: { group: "statuses", order: 2, offer: always },
+      field: { absent: NOT_WRITTEN },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  stop: {
+    name: "Stop",
+    places: {
+      taskMenu: { group: "statuses", order: 3, offer: (ctx) => shown(ctx.statusTasks.every((item) => item.can.stop)), asks: one },
+      bulkMenu: { absent: "Stopping a repeat ends one task's series; it is asked for one task at a time." },
+      field: { absent: NOT_WRITTEN },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  level: {
+    name: "Priority",
+    places: {
+      taskMenu: { group: "levels", order: 0, offer: (ctx) => levelOffer(ctx.levels, ctx.items.some((item) => item.can.setPriority)) },
+      bulkMenu: { group: "levels", order: 0, offer: (ctx) => levelOffer(ctx.levels, ctx.items.some((item) => item.can.setPriority)) },
+      field: { group: "flag", order: 0, offer: (ctx) => shown(ctx.task && ctx.levels > 0) },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  label: {
+    name: "Labels",
+    places: {
+      taskMenu: { group: "labels", order: 0, offer: (ctx) => levelOffer(ctx.labels, ctx.items.some((item) => item.can.setLabels)) },
+      bulkMenu: { group: "labels", order: 0, offer: (ctx) => levelOffer(ctx.labels, ctx.items.some((item) => item.can.setLabels)) },
+      field: { group: "flag", order: 1, offer: (ctx) => shown(ctx.task && ctx.labels > 0) },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  today: {
+    name: "Today",
+    places: {
+      taskMenu: { group: "when", order: 0, offer: (ctx) => shown(offersDay(ctx, 0)) },
+      bulkMenu: { group: "when", order: 0, offer: (ctx) => shown(offersDay(ctx, 0)) },
+      field: { absent: IN_THE_PLACE },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  tomorrow: {
+    name: "Tomorrow",
+    places: {
+      taskMenu: { group: "when", order: 1, offer: (ctx) => shown(offersDay(ctx, 1)) },
+      bulkMenu: { group: "when", order: 1, offer: (ctx) => shown(offersDay(ctx, 1)) },
+      field: { absent: IN_THE_PLACE },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  pickDate: {
+    name: "Pick a date",
+    places: {
+      taskMenu: { group: "when", order: 2, offer: (ctx) => shown(ctx.items.some((item) => item.can.postpone)) },
+      bulkMenu: { group: "when", order: 2, offer: (ctx) => shown(ctx.items.some((item) => item.can.postpone)) },
+      field: { group: "place", order: 0, offer: (ctx) => shown(ctx.task && ctx.place) },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  repeat: {
+    name: "Repeat",
+    places: {
+      taskMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.every((item) => item.repeatable)) },
+      bulkMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.some((item) => item.repeatable)) },
+      field: { group: "marks", order: 1, offer: (ctx) => shown(ctx.task && (ctx.renaming?.repeatable ?? true)) },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  reminder: {
+    name: "Reminder",
+    places: {
+      taskMenu: { group: "when", order: 4, offer: (ctx) => shown(ctx.items.every((item) => item.can.remind)) },
+      bulkMenu: { absent: "A reminder belongs to one task on a time; each is set in its own menu." },
+      field: { absent: "A reminder belongs to a task on a time; it is set in the task's menu once the task is written." },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  rename: {
+    name: "Rename",
+    places: {
+      taskMenu: { group: "edit", order: 0, offer: always },
+      bulkMenu: { absent: ONE_TASK },
+      field: { absent: "The field is the title itself: typing in it is the rename." },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  description: {
+    name: "Notes",
+    places: {
+      taskMenu: { group: "edit", order: 1, offer: (ctx) => shown(ctx.items.every((item) => item.can.addDescription)) },
+      bulkMenu: { absent: ONE_TASK },
+      field: { group: "marks", order: 2, offer: (ctx) => shown(ctx.task) },
+      fullScreen: { group: "description", order: 0, offer: always }
+    }
+  },
+  project: {
+    name: "Project",
+    places: {
+      taskMenu: { group: "edit", order: 2, offer: (ctx) => ctx.project.disabled ? "disabled" : "shown" },
+      bulkMenu: { group: "edit", order: 2, offer: (ctx) => ctx.project.disabled ? "disabled" : "shown" },
+      field: { group: "marks", order: 0, offer: (ctx) => shown(ctx.task && ctx.topLevel) },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  section: {
+    name: "Section",
+    places: {
+      taskMenu: { group: "edit", order: 3, offer: (ctx) => shown(ctx.sections !== null) },
+      bulkMenu: { group: "edit", order: 3, offer: (ctx) => shown(ctx.sections !== null) },
+      field: { absent: "The field stands in the section it is typed in; a drag or the task's menu moves the task to another." },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  subtask: {
+    name: "Subtask",
+    places: {
+      taskMenu: { group: "rows", order: 1, offer: (ctx) => shown(fromOf(ctx) !== "stack") },
+      bulkMenu: { absent: ONE_TASK },
+      field: { absent: "Enter, then Tab, types a subtask under the task just typed." },
+      fullScreen: { group: "subtasks", order: 0, offer: always }
+    }
+  },
+  newSection: {
+    name: "New section",
+    places: {
+      taskMenu: { absent: "The Section page offers «New section…» for the task." },
+      bulkMenu: { absent: "A new section is named for one task, from its Section page or the field." },
+      field: { group: "mode", order: 0, offer: (ctx) => shown(ctx.maySection) },
+      fullScreen: { absent: "The full screen shows one task's subtasks, which have no sections." }
+    }
+  },
+  indent: {
+    name: "Move in",
+    places: {
+      taskMenu: { absent: "A written task is moved in by dragging it onto another." },
+      bulkMenu: { absent: "Picked tasks are moved by dragging them." },
+      field: { group: "shifts", order: 1, offer: (ctx) => !ctx.indents ? "hidden" : ctx.canIndent ? "shown" : "disabled" },
+      fullScreen: { absent: "Subtasks on the full screen are moved by dragging them." }
+    }
+  },
+  outdent: {
+    name: "Move out",
+    places: {
+      taskMenu: { absent: "A written task is moved out by dragging it." },
+      bulkMenu: { absent: "Picked tasks are moved by dragging them." },
+      field: { group: "shifts", order: 0, offer: (ctx) => !ctx.indents ? "hidden" : ctx.canOutdent ? "shown" : "disabled" },
+      fullScreen: { absent: "Subtasks on the full screen are moved by dragging them." }
+    }
+  },
+  firstStep: {
+    name: "First step",
+    places: {
+      taskMenu: { group: "rows", order: 0, offer: (ctx) => shown(ctx.items.every((item) => item.can.firstStep) && FIRST_STEP_FROM.has(fromOf(ctx) ?? "full")) },
+      bulkMenu: { absent: ONE_TASK },
+      field: { absent: NOT_WRITTEN },
+      fullScreen: { absent: "The full screen's plus types the task's subtasks, its first step among them." }
+    }
+  },
+  openFull: {
+    name: "Open full screen",
+    places: {
+      taskMenu: { group: "rows", order: 2, offer: (ctx) => shown(fromOf(ctx) !== "full") },
+      bulkMenu: { absent: ONE_TASK },
+      field: { absent: NOT_WRITTEN },
+      fullScreen: { absent: "The full screen already shows the task." }
+    }
+  },
+  openInObsidian: {
+    name: "Open in Obsidian",
+    places: {
+      taskMenu: { group: "rows", order: 3, offer: always },
+      bulkMenu: { absent: ONE_TASK },
+      field: { absent: NOT_WRITTEN },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  delete: {
+    name: "Delete",
+    places: {
+      taskMenu: { group: "remove", order: 0, offer: always, asks: one },
+      bulkMenu: { group: "remove", order: 0, offer: always },
+      field: { absent: NOT_WRITTEN },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  }
+};
+var TASK_ACTION_IDS = Object.keys(TASK_ACTIONS);
+var TASK_MENU_GROUPS = ["statuses", "levels", "labels", "copy", "when", "edit", "rows", "remove"];
+var FIELD_GROUPS = ["mode", "shifts", "flag", "marks", "place"];
+function placementOf(id, surface) {
+  return TASK_ACTIONS[id].places[surface];
+}
+function arrange(surface, order, ctx) {
+  const offered2 = TASK_ACTION_IDS.flatMap((id) => {
+    const cell = placementOf(id, surface);
+    if ("absent" in cell) return [];
+    const offer = cell.offer(ctx);
+    if (offer === "hidden") return [];
+    return [{ id, group: cell.group, order: cell.order, disabled: offer === "disabled", asks: cell.asks?.(ctx) ?? false }];
+  });
+  return order.flatMap((group) => {
+    const actions = offered2.filter((action) => action.group === group).sort((a, b) => a.order - b.order).map(({ id, disabled, asks }) => ({ id, disabled, asks }));
+    return actions.length > 0 ? [{ group, actions }] : [];
+  });
+}
+function menuActions(ctx) {
+  return arrange(ctx.of.kind === "task" ? "taskMenu" : "bulkMenu", TASK_MENU_GROUPS, ctx);
+}
+function fieldActions(ctx) {
+  return arrange("field", FIELD_GROUPS, ctx);
+}
+function statusOf2(id, progress) {
+  const statuses = { done: "done", progress, wontDo: "wontDo", stop: "stop" };
+  return statuses[id] ?? null;
+}
+
 // core/application/sections.ts
 function rowsOf(items, level = 0) {
   return items.flatMap((item) => [{ item, level }, ...item.collapsed ? [] : rowsOf(item.subtasks, level + 1)]);
@@ -2874,8 +3152,8 @@ function withEmptySections(groups, sections) {
   return drawn;
 }
 function shownSections(groups, sections) {
-  const shown2 = groups.reduce((all2, name) => all2.some((g) => g.name === name) ? all2 : [...all2, groupOf(name, [])], []);
-  return withEmptySections(shown2, sections).map((g) => g.name);
+  const shown3 = groups.reduce((all2, name) => all2.some((g) => g.name === name) ? all2 : [...all2, groupOf(name, [])], []);
+  return withEmptySections(shown3, sections).map((g) => g.name);
 }
 function offeredNames(groups, presets, ungrouped) {
   const names = [...groups.flatMap((group) => group === null ? [] : [group]), ...presets.map((preset) => preset.trim())];
@@ -2954,18 +3232,17 @@ function sharedDueDate(items) {
   return items.every((item) => item.dueDate === first) ? first : null;
 }
 var A_LIST_CARD = { kind: "task", from: "day" };
-var COLUMNS = /* @__PURE__ */ new Set(["day", "soon", "inbox", "backlog"]);
-var FIRST_STEP_FROM = /* @__PURE__ */ new Set([...COLUMNS, "timeline"]);
+var COLUMNS2 = /* @__PURE__ */ new Set(["day", "soon", "inbox", "backlog"]);
 var LIST_CARD_MENU = { now: "day", soon: "soon", inbox: "inbox", backlog: "backlog", done: "done" };
 function listCardMenuFrom(item) {
   return LIST_CARD_MENU[item.list];
 }
 function canPick(from) {
-  return COLUMNS.has(from);
+  return COLUMNS2.has(from);
 }
 function menuOffer(froms, screen, columnSections) {
-  const shown2 = froms.every((from) => COLUMNS.has(from) && columnSections(from, screen.day) !== null);
-  return shown2 ? screen.offer : null;
+  const shown3 = froms.every((from) => COLUMNS2.has(from) && columnSections(from, screen.day) !== null);
+  return shown3 ? screen.offer : null;
 }
 function tileStatus(id) {
   const statuses = { done: "done", inProgress: "inProgress", stopProgress: "todo", wontDo: "cancelled", stop: null };
@@ -2973,36 +3250,30 @@ function tileStatus(id) {
 }
 function statusTask(item, from) {
   if (from === "timeline") return item.block.step ?? item;
-  return COLUMNS.has(from) ? item.card.step ?? item : item;
+  return COLUMNS2.has(from) ? item.card.step ?? item : item;
 }
 function statusTasks(items, of, froms) {
   return items.map((item, i) => statusTask(item, of.kind === "task" ? of.from : froms[i] ?? "full"));
 }
-function menuStatuses(items, of) {
-  const one2 = of.kind === "task";
-  const progress = nextProgress(items.map((item) => item.status)) === "todo" ? "stopProgress" : "inProgress";
-  return [
-    { id: "done", confirm: false },
-    { id: progress, confirm: false },
-    { id: "wontDo", confirm: one2 },
-    ...one2 && items.every((item) => item.can.stop) ? [{ id: "stop", confirm: true }] : []
-  ];
+var OLD_EDITS = ["rename", "reminder", "description", "repeat", "section", "project", "subtask", "firstStep"];
+var OLD_OPENS = ["openFull", "openInObsidian"];
+function progressOf(items) {
+  return nextProgress(items.map((item) => item.status)) === "todo" ? "stopProgress" : "inProgress";
 }
-function menuEdits(items, of, sections) {
-  const section = sections ? ["section"] : [];
-  if (of.kind === "bulk") return [...section, "project"];
-  const item = items[0];
-  const edits = [
-    ["rename", true],
-    ["reminder", item.can.remind],
-    ["description", item.can.addDescription],
-    ["repeat", item.repeatable],
-    ["section", sections !== null],
-    ["project", true],
-    ["subtask", of.from !== "stack"],
-    ["firstStep", item.can.firstStep && FIRST_STEP_FROM.has(of.from)]
-  ];
-  return edits.flatMap(([id, offered2]) => offered2 ? [id] : []);
+function menuLayout(ctx, statusFor, moves) {
+  const progress = progressOf(statusFor);
+  const dayOf2 = (id) => moves.find((move) => move.id === id)?.date ?? (id === "today" ? ctx.today : id === "tomorrow" ? addDays(ctx.today, 1) : null);
+  const groups = menuActions(ctx).map(({ group, actions }) => ({ group, actions: actions.map((action) => ({ ...action, status: statusOf2(action.id, progress), date: dayOf2(action.id) })) }));
+  if (ctx.of.kind === "bulk") return groups;
+  const copyAt = TASK_MENU_GROUPS.indexOf("copy");
+  const before = groups.filter((g) => TASK_MENU_GROUPS.indexOf(g.group) < copyAt);
+  return [...before, { group: "copy", actions: [] }, ...groups.slice(before.length)];
+}
+function offeredIds(layout) {
+  return new Set(layout.flatMap((group) => group.actions.map((action) => action.id)));
+}
+function menuStatuses(layout) {
+  return layout.flatMap((group) => group.actions.flatMap((action) => action.status ? [{ id: action.status, confirm: action.asks }] : []));
 }
 function menuSections(items, offer, of) {
   const choice = offer ? sectionChoice(items, offer) : null;
@@ -3025,11 +3296,11 @@ function projectPage(chosen, known, disabled = false) {
   for (const refs of chosen) for (const ref of refs) if (!options.some((option) => key(option.project) === key(ref))) options.push({ project: { ...ref, mark: true }, depth: 0 });
   const all2 = (ref) => chosen.length > 0 && chosen.every((refs) => refs.some((r) => key(r) === key(ref)));
   const first = chosen[0] ?? [];
-  const same = chosen.every((refs) => refs.length === first.length && refs.every((ref, i) => key(ref) === key(first[i])));
+  const same2 = chosen.every((refs) => refs.length === first.length && refs.every((ref, i) => key(ref) === key(first[i])));
   const none2 = chosen.every((refs) => refs.length === 0);
   const shared = first.find(all2) ?? null;
   return {
-    value: none2 ? NO_PROJECT : same ? first.length === 1 ? first[0].name : `${first[0].name} +${first.length - 1}` : "",
+    value: none2 ? NO_PROJECT : same2 ? first.length === 1 ? first[0].name : `${first[0].name} +${first.length - 1}` : "",
     current: shared,
     options: options.map(({ project, depth }) => {
       const checked = all2(project);
@@ -3042,27 +3313,50 @@ function projectPage(chosen, known, disabled = false) {
   };
 }
 var MENU_GROUPS = ["statuses", "levels", "labels", "moves", "edits", "opens", "remove"];
-function taskMenu(items, today, levels, labels, offer, of = A_LIST_CARD, projects = [], froms = []) {
+function sharedRule(items) {
+  const first = items[0]?.repeat ?? null;
+  return items.every((item) => sameRule(item.repeat, first)) ? first : null;
+}
+function repeatOf(items, today) {
+  const holder = items.find((item) => item.repeatable) ?? items[0];
+  return { repeat: sharedRule(items), repeatDay: holder?.repeatDay ?? today };
+}
+function taskMenu(items, today, levels, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = []) {
   const sections = menuSections(items, offer, of);
-  const edits = menuEdits(items, of, sections);
   const statusFor = statusTasks(items, of, froms);
+  const project = menuProject(items, projects);
+  const moves = sharedMoves(items, today);
+  const ctx = { items, statusTasks: statusFor, of, today, sections, project, levels: levels.length, labels: labels.length };
+  const layout = menuLayout(ctx, statusFor, moves);
+  const offered2 = offeredIds(layout);
+  const edits = OLD_EDITS.filter((id) => offered2.has(id));
   return {
+    layout,
     groups: MENU_GROUPS,
-    statuses: menuStatuses(statusFor, of),
+    opens: OLD_OPENS.filter((id) => offered2.has(id)),
+    places: placeable(items) && offered2.has("pickDate") ? listChoices(placements) : [],
+    repeatOf: repeatOf(items, today),
+    statuses: menuStatuses(layout),
     statusTasks: statusFor,
-    peek: of.kind === "task" && statusFor[0]?.description != null ? statusFor[0] : null,
+    peek: of.kind === "task" && of.from !== "full" && statusFor[0]?.description != null ? statusFor[0] : null,
     levels: { tiles: levels.map((level) => ({ level, on: levelOn(items, level.prefix) })), disabled: priorityHolders(items).length === 0 },
     labels: { tiles: labels.map((label) => ({ label, on: labelOn(items, label.name) })), disabled: labelHolders(items).length === 0 },
-    moves: sharedMoves(items, today),
+    moves,
     removeDue: items.some((item) => item.can.removeDue),
     dueDate: sharedDueDate(items),
     sections,
-    project: menuProject(items, projects),
+    project,
     edits,
     reminders: edits.includes("reminder") ? REMINDER_KINDS.map((kind) => ({ kind, checked: kind === items[0].reminder })) : [],
-    repeat: repeatRow(of.kind === "task" ? items[0]?.repeat ?? null : null),
-    remove: { confirm: of.kind === "task" }
+    repeat: repeatRow(sharedRule(items)),
+    remove: offered2.has("delete") ? { confirm: layout.some((g) => g.actions.some((a) => a.id === "delete" && a.asks)) } : null
   };
+}
+function oneTaskMenu(item, today, levels, labels, offer, from, projects = [], placement) {
+  return taskMenu([item], today, levels, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : []);
+}
+function bulkMenuOf(items, today, levels, labels, offer, projects = [], froms = [], placements = []) {
+  return taskMenu(items, today, levels, labels, offer, { kind: "bulk" }, projects, froms, placements);
 }
 function carriedWith(lifted2, picked2) {
   const id = keyId(lifted2);
@@ -3764,6 +4058,8 @@ function swipeLanding(moved2, distance, speed) {
 
 // core/application/dayWords.ts
 var DAYS_IN_WEEK = 7;
+var HOUR_MINUTES3 = 60;
+var DAY_HOURS2 = MINUTES_PER_DAY / HOUR_MINUTES3;
 var DATE_RE2 = /^\d{4}-\d{2}-\d{2}$/;
 var SHIFT_RE = /^([+-])(\d{1,4})$/;
 var NAMED = { today: 0, tomorrow: 1, yesterday: -1 };
@@ -3784,9 +4080,19 @@ function dayNamed(text, today) {
 function weekdayName(date) {
   return REPEAT_WORDS.weekdays[weekdayOf(date)].name;
 }
+function firstDueDay(today) {
+  return today;
+}
 function daySide(date, today) {
   if (date === today) return "today";
   return date < today ? "past" : "future";
+}
+function clockOf(boundary, minute) {
+  const clock = boundary.startHour * HOUR_MINUTES3 + Math.floor(minute);
+  return minutesToHHMM((clock % MINUTES_PER_DAY + MINUTES_PER_DAY) % MINUTES_PER_DAY);
+}
+function hourLabels(boundary) {
+  return Array.from({ length: DAY_HOURS2 }, (_, i) => String(boundary.hourAt(i)).padStart(2, "0"));
 }
 
 // core/domain/Lists.ts
@@ -3812,8 +4118,8 @@ function listed(doc) {
   return [...doc.tasks("now"), ...doc.tasks("soon")];
 }
 function dayList(doc, date, today, boundary = DayBoundary.MIDNIGHT) {
-  const shown2 = (e) => date === today ? e.section === "now" || e.task.dueDate === date : e.task.dueDate === date;
-  return listed(doc).filter((e) => shown2(e) && !slottedOnDate(e, date, boundary));
+  const shown3 = (e) => date === today ? e.section === "now" || e.task.dueDate === date : e.task.dueDate === date;
+  return listed(doc).filter((e) => shown3(e) && !slottedOnDate(e, date, boundary));
 }
 function slottedOn(doc, date, boundary = DayBoundary.MIDNIGHT) {
   const start2 = (e) => boundary.spanOf(e.task.slot, date).start;
@@ -3842,15 +4148,15 @@ function columnList(column, today) {
 function columnGroups(doc, column, today, boundary = DayBoundary.MIDNIGHT) {
   const list = columnList(column, today);
   if (list === null) return [];
-  const shown2 = column.kind === "day" ? dayList(doc, column.date, today, boundary) : column.kind === "soon" ? soonWithoutDate(doc) : doc.tasks(list);
+  const shown3 = column.kind === "day" ? dayList(doc, column.date, today, boundary) : column.kind === "soon" ? soonWithoutDate(doc) : doc.tasks(list);
   const groups = doc.groups(list);
   const ungrouped = ungroupedIndex(groups);
-  const others = shown2.filter((e) => e.section !== list);
-  return groups.map((g) => ({ list, index: g.index, name: g.name, entries: [...g.index === ungrouped ? others : [], ...shown2.filter((e) => e.section === list && g.entries.includes(e))] })).filter((g, i) => g.entries.length > 0 || groups[i].heading && g.name !== null && groups[i].entries.length === 0);
+  const others = shown3.filter((e) => e.section !== list);
+  return groups.map((g) => ({ list, index: g.index, name: g.name, entries: [...g.index === ungrouped ? others : [], ...shown3.filter((e) => e.section === list && g.entries.includes(e))] })).filter((g, i) => g.entries.length > 0 || groups[i].heading && g.name !== null && groups[i].entries.length === 0);
 }
 
 // core/domain/operations.ts
-var HOUR_MINUTES3 = 60;
+var HOUR_MINUTES4 = 60;
 var MINUTE_MS4 = 6e4;
 function newTask(text, patch2 = {}) {
   return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, priority: null, labels: [], projects: [], collapsed: false, children: [], ...patch2 };
@@ -3990,7 +4296,7 @@ function intoUnfolded(doc, parent, operation) {
 }
 function nest(doc, entry, parent, before) {
   if (before && samePlace2(before, entry)) return doc;
-  return intoUnfolded(doc, parent, (d, same) => d.nestEntry(same(entry), same(parent), before && same(before)));
+  return intoUnfolded(doc, parent, (d, same2) => d.nestEntry(same2(entry), same2(parent), before && same2(before)));
 }
 function subtaskDueDate(placement, inherited, today) {
   if (samePlacement(placement, inherited)) return null;
@@ -4001,7 +4307,7 @@ function createSubtask(doc, parent, draft, today) {
   const dueDate = subtaskDueDate(draft.placement, placementOfEntry(parent, today), today);
   const { text, ...marks } = typed(doc, draft.text, draft.priority, draft.labels ?? []);
   const task = newTask(text, { dueDate, ...marks });
-  return intoUnfolded(doc, parent, (d, same) => d.insertUnder(same(parent), task));
+  return intoUnfolded(doc, parent, (d, same2) => d.insertUnder(same2(parent), task));
 }
 function firstStep(doc, entry, typedText) {
   const { text, ...marks } = typed(doc, typedText, null, []);
@@ -4020,7 +4326,7 @@ function clearSlot(doc, entry) {
 }
 function snoozedSlot(slot, now, minutes) {
   const at = new Date(now.getTime() + minutes * MINUTE_MS4);
-  const start2 = at.getHours() * HOUR_MINUTES3 + at.getMinutes();
+  const start2 = at.getHours() * HOUR_MINUTES4 + at.getMinutes();
   return { date: localDateOf(at), start: start2, end: slot.end === null ? null : start2 + (slot.end - slot.start) };
 }
 function toList(doc, entry, date, today) {
@@ -4056,11 +4362,17 @@ function placeTask(doc, entry, draft, today, slot, boundary = DayBoundary.MIDNIG
     return doc.insert(section, "end", withDraftRepeat(newTask(text, { dueDate, slot: unsorted ? null : slot ?? null, ...marks, projects: draftProjects(doc, draft, []) ?? [] }), draft, today, boundary));
   }
   if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today, boundary);
-  const same = samePlacement(placementOfEntry(entry, today), draft.placement);
-  const changed3 = { ...entry.task, ...draftMarks(doc, entry.task, draft), ...same ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
+  const same2 = samePlacement(placementOfEntry(entry, today), draft.placement);
+  const changed3 = { ...entry.task, ...draftMarks(doc, entry.task, draft), ...same2 ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
   const edited = doc.replace(entry, withDraftRepeat(changed3, draft, today, boundary));
-  if (same || entry.section === section) return edited;
+  if (same2 || entry.section === section) return edited;
   return edited.moveEntry(sameEntryIn(edited, entry), section, "end");
+}
+function sendTo(doc, entry, placement, today) {
+  if (entry.path.length > 0 || samePlacement(placementOfEntry(entry, today), placement)) return doc;
+  const { section, dueDate } = placementTarget(placement, today);
+  const edited = doc.replace(entry, { ...entry.task, dueDate, ...isUndated(section) ? { slot: null } : {} });
+  return entry.section === section ? edited : edited.moveEntry(sameEntryIn(edited, entry), section, "end");
 }
 function placeSubtask(doc, entry, draft, today, boundary) {
   const current = placementOfEntry(entry, today);
@@ -4134,10 +4446,13 @@ function createInPlace(doc, typedText, priority, place, today, boundary, repeat,
       return intoUnfolded(
         doc,
         place.parent,
-        (d, same) => d.insertUnder(same(place.parent), withRepeat(newTask(text, marks), repeat, today, boundary), place.before && same(place.before))
+        (d, same2) => d.insertUnder(same2(place.parent), withRepeat(newTask(text, marks), repeat, today, boundary), place.before && same2(place.before))
       );
-    case "slot":
-      return createInSlot(doc, place.slot, text, { ...marks, projects }, today, boundary);
+    case "slot": {
+      const made = createInSlot(doc, place.slot, text, { ...marks, projects }, today, boundary);
+      const inserted2 = repeat ? made.insertedSince(doc) : void 0;
+      return repeat && inserted2 ? setRepeat(made, inserted2, repeat, today, boundary) : made;
+    }
     case "list": {
       const { list, before } = place;
       const dueDate = list === "now" ? place.date ?? today : enteringList(list, today, place.date).dueDate;
@@ -4160,10 +4475,10 @@ function createSection(doc, column, group, before, name, groups, today, boundary
   const list = columnList(column, today);
   const trimmed = name.trim();
   if (list === null || trimmed === "" || trimmed === groups.ungrouped || trimmed === group) return doc;
-  const shown2 = columnGroups(doc, column, today, boundary).find((g) => g.name === group)?.entries ?? [];
-  const at = before === null ? shown2.length : shown2.findIndex((e) => samePlace2(e, before));
+  const shown3 = columnGroups(doc, column, today, boundary).find((g) => g.name === group)?.entries ?? [];
+  const at = before === null ? shown3.length : shown3.findIndex((e) => samePlace2(e, before));
   if (at < 0) throw new Error(`Not a task the column shows in its group: ${before.raw}`);
-  const below = shown2.slice(at);
+  const below = shown3.slice(at);
   const own = below.filter((e) => e.section === list);
   const index = groupIndex(doc, list, group);
   const twin = groupIndex(doc, list, trimmed) >= 0;
@@ -4452,6 +4767,18 @@ var DayServiceImpl = class {
   side(date) {
     return daySide(date, this.today());
   }
+  firstDueDay() {
+    return firstDueDay(this.today());
+  }
+  clockAt(minute) {
+    return clockOf(this.boundary(), minute);
+  }
+  hourLabels() {
+    return hourLabels(this.boundary());
+  }
+  offset(from, to) {
+    return daysBetween(from, to);
+  }
   onDayChange(listener, ready = () => true) {
     if (this.listeners.size === 0) this.watch();
     this.listeners.set(listener, ready);
@@ -4645,6 +4972,7 @@ var TOKEN_RE = new RegExp(
   "gu"
 );
 var SCHEME_RE = /^[a-z][a-z\d+.-]*:/i;
+var SAFE_SCHEME_RE = /^(?:https?|mailto|obsidian):/i;
 var TRAILING_PUNCTUATION_RE = /[.,;:!?)\]}'"»]+$/u;
 function textParts(text) {
   const parts = [];
@@ -4676,8 +5004,8 @@ function linkOf(g) {
   }
   if (g.label !== void 0 && g.href !== void 0) {
     const href = g.href.startsWith("<") ? g.href.slice(1, -1) : g.href;
-    const part2 = SCHEME_RE.test(href) ? { kind: "url", label: g.label, target: href } : { kind: "note", label: g.label, target: decoded(href) };
-    return { part: part2, rest: "" };
+    if (!SCHEME_RE.test(href)) return { part: { kind: "note", label: g.label, target: decoded(href) }, rest: "" };
+    return SAFE_SCHEME_RE.test(href) ? { part: { kind: "url", label: g.label, target: href }, rest: "" } : null;
   }
   if (g.bare !== void 0) {
     const rest = TRAILING_PUNCTUATION_RE.exec(g.bare)?.[0] ?? "";
@@ -4710,7 +5038,7 @@ function nextStep(entry) {
 }
 
 // core/application/taskItems.ts
-function progressOf(entry) {
+function progressOf2(entry) {
   if (entry.subtasks.length === 0) return null;
   const counted = entry.subtasks.filter((s) => s.task.status !== "cancelled");
   return { done: counted.filter((s) => s.task.status === "done").length, total: counted.length };
@@ -4747,11 +5075,11 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
   const labels = levels.labelsOf(marks.labels);
   const open = isOpen(entry.task.status);
   const collapsed = entry.task.collapsed && hasOpenSubtask(entry);
-  const shown2 = collapsed && open ? nextStep(entry) : null;
-  const drawnBelow = shown2 ? { id: shown2.id, on: entry } : drawn;
+  const shown3 = collapsed && open ? nextStep(entry) : null;
+  const drawnBelow = shown3 ? { id: shown3.id, on: entry } : drawn;
   const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
   const description = descriptionMarkdown(entry);
-  const step = shown2 && itemWithId(allSubtasks, shown2.id);
+  const step = shown3 && itemWithId(allSubtasks, shown3.id);
   const own = { text: entry.task.text, title: plainText(entry.task.text) };
   const projects = levels.projectsOf(entry.projects);
   return {
@@ -4796,7 +5124,7 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
     drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
     subtasks: allSubtasks.filter((sub) => sub.open),
     allSubtasks,
-    progress: progressOf(entry),
+    progress: progressOf2(entry),
     collapsed,
     description,
     parentText: parent?.task.text ?? null,
@@ -4940,7 +5268,6 @@ function stackEntry(state, task) {
   if (!place) return null;
   return { at: { kind: "new", index: place.index, level: place.level }, pending: state.pending.map(({ text }) => ({ text, level: place.level })) };
 }
-var ENTRY_PLACES = ["inbox", "backlog", "soon", "now"];
 function emptySession() {
   return { field: null, runs: {}, jobs: [], next: 0 };
 }
@@ -4966,9 +5293,26 @@ var QuickEntry = class {
     const task = !field.section;
     const typed2 = this.tasks.draftMarks(field.text, field.priority, field.labels);
     const marks = task ? typed2 : { ...typed2, tint: null };
-    const place = task ? this.shownPlace(field) : null;
+    const shownPlace2 = task ? this.shownPlace(field) : null;
     const run = this.run(field.run);
+    const shifts = this.mayShift(field);
+    const ctx = {
+      task,
+      renaming: field.rename?.item ?? null,
+      topLevel: this.topLevel(field),
+      place: shownPlace2 !== null,
+      levels: marks.tiles.levels.length,
+      labels: marks.tiles.labels.length,
+      indents: task && listSpot(run.spot) !== null,
+      ...shifts,
+      maySection: this.maySection(field)
+    };
+    const bar = this.bar(fieldActions(ctx), field, marks);
+    const offered2 = new Set(bar.flatMap((group) => group.actions.map((action) => action.id)));
+    const place = offered2.has("pickDate") ? shownPlace2 : null;
     return {
+      bar,
+      description: field.description ?? null,
       spot: run.spot,
       text: field.text,
       priority: field.priority,
@@ -4976,19 +5320,34 @@ var QuickEntry = class {
       repeat: field.repeat,
       pending: run.pending.map(({ text, level }) => ({ text, level })),
       renaming: field.rename ? faced(field.rename) : null,
-      indents: task && listSpot(run.spot) !== null,
-      ...this.mayShift(field),
-      section: this.maySection(field) ? field.section : null,
+      indents: offered2.has("indent") || offered2.has("outdent"),
+      ...shifts,
+      section: offered2.has("newSection") ? field.section : null,
       marks,
-      markable: task && marks.tiles.levels.length + marks.tiles.labels.length > 0,
+      markable: offered2.has("level") || offered2.has("label"),
       place,
       places: placeChoices(place),
-      repeatable: task && run.spot.kind !== "slot",
+      repeatable: offered2.has("repeat"),
       repeatDay: repeatDay(place && this.tasks.dayOfPlacement(place), this.look.today()),
       renamed: this.renamed,
-      project: task && this.topLevel(field) ? this.projectButton(field.project ?? null) : null,
+      project: offered2.has("project") ? this.projectButton(field.projects ?? []) : null,
       locksPanel: true
     };
+  }
+  /** The table's bar for the field, each button lit while what it sets is set. */
+  bar(groups, field, marks) {
+    const lit = {
+      newSection: field.section,
+      outdent: false,
+      indent: false,
+      level: marks.priority !== null,
+      label: marks.labels.length > 0,
+      project: (field.projects ?? []).length > 0,
+      repeat: field.repeat !== null,
+      description: field.description != null,
+      pickDate: false
+    };
+    return groups.map(({ group, actions }) => ({ group, actions: actions.map(({ id, disabled }) => ({ id, disabled, lit: lit[id] })) }));
   }
   /** The field writes a task of the top level: in a list at its first level, in a slot, or a rename of one. */
   topLevel(field) {
@@ -4997,8 +5356,8 @@ var QuickEntry = class {
     if (spot.kind === "stack") return false;
     return spot.kind === "slot" || spot.place.level === 0;
   }
-  projectButton(link) {
-    return entryProject(link, this.tasks.projects?.() ?? []);
+  projectButton(links) {
+    return entryProjects(links, this.tasks.projects?.() ?? []);
   }
   /** Every rename entered and not yet written, in the order entered, whether the field is still open or not. */
   get renamed() {
@@ -5049,13 +5408,13 @@ var QuickEntry = class {
     return this.plusSpot() !== null;
   }
   plusSpot() {
-    const shown2 = this.look.shown();
-    for (const column of shown2) {
+    const shown3 = this.look.shown();
+    for (const column of shown3) {
       const part2 = this.parts(column).find((p) => p.plus);
       if (part2) return this.spotIn(column, { kind: "task", group: part2.group, before: null });
     }
-    if (shown2.some(keepsField)) return null;
-    return this.endOf(shown2.includes("day") ? "day" : "inbox");
+    if (shown3.some(keepsField)) return null;
+    return this.endOf(shown3.includes("day") ? "day" : "inbox");
   }
   /** The No tasks plate of empty section `group` tapped: the field of a new task in it. */
   openIn(column, group) {
@@ -5141,21 +5500,54 @@ var QuickEntry = class {
     const spot = given.kind === "list" ? { kind: "list", column: given.column, place: given.place } : given;
     const face = renaming ? this.faceOf(renaming, spot) : void 0;
     const rename2 = renaming ? { item: renaming, home: this.newRun(spot), moved: false, ...face && { face } } : null;
-    const project = renaming ? renaming.project?.name ?? null : this.partProject(spot);
+    const projects = renaming ? renaming.projects.map((p) => p.name) : namesOf(this.partProject(spot));
     const run = this.newRun(spot);
-    this.reset({ run, text: renaming?.text ?? "", priority: renaming?.priority?.prefix ?? null, labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename: rename2, section: false, project });
+    this.reset({ run, text: renaming?.text ?? "", priority: renaming?.priority?.prefix ?? null, labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename: rename2, section: false, projects });
     if (unfold) this.queue(run, { id: this.jobId(), kind: "unfold", run, key: unfold });
   }
   /**
-   * A project picked on the Project button (its name; null: No project); the field stays where it is. A folder is not
-   * taken (the field keeps its project), unless the renamed task carries it already.
+   * The field's project becomes this one alone (its name; null: No project, none at all); the field stays where it is. A
+   * folder is not taken (the field keeps its projects), unless the renamed task carries it already.
    */
   setProject(name) {
     const field = this.session.field;
+    if (!field || !this.mayTake(field, name)) return;
+    this.reset({ ...field, projects: namesOf(name) }, true);
+  }
+  /**
+   * A project of the Project button's page tapped, as on the menu's page: on beside the field's others, or off when the
+   * field has it. A folder is not taken, unless the renamed task carries it already.
+   */
+  toggleProject(name) {
+    const field = this.session.field;
     if (!field) return;
+    const own = field.projects ?? [];
+    const has = own.some((p) => inProject(p, name));
+    if (!has && !this.mayTake(field, name)) return;
+    this.reset({ ...field, projects: has ? own.filter((p) => !inProject(p, name)) : [...own, name] }, true);
+  }
+  /**
+   * Description on the bar: the line under the title opens for the caret, holding a renamed task's own description, else
+   * empty; one open stays as it is. Only where the bar offers it.
+   */
+  openDescription() {
+    const field = this.session.field;
+    if (!field || field.description != null || !this.offers("description")) return;
+    this.reset({ ...field, description: field.rename?.item.description ?? "" }, true);
+  }
+  /** The description's line typed: its text, written with the title by Enter or a tap away. */
+  typeDescription(text) {
+    const field = this.session.field;
+    if (field && field.description != null) this.reset({ ...field, description: text }, true);
+  }
+  /** Whether the bar offers `id` now. */
+  offers(id) {
+    return this.state?.bar.some((group) => group.actions.some((action) => action.id === id)) ?? false;
+  }
+  /** A project the field may take: none, any but a folder, or a folder the renamed task carries already. */
+  mayTake(field, name) {
     const held = field.rename?.item.projects.some((p) => inProject(p.name, name)) ?? false;
-    if (!held && isFolderRef(name, this.tasks.projects?.() ?? [])) return;
-    this.reset({ ...field, project: name }, true);
+    return held || !isFolderRef(name, this.tasks.projects?.() ?? []);
   }
   type(text) {
     const field = this.session.field;
@@ -5237,8 +5629,8 @@ var QuickEntry = class {
   choosePlace(placement) {
     const field = this.session.field;
     if (!field) return null;
-    const shown2 = this.shownPlace(field);
-    if (shown2 && samePlacement(shown2, placement)) return null;
+    const shown3 = this.shownPlace(field);
+    if (shown3 && samePlacement(shown3, placement)) return null;
     const rename2 = field.rename && { ...field.rename, moved: true };
     const list = listSpot(this.run(field.run).spot);
     if (list && keepsField(list.column)) {
@@ -5297,17 +5689,17 @@ var QuickEntry = class {
         job.landing = null;
         switch (spot.kind) {
           case "slot":
-            return { method: "createInPlace", args: [line.text, line.priority, this.slotPlace(spot.slot), null, line.labels, line.project ?? null] };
+            return { method: "createInPlace", args: withDescription([line.text, line.priority, this.slotPlace(spot.slot), line.repeat, line.labels, projectArg(line.projects)], line) };
           case "stack":
-            return { method: "createInPlace", args: [line.text, line.priority, { kind: "subtask", parent: spot.parent, before: null }, line.repeat, line.labels] };
+            return { method: "createInPlace", args: withDescription([line.text, line.priority, { kind: "subtask", parent: spot.parent, before: null }, line.repeat, line.labels], line) };
           case "list": {
             const cards = this.look.cards(spot.column);
             const place = fitLevel(cards, { ...spot.place, level: line.level });
             job.landing = spot.column;
             const at = this.placeOf(spot.column, placeOfGap(cards, place), line.placement);
             const filter = this.look.filter?.()?.node ?? null;
-            if (at.kind === "subtask") return { method: "createInPlace", args: [line.text, line.priority, at, line.repeat, line.labels] };
-            return { method: "createInPlace", args: filter !== null && at.kind !== "projects" ? [line.text, line.priority, at, line.repeat, line.labels, line.project ?? null, filter] : [line.text, line.priority, at, line.repeat, line.labels, line.project ?? null] };
+            if (at.kind === "subtask") return { method: "createInPlace", args: withDescription([line.text, line.priority, at, line.repeat, line.labels], line) };
+            return { method: "createInPlace", args: withDescription(filter !== null && at.kind !== "projects" ? [line.text, line.priority, at, line.repeat, line.labels, projectArg(line.projects), filter] : [line.text, line.priority, at, line.repeat, line.labels, projectArg(line.projects)], line) };
           }
         }
         break;
@@ -5446,8 +5838,8 @@ var QuickEntry = class {
   }
   /** The lists a task is looked for in: the shown ones first, then every other the entry knows. */
   lookOrder() {
-    const shown2 = this.look.shown();
-    return [...shown2, ...ENTRY_LISTS.filter((c) => !shown2.includes(c))];
+    const shown3 = this.look.shown();
+    return [...shown3, ...ENTRY_LISTS.filter((c) => !shown3.includes(c))];
   }
   /** After the last card, in the last section, at the top level; with `project`, of that project's part where the list draws one. */
   endOf(column) {
@@ -5469,7 +5861,7 @@ var QuickEntry = class {
     else {
       this.saveRename(field, rename2);
       const under = list && !rename2.face && this.under(list, rename2.item);
-      this.reset(under ? { run: this.newRun(under), text: "", priority: null, labels: [], repeat: null, rename: null, section: false, project: this.partProject(under) } : null);
+      this.reset(under ? { run: this.newRun(under), text: "", priority: null, labels: [], repeat: null, rename: null, section: false, projects: namesOf(this.partProject(under)) } : null);
     }
   }
   /** The section goes to the queue and the field closes; a blank name writes nothing. */
@@ -5486,7 +5878,7 @@ var QuickEntry = class {
   enterTask(field) {
     this.create(field);
     const ends = this.run(field.run).spot.kind === "slot";
-    this.reset(ends ? null : { ...field, text: "", priority: null, labels: [], repeat: null });
+    this.reset(ends ? null : { ...field, text: "", priority: null, labels: [], repeat: null, description: null });
   }
   /** The field becomes `field` (none: closed); the runs it stands on are held while it does. `sameShifts`: only its text or marks changed. */
   reset(field, sameShifts = false) {
@@ -5505,8 +5897,10 @@ var QuickEntry = class {
   }
   /** Edits by the key the lists give the task when the job runs: the one read at the open may have gone stale. The task's own rule and labels, the same in the field, are left as the file has them. */
   saveRename(field, { item, home }) {
-    const project = field.project === void 0 || inProject(item.project?.name ?? null, field.project) ? {} : { project: field.project };
-    const draft = { text: field.text, placement: this.placement(field), priority: field.priority, ...!sameNames(field.labels, item.labels.map((l) => l.name)) && { labels: field.labels }, ...!sameRule(field.repeat, item.repeat) && { repeat: field.repeat }, ...project };
+    const own = item.projects.map((p) => p.name);
+    const projects = field.projects === void 0 || sameProjects(own, field.projects) ? {} : { projects: field.projects };
+    const description = field.description != null && field.description !== (item.description ?? "") ? field.description : null;
+    const draft = { text: field.text, placement: this.placement(field), priority: field.priority, ...!sameNames(field.labels, item.labels.map((l) => l.name)) && { labels: field.labels }, ...!sameRule(field.repeat, item.repeat) && { repeat: field.repeat }, ...projects, ...description !== null && { description } };
     this.queue(home, { id: this.jobId(), kind: "rename", home, item, draft });
   }
   /** `### name` queued where the field stands; always at the top level. */
@@ -5527,7 +5921,7 @@ var QuickEntry = class {
   /** The field's text queued at its run, waiting under the cards until the lists show it written. */
   create(field) {
     const run = this.run(field.run);
-    const line = { text: field.text, priority: field.priority, labels: field.labels, repeat: field.repeat, level: listSpot(run.spot)?.place.level ?? 0, project: field.project ?? null, ...field.placement && { placement: field.placement } };
+    const line = { text: field.text, priority: field.priority, labels: field.labels, repeat: field.repeat, level: listSpot(run.spot)?.place.level ?? 0, projects: field.projects ?? [], description: typedDescription(field.description), ...field.placement && { placement: field.placement } };
     run.pending.push(line);
     this.queue(field.run, { id: this.jobId(), kind: "create", run: field.run, line });
   }
@@ -5562,8 +5956,8 @@ var QuickEntry = class {
   /** Right under a renamed task at its level, or its first subtask when it shows some: nothing may stand between a task and them. */
   under(spot, item) {
     const { place } = spot;
-    const shown2 = item.subtasks.length > 0 && !item.collapsed;
-    return { ...spot, place: { ...place, index: place.index + 1, level: place.level + (shown2 ? 1 : 0) } };
+    const shown3 = item.subtasks.length > 0 && !item.collapsed;
+    return { ...spot, place: { ...place, index: place.index + 1, level: place.level + (shown3 ? 1 : 0) } };
   }
   /** The field's place a level deeper or shallower; null when the cards around forbid it, or the field does not move (a rename, a slot, a stack). */
   shifted(delta) {
@@ -5579,8 +5973,8 @@ var QuickEntry = class {
     if (!list) return null;
     const { place } = list;
     const unwritten = run.pending.map((line) => ({ level: line.level, group: place.group }));
-    const shown2 = [...cards.slice(0, place.index), ...unwritten, ...cards.slice(place.index)];
-    const shifted = shiftLevel(shown2, { ...place, index: place.index + unwritten.length }, delta);
+    const shown3 = [...cards.slice(0, place.index), ...unwritten, ...cards.slice(place.index)];
+    const shifted = shiftLevel(shown3, { ...place, index: place.index + unwritten.length }, delta);
     return shifted && { ...place, level: shifted.level };
   }
   blank(text) {
@@ -5604,13 +5998,29 @@ function placeOfDrop2(result) {
       return null;
   }
 }
-function placeChoices(place) {
-  const lists = ENTRY_PLACES.map((kind) => ({ kind, on: place?.kind === kind }));
-  return [...lists, { kind: "date", on: place?.kind === "date", date: place?.kind === "date" ? place.date : null }];
-}
 function entryProject(link, known) {
-  const ref = refOf(link, known);
-  return { page: projectPage([ref ? [ref] : []], known.map((project) => ({ project, depth: project.path.length - 1 }))), lit: link !== null };
+  return entryProjects(namesOf(link), known);
+}
+function entryProjects(links, known) {
+  const refs = links.flatMap((link) => refOf(link, known) ?? []);
+  return { page: projectPage([refs], known.map((project) => ({ project, depth: project.path.length - 1 }))), lit: links.length > 0 };
+}
+function namesOf(link) {
+  return link === null ? [] : [link];
+}
+function projectArg(projects) {
+  if (!projects || projects.length === 0) return null;
+  return projects.length === 1 ? projects[0] : projects;
+}
+function withDescription(args, line) {
+  if (!line.description) return args;
+  return [args[0], args[1], args[2], args[3], args[4], args[5] ?? null, args[6] ?? null, line.description];
+}
+function typedDescription(text) {
+  return text != null && text.trim() !== "" ? text : null;
+}
+function sameProjects(a, b) {
+  return a.length === b.length && a.every((name, i) => inProject(name, b[i]));
 }
 function isFolderRef(name, known) {
   return name !== null && known.some((ref) => ref.folder && projectKey(ref.name) === projectKey(name));
@@ -5776,19 +6186,38 @@ function tasksOf(doc) {
 function counts(entry) {
   return isOpen(entry.task.status) ? entry.section !== "done" : true;
 }
+var statusesOf = /* @__PURE__ */ new WeakMap();
 function projectStatuses(tree, doc) {
-  const tasks = tasksOf(doc).filter(counts);
+  const ofDoc = statusesOf.get(doc) ?? /* @__PURE__ */ new WeakMap();
+  statusesOf.set(doc, ofDoc);
+  const known = ofDoc.get(tree);
+  if (known) return known;
+  const byProject = tasksByProject(doc);
   const statuses = /* @__PURE__ */ new Map();
   const visit = (node) => {
     const children = node.children.map(visit);
-    const own = tasks.filter((entry) => namesProject(entry.task.projects, node.name));
+    const key = projectKey(node.name);
+    const own = byProject.get(key) ?? [];
     const total = own.length + children.reduce((sum, child) => sum + child.tasks, 0);
     const status = own.some((e) => isOpen(e.task.status)) || children.some((c) => c.status === "active") ? "active" : total === 0 || children.some((c) => c.status !== "done") ? "waiting" : "done";
-    statuses.set(projectKey(node.name), status);
+    statuses.set(key, status);
     return { status, tasks: total };
   };
   tree.roots.forEach(visit);
+  ofDoc.set(tree, statuses);
   return statuses;
+}
+function tasksByProject(doc) {
+  const byProject = /* @__PURE__ */ new Map();
+  for (const entry of tasksOf(doc)) {
+    if (!counts(entry)) continue;
+    for (const key of new Set(entry.task.projects.map(projectKey))) {
+      const own = byProject.get(key);
+      if (own) own.push(entry);
+      else byProject.set(key, [entry]);
+    }
+  }
+  return byProject;
 }
 function subprojectsOn(state) {
   return state.subprojects !== false;
@@ -5815,11 +6244,11 @@ function isFolded(state, name) {
 function projectsView(input) {
   const { tree, state } = input;
   const statuses = input.doc ? projectStatuses(tree, input.doc) : /* @__PURE__ */ new Map();
-  const statusOf2 = (name2) => statuses.get(projectKey(name2)) ?? "waiting";
+  const statusOf3 = (name2) => statuses.get(projectKey(name2)) ?? "waiting";
   const fixed = input.node === void 0 ? null : nodeIn(input.node, tree);
   const selected2 = fixed ?? selectedNode(state, tree);
-  const rows = treeRows(tree, state, selected2, statusOf2, (node) => input.doc !== null && nodeReorders(node, statusOf2), hasLooseOpen(input.doc));
-  const parts = input.doc ? sectionsOf(input, input.doc, selected2, statusOf2) : [];
+  const rows = treeRows(tree, state, selected2, statusOf3, (node) => input.doc !== null && nodeReorders(node, statusOf3), hasLooseOpen(input.doc));
+  const parts = input.doc ? sectionsOf(input, input.doc, selected2, statusOf3) : [];
   const name = projectOfNode(selected2);
   const placed = name === null ? null : tree.find(name);
   return {
@@ -5828,16 +6257,16 @@ function projectsView(input) {
     title: placed ? placed.node.name : selected2 === "none" ? PROJECTS_WORDS.none : selected2 === "done" ? PROJECTS_WORDS.done : PROJECTS_WORDS.all,
     menu: placed ? projectMenu(refOfPlaced(placed, false), input.doc !== null && hasOwnTasks(input.doc, placed.node.name)) : null,
     sections: parts,
-    newTask: selected2 === "done" || placed !== null && (placed.node.folder || statusOf2(placed.node.name) === "done") ? null : inInbox(placed?.node.name ?? null),
+    newTask: selected2 === "done" || placed !== null && (placed.node.folder || statusOf3(placed.node.name) === "done") ? null : inInbox(placed?.node.name ?? null),
     emptyLabel: PROJECTS_WORDS.noTasks,
     missing: input.doc === null,
-    reorders: input.doc !== null && nodeReorders(selected2, statusOf2)
+    reorders: input.doc !== null && nodeReorders(selected2, statusOf3)
   };
 }
 function panelRows(tree, doc, state) {
   const statuses = doc ? projectStatuses(tree, doc) : /* @__PURE__ */ new Map();
-  const statusOf2 = (name) => statuses.get(projectKey(name)) ?? "waiting";
-  return treeRows(tree, state, selectedNode(state, tree), statusOf2, (node) => doc !== null && nodeReorders(node, statusOf2), hasLooseOpen(doc));
+  const statusOf3 = (name) => statuses.get(projectKey(name)) ?? "waiting";
+  return treeRows(tree, state, selectedNode(state, tree), statusOf3, (node) => doc !== null && nodeReorders(node, statusOf3), hasLooseOpen(doc));
 }
 function hasLooseOpen(doc) {
   return doc !== null && tasksOf(doc).some((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
@@ -5859,9 +6288,9 @@ function cleared(state) {
   const { selected: _gone, ...rest } = state;
   return rest;
 }
-function nodeReorders(node, statusOf2) {
+function nodeReorders(node, statusOf3) {
   const name = projectOfNode(node);
-  return node !== "done" && !(name !== null && statusOf2(name) === "done");
+  return node !== "done" && !(name !== null && statusOf3(name) === "done");
 }
 function projectMenu(project, ownTasks) {
   const locked = !project.folder && ownTasks;
@@ -5886,16 +6315,16 @@ function projectMenu(project, ownTasks) {
 function inInbox(project) {
   return { place: { kind: "list", list: "inbox", group: null, before: null }, project };
 }
-function treeRows(tree, state, selected2, statusOf2, reorders, looseOpen) {
+function treeRows(tree, state, selected2, statusOf3, reorders, looseOpen) {
   const row = (fields) => ({ ...fields, opensOnHover: fields.acceptsTask && !fields.selected && reorders(fields.node) });
   const rows = [row(fixedRow("all", PROJECTS_WORDS.all, selected2, false, false))];
   const walk = (nodes, path, depth, done) => {
     for (const node of nodes) {
-      if (statusOf2(node.name) === "done" !== done) continue;
-      const branch = node.children.filter((child) => statusOf2(child.name) === "done" === done);
+      if (statusOf3(node.name) === "done" !== done) continue;
+      const branch = node.children.filter((child) => statusOf3(child.name) === "done" === done);
       const folded2 = branch.length > 0 && isFolded(state, node.name);
       const own = [...path, node.name];
-      const status = statusOf2(node.name);
+      const status = statusOf3(node.name);
       rows.push(row({
         node: projectNodeOf(node.name),
         kind: "project",
@@ -5918,20 +6347,20 @@ function treeRows(tree, state, selected2, statusOf2, reorders, looseOpen) {
   };
   walk(tree.roots, [], 0, false);
   rows.push(row({ ...fixedRow("none", PROJECTS_WORDS.none, selected2, false, true), muted: !looseOpen }));
-  const doneTops = doneRoots(tree, statusOf2);
+  const doneTops = doneRoots(tree, statusOf3);
   const open = state.doneOpen === true;
   rows.push(row({ ...fixedRow("done", PROJECTS_WORDS.done, selected2, doneTops.length > 0, false), folded: doneTops.length > 0 && !open }));
-  if (open) for (const top of doneTops) walkDone(top, rows, state, selected2, statusOf2, 1, row);
+  if (open) for (const top of doneTops) walkDone(top, rows, state, selected2, statusOf3, 1, row);
   return rows;
 }
-function doneRoots(tree, statusOf2) {
+function doneRoots(tree, statusOf3) {
   return tree.all().filter((placed) => {
-    if (statusOf2(placed.node.name) !== "done") return false;
+    if (statusOf3(placed.node.name) !== "done") return false;
     const parent = placed.path.length > 1 ? placed.path[placed.path.length - 2] : null;
-    return parent === null || statusOf2(parent) !== "done";
+    return parent === null || statusOf3(parent) !== "done";
   });
 }
-function walkDone(placed, rows, state, selected2, statusOf2, depth, row) {
+function walkDone(placed, rows, state, selected2, statusOf3, depth, row) {
   const { node, path } = placed;
   const folded2 = node.children.length > 0 && isFolded(state, node.name);
   rows.push(row({
@@ -5942,7 +6371,7 @@ function walkDone(placed, rows, state, selected2, statusOf2, depth, row) {
     tile: false,
     waiting: false,
     muted: true,
-    status: statusOf2(node.name),
+    status: statusOf3(node.name),
     selected: sameNode(selected2, projectNodeOf(node.name)),
     hasBranch: node.children.length > 0,
     folded: folded2,
@@ -5951,7 +6380,7 @@ function walkDone(placed, rows, state, selected2, statusOf2, depth, row) {
     canLift: false,
     unfoldsOnHover: folded2
   }));
-  if (!folded2) for (const child of node.children) walkDone({ node: child, path: [...path, child.name] }, rows, state, selected2, statusOf2, depth + 1, row);
+  if (!folded2) for (const child of node.children) walkDone({ node: child, path: [...path, child.name] }, rows, state, selected2, statusOf3, depth + 1, row);
 }
 function fixedRow(node, title, selected2, hasBranch, acceptsTask) {
   return { node, kind: node, title, depth: 0, tile: true, waiting: false, muted: node !== "all", status: null, selected: selected2 === node, hasBranch, folded: false, project: null, acceptsTask, canLift: false, unfoldsOnHover: false };
@@ -5988,22 +6417,22 @@ function cardOf2(input, entry, from) {
     canDrop: item.open
   };
 }
-function sectionsOf(input, doc, selected2, statusOf2) {
+function sectionsOf(input, doc, selected2, statusOf3) {
   const name = projectOfNode(selected2);
   const placed = name === null ? null : input.tree.find(name);
-  if (placed) return projectSections(input, doc, placed, statusOf2);
-  if (selected2 === "done") return doneSections(input, doc, statusOf2);
+  if (placed) return projectSections(input, doc, placed, statusOf3);
+  if (selected2 === "done") return doneSections(input, doc, statusOf3);
   if (selected2 === "none") {
     const loose = tasksOf(doc).filter((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
-    return shown([part("none", null, [], 0, byStage(loose).map((e) => cardOf2(input, e, null)), inInbox(null))], true);
+    return shown2([part("none", null, [], 0, byStage(loose).map((e) => cardOf2(input, e, null)), inInbox(null))], true);
   }
-  return allSections(input, doc, statusOf2);
+  return allSections(input, doc, statusOf3);
 }
-function allSections(input, doc, statusOf2) {
+function allSections(input, doc, statusOf3) {
   const open = tasksOf(doc).filter((entry) => stageOf(entry) !== "done");
-  const tops = input.tree.roots.filter((node) => statusOf2(node.name) !== "done").map((node) => input.tree.find(node.name));
+  const tops = input.tree.roots.filter((node) => statusOf3(node.name) !== "done").map((node) => input.tree.find(node.name));
   const parts = tops.map((top) => {
-    const branch = input.tree.all().filter((p) => p.path.length >= 1 && projectKey(p.path[0]) === projectKey(top.node.name) && statusOf2(p.node.name) !== "done").map((p) => p.node.name);
+    const branch = input.tree.all().filter((p) => p.path.length >= 1 && projectKey(p.path[0]) === projectKey(top.node.name) && statusOf3(p.node.name) !== "done").map((p) => p.node.name);
     const cards = byStage(open.filter((entry) => branch.some((name) => namesProject(entry.task.projects, name)))).map((entry) => {
       const by = entry.task.projects.find((p) => namesProject(branch, p));
       return cardOf2(input, entry, by === void 0 ? top.node.name : input.tree.find(by)?.node.name ?? by);
@@ -6011,30 +6440,30 @@ function allSections(input, doc, statusOf2) {
     return projectPart(`project:${top.node.name}`, top, top.path, 0, cards, inInbox(top.node.name));
   });
   const loose = byStage(open.filter((entry) => entry.task.projects.length === 0)).map((e) => cardOf2(input, e, null));
-  return shown([...parts, part("none", PROJECTS_WORDS.none, [], 0, loose, inInbox(null))], true);
+  return shown2([...parts, part("none", PROJECTS_WORDS.none, [], 0, loose, inInbox(null))], true);
 }
 function projectHistory(input, node) {
   const name = projectOfNode(node);
   const placed = name === null ? null : input.tree.find(name);
   if (!placed || !input.doc) return [];
   const statuses = projectStatuses(input.tree, input.doc);
-  const statusOf2 = (project) => statuses.get(projectKey(project)) ?? "waiting";
-  if (statusOf2(placed.node.name) === "done") return [];
-  return projectSections(input, input.doc, placed, statusOf2, true);
+  const statusOf3 = (project) => statuses.get(projectKey(project)) ?? "waiting";
+  if (statusOf3(placed.node.name) === "done") return [];
+  return projectSections(input, input.doc, placed, statusOf3, true);
 }
-function projectSections(input, doc, placed, statusOf2, history = false) {
-  const closed = history || statusOf2(placed.node.name) === "done";
+function projectSections(input, doc, placed, statusOf3, history = false) {
+  const closed = history || statusOf3(placed.node.name) === "done";
   const top = placed.path.length;
   const whole = subprojectsOn(input.state) || placed.node.folder;
-  const branch = whole ? input.tree.all().filter((p) => p.path.length > top && p.path.slice(0, top).every((n, i) => projectKey(n) === projectKey(placed.path[i])) && (closed || statusOf2(p.node.name) !== "done")) : [];
+  const branch = whole ? input.tree.all().filter((p) => p.path.length > top && p.path.slice(0, top).every((n, i) => projectKey(n) === projectKey(placed.path[i])) && (closed || statusOf3(p.node.name) !== "done")) : [];
   const write = (project) => closed ? null : inInbox(project);
   const own = projectPart(OWN, { ...placed, title: null }, [], 0, byStage(tasksNaming(doc, placed.node.name, closed)).map((e) => cardOf2(input, e, placed.node.name)), write(placed.node.name));
   const subs = branch.map((p) => projectPart(`project:${p.node.name}`, p, p.path.slice(top), p.path.length - top, byStage(tasksNaming(doc, p.node.name, closed)).map((e) => cardOf2(input, e, p.node.name)), write(p.node.name)));
-  return shown([own, ...subs], !closed);
+  return shown2([own, ...subs], !closed);
 }
-function doneSections(input, doc, statusOf2) {
-  const done = input.tree.all().filter((p) => statusOf2(p.node.name) === "done");
-  return shown(done.map((p) => part(`project:${p.node.name}`, p.node.name, p.path, p.path.length, tasksNaming(doc, p.node.name, true).map((e) => cardOf2(input, e, p.node.name)), null)), false);
+function doneSections(input, doc, statusOf3) {
+  const done = input.tree.all().filter((p) => statusOf3(p.node.name) === "done");
+  return shown2(done.map((p) => part(`project:${p.node.name}`, p.node.name, p.path, p.path.length, tasksNaming(doc, p.node.name, true).map((e) => cardOf2(input, e, p.node.name)), null)), false);
 }
 var OWN = "own";
 function part(key, title, path, depth, cards, newTask2, takes2 = true) {
@@ -6052,7 +6481,7 @@ function subtaskRows(key, item, level, from) {
   if (item.collapsed) return [];
   return item.subtasks.flatMap((sub) => [{ id: `${key}/${sub.id}`, item: sub, level, card: null, drop: dropOf(sub, from) }, ...subtaskRows(key, sub, level + 1, from)]);
 }
-function shown(sections, open) {
+function shown2(sections, open) {
   const parts = sections.filter((s) => s !== null);
   const kept = open ? parts : parts.filter((s) => !s.empty);
   const untitledAbove = (i) => kept.slice(0, i).some((s) => !s.header && s.takes);
@@ -6141,7 +6570,18 @@ function projectsGap(rows, gap, depth, lifted2) {
   }
   const below = live.rows[i];
   const place = { parent, before: below && below.depth === level ? below.title : null };
-  return { place, depth: level };
+  const now = lifted2 ? standing(rows, lifted2) : null;
+  return { place, depth: level, moves: now === null || now.parent !== place.parent || now.before !== place.before };
+}
+function standing(rows, node) {
+  const end = rows.findIndex((row) => row.kind === "none");
+  const tree = rows.slice(0, end < 0 ? rows.length : end).filter((row) => row.kind === "project");
+  const at = tree.findIndex((row) => sameNode(row.node, node));
+  if (at < 0) return null;
+  const depth = tree[at].depth;
+  const parent = depth === 0 ? null : tree.slice(0, at).reverse().find((row) => row.depth === depth - 1)?.title ?? null;
+  const next = tree.slice(at + 1).find((row) => row.depth <= depth);
+  return { parent, before: next && next.depth === depth ? next.title : null };
 }
 var PROJECTS_HOVER_MS = 600;
 var PROJECTS_INDENT = 12;
@@ -6165,11 +6605,12 @@ var SUBPROJECTS_WORD = "Subprojects";
 var ICONS = { twoColumns: "columns-2", allColumns: "columns-4", rows: "rows-3", byProject: "folder-tree" };
 var ROW_LISTS = ["inbox", "backlog", "soon", "day"];
 function offered(ask) {
-  if (ask.note) return ["rows", "byProject"];
-  return ["twoColumns", ...ask.wide ? ["allColumns"] : [], "rows", "byProject"];
+  const rows = ask.rows ? ["rows"] : [];
+  if (ask.note) return [...rows, "byProject"];
+  return ["twoColumns", ...ask.wide ? ["allColumns"] : [], ...rows, "byProject"];
 }
 function defaultMode(ask) {
-  return ask.note ? "rows" : "twoColumns";
+  return ask.note ? offered(ask)[0] : "twoColumns";
 }
 function keptMode(state, ask) {
   return ask.note ? state.noteView : state.view;
@@ -6178,6 +6619,10 @@ function viewContext(node, mode, note, subprojects = true) {
   const base = note ? ["note", mode] : ["screen", node, mode];
   return JSON.stringify(subprojects ? base : [...base, "own"]);
 }
+function viewPlates(node, mode) {
+  const plate = node !== null || mode === "rows" ? PROJECTS_WORDS.noTasks : null;
+  return { inbox: plate, backlog: plate, soon: plate, day: plate };
+}
 function viewChoice(state, ask) {
   const modes = offered(ask);
   const kept = keptMode(state, ask);
@@ -6185,8 +6630,7 @@ function viewChoice(state, ask) {
   const mode = ask.closed && ask.node !== null ? "byProject" : chosen;
   const label = (m) => m === "twoColumns" && !ask.wide ? VIEW_WORDS.columns : VIEW_WORDS[m];
   const options = modes.map((m) => ({ mode: m, label: label(m), icon: ICONS[m], checked: m === chosen }));
-  const plate = ask.node !== null || mode === "rows" ? PROJECTS_WORDS.noTasks : null;
-  const plates = { inbox: plate, backlog: plate, soon: plate, day: plate };
+  const plates = viewPlates(ask.node, mode);
   const ribbon = mode === "twoColumns" && !ask.note;
   const subprojects = ask.branches ? { label: SUBPROJECTS_WORD, checked: subprojectsOn(state) } : null;
   return {
@@ -6205,9 +6649,9 @@ function viewChoice(state, ask) {
     subprojects
   };
 }
-function firstViewOf(state, wide, note, title, branches) {
+function firstViewOf(state, wide, note, title, branches, rows) {
   const node = note ? "note" : state.selected === void 0 || state.selected === "all" ? null : state.selected;
-  return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches });
+  return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches, rows });
 }
 function toggledSubprojects(state) {
   return { ...state, subprojects: !subprojectsOn(state) };
@@ -6391,8 +6835,9 @@ function descriptionOpen(description) {
 function descriptionTyped(state) {
   return { ...state, typed: true };
 }
-function descriptionSave(state) {
-  return { state: { ...state, typed: false }, write: state.typed };
+function descriptionSave(state, text) {
+  const write = state.typed;
+  return { state: { file: write && text !== void 0 ? text : state.file, typed: false }, write };
 }
 function descriptionRead(state, description, editor) {
   const elsewhere = description !== state.file;
@@ -6689,6 +7134,26 @@ function acceptsDrop(target, origins) {
       return origins.every((from) => from === "inbox" || from === "backlog" || from === "soon" || from === "new");
   }
 }
+function dropTarget(to, parentOrigin) {
+  switch (to.kind) {
+    case "time":
+      return "timeline";
+    case "clearSlot":
+      return "day";
+    case "list":
+    case "place":
+      return to.column;
+    case "group":
+    case "title":
+      return to.list === "now" || to.date !== null ? "day" : to.list;
+    case "nest":
+      return parentOrigin(to.parent);
+  }
+}
+function takesDrop(origins, to, parentOrigin) {
+  const target = dropTarget(to, parentOrigin);
+  return target !== null && acceptsDrop(target, origins);
+}
 function placesInGap(column, from, grouped) {
   return from === "new" || from === column || grouped;
 }
@@ -6718,6 +7183,40 @@ function dropMoves(tasks, to, day) {
     return move.kind === "toTime" || move.kind === "clearSlot" ? [] : [{ key, change: move }];
   });
   return { kind: "many", steps };
+}
+
+// core/application/picks.ts
+var NO_PICKS = { picking: false, picked: [], anchor: null };
+function togglePick(picks, id) {
+  if (picks.picked.includes(id)) return { ...picks, picked: picks.picked.filter((other) => other !== id), anchor: null };
+  return { ...picks, picked: [...picks.picked, id], anchor: id };
+}
+function pickRun(picks, id, cards) {
+  const from = picks.anchor === null ? -1 : cards.indexOf(picks.anchor);
+  const to = cards.indexOf(id);
+  if (from < 0 || to < 0) return togglePick(picks, id);
+  const run = cards.slice(Math.min(from, to), Math.max(from, to) + 1).filter((other) => other !== id && !picks.picked.includes(other));
+  return { ...picks, picked: [...picks.picked, ...run, ...picks.picked.includes(id) ? [] : [id]], anchor: id };
+}
+function tapPick(picks, id, from, cards, keys) {
+  const pickable = canPick(from);
+  if (picks.picking) return { took: true, picks: pickable ? togglePick(picks, id) : picks, opens: null };
+  if (pickable && keys.mod) return { took: true, picks: togglePick(picks, id), opens: null };
+  if (pickable && keys.shift && picks.picked.length > 0) return { took: true, picks: pickRun(picks, id, cards), opens: null };
+  if (picks.picked.includes(id) && picks.picked.length > 1) return { took: true, picks, opens: "bulk" };
+  return { took: false, picks: NO_PICKS, opens: "own" };
+}
+function setPicking(picks, on) {
+  return on ? { ...picks, picking: true } : NO_PICKS;
+}
+function pressedBeside(picks) {
+  return picks.picking ? picks : NO_PICKS;
+}
+function canLift(_picks, _id) {
+  return true;
+}
+function liftedPicks(picks, id) {
+  return picks.picking || picks.picked.includes(id) ? picks : NO_PICKS;
 }
 
 // core/application/projectsDrop.ts
@@ -6856,6 +7355,12 @@ function projectsLandingOf(view, id, group) {
   return { kind: "away", id, item: null };
 }
 
+// core/application/undoNotice.ts
+function undoNotice(step, outcome) {
+  if (outcome !== "conflict") return null;
+  return step === "undo" ? "Can’t undo: the tasks file changed" : "Can’t redo: the tasks file changed";
+}
+
 // core/application/contracts.ts
 var StaleTaskError = class extends Error {
   constructor() {
@@ -6883,10 +7388,10 @@ var AgentError = class extends Error {
   }
 };
 var HOUR = 60;
-var DAY_HOURS2 = 24;
+var DAY_HOURS3 = 24;
 var pad22 = (n) => String(n).padStart(2, "0");
 function clockTime(minutes) {
-  return `${pad22(Math.floor(minutes / HOUR) % DAY_HOURS2)}:${pad22(minutes % HOUR)}`;
+  return `${pad22(Math.floor(minutes / HOUR) % DAY_HOURS3)}:${pad22(minutes % HOUR)}`;
 }
 function localMoment(at) {
   return `${at.getFullYear()}-${pad22(at.getMonth() + 1)}-${pad22(at.getDate())}T${pad22(at.getHours())}:${pad22(at.getMinutes())}`;
@@ -7325,8 +7830,8 @@ function firstStepScreen(view, key) {
   const soon = typedIn(view.soon, id);
   const inbox = typedIn(view.inbox, id);
   const backlog = typedIn(view.backlog, id);
-  const same = list === view.day.list && slotted2 === view.day.slotted && soon === view.soon && inbox === view.inbox && backlog === view.backlog;
-  return same ? view : { ...view, day: { ...view.day, list, slotted: slotted2 }, soon, inbox, backlog };
+  const same2 = list === view.day.list && slotted2 === view.day.slotted && soon === view.soon && inbox === view.inbox && backlog === view.backlog;
+  return same2 ? view : { ...view, day: { ...view.day, list, slotted: slotted2 }, soon, inbox, backlog };
 }
 function typedRows(rows, id) {
   const out = [];
@@ -7366,23 +7871,31 @@ function memoryProjectsScreen(start2 = {}) {
 function readsAnew(before, after) {
   return before.tasksFile !== after.tasksFile || readingKey(before) !== readingKey(after) || !sameLevels(before.priorities, after.priorities) || !sameLabels(before.labels, after.labels);
 }
+var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function shownChange(before, after) {
+  const change = {
+    tasks: readsAnew(before, after),
+    drawn: before.tasksFile !== after.tasksFile || !same(before.sections, after.sections) || before.groups.ungrouped !== after.groups.ungrouped || !same(before.groups.presets, after.groups.presets) || !sameLevels(before.priorities, after.priorities) || !sameLabels(before.labels, after.labels) || before.labelPaint !== after.labelPaint,
+    cards: before.cardHeight !== after.cardHeight || before.cardGap !== after.cardGap,
+    timeline: before.dayStartHour !== after.dayStartHour || before.scrollToHour !== after.scrollToHour || !same(before.zoomLevels, after.zoomLevels),
+    gestures: before.longPressMs !== after.longPressMs,
+    calendars: !same(before.hiddenCalendars, after.hiddenCalendars) || before.workCalendarFile !== after.workCalendarFile || before.staleAfterMinutes !== after.staleAfterMinutes
+  };
+  return Object.values(change).some(Boolean) ? change : null;
+}
 
 // core/domain/EntryTags.ts
 var MARK = 57344;
 var FIRST = 57345;
 var EntryTags = class _EntryTags {
-  constructor(count) {
-    this.count = count;
+  constructor(asRead) {
+    this.asRead = asRead;
   }
   /** Tags `entries` in their order: the n-th is found again as `find(doc, n)`. */
   static tag(doc, entries) {
-    const tagged = doc.replaceAll(
-      entries.map((entry, n) => {
-        const same = doc.find(entry.section, entry.index, entry.path);
-        return [same, { ...same.task, text: same.task.text + markOf(n) }];
-      })
-    );
-    return { doc: tagged, tags: new _EntryTags(entries.length) };
+    const asRead = entries.map((entry) => doc.find(entry.section, entry.index, entry.path));
+    const tagged = doc.replaceAll(asRead.map((same2, n) => [same2, { ...same2.task, text: same2.task.text + markOf(n) }]));
+    return { doc: tagged, tags: new _EntryTags(asRead) };
   }
   /** `text` with the n-th mark: written in place of a tagged task's text, it keeps the task tagged. */
   static marked(text, n) {
@@ -7401,12 +7914,13 @@ var EntryTags = class _EntryTags {
     };
     return search(doc.allTasks());
   }
+  /** Takes every mark off: a task the operations left as it was gets its line back as it was read, wherever it now stands. */
   untag(doc) {
     const changes = [];
-    for (let n = 0; n < this.count; n++) {
+    this.asRead.forEach((asRead, n) => {
       const entry = this.find(doc, n);
-      if (entry) changes.push([entry, { ...entry.task, text: entry.task.text.slice(0, -markOf(n).length) }]);
-    }
+      if (entry) changes.push([entry, { ...entry.task, text: entry.task.text.slice(0, -markOf(n).length) }, asRead]);
+    });
     return doc.replaceAll(changes);
   }
 };
@@ -7415,7 +7929,7 @@ function markOf(n) {
 }
 
 // core/application/TaskRules.ts
-var MOVES = /* @__PURE__ */ new Set(["postpone", "moveBefore", "moveToList", "moveToSoon", "moveToEnd", "moveToGroup", "createGroup", "nest", "reorder"]);
+var MOVES = /* @__PURE__ */ new Set(["place", "postpone", "moveBefore", "moveToList", "moveToSoon", "moveToEnd", "moveToGroup", "createGroup", "nest", "reorder"]);
 function refsOf(change) {
   if (change.kind === "moveBefore" || change.kind === "moveToGroup" || change.kind === "reorder") return [change.before];
   if (change.kind === "nest") return [change.parent, change.before];
@@ -7536,10 +8050,14 @@ var TaskRules = class {
    * its place with its line. Throws StaleTaskError when it is gone, or no longer the task it was.
    */
   entryOf(doc, key) {
-    const byId = this.named(doc, key);
-    const entry = byId === void 0 ? this.atPlace(doc, key) : byId;
+    const entry = this.found(doc, key);
     if (!entry) throw new StaleTaskError();
     return entry;
+  }
+  /** The task a key names in `doc`, as `entryOf` finds it; null when it is gone, or no longer the task it was. */
+  found(doc, key) {
+    const byId = this.named(doc, key);
+    return (byId === void 0 ? this.atPlace(doc, key) : byId) ?? null;
   }
   /**
    * The task a key names by its id, when the rules find keys by id: the task with that id wherever writes took it, when its
@@ -7587,7 +8105,7 @@ var TaskRules = class {
     if (this.isBlank(text)) return null;
     return (doc, today, _settings, boundary) => createAtTime(doc, date, today, start2, text, boundary);
   }
-  /** `project`, the task's own whatever the place's, which then only places it; a subtask takes none. */
+  /** `project`, the task's own whatever the place's (one name, or several), which then only places it; a subtask takes none. */
   createInPlace(text, priority, place, repeat, labels = [], project) {
     if (this.isBlank(text)) return null;
     return this.placeNew(text, priority, place, repeat, labels, project);
@@ -7595,8 +8113,18 @@ var TaskRules = class {
   /** A new task where `place` says, whatever its title: `createInPlace` without its check for a blank one. */
   placeNew(text, priority, place, repeat, labels = [], project) {
     return (doc, today, _settings, boundary) => {
-      const own = project === void 0 ? void 0 : project === null || isFolder(doc, project) ? [] : [project];
+      const named = project === void 0 ? void 0 : project === null ? [] : typeof project === "string" ? [project] : project;
+      const own = named?.filter((name) => !isFolder(doc, name));
       return createInPlace(doc, text, priority, this.resolve(doc, place, today), today, boundary, repeat, labels, own);
+    };
+  }
+  /** `operation`, then the task it made gets `description` (none: nothing more): one write. */
+  withDescription(operation, description) {
+    if (!operation || !description || description.trim() === "") return operation;
+    return (doc, today, settings, boundary) => {
+      const after = operation(doc, today, settings, boundary);
+      const made = after.insertedSince(doc);
+      return made ? setDescription(after, made, description) : after;
     };
   }
   create(draft, slot) {
@@ -7619,12 +8147,19 @@ var TaskRules = class {
     const operation = (doc, today, _settings, boundary) => {
       const { doc: tagged, tags } = EntryTags.tag(doc, [this.entryOf(doc, key)]);
       const entry = tags.find(tagged, 0);
-      const edited = placeTask(tagged, entry, { ...draft, text: EntryTags.marked(taskTitle(draft.text), 0) }, today, void 0, boundary);
+      const placed = placeTask(tagged, entry, { ...draft, text: EntryTags.marked(taskTitle(draft.text), 0) }, today, void 0, boundary);
+      const written = tags.find(placed, 0);
+      const edited = written && draft.description !== void 0 ? setDescription(placed, written, draft.description) : placed;
       const moved2 = tags.find(edited, 0);
       place = moved2 && { section: moved2.section, index: moved2.index, path: moved2.path, raw: "" };
       return tags.untag(edited);
     };
     return { operation, place: () => place };
+  }
+  /** Whether `edit` writes anything on the snapshot `s`: not for a blank title, nor for the task as it stands and where. */
+  editChanges(s, key, draft) {
+    const edit = this.edit(key, draft);
+    return edit !== null && edit.operation(s.doc, s.today, this.settings.get(), s.boundary).serialize() !== s.doc.serialize();
   }
   setStatus(key, status) {
     return (doc) => setStatus(doc, this.entryOf(doc, key), status);
@@ -7862,8 +8397,8 @@ var TaskRules = class {
     const operation = (doc, today2, settings, boundary) => {
       this.groupOf(doc, list, place.group);
       const before = place.before ? this.entryOf(doc, place.before) : null;
-      const shown2 = columnGroups(doc, column, today2, boundary).find((g) => g.name === place.group)?.entries ?? [];
-      if (before && !shown2.some((e) => e.section === before.section && e.index === before.index && e.path.length === 0)) throw new StaleTaskError();
+      const shown3 = columnGroups(doc, column, today2, boundary).find((g) => g.name === place.group)?.entries ?? [];
+      if (before && !shown3.some((e) => e.section === before.section && e.index === before.index && e.path.length === 0)) throw new StaleTaskError();
       return createSection(doc, column, place.group, before, group, settings.groups, today2, boundary);
     };
     return { operation, list, group };
@@ -7933,6 +8468,10 @@ var TaskRules = class {
         return blankName(change.name) ? doc : createGroup(doc, entry, change.list, change.name, settings.groups, today, change.date ?? null);
       case "nest":
         return first ? nest(doc, entry, first, second) : doc;
+      case "place":
+        return sendTo(doc, entry, change.placement, today);
+      case "repeat":
+        return setRepeat(doc, entry, change.rule, today, boundary);
     }
   }
   resolve(doc, place, today) {
@@ -8144,9 +8683,9 @@ var TimelineSpans = class {
    * than the day nor past the end, and on a task without a duration no later than its start, which becomes the end.
    */
   stretched(task, day, edge, minute) {
-    const shown2 = this.shown(task, day);
-    if (edge === "end") return { start: shown2.start, end: Math.min(MINUTES_PER_DAY, Math.max(shown2.start, minute)) };
-    const end = shown2.end ?? shown2.start;
+    const shown3 = this.shown(task, day);
+    if (edge === "end") return { start: shown3.start, end: Math.min(MINUTES_PER_DAY, Math.max(shown3.start, minute)) };
+    const end = shown3.end ?? shown3.start;
     return { start: Math.max(0, Math.min(minute, end)), end };
   }
   /**
@@ -8156,12 +8695,12 @@ var TimelineSpans = class {
    * its own start; the top dot is a new start and writes it.
    */
   resized(task, day, edge, minute, minDurationMin) {
-    const shown2 = this.shown(task, day);
+    const shown3 = this.shown(task, day);
     const held = this.stretched(task, day, edge, minute);
     const keepsDuration = held.end - held.start > minDurationMin;
-    const unmoved = edge === "start" && shown2.end === null;
-    const next = keepsDuration ? held : { start: unmoved ? shown2.start : held.start, end: null };
-    if (next.start === shown2.start && next.end === shown2.end) return null;
+    const unmoved = edge === "start" && shown3.end === null;
+    const next = keepsDuration ? held : { start: unmoved ? shown3.start : held.start, end: null };
+    if (next.start === shown3.start && next.end === shown3.end) return null;
     if (edge === "start") return this.boundary.slotAt(day, next.start, next.end);
     const start2 = this.boundary.spanOf(task.slot, day).start;
     return this.boundary.slotAt(day, start2, next.end === null ? null : start2 + next.end - next.start);
@@ -8248,11 +8787,12 @@ function slotted(item) {
   return { slot: item.slot, open: item.open };
 }
 var TaskReads = class {
-  constructor(rules, settings, clock, source = NO_PROJECT_SOURCE) {
+  constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows) {
     this.rules = rules;
     this.settings = settings;
     this.clock = clock;
     this.source = source;
+    this.rows = rows;
     /** A funnel list's column title: its name; the day's list draws the day's own. */
     this.columnTitle = (list) => list === "day" ? null : this.listName(list);
   }
@@ -8290,7 +8830,7 @@ var TaskReads = class {
     const node = chosenNode(state, tree);
     const filter = node === null ? null : this.filterOf(node, tree, s?.doc ?? null, true);
     const closed = node !== null && nodeHeader(node, tree, s?.doc ?? null).closed;
-    const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null) });
+    const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows });
     const reason = panelReason(state);
     return {
       filter,
@@ -8302,6 +8842,18 @@ var TaskReads = class {
       place: funnelPlaceOf(state.place)
     };
   }
+  /**
+   * The main screen's view under `node` (null: no filter), whatever node the device chose, or with `note` a project
+   * note's block's: a screen drawn in its own context reads its view in it. Without a file, the unfiltered view.
+   */
+  viewInRead(node, wide, note = false) {
+    const view = (s, at) => {
+      const tree = s ? projectTreeOf(s.doc) : ProjectTree.EMPTY;
+      const closed = at !== null && nodeHeader(at, tree, s?.doc ?? null).closed;
+      return viewChoice(this.source.screen(), { node: at, closed, wide, note, title: this.columnTitle, branches: hasSubprojects(at, tree, s?.doc ?? null), rows: this.rows });
+    };
+    return { reads: true, tidies: true, missing: () => view(null, null), answer: (s) => view(s, node) };
+  }
   /** The block at the end of the note at `path`: null for a note no project has, and without a file. */
   projectNoteViewRead(path, wide) {
     return { reads: true, tidies: true, missing: () => null, answer: (s) => this.projectNoteView(s, path, wide) };
@@ -8312,13 +8864,13 @@ var TaskReads = class {
     if (name === null) return null;
     const node = projectNodeOf(name);
     const closed = nodeHeader(node, tree, s.doc).closed;
-    const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc) });
+    const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc), rows: this.rows });
     return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: true, place: funnelPlaceOf(this.source.screen().place) };
   }
   /** The view before the first read: the device's state alone (`firstViewOf`). */
   firstView(wide, note) {
     const state = this.source.screen();
-    return firstViewOf(state, wide, note, this.columnTitle, hasSubprojects(state.selected, this.source.tree(), null));
+    return firstViewOf(state, wide, note, this.columnTitle, hasSubprojects(state.selected, this.source.tree(), null), this.rows);
   }
   /** The device's Subprojects setting (`subprojectsOn`): what every filtered read and write goes by. */
   subprojects() {
@@ -8327,6 +8879,18 @@ var TaskReads = class {
   /** Whether `filter` hides `item`'s task from the screen: a subtask goes by its top task. */
   filterHidesRead(item, filter) {
     return { reads: filter !== null, tidies: true, missing: () => false, answer: (s) => s ? this.filterHides(s, item, filter) : false };
+  }
+  /** Where a found task is shown in `at`'s view (`TaskService.foundAt`). */
+  foundAtRead(item, at) {
+    return { reads: true, tidies: true, answer: (s) => this.foundAt(s, item, at) };
+  }
+  foundAt(s, item, at) {
+    const screen = this.screenOf(s, item);
+    const tree = projectTreeOf(s.doc);
+    const closed = at.node !== null && nodeHeader(at.node, tree, s.doc).closed;
+    const view = viewChoice(this.source.screen(), { node: at.node, closed, wide: at.wide, note: at.note, title: this.columnTitle, branches: hasSubprojects(at.node, tree, s.doc), rows: this.rows });
+    if (screen.kind === "list" && screen.list === "done" && !view.ribbon) return { kind: "full" };
+    return { kind: "screen", screen, clearsFilter: this.filterHides(s, item, at.node) };
   }
   filterHides({ doc }, item, filter) {
     const tree = projectTreeOf(doc);
@@ -8369,14 +8933,14 @@ var TaskReads = class {
   screen(s, date, filter) {
     const { doc, today, boundary } = s;
     const { shows, item } = this.filtered(s, filter);
-    const shown2 = (entries) => entries.filter(shows).map(item);
-    const day = { date, list: shown2(dayList(doc, date, today, boundary)), slotted: shown2(slottedOn(doc, date, boundary)) };
+    const shown3 = (entries) => entries.filter(shows).map(item);
+    const day = { date, list: shown3(dayList(doc, date, today, boundary)), slotted: shown3(slottedOn(doc, date, boundary)) };
     const sections = this.listSections(s);
-    const view = { soon: shown2(soonWithoutDate(doc)), inbox: shown2(inboxList(doc)), backlog: shown2(backlogList(doc)) };
+    const view = { soon: shown3(soonWithoutDate(doc)), inbox: shown3(inboxList(doc)), backlog: shown3(backlogList(doc)) };
     return {
       day,
       ...view,
-      done: shown2(doc.tasks("done")),
+      done: shown3(doc.tasks("done")),
       sections,
       offer: this.offerOf(s, date, sections),
       missing: false,
@@ -8450,8 +9014,8 @@ var TaskReads = class {
   /** The sections the menus offer on the screen. */
   offerOf({ doc, today, boundary }, date, sections) {
     const { presets, ungrouped } = this.settings.get().groups;
-    const shown2 = [...dayList(doc, date, today, boundary), ...soonWithoutDate(doc), ...inboxList(doc), ...backlogList(doc)];
-    const names = (list) => offeredNames(shownSections(shown2.filter((entry) => entry.section === list).map((entry) => entry.group), sections[list]), presets, ungrouped);
+    const shown3 = [...dayList(doc, date, today, boundary), ...soonWithoutDate(doc), ...inboxList(doc), ...backlogList(doc)];
+    const names = (list) => offeredNames(shownSections(shown3.filter((entry) => entry.section === list).map((entry) => entry.group), sections[list]), presets, ungrouped);
     return { lists: { now: names("now"), soon: names("soon"), inbox: names("inbox"), backlog: names("backlog") }, ungrouped };
   }
   listSections({ doc }) {
@@ -8630,11 +9194,11 @@ var TaskReads = class {
   }
   menu(item, from, screen) {
     const offer = menuOffer([from], screen, (column, date) => this.columnSections(column, date));
-    return taskMenu([item], screen.today, this.priorityLevels(), this.labelLevels(), offer, { kind: "task", from }, this.projectChoices(screen));
+    return oneTaskMenu(item, screen.today, this.priorityLevels(), this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item));
   }
   bulkMenu(picked2, screen) {
     const offer = menuOffer(picked2.map((p) => p.from), screen, (column, date) => this.columnSections(column, date));
-    return taskMenu(picked2.map((p) => p.item), screen.today, this.priorityLevels(), this.labelLevels(), offer, { kind: "bulk" }, this.projectChoices(screen), picked2.map((p) => p.from));
+    return bulkMenuOf(picked2.map((p) => p.item), screen.today, this.priorityLevels(), this.labelLevels(), offer, this.projectChoices(screen), picked2.map((p) => p.from), picked2.map((p) => this.placementOf(p.item)));
   }
   carried(lifted2, picked2) {
     return carriedWith(lifted2, picked2);
@@ -8653,6 +9217,39 @@ var TaskReads = class {
   }
   stretch(item, day, edge, minute) {
     return this.timeline().stretched(slotted(item), day, edge, minute);
+  }
+  resizedSlot(item, day, edge, minute, minDurationMin) {
+    return this.timeline().resized(slotted(item), day, edge, minute, minDurationMin);
+  }
+  /** Whether `to` takes the tasks carried from `origins` (`takesDrop`); a place under a task reads that task. */
+  takesRead(origins, to) {
+    return { reads: to.kind === "nest", missing: () => false, answer: (s) => this.takes(s, origins, to) };
+  }
+  takes(s, origins, to) {
+    return takesDrop(origins, to, (parent) => s ? this.originAt(s.doc, parent) : null);
+  }
+  /** Whether `column` on `day` opens a gap for every task carried from `origins` (`placesInGap`). */
+  opensGaps(origins, column, day) {
+    const grouped = this.columnSections(column, day) !== null;
+    return origins.every((from) => placesInGap(column, from, grouped));
+  }
+  /** Every task of the file, its subtasks at every depth, as `screen` under `filter` draws it, by its id. */
+  itemsRead(filter) {
+    return { reads: true, missing: () => /* @__PURE__ */ new Map(), answer: (s) => this.itemsById(s, filter) };
+  }
+  itemsById(s, filter) {
+    const { item } = this.filtered(s, filter);
+    const byId = /* @__PURE__ */ new Map();
+    const visit = (found) => {
+      byId.set(found.id, found);
+      found.allSubtasks.forEach(visit);
+    };
+    for (const list of SEARCH_ORDER) s.doc.tasks(list).forEach((entry) => visit(item(entry)));
+    return byId;
+  }
+  originAt(doc, key) {
+    const entry = this.rules.found(doc, key);
+    return entry ? originOf({ list: entry.section, slot: entry.task.slot, dueDate: entry.task.dueDate }) : null;
   }
   /** The timeline's rules by the clock and the day's boundary now. */
   timeline() {
@@ -8697,8 +9294,8 @@ function landingOf(screen, id, day, timeline) {
   const span = (item) => timeline.shown({ slot: item.slot, open: item.open }, day);
   const block = screen.day.slotted.find((item) => item.id === id);
   if (block) {
-    const shown2 = span(block);
-    return { kind: "timeline", id, item: block, span: shown2, ridesNow: timeline.ridesNow({ slot: block.slot, open: block.open }, day), slotted: screen.day.slotted.map((item) => ({ id: item.id, span: span(item) })) };
+    const shown3 = span(block);
+    return { kind: "timeline", id, item: block, span: shown3, ridesNow: timeline.ridesNow({ slot: block.slot, open: block.open }, day), slotted: screen.day.slotted.map((item) => ({ id: item.id, span: span(item) })) };
   }
   const columns = [["day", screen.day.list], ["soon", screen.soon], ["inbox", screen.inbox], ["backlog", screen.backlog], ["done", screen.done]];
   for (const [column, items] of columns) {
@@ -8740,13 +9337,16 @@ var TaskWrites = class {
   createAtTime(date, start2, text) {
     return nothing(this.rules.createAtTime(date, start2, text));
   }
-  createInPlace(text, priority, place, repeat, labels = [], project, filter) {
-    const write = this.createWithId(text, priority, place, repeat, labels, project, filter);
+  createInPlace(text, priority, place, repeat, labels = [], project, filter, description) {
+    const write = this.createWithId(text, priority, place, repeat, labels, project, filter, description);
     return { operation: write.operation, answer: (change) => write.answer(change)?.key ?? null };
   }
-  createWithId(text, priority, place, repeat, labels = [], project, filter) {
+  createWithId(text, priority, place, repeat, labels = [], project, filter, description) {
     return {
-      operation: place.kind === "projects" ? this.createInProjects(text, priority, place, repeat, labels, project) : filter !== null && filter !== void 0 && !this.rules.isBlank(text) ? (doc, today, settings, boundary) => this.rules.placeNew(text, priority, shownPlace(doc, place, filter, today, this.reads.subprojects()), repeat, labels, project)(doc, today, settings, boundary) : this.rules.createInPlace(text, priority, place, repeat, labels, project),
+      operation: this.rules.withDescription(
+        place.kind === "projects" ? this.createInProjects(text, priority, place, repeat, labels, project) : filter !== null && filter !== void 0 && !this.rules.isBlank(text) ? (doc, today, settings, boundary) => this.rules.placeNew(text, priority, shownPlace(doc, place, filter, today, this.reads.subprojects()), repeat, labels, project)(doc, today, settings, boundary) : this.rules.createInPlace(text, priority, place, repeat, labels, project),
+        description
+      ),
       answer: (change) => {
         const created = change?.after.insertedSince(change.before);
         return created ? { key: keyOf(created), id: created.id } : null;
@@ -8771,12 +9371,13 @@ var TaskWrites = class {
   firstStep(key, text) {
     return nothing(this.rules.firstStep(key, text));
   }
-  edit(key, draft) {
+  edit(s, key, draft) {
     const edit = this.rules.edit(key, draft);
+    if (!edit || !this.rules.editChanges(s, key, draft)) return { operation: null, answer: () => null };
     return {
-      operation: edit?.operation ?? null,
+      operation: edit.operation,
       answer: (change) => {
-        const place = edit?.place() ?? null;
+        const place = edit.place();
         if (!change || !place || change.before.serialize() === change.after.serialize()) return null;
         return this.reads.itemAt(change.after, place, this.rules.today());
       }
@@ -8919,6 +9520,16 @@ var TaskWrites = class {
     if (keys.length === 1) return this.postpone(steps[0].key, date);
     return this.applyAll(steps);
   }
+  sendTo(s, keys, placement) {
+    const steps = this.reads.itemsAt(s, keys).flatMap((item) => item.can.postpone && !item.isSubtask ? [{ key: item.key, change: { kind: "place", placement } }] : []);
+    return steps.length === 0 ? nothing(null) : this.applyAll(steps);
+  }
+  setRepeatAll(s, keys, rule) {
+    const steps = this.reads.itemsAt(s, keys).flatMap((item) => item.repeatable ? [{ key: item.key, change: { kind: "repeat", rule } }] : []);
+    if (steps.length === 0) return nothing(null);
+    if (keys.length === 1) return this.setRepeat(steps[0].key, rule);
+    return this.applyAll(steps);
+  }
   removeAll(keys) {
     if (keys.length === 1) return this.remove(keys[0]);
     return this.applyAll(keys.map((key) => ({ key, change: { kind: "remove" } })));
@@ -9011,6 +9622,17 @@ var TaskWrites = class {
   }
   moveGroup(list, group, place) {
     return nothing(this.rules.moveGroup(list, group, place));
+  }
+  /** The screen of `day` once `moveGroup(list, group, place)` is written, writing nothing: the move tried over the file as read, as `dropPreview` tries a drop. */
+  groupPreview(list, group, place, day, filter) {
+    const move = this.moveGroup(list, group, place);
+    return {
+      reads: true,
+      answer: (s) => {
+        const after = move.operation ? this.rules.trial(s.doc, move.operation).after : s.doc;
+        return this.reads.screen({ text: after.serialize(), doc: after, today: s.today, boundary: s.boundary }, day, filter);
+      }
+    };
   }
   /** Reads first only when there is a name to write: a blank one or the section's own answers false at once. */
   renameGroup(list, group, name) {
@@ -9296,9 +9918,70 @@ function snapMinute(minute, hourPx, tolerance) {
   return Math.min(MINUTES_PER_DAY, Math.max(0, Math.round(minute / step) * step));
 }
 
+// core/application/SnapshotReader.ts
+var SnapshotReader = class _SnapshotReader {
+  constructor(reads, writes, answer2, filter, carry) {
+    this.reads = reads;
+    this.writes = writes;
+    this.answer = answer2;
+    this.filter = filter;
+    this.carry = carry;
+    this.screens = /* @__PURE__ */ new Map();
+    this.items = null;
+  }
+  screen(date) {
+    const kept = this.screens.get(date);
+    if (kept) return kept;
+    const screen = this.answer(this.reads.screenRead(date, this.filter));
+    this.screens.set(date, screen);
+    return screen;
+  }
+  view(wide, notePath) {
+    if (notePath === null) return this.answer(this.reads.viewInRead(this.filter, wide));
+    return this.answer(this.reads.projectNoteViewRead(notePath, wide))?.view ?? this.answer(this.reads.viewInRead(this.filter, wide, true));
+  }
+  columnView(column, date) {
+    return this.reads.columnView(this.screen(date), column);
+  }
+  item(id) {
+    this.items ??= this.answer(this.reads.itemsRead(this.filter));
+    return this.items.get(id) ?? null;
+  }
+  dropPreview(tasks, to, day) {
+    return this.answer(this.writes.dropPreview(tasks, to, day, this.filter, this.carry()));
+  }
+  groupPreview(list, group, place, day) {
+    return this.answer(this.writes.groupPreview(list, group, place, day, this.filter));
+  }
+  takes(origins, to) {
+    return this.answer(this.reads.takesRead(origins, to));
+  }
+  menu(id, from, day) {
+    const item = this.item(id);
+    if (!item) return null;
+    const screen = this.screen(day);
+    return this.reads.menu(item, from, { today: this.reads.today(), day, offer: screen.offer, projects: screen.projectTree });
+  }
+  stretch(id, day, edge, minute) {
+    const item = this.slotted(id);
+    return item && this.reads.stretch(item, day, edge, minute);
+  }
+  resizedSlot(id, day, edge, minute, minDurationMin) {
+    const item = this.slotted(id);
+    return item && this.reads.resizedSlot(item, day, edge, minute, minDurationMin);
+  }
+  within(filter) {
+    return filter === this.filter ? this : new _SnapshotReader(this.reads, this.writes, this.answer, filter, this.carry);
+  }
+  slotted(id) {
+    const item = this.item(id);
+    return item?.slot ? item : null;
+  }
+};
+
 // core/application/TaskServiceImpl.ts
 var TaskServiceImpl = class {
-  constructor(store, settings, clock, history = null, legacyProjects = NO_PROJECTS, projectsScreenStore = memoryProjectsScreen(), identity = new TaskIdentity()) {
+  constructor(store, settings, clock, history = null, legacyProjects = NO_PROJECTS, projectsScreenStore = memoryProjectsScreen(), identity = new TaskIdentity(), drawsRows) {
     this.store = store;
     this.settings = settings;
     this.history = history;
@@ -9310,7 +9993,7 @@ var TaskServiceImpl = class {
     this.unsubscribeProjects = null;
     this.normalized = null;
     this.rules = new TaskRules(settings, clock, identity, true, { list: () => legacyProjects.list(), ready: () => legacyProjects.ready?.() ?? true });
-    this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() });
+    this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows);
     this.writes = new TaskWrites(this.rules, this.reads);
     this.dropGesture();
   }
@@ -9373,6 +10056,10 @@ var TaskServiceImpl = class {
   firstView(wide, note) {
     if (!note) this.dropGesture();
     return this.reads.firstView(wide, note);
+  }
+  async foundAt(item, at) {
+    await this.run(this.writes.revealUnfold(item));
+    return this.ask(this.reads.foundAtRead(item, at));
   }
   filterHides(item, filter) {
     return this.ask(this.reads.filterHidesRead(item, filter));
@@ -9526,11 +10213,11 @@ var TaskServiceImpl = class {
   createAtTime(date, start2, text) {
     return this.run(this.writes.createAtTime(date, start2, text));
   }
-  createInPlace(text, priority, place, repeat, labels = [], project, filter) {
-    return this.run(this.writes.createInPlace(text, priority, place, repeat, labels, project, filter));
+  createInPlace(text, priority, place, repeat, labels = [], project, filter, description) {
+    return this.run(this.writes.createInPlace(text, priority, place, repeat, labels, project, filter, description));
   }
-  createWithId(text, priority, place, repeat, labels = [], project, filter) {
-    return this.run(this.writes.createWithId(text, priority, place, repeat, labels, project, filter));
+  createWithId(text, priority, place, repeat, labels = [], project, filter, description) {
+    return this.run(this.writes.createWithId(text, priority, place, repeat, labels, project, filter, description));
   }
   create(draft, slot) {
     return this.run(this.writes.create(draft, slot));
@@ -9547,8 +10234,8 @@ var TaskServiceImpl = class {
   firstStepProjects(view, key) {
     return firstStepProjects(view, key);
   }
-  edit(key, draft) {
-    return this.run(this.writes.edit(key, draft));
+  async edit(key, draft) {
+    return this.run(this.writes.edit(await this.snapshot(), key, draft));
   }
   placementOf(item) {
     return this.reads.placementOf(item);
@@ -9625,6 +10312,12 @@ var TaskServiceImpl = class {
   }
   pickStatus(keys, id) {
     return this.run(this.writes.pickStatus(keys, id));
+  }
+  async sendTo(keys, placement) {
+    return this.run(this.writes.sendTo(await this.snapshot(), keys, placement));
+  }
+  async setRepeatAll(keys, rule) {
+    return this.run(this.writes.setRepeatAll(await this.snapshot(), keys, rule));
   }
   async postponeAll(keys, date) {
     return this.run(this.writes.postponeAll(await this.snapshot(), keys, date));
@@ -9732,6 +10425,9 @@ var TaskServiceImpl = class {
   moveGroup(list, group, place) {
     return this.run(this.writes.moveGroup(list, group, place));
   }
+  groupPreview(list, group, place, day, filter) {
+    return this.ask(this.writes.groupPreview(list, group, place, day, filter));
+  }
   async renameGroup(list, group, name) {
     return this.run(await this.ask(this.writes.renameGroup(list, group, name)));
   }
@@ -9752,6 +10448,20 @@ var TaskServiceImpl = class {
   }
   dropPreview(tasks, to, day, filter) {
     return this.ask(this.writes.dropPreview(tasks, to, day, filter, this.projectsScreenStore.get().carry));
+  }
+  takes(origins, to) {
+    return this.ask(this.reads.takesRead(origins, to));
+  }
+  opensGaps(origins, column, day) {
+    return this.reads.opensGaps(origins, column, day);
+  }
+  resizedSlot(item, day, edge, minute, minDurationMin) {
+    return this.reads.resizedSlot(item, day, edge, minute, minDurationMin);
+  }
+  async reader(filter) {
+    await this.normalize();
+    const s = await this.snapshotOrNull();
+    return new SnapshotReader(this.reads, this.writes, (read) => this.answerOver(s, read), filter ?? null, () => this.projectsScreenStore.get().carry);
   }
   async normalize() {
     const text = await this.store.read();
@@ -9779,6 +10489,15 @@ var TaskServiceImpl = class {
       }
     };
   }
+  onShownChange(listener) {
+    let seen = this.settings.get();
+    return this.settings.onChange(() => {
+      const now = this.settings.get();
+      const change = shownChange(seen, now);
+      seen = now;
+      if (change) listener(change);
+    });
+  }
   /** Settings that change how the file reads change what it says: the listeners read it anew. */
   watchReading() {
     let seen = this.settings.get();
@@ -9793,7 +10512,11 @@ var TaskServiceImpl = class {
   async ask(read) {
     if (read.tidies) await this.normalize();
     if (!read.reads) return read.answer(null);
-    const s = await this.snapshotOrNull();
+    return this.answerOver(await this.snapshotOrNull(), read);
+  }
+  /** A read over the file as `s` read it: missing without a file, or failing. */
+  answerOver(s, read) {
+    if (!read.reads) return read.answer(null);
     if (s) return read.answer(s);
     if (read.missing) return read.missing();
     throw new TasksFileMissingError(this.settings.get().tasksFile);
@@ -9986,7 +10709,7 @@ var UndoHistory = class {
 function composeCore(ports) {
   const identity = new TaskIdentity();
   const undo = new UndoHistory(ports.tasksFile, identity);
-  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity);
+  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows);
   const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
   const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker);
   const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });
@@ -10080,6 +10803,7 @@ function countOf(text) {
 var SECTION_ORDER = ["inbox", "now", "soon", "backlog", "done"];
 var MARKER_ORDER = ["dueDateMarker", "slotMarker", "alarmSlotMarker", "liveSlotMarker", "silentSlotMarker", "repeatMarker", "collapsedMarker"];
 var DAY_START_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+var DAY_START_CHOICES = DAY_START_HOURS.map((hour) => ({ hour, label: minutesToHHMM(hour * 60) }));
 var SettingsServiceImpl = class {
   constructor(store) {
     this.store = store;
@@ -10122,6 +10846,7 @@ var SettingsServiceImpl = class {
       refreshSeconds: s.google.refreshSeconds,
       workCalendarFile: s.workCalendarFile,
       dayStartHours: DAY_START_HOURS,
+      dayStartChoices: DAY_START_CHOICES,
       googleClientReady: s.google.clientId !== "",
       googleLoggedIn: googleLoggedIn(s)
     };
@@ -10277,8 +11002,8 @@ function withinBounds(value, bounds) {
 }
 
 // core/application/TaskReminders.ts
-var HOUR_MINUTES4 = 60;
-function clockOf(date, minutes) {
+var HOUR_MINUTES5 = 60;
+function clockOf2(date, minutes) {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(year, month - 1, day, 0, minutes);
 }
@@ -10319,8 +11044,8 @@ var TaskReminders = class {
       endMinute: slot.end,
       kind: entry.task.reminder === "none" ? "notification" : entry.task.reminder,
       date: slot.date,
-      start: clockOf(slot.date, slot.start),
-      dayEnd: clockOf(nextDay, at.boundary.startHour * HOUR_MINUTES4)
+      start: clockOf2(slot.date, slot.start),
+      dayEnd: clockOf2(nextDay, at.boundary.startHour * HOUR_MINUTES5)
     };
   }
 };
@@ -10332,6 +11057,9 @@ var DoorError = class extends Error {
     this.code = code;
   }
 };
+function settingsOf(json2) {
+  return settingsFrom(json2.trim() === "" ? null : JSON.parse(json2));
+}
 var KEPT = (call) => call.snapshot();
 var TASKS = {
   priorityLevels: (c) => c.reads.priorityLevels(),
@@ -10358,14 +11086,14 @@ var TASKS = {
   createInList: (c, [date, text]) => c.run(c.writes.createInList(date, text)),
   createInSoon: (c, [text]) => c.run(c.writes.createInSoon(text)),
   createAtTime: (c, [date, start2, text]) => c.run(c.writes.createAtTime(date, start2, text)),
-  createInPlace: (c, [text, priority, place, repeat, labels, project, filter]) => c.run(c.writes.createInPlace(text, priority ?? null, place, repeat ?? null, labels ?? [], project, filter)),
-  createWithId: (c, [text, priority, place, repeat, labels, project, filter]) => c.run(c.writes.createWithId(text, priority ?? null, place, repeat ?? null, labels ?? [], project, filter)),
+  createInPlace: (c, [text, priority, place, repeat, labels, project, filter, description]) => c.run(c.writes.createInPlace(text, priority ?? null, place, repeat ?? null, labels ?? [], project, filter, description)),
+  createWithId: (c, [text, priority, place, repeat, labels, project, filter, description]) => c.run(c.writes.createWithId(text, priority ?? null, place, repeat ?? null, labels ?? [], project, filter, description)),
   create: (c, [draft, slot]) => c.run(c.writes.create(draft, slot ?? void 0)),
   createSubtask: (c, [parent, draft]) => c.run(c.writes.createSubtask(parent, draft)),
   firstStep: (c, [key, text]) => c.run(c.writes.firstStep(key, text)),
   firstStepScreen: (_c, [view, key]) => firstStepScreen(view, key),
   firstStepProjects: (_c, [view, key]) => firstStepProjects(view, key),
-  edit: (c, [key, draft]) => c.run(c.writes.edit(key, draft)),
+  edit: (c, [key, draft]) => c.run(c.writes.edit(KEPT(c), key, draft)),
   placementOf: (c, [item]) => c.reads.placementOf(item),
   dayColumn: (c, [date]) => c.reads.dayColumn(date),
   columnSections: (c, [column, date]) => c.reads.columnSections(column, date),
@@ -10400,6 +11128,10 @@ var TASKS = {
   firstView: (c, [wide, note]) => {
     if (note !== true) c.keepProjectsScreen(gestureGone(c.projectsScreen));
     return c.reads.firstView(wide === true, note === true);
+  },
+  foundAt: (c, [item, at]) => {
+    c.run(c.writes.revealUnfold(item));
+    return c.ask(c.reads.foundAtRead(item, at));
   },
   filterHides: (c, [item, filter]) => c.ask(c.reads.filterHidesRead(item, filter ?? null)),
   startCarry: (c, [start2, wide]) => c.keepProjectsScreen(carryStarted(c.projectsScreen, start2, wide === true, c.tree())),
@@ -10473,6 +11205,8 @@ var TASKS = {
   bulkMenu: (c, [picked2, screen]) => c.reads.bulkMenu(picked2, screen),
   pickStatus: (c, [keys, id]) => c.run(c.writes.pickStatus(keys, id)),
   postponeAll: (c, [keys, date]) => c.run(c.writes.postponeAll(KEPT(c), keys, date)),
+  sendTo: (c, [keys, placement]) => c.run(c.writes.sendTo(KEPT(c), keys, placement)),
+  setRepeatAll: (c, [keys, rule]) => c.run(c.writes.setRepeatAll(KEPT(c), keys, rule ?? null)),
   removeAll: (c, [keys]) => c.run(c.writes.removeAll(keys)),
   carried: (c, [lifted2, picked2]) => c.reads.carried(lifted2, picked2),
   setCollapsed: (c, [key, collapsed]) => c.run(c.writes.setCollapsed(key, collapsed)),
@@ -10504,6 +11238,7 @@ var TASKS = {
   createGroup: (c, [key, list, name, date]) => c.run(c.writes.createGroup(key, list, name, date ?? void 0)),
   toSection: (c, [keys, name]) => c.run(c.writes.toSection(KEPT(c), keys, name ?? null)),
   moveGroup: (c, [list, group, place]) => c.run(c.writes.moveGroup(list, group ?? null, place)),
+  groupPreview: (c, [list, group, place, day, filter]) => c.ask(c.writes.groupPreview(list, group ?? null, place, day, filter)),
   renameGroup: (c, [list, group, name]) => c.run(c.ask(c.writes.renameGroup(list, group, name))),
   removeGroup: (c, [list, group]) => c.run(c.writes.removeGroup(list, group)),
   createSection: (c, [name, place]) => c.run(c.writes.createSection(name, place)),
@@ -10511,6 +11246,9 @@ var TASKS = {
   drop: (c, [tasks, to, day, filter]) => c.run(c.ask(c.writes.drop(tasks, to, day, filter, c.projectsScreen.carry))),
   landing: (c, [tasks, to, day, filter]) => c.ask(c.writes.landing(tasks, to, day, filter, c.projectsScreen.carry)),
   dropPreview: (c, [tasks, to, day, filter]) => c.ask(c.writes.dropPreview(tasks, to, day, filter, c.projectsScreen.carry)),
+  takes: (c, [origins, to]) => c.ask(c.reads.takesRead(origins, to)),
+  opensGaps: (c, [origins, column, day]) => c.reads.opensGaps(origins, column, day),
+  resizedSlot: (c, [item, day, edge, minute, min]) => c.reads.resizedSlot(item, day, edge, minute, min),
   normalize: (c) => c.normalize(),
   createFile: (c) => {
     if (c.hasTasks()) throw new DoorError("failed", "the tasks file is there already");
@@ -10551,6 +11289,10 @@ var DAYS = {
   dayNamed: (c, [text]) => dayNamed(String(text), c.rules.today()),
   weekday: (_c, [date]) => weekdayName(date),
   side: (c, [date]) => daySide(date, c.rules.today()),
+  firstDueDay: (c) => firstDueDay(c.rules.today()),
+  clockAt: (c, [minute]) => clockOf(boundaryOf2(c), minute),
+  hourLabels: (c) => hourLabels(boundaryOf2(c)),
+  offset: (_c, [from, to]) => daysBetween(from, to),
   /** Where a day begins: the hour it starts at. The `boundary.*` calls place by it. */
   boundary: (c) => ({ startHour: boundaryOf2(c).startHour })
 };
@@ -10616,8 +11358,8 @@ var CALENDARS = {
   },
   isPast: (c, [event]) => new CalendarDay(readingOf(c), c.settings, c.now).isPast({ end: new Date(event.endMs) }),
   known: (c) => calendarDay(c).known(),
-  setShown: (c, [account, title, shown2]) => {
-    c.saveSettings(calendarDay(c).shownChange(account, title, shown2));
+  setShown: (c, [account, title, shown3]) => {
+    c.saveSettings(calendarDay(c).shownChange(account, title, shown3));
   },
   files: (c) => calendarFiles(c),
   sources: (c) => CALENDAR_SOURCES.map((source) => ({ source, path: calendarPath(source, c.settings) })),
@@ -10815,9 +11557,21 @@ var RULES = {
   repeatValue,
   repeatSentence,
   onTheDay,
-  canPick
+  canPick,
+  togglePick,
+  pickRun,
+  tapPick,
+  setPicking,
+  pressedBeside,
+  canLift,
+  liftedPicks,
+  listCardMenuFrom,
+  originOf,
+  viewPlates,
+  shownChange: (before, after) => shownChange(settingsOf(before), settingsOf(after)),
+  undoNotice
 };
-var CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
+var CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
 var TIMELINE = {
   zoomLevels: (c) => zoomLevelsOf(c.context.settings?.trim() ? JSON.parse(c.context.settings) : null)
 };
@@ -10854,6 +11608,9 @@ var ENTRY_METHODS = [
   "toggleLabel",
   "setRepeat",
   "setProject",
+  "toggleProject",
+  "openDescription",
+  "typeDescription",
   "indent",
   "toggleSection",
   "enter",
@@ -10893,7 +11650,7 @@ var REPEAT_PAGE = {
 var DESCRIPTION = {
   open: (_c, [description]) => descriptionOpen(description ?? null),
   typed: (_c, [state]) => descriptionTyped(state),
-  save: (_c, [state]) => descriptionSave(state),
+  save: (_c, [state, text]) => descriptionSave(state, text === void 0 || text === null ? void 0 : String(text)),
   read: (_c, [state, description, editor]) => descriptionRead(state, description ?? null, editor)
 };
 var NOTES = {
@@ -10961,7 +11718,7 @@ function answer(agent, p) {
     case "today":
       return none(p) ?? agent.today(filter);
     case "day":
-      return agent.day(one(p, "a day: YYYY-MM-DD, today, tomorrow, yesterday, +N or -N"), filter);
+      return agent.day(one2(p, "a day: YYYY-MM-DD, today, tomorrow, yesterday, +N or -N"), filter);
     case "week":
       if (p.words.length > 1) throw new UsageError("badArgument", "week takes this, next or a day");
       return agent.week({ ...p.words[0] !== void 0 && { which: p.words[0] }, ...p.days !== void 0 && { count: p.days } }, filter);
@@ -10980,7 +11737,7 @@ function answer(agent, p) {
     case "search":
       return agent.search(all(p, "the text to search"));
     case "task":
-      return agent.task(one(p, "a task's ref"));
+      return agent.task(one2(p, "a task's ref"));
     case "help":
       return agent.help();
     default:
@@ -10991,7 +11748,7 @@ function none(p) {
   if (p.words.length > 0) throw new UsageError("badArgument", `${p.command} takes no words: ${p.words.join(" ")}`);
   return null;
 }
-function one(p, what) {
+function one2(p, what) {
   if (p.words.length !== 1) throw new UsageError("badArgument", `${p.command} takes ${what}`);
   return p.words[0];
 }
@@ -11160,7 +11917,9 @@ async function composeAgent(host) {
     work: { export: () => void 0 },
     isPhone: () => false,
     projects: NO_NOTES,
-    projectsScreen: runProjectsScreen(host.subprojects)
+    projectsScreen: runProjectsScreen(host.subprojects),
+    /** The program answers as the plugin's screen reads, which has no Rows (Decision 176). */
+    drawsRows: false
   });
   return core.agent;
 }

@@ -11,7 +11,8 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    "jsx": "react-jsx"
   },
-  "include": ["core/**/*.ts", "obsidian/**/*.ts", "agent/**/*.ts", "tests/**/*.ts", "vitest.config.mts"]
+  "include": ["core/**/*.ts", "obsidian/**/*.ts", "obsidian/**/*.tsx", "agent/**/*.ts", "tests/**/*.ts", "tests/**/*.tsx", "vitest.config.mts"]
 }
