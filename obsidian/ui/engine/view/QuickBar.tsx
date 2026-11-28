@@ -121,7 +121,7 @@ export const QuickBar = memo(function QuickBar({ reach }: { readonly reach: read
 							<TileGroup kind="is-place" rows={[bar.places.map((choice) => ({ label: choice.title ?? DATE_WORD, icon: PLACE_ICONS[choice.id], on: choice.on, onPick: () => (choice.id === "date" ? setPanel("date") : (api.getState().entryPlace(choice.id, null, reach), close())) }))]} />
 						</BarPanel>
 						<BarPanel open={panel === "date"} onClose={close} reference={anchors.where ?? null} capsule={desk ? capsule : null} away={away} className="is-picker">
-							<MonthGrid today={bar.date.today} picked={bar.date.picked} onPick={(date) => (api.getState().entryPlace("date", date, reach), close())} />
+							<MonthGrid today={bar.date.today} picked={bar.date.picked} first={bar.date.first} onPick={(date) => (api.getState().entryPlace("date", date, reach), close())} />
 						</BarPanel>
 					</>
 				);

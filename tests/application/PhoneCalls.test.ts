@@ -647,6 +647,7 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 		plain("days.dayNamed", "soon"),
 		plain("days.weekday", T),
 		plain("days.side", LATER),
+		plain("days.firstDueDay"),
 		plain("days.clockAt", 615),
 		plain("days.hourLabels"),
 		plain("days.offset", T, LATER),

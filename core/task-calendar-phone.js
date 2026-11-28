@@ -2937,6 +2937,9 @@ ${e.calendar}`;
   function weekdayName(date) {
     return REPEAT_WORDS.weekdays[weekdayOf(date)].name;
   }
+  function firstDueDay(today) {
+    return today;
+  }
   function daySide(date, today) {
     if (date === today) return "today";
     return date < today ? "past" : "future";
@@ -9352,6 +9355,7 @@ ${key.title}`.toLowerCase();
     dayNamed: (c, [text]) => dayNamed(String(text), c.rules.today()),
     weekday: (_c, [date]) => weekdayName(date),
     side: (c, [date]) => daySide(date, c.rules.today()),
+    firstDueDay: (c) => firstDueDay(c.rules.today()),
     clockAt: (c, [minute]) => clockOf(boundaryOf2(c), minute),
     hourLabels: (c) => hourLabels(boundaryOf2(c)),
     offset: (_c, [from, to]) => daysBetween(from, to),

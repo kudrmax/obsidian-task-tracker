@@ -1,5 +1,5 @@
 import { firstStepProjects, firstStepScreen } from "./firstStepTyping";
-import { clockOf, dayNamed, daySide, daysFrom, hourLabels, weekdayName, weekOf } from "./dayWords";
+import { clockOf, dayNamed, daySide, daysFrom, firstDueDay, hourLabels, weekdayName, weekOf } from "./dayWords";
 import type { DayBoundary } from "../domain/DayBoundary";
 import { GROUPED_LISTS } from "../domain/Lists";
 import { dayRelation } from "../domain/Days";
@@ -624,6 +624,7 @@ const DAYS: Readonly<Record<string, Handler>> = {
 	dayNamed: (c, [text]) => dayNamed(String(text), c.rules.today()),
 	weekday: (_c, [date]) => weekdayName(date as string),
 	side: (c, [date]) => daySide(date as string, c.rules.today()),
+	firstDueDay: (c) => firstDueDay(c.rules.today()),
 	clockAt: (c, [minute]) => clockOf(boundaryOf(c), minute as number),
 	hourLabels: (c) => hourLabels(boundaryOf(c)),
 	offset: (_c, [from, to]) => daysBetween(from as string, to as string),

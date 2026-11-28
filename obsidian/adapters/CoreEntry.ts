@@ -148,7 +148,7 @@ export class CoreEntry {
 			project: projectPageOf(state.project?.page ?? NO_PROJECT_PAGE),
 			where: state.place && { id: state.place.kind, title: this.core.tasks.placementTitle(state.place) },
 			places: state.places.map((choice) => ({ id: choice.kind, title: choice.kind === "date" ? null : this.core.tasks.listName(choice.kind), on: choice.on })),
-			date: { today: this.core.days.today(), picked: state.place && this.core.tasks.dayOfPlacement(state.place) },
+			date: { today: this.core.days.today(), first: this.core.days.firstDueDay(), picked: state.place && this.core.tasks.dayOfPlacement(state.place) },
 			repeat: repeatPageFor(state.repeatDay, state.repeat),
 		};
 	}

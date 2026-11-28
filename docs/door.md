@@ -617,7 +617,8 @@ host's: it checks the clock (once a minute while a screen is open), and when `da
 `["2026-11-23", …, "2026-11-29"]`). `days(from, count)`: `count` days from `from` on. `dayNamed(text)`: the day words name,
 `YYYY-MM-DD`, `today`, `tomorrow`, `yesterday`, `+N`, `-N`, by today; `null` for anything else (`"+2"` →
 `"2026-11-20"`). `weekday(date)`: the weekday's whole name, `"Wednesday"`. `side(date)`: `"past"`, `"today"` or
-`"future"`.
+`"future"`. `firstDueDay()`: the first day Pick a date offers (the menu's and the new task's bar's), today: an open
+task's due date before it becomes today's as the file is read, so the days before are drawn but can't be picked.
 
 `clockAt(minute)`: the clock `minute` minutes after the day's start, by the hour the day starts at, past midnight from
 `"00:00"` again (`days.clockAt(615)` → `"15:15"` with the day starting at 5). `hourLabels()`: the timeline's hour lines'

@@ -354,8 +354,8 @@ export interface EntryBar {
 	readonly where: { readonly id: PlaceId; readonly title: string } | null;
 	/** `title` null: Date, whose word is the bar's own look. */
 	readonly places: readonly { readonly id: PlaceId; readonly title: string | null; readonly on: boolean }[];
-	/** The month page of Date: today, and the day the field stands on (`YYYY-MM-DD`). */
-	readonly date: { readonly today: string; readonly picked: string | null };
+	/** The month page of Date: today, the day the field stands on, and the first day it can be put on (`YYYY-MM-DD`). */
+	readonly date: { readonly today: string; readonly picked: string | null; readonly first: string };
 	/** The Repeat panel as it opens: the field's rule, a new one drawn from the day of the field's place (F204). */
 	readonly repeat: RepeatPage;
 }
@@ -410,8 +410,11 @@ export interface TaskMenuModel {
 	readonly levels: readonly LevelTile[];
 	/** The label tiles (the `label` action's group): a label's name, its colour, whether the task has it. */
 	readonly labels: readonly { readonly name: string; readonly color: string; readonly on: boolean }[];
-	/** Pick a date's page: today, the task's due day (shown picked), and whether Remove due date is offered. Days are `YYYY-MM-DD`. */
-	readonly date: { readonly today: string; readonly picked: string | null; readonly removable: boolean };
+	/**
+	 * Pick a date's page: today, the task's due day (shown picked), the first day that can be picked (the days before it
+	 * drawn disabled), and whether Remove due date is offered. Days are `YYYY-MM-DD`.
+	 */
+	readonly date: { readonly today: string; readonly picked: string | null; readonly first: string; readonly removable: boolean };
 	/** Pick a date's list tiles above the month (the core's `places`), each on while the task goes there; none for a subtask. */
 	readonly places: readonly { readonly id: ListPlaceId; readonly title: string; readonly on: boolean }[];
 	/** The Project page (F122, F123): the tree, each project checked while the task has it, folders not to be chosen. */
