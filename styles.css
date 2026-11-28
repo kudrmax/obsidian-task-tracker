@@ -1369,8 +1369,10 @@ body:not(.is-mobile) .task-calendar.has-top-row { --tc-top-row-top: var(--tc-des
  * button, the filter's name with its cross; the columns stand under it. Without it the button stands in the titles' row
  * and the first column's title makes room for it, gliding to the column the ribbon goes to.
  */
-.task-calendar.is-lead-inbox .tc-stage-col.is-inbox, .task-calendar.is-lead-soon .tc-stage-col.is-soon, .task-calendar.is-lead-calendar .tc-stage-col.is-day { --tc-lead: var(--tc-head-lead); }
-.tc-stage-head > .tc-head-title, .tc-day-nav > button.tc-arrow:first-child { margin-left: var(--tc-lead); transition: margin-left var(--tc-duration-slide) var(--tc-ease-in-out); }
+.task-calendar .tc-stage-col.is-inbox { --tc-lead: calc(var(--tc-head-lead) * max(0, min(1 - var(--tc-ribbon-at, 0), 1 + var(--tc-ribbon-at, 0)))); }
+.task-calendar .tc-stage-col.is-soon { --tc-lead: calc(var(--tc-head-lead) * max(0, min(2 - var(--tc-ribbon-at, 0), var(--tc-ribbon-at, 0)))); }
+.task-calendar .tc-stage-col.is-day { --tc-lead: calc(var(--tc-head-lead) * max(0, min(1, var(--tc-ribbon-at, 0) - 1))); }
+.tc-stage-head > .tc-head-title, .tc-day-nav > button.tc-arrow:first-child { margin-left: var(--tc-lead); }
 .task-calendar > button.tc-btn.tc-folder-btn { position: absolute; left: var(--tc-space-10); top: var(--tc-top-row-top); z-index: var(--tc-layer-switch); width: var(--tc-folder-btn); height: var(--tc-folder-btn); border-radius: var(--tc-radius-circle); display: flex; align-items: center; justify-content: center; padding: 0; color: var(--tc-ink-soft); }
 .task-calendar > button.tc-btn.tc-folder-btn.is-on { background: var(--tc-ink-strong); color: var(--tc-on-strong); }
 .tc-folder-btn svg, .tc-filter-clear svg { width: var(--tc-folder-icon); height: var(--tc-folder-icon); stroke-width: var(--tc-stroke-folder); }
@@ -1516,7 +1518,8 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
  * The day's arrows stand still over its turning pages (F41, F46): the previous day's at the title's start, the next day's right
  * after the shown day's title (drawn unseen between them for its width); each page's title starts past the first arrow.
  */
-.tc-day-nav { position: absolute; top: 0; left: 0; right: 0; height: var(--tc-day-row); box-sizing: border-box; padding: var(--tc-column-pad-ribbon); display: flex; align-items: center; gap: var(--tc-space-2); pointer-events: none; }
+.tc-day-nav { position: absolute; top: 0; left: 0; right: 0; height: var(--tc-day-row); box-sizing: border-box; padding: var(--tc-column-pad-ribbon); display: flex; align-items: center; gap: var(--tc-space-2); }
+.tc-day-nav:not(.is-standing) { pointer-events: none; }
 .tc-day-nav > button.tc-arrow { width: var(--tc-arrow-narrow); height: var(--tc-day-row); flex: none; pointer-events: auto; }
 .tc-day-nav > .tc-arrow svg { width: var(--tc-chevron); height: var(--tc-chevron); stroke-width: var(--tc-stroke-chevron); }
 .tc-day-nav-title { min-width: 0; padding: 0 var(--tc-space-4); font-size: var(--tc-font-title); font-weight: var(--tc-weight-bold); white-space: nowrap; overflow: hidden; visibility: hidden; }
@@ -1721,7 +1724,7 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 /* A label, a task's name in a question or a row's value too long for its room fades out at the right, as the plugin marks it: the box scrolls only when its text is cut, and only then its scroll timeline runs the fade. */
 @keyframes tc-cut-tile { from, to { text-align: left; -webkit-mask-image: var(--tc-fade-tile-end); mask-image: var(--tc-fade-tile-end); } }
 @keyframes tc-cut-value { from, to { -webkit-mask-image: var(--tc-fade-card-end); mask-image: var(--tc-fade-card-end); } }
-:is(.tc-menu-layer, .tc-quick-panel, .tc-popover.is-menu) :is(.tc-menu-tile-label, .tc-menu-ask-title) { animation-name: tc-cut-tile; animation-fill-mode: both; animation-timeline: scroll(self inline); }
+:is(.tc-menu-layer, .tc-quick-panel) :is(.tc-menu-tile-label, .tc-menu-ask-title) { animation-name: tc-cut-tile; animation-fill-mode: both; animation-timeline: scroll(self inline); }
 :is(.tc-menu-layer, .tc-quick-panel) .tc-menu-value { animation-name: tc-cut-value; animation-fill-mode: both; animation-timeline: scroll(self inline); }
 /*
  * The engine's tile label (Max, 2026-11-20: a word never presses on a tile's border): whole inside its tile with room at
@@ -1740,7 +1743,7 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 .tc-tile-fit > .tc-tile-room { flex: 1 1 0; min-width: 0; container-type: inline-size; --tc-fit-whole: var(--tc-cq-whole); }
 .tc-tile-fit > .tc-tile-probe::before { content: attr(data-text); }
 .tc-tile-fit > .tc-tile-probe { flex: none; visibility: hidden; white-space: nowrap; font-size: calc(var(--tc-tile-font) * var(--tc-tile-probe-scale)); font-weight: var(--tc-weight-menu-tile); }
-:is(.tc-menu-layer, .tc-quick-panel, .tc-popover.is-menu) .tc-tile-room > .tc-menu-tile-label { --tc-fit-left: var(--tc-cq-whole); display: block; width: var(--tc-fit-whole); padding: 0; overflow: visible; line-height: var(--tc-tile-leading); animation: none; font-size: min(var(--tc-tile-font), calc(var(--tc-tile-font) * var(--tc-tile-probe-scale) * tan(atan2(var(--tc-fit-whole), var(--tc-fit-whole) - var(--tc-fit-left))))); }
+.tc-tile-fit > .tc-tile-room > .tc-menu-tile-label { --tc-fit-left: var(--tc-cq-whole); display: block; width: var(--tc-fit-whole); padding: 0; overflow: visible; line-height: var(--tc-tile-leading); animation: none; font-size: min(var(--tc-tile-font), calc(var(--tc-tile-font) * var(--tc-tile-probe-scale) * tan(atan2(var(--tc-fit-whole), var(--tc-fit-whole) - var(--tc-fit-left))))); }
 /* Edit's tiles are the smaller ones (Max's menu, 2026-11-20): a lower tile, a smaller icon and label. */
 .tc-panel .tc-menu-tiles.is-edit button.tc-menu-tile { height: var(--tc-menu-tile-h-small); gap: var(--tc-space-4); }
 .tc-menu-tiles.is-edit .tc-menu-tile > svg { width: var(--tc-menu-tile-icon-small); height: var(--tc-menu-tile-icon-small); }

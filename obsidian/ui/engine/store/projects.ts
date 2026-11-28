@@ -69,7 +69,7 @@ export interface ProjectsActions {
 	/** The gap a lifted project or the plus stands at, `shift` px sideways since the lift (null: off the tree). */
 	setTreeGap(gap: number | null, shift: number): void;
 	liftProject(node: string | null): void;
-	/** The lifted project let go at `gap`, `shift` px sideways (null: nowhere, nothing written); whether it moves. */
+	/** The lifted project let go at `gap`, `shift` px sideways (null: nowhere, nothing written); whether it moves. A move keeps it lifted at its gap until the move is read back, so the tree never shows it home again first. */
 	dropProject(gap: number | null, shift: number): boolean;
 	/** The plus let go at a gap of the tree: a new project's name is typed there; whether the gap takes one. */
 	openTreeName(gap: number, shift: number): boolean;
@@ -156,9 +156,10 @@ export function projectsSlice(
 		},
 		dropProject(gap, shift) {
 			const node = get().liftedProject;
-			set({ liftedProject: null, treeGap: null });
 			const moves = node !== null && gap !== null && port.treeLanding(gap, shift, node)?.moves === true;
-			if (moves) write(port.moveProject(node, gap, shift));
+			const letGo = () => set({ liftedProject: null, treeGap: null });
+			if (moves) write(port.moveProject(node, gap, shift).finally(letGo));
+			else letGo();
 			return moves;
 		},
 		openTreeName(gap, shift) {

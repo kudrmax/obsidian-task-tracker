@@ -1,4 +1,4 @@
-import { type BulkActionId, editRepeat, type GroupedList, type LocalDate, type MenuProject, onTheDay, REPEAT_WORDS, type RepeatChange, type RepeatDraft, repeatDraft, type RepeatRule, type TaskItem, type TaskMenuActionId, type TaskMenuModel as CoreMenuModel } from "../../core/application/contracts";
+import { type BulkActionId, editRepeat, type GroupedList, labelTitle, type LocalDate, type MenuProject, onTheDay, REPEAT_WORDS, type RepeatChange, type RepeatDraft, repeatDraft, type RepeatRule, type TaskItem, type TaskMenuActionId, type TaskMenuModel as CoreMenuModel } from "../../core/application/contracts";
 import type { ListPlaceId, ProjectPage, RepeatPage, TaskMenuModel } from "../ui/engine/port";
 
 /** The Repeat page over the core's draft, worded as the core words it. */
@@ -36,7 +36,7 @@ export function menuModelOf(item: TaskItem, model: CoreMenuModel<TaskMenuActionI
 		statusTitle: model.statusTasks[0]?.title ?? item.title,
 		layout: model.layout,
 		levels: model.levels.tiles.map((tile) => ({ prefix: tile.level.prefix, color: tile.level.color, on: tile.on })),
-		labels: model.labels.tiles.map((tile) => ({ name: tile.label.name, color: tile.label.color, on: tile.on })),
+		labels: model.labels.tiles.map(labelTileOf),
 		date: { today, picked: model.dueDate, removable: model.removeDue },
 		places: model.places.flatMap((choice) => (choice.kind === "date" ? [] : [{ id: choice.kind as ListPlaceId, title: names(choice.kind), on: choice.on }])),
 		reminders: model.reminders.map((row) => ({ kind: row.kind, checked: row.checked })),
@@ -55,6 +55,9 @@ function sectionPageOf(model: CoreMenuModel<TaskMenuActionId> | CoreMenuModel<Bu
 	return sections && { options: sections.options.map((option) => ({ name: option.name, label: option.name ?? sections.choice.ungrouped, checked: option.checked })), create: sections.create };
 }
 
+/** A label's tile: its tag's name, what a tap writes, and its title as the screen shows labels. */
+const labelTileOf = (tile: CoreMenuModel<TaskMenuActionId>["labels"]["tiles"][number]): TaskMenuModel["labels"][number] => ({ name: tile.label.name, title: labelTitle(tile.label.name), color: tile.label.color, on: tile.on });
+
 /** How many tasks, as the menu's title and Delete name them: «1 task», «3 tasks». */
 const tasksCount = (count: number): string => (count === 1 ? "1 task" : `${count} tasks`);
 
@@ -69,7 +72,7 @@ export function bulkMenuModelOf(count: number, model: CoreMenuModel<BulkActionId
 		statusTitle: tasksCount(count),
 		layout: model.layout,
 		levels: model.levels.tiles.map((tile) => ({ prefix: tile.level.prefix, color: tile.level.color, on: tile.on })),
-		labels: model.labels.tiles.map((tile) => ({ name: tile.label.name, color: tile.label.color, on: tile.on })),
+		labels: model.labels.tiles.map(labelTileOf),
 		date: { today, picked: model.dueDate, removable: model.removeDue },
 		places: model.places.flatMap((choice) => (choice.kind === "date" ? [] : [{ id: choice.kind as ListPlaceId, title: names(choice.kind), on: choice.on }])),
 		reminders: [],

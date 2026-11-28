@@ -5,10 +5,6 @@
  * for them all, «N tasks», and an action there writes on every one and ends Select tasks; the cross and Escape end it. On
  * the Mac ⌘-click picks, Shift-click a run, a click on a picked card opens the menu beside it, Escape lets them go. The
  * tasks file says what was written.
- *
- * The acceptance pass (step 9), on Max's file: in the menu for several tasks a long label («Улучшает_жизнь») ran out of
- * its tile into the next one, the task menu's fitting of a label to its tile left to the task menu's layer alone; every
- * label stands inside its tile.
  */
 /** A task's own line of the file: its title whole, not the start of another's («… 1» is not «… 12»). */
 const lineOf = (title) => (line) => line.startsWith("- [") && ` ${line} `.includes(` ${title} `);
@@ -16,7 +12,7 @@ const lineOf = (title) => (line) => line.startsWith("- [") && ` ${line} `.includ
 export default {
 	name: "e28-select",
 	features: ["Select tasks and bulk actions (F135–F145)"],
-	cases: ["select", "exit", "mod-click", "repeat and section", "long labels"],
+	cases: ["select", "exit", "mod-click", "repeat and section"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const key = async (k, code, vk, modifiers = 0) => {
@@ -28,7 +24,7 @@ export default {
 		const count = () => t.cdp.eval(`document.querySelector(".tc-select-capsule .tc-select-num")?.textContent ?? null`);
 		const bulk = () => t.cdp.eval(`(() => { const p = document.querySelector(".tc-panel.is-bulk"); return p ? { title: p.querySelector(".tc-menu-title").textContent, words: [...p.querySelectorAll(".tc-menu-tile-label, .tc-menu-label")].map((e) => e.textContent) } : null; })()`);
 		const tile = (words) => t.cdp.eval(`(() => { const b = [...document.querySelectorAll(".tc-panel.is-bulk button")].find((e) => (e.querySelector(".tc-menu-tile-label, .tc-menu-label")?.textContent ?? e.textContent).trim() === ${JSON.stringify(words)}); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-		if (item === "long labels") await t.cdp.eval(`(async () => { await window.__tcStand.setLabels(["Невероятный_импакт", "Улучшает_жизнь", "Фан"]); return 1; })()`);
+		if (item === "select") await t.cdp.eval(`(async () => { await window.__tcStand.setLabels(["Невероятный_импакт", "Улучшает_жизнь", "Фан"]); return 1; })()`);
 		await t.setStop("inbox");
 		const [first, second, third] = (await t.oracle.tasks("Inbox")).filter((task) => task.status === " ").map((task) => task.title);
 
@@ -124,12 +120,10 @@ export default {
 			t.expect(await t.cdp.eval(`!document.querySelector(".task-calendar.is-selecting")`), "Section ends Select tasks");
 			return;
 		}
-		if (item === "long labels") {
-			const out = await t.cdp.eval(`[...document.querySelectorAll(".tc-panel.is-bulk .tc-menu-tile")].map((b) => { const r = b.getBoundingClientRect(); const l = b.querySelector(".tc-menu-tile-label"); const range = document.createRange(); range.selectNodeContents(l); const w = range.getBoundingClientRect(); return { text: l.textContent, out: Math.max(0, r.left - w.left, w.right - r.right) }; }).filter((x) => x.out > 1)`);
-			t.expect(out.length === 0, `every label of the menu for several tasks stands inside its tile: ${JSON.stringify(out)}`);
-			return;
-		}
 		const menu = await bulk();
+		t.expect(["Невероятный импакт", "Улучшает жизнь", "Фан"].every((title) => menu?.words.includes(title)), `the labels' tiles read as the screen shows labels, underscores as spaces: ${JSON.stringify(menu?.words)}`);
+		const spilled = await t.cdp.eval(`(() => { const panel = document.querySelector(".tc-panel.is-bulk").getBoundingClientRect(); return [...document.querySelectorAll(".tc-panel.is-bulk .tc-menu-tile")].flatMap((tile) => { const box = tile.getBoundingClientRect(); const label = tile.querySelector(".tc-menu-tile-label"); if (!label) return []; const range = document.createRange(); range.selectNodeContents(label); const text = range.getBoundingClientRect(); return text.left < box.left || text.right > box.right || text.right > panel.right ? [label.textContent + " " + Math.round(text.left - box.left) + ".." + Math.round(text.right - box.right)] : []; }); })()`);
+		t.expect(spilled.length === 0, `every tile's word stands inside its tile, drawn smaller when long, never over the next or out of the menu: ${JSON.stringify(spilled)}`);
 		t.expect(menu?.title === "2 tasks" && menu.words.includes("Done") && menu.words.includes("Delete") === false, `«⋯» opens the menu for both: ${JSON.stringify(menu)}`);
 		const done = await tile("Done");
 		if (t.expect(done !== null, "the menu offers Done")) await tap(done);

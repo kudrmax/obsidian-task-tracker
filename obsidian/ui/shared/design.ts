@@ -75,6 +75,8 @@ export const PROPERTY = {
 	treeKept: "--tc-tree-kept",
 	/** Where the wheel at the screen's foot stands, in places: the stylesheet turns its icons and sizes its track from it. */
 	wheelAt: "--tc-wheel-at",
+	/** Where the ribbon stands, in places: the column coming to the window's left edge makes the folder button its room by it, with the strip. */
+	ribbonAt: "--tc-ribbon-at",
 	/** How far the ribbon stands into Done, 0 to 1: the wheel's window narrows to Inbox alone there (F257). */
 	wheelDone: "--tc-wheel-done",
 	/** A wheel icon's place on the wheel: how far from the window it stands, so how much it shrinks and fades. */
