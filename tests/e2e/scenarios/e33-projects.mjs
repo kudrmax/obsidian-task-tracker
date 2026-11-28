@@ -162,6 +162,21 @@ export default {
 			await t.sleep(500);
 			t.expect(JSON.stringify(treeOf(await t.file())) === JSON.stringify(after), "let go where it was lifted, it moves nowhere");
 			t.expect((await t.stand("ticks()")) - nowhere === 1, `and only its lift ticks: ${(await t.stand("ticks()")) - nowhere}`);
+
+			await t.stand("setDelay(300)");
+			const home = await t.cdp.eval(`[...document.querySelectorAll(".tc-tree-row.is-project")].findIndex((el) => el.querySelector(".tc-tree-name")?.textContent === "Отпуск")`);
+			await t.cdp.eval(`(() => { window.__tcRows = []; let run = true; window.__tcRowsStop = () => { run = false; return window.__tcRows; }; const tick = () => { if (!run) return; window.__tcRows.push([...document.querySelectorAll(".tc-tree-row.is-project")].map((el) => (el.classList.contains("is-lifted") ? "^" : "") + el.querySelector(".tc-tree-name")?.textContent)); requestAnimationFrame(tick); }; requestAnimationFrame(tick); return 1; })()`);
+			const slow = await row("Отпуск");
+			await carry(t, slow, async () => {
+				const last = await row("Ремонт");
+				return { x: last.left + 30, y: last.top + last.height - 2 };
+			});
+			await t.sleep(700);
+			const frames = await t.cdp.eval("window.__tcRowsStop()");
+			const dropped = frames.findIndex((names, i) => i > 0 && frames[i - 1].some((name) => name.startsWith("^")) && !names.some((name) => name.startsWith("^")));
+			const back = frames.slice(dropped).filter((names) => names.indexOf("Отпуск") === home).length;
+			t.expect(dropped > 0 && back === 0, `a project let go with a slow write never shows at the place it was lifted from before its new one: ${back} frames back at ${home}`);
+			await t.stand("setDelay(0)");
 		}
 
 		if (item === "plus in the tree") {
