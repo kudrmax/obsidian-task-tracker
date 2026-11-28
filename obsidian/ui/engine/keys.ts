@@ -40,5 +40,5 @@ export const KEYS: readonly ScreenKey[] = [
 	{ id: "stop-picking", name: "Let the picked tasks go", modifiers: [], key: "Escape", run: (s) => s.clearPicks(), when: (s) => s.picking || s.picked.length > 0, block: true },
 ];
 
-/** Whether the screen takes `key` now: no layer, no field, no gesture holding the pointer, and the key's own condition. */
-export const takesKeys = (s: Screen, key?: ScreenKey): boolean => s.layer === null && !s.viewMenu && !s.sources && s.sheet === null && s.entry === null && s.gesture === null && (key?.when?.(s) ?? true);
+/** Whether the screen takes `key` now: no layer (the project's menu, the full screen too), no field, no gesture holding the pointer, and the key's own condition. */
+export const takesKeys = (s: Screen, key?: ScreenKey): boolean => s.layer === null && !s.viewMenu && !s.sources && s.sheet === null && s.projectMenu === null && s.full === null && s.entry === null && !s.renamingProject && s.treeName === null && s.gesture === null && (key?.when?.(s) ?? true);

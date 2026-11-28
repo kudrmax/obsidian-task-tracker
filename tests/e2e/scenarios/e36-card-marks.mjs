@@ -9,8 +9,10 @@ const card = (title) => `[...document.querySelectorAll('[data-list] .tc-card[dat
 
 export default {
 	name: "e36-card-marks",
-	features: ["F70", "F71", "F72", "F73", "F74", "F77", "F78"],
-	async run(t) {
+	features: ["F70", "F71", "F72", "F73", "F74", "F77", "F78", "F114", "F143"],
+	cases: ["marks", "labels"],
+	async run(t, item) {
+		if (item === "labels") return labels(t);
 		await t.setStop("inbox");
 		await t.stand('addFromOutside("inbox", "Полить цветы 🔁 every day")');
 		await t.stand('addFromOutside("inbox", "Купить краску 🗂️ Дом")');
@@ -62,3 +64,28 @@ export default {
 		t.expect((await t.cdp.eval(`document.querySelector(".tc-filter-title")?.textContent ?? null`)) === null, "and chooses no project");
 	},
 };
+
+/** A label tapped in a task's menu (F114; docs/plugin/tasks.md «Метки»): set at once, the card over the menu painted, the menu open for the next. */
+async function labels(t) {
+	await t.cdp.eval(`(async () => { await window.__tcStand.setLabels(["Важно", "Быстро"]); return 1; })()`);
+	await t.setStop("inbox");
+	await t.stand('addFromOutside("inbox", "Позвонить в банк")');
+	await t.sleep(900);
+	const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
+	const at = await t.cdp.eval(`(() => { const r = ${card("Позвонить в банк")}.getBoundingClientRect(); return { x: r.left + r.width / 3, y: r.top + r.height / 2 }; })()`);
+	await tap(at);
+	await t.sleep(600);
+	const label = (name) => t.cdp.eval(`(() => { const b = [...document.querySelectorAll(".tc-menu-layer .tc-menu-tile")].find((e) => e.querySelector(".tc-menu-tile-label")?.textContent === ${JSON.stringify(name)}); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, on: b.classList.contains("is-on") }; })()`);
+	const first = await label("Важно");
+	if (!t.expect(first !== null, "the menu offers the label «Важно»")) return;
+	await tap(first);
+	await t.sleep(800);
+	const line = () => (t.stand("fileText()")).then((f) => f.split("\n").find((l) => l.includes("Позвонить в банк")) ?? "");
+	t.expect((await line()).includes("#label/Важно"), `the label is written at once: ${await line()}`);
+	t.expect(await t.cdp.eval(`!!document.querySelector(".tc-menu-layer .tc-panel:not(.is-closing)")`), "the menu stays open for the next label (F114)");
+	t.expect((await label("Важно"))?.on === true, "its tile is lit");
+	t.expect(await t.cdp.eval(`!!document.querySelector(".tc-menu-layer .tc-lifted[data-priority]")`), "the card over the menu is painted");
+	await tap(await label("Быстро"));
+	await t.sleep(800);
+	t.expect((await line()).includes("#label/Быстро") && (await line()).includes("#label/Важно"), `a second label beside the first: ${await line()}`);
+}
