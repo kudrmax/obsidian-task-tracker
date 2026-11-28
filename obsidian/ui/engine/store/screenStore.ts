@@ -223,6 +223,8 @@ interface ScreenActions {
 	setLiftedDepth(depth: number | null): void;
 	/** The carried task drawn in another list while carried: the port's preview of it there (dnd-kit's «multiple containers»). */
 	carryInto(id: string, to: Destination): void;
+	/** What a card let go on the column title of `list` means (F159, the port's): null where the title takes none. */
+	titleDrop(list: ShownList, dayOffset: number): Destination | null;
 	/** The carried task's place as it stands now (the port readies its preview). */
 	aim(id: string, to: Destination): void;
 	/** Whether `to` takes the carried task (the port's answer): a place that refuses opens no place. */
@@ -855,6 +857,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				const back = home ?? get().read;
 				if (get().shown !== back) set({ shown: back });
 			},
+			titleDrop: (list, dayOffset) => port.titleDrop(list, dayOffset),
 			carryInto(id, to) {
 				set({ shown: share(get().shown, port.preview(id, to, get().context)) });
 			},

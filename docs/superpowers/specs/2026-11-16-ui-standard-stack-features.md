@@ -101,7 +101,7 @@ Companion to [`2026-11-16-ui-standard-stack.md`](2026-11-16-ui-standard-stack.md
 - F77. Links in a title (`[[note]]`, `[[note|alias]]`, `[text](url)`, bare URLs) show by their word; other markdown shows as typed. [`docs/plugin/file.md` Строка задачи]
 - F78. A link in a title opens only from the card's copy in the menu (note in a new tab, address in the browser), never from the card itself. [`obsidian/ui/menu/TaskMenu.ts`] (code only)
 - F79. Folded task with open subtasks: two-line card, slightly taller (44 px vs 35 px): small task title in caption colour on top, the next open step (deepest first open subtask) below; counter, folder, date, repeat, description, colours from the task; the folded edge under it. [`docs/plugin/screen.md` Карточка задачи]
-- F80. Subtasks under their task, indented, with branch lines like a folder tree. [`docs/plugin/screen.md` Карточка задачи]
+- F80. Subtasks under their task, indented, without branch lines (Max, 2026-11-28; ui-engine Decision 189). [`docs/plugin/screen.md` Карточка задачи]
 - F81. A folded card shows the edge of a second card peeking under it. [`docs/plugin/screen.md` Карточка задачи]
 - F82. Card height and gap come from settings (Cards) and apply everywhere cards are drawn, including lifted copies. [`docs/plugin/settings.md` Cards]
 - F83. Desktop: right click on a card opens the menu too; double click on a card starts Rename. [`docs/plugin/screen.md` Тема и платформы; `docs/plugin/tasks.md` Меню задачи]

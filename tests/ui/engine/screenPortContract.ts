@@ -226,5 +226,16 @@ export function describeScreenPort(name: string, make: PortMaker): void {
 			expect(port.newTaskPlace(0, ["day"])?.list).toBe("day");
 			expect(port.newTaskPlace(0, ["inbox", "soon"])?.list).toBe("inbox");
 		});
+
+		it("takes a card let go on a column's title into that list (F159); Done's title takes none", async () => {
+			const port = await make(0);
+			expect(port.titleDrop("done", 0)).toBeNull();
+			const to = port.titleDrop("soon", 0);
+			expect(to).toMatchObject({ list: "soon", title: true });
+			const id = firstTask(port.read(0), "inbox");
+			expect(port.takes(id, to!)).toBe(true);
+			await port.move(id, to!);
+			expect(port.read(0).lists.soon.rows.some((row) => row.kind === "task" && row.id === id)).toBe(true);
+		});
 	});
 }
