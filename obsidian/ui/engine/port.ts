@@ -244,6 +244,8 @@ export type PlaceId = "inbox" | "backlog" | "soon" | "now" | "date";
  */
 export interface EntryDraft {
 	readonly level: string | null;
+	/** The labels chosen on the flag's panel, kept while a level hides them (the core writes a level or labels, never both). */
+	readonly labels: readonly string[];
 	readonly projects: readonly string[];
 	/** The description's line under the title: what is typed in it while it is open, null while it is closed. */
 	readonly descriptionLine: string | null;
@@ -347,6 +349,8 @@ export interface EntryBar {
 	readonly bar: readonly EntryBarGroup[];
 	/** The flag's levels, the one set (or typed as a prefix) on; `tint` the colour of the flag and the field. */
 	readonly levels: readonly LevelTile[];
+	/** The flag's labels under the levels: each on while the task is written with it, off while it can't be chosen (a level set). */
+	readonly labels: readonly { readonly name: string; readonly color: string; readonly on: boolean; readonly enabled: boolean }[];
 	readonly tint: string | null;
 	/** The Project page: the tree, each project checked while the field has it, folders not to be chosen. */
 	readonly project: ProjectPage;
@@ -750,6 +754,8 @@ export interface ScreenPort {
 	entryDraft(field: EntryField): EntryDraft;
 	/** The bar of `field`, with what is set (`draft`) and typed (`text`). */
 	entryBar(field: EntryField, draft: EntryDraft, text: string): EntryBar;
+	/** What is set once the flag's label `name` is tapped: on when the task is not written with it, else off (the core's quick entry). */
+	entryLabel(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft;
 	/**
 	 * Where the field goes for a place picked on the bar (`date` with Date): the end of that list or day, when it is one of
 	 * the lists the screen can bring into sight (`reach`); else the field stays and the task is written there.

@@ -815,6 +815,10 @@ export class CorePort implements ScreenPort {
 		return this.entry.bar(field, draft, text);
 	}
 
+	entryLabel(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft {
+		return this.entry.label(field, draft, text, name);
+	}
+
 	entryEnded(field: EntryField): void {
 		this.entry.ended(field);
 	}

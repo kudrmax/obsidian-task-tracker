@@ -10,7 +10,7 @@ export type { Stop };
 
 /** Nothing came or went: one object, so a selector of it draws nothing again. */
 const NONE: ReadonlySet<string> = new Set();
-const NO_DRAFT: EntryDraft = { level: null, projects: [], descriptionLine: null, section: false, repeat: null };
+const NO_DRAFT: EntryDraft = { level: null, labels: [], projects: [], descriptionLine: null, section: false, repeat: null };
 /** The search with nothing typed: nothing shows (F253). */
 const NOTHING_FOUND = { query: "", groups: [] } as const;
 /** No field open: what closing one leaves. */
@@ -334,6 +334,8 @@ interface ScreenActions {
 	typeEntry(text: string): void;
 	/** A level's tile on the bar: set, or taken off when it was the one set. */
 	draftLevel(prefix: string): void;
+	/** A label's tile on the flag's panel tapped: the port says what is set then; the panel stays open. */
+	draftLabel(name: string): void;
 	/** A project's check on the bar's Project page: on beside the others, or off (the core's `toggleProject`). */
 	toggleProject(name: string): void;
 	/** No project: every project off. */
@@ -1111,6 +1113,10 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			draftLevel(prefix) {
 				const draft = get().draft;
 				set({ draft: { ...draft, level: draft.level === prefix ? null : prefix } });
+			},
+			draftLabel(name) {
+				const { entry, draft, entryText } = get();
+				if (entry) set({ draft: port.entryLabel(entry, draft, entryText, name) });
 			},
 			toggleProject(name) {
 				const draft = get().draft;
