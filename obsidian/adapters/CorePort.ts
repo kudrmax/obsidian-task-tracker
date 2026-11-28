@@ -1,5 +1,5 @@
-import { levelRange, sameSlot, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayService, type DropColumn, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, projectNodeOf, type ProjectsNodeId, type UndoService } from "../../core/application/contracts";
-import type { ScreenContext, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, RenameStart, ScreenData, ScreenPort } from "../ui/engine/port";
+import { DIVIDER_SNAP, viewPlates, type ColumnList, groupPlaceOf, SectionNameEntry, levelRange, sameSlot, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayService, type DropColumn, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, projectNodeOf, type ProjectsNodeId, type UndoService } from "../../core/application/contracts";
+import type { ScreenContext, SectionNameEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, RenameStart, ScreenData, ScreenPort } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
 import { WriteQueue } from "./WriteQueue";
 import { ListCards } from "./ListCards";
@@ -31,7 +31,7 @@ type CoreMove =
 /** The context of every task: no project chosen. */
 const EVERY = "";
 
-const COLUMNS: Readonly<Record<ListId, DropColumn>> = { inbox: "inbox", soon: "soon", day: "day" };
+const COLUMNS: Readonly<Record<ListId, DropColumn>> = { inbox: "inbox", backlog: "backlog", soon: "soon", day: "day" };
 
 /**
  * What every screen's port over the core shares (Decision 145): the core's held read of the file, taken anew when the
@@ -217,7 +217,7 @@ export class CorePort implements ScreenPort {
 			if (this.cache.size > 16) this.cache.clear();
 			const date = this.dateOf(dayOffset);
 			const screen = this.reader.screen(date);
-			data = this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) });
+			data = this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plate());
 			this.cache.set(key, data);
 		}
 		return data;
@@ -237,10 +237,10 @@ export class CorePort implements ScreenPort {
 		this.use(context);
 		const move = this.moveOf(id, to);
 		const date = this.dateOf(to.dayOffset);
-		if (!move || move.kind === "home") return this.read(to.dayOffset);
+		if (!move || move.kind === "home") return this.read(to.dayOffset, context);
 		if (move.kind === "slot") return this.drawn(date, { id, ...this.core.days.boundary().spanOf(move.slot, date) });
 		const { screen } = this.reader.dropPreview(move.tasks, move.to, move.day);
-		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) });
+		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plate());
 	}
 
 	/** Nothing changes where the core leaves the task as it is: a card let go where it was lifted (`placeOfDrop`), a time it has already (`sameSlot`). */
@@ -283,7 +283,80 @@ export class CorePort implements ScreenPort {
 		await this.refresh();
 	}
 
+	firstStepView(id: string, dayOffset: number, context?: ScreenContext): ScreenData {
+		this.use(context);
+		const item = this.reader.item(id);
+		const date = this.dateOf(dayOffset);
+		if (!item) return this.read(dayOffset, context);
+		const screen = this.core.tasks.firstStepScreen(this.reader.screen(date), item.key);
+		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plate());
+	}
+
+	/** A write that fails is said by the host's notice, and the screen reads the file as it is. */
+	async firstStep(id: string, text: string): Promise<void> {
+		const item = this.reader.item(id);
+		try {
+			if (item) await this.core.tasks.firstStep(item.key, text);
+		} catch (error) {
+			this.core.onError(error);
+		} finally {
+			await this.refresh();
+		}
+	}
+
+	async fold(id: string): Promise<void> {
+		const item = this.reader.item(id);
+		if (!item) return;
+		await this.core.tasks.toggleCollapsed(item.key);
+		await this.refresh();
+	}
+
+	sectionNameEnd(how: SectionNameEnd, text: string): string | null {
+		let name: string | null = null;
+		const entry = new SectionNameEntry((ended) => (name = ended));
+		if (how === "enter") entry.enter(text);
+		else if (how === "escape") entry.escape();
+		else entry.blur();
+		return name;
+	}
+
+	async renameSection(list: ListId, dayOffset: number, section: string, name: string): Promise<void> {
+		const found = this.sectionOf(list, dayOffset, section);
+		if (!found?.group.menu?.rename) return;
+		await this.core.tasks.renameGroup(found.list, found.group.menu.section, name);
+		await this.refresh();
+	}
+
+	async removeSection(list: ListId, dayOffset: number, section: string): Promise<void> {
+		const found = this.sectionOf(list, dayOffset, section);
+		if (!found?.group.menu?.remove) return;
+		await this.core.tasks.removeGroup(found.list, found.group.menu.section);
+		await this.refresh();
+	}
+
+	sectionMoves(list: ListId, dayOffset: number, section: string, before: string | null): boolean {
+		return this.groupMove(list, dayOffset, section, before) !== null;
+	}
+
+	async moveSection(list: ListId, dayOffset: number, section: string, before: string | null): Promise<void> {
+		const move = this.groupMove(list, dayOffset, section, before);
+		if (!move) return;
+		await this.core.tasks.moveGroup(move.list, move.name, move.place);
+		await this.refresh();
+	}
+
+	previewSection(list: ListId, dayOffset: number, section: string, before: string | null, context?: ScreenContext): ScreenData {
+		this.use(context);
+		const move = this.groupMove(list, dayOffset, section, before);
+		if (!move) return this.read(dayOffset, context);
+		const date = this.dateOf(dayOffset);
+		const screen = this.reader.groupPreview(move.list, move.name, move.place, date);
+		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plate());
+	}
+
 	readonly listBounds = LIST_WIDTHS;
+
+	readonly slowSpeed = DIVIDER_SNAP.slowSpeed;
 
 	listWidths(share: number, viewWidth: number, dividerWidth: number): ListWidths {
 		return listWidths(share, viewWidth, dividerWidth);
@@ -438,6 +511,31 @@ export class CorePort implements ScreenPort {
 		return this.reader.item(id) ? id : null;
 	}
 
+	/** The column `list` of the day `dayOffset` as it draws, and the grouped list whose sections it shows; null for one that shows none. */
+	private columnOf(list: ListId, dayOffset: number): { readonly column: ColumnList; readonly list: NonNullable<ColumnList["sections"]>["list"] } | null {
+		const column = this.drawing.column(this.reader.screen(this.dateOf(dayOffset)), COLUMNS[list]);
+		return column.sections ? { column, list: column.sections.list } : null;
+	}
+
+	/** The group of `list` whose header is `section`, and its grouped list. */
+	private sectionOf(list: ListId, dayOffset: number, section: string) {
+		const found = this.columnOf(list, dayOffset);
+		const group = found?.column.groups.find((g) => g.header && g.id === section);
+		return found && group ? { list: found.list, group } : null;
+	}
+
+	/** Where the section lifted goes let go before `before` (the core's `groupPlaceOf` over the headers the column draws); null at its own place. */
+	private groupMove(list: ListId, dayOffset: number, section: string, before: string | null) {
+		const found = this.columnOf(list, dayOffset);
+		if (!found) return null;
+		const groups = found.column.groups.filter((g) => g.header);
+		const lifted = groups.findIndex((g) => g.id === section);
+		const slot = before === null ? groups.length : groups.findIndex((g) => g.id === before);
+		if (lifted < 0 || slot < 0) return null;
+		const place = groupPlaceOf(groups.map((g) => g.name), lifted, slot);
+		return place && { list: found.list, name: groups[lifted].name, place };
+	}
+
 	/** The day `dayOffset` days from today, as the core steps days. */
 	private dateOf(dayOffset: number): LocalDate {
 		return this.core.days.step(this.core.days.today(), dayOffset);
@@ -446,7 +544,7 @@ export class CorePort implements ScreenPort {
 	/** The held read's screen of `date`, a task held by a dot drawn at `held`. */
 	private drawn(date: LocalDate, held: ScreenSource["held"] | null): ScreenData {
 		const screen = this.reader.screen(date);
-		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date), ...(held && { held }) });
+		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date), ...(held && { held }) }, this.plate());
 	}
 
 	private itemOf(id: string): TaskItem {
@@ -476,6 +574,11 @@ export class CorePort implements ScreenPort {
 		const place = new ListCards(this.drawing.column(this.reader.screen(day), column), id).dropOf(to);
 		if (place === null) return null;
 		return place === "home" ? { kind: "home" } : { kind: "drop", tasks, to: { kind: "place", column, place }, day };
+	}
+
+	/** An empty list's plate (F64): the core's plates for this screen's filter in the ribbon's mode (`viewPlates`, as `ViewChoice.plates`). */
+	private plate(): Readonly<Record<DropColumn, string | null>> {
+		return viewPlates(this.filter()?.node ?? null, "twoColumns");
 	}
 
 	/** The screen drawn in `context` (every task when absent) from now on. */
