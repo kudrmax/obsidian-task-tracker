@@ -70,6 +70,8 @@ export interface SectionRow {
 	readonly id: string;
 	/** Who the section is (the core's `ListGroup.id`): what a destination, a menu and a move name it by. */
 	readonly section: string;
+	/** The list it heads: Done draws none. */
+	readonly list: ListId;
 	readonly title: string;
 	readonly tasks: number;
 	/** The tasks outside any section: its name in the quieter ink. */
@@ -566,6 +568,8 @@ export interface ListAbilities {
 	readonly pick: boolean;
 	readonly carry: boolean;
 	readonly type: boolean;
+	/** A card let go on its title goes into the list (Decision 190): its title is a drop target. */
+	readonly titleDrop: boolean;
 }
 
 /** A row of «⋯» the assistant offers (the core's `AssistantOffer`, F261–F263): Best task, or Stop while its run waits, its icon a spinning ring then. */
@@ -713,6 +717,10 @@ export interface ScreenPort {
 	onDayStartMoved(listener: () => void): () => void;
 	/** The present minute from today's start and the clock's time as the now line writes it: «14:20». */
 	now(): Now;
+	/** `listener` at the start of every minute by the port's clock (the core's `onMinute`): the store's one minute tick. Returns the stop. */
+	onMinute(listener: () => void): () => void;
+	/** `run` once, `ms` from now, by the core's timers (`wait`): a gesture's wait at an edge, a carry told again. Returns the cancel. */
+	wait(ms: number, run: () => void): () => void;
 	/**
 	 * The screen as it will stand once `move(id, to)` is written: drawn while the task is carried and at the drop, before
 	 * the write's read-back. Writes made and not yet read back are in it already.
@@ -766,6 +774,10 @@ export interface ScreenPort {
 	entryBar(field: EntryField, draft: EntryDraft, text: string): EntryBar;
 	/** What is set once the flag's label `name` is tapped: on when the task is not written with it, else off (the core's quick entry). */
 	entryLabel(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft;
+	/** What is set once the flag's level `prefix` is tapped: that level, or none when the task has it already (the core's quick entry). */
+	entryLevel(field: EntryField, draft: EntryDraft, text: string, prefix: string): EntryDraft;
+	/** What is set once the bar's Project page's `name` is tapped: on beside the others, or off (the core's quick entry). */
+	entryProject(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft;
 	/**
 	 * Where the field goes for a place picked on the bar (`date` with Date): the end of that list or day, when it is one of
 	 * the lists the screen can bring into sight (`reach`); else the field stays and the task is written there.
@@ -868,7 +880,7 @@ export interface ScreenPort {
 	bulkMenu(ids: readonly string[], dayOffset: number): TaskMenuModel;
 	/** Writes what was tapped in the bulk menu on every picked task, in one write; resolves to their ids as the file now has them (null for one gone). */
 	actAll(ids: readonly string[], action: MenuAction, dayOffset: number): Promise<readonly (string | null)[]>;
-	/** The picked tasks that go along when `lifted`, one of them, is carried (the core's `carried`, F149): the others, but those under another picked one. */
+	/** The picked tasks that go along when `lifted` is carried (the core's `carried`, F149): the others, but those under another picked one; none when `lifted` is not picked. */
 	carriedWith(lifted: string, picked: readonly string[]): readonly string[];
 	/** Nothing picked, Select tasks off (the core's `NO_PICKS`): a screen's picks as it opens. */
 	readonly noPicks: Picks;
@@ -887,6 +899,10 @@ export interface ScreenPort {
 	readonly listBounds: { readonly min: number; readonly max: number };
 	listWidths(share: number, viewWidth: number, dividerWidth: number): ListWidths;
 	listShareOf(width: number, viewWidth: number, dividerWidth: number): number;
+	/** The share a device that kept none opens with (the core's `DEFAULT_LIST_SHARE`). */
+	readonly openingShare: number;
+	/** The projects tree's bounds and middle beside the lists (the core's `treeWidths`): what its divider moves within. */
+	treeWidths(viewWidth: number, dividerWidth: number): ListWidths;
 	/** Where the divider dragged to make the list `wanted` wide stands, the finger moving at `speed` px/ms: held to the middle when brought there slowly. */
 	dividerAt(wanted: number, widths: ListWidths, speed: number): DividerStop;
 }

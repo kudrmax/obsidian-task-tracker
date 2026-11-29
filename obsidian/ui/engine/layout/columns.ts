@@ -62,6 +62,15 @@ export function stopShowing(stop: Stop, list: ShownList): Stop {
 	return [...STOPS].reverse().find((other) => other !== "calendar" && shows(other)) ?? stop;
 }
 
+/**
+ * The stop a tap on the wheel's icon of `list` turns to from `stop` (`stopShowing`); the calendar's own for none. From
+ * Done the wheel leaves it, as Inbox's own stop does (F257).
+ */
+export function wheelStop(stop: Stop, list: ListId | null): Stop {
+	if (list === null) return "calendar";
+	return stopShowing(stop === "done" ? "inbox" : stop, list);
+}
+
 /** How far the strip stands from its start at a stop, in columns: where the ribbon's gestures take it. */
 export const offsetOf = (stop: Stop): number => (stop === "done" ? DONE : STRIP.indexOf(shownAt(stop)[0]));
 

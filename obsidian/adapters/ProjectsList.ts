@@ -39,7 +39,7 @@ export class ProjectsList {
 		const cards: Record<string, CardFace> = {};
 		let at = 0;
 		for (const section of this.view.sections) {
-			if (section.header) rows.push({ kind: "section", id: headerId(section.key), section: headerId(section.key), title: section.title ?? "", tasks: section.cards.length, ungrouped: false, menu: null, plate: section.plate ? emptyLabel : null, reorder: false });
+			if (section.header) rows.push({ kind: "section", id: headerId(section.key), section: headerId(section.key), list: "projects", title: section.title ?? "", tasks: section.cards.length, ungrouped: false, menu: null, plate: section.plate ? emptyLabel : null, reorder: false });
 			for (const row of section.rows) {
 				const id = this.ids[at++];
 				const face = drawing.face(row.item, null);

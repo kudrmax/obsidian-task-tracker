@@ -1,5 +1,5 @@
 import type { SettingsSchema } from "./infrastructure/PluginSettings";
-import { DEFAULT_ZOOM_HOUR, type Zoom } from "../core/application/contracts";
+import { DEFAULT_LIST_SHARE, DEFAULT_ZOOM_HOUR, type Zoom } from "../core/application/contracts";
 import { settingsFrom, type TaskCalendarSettings } from "../core/settings";
 
 /**
@@ -13,7 +13,7 @@ export interface ViewSettings {
 	readonly treeWidth: number | null;
 }
 
-const VIEW_DEFAULTS: ViewSettings = { listShare: 0.5, zoom: DEFAULT_ZOOM_HOUR, treeWidth: null };
+const VIEW_DEFAULTS: ViewSettings = { listShare: DEFAULT_LIST_SHARE, zoom: DEFAULT_ZOOM_HOUR, treeWidth: null };
 
 const DEVICE_KEYS = ["listShare", "zoom", "treeWidth"] as const satisfies readonly (keyof ViewSettings)[];
 

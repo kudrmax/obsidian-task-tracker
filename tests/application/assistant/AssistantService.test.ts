@@ -182,6 +182,17 @@ describe("a run under way", () => {
 		expect(transport.asked[0].stop.stopped).toBe("user");
 	});
 
+	it("a tap on the row runs it while nothing runs, and stops the run under way (its row's Stop)", async () => {
+		const { assistant } = rig();
+		const run = assistant.tap(BEST);
+		expect(run).not.toBeNull();
+		await settle();
+		expect(assistant.offers("more")[0].running).toBe(true);
+		expect(assistant.tap(BEST)).toBeNull();
+		expect(await run).toEqual({ kind: "stopped" });
+		expect(assistant.busy).toBe(false);
+	});
+
 	it("stopped before the question goes out, asks nothing", async () => {
 		const { assistant, transport } = rig();
 		const run = assistant.press(BEST);

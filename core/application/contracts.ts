@@ -50,7 +50,7 @@ export { MOST_CARD_COLORS } from "./marks";
 /** Where a card may go among cards with levels, and what a gap among them means: the nesting rules of the file. */
 export { fitLevel, gapOfPlace, levelRange, placeOfGap, shiftLevel, type GapPlace, type Header, type LevelCard, type ListCard, type ListPlace } from "./nesting";
 /** What a drop in a gap means, and none when it changes nothing; which section a gap is in; where a lifted section goes. */
-export { gapAt, groupPlaceOf, placeOfDrop, sameGap } from "./nesting";
+export { gapAt, groupPlaceOf, levelsBetween, placeOfDrop, sameGap } from "./nesting";
 /** Typing tasks in place: every rule of the quick entry, the frontend drawing its state and turning gestures into its calls. */
 export { QuickEntrySession, type EntryAt, type EntryBarAction, type EntryBarGroup, type EntryDrawing, type EntryProject, type EntrySpot, type EntryState, type ListEntry as EntryInList, type PendingText, type PlaceChoice, type PlaceMove, type QuickEntryTasks, type QuickEntryView, type StackAt, type StackEntry, type WriteLine } from "./QuickEntrySession";
 /** Where the screen stands, the lists each place shows, and the place a list is shown from. */
@@ -79,7 +79,11 @@ export { projectsEntryLook, type EntryListLook, type EntryPart } from "./project
 export { grownStart, type GrownWidth, type TitleFit, type WholeRoom, wholeWidth } from "./wholeCard";
 import type { FunnelAt as FunnelAtOf, FunnelPlace as FunnelPlaceOf } from "./screenPlaces";
 /** What Enter, Escape and a tap elsewhere mean for a section's name typed in place. */
-export { SectionNameEntry } from "./SectionNameEntry";
+export { SectionNameEntry, sectionNameEnd, type SectionNameEvent } from "./SectionNameEntry";
+/** What each list of a screen does (`ScreenList`: a funnel column, Done, By project's), and where its cards open their menu from. */
+export { foundDrawsDone, screenCardFrom, screenListColumn, screenListDoes, type ScreenList, type ScreenListDoes, searchShowsPaths } from "./screenLists";
+/** The screen's own words: a missing tasks file, a menu of picked tasks. */
+export { missingFileWords, type MissingFileWords, pickedWords, type PickedWords } from "./screenWords";
 /** What a task menu's repeat page writes: a rule changed there as the menu closes, unless it is the task's own again; Remove at once. */
 export { RepeatPage } from "./RepeatPage";
 /** When the full screen's description editor writes, and when a change made elsewhere replaces what it shows. */
@@ -104,7 +108,7 @@ export { CARD_GAPS, CARD_HEIGHTS, DEFAULT_CARD_SIZE } from "../settings";
 /** A date as the quick entry's place button and the sources window write it: `5 Nov`. */
 export { dayMonth } from "./dayLabels";
 /** The list column's width beside the calendar: drawn, its bounds, its middle, and the share a divider let go saves. */
-export { allColumnsDividerAt, allColumnsShare, allColumnsWidthAt, allColumnsWidths, DIVIDER_SNAP, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths } from "./listWidth";
+export { allColumnsDividerAt, allColumnsShare, allColumnsWidthAt, allColumnsWidths, DEFAULT_LIST_SHARE, DIVIDER_SNAP, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, treeWidths } from "./listWidth";
 export type { Clock } from "./ports";
 
 /** A priority level, its colours in the order the settings offer them. */
@@ -1990,6 +1994,10 @@ export interface DayService {
 	onDayChange(listener: (change: DayChange) => void, ready?: () => boolean): () => void;
 	/** A minute's check that waited for a listener to be ready runs now; without one waiting, nothing happens. */
 	catchUp(): void;
+	/** `run` once, `ms` from now, by the host's timers (the core's `Timers`): a screen's waits. Returns the cancel. */
+	wait(ms: number, run: () => void): () => void;
+	/** `listener` at the start of every minute by the clock, until the returned stop: the screen's one minute tick. */
+	onMinute(listener: () => void): () => void;
 }
 
 /** An hour Day starts at offers: the hour, and how the clock writes it. */
@@ -2529,6 +2537,11 @@ export interface AssistantService {
 	 * while the menu stayed open): nothing happens, so a stale Stop never starts a call.
 	 */
 	stop(actionId: string, target?: AssistantTarget): void;
+	/**
+	 * A tap on a row as its offer stands: `press` while it is not `running` (its outcome), Stop while it is (null). One
+	 * call for a frontend that draws `offers` and turns a tap into the row's own effect.
+	 */
+	tap(actionId: string, target?: AssistantTarget): Promise<AssistantOutcome> | null;
 	/** Stops every run, each resolving `stopped`: the plugin's unload. */
 	stopAll(): void;
 	/** Fires when `busy` or an offer changes, the chosen model included. Returns the unsubscribe. */

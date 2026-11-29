@@ -750,12 +750,14 @@ interface TitleData {
 
 /**
  * A column's title (F159; the old plugin's `ListDrop` title): a task's card let go on it goes into its list at the end of
- * the part without a section, the port's `titleDrop`; it lights while a card that it takes is over it. A day's page drawn
- * beside the shown day (`away`) takes nothing.
+ * the part without a section, the port's `titleDrop`; it lights while a card that it takes is over it. A list whose title
+ * takes no card (`listDoes(list).titleDrop`) and a day's page drawn beside the shown day (`away`) take nothing.
  */
 export function useTitleTarget(list: ShownList, day: number | null, away: boolean): { readonly ref: (element: HTMLElement | null) => void; readonly hot: boolean } {
+	const api = useScreenApi();
 	const data = useMemo((): TitleData => ({ list, day }), [list, day]);
-	const { setNodeRef, isOver } = useDroppable({ id: day === null ? `${TITLE_TARGET}${list}` : `${TITLE_TARGET}${list}@${day}`, disabled: away || list === "done" || list === "projects", data });
+	const takes = useMemo(() => api.getState().listDoes(list).titleDrop, [api, list]);
+	const { setNodeRef, isOver } = useDroppable({ id: day === null ? `${TITLE_TARGET}${list}` : `${TITLE_TARGET}${list}@${day}`, disabled: away || !takes, data });
 	return { ref: setNodeRef, hot: isOver };
 }
 

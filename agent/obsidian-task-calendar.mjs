@@ -3360,6 +3360,7 @@ function bulkMenuOf(items, today, levels, labels, offer, projects = [], froms = 
 }
 function carriedWith(lifted2, picked2) {
   const id = keyId(lifted2);
+  if (!picked2.some((key) => keyId(key) === id)) return [];
   return picked2.filter((key) => keyId(key) !== id && !picked2.some((other) => other !== key && isUnder(key, other)));
 }
 
@@ -4414,6 +4415,12 @@ var AssistantServiceImpl = class {
     const key = runKey(action.id, target);
     return this.runs.get(key)?.outcome ?? this.start(action, target, key);
   }
+  tap(actionId, target = MORE) {
+    const action = this.actions.find((each) => each.id === actionId);
+    if (!action || !this.runs.has(runKey(action.id, target))) return this.press(actionId, target);
+    this.stop(actionId, target);
+    return null;
+  }
   stop(actionId, target = MORE) {
     this.runs.get(runKey(this.actionOf(actionId).id, target))?.stop.stop("user");
   }
@@ -4970,11 +4977,12 @@ function dayOpening(date, boundary, today, now, hour) {
   return date === today ? { kind: "now", minute: boundary.offsetOf(date, now) } : { kind: "hour", minute: boundary.offsetOfHour(hour) };
 }
 var DayServiceImpl = class {
-  constructor(clock, settings, tasks, ticker) {
+  constructor(clock, settings, tasks, ticker, timers) {
     this.clock = clock;
     this.settings = settings;
     this.tasks = tasks;
     this.ticker = ticker;
+    this.timers = timers;
     this.listeners = /* @__PURE__ */ new Map();
     /** The day the last check saw as today. */
     this.seen = null;
@@ -4983,6 +4991,21 @@ var DayServiceImpl = class {
     /** A minute's check came while a listener was not ready: it runs as soon as one catches up. */
     this.missed = false;
     this.stop = null;
+  }
+  wait(ms, run) {
+    const id = this.timers.set(run, ms);
+    return () => this.timers.clear(id);
+  }
+  onMinute(listener) {
+    let stop2 = () => void 0;
+    const next = () => {
+      stop2 = this.wait(MINUTE_MS5 - this.clock.now().getTime() % MINUTE_MS5, () => {
+        next();
+        listener();
+      });
+    };
+    next();
+    return () => stop2();
   }
   today() {
     return this.boundary().dayOf(this.clock.now());
@@ -5133,6 +5156,10 @@ function placeOfDrop(cards, place, home) {
 function groupPlaceOf(groups, lifted2, slot) {
   if (slot === lifted2 || slot === lifted2 + 1) return null;
   return slot >= groups.length ? "end" : { before: groups[slot] };
+}
+function levelsBetween(above, below) {
+  const cards = [...above === null ? [] : [{ level: above, group: null }], ...below === null ? [] : [{ level: below, group: null }]];
+  return levelRange(cards, above === null ? 0 : 1, null);
 }
 
 // core/application/fullTree.ts
@@ -6091,6 +6118,7 @@ function grown(list, height, fade) {
 
 // core/application/listWidth.ts
 var LIST_WIDTHS = { min: 110, max: 280 };
+var DEFAULT_LIST_SHARE = 0.5;
 function listWidths(share, viewWidth, dividerWidth) {
   const columns = viewWidth - dividerWidth;
   const max = Math.max(LIST_WIDTHS.max, columns - LIST_WIDTHS.min);
@@ -6098,6 +6126,9 @@ function listWidths(share, viewWidth, dividerWidth) {
 }
 function listShareOf(width, viewWidth, dividerWidth) {
   return width / (viewWidth - dividerWidth);
+}
+function treeWidths(viewWidth, dividerWidth) {
+  return listWidths(0, viewWidth, dividerWidth);
 }
 var DIVIDER_SNAP = { distance: 8, slowSpeed: 0.08 };
 function dividerAt(wanted, widths, speed) {
@@ -6822,6 +6853,44 @@ function grownStart(start2, size, grown2, room, margin) {
 function sectionNameEnd(ended, event, text) {
   if (ended) return { ended: true };
   return { ended: true, end: { name: event === "enter" ? text : null } };
+}
+
+// core/application/screenLists.ts
+var COLUMN_DOES = { pick: true, carry: true, type: true, titleDrop: true };
+var DOES = {
+  day: COLUMN_DOES,
+  soon: COLUMN_DOES,
+  inbox: COLUMN_DOES,
+  backlog: COLUMN_DOES,
+  done: { pick: false, carry: false, type: false, titleDrop: false },
+  projects: { pick: true, carry: true, type: true, titleDrop: false }
+};
+function screenListDoes(list) {
+  return DOES[list];
+}
+function screenListColumn(list) {
+  return list === "done" || list === "projects" ? null : list;
+}
+function screenCardFrom(list, item) {
+  if (list === "projects" && item) return listCardMenuFrom(item);
+  return screenListColumn(list) ?? "done";
+}
+function foundDrawsDone(screen) {
+  return screen.kind === "list" && screen.list === "done";
+}
+function searchShowsPaths(node) {
+  return node !== null;
+}
+
+// core/application/screenWords.ts
+function missingFileWords(path) {
+  return { text: `No tasks file at ${path}`, create: "Create file" };
+}
+function tasksCount(count) {
+  return count === 1 ? "1 task" : `${count} tasks`;
+}
+function pickedWords(count) {
+  return { title: tasksCount(count), deleteLabel: `Delete ${tasksCount(count)}` };
 }
 
 // core/application/RepeatPage.ts
@@ -8841,7 +8910,7 @@ var TaskReads = class {
       panel: { rows: panelRows(tree, s?.doc ?? null, state), open: reason !== null, reason, docked: wide, dimCloses: reason === "button" && !wide, missing: s === null },
       plus: plusOf(view.mode, reason !== null),
       topRow: node !== null || view.mode !== "twoColumns",
-      searchPaths: filter !== null,
+      searchPaths: searchShowsPaths(node),
       place: funnelPlaceOf(state.place)
     };
   }
@@ -8868,7 +8937,7 @@ var TaskReads = class {
     const node = projectNodeOf(name);
     const closed = nodeHeader(node, tree, s.doc).closed;
     const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc), rows: this.rows });
-    return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: true, place: funnelPlaceOf(this.source.screen().place) };
+    return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: searchShowsPaths(node), place: funnelPlaceOf(this.source.screen().place) };
   }
   /** The view before the first read: the device's state alone (`firstViewOf`). */
   firstView(wide, note) {
@@ -10714,7 +10783,7 @@ function composeCore(ports) {
   const undo = new UndoHistory(ports.tasksFile, identity);
   const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows);
   const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
-  const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker);
+  const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker, ports.timers);
   const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });
   const assistant = new AssistantServiceImpl({ tasks, steps: undo, settings: ports.settings, timers: ports.timers, models: ports.models });
   const agent = new AgentReads({ tasks, days, calendars, assistant, screenSettings: new ScreenSettingsImpl(ports.settings), clock: ports.clock, storedTasks: ports.storedTasks ?? (() => ports.tasksFile.read()) });
@@ -11561,6 +11630,15 @@ var RULES = {
   repeatSentence,
   onTheDay,
   canPick,
+  screenListDoes,
+  screenListColumn,
+  screenCardFrom,
+  foundDrawsDone,
+  searchShowsPaths,
+  levelsBetween,
+  treeWidths,
+  missingFileWords,
+  pickedWords,
   togglePick,
   pickRun,
   tapPick,
@@ -11574,7 +11652,7 @@ var RULES = {
   shownChange: (before, after) => shownChange(settingsOf(before), settingsOf(after)),
   undoNotice
 };
-var CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
+var CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, DEFAULT_LIST_SHARE, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
 var TIMELINE = {
   zoomLevels: (c) => zoomLevelsOf(c.context.settings?.trim() ? JSON.parse(c.context.settings) : null)
 };

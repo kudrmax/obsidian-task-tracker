@@ -4,7 +4,7 @@ import type { IconName } from "../../shared/icons";
 import type { FollowGestures } from "../gestures/FollowRibbon";
 import { StripWheel } from "../gestures/RibbonTrack";
 import { useWheelTurn } from "../gestures/WheelTurn";
-import { CALENDAR, offsetOf, standAt, type Stop, stopShowing } from "../layout/columns";
+import { CALENDAR, offsetOf, standAt, wheelStop } from "../layout/columns";
 import type { ListId } from "../port";
 import { useData, useScreen, useScreenApi } from "../store";
 import { Icon } from "./Icon";
@@ -18,11 +18,6 @@ const ICONS: readonly { readonly name: IconName; readonly label: string; readonl
 	{ name: "calendar", label: "Calendar", shows: null },
 ];
 
-/**
- * The stop a tap on an icon turns to: where it stands, when it shows the icon's column; else the nearest that does; the
- * calendar's own for the calendar. From Done the wheel leaves it, as Inbox's own stop does (F257).
- */
-const stopFor = (list: ListId | null, from: Stop): Stop => (list === null ? "calendar" : stopShowing(from === "done" ? "inbox" : from, list));
 
 /**
  * The wheel at the bottom centre (F28–F30, F33; the design's «Колёсико»): a window two icons wide stands still, the four
@@ -71,7 +66,7 @@ export const Wheel = memo(function Wheel({ at }: { readonly at: FollowGestures["
 			return;
 		}
 		const from = api.getState().stop;
-		const to = stopFor(list, from);
+		const to = wheelStop(from, list);
 		if (to !== from) go(offsetOf(from), offsetOf(to));
 	};
 	const reel = (lens: boolean) => (

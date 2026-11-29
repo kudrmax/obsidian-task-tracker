@@ -4258,6 +4258,7 @@ ${key.title}`.toLowerCase();
 
   // core/application/listWidth.ts
   var LIST_WIDTHS = { min: 110, max: 280 };
+  var DEFAULT_LIST_SHARE = 0.5;
   function listWidths(share, viewWidth, dividerWidth) {
     const columns = viewWidth - dividerWidth;
     const max = Math.max(LIST_WIDTHS.max, columns - LIST_WIDTHS.min);
@@ -4265,6 +4266,9 @@ ${key.title}`.toLowerCase();
   }
   function listShareOf(width, viewWidth, dividerWidth) {
     return width / (viewWidth - dividerWidth);
+  }
+  function treeWidths(viewWidth, dividerWidth) {
+    return listWidths(0, viewWidth, dividerWidth);
   }
   var DIVIDER_SNAP = { distance: 8, slowSpeed: 0.08 };
   function dividerAt(wanted, widths, speed) {
@@ -4642,6 +4646,10 @@ ${key.title}`.toLowerCase();
   function groupPlaceOf(groups, lifted2, slot) {
     if (slot === lifted2 || slot === lifted2 + 1) return null;
     return slot >= groups.length ? "end" : { before: groups[slot] };
+  }
+  function levelsBetween(above, below) {
+    const cards = [...above === null ? [] : [{ level: above, group: null }], ...below === null ? [] : [{ level: below, group: null }]];
+    return levelRange(cards, above === null ? 0 : 1, null);
   }
 
   // core/application/placeChoices.ts
@@ -5142,6 +5150,7 @@ ${key.title}`.toLowerCase();
   }
   function carriedWith(lifted2, picked2) {
     const id = keyId(lifted2);
+    if (!picked2.some((key) => keyId(key) === id)) return [];
     return picked2.filter((key) => keyId(key) !== id && !picked2.some((other) => other !== key && isUnder(key, other)));
   }
 
@@ -6093,6 +6102,44 @@ ${key.title}`.toLowerCase();
   function sectionNameEnd(ended, event, text) {
     if (ended) return { ended: true };
     return { ended: true, end: { name: event === "enter" ? text : null } };
+  }
+
+  // core/application/screenLists.ts
+  var COLUMN_DOES = { pick: true, carry: true, type: true, titleDrop: true };
+  var DOES = {
+    day: COLUMN_DOES,
+    soon: COLUMN_DOES,
+    inbox: COLUMN_DOES,
+    backlog: COLUMN_DOES,
+    done: { pick: false, carry: false, type: false, titleDrop: false },
+    projects: { pick: true, carry: true, type: true, titleDrop: false }
+  };
+  function screenListDoes(list) {
+    return DOES[list];
+  }
+  function screenListColumn(list) {
+    return list === "done" || list === "projects" ? null : list;
+  }
+  function screenCardFrom(list, item) {
+    if (list === "projects" && item) return listCardMenuFrom(item);
+    return screenListColumn(list) ?? "done";
+  }
+  function foundDrawsDone(screen) {
+    return screen.kind === "list" && screen.list === "done";
+  }
+  function searchShowsPaths(node) {
+    return node !== null;
+  }
+
+  // core/application/screenWords.ts
+  function missingFileWords(path) {
+    return { text: `No tasks file at ${path}`, create: "Create file" };
+  }
+  function tasksCount(count) {
+    return count === 1 ? "1 task" : `${count} tasks`;
+  }
+  function pickedWords(count) {
+    return { title: tasksCount(count), deleteLabel: `Delete ${tasksCount(count)}` };
   }
 
   // core/application/RepeatPage.ts
@@ -7163,7 +7210,7 @@ ${key.title}`.toLowerCase();
         panel: { rows: panelRows(tree, s?.doc ?? null, state), open: reason !== null, reason, docked: wide, dimCloses: reason === "button" && !wide, missing: s === null },
         plus: plusOf(view.mode, reason !== null),
         topRow: node !== null || view.mode !== "twoColumns",
-        searchPaths: filter !== null,
+        searchPaths: searchShowsPaths(node),
         place: funnelPlaceOf(state.place)
       };
     }
@@ -7190,7 +7237,7 @@ ${key.title}`.toLowerCase();
       const node = projectNodeOf(name);
       const closed = nodeHeader(node, tree, s.doc).closed;
       const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc), rows: this.rows });
-      return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: true, place: funnelPlaceOf(this.source.screen().place) };
+      return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: searchShowsPaths(node), place: funnelPlaceOf(this.source.screen().place) };
     }
     /** The view before the first read: the device's state alone (`firstViewOf`). */
     firstView(wide, note) {
@@ -9627,6 +9674,15 @@ ${key.title}`.toLowerCase();
     repeatSentence,
     onTheDay,
     canPick,
+    screenListDoes,
+    screenListColumn,
+    screenCardFrom,
+    foundDrawsDone,
+    searchShowsPaths,
+    levelsBetween,
+    treeWidths,
+    missingFileWords,
+    pickedWords,
     togglePick,
     pickRun,
     tapPick,
@@ -9640,7 +9696,7 @@ ${key.title}`.toLowerCase();
     shownChange: (before, after) => shownChange(settingsOf(before), settingsOf(after)),
     undoNotice
   };
-  var CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
+  var CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, DEFAULT_LIST_SHARE, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
   var TIMELINE = {
     zoomLevels: (c) => zoomLevelsOf(c.context.settings?.trim() ? JSON.parse(c.context.settings) : null)
   };

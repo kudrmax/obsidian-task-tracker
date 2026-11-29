@@ -141,6 +141,20 @@ export class CoreEntry {
 		return this.draftOf(this.session.state!);
 	}
 
+	/** What is set once the flag's level `prefix` is tapped, as the core's quick entry toggles it. */
+	level(field: EntryField, draft: EntryDraft, text: string, prefix: string): EntryDraft {
+		this.follow(field, draft, text);
+		this.session.togglePriority(prefix);
+		return this.draftOf(this.session.state!);
+	}
+
+	/** What is set once the bar's Project page's `name` is tapped, as the core's quick entry toggles it. */
+	project(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft {
+		this.follow(field, draft, text);
+		this.session.toggleProject(name);
+		return this.draftOf(this.session.state!);
+	}
+
 	/** What a new field at `field` starts with: the session opened there, as the core sets it (a project's screen, a list's part). */
 	draft(field: EntryField): EntryDraft {
 		return this.draftOf(this.follow(field, null, null));

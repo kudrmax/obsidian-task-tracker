@@ -424,6 +424,17 @@ const CONTRACT_RUNTIME: Readonly<Record<string, string>> = {
 	NO_PICKS: "./picks",
 	listCardMenuFrom: "./menus",
 	originOf: "./projectsLift",
+	levelsBetween: "./nesting",
+	sectionNameEnd: "./SectionNameEntry",
+	foundDrawsDone: "./screenLists",
+	screenCardFrom: "./screenLists",
+	screenListColumn: "./screenLists",
+	screenListDoes: "./screenLists",
+	searchShowsPaths: "./screenLists",
+	missingFileWords: "./screenWords",
+	pickedWords: "./screenWords",
+	DEFAULT_LIST_SHARE: "./listWidth",
+	treeWidths: "./listWidth",
 };
 
 /**
@@ -462,6 +473,8 @@ const DOOR_OF_RUNTIME: Readonly<Record<string, string>> = {
 	DayBoundary: "boundary.dayOf",
 	QuickEntrySession: "entry.enter",
 	SectionNameEntry: "sectionName.end",
+	sectionNameEnd: "sectionName.end",
+	DEFAULT_LIST_SHARE: "rules.constants",
 	RepeatPage: "repeatPage.end",
 	DescriptionDraft: "description.read",
 };

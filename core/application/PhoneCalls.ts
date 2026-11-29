@@ -54,9 +54,11 @@ import { onTheDay, REPEAT_WORDS, repeatSentence, repeatValue } from "./repeatWor
 import { canPick, listCardMenuFrom } from "./menus";
 import { canLift, liftedPicks, NO_PICKS, pickRun, pressedBeside, setPicking, tapPick, togglePick } from "./picks";
 import { originOf } from "./projectsLift";
-import { allColumnsDividerAt, allColumnsShare, allColumnsWidthAt, allColumnsWidths, DIVIDER_SNAP, dividerAt, LIST_WIDTHS, listShareOf, listWidths } from "./listWidth";
+import { allColumnsDividerAt, allColumnsShare, allColumnsWidthAt, allColumnsWidths, DEFAULT_LIST_SHARE, DIVIDER_SNAP, dividerAt, LIST_WIDTHS, listShareOf, listWidths, treeWidths } from "./listWidth";
+import { foundDrawsDone, screenCardFrom, screenListColumn, screenListDoes, searchShowsPaths } from "./screenLists";
+import { missingFileWords, pickedWords } from "./screenWords";
 import { type LinkQuery, linkQuery, noteOfLink, noteSuggestions, type VaultNote, withNoteLink } from "./notes";
-import { fitLevel, gapAt, gapOfPlace, groupPlaceOf, type Header, levelRange, type ListCard, placeOfDrop, placeOfGap, sameGap, shiftLevel } from "./nesting";
+import { fitLevel, gapAt, gapOfPlace, groupPlaceOf, type Header, levelRange, levelsBetween, type ListCard, placeOfDrop, placeOfGap, sameGap, shiftLevel } from "./nesting";
 import type { Clock, SettingsStore } from "./ports";
 import { emptySession, entryProject, isFolderRef, type EntryJob, type EntryLook, type EntrySession, type EntryState, type PendingRename, QuickEntry } from "./QuickEntry";
 import { sectionNameEnd } from "./SectionNameEntry";
@@ -633,7 +635,7 @@ const DAYS: Readonly<Record<string, Handler>> = {
 };
 
 /** The DayService methods the door leaves to the host: it watches the clock, and re-calls when today changes. */
-export const HOST_DAY_METHODS: readonly string[] = ["onDayChange", "catchUp"];
+export const HOST_DAY_METHODS: readonly string[] = ["onDayChange", "catchUp", "wait", "onMinute"];
 
 /** DayBoundary's rules under the call's settings: times in epoch ms. */
 const BOUNDARY: Readonly<Record<string, Handler>> = {
@@ -949,6 +951,15 @@ const RULES: Readonly<Record<string, (...args: A[]) => unknown>> = {
 	repeatSentence,
 	onTheDay,
 	canPick,
+	screenListDoes,
+	screenListColumn,
+	screenCardFrom,
+	foundDrawsDone,
+	searchShowsPaths,
+	levelsBetween,
+	treeWidths,
+	missingFileWords,
+	pickedWords,
 	togglePick,
 	pickRun,
 	tapPick,
@@ -964,7 +975,7 @@ const RULES: Readonly<Record<string, (...args: A[]) => unknown>> = {
 };
 
 /** contracts.ts's runtime constants, as the UI reads them. */
-const CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
+const CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, DEFAULT_LIST_SHARE, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
 
 /** What the timeline reads of `data.json` beside the shared settings: the zoom's levels, so a host never parses the file. */
 const TIMELINE: Readonly<Record<string, Handler>> = {
