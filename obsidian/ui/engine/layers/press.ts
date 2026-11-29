@@ -1,3 +1,6 @@
+import { type MouseEvent, type PointerEvent, useRef } from "react";
+import { useScreenApi } from "../store";
+
 /**
  * What a press on the screen lands on (issue #50): each part marks itself where it is drawn, and the screen asks here, in
  * one place, never by a part's CSS classes. A layer's own elements are marked by the layer owner (`layer.tsx`, `Pinned`):
@@ -18,4 +21,34 @@ export const pressMark = (part: PressPart): { readonly [ATTRIBUTE]: PressPart } 
 export function pressedOn(target: EventTarget | null, ...parts: readonly PressPart[]): boolean {
 	const element = target as Element | null;
 	return typeof element?.closest === "function" && parts.some((part) => element.closest(`[${ATTRIBUTE}="${part}"]`) !== null);
+}
+
+/**
+ * The screen's presses beside what is open, read in one place by the parts they land on: any touch lets the found task's
+ * ring go (F256); a press beside the cards and the layers lets the ⌘-picked cards go (F145, Select tasks keeps them); a
+ * finger's tap beside the field ends the typing and does only that (the audit's 17, as the menu's backdrop does, Decision
+ * 74: the text is written and the card tapped opens no menu; a scroll is no tap); a click beside the calendar's blocks and
+ * the layers lets the selected task go (F102). What a layer itself closes on is its own `useDismiss`'s (`layer.tsx`).
+ */
+export function useScreenPresses(): { readonly onPointerDownCapture: (event: PointerEvent) => void; readonly onClickCapture: (event: MouseEvent) => void; readonly onClick: (event: MouseEvent) => void } {
+	const api = useScreenApi();
+	const ending = useRef(false);
+	return {
+		onPointerDownCapture: (event) => {
+			const s = api.getState();
+			s.touched();
+			if (!pressedOn(event.target, "task", "layer", "field")) s.pressedBeside();
+			ending.current = event.pointerType === "touch" && api.getState().entry !== null && !pressedOn(event.target, "field");
+		},
+		onClickCapture: (event) => {
+			if (!ending.current) return;
+			ending.current = false;
+			event.stopPropagation();
+			const s = api.getState();
+			if (s.entry && !s.entry.stack) s.commitEntry(s.entryText, false);
+		},
+		onClick: (event) => {
+			if (!pressedOn(event.target, "block", "layer", "field")) api.getState().select(null);
+		},
+	};
 }

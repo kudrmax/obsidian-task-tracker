@@ -5,6 +5,7 @@ import { useScreen, useScreenApi } from "../store";
 import { Icon } from "./Icon";
 import { ObsidianEditor } from "./ObsidianEditor";
 import { useField } from "../layers/Layers";
+import { pressedOn, pressMark } from "../layers/press";
 import type { ListId } from "../port";
 
 /**
@@ -47,7 +48,7 @@ const RING = (
 /** The focus left for the bar, its panels, the other line, or the same field opened again at its new place: the typing goes on. */
 export function keepsTyping(event: FocusEvent<HTMLElement>): boolean {
 	const to = event.relatedTarget as Element | null;
-	return event.currentTarget.contains(to) || !!to?.closest?.(".tc-quick-bar, .tc-quick-panel, .tc-quick-field");
+	return event.currentTarget.contains(to) || pressedOn(to, "field");
 }
 
 /**
@@ -70,7 +71,7 @@ export const EntryField = memo(function EntryField({ depth, className = "" }: { 
 		if (!keepsTyping(event)) api.getState().commitEntry(text(), false);
 	};
 	return (
-		<div ref={setField} className={`tc-quick-row tc-entry ${className}`.trim()} data-renaming={renaming ?? undefined} data-priority={describing ? (tint ?? undefined) : undefined} style={depth === undefined ? undefined : ({ [PROPERTY.level]: String(depth) } as CSSProperties)}>
+		<div ref={setField} {...pressMark("field")} className={`tc-quick-row tc-entry ${className}`.trim()} data-renaming={renaming ?? undefined} data-priority={describing ? (tint ?? undefined) : undefined} style={depth === undefined ? undefined : ({ [PROPERTY.level]: String(depth) } as CSSProperties)}>
 			{inProgress ? <span className="tc-progress-dot" /> : null}
 			{/* New section changes what the field writes: it opens again, its text kept, with the section's placeholder and weight. */}
 			<ObsidianEditor

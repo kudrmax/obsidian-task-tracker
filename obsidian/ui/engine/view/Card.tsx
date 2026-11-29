@@ -1,5 +1,6 @@
 import { type CSSProperties, type HTMLAttributes, memo, type ReactNode, type Ref, useRef } from "react";
 import { PROPERTY } from "../../shared/design";
+import { pressMark } from "../layers/press";
 import type { BlockLook } from "../store";
 import type { CardFace as Face, TextPart } from "../port";
 import { useData, useScreen, useScreenApi } from "../store";
@@ -44,7 +45,7 @@ export const Card = memo(function Card({ id, depth = 0, copy = false, block, onF
 	const choosing = useScreen((s) => !copy && !s.picking);
 	const api = useScreenApi();
 	if (!face) return null;
-	const marked = copy ? { "data-copy": id } : block ? { "data-block": id, "data-own-press": "" } : { "data-id": id };
+	const marked = copy ? { "data-copy": id } : block ? { "data-block": id, "data-own-press": "" } : { "data-id": id, ...pressMark("task") };
 	if (stepping) return <FirstStepCard face={face} block={block} depth={depth} />;
 	const marks = `${picked ? " is-selected" : ""}${ringed ? " is-found" : ""}${waiting ? " is-waiting" : ""}`;
 	return (
@@ -76,7 +77,7 @@ function FirstStepCard({ face, block, depth }: { readonly face: Face; readonly b
 			</div>
 		);
 	return (
-		<div className="tc-card is-two-line is-first-step" data-id={face.id} data-collapsed="true" data-priority={face.color ?? undefined} style={{ [PROPERTY.level]: String(depth) } as CSSProperties}>
+		<div className="tc-card is-two-line is-first-step" data-id={face.id} {...pressMark("task")} data-collapsed="true" data-priority={face.color ?? undefined} style={{ [PROPERTY.level]: String(depth) } as CSSProperties}>
 			<div className="tc-card-lines">
 				<div className="tc-card-over">
 					<span className="tc-card-over-text">{face.title}</span>

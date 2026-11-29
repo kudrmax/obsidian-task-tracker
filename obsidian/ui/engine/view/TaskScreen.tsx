@@ -1,7 +1,8 @@
-import { type CSSProperties, type MouseEvent, type PointerEvent, type TouchEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type TouchEvent, useCallback, useEffect, useId, useState } from "react";
 import { PROPERTY } from "../../shared/design";
 import { Drag, type Grab, type Landing, useScreenRoom, useTouchPresses } from "../drag/Drag";
 import { Layers } from "../layers/Layers";
+import { pressMark, useScreenPresses } from "../layers/press";
 import { Layout, type Place, reachOf, useProjectsPlace } from "../layout/Layout";
 import { StoreContext, type ScreenStore, useScreen } from "../store";
 import { Card } from "./Card";
@@ -29,6 +30,7 @@ const CARRIED_PLUS = (
  */
 const carried = (id: string, grab: Grab, landing: Landing) => (
 	<div
+		{...pressMark("task")}
 		className={`tc-carried${landing.block ? " is-block" : ""}`}
 		style={{ [PROPERTY.grabX]: `${grab.x}px`, [PROPERTY.grabY]: `${grab.y}px`, [PROPERTY.landingLevel]: String(landing.level), ...(landing.width === null ? {} : { [PROPERTY.landingWidth]: `${landing.width}px` }), ...(landing.height === null ? {} : { [PROPERTY.landingHeight]: `${landing.height}px` }) } as CSSProperties}
 	>
@@ -68,11 +70,6 @@ function StackCount() {
 	return count === 0 ? null : <span className="tc-float-count">{count + 1}</span>;
 }
 
-/** A tap anywhere on the screen but on a calendar's task or its dots lets the selected task go (F102); one on a layer (the menu, its backdrop) leaves it. */
-const letSelectionGo = (event: MouseEvent, store: ScreenStore) => {
-	if (!(event.target as Element | null)?.closest?.(".tc-block, .tc-pinned, .tc-backdrop, .tc-panel")) store.getState().select(null);
-};
-
 /**
  * The screen (spec, principle 1): one React tree over one store per mounted screen, the same in every place; the place
  * goes to the layout and nowhere else.
@@ -109,12 +106,6 @@ function useDrawn(store: ScreenStore) {
 	}, [notice, show]);
 }
 
-/** What a press keeps the ⌘-picked cards on (F145): a card, the menu over them, a carried stack. */
-const KEEPS_PICKS = ".tc-card, .tc-panel, .tc-backdrop, .tc-carried";
-
-/** Where a press keeps the typing going: the field itself, its bar and the bar's panels. */
-const TYPING = ".tc-quick-row, .tc-quick-bar, .tc-quick-panel";
-
 /** The screen's element: its place's class, `is-entering` while a task is typed, new or renamed (Obsidian's phone toolbar stays away then, the design's «Полоса»). */
 function Root({ place, store }: { readonly place: Place; readonly store: ScreenStore }) {
 	/** A task typed: a new one, one renamed in place (both the plugin's quick entry), a first step on its card, or a new section's name. */
@@ -134,27 +125,9 @@ function Root({ place, store }: { readonly place: Place; readonly store: ScreenS
 		[room],
 	);
 	useDrawn(store);
-	/**
-	 * A finger's tap elsewhere ends the typing and does only that (the audit's 17, as the menu's backdrop does, Decision 74):
-	 * the text is written and the card tapped opens no menu. A scroll is no tap: it ends nothing.
-	 */
-	const ending = useRef(false);
-	const pressed = (event: PointerEvent) => {
-		const s = store.getState();
-		/** Any touch of the screen lets the found task's ring go (F256); a press beside the cards lets the ⌘-picked ones go (F145), Select tasks keeps them. */
-		s.touched();
-		if (!(event.target as Element).closest?.(KEEPS_PICKS)) s.pressedBeside();
-		ending.current = event.pointerType === "touch" && store.getState().entry !== null && !(event.target as Element).closest?.(TYPING);
-	};
-	const clicked = (event: MouseEvent) => {
-		if (!ending.current) return;
-		ending.current = false;
-		event.stopPropagation();
-		const s = store.getState();
-		if (s.entry && !s.entry.stack) s.commitEntry(s.entryText, false);
-	};
+	const presses = useScreenPresses();
 	return (
-		<div ref={holdView} className={`task-calendar is-engine is-${place}${entering ? " is-entering" : ""}${picking ? " is-selecting" : ""}${projects.className}`} style={projects.style} onPointerDownCapture={pressed} onClickCapture={clicked} {...touches} onTouchStart={keepTouch} onTouchMove={keepTouch} onTouchEnd={keepTouch} onClick={(event) => letSelectionGo(event, store)}>
+		<div ref={holdView} className={`task-calendar is-engine is-${place}${entering ? " is-entering" : ""}${picking ? " is-selecting" : ""}${projects.className}`} style={projects.style} {...presses} {...touches} onTouchStart={keepTouch} onTouchMove={keepTouch} onTouchEnd={keepTouch}>
 			<Layout place={place} />
 			<FullScreen />
 			<QuickBar reach={reachOf(place, layout)} />

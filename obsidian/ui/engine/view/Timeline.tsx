@@ -4,6 +4,7 @@ import { CalendarBlocks, SortableRow, useCalendarDrop, useNewSlot } from "../dra
 import { type Edge, useResize } from "../gestures/Resize";
 import { hourOf, type RoomMeasure, useCalendarZoom } from "../gestures/Zoom";
 import { Pinned, pressedIn, secondaryClick, useMenuFrom } from "../layers/Layers";
+import { pressMark } from "../layers/press";
 import { type EventBox, layEvents, layTasks, opening, type Shade, shadesOn, stackEnd, type TaskBox } from "../layout/calendar";
 import { TimeScale } from "../layout/timeScale";
 import { type DayTurn, DayTurnContext } from "../gestures/FollowRibbon";
@@ -378,7 +379,7 @@ const BlockItem = memo(function BlockItem({ block, box, shades, order, z, top, s
 	const className = `tc-block${selected ? " is-selected" : ""}${resizing ? " is-resizing" : ""}${renaming ? " is-renaming" : ""}`;
 	const look = { corner: box.stacked ? block.startParts : box.shortLength ? block.lengthParts : null, pill: resizing === "start" ? block.clock : resizing === "end" ? (block.endClock ?? block.clock) : null, clock: block.clock };
 	return (
-		<MovingRow ref={setElement} id={block.id} order={order} carried={lifted} fresh={fresh} placed className={className} style={boxStyle(box, selected || resizing ? top : z)} onGlide={setGliding}>
+		<MovingRow ref={setElement} id={block.id} order={order} carried={lifted} fresh={fresh} placed part="block" className={className} style={boxStyle(box, selected || resizing ? top : z)} onGlide={setGliding}>
 			<SortableRow
 				id={block.id}
 				placed
@@ -409,13 +410,13 @@ function NewPlace({ minute, box, z, field }: { readonly minute: number; readonly
 	const entrySeq = useScreen((s) => s.entrySeq);
 	if (field)
 		return (
-			<div className="tc-block tc-calendar-entry" data-own-press="" style={boxStyle(box, z)}>
+			<div className="tc-block tc-calendar-entry" data-own-press="" style={boxStyle(box, z)} {...pressMark("block")}>
 				<EntryField key={entrySeq} depth={0} />
 				<span className="tc-field-time">{clock}</span>
 			</div>
 		);
 	return (
-		<div className="tc-block is-new-slot" style={boxStyle(box, z)}>
+		<div className="tc-block is-new-slot" style={boxStyle(box, z)} {...pressMark("block")}>
 			<div className="tc-drag-source is-lifted">
 				<div className="tc-block-card">
 					<span className="tc-slot-time">{clock}</span>
