@@ -1,7 +1,7 @@
 import { memo, type ReactNode, useRef, useState } from "react";
 import { BarPanel, FieldBar } from "../layers/Layers";
 import type { EntryBar, EntryBarGroup, FieldActionId, ListId } from "../port";
-import { type BarPanelKind as PanelKind, useScreen, useScreenApi } from "../store";
+import { type BarPanelKind as PanelKind, layerOf, useScreen, useScreenApi } from "../store";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
 import { NewProjectRow, ProjectNameField, ProjectRows } from "./Projects";
@@ -78,8 +78,9 @@ export const QuickBar = memo(function QuickBar({ reach }: { readonly reach: read
 	const { desk, layerRoot } = useHost();
 	const entry = useScreen((s) => s.entry);
 	const bar = useScreen((s) => s.bar);
-	const repeat = useScreen((s) => s.entryRepeat);
-	const panel = useScreen((s) => s.entryPanel);
+	const open = useScreen((s) => layerOf(s.layers, "panel"));
+	const panel = open?.panel ?? null;
+	const repeat = open?.repeat ?? null;
 	const setPanel = (next: PanelKind | null) => api.getState().showEntryPanel(next);
 	const [anchors, setAnchors] = useState<Partial<Record<PanelKind, HTMLElement | null>>>({});
 	/** One ref callback per panel's button, kept across renders: a button gone clears its anchor, as a state setter used as a ref does. */

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { takesKeys } from "../../../obsidian/ui/engine/keys";
-import { createScreenStore } from "../../../obsidian/ui/engine/store";
+import { createScreenStore, layerOf } from "../../../obsidian/ui/engine/store";
 import { standPort } from "./standPort";
 
 const NOW = new Date(2026, 10, 18, 14, 20);
@@ -12,14 +12,14 @@ describe("the sources window in the store (F32, F276)", () => {
 		const store = createScreenStore(port);
 		store.getState().setStop("soon");
 		store.getState().openSources();
-		expect(store.getState().sources).toBe(false);
+		expect((layerOf(store.getState().layers, "sources") !== null)).toBe(false);
 		store.getState().setStop("calendar");
 		store.getState().openViewMenu();
 		store.getState().openSources();
-		expect([store.getState().sources, store.getState().viewMenu]).toEqual([true, false]);
+		expect([(layerOf(store.getState().layers, "sources") !== null), (layerOf(store.getState().layers, "view") !== null)]).toEqual([true, false]);
 		expect(takesKeys(store.getState())).toBe(false);
 		store.getState().closeSources();
-		expect([store.getState().sources, takesKeys(store.getState())]).toEqual([false, true]);
+		expect([(layerOf(store.getState().layers, "sources") !== null), takesKeys(store.getState())]).toEqual([false, true]);
 	});
 
 	it("Refresh now closes the window and asks the port to refresh the sources", async () => {
@@ -29,6 +29,6 @@ describe("the sources window in the store (F32, F276)", () => {
 		store.getState().setStop("calendar");
 		store.getState().openSources();
 		store.getState().refreshSources();
-		expect([store.getState().sources, refresh.mock.calls.length]).toEqual([false, 1]);
+		expect([(layerOf(store.getState().layers, "sources") !== null), refresh.mock.calls.length]).toEqual([false, 1]);
 	});
 });

@@ -3,12 +3,13 @@ import { DESIGN, PROPERTY } from "../../shared/design";
 import { CalendarBlocks, SortableRow, useCalendarDrop, useNewSlot } from "../drag/Drag";
 import { type Edge, useResize } from "../gestures/Resize";
 import { hourOf, type RoomMeasure, useCalendarZoom } from "../gestures/Zoom";
-import { type BlockLook, Pinned, pressedIn, secondaryClick, useMenuFrom } from "../layers/Layers";
+import { Pinned, pressedIn, secondaryClick, useMenuFrom } from "../layers/Layers";
+import { pressMark } from "../layers/press";
 import { type EventBox, layEvents, layTasks, opening, type Shade, shadesOn, stackEnd, type TaskBox } from "../layout/calendar";
 import { TimeScale } from "../layout/timeScale";
 import { type DayTurn, DayTurnContext } from "../gestures/FollowRibbon";
 import type { AllDayEvent, Block, DayData, DayEvent, EventPaint, Now } from "../port";
-import { DayContext, useData, useScreen, useScreenApi } from "../store";
+import { type BlockLook, DayContext, layerOf, useData, useScreen, useScreenApi } from "../store";
 import { Card } from "./Card";
 import { useHost } from "./host";
 import { MovingBox, MovingRow, MovingRows } from "./MovingRow";
@@ -356,7 +357,7 @@ const BlockItem = memo(function BlockItem({ block, box, shades, order, z, top, s
 	 * Its menu's block lifted away from it (Decision 120): its copy no longer over it, its dots, pinned over the menu's
 	 * level, go (a pull from a dot needs the task under it, F103); they stay while the block stands over the task.
 	 */
-	const menuAway = useScreen((s) => s.layer?.id === block.id && s.menuLifted);
+	const menuAway = useScreen((s) => layerOf(s.layers, "menu")?.id === block.id && s.menuLifted);
 	const api = useScreenApi();
 	const open = useCalendarMenu();
 	const [element, setElement] = useState<HTMLDivElement | null>(null);
@@ -365,7 +366,7 @@ const BlockItem = memo(function BlockItem({ block, box, shades, order, z, top, s
 	const className = `tc-block${selected ? " is-selected" : ""}${resizing ? " is-resizing" : ""}${renaming ? " is-renaming" : ""}`;
 	const look = { corner: box.stacked ? block.startParts : box.shortLength ? block.lengthParts : null, pill: resizing === "start" ? block.clock : resizing === "end" ? (block.endClock ?? block.clock) : null, clock: block.clock };
 	return (
-		<MovingRow ref={setElement} id={block.id} order={order} carried={lifted} fresh={fresh} box={box} className={className} style={stackStyle(selected || resizing ? top : z)} onGlide={setGliding}>
+		<MovingRow ref={setElement} id={block.id} order={order} carried={lifted} fresh={fresh} box={box} part="block" className={className} style={stackStyle(selected || resizing ? top : z)} onGlide={setGliding}>
 			<SortableRow
 				id={block.id}
 				placed
@@ -396,13 +397,13 @@ function NewPlace({ minute, box, z, field }: { readonly minute: number; readonly
 	const entrySeq = useScreen((s) => s.entrySeq);
 	if (field)
 		return (
-			<div className="tc-block tc-calendar-entry" data-own-press="" style={boxStyle(box, z)}>
+			<div className="tc-block tc-calendar-entry" data-own-press="" style={boxStyle(box, z)} {...pressMark("block")}>
 				<EntryField key={entrySeq} depth={0} />
 				<span className="tc-field-time">{clock}</span>
 			</div>
 		);
 	return (
-		<div className="tc-block is-new-slot" style={boxStyle(box, z)}>
+		<div className="tc-block is-new-slot" style={boxStyle(box, z)} {...pressMark("block")}>
 			<div className="tc-drag-source is-lifted">
 				<div className="tc-block-card">
 					<span className="tc-slot-time">{clock}</span>
@@ -425,7 +426,10 @@ function Grips({ block, reference, scale, gliding }: { readonly block: Block; re
 	 * The task's menu stands its subtasks right under its copy (F107): the bottom dot lies under the stack there, as the
 	 * plugin's dot on the copy lies under its stack, so neither covers a card's title (the audit's 13).
 	 */
-	const stacked = useScreen((s) => s.layer !== null && (s.layer.stack?.of === block.id || (s.layer.id === block.id && s.layer.model.kind === "task" && (s.layer.model.subtasks.length > 0 || s.entry?.stack === true))));
+	const stacked = useScreen((s) => {
+		const menu = layerOf(s.layers, "menu");
+		return menu !== null && (menu.stack?.of === block.id || (menu.id === block.id && menu.model.kind === "task" && (menu.model.subtasks.length > 0 || s.entry?.stack === true)));
+	});
 	return (
 		<>
 			<Pinned reference={reference} placement="top-end" into={DESIGN.grip / 2} along={-DESIGN.gripStartRight} root={layerRoot} moving={moving}>

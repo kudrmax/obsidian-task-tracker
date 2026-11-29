@@ -1,51 +1,29 @@
-import { autoUpdate, flip, FloatingFocusManager, FloatingOverlay, FloatingPortal, hide, type Middleware, type MiddlewareState, offset, type Placement, shift, useDismiss, useFloating, useInteractions, useRole, useTransitionStatus } from "@floating-ui/react";
+import { autoUpdate, flip, FloatingPortal, hide, type Middleware, type MiddlewareState, offset, type Placement, shift, useFloating } from "@floating-ui/react";
 import { type CSSProperties, createContext, type MouseEvent as ReactMouseEvent, type MutableRefObject, type ReactNode, type RefObject, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DESIGN, PROPERTY } from "../../shared/design";
 import type { ListId, MenuFrom } from "../port";
-import { useScreenApi } from "../store";
+import { type BlockLook, useScreenApi } from "../store";
 import { blockTop } from "./block";
-import { LAYER_MS } from "./motion";
-import { motionClass, useGone } from "./transition";
+import { CopyOver, LayerFocus, LayerFrame, useLayer } from "./layer";
+import { pressedOn, pressMark } from "./press";
 
 /**
- * Layers and focus (spec, «The owners»): every menu, popover and sheet is a Floating UI element. It is placed against the
- * element it opens from (`flip`, `shift`), dismissed by Escape and an outside press (`useDismiss`; the key table takes no
- * Escape then), keeps the focus inside (`FloatingFocusManager`) and is portalled into the view's own document, so a
- * pop-out window draws its own (stage 0, «Integration findings» 11).
+ * Layers and focus (spec, «The owners»; Decision 198): every menu, popover and sheet is one entry of the store's layer stack
+ * (`store/layers.ts`) and is built by `useLayer` (`layer.tsx`): a Floating UI element placed against the element it opens
+ * from, dismissed by Escape and an outside press (`useDismiss`; the key table takes no Escape then), keeping the focus
+ * inside (`FloatingFocusManager`) and portalled into the view's own document, so a pop-out window draws its own (stage 0,
+ * «Integration findings» 11).
  */
 
-/**
- * What a calendar's task shows there besides a list's card (F91, F93, F94): its corner (its start in a stack, its length
- * when shorter than the card), the moving edge's time on a pill while a dot is pulled, and the start written on its dashed
- * place while carried. The menu's copy of a pressed block is drawn in the same look.
- */
-export interface BlockLook {
-	readonly corner: readonly [string, string] | null;
-	readonly pill: string | null;
-	readonly clock: string;
-}
+export type { BlockLook };
 
-/** Where the menu opened from: the element pressed, the copy standing over it, and a calendar block's look there. */
-export interface MenuOrigin {
-	readonly element: Element | null;
-	readonly look: BlockLook | null;
-}
-
-const NO_ORIGIN: MenuOrigin = { element: null, look: null };
-/** The one record of where the menu opened from, written only by `useMenuFrom`'s opener. */
-const OriginContext = createContext<MutableRefObject<MenuOrigin> | null>(null);
 /** The new task's field as it stands on the screen: the desktop's capsule stands by it. */
 const FieldContext = createContext<{ readonly field: Element | null; readonly setField: (el: Element | null) => void } | null>(null);
 
 export function Layers({ children }: { readonly children: ReactNode }) {
-	const origin = useRef<MenuOrigin>(NO_ORIGIN);
 	const [field, setField] = useState<Element | null>(null);
 	const fields = useMemo(() => ({ field, setField }), [field]);
-	return (
-		<OriginContext.Provider value={origin}>
-			<FieldContext.Provider value={fields}>{children}</FieldContext.Provider>
-		</OriginContext.Provider>
-	);
+	return <FieldContext.Provider value={fields}>{children}</FieldContext.Provider>;
 }
 
 /** The new task's field and how it says where it stands. */
@@ -64,51 +42,21 @@ export const secondaryClick = (event: ReactMouseEvent): boolean => {
 	return (event.nativeEvent as PointerEvent).pointerType !== "touch";
 };
 
-function useOrigin(): MutableRefObject<MenuOrigin> {
-	const origin = useContext(OriginContext);
-	if (!origin) throw new Error("a menu's origin outside the screen's layers");
-	return origin;
-}
-
-/** Says what a menu about to open stands by (the menu for several picked tasks opened by a click on one of them, F139). */
-export function useOriginSetter(): (element: Element) => void {
-	const origin = useOrigin();
-	return useCallback((element) => void (origin.current = { element, look: null }), [origin]);
-}
-
-/** Where the menu last opened from, for the menu to stand over it. */
-export function useMenuOrigin(): MenuOrigin {
-	return useOrigin().current;
-}
-
 /**
  * The one way a menu opens (spec, «Layers and focus»): the task or event `id`, opened `from` there, standing over `element`
  * (the pressed thing, found from the event's own target, never looked up in the document), a calendar block's copy drawn
- * in its `look`; `reveal` for a tap, which brings a card partly out of its list's sight into it first.
+ * in its `look`; `reveal` for a tap, which brings a card partly out of its list's sight into it first. The element goes
+ * into the store with the menu's layer, in the same change (`Menu.at`): the menu never stands by another press's element.
  */
 export function useMenuFrom(): (id: string, from: MenuFrom, element: Element, look?: BlockLook | null, reveal?: boolean) => void {
-	const origin = useOrigin();
 	const api = useScreenApi();
-	return useCallback(
-		(id, from, element, look = null, reveal = false) => {
-			origin.current = { element, look };
-			api.getState().openMenu(id, from, reveal);
-		},
-		[origin, api],
-	);
+	return useCallback((id, from, element, look = null, reveal = false) => api.getState().openMenu(id, from, reveal, { element, look }), [api]);
 }
 
 /** A section header's menu opens the same way (F62), standing over the header pressed. */
 export function useSectionMenuFrom(): (list: ListId, id: string, element: Element) => void {
-	const origin = useOrigin();
 	const api = useScreenApi();
-	return useCallback(
-		(list, id, element) => {
-			origin.current = { element, look: null };
-			api.getState().openSectionMenu(list, id);
-		},
-		[origin, api],
-	);
+	return useCallback((list, id, element) => api.getState().openSectionMenu(list, id, { element, look: null }), [api]);
 }
 
 /** The element takes the keyboard's focus each time the store asks (`seq`, null: not asked): a card a rename ended on by a key (Decision 58). */
@@ -171,7 +119,8 @@ export interface MenuLayerProps {
  * close together (Floating UI's transition status keeps them mounted while they fade, `LAYER_MS`).
  */
 export function MenuLayer({ open, onClose, escapes = true, root, reference, label, over, groups, panelClass, page, shape, keepWidth = false, onLift, onGone }: MenuLayerProps) {
-	const parts = useRef<{ upper: HTMLElement | null; lower: HTMLElement | null }>({ upper: null, lower: null });
+	/** The panel under the copy: `blockIn` measures its groups. */
+	const panel = useRef<HTMLElement | null>(null);
 	/** The window less the phone's safe areas (`env(safe-area-inset-*)`, the plugin's `menuRoom`): every part stays inside it. */
 	const safe = useRef<HTMLElement | null>(null);
 	const holdSafe = useCallback((el: HTMLDivElement | null) => {
@@ -180,17 +129,17 @@ export function MenuLayer({ open, onClose, escapes = true, root, reference, labe
 	/** Where the block stood with its panel: typing in the menu (its panel gone, a stack's card the field) keeps it there. */
 	const held = useRef<number | null>(null);
 	/** The block: the copy and the panel under it, one element Floating UI places against the pressed thing. */
-	const block = useFloating({
+	const block = useLayer({
 		open,
-		onOpenChange: (next) => {
-			if (!next) onClose();
-		},
+		onClose,
+		onGone,
+		reference,
 		placement: "bottom-start",
-		strategy: "fixed",
-		transform: false,
-		middleware: [blockIn(safe, parts, keepWidth, held)],
-		whileElementsMounted: autoUpdate,
-		elements: { reference },
+		role: "menu",
+		escapes,
+		/** A press on the field typed in the menu or its bar keeps it (the bar's panels are portalled beside it). */
+		outside: (event) => !(block.refs.floating.current?.contains(event.target as Node) || pressedOn(event.target, "field")),
+		middleware: [blockIn(safe, panel, keepWidth, held)],
 	});
 	const placed = block.middlewareData.block as BlockPlace | undefined;
 	/** Another page measures and places the block again (its panel's own height is set from the page, which the size observer misses). */
@@ -205,36 +154,30 @@ export function MenuLayer({ open, onClose, escapes = true, root, reference, labe
 	/** Another page (a subtask's menu in the same sheet too) takes the focus as the first did: a press on a stack's card gave it to nothing. */
 	const firstPage = useRef(page);
 	useEffect(() => {
-		const lower = parts.current.lower;
+		const lower = panel.current;
 		/** A page whose field took the focus as it mounted («New project…»'s name) keeps it. */
 		if (page !== firstPage.current && lower && !lower.contains(lower.ownerDocument.activeElement)) lower.focus({ preventScroll: true });
 	}, [page]);
-	const { isMounted, status } = useTransitionStatus(block.context, { duration: { open: LAYER_MS.open, close: LAYER_MS.close } });
-	useGone(isMounted, onGone);
 	const shownOnce = useRef(false);
-	/** Closed by the click, not the press: the finger's tap ends on the backdrop, never on a card under the fading menu. */
-	const dismiss = useDismiss(block.context, { escapeKey: escapes, outsidePressEvent: "click", outsidePress: (event) => !(event.target instanceof Element && (block.refs.floating.current?.contains(event.target) || event.target.closest(".tc-quick-bar, .tc-quick-panel"))) });
-	const { getFloatingProps } = useInteractions([dismiss, useRole(block.context, { role: "menu" })]);
-	if (!isMounted) return null;
+	if (!block.isMounted) return null;
 	/** Shown once it stands where its page measured it: the panel's groups counted in the block's place (none while typing in the menu). */
 	const ready = block.isPositioned && placed !== undefined && placed.groups === groups.length;
 	/** Shown once, the menu stays shown while its pages change: only its first showing waits to be placed. */
-	if (status === "open" && ready) shownOnce.current = true;
-	const motion = motionClass(status, ready || (status === "open" && shownOnce.current));
+	if (block.standing && ready) shownOnce.current = true;
+	const motion = block.motion(ready || (block.standing && shownOnce.current));
 	const look = shown.spot;
 	return (
-		<FloatingPortal root={root}>
-			<FloatingOverlay className={`tc-backdrop tc-menu-layer${motion}`} />
+		<LayerFrame root={root} backdrop={motion}>
 			<div className={`tc-level tc-menu-layer${motion}`} style={{ [PROPERTY.menuLift]: `${look?.lift ?? 0}px` } as CSSProperties}>
 				<div ref={holdSafe} className="tc-safe-room" aria-hidden="true" />
-				<FloatingFocusManager context={block.context} modal={false} initialFocus={-1}>
-					<div ref={block.refs.setFloating} style={shown.styles} className="tc-menu-block" aria-label={label} {...getFloatingProps()}>
+				<LayerFocus layer={block}>
+					<div ref={block.refs.setFloating} style={shown.styles} className="tc-menu-block" aria-label={label} {...block.floatingProps()}>
 						<div className="tc-menu-over" style={look ? ({ [PROPERTY.coverWidth]: `${look.coverWidth}px`, maxWidth: keepWidth ? `${look.coverWidth}px` : undefined, minHeight: `${look.coverHeight}px` } as CSSProperties) : undefined}>
 							{over}
 						</div>
 						<div
 							ref={(el) => {
-								parts.current.lower = el;
+								panel.current = el;
 							}}
 							tabIndex={-1}
 							role="menu"
@@ -244,9 +187,9 @@ export function MenuLayer({ open, onClose, escapes = true, root, reference, labe
 							{groups}
 						</div>
 					</div>
-				</FloatingFocusManager>
+				</LayerFocus>
 			</div>
-		</FloatingPortal>
+		</LayerFrame>
 	);
 }
 
@@ -272,14 +215,14 @@ interface BlockPlace {
  * its page, the whole block standing higher where the room under the task can't take it (`blockTop`), the panel keeping to
  * what room is left, where it scrolls, and shifted left to stay inside the window.
  */
-function blockIn(safe: MutableRefObject<HTMLElement | null>, parts: MutableRefObject<{ upper: HTMLElement | null; lower: HTMLElement | null }>, keepWidth: boolean, held: MutableRefObject<number | null>): Middleware {
+function blockIn(safe: MutableRefObject<HTMLElement | null>, panel: MutableRefObject<HTMLElement | null>, keepWidth: boolean, held: MutableRefObject<number | null>): Middleware {
 	return {
 		name: "block",
 		async fn(state) {
 			const { rects, platform, elements } = state;
 			const room = await roomOf(state, safe);
 			const copyEl = elements.floating.firstElementChild;
-			const panelEl = parts.current.lower;
+			const panelEl = panel.current;
 			const copy = copyEl ? await platform.getDimensions(copyEl) : { width: rects.reference.width, height: rects.reference.height };
 			const copyWidth = keepWidth ? rects.reference.width : Math.max(copy.width, rects.reference.width);
 			const copyHeight = Math.max(copy.height, rects.reference.height);
@@ -343,7 +286,7 @@ export function Pinned({ reference, placement, into, along, root, moving, childr
 	useEffect(() => (elements.floating ? autoUpdate(reference, elements.floating, update, { animationFrame: moving }) : undefined), [reference, elements.floating, update, moving]);
 	return (
 		<FloatingPortal root={root}>
-			<div ref={refs.setFloating} style={floatingStyles} className={`tc-pinned${middlewareData.hide?.referenceHidden ? " is-hidden" : ""}`}>
+			<div ref={refs.setFloating} style={floatingStyles} className={`tc-pinned${middlewareData.hide?.referenceHidden ? " is-hidden" : ""}`} {...pressMark("layer")}>
 				{children}
 			</div>
 		</FloatingPortal>
@@ -387,6 +330,7 @@ export function FieldBar({ desk, over, className, children }: { readonly desk: b
 			className={`${className}${desk ? " is-desk" : ""}${away ? " is-away" : ""}${over ? " is-over" : ""}`}
 			onPointerDown={keepFocus}
 			onMouseDown={keepFocus}
+			{...pressMark("field")}
 		>
 			{children(placement.startsWith("top") ? "over" : "under", capsule)}
 		</div>
@@ -407,32 +351,28 @@ const keepFocus = (event: { preventDefault(): void; target: EventTarget | null }
  */
 export function BarPanel({ open, onClose, reference, capsule, away, className, children }: { readonly open: boolean; readonly onClose: () => void; readonly reference: Element | null; readonly capsule: Element | null; readonly away: "under" | "over"; readonly className: string; readonly children: ReactNode }) {
 	const desk = capsule !== null;
-	const { refs, context, floatingStyles, placement, isPositioned } = useFloating({
+	const layer = useLayer({
 		open,
-		onOpenChange: (next) => {
-			if (!next) onClose();
-		},
+		onClose,
+		reference: capsule ?? reference,
 		placement: away === "under" ? "bottom-end" : "top-end",
-		strategy: "fixed",
-		transform: false,
+		part: "field",
+		outsideOn: "pointerdown",
+		outside: (event) => !(reference && reference.contains(event.target as Node)),
 		middleware: [offset(DESIGN.deskBarGap), flip({ padding: DESIGN.wholeMargin })],
-		whileElementsMounted: autoUpdate,
-		elements: { reference: capsule ?? reference },
 	});
-	const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePress: (event) => !(reference && event.target instanceof Node && reference.contains(event.target)) })]);
-	const { isMounted, status } = useTransitionStatus(context, { duration: { open: LAYER_MS.open, close: LAYER_MS.close } });
-	if (!isMounted) return null;
+	if (!layer.isMounted) return null;
 	return (
-		<div
-			ref={refs.setFloating}
-			style={desk ? floatingStyles : undefined}
-			className={`tc-panel tc-quick-panel ${className}${desk ? " is-placed" : ""}${(desk ? placement.startsWith("bottom") : away === "under") ? " is-below" : " is-above"}${motionClass(status, !desk || isPositioned)}`}
-			{...getFloatingProps()}
-			onPointerDown={keepFocus}
-			onMouseDown={keepFocus}
-		>
-			{children}
-		</div>
+		<LayerFrame root={null} backdrop={null}>
+			<div
+				ref={layer.refs.setFloating}
+				style={desk ? layer.floatingStyles : undefined}
+				className={`tc-panel tc-quick-panel ${className}${desk ? " is-placed" : ""}${(desk ? layer.placement.startsWith("bottom") : away === "under") ? " is-below" : " is-above"}${layer.motion(!desk || layer.isPositioned)}`}
+				{...layer.floatingProps({ onPointerDown: keepFocus, onMouseDown: keepFocus })}
+			>
+				{children}
+			</div>
+		</LayerFrame>
 	);
 }
 
@@ -444,37 +384,21 @@ export function BarPanel({ open, onClose, reference, capsule, away, className, c
  * (F277) is one too, `panelClass` naming its panel.
  */
 export function ControlMenu({ open, onClose, root, reference, label, title, copy, groups, below = false, panelClass = "is-view" }: { readonly open: boolean; readonly onClose: () => void; readonly root: HTMLElement; readonly reference: HTMLElement | null; readonly label: string; readonly title: string | null; readonly copy: ReactNode; readonly groups: readonly ReactNode[]; readonly below?: boolean; readonly panelClass?: string }) {
-	const { refs, context, floatingStyles, isPositioned } = useFloating({
-		open,
-		onOpenChange: (next) => {
-			if (!next) onClose();
-		},
-		placement: below ? "bottom-start" : "top",
-		strategy: "fixed",
-		transform: false,
-		middleware: [offset(DESIGN.menuGap), shift({ padding: DESIGN.wholeMargin })],
-		whileElementsMounted: autoUpdate,
-		elements: { reference },
-	});
-	/** The copy of the control right over it: Floating UI's offset back by the control's own height. */
-	const copyAt = useFloating({ placement: "bottom", strategy: "fixed", transform: false, middleware: [offset(({ rects }) => -rects.reference.height)], whileElementsMounted: autoUpdate, elements: { reference } });
-	const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePressEvent: "click" }), useRole(context, { role: "menu" })]);
-	const { isMounted, status } = useTransitionStatus(context, { duration: { open: LAYER_MS.open, close: LAYER_MS.close } });
-	if (!isMounted || !reference) return null;
-	const motion = motionClass(status, isPositioned);
+	const layer = useLayer({ open, onClose, reference, placement: below ? "bottom-start" : "top", role: "menu", middleware: [offset(DESIGN.menuGap), shift({ padding: DESIGN.wholeMargin })] });
+	if (!layer.isMounted || !reference) return null;
+	const motion = layer.motion(layer.isPositioned);
 	return (
-		<FloatingPortal root={root}>
-			<FloatingOverlay className={`tc-backdrop tc-menu-layer${motion}`} />
-			<div ref={copyAt.refs.setFloating} style={copyAt.floatingStyles} className={`tc-pinned tc-control-copy tc-menu-layer${motion}`} aria-hidden="true">
+		<LayerFrame root={root} backdrop={motion}>
+			<CopyOver reference={reference} placement="bottom" className={`tc-pinned tc-control-copy tc-menu-layer${motion}`}>
 				{copy}
-			</div>
-			<FloatingFocusManager context={context} modal={false} initialFocus={-1}>
-				<div ref={refs.setFloating} style={floatingStyles} role="menu" aria-label={label} className={`tc-panel ${panelClass} tc-menu-layer${motion}`} {...getFloatingProps()}>
+			</CopyOver>
+			<LayerFocus layer={layer}>
+				<div ref={layer.refs.setFloating} style={layer.floatingStyles} role="menu" aria-label={label} className={`tc-panel ${panelClass} tc-menu-layer${motion}`} {...layer.floatingProps()}>
 					{title === null ? null : <div className="tc-menu-title">{title}</div>}
 					{groups}
 				</div>
-			</FloatingFocusManager>
-		</FloatingPortal>
+			</LayerFocus>
+		</LayerFrame>
 	);
 }
 
@@ -486,20 +410,15 @@ export function ControlMenu({ open, onClose, root, reference, label, title, copy
  * element, under the menus' layers.
  */
 export function Sheet({ open, onClose, escapes, className, children }: { readonly open: boolean; readonly onClose: () => void; readonly escapes: boolean; readonly className: string; readonly children: ReactNode }) {
-	const { refs, context } = useFloating({
-		open,
-		onOpenChange: (next) => {
-			if (!next) onClose();
-		},
-	});
-	const { getFloatingProps } = useInteractions([useDismiss(context, { escapeKey: escapes, outsidePress: false })]);
-	const { isMounted, status } = useTransitionStatus(context, { duration: { open: LAYER_MS.open, close: LAYER_MS.close } });
-	if (!isMounted) return null;
+	const layer = useLayer({ open, onClose, escapes, outside: false });
+	if (!layer.isMounted) return null;
 	return (
-		<FloatingFocusManager context={context} modal initialFocus={refs.floating} returnFocus={false} closeOnFocusOut={false}>
-			<div ref={refs.setFloating} tabIndex={-1} className={`tc-sheet ${className}${motionClass(status, true)}`} {...getFloatingProps()}>
-				{children}
-			</div>
-		</FloatingFocusManager>
+		<LayerFrame root={null} backdrop={null}>
+			<LayerFocus layer={layer} modal>
+				<div ref={layer.refs.setFloating} tabIndex={-1} className={`tc-sheet ${className}${layer.motion(true)}`} {...layer.floatingProps()}>
+					{children}
+				</div>
+			</LayerFocus>
+		</LayerFrame>
 	);
 }

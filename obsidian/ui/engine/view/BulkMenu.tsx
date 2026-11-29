@@ -1,8 +1,7 @@
 import { memo, useRef } from "react";
-import { useMenuOrigin } from "../layers/Layers";
 import { type Placement, Popover } from "../layers/Popover";
 import type { MenuAction } from "../port";
-import { type Layer, useScreen, useScreenApi } from "../store";
+import { layerOf, useScreen, useScreenApi } from "../store";
 import { useHost } from "./host";
 import { ControlCopy } from "./Capsule";
 import { taskGroups } from "./TaskMenu";
@@ -25,29 +24,32 @@ function standingBy(element: Element | null): { readonly placement: Placement; r
 export const BulkMenu = memo(function BulkMenu() {
 	const api = useScreenApi();
 	const { layerRoot } = useHost();
-	const origin = useMenuOrigin();
-	const layer = useScreen((s) => (s.layer?.many ? s.layer : null));
-	const last = useRef<{ layer: Layer; reference: Element | null } | null>(null);
-	if (layer) last.current = { layer, reference: last.current && last.current.layer.many === layer.many ? last.current.reference : origin.element };
+	const layer = useScreen((s) => {
+		const menu = layerOf(s.layers, "menu");
+		return menu?.many ? menu : null;
+	});
+	/** Drawn as it last stood while it fades out. */
+	const last = useRef(layer);
+	if (layer) last.current = layer;
 	const shown = last.current;
-	if (!shown || shown.layer.model.kind !== "task") return null;
-	const model = shown.layer.model;
+	if (!shown || shown.model.kind !== "task") return null;
+	const model = shown.model;
 	const steps = { ...api.getState(), pick: (action: MenuAction) => api.getState().pick(action) };
-	const by = standingBy(shown.reference);
+	const by = standingBy(shown.at.element);
 	return (
 		<Popover
 			open={layer !== null}
 			onClose={() => api.getState().closeLayer()}
 			onGone={api.getState().layerGone}
 			root={layerRoot}
-			reference={shown.reference}
+			reference={shown.at.element}
 			placement={by.placement}
 			copy={by.copy ? <ControlCopy of={by.copy} /> : null}
 			label="Picked tasks menu"
-			className={`is-menu is-task is-bulk${shown.layer.page === "picker" ? " is-picker" : ""}`}
+			className={`is-menu is-task is-bulk${shown.page === "picker" ? " is-picker" : ""}`}
 		>
 			<div className="tc-menu-title">{model.title}</div>
-			{taskGroups(shown.layer, false, model, steps)}
+			{taskGroups(shown, false, model, steps)}
 		</Popover>
 	);
 });

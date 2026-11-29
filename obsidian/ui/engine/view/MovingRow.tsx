@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { createContext, type CSSProperties, type ForwardedRef, forwardRef, type ReactNode, useCallback, useContext, useEffect, useRef } from "react";
 import { PROPERTY } from "../../shared/design";
 import { EASE_OUT, GLIDE, LAYER_MS } from "../layers/motion";
+import { type PressPart, pressMark } from "../layers/press";
 
 /**
  * Rows that move (spec, «The owners»; principle 3): a row glides to its new place whatever moved it, a drag, a command,
@@ -18,7 +19,7 @@ import { EASE_OUT, GLIDE, LAYER_MS } from "../layers/motion";
  * the same rule as a list's layout: it glides when `order` changed, and stands at its box at once otherwise (a change of
  * the time scale, a refit) and while carried.
  */
-export const MovingRow = forwardRef<HTMLDivElement, MovingRowProps>(function MovingRow({ id, order, context = 0, carried, fresh, box, className, style, index, measure, onGlide, children }, ref) {
+export const MovingRow = forwardRef<HTMLDivElement, MovingRowProps>(function MovingRow({ id, order, context = 0, carried, fresh, box, className, style, index, measure, onGlide, part, children }, ref) {
 	const screen = useContext(RowScreen);
 	const placed = box !== undefined;
 	const still = carried || placed;
@@ -30,6 +31,7 @@ export const MovingRow = forwardRef<HTMLDivElement, MovingRowProps>(function Mov
 		<motion.div
 			ref={setElement}
 			data-index={present ? index : NO_INDEX}
+			{...(part ? pressMark(part) : {})}
 			className={present ? className : `${className ?? ""} is-leaving`}
 			style={style}
 			layout={still ? false : "position"}
@@ -142,6 +144,8 @@ export interface MovingRowProps {
 	readonly measure?: (element: HTMLDivElement | null) => void;
 	/** The row starts or ends an animation (Motion's own events): a placed row's box gliding, its fade. */
 	readonly onGlide?: (gliding: boolean) => void;
+	/** What a press on it counts as to the screen (`press.ts`): a calendar's block keeps its selection. */
+	readonly part?: PressPart;
 	readonly children: ReactNode;
 }
 

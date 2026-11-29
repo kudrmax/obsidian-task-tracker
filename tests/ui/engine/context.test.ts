@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import type { ScreenData } from "../../../obsidian/ui/engine/port";
-import { createScreenStore } from "../../../obsidian/ui/engine/store";
+import { createScreenStore, layerOf } from "../../../obsidian/ui/engine/store";
 import { standPort } from "./standPort";
 
 const NOW = new Date(2026, 10, 21, 14, 20);
@@ -56,10 +56,10 @@ describe("a change of context (F23, Decision 132)", async () => {
 		const other = day.lists.day.rows.find((row) => row.kind === "task" && !(row.id in home.cards))!.id;
 		store.getState().openMenu(theirs);
 		store.getState().setContext({ node: "project:Дом", project: "Дом" });
-		expect(store.getState().layer?.id).toBe(theirs);
+		expect(layerOf(store.getState().layers, "menu")?.id).toBe(theirs);
 		store.getState().setContext({ node: null, project: null });
 		store.getState().openMenu(other);
 		store.getState().setContext({ node: "project:Дом", project: "Дом" });
-		expect(store.getState().layer).toBeNull();
+		expect(layerOf(store.getState().layers, "menu")).toBeNull();
 	});
 });

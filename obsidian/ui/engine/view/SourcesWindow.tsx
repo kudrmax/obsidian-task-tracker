@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ControlMenu } from "../layers/Layers";
 import type { SourceRow } from "../port";
-import { useData, useScreen, useScreenApi } from "../store";
+import { useData, layerOf, useScreen, useScreenApi } from "../store";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
 import { Row } from "./MenuRows";
@@ -31,7 +31,7 @@ function Source({ row }: { readonly row: SourceRow }) {
 export function SourcesWindow({ wheel, copy }: { readonly wheel: HTMLElement | null; readonly copy: ReactNode }) {
 	const api = useScreenApi();
 	const { layerRoot } = useHost();
-	const open = useScreen((s) => s.sources);
+	const open = useScreen((s) => layerOf(s.layers, "sources") !== null);
 	const sources = useData((d) => d.day.sources);
 	const groups = [
 		<div key="rows">

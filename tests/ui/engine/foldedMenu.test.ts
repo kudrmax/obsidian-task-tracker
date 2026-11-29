@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { subtasksFile } from "../../../obsidian/stand/mockData";
-import { createScreenStore } from "../../../obsidian/ui/engine/store";
+import { createScreenStore, layerOf } from "../../../obsidian/ui/engine/store";
 import { standPort } from "./standPort";
 
 const NOW = new Date(2026, 10, 18, 14, 20);
@@ -21,7 +21,7 @@ describe("a folded task's card (Max, 2026-11-12)", () => {
 		expect(read.cards[id].step).toBe("Найти грузчиков");
 		expect(read.lists.soon.rows.some((row) => row.id === id)).toBe(true);
 		store.getState().openMenu(id, "list");
-		const layer = store.getState().layer;
+		const layer = layerOf(store.getState().layers, "menu");
 		expect(layer?.kind === "menu" && layer.id).toBe(id);
 	});
 });

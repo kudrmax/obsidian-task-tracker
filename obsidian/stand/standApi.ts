@@ -49,8 +49,9 @@ export function standApi(source: StandSource, screens: () => readonly MountedScr
 		setProject: (project) => source.port.chooseProject(project),
 		debug: () =>
 			screens().map((screen) => {
-				const { stop, gesture, lifted, layer, entry, pending, dayOffset, menuLifted, selected } = screen.store.getState();
-				return { stop, gesture, lifted, layer: layer?.kind ?? null, menuOf: layer?.kind === "menu" ? layer.id : null, entry, pending, dayOffset, menuLifted, selected };
+				const { stop, gesture, lifted, layers, entry, pending, dayOffset, menuLifted, selected } = screen.store.getState();
+				const menu = layers.find((layer) => layer.kind === "menu");
+				return { stop, gesture, lifted, layer: layers[layers.length - 1]?.kind ?? null, menuOf: menu?.kind === "menu" ? menu.id : null, entry, pending, dayOffset, menuLifted, selected };
 			}),
 	};
 }

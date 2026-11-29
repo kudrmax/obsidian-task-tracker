@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { calendarFile, mockFile } from "../../../obsidian/stand/mockData";
 import type { TaskMenuModel } from "../../../obsidian/ui/engine/port";
-import { createScreenStore } from "../../../obsidian/ui/engine/store";
+import { createScreenStore, layerOf } from "../../../obsidian/ui/engine/store";
 import { standPort } from "./standPort";
 
 const NOW = new Date(2026, 10, 18, 14, 20);
@@ -23,7 +23,7 @@ describe("the menu's Section page (F121)", () => {
 	it("offers the list's sections and the presets, the task's own checked, the tasks outside any by their name, New section last", async () => {
 		const { store, inboxTask } = await screen();
 		store.getState().openMenu(inboxTask().id);
-		const sections = (store.getState().layer!.model as TaskMenuModel).sections!;
+		const sections = (layerOf(store.getState().layers, "menu")!.model as TaskMenuModel).sections!;
 		expect(sections.create).toBe(true);
 		expect(sections.options.filter((o) => o.checked)).toHaveLength(1);
 		expect(sections.options.map((o) => o.label)).toContain("Morning");
@@ -36,7 +36,7 @@ describe("the menu's Section page (F121)", () => {
 		store.getState().openMenu(task.id);
 		store.getState().menuPage("sections");
 		store.getState().pick({ kind: "section", name: "Morning" });
-		expect(store.getState().layer).toBeNull();
+		expect(layerOf(store.getState().layers, "menu")).toBeNull();
 		store.getState().layerGone();
 		await wait();
 		expect(source.fileText()).toMatch(new RegExp(`## Inbox[\\s\\S]*### Morning\\n- \\[ \\] (?:p\\d )?${task.title}`));
@@ -49,7 +49,7 @@ describe("the menu's Section page (F121)", () => {
 		store.getState().openMenu(task.id);
 		store.getState().menuPage("sections");
 		store.getState().startNewSection();
-		expect(store.getState().layer).toBeNull();
+		expect(layerOf(store.getState().layers, "menu")).toBeNull();
 		expect(store.getState().namingSection).toBe(task.id);
 		store.getState().endNewSection(null);
 		await wait();
@@ -65,7 +65,7 @@ describe("the menu's Section page (F121)", () => {
 	it("is not offered where the column shows no sections (the calendar)", async () => {
 		const { store, inboxTask } = await screen();
 		store.getState().openMenu(inboxTask().id, "calendar");
-		expect((store.getState().layer!.model as TaskMenuModel).sections).toBeNull();
+		expect((layerOf(store.getState().layers, "menu")!.model as TaskMenuModel).sections).toBeNull();
 	});
 });
 

@@ -1,7 +1,7 @@
 import { memo, useState } from "react";
 import type { IconName } from "../../shared/icons";
 import { ControlMenu } from "../layers/Layers";
-import { useScreen, useScreenApi } from "../store";
+import { layerOf, useScreen, useScreenApi } from "../store";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
 import { RowGroup } from "./MenuRows";
@@ -20,7 +20,7 @@ export const ViewButton = memo(function ViewButton() {
 	const api = useScreenApi();
 	const { layerRoot } = useHost();
 	const view = useScreen((s) => s.view);
-	const open = useScreen((s) => s.viewMenu);
+	const open = useScreen((s) => layerOf(s.layers, "view") !== null);
 	const hidden = useScreen((s) => s.entry !== null || s.gesture === "drag");
 	const [button, setButton] = useState<HTMLButtonElement | null>(null);
 	const icon = <Icon name={iconOf(view.icon)} />;

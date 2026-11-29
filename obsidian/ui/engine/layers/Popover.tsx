@@ -1,8 +1,7 @@
-import { autoUpdate, flip, FloatingFocusManager, FloatingOverlay, FloatingPortal, offset, type Placement, shift, size, useDismiss, useFloating, useInteractions, useRole, useTransitionStatus } from "@floating-ui/react";
+import { flip, offset, type Placement, shift, size } from "@floating-ui/react";
 import type { CSSProperties, ReactNode } from "react";
 import { DESIGN } from "../../shared/design";
-import { LAYER_MS } from "./motion";
-import { motionClass, useGone } from "./transition";
+import { CopyOver, LayerFocus, LayerFrame, useLayer } from "./layer";
 
 export type { Placement };
 
@@ -34,50 +33,35 @@ export interface PopoverProps {
  * layers' own time (`LAYER_MS`).
  */
 export function Popover({ open, onClose, root, reference, placement, label, className, onGone, copy = null, children }: PopoverProps) {
-	const {
-		refs,
-		context,
-		floatingStyles,
-		isPositioned,
-		placement: placed,
-	} = useFloating({
+	const layer = useLayer({
 		open,
-		onOpenChange: (next) => {
-			if (!next) onClose();
-		},
+		onClose,
+		onGone,
+		reference,
 		placement,
-		strategy: "fixed",
-		transform: false,
+		role: "menu",
 		middleware: [
 			offset(DESIGN.menuGap),
 			flip({ padding: DESIGN.wholeMargin }),
 			shift({ padding: DESIGN.wholeMargin }),
 			size({ padding: DESIGN.wholeMargin, apply: ({ availableHeight, elements }) => void elements.floating.style.setProperty("max-height", `${Math.max(0, availableHeight)}px`) }),
 		],
-		whileElementsMounted: autoUpdate,
-		elements: { reference },
 	});
-	const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePressEvent: "click" }), useRole(context, { role: "menu" })]);
-	const { isMounted, status } = useTransitionStatus(context, { duration: { open: LAYER_MS.open, close: LAYER_MS.close } });
-	/** The copy's place: the control's own box (its top left corner on the control's). */
-	const over = useFloating({ open, placement: "bottom-start", strategy: "fixed", transform: false, middleware: [offset(({ rects }) => -rects.reference.height)], whileElementsMounted: autoUpdate, elements: { reference } });
-	useGone(isMounted, onGone);
-	if (!isMounted) return null;
-	const motion = motionClass(status, isPositioned);
+	if (!layer.isMounted) return null;
+	const motion = layer.motion(layer.isPositioned);
 	return (
-		<FloatingPortal root={root}>
-			<FloatingOverlay className={`tc-backdrop tc-menu-layer${motion}`} />
+		<LayerFrame root={root} backdrop={motion}>
 			{copy ? (
-				<div ref={over.refs.setFloating} className={`tc-control-copy${motion}`} style={over.floatingStyles as CSSProperties} aria-hidden="true" inert>
+				<CopyOver reference={reference} placement="bottom-start" className={`tc-control-copy${motion}`}>
 					{copy}
-				</div>
+				</CopyOver>
 			) : null}
-			<FloatingFocusManager context={context} modal={false} initialFocus={-1}>
-				<div ref={refs.setFloating} role="menu" aria-label={label} tabIndex={-1} className={`tc-panel tc-popover ${className}${motion}`} data-from={placed} style={floatingStyles as CSSProperties} {...getFloatingProps()}>
+			<LayerFocus layer={layer}>
+				<div ref={layer.refs.setFloating} aria-label={label} tabIndex={-1} className={`tc-panel tc-popover ${className}${motion}`} data-from={layer.placement} style={layer.floatingStyles as CSSProperties} {...layer.floatingProps()}>
 					{children}
 				</div>
-			</FloatingFocusManager>
-		</FloatingPortal>
+			</LayerFocus>
+		</LayerFrame>
 	);
 }
 
@@ -97,43 +81,32 @@ export interface SearchLayerProps {
  * and, on the desktop, a press beside it close it; the focus stays inside.
  */
 export function SearchLayer({ open, onClose, root, view, desk, children }: SearchLayerProps) {
-	const { refs, context, floatingStyles, isPositioned } = useFloating({
+	const layer = useLayer({
 		open,
-		onOpenChange: (next) => {
-			if (!next) onClose();
-		},
+		onClose,
+		reference: view,
 		placement: "bottom",
-		strategy: "fixed",
-		transform: false,
-		middleware: desk
-			? [offset(({ rects }) => DESIGN.searchTop - rects.reference.height), size({ padding: DESIGN.searchTop, apply: ({ availableHeight, elements }) => void elements.floating.style.setProperty("max-height", `${Math.max(0, availableHeight)}px`) })]
-			: [],
-		whileElementsMounted: autoUpdate,
-		elements: { reference: view },
+		role: "dialog",
+		outside: desk,
+		middleware: desk ? [offset(({ rects }) => DESIGN.searchTop - rects.reference.height), size({ padding: DESIGN.searchTop, apply: ({ availableHeight, elements }) => void elements.floating.style.setProperty("max-height", `${Math.max(0, availableHeight)}px`) })] : [],
 	});
-	const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePressEvent: "click", outsidePress: desk }), useRole(context, { role: "dialog" })]);
-	const { isMounted, status } = useTransitionStatus(context, { duration: { open: LAYER_MS.open, close: LAYER_MS.close } });
-	if (!isMounted) return null;
-	const motion = motionClass(status, !desk || isPositioned);
-	const panel = (
-		<FloatingFocusManager context={context} modal={false} initialFocus={-1}>
-			<div ref={refs.setFloating} aria-label="Search" className={`tc-search${desk ? " is-desk" : ""}${motion}`} style={desk ? (floatingStyles as CSSProperties) : undefined} {...getFloatingProps()}>
-				{children}
-			</div>
-		</FloatingFocusManager>
-	);
-	if (!desk) return panel;
+	if (!layer.isMounted) return null;
+	const motion = layer.motion(!desk || layer.isPositioned);
 	return (
-		<FloatingPortal root={root}>
-			<FloatingOverlay className={`tc-backdrop tc-menu-layer${motion}`} />
-			{panel}
-		</FloatingPortal>
+		<LayerFrame root={desk ? root : null} backdrop={desk ? motion : null}>
+			<LayerFocus layer={layer}>
+				<div ref={layer.refs.setFloating} aria-label="Search" className={`tc-search${desk ? " is-desk" : ""}${motion}`} style={desk ? (layer.floatingStyles as CSSProperties) : undefined} {...layer.floatingProps()}>
+					{children}
+				</div>
+			</LayerFocus>
+		</LayerFrame>
 	);
 }
 
 /**
  * A panel in the middle of the window over the backdrop (the assistant's answer, F264): Escape and a press beside it close
- * it, the focus kept inside; it opens and closes in the layers' own time. Its place is its CSS (the window's middle).
+ * it, the focus kept inside; it opens and closes in the layers' own time. Its place is its CSS (the window's middle). It
+ * belongs to the window, not to a screen (`showAnswer`), so its open state is its own, not the stack's.
  */
 export function CenterLayer({
 	open,
@@ -152,25 +125,16 @@ export function CenterLayer({
 	readonly className: string;
 	readonly children: ReactNode;
 }) {
-	const { refs, context } = useFloating({
-		open,
-		onOpenChange: (next) => {
-			if (!next) onClose();
-		},
-	});
-	const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePressEvent: "click" }), useRole(context, { role: "dialog" })]);
-	const { isMounted, status } = useTransitionStatus(context, { duration: { open: LAYER_MS.open, close: LAYER_MS.close } });
-	useGone(isMounted, onGone);
-	if (!isMounted) return null;
-	const motion = motionClass(status, true);
+	const layer = useLayer({ open, onClose, onGone, role: "dialog" });
+	if (!layer.isMounted) return null;
+	const motion = layer.motion(true);
 	return (
-		<FloatingPortal root={root}>
-			<FloatingOverlay className={`tc-backdrop tc-menu-layer${motion}`} />
-			<FloatingFocusManager context={context} modal={false} initialFocus={-1}>
-				<div ref={refs.setFloating} aria-label={label} className={`tc-panel ${className}${motion}`} {...getFloatingProps()}>
+		<LayerFrame root={root} backdrop={motion}>
+			<LayerFocus layer={layer}>
+				<div ref={layer.refs.setFloating} aria-label={label} className={`tc-panel ${className}${motion}`} {...layer.floatingProps()}>
 					{children}
 				</div>
-			</FloatingFocusManager>
-		</FloatingPortal>
+			</LayerFocus>
+		</LayerFrame>
 	);
 }

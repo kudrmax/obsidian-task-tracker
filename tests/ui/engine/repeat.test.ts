@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { calendarFile, mockFile } from "../../../obsidian/stand/mockData";
 import type { TaskMenuModel } from "../../../obsidian/ui/engine/port";
-import { createScreenStore } from "../../../obsidian/ui/engine/store";
+import { createScreenStore, layerOf } from "../../../obsidian/ui/engine/store";
 import { standPort } from "./standPort";
 
 const NOW = new Date(2026, 10, 18, 14, 20);
@@ -20,7 +20,7 @@ describe("the Repeat page (F120, F202–F204; the design's «Повторы»)",
 	it("opens as a weekly schedule on the task's weekday, every 1, − dim, no Remove repeat", async () => {
 		const { store, task } = await screen();
 		store.getState().openMenu(task.id);
-		const page = (store.getState().layer!.model as TaskMenuModel).repeat;
+		const page = (layerOf(store.getState().layers, "menu")!.model as TaskMenuModel).repeat;
 		expect(page.draft).toMatchObject({ kind: "schedule", every: 1, unit: "week", days: [2], detail: "weekdays", removable: false, can: { fewer: false } });
 		expect(page.words.kinds).toEqual({ schedule: "Schedule", afterDone: "After done" });
 	});
@@ -31,7 +31,7 @@ describe("the Repeat page (F120, F202–F204; the design's «Повторы»)",
 		store.getState().menuPage("repeat");
 		store.getState().menuRepeat({ what: "unit", to: "day" });
 		store.getState().menuRepeat({ what: "every", by: 1 });
-		expect(store.getState().layer?.repeat?.page.draft).toMatchObject({ unit: "day", every: 2, detail: null });
+		expect(layerOf(store.getState().layers, "menu")?.repeat?.page.draft).toMatchObject({ unit: "day", every: 2, detail: null });
 		const before = source.fileText();
 		expect(lineOf(task.title)).not.toContain("🔁");
 		store.getState().menuRepeat({ what: "every", by: -1 });
@@ -47,7 +47,7 @@ describe("the Repeat page (F120, F202–F204; the design's «Повторы»)",
 		store.getState().openMenu(task.id);
 		store.getState().menuPage("repeat");
 		store.getState().menuRepeat({ what: "every", by: -1 });
-		expect(store.getState().layer?.repeat).toBeNull();
+		expect(layerOf(store.getState().layers, "menu")?.repeat).toBeNull();
 		const before = source.fileText();
 		store.getState().closeLayer();
 		store.getState().layerGone();
@@ -60,17 +60,17 @@ describe("the Repeat page (F120, F202–F204; the design's «Повторы»)",
 		store.getState().openMenu(task.id);
 		store.getState().menuPage("repeat");
 		store.getState().menuRepeat({ what: "unit", to: "month" });
-		expect(store.getState().layer?.repeat?.page.monthDay).toBe("On the 18th");
+		expect(layerOf(store.getState().layers, "menu")?.repeat?.page.monthDay).toBe("On the 18th");
 		store.getState().closeLayer();
 		store.getState().layerGone();
 		await wait();
 		expect(lineOf(task.title)).toContain("🔁");
 		store.getState().openMenu(Object.values(store.getState().shown.cards).find((c) => c.title === task.title)!.id);
-		const page = (store.getState().layer!.model as TaskMenuModel).repeat;
+		const page = (layerOf(store.getState().layers, "menu")!.model as TaskMenuModel).repeat;
 		expect(page.draft.removable).toBe(true);
 		store.getState().menuPage("repeat");
 		store.getState().pick({ kind: "repeat", rule: null });
-		expect(store.getState().layer).toBeNull();
+		expect(layerOf(store.getState().layers, "menu")).toBeNull();
 		store.getState().layerGone();
 		await wait();
 		expect(lineOf(task.title)).not.toContain("🔁");
@@ -92,7 +92,7 @@ describe("the Repeat page (F120, F202–F204; the design's «Повторы»)",
 		const { store, lineOf } = await screen();
 		store.getState().plusTap(["soon", "day"]);
 		store.getState().showEntryPanel("repeat");
-		expect(store.getState().entryRepeat?.draft.kind).toBe("schedule");
+		expect((layerOf(store.getState().layers, "panel")?.repeat ?? null)?.draft.kind).toBe("schedule");
 		store.getState().entryRepeatTap({ what: "kind", to: "afterDone" });
 		expect(store.getState().draft.repeat?.kind).toBe("afterDone");
 		expect(store.getState().bar!.bar.flatMap((g) => g.actions).find((a) => a.id === "repeat")?.lit).toBe(true);
@@ -104,7 +104,7 @@ describe("the Repeat page (F120, F202–F204; the design's «Повторы»)",
 		store.getState().entryRepeatTap({ what: "unit", to: "day" });
 		store.getState().removeEntryRepeat();
 		expect(store.getState().draft.repeat).toBeNull();
-		expect(store.getState().entryPanel).toBeNull();
+		expect((layerOf(store.getState().layers, "panel")?.panel ?? null)).toBeNull();
 	});
 
 	it("a changed rule is written however the menu goes: the notes in its copy opening the task full screen", async () => {
@@ -114,7 +114,7 @@ describe("the Repeat page (F120, F202–F204; the design's «Повторы»)",
 		store.getState().menuRepeat({ what: "unit", to: "day" });
 		store.getState().openFull(task.id);
 		await wait();
-		expect(store.getState().layer).toBeNull();
+		expect(layerOf(store.getState().layers, "menu")).toBeNull();
 		expect(lineOf(task.title)).toContain("🔁 every day");
 	});
 
@@ -125,10 +125,10 @@ describe("the Repeat page (F120, F202–F204; the design's «Повторы»)",
 		store.getState().openMenu(moving.id, "calendar");
 		store.getState().menuPage("repeat");
 		store.getState().menuRepeat({ what: "unit", to: "day" });
-		const sub = (store.getState().layer!.model as TaskMenuModel).subtasks[0];
+		const sub = (layerOf(store.getState().layers, "menu")!.model as TaskMenuModel).subtasks[0];
 		store.getState().openMenu(sub, "stack");
 		await wait();
-		expect(store.getState().layer?.id).toBe(sub);
+		expect(layerOf(store.getState().layers, "menu")?.id).toBe(sub);
 		expect(source.fileText().split("\n").find((l) => l.includes("Переезд"))).toContain("🔁 every day");
 	});
 });
