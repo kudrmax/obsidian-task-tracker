@@ -1,6 +1,7 @@
 import { type CSSProperties, type TouchEvent, useCallback, useEffect, useId, useState } from "react";
 import { PROPERTY } from "../../shared/design";
-import { Drag, type Grab, type Landing, useScreenRoom, useTouchPresses } from "../drag/Drag";
+import { Drag, type Grab, type Landing, useTouchPresses } from "../drag/Drag";
+import { useScreenRoom } from "../drag/targets";
 import { Layers } from "../layers/Layers";
 import { pressMark, useScreenPresses } from "../layers/press";
 import { Layout, type Place, reachOf, useProjectsPlace } from "../layout/Layout";

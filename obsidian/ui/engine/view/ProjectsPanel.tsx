@@ -1,6 +1,6 @@
 import { type CSSProperties, type PointerEvent, memo, type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
 import { DESIGN, PROPERTY } from "../../shared/design";
-import { useTreeMeasure, useTreeRoom, useTreeRow } from "../drag/Drag";
+import { useTreeMeasure, useTreeRoom, useTreeRow } from "../drag/targets";
 import { TREE_DIVIDER, useDivider } from "../gestures/Divider";
 import { ControlMenu } from "../layers/Layers";
 import { drawnWidths } from "../layout/columns";

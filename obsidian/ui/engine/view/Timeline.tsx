@@ -1,6 +1,7 @@
 import { type CSSProperties, memo, type MouseEvent, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { DESIGN, PROPERTY } from "../../shared/design";
-import { CalendarBlocks, SortableRow, useCalendarDrop, useNewSlot } from "../drag/Drag";
+import { CalendarBlocks, SortableRow } from "../drag/rows";
+import { useCalendarDrop, useNewSlot } from "../drag/targets";
 import { type Edge, useResize } from "../gestures/Resize";
 import { hourOf, type RoomMeasure, useCalendarZoom } from "../gestures/Zoom";
 import { Pinned, pressedIn, secondaryClick, useMenuFrom } from "../layers/Layers";

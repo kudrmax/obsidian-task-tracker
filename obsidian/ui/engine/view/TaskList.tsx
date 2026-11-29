@@ -1,7 +1,8 @@
 import { defaultRangeExtractor, type Range, useVirtualizer } from "@tanstack/react-virtual";
 import { type CSSProperties, memo, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DESIGN, PROPERTY } from "../../shared/design";
-import { PLUS, SortableList, SortableRow, useListTarget } from "../drag/Drag";
+import { PLUS, SortableList, SortableRow } from "../drag/rows";
+import { useListTarget } from "../drag/targets";
 import { descendantsOf, foldedUnder } from "../drag/tree";
 import { pressedIn, useMenuFrom, useSectionMenuFrom } from "../layers/Layers";
 import { ROW_PX, useDrawnBox } from "../layout/columns";

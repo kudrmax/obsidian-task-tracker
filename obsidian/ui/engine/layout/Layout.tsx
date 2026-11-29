@@ -1,6 +1,6 @@
 import { type CSSProperties, Fragment, memo, type PointerEvent, type ReactNode, type RefObject, useContext, useRef } from "react";
 import { DESIGN, PROPERTY } from "../../shared/design";
-import { useTitleTarget } from "../drag/Drag";
+import { useTitleTarget } from "../drag/targets";
 import { useDivider } from "../gestures/Divider";
 import { DayTurnContext, type FollowGestures, useFollowRibbon } from "../gestures/FollowRibbon";
 import { RibbonTrack, StripColumn, StripRule } from "../gestures/RibbonTrack";

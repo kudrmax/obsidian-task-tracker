@@ -1,17 +1,16 @@
-import { closestCenter, type CollisionDetection, DndContext, defaultDropAnimationSideEffects, getClientRect, getFirstCollision, type MeasuringConfiguration, pointerWithin, rectIntersection, type UniqueIdentifier, useDndContext, useDroppable, type DragEndEvent, type DragMoveEvent, type DragOverEvent, DragOverlay, type DragStartEvent, type DropAnimation, type MouseSensorOptions, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
-import { arrayMove, SortableContext, type SortingStrategy, useSortable } from "@dnd-kit/sortable";
-import { CSS, getEventCoordinates } from "@dnd-kit/utilities";
-import { createContext, type CSSProperties, memo, type ReactNode, type TouchEvent as ReactTouchEvent, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { closestCenter, type CollisionDetection, DndContext, defaultDropAnimationSideEffects, getClientRect, getFirstCollision, type MeasuringConfiguration, pointerWithin, rectIntersection, type UniqueIdentifier, useDndContext, type DragEndEvent, type DragMoveEvent, type DragOverEvent, DragOverlay, type DragStartEvent, type DropAnimation, type MouseSensorOptions, useSensor, useSensors } from "@dnd-kit/core";
+import { getEventCoordinates } from "@dnd-kit/utilities";
+import { createContext, type ReactNode, type TouchEvent as ReactTouchEvent, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ROW_PX } from "../layout/columns";
-import type { Destination, ListId, Row, ShownList } from "../port";
-import { secondaryClick, useFocusWhen } from "../layers/Layers";
+import type { Destination, ListId, Row } from "../port";
 import { cssEase, FLY } from "../layers/motion";
 import { useRules } from "../rules";
 import { useScreen, useScreenApi } from "../store";
 import { EdgeHeading } from "./edgeHeading";
 import { holdsPointer, LONG_PRESS_TOLERANCE_PX, NEW_SLOT, PLUS, PlusTouchSensor, type PressOptions, PressMouseSensor, PressTouchSensor, TouchPresses } from "./sensors";
-import { descendantsOf, finalOrder, foldedUnder, levelAt, levelBetween, type Levels, sectionBefore, sectionOrder, spotKey, shiftsOf, type Slot, slotOf, SwipeLevel } from "./tree";
+import { descendantsOf, foldedUnder, levelAt, levelBetween, type Levels, sectionBefore, sectionOrder, spotKey, type Slot, slotOf, SwipeLevel } from "./tree";
+import { CALENDAR, CALENDAR_ROOM, CALENDAR_TARGET, CANCEL, type CalendarData, containerOf, crossing, isPlus, itemsOf, LIST_TARGET, liftedNode, orderAfter, SCREEN_ROOM, type Sortable, TITLE_TARGET, type TitleData, TREE_ROOM, TREE_ROW } from "./targets";
+import type { RowData } from "./rows";
 
 /**
  * Drag and drop (spec, «The owners»): one `DndContext` per screen, one `DragOverlay`, one `onDragEnd` that makes one write
@@ -21,26 +20,17 @@ import { descendantsOf, finalOrder, foldedUnder, levelAt, levelBetween, type Lev
  * the carried card in its own list (`pointerWithin`, `closestCenter`).
  */
 
-export { PLUS } from "./sensors";
 
 /** The gesture's own clock, a sideways swipe's pace (`SwipeLevel`): dnd-kit's move events carry no time, and this is no time of day. */
 const gestureNow = (): number => performance.now();
 
-/** The plus, or the calendar's new place: either opens a new task's field where it is let go. */
-const isPlus = (id: UniqueIdentifier): boolean => id === PLUS || id === NEW_SLOT;
 
-/** A row of the projects' tree as a drop target (`tree:` and its node), the tree's own room, and a project lifted from it. */
-const TREE_ROW = "tree:";
-const TREE_ROOM = "tree-room:";
-const TREE_LIFT = "tree-lift:";
-/** A project lifted in the tree, by its node; null for anything else. */
-const liftedNode = (id: UniqueIdentifier): string | null => (String(id).startsWith(TREE_LIFT) ? String(id).slice(TREE_LIFT.length) : null);
 /** How near the narrow screen's left edge a carried card brings the projects' panel out (F222): the panel's own edge swipe width. */
 const CARRY_EDGE_PX = 24;
-const SCREEN_ROOM = "screen-room:";
 
 /** The touches the screen tells the drag of (`useTouchPresses`): the screen's root hears them, the sensors listen to nothing more. */
 const PressesContext = createContext<TouchPresses | null>(null);
+
 
 /**
  * What the screen's root gives the drag of its touches, as React hears them: a finger landing beside one waiting out its
@@ -61,6 +51,7 @@ export function useTouchPresses(): { readonly onTouchStartCapture: (event: React
 	);
 }
 
+
 /**
  * The copy let go flies into the card's place: short, translation only (stage 0, round four). While it flies it takes the
  * resting card's look and width (`is-dropping`, CSS over `--tc-duration-fly` and `--tc-ease-fly`), so it lands as the card
@@ -72,11 +63,13 @@ const DROP_ANIMATION: DropAnimation = {
 	sideEffects: defaultDropAnimationSideEffects({ className: { dragOverlay: "is-dropping" }, styles: { active: { opacity: "0" } } }),
 };
 
+
 /** Where the pointer took the carried task, from its box's top left corner. */
 export interface Grab {
 	readonly x: number;
 	readonly y: number;
 }
+
 
 /** What the carried task lands as: its level, whether it is a block of the calendar, and the box of its place (dnd-kit's measure); null before measured. */
 export interface Landing {
@@ -85,6 +78,7 @@ export interface Landing {
 	readonly width: number | null;
 	readonly height: number | null;
 }
+
 
 /**
  * The carried card, told where the pointer took it and what it lands as, so the plate is drawn around that point and,
@@ -111,6 +105,7 @@ function Carried({ id, carried }: { readonly id: string; readonly carried: DragP
 	return <>{carried(id, grab.current ?? { x: 0, y: 0 }, landing.current)}</>;
 }
 
+
 export interface DragProps {
 	/** The view's own document: the overlay goes on its body (a pop-out window has its own). */
 	readonly doc: Document;
@@ -127,6 +122,7 @@ export interface DragProps {
 	readonly tick: () => void;
 	readonly children: ReactNode;
 }
+
 
 export function Drag({ doc, carried, plus, project, tick, children }: DragProps) {
 	const api = useScreenApi();
@@ -644,32 +640,6 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 	);
 }
 
-interface Sortable {
-	readonly id: string | number;
-	readonly data: { readonly current?: { readonly sortable?: { readonly containerId: string | number; readonly items: readonly (string | number)[] } } | undefined };
-}
-
-/** The list (sortable container) a card stands in now; null when dnd-kit has none for it. */
-function containerOf(card: Sortable): string | null {
-	const at = card.data.current?.sortable;
-	return at ? String(at.containerId) : null;
-}
-
-/** The ids of the list a card stands in, in their order now. */
-function itemsOf(card: Sortable): readonly string[] {
-	return (card.data.current?.sortable?.items ?? []).map(String);
-}
-
-/**
- * The order of the card's list once it is let go, as dnd-kit's sortable list puts it: `arrayMove` to the row under the
- * pointer within its own list; anywhere else, as it stands.
- */
-function orderAfter(active: Sortable, over: Sortable | null): readonly string[] {
-	const items = itemsOf(active);
-	const own = containerOf(active);
-	if (!over || over.id === active.id || own === null || containerOf(over) !== own) return items;
-	return arrayMove([...items], items.indexOf(String(active.id)), items.indexOf(String(over.id)));
-}
 
 /**
  * Where a row stands for dnd-kit, as its measuring configuration lets an app say (`measuring.droppable.measure`): its
@@ -686,6 +656,7 @@ const MEASURING: MeasuringConfiguration = {
 	},
 };
 
+
 /**
  * A list scrolls under a card held near its top or bottom edge: dnd-kit's own auto-scroll, faster nearer the edge, up and
  * down only (the columns never slide under a carried card); a room scrolls once the card has headed into its edge and
@@ -693,239 +664,3 @@ const MEASURING: MeasuringConfiguration = {
  */
 const AUTO_SCROLL = { threshold: { x: 0, y: 0.15 } };
 
-/** The calendar's blocks as dnd-kit's container: a carried block stands among them, and a card carried onto it joins them. */
-const CALENDAR = "calendar";
-/** The calendar's drop target: its canvas of hours, inside the room it scrolls in, so dnd-kit's auto-scroll scrolls that room. */
-const CALENDAR_TARGET = "calendar:";
-/** The room the calendar scrolls in, a droppable only for dnd-kit to measure it: it stands still on the screen while its hours scroll. */
-const CALENDAR_ROOM = "calendar-room:";
-
-/** What the calendar tells the drag: the start a carried task's top `y` pixels under the day's top takes. */
-interface CalendarData {
-	readonly minuteAt: (y: number) => number;
-}
-
-/**
- * The calendar as a drop target: `room` goes on the element it scrolls in (a droppable only for the pointer to be over the
- * calendar and for dnd-kit's auto-scroll to scroll it), `canvas` on its hours inside it. `minuteAt` turns a height under
- * the canvas's top (dnd-kit's measure of the canvas as it stands, scrolled) into a start by the calendar's time scale.
- */
-export function useCalendarDrop(minuteAt: (y: number) => number): { readonly room: (element: HTMLElement | null) => void; readonly canvas: (element: HTMLElement | null) => void } {
-	const room = useDroppable({ id: CALENDAR_ROOM });
-	const canvas = useDroppable({ id: CALENDAR_TARGET, data: { minuteAt } satisfies CalendarData });
-	return { room: room.setNodeRef, canvas: canvas.setNodeRef };
-}
-
-/** The calendar's empty time as the new task's place a long press lifts (`NEW_SLOT`): its node and listeners go on the calendar's canvas. */
-export function useNewSlot(): { readonly ref: (element: HTMLElement | null) => void; readonly listeners: ReturnType<typeof useDraggable>["listeners"] } {
-	const { setNodeRef, listeners } = useDraggable({ id: NEW_SLOT });
-	return { ref: setNodeRef, listeners };
-}
-
-/** The calendar's blocks as dnd-kit's «multiple containers» container: its items stand still, each block placed by its minute. */
-export function CalendarBlocks({ ids, children }: { readonly ids: readonly string[]; readonly children: ReactNode }) {
-	return (
-		<SortableContext id={CALENDAR} items={ids as string[]} strategy={STAND_STILL}>
-			{children}
-		</SortableContext>
-	);
-}
-
-/** A placed row never animates a change of its index: its own box glides. */
-const STAY = () => false;
-
-/** The calendar's blocks never part: each stands at its minute. */
-const STAND_STILL: SortingStrategy = () => null;
-
-/** A list's own drop target, for when no row of it is under the pointer: an empty list, or past its last row. */
-const LIST_TARGET = "list:";
-/** A column's title as a drop target (F159): `${TITLE_TARGET}${list}`, a day's page's with its day. */
-const TITLE_TARGET = "title:";
-/** What a column's title tells the drag: its list, and the day its page shows (null: the screen's day). */
-interface TitleData {
-	readonly list: ShownList;
-	readonly day: number | null;
-}
-
-/**
- * A column's title (F159; the old plugin's `ListDrop` title): a task's card let go on it goes into its list at the end of
- * the part without a section, the port's `titleDrop`; it lights while a card that it takes is over it. A list whose title
- * takes no card (`listDoes(list).titleDrop`) and a day's page drawn beside the shown day (`away`) take nothing.
- */
-export function useTitleTarget(list: ShownList, day: number | null, away: boolean): { readonly ref: (element: HTMLElement | null) => void; readonly hot: boolean } {
-	const rules = useRules();
-	const data = useMemo((): TitleData => ({ list, day }), [list, day]);
-	const takes = useMemo(() => rules.listDoes(list).titleDrop, [rules, list]);
-	const { setNodeRef, isOver } = useDroppable({ id: day === null ? `${TITLE_TARGET}${list}` : `${TITLE_TARGET}${list}@${day}`, disabled: away || !takes, data });
-	return { ref: setNodeRef, hot: isOver };
-}
-
-/** The plus's place while a stack is carried: its ring with a cross, where the stack is let go to go back (F169). */
-const CANCEL = "cancel";
-
-/** The ring with a cross in the plus's place while a stack is carried (F169): a target that takes nothing, and whether the stack is over it. */
-export function useCancelTarget(): { readonly ref: (element: HTMLElement | null) => void; readonly hot: boolean } {
-	const { setNodeRef, isOver } = useDroppable({ id: CANCEL });
-	return { ref: setNodeRef, hot: isOver };
-}
-
-/**
- * The carried card is over another list: where it goes there, as dnd-kit's «multiple containers» example puts it — at the
- * row under the pointer, or after it once the carried card's top is past that row's middle; over the list itself, at its
- * end. The other list's rows in their order, and the index the card takes among them. Null while it stays over its own.
- */
-function crossing(active: Sortable & { readonly rect: { readonly current: { readonly translated: { readonly top: number } | null } } }, over: (Sortable & { readonly rect: { readonly top: number; readonly height: number } }) | null): { readonly list: string; readonly order: readonly string[]; readonly index: number } | null {
-	const own = containerOf(active);
-	if (!over || own === null) return null;
-	const overId = String(over.id);
-	if (overId.startsWith(LIST_TARGET)) {
-		const list = overId.slice(LIST_TARGET.length);
-		const order = ((over.data.current as { readonly items?: readonly string[] } | undefined)?.items ?? []).map(String);
-		return list === own ? null : { list, order, index: order.length };
-	}
-	const list = containerOf(over);
-	if (list === null || list === own) return null;
-	const order = itemsOf(over);
-	const below = (active.rect.current.translated?.top ?? 0) > over.rect.top + over.rect.height / 2;
-	return { list, order, index: order.indexOf(overId) + (below ? 1 : 0) };
-}
-
-/** A list's sortable tasks: `ids` keeps its identity between draws, or dnd-kit stops gliding (stage 0, finding 4). */
-export function SortableList({ list, ids, sections, children }: { readonly list: ShownList; readonly ids: readonly string[]; readonly sections: ReadonlySet<string>; readonly children: ReactNode }) {
-	const strategy = useMemo(() => finalOrderStrategy(ids, sections), [ids, sections]);
-	return (
-		<SortableContext id={list} items={ids as string[]} strategy={strategy}>
-			{children}
-		</SortableContext>
-	);
-}
-
-/**
- * A list's own drop target, for when no row of it is under the pointer: the whole room the list scrolls in, the empty
- * room under its last card included (Decision 27: a block carried under Today's last card stays on the calendar
- * otherwise). Goes on the list's scroller. A day's page drawn beside the shown day (`away`, its day) gets a target of its
- * own, off: dnd-kit keeps one target an id, and a page going away took the shown day's target with it (Decision 129).
- */
-export function useListTarget(list: ShownList, ids: readonly string[], away: number | null = null): (element: HTMLElement | null) => void {
-	return useDroppable({ id: away === null ? `${LIST_TARGET}${list}` : `${LIST_TARGET}${list}@${away}`, disabled: away !== null, data: { items: ids } }).setNodeRef;
-}
-
-/**
- * A row of the projects' tree for the drag (F215, F221): a target a carried card is let go on, and, while it `lifts`, a
- * project a long press (a mouse's drag) lifts to reorder or nest. `shown`: the panel is out; else it takes nothing.
- */
-export function useTreeRow(node: string, lifts: boolean, shown: boolean): { readonly ref: (element: HTMLElement | null) => void; readonly handlers: object } {
-	const target = useDroppable({ id: `${TREE_ROW}${node}`, disabled: !shown });
-	const lift = useDraggable({ id: `${TREE_LIFT}${node}`, disabled: !lifts || !shown });
-	const ref = useCallback(
-		(element: HTMLElement | null) => {
-			target.setNodeRef(element);
-			lift.setNodeRef(element);
-		},
-		[target, lift],
-	);
-	return { ref, handlers: lifts ? { ...lift.attributes, ...lift.listeners } : {} };
-}
-
-/**
- * The tree's targets measured again where they now stand (dnd-kit's `measureDroppableContainers`): the panel slid out
- * under a carried card (F222) after the drag measured them hidden off the screen.
- */
-export function useTreeMeasure(): () => void {
-	const { measureDroppableContainers, droppableContainers } = useDndContext();
-	return useCallback(() => measureDroppableContainers([...droppableContainers.keys()].filter((id) => String(id).startsWith(TREE_ROW) || id === TREE_ROOM)), [measureDroppableContainers, droppableContainers]);
-}
-
-/** The tree's own room, so the plus over it is over the tree, and the rows' gaps are read inside it. */
-export function useTreeRoom(shown: boolean): (element: HTMLElement | null) => void {
-	return useDroppable({ id: TREE_ROOM, disabled: !shown }).setNodeRef;
-}
-
-/** The screen's own room: where its left edge stands, for a carry brought to it (F222). */
-export function useScreenRoom(): (element: HTMLElement | null) => void {
-	return useDroppable({ id: SCREEN_ROOM }).setNodeRef;
-}
-
-/** What a carried row tells dnd-kit besides its place (its sortable `data`): how it opens its menu, from the row pressed, held or tapped. */
-/** The keys held with a mouse's click on a row: ⌘ (Ctrl elsewhere) and Shift pick cards (F138). */
-export interface TapKeys {
-	readonly mod: boolean;
-	readonly shift: boolean;
-}
-
-/** A row's tap: the row, whether a held press let go unmoved, and the keys held with a mouse's click. */
-export type RowTap = (row: Element, held: boolean, keys?: TapKeys) => void;
-
-interface RowData {
-	readonly press?: RowTap;
-}
-
-/**
- * A row of a list in dnd-kit's sortable list: the thin wrapper dnd-kit draws again around the memoized card (stage 0,
- * second round). A task's card is carried by it; lifted, it stays where the card will land, as the gap (spec, «Decided»).
- * A section's header moves aside like cards but is not carried (`onTap` absent): a card goes after it into its section.
- * A calendar's block is `placed`: its box says where it stands, so dnd-kit never moves it (its box glides by CSS).
- */
-export const SortableRow = memo(function SortableRow({ id, onTap, lifts = onTap !== undefined, gap = false, placed = false, children }: { readonly id: string; readonly onTap?: RowTap; readonly lifts?: boolean; readonly gap?: boolean; readonly placed?: boolean; readonly children: ReactNode }) {
-	/** Carried unless it says not: a section's header that can't move, a card of Done (F257), tapped only. */
-	const carried = lifts;
-	const data = useMemo((): RowData => ({ press: onTap }), [onTap]);
-	const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id, data, disabled: { draggable: !carried, droppable: false }, animateLayoutChanges: placed ? STAY : undefined });
-	const style: CSSProperties = placed ? {} : { transform: CSS.Translate.toString(transform), transition };
-	/** The card takes the focus back when the store asks (a rename ended by a key, Decision 58). */
-	const node = useRef<HTMLDivElement | null>(null);
-	useFocusWhen(node, useScreen((s) => (carried && s.focusCard?.id === id ? s.focusCard.seq : null)));
-	const hold = useCallback(
-		(el: HTMLDivElement | null) => {
-			node.current = el;
-			setNodeRef(el);
-		},
-		[setNodeRef],
-	);
-	return (
-		<div ref={hold} className={`tc-drag-source${isDragging || gap ? " is-lifted" : ""}`} style={style} {...(carried ? attributes : {})} {...(carried ? listeners : {})} onClick={onTap ? (event) => onTap(event.currentTarget, false, { mod: event.metaKey || event.ctrlKey, shift: event.shiftKey }) : undefined} onContextMenu={onTap ? (event) => secondaryClick(event) && onTap(event.currentTarget, false) : undefined}>
-			{children}
-		</div>
-	);
-});
-
-/**
- * The plus as dnd-kit carries it: dragged it moves at once; tapped, it does what its `onTap` says. While it is carried, its
- * own place shows as a dashed ring (the old plugin's F176), and let go back over it nothing opens.
- */
-export function CarriedPlus({ onTap, children, ring, hidden = false }: { readonly onTap: () => void; readonly children: ReactNode; readonly ring: ReactNode; readonly hidden?: boolean }) {
-	const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id: PLUS });
-	return (
-		<>
-			{isDragging ? ring : null}
-			<button ref={setNodeRef} type="button" data-plus="" className={`tc-btn is-round is-accent tc-plus${isDragging || hidden ? " is-hidden" : ""}`} {...attributes} {...listeners} onClick={onTap}>
-				{children}
-			</button>
-		</>
-	);
-}
-
-/**
- * dnd-kit's sorting strategy for a list, as its strategies are written (`SortingStrategy`): each row moves to where the
- * list's final order puts it once the carried card is let go where it stands (`finalOrder`), the rows in flow one under
- * another, so what the rows show while the card is held is what the list will be. Headers move aside like cards: under
- * an empty section's header the card's place opens as it does anywhere.
- */
-function finalOrderStrategy(ids: readonly string[], sections: ReadonlySet<string>): SortingStrategy {
-	let key = "";
-	let measured: unknown = null;
-	let shifts: ReadonlyMap<string, number> = new Map();
-	return ({ activeIndex, overIndex, index, rects, activeNodeRect }) => {
-		if (activeIndex < 0) return null;
-		const nextKey = `${activeIndex}:${overIndex}:${activeNodeRect?.height ?? ""}`;
-		/** Worked out once per place and measure for every row of the list (dnd-kit asks each row in turn), never once per row. */
-		if (nextKey !== key || rects !== measured) {
-			key = nextKey;
-			measured = rects;
-			const final = sections.has(ids[activeIndex]) ? sectionOrder(ids, sections, activeIndex, overIndex) : finalOrder(ids, activeIndex, overIndex);
-			shifts = shiftsOf(ids, final, (at) => rects[at]?.height ?? (at === activeIndex ? activeNodeRect?.height : undefined) ?? ROW_PX);
-		}
-		const y = shifts.get(ids[index]) ?? 0;
-		return y === 0 ? null : { x: 0, y, scaleX: 1, scaleY: 1 };
-	};
-}
