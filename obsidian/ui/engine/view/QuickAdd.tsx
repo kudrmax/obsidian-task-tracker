@@ -1,6 +1,7 @@
 import { memo, type FocusEvent, type CSSProperties, useState } from "react";
 import { PROPERTY } from "../../shared/design";
-import { CarriedPlus, useCancelTarget } from "../drag/Drag";
+import { CarriedPlus } from "../drag/rows";
+import { useCancelTarget } from "../drag/targets";
 import { useScreen, useScreenApi } from "../store";
 import { Icon } from "./Icon";
 import { ObsidianEditor } from "./ObsidianEditor";

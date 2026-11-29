@@ -1,6 +1,6 @@
 import { type CSSProperties, type PointerEvent, memo, type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
 import { DESIGN, PROPERTY } from "../../shared/design";
-import { useTreeMeasure, useTreeRoom, useTreeRow } from "../drag/Drag";
+import { useTreeMeasure, useTreeRoom, useTreeRow } from "../drag/targets";
 import { TREE_DIVIDER, useDivider } from "../gestures/Divider";
 import { ControlMenu } from "../layers/Layers";
 import { drawnWidths } from "../layout/columns";
@@ -9,7 +9,7 @@ import { layerOf, useScreen, useScreenApi } from "../store";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
 import { Row, RowGroup } from "./MenuRows";
-import { ObsidianEditor } from "./ObsidianEditor";
+import { NameInPlace } from "./ObsidianEditor";
 
 /**
  * The projects over the main screen (F205–F219, boards in docs/design/canvas/projects-one-view/ and projects-screen/): the
@@ -67,15 +67,9 @@ function Filter() {
 /** Rename's field where the name stood (F216): Enter writes the name, Escape and a tap elsewhere leave it. */
 function NameField({ name }: { readonly name: string }) {
 	const api = useScreenApi();
-	const ended = useRef(false);
-	const end = (to: string | null) => {
-		if (ended.current) return;
-		ended.current = true;
-		api.getState().endProjectRename(to);
-	};
 	return (
 		<div className="tc-filter-field">
-			<ObsidianEditor text={name} className="tc-quick-field tc-title-field is-section" onEnter={(text) => end(text)} onEscape={() => end(null)} onLeave={() => end(null)} />
+			<NameInPlace text={name} onEnd={(to) => api.getState().endProjectRename(to)} />
 		</div>
 	);
 }
@@ -287,15 +281,9 @@ function TreeGap({ depth, naming }: { readonly depth: number; readonly naming: b
 /** The new project's name at its gap (F226): Enter makes it there and chooses it, Escape and a tap elsewhere make none. */
 function TreeName({ style }: { readonly style: CSSProperties }) {
 	const api = useScreenApi();
-	const ended = useRef(false);
-	const end = (name: string | null) => {
-		if (ended.current) return;
-		ended.current = true;
-		api.getState().endTreeName(name);
-	};
 	return (
 		<div className="tc-tree-field" style={style}>
-			<ObsidianEditor text="" className="tc-quick-field tc-title-field is-section" placeholder="Project name" onEnter={(text) => end(text)} onEscape={() => end(null)} onLeave={() => end(null)} />
+			<NameInPlace placeholder="Project name" onEnd={(name) => api.getState().endTreeName(name)} />
 		</div>
 	);
 }

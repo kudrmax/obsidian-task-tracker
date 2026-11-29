@@ -1,6 +1,6 @@
 import { type CSSProperties, Fragment, memo, type PointerEvent, type ReactNode, type RefObject, useContext, useRef } from "react";
 import { DESIGN, PROPERTY } from "../../shared/design";
-import { useTitleTarget } from "../drag/Drag";
+import { useTitleTarget } from "../drag/targets";
 import { useDivider } from "../gestures/Divider";
 import { DayTurnContext, type FollowGestures, useFollowRibbon } from "../gestures/FollowRibbon";
 import { RibbonTrack, StripColumn, StripRule } from "../gestures/RibbonTrack";
@@ -244,25 +244,9 @@ const DIVIDER_SHIFT = ruleShift("calendar");
 
 /** The divider between the day's list and its calendar, with its handle: dragged by either, it sets the list's width (F51–F53). */
 function ListDivider({ at, ribbon, calendar }: { readonly at: RibbonAt; readonly ribbon: RefObject<HTMLDivElement | null>; readonly calendar: RefObject<HTMLElement | null> }) {
-	const { haptics } = useHost();
-	/** The list as the browser draws it: all the ribbon but the calendar and the divider's half beside it. */
-	const drawn = () => {
-		const { view, calendar: beside } = drawnWidths(ribbon.current, calendar.current);
-		return { view, list: view - beside - DESIGN.dividerWidth / 2 };
-	};
-	const bind = useDivider(drawn, () => haptics.tap());
-	const handlers = bind();
-	/** The divider's press is its own: the ribbon under it never begins a swipe from it. */
-	const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-		event.stopPropagation();
-		handlers.onPointerDown?.(event);
-	};
 	return (
 		<StripRule at={at} leftAt={DIVIDER_SHIFT}>
-			<div className="tc-rule-strip is-divider" {...handlers} onPointerDown={onPointerDown}>
-				<div className="tc-divider-line" />
-				<span className="tc-divider-handle" role="separator" aria-orientation="vertical" aria-label="Resize columns" />
-			</div>
+			<DividerStrip ribbon={ribbon} calendar={calendar} beside={DESIGN.dividerWidth / 2} own />
 		</StripRule>
 	);
 }
@@ -273,19 +257,32 @@ function ListDivider({ at, ribbon, calendar }: { readonly at: RibbonAt; readonly
  * all but the calendar and the divider's own width.
  */
 function StillDivider({ ribbon, calendar }: { readonly ribbon: RefObject<HTMLDivElement | null>; readonly calendar: RefObject<HTMLElement | null> }) {
-	const { haptics } = useHost();
-	const drawn = () => {
-		const { view, calendar: beside } = drawnWidths(ribbon.current, calendar.current);
-		return { view, list: view - beside - DESIGN.dividerWidth };
-	};
-	const bind = useDivider(drawn, () => haptics.tap());
-	const handlers = bind();
 	return (
 		<div className="tc-rule">
-			<div className="tc-rule-strip is-divider" {...handlers}>
-				<div className="tc-divider-line" />
-				<span className="tc-divider-handle" role="separator" aria-orientation="vertical" aria-label="Resize columns" />
-			</div>
+			<DividerStrip ribbon={ribbon} calendar={calendar} beside={DESIGN.dividerWidth} own={false} />
+		</div>
+	);
+}
+
+/**
+ * A divider's strip with its line and handle, dragged by `useDivider`: the list's width read as the view less the
+ * calendar and `beside` px of the divider. `own`: its press is its own, so the ribbon under it never begins a swipe from it.
+ */
+function DividerStrip({ ribbon, calendar, beside, own }: { readonly ribbon: RefObject<HTMLDivElement | null>; readonly calendar: RefObject<HTMLElement | null>; readonly beside: number; readonly own: boolean }) {
+	const { haptics } = useHost();
+	const drawn = () => {
+		const widths = drawnWidths(ribbon.current, calendar.current);
+		return { view: widths.view, list: widths.view - widths.calendar - beside };
+	};
+	const handlers = useDivider(drawn, () => haptics.tap())();
+	const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+		if (own) event.stopPropagation();
+		handlers.onPointerDown?.(event);
+	};
+	return (
+		<div className="tc-rule-strip is-divider" {...handlers} onPointerDown={onPointerDown}>
+			<div className="tc-divider-line" />
+			<span className="tc-divider-handle" role="separator" aria-orientation="vertical" aria-label="Resize columns" />
 		</div>
 	);
 }

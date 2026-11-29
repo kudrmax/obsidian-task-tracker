@@ -1,6 +1,7 @@
 import { DESIGN } from "../../shared/design";
-import type { DividerStop, ProjectsData, ScreenPort } from "../port";
-import { type Layer, layerOf, openLayer, restateLayer, shutLayer } from "./layers";
+import type { DividerStop, LayoutPort, ProjectsData, ProjectsPort, ScreenReads } from "../port";
+import type { Kit } from "./kit";
+import { layerOf, openLayer, restateLayer, shutLayer } from "./layers";
 
 /** What the store keeps of the projects (F205–F219): the port's projects, the name renamed in place; the project menu is a layer of the stack (`layers.ts`). */
 export interface ProjectsState {
@@ -72,15 +73,9 @@ export interface ProjectsActions {
 	endTreeName(name: string | null): void;
 }
 
-/** The store's projects part, over its port and its one way to change and to write. */
-export function projectsSlice(
-	port: ScreenPort,
-	wide: boolean,
-	treeWidth: number | null,
-	get: () => ProjectsState & { readonly layers: readonly Layer[] },
-	set: (patch: Partial<ProjectsState> & { readonly layers?: readonly Layer[] }) => void,
-	write: (done: Promise<unknown>) => void,
-): ProjectsState & ProjectsActions {
+/** The store's projects part, over its port and the store's one way to change and to write (`Kit`). */
+export function projectsSlice(kit: Kit<ProjectsPort & LayoutPort & ScreenReads>, wide: boolean, treeWidth: number | null): ProjectsState & ProjectsActions {
+	const { port, get, set, write } = kit;
 	const menuName = () => get().projects?.filter?.menu?.name ?? null;
 	/** Where the carrying finger was told last, and the wait the port asked for before it is told again. */
 	let carried: { edge: boolean; node: string | null } | null = null;

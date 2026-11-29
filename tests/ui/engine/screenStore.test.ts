@@ -162,10 +162,11 @@ describe("what each stop shows, said once by the layout (review of part 1, findi
 	});
 
 	it("asks the core through the port for the stop a list comes into sight at", async () => {
-		const { store } = await screen();
-		expect(store.getState().view.layout.swipe).toBe("pages");
-		expect(store.getState().stopShowing("calendar", "backlog")).toBe("inbox");
-		expect(store.getState().stopShowing("inbox", "day")).toBe("soon");
+		const { port, store } = await screen();
+		const layout = store.getState().view.layout;
+		expect(layout.swipe).toBe("pages");
+		expect(stopShowing("calendar", "backlog", layout, port.placeShowing)).toBe("inbox");
+		expect(stopShowing("inbox", "day", layout, port.placeShowing)).toBe("soon");
 	});
 });
 
@@ -202,12 +203,7 @@ describe("structural sharing", () => {
 
 describe("the zoom a pinch let go settles on (issue #53: the core's `zoomAfterPinch`, through the port)", () => {
 	it("is the whole day at or under its height, else where it was let go (F97)", async () => {
-		const { store } = await screen();
-		store.getState().settleZoom(30, 30.2);
-		expect(store.getState().zoom).toBe("wholeDay");
-		store.getState().settleZoom(80, 30);
-		expect(store.getState().zoom).toBe(80);
-		store.getState().settleZoom(30, 30);
-		expect(store.getState().zoom).toBe("wholeDay");
+		const { port } = await screen();
+		expect([port.zoomAfterPinch(30, 30.2), port.zoomAfterPinch(80, 30), port.zoomAfterPinch(30, 30)]).toEqual(["wholeDay", 80, "wholeDay"]);
 	});
 });

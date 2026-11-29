@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { descendantsOf, finalOrder, levelAt, levelBetween, sectionBefore, sectionOrder, spotKey, SWIPE_REST_MS, SWIPE_STEP, shiftOf, slotOf, SwipeLevel } from "../../../obsidian/ui/engine/drag/tree";
+import { descendantsOf, finalOrder, levelAt, levelBetween, sectionBefore, sectionOrder, spotKey, SWIPE_REST_MS, SWIPE_STEP, shiftsOf, slotOf, SwipeLevel } from "../../../obsidian/ui/engine/drag/tree";
 import type { Row } from "../../../obsidian/ui/engine/port";
 import { coreLevels } from "./coreRules";
 
@@ -54,12 +54,26 @@ describe("the list's final order while a card is held (the sorting strategy)", (
 	it("while held, the rows stand where the list will be: the card right under the empty section's header, the next section right under the card", () => {
 		const final = finalOrder(ids, 0, 2);
 		const height = (id: string) => (id === "s" || id === "t" ? 26 : 37);
-		const top = (id: string) => ids.slice(0, ids.indexOf(id)).reduce((sum, other) => sum + height(other), 0) + shiftOf(id, ids, final, height);
+		const shifts = shiftsOf(ids, final, (index) => height(ids[index]));
+		const top = (id: string) => ids.slice(0, ids.indexOf(id)).reduce((sum, other) => sum + height(other), 0) + (shifts.get(id) ?? 0);
 		expect(top("b")).toBe(0);
 		expect(top("s")).toBe(37);
 		expect(top("a")).toBe(37 + 26);
 		expect(top("t")).toBe(37 + 26 + 37);
 		expect(top("x")).toBe(37 + 26 + 37 + 26);
+	});
+	/**
+	 * Issue #52: the strategy read every row's height for every row drawn, O(n²) a row; a 300-row Soon carried to its end
+	 * cost 2.6 ms a frame on the desktop's processor (the stand's measure), 35 ms at 1000 rows. Each height is read once now.
+	 */
+	it("reads each row's height once, however long the list", () => {
+		const long = Array.from({ length: 1000 }, (_, i) => `r${i}`);
+		let reads = 0;
+		const shifts = shiftsOf(long, finalOrder(long, 0, 999), () => (reads++, 40));
+		expect(reads).toBe(long.length);
+		expect(shifts.get("r0")).toBe(999 * 40);
+		expect(shifts.get("r999")).toBe(-40);
+		expect(shifts.get("r500")).toBe(-40);
 	});
 });
 

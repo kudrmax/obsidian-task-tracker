@@ -5,7 +5,7 @@ import { FollowPager } from "../../obsidian/ui/engine/gestures/followPager";
 /**
  * The engine's one copy left of a rule in the core (the audit's pair E1, Decision 136): the frozen pager (Decisions 64,
  * 126, 129) keeps its code, held here to the core's guarded `swipeLanding`; its flick speed is the core's, served by the
- * port (Decision 199). The snap (E3) and the levels (E7) are the
+ * port (Decision 200). The snap (E3) and the levels (E7) are the
  * core's own, asked through the port (Decision 145).
  */
 describe("the engine's copies answer as the core's rules", () => {
