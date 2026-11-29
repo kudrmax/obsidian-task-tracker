@@ -1,11 +1,11 @@
-import type { DividerStop, EntryBarGroup, PickKeys, Picks, PickTap, FieldActionId, ListWidths, MenuActionGroup, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskMenuActionId, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday } from "../../../core/application/contracts";
+import type { DividerStop, EntryBarGroup, FunnelPlace, FunnelSpot, PickKeys, Picks, PickTap, FieldActionId, ListWidths, MenuActionGroup, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskMenuActionId, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday, Zoom } from "../../../core/application/contracts";
 
 /**
  * The task actions are the core's (`core/application/taskActions.ts`, task actions spec): the ids, the groups and the
  * offered actions a surface lays out. The port answers with them; the engine keeps only each action's look and handler,
  * an exhaustive `Record` over the surface's ids. Types only: the engine runs no code of the core.
  */
-export type { DividerStop, EntryBarGroup, PickKeys, Picks, FieldActionId, MenuActionGroup, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, TaskMenuActionId, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday };
+export type { DividerStop, EntryBarGroup, FunnelPlace, FunnelSpot, PickKeys, Picks, FieldActionId, MenuActionGroup, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, TaskMenuActionId, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday };
 
 /**
  * The screen's one port (docs/superpowers/specs/2026-11-18-ui-engine.md, «The owners», «Data and writes»): what the screen
@@ -905,4 +905,10 @@ export interface ScreenPort {
 	treeWidths(viewWidth: number, dividerWidth: number): ListWidths;
 	/** Where the divider dragged to make the list `wanted` wide stands, the finger moving at `speed` px/ms: held to the middle when brought there slowly. */
 	dividerAt(wanted: number, widths: ListWidths, speed: number): DividerStop;
+	/** The funnel's place that brings `list` into sight from `at` (the core's `funnelPlaceShowing`): `at` while it shows it, else the nearest that does. */
+	placeShowing(list: FunnelList, at: FunnelSpot): FunnelPlace;
+	/** A finger let go at least this fast, px/ms, sends the ribbon one place its way (the core's `SWIPE_FLICK_SPEED`). */
+	readonly flickSpeed: number;
+	/** The zoom a pinch let go at `hourPx` settles on, the whole day fitting at `wholeDayPx` (the core's `zoomAfterPinch`). */
+	zoomAfterPinch(hourPx: number, wholeDayPx: number): Zoom;
 }

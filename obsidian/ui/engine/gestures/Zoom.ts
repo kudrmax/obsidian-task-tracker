@@ -121,7 +121,7 @@ export function useCalendarZoom(room: RefObject<HTMLElement | null>, foot: RefOb
 			onPinchEnd: ({ offset: [hourPx] }) => {
 				if (api.getState().gesture !== "zoom") return;
 				const before = api.getState().zoom;
-				api.getState().setZoom(zoomAfterPinch(hourPx, fit.current ?? 0));
+				api.getState().settleZoom(hourPx, fit.current ?? 0);
 				api.getState().release("zoom");
 				/** Settling changed nothing drawn: no scale comes to hold it, so the anchor goes now. */
 				if (api.getState().zoom === before) anchor.current = null;
@@ -141,11 +141,6 @@ export function useCalendarZoom(room: RefObject<HTMLElement | null>, foot: RefOb
 		},
 	);
 	return measure;
-}
-
-/** The zoom a pinch let go at `hourPx` settles on: the whole day at or under its height, else the height itself. */
-export function zoomAfterPinch(hourPx: number, wholeDay: number): Zoom {
-	return hourPx <= wholeDay + 0.5 ? "wholeDay" : hourPx;
 }
 
 /** The hour's height a zoom draws at, held between the whole day and the largest hour. */

@@ -263,6 +263,8 @@ interface ScreenActions {
 	setPlusAt(at: { readonly into: ListId; readonly index: number } | null): void;
 	setPlusMinute(minute: number | null): void;
 	setZoom(zoom: Zoom): void;
+	/** A pinch let go at `hourPx`, the whole day fitting at `wholeDay`: the zoom the core settles it on (`zoomAfterPinch`, through the port). */
+	settleZoom(hourPx: number, wholeDay: number): void;
 	/** The list's width that puts the divider in the middle of a ribbon `viewWidth` wide (the port's rule). */
 	dividerMiddle(viewWidth: number): number;
 	/** A still layout's columns' widths at the divider's `share`, in a view `viewWidth` wide (the core's, through the port); null for the ribbon. */
@@ -365,6 +367,10 @@ interface ScreenActions {
 	snap(minute: number, hourPx: number, tolerancePx: number): number;
 	/** The core's nesting, through the port (E7): the levels a carried card may take between two rows. */
 	levels(above: number | null, below: number | null): LevelRange;
+	/** The stop that brings `list` into sight from `from` (the layout's `stopShowing` over the core's `funnelPlaceShowing`, through the port). */
+	stopShowing(from: Stop, list: ShownList): Stop;
+	/** A finger let go at least this fast, px/ms, sends the ribbon one place its way (the core's, through the port). */
+	readonly flickSpeed: number;
 	undo(): void;
 	/** ⌘⇧Z (F268): the step last taken back, done again. */
 	redo(): void;
@@ -713,6 +719,9 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			},
 			setZoom(next) {
 				if (get().zoom !== next) set({ zoom: next });
+			},
+			settleZoom(hourPx, wholeDay) {
+				get().setZoom(port.zoomAfterPinch(hourPx, wholeDay));
 			},
 			clockOf(minute) {
 				return port.clockAt(minute);
@@ -1137,7 +1146,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				if (to.at.dayOffset !== get().dayOffset) get().showDay(to.at.dayOffset);
 				const where = to.at.list;
 				/** Another day than today stands past the calendar, where the ribbon turns the days (Decision 127); a list out of sight, the stop that shows it. */
-				const next = to.at.dayOffset !== 0 || get().view.layout.swipe !== "pages" ? "calendar" : stopShowing(stop, where);
+				const next = to.at.dayOffset !== 0 || get().view.layout.swipe !== "pages" ? "calendar" : get().stopShowing(stop, where);
 				/** The field opens again at its new place, with what was typed (a new field brought into sight, F193). */
 				set({ entry: to, entrySeq: get().entrySeq + 1, ...(next === stop ? {} : { stop: next }) });
 			},
@@ -1212,7 +1221,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 						if (at.full) return get().openFull(id);
 						get().setContext(at.context);
 						get().showDay(at.day ?? 0);
-						get().setStop(at.day === null ? stopShowing(get().stop, at.list) : "calendar");
+						get().setStop(at.day === null ? get().stopShowing(get().stop, at.list) : "calendar");
 						set({ ringed: id, reveal: { id, seq: (get().reveal?.seq ?? 0) + 1 } });
 					}),
 				);
@@ -1254,6 +1263,8 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			},
 			snap: (minute, hourPx, tolerancePx) => port.snap(minute, hourPx, tolerancePx),
 			levels: (above, below) => port.levels(above, below),
+			stopShowing: (from, list) => stopShowing(from, list, get().view.layout, (shown, at) => port.placeShowing(shown, at)),
+			flickSpeed: port.flickSpeed,
 			undo() {
 				retrace("undo");
 			},

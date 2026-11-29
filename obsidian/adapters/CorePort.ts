@@ -1,5 +1,5 @@
-import { DEFAULT_LIST_SHARE, treeWidths, type AssistantOffer, type AssistantOutcome, endsSelection, foundDrawsDone, levelsBetween, screenCardFrom, screenListColumn, screenListDoes, searchShowsPaths, sectionNameEnd, keyId, liftedPicks, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, setPicking, tapPick, DIVIDER_SNAP, type ColumnList, groupPlaceOf, sameSlot, type CalendarEvent, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayChange, type DayService, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, type ViewChoice, type ViewMode, type ViewLayout, type LayoutWidths, layoutWidths, layoutShareAt, projectNodeOf, type ProjectsNodeId, RepeatPage as CoreRepeatPage, type RepeatRule, type UndoService, type FunnelView, type ListPlace, type ProjectsDrop, projectsTakes, projectsDrop, type ProjectsRow, type CalendarPoll, StaleTaskError } from "../../core/application/contracts";
-import type { Answer, AnswerField, ListAbilities, ShownList, FoundGroup, MoreRow, Revealed, TaskMenuModel, FullEntryAt, FullTask, RepeatChange, RepeatPage, ScreenContext, SectionNameEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, RenameStart, ScreenData, ScreenPort, CarryEnd, ProjectsData, TreeLanding } from "../ui/engine/port";
+import { DEFAULT_LIST_SHARE, funnelPlaceShowing, SWIPE_FLICK_SPEED, treeWidths, type Zoom, zoomAfterPinch, type AssistantOffer, type AssistantOutcome, endsSelection, foundDrawsDone, levelsBetween, screenCardFrom, screenListColumn, screenListDoes, searchShowsPaths, sectionNameEnd, keyId, liftedPicks, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, setPicking, tapPick, DIVIDER_SNAP, type ColumnList, groupPlaceOf, sameSlot, type CalendarEvent, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayChange, type DayService, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, type ViewChoice, type ViewMode, type ViewLayout, type LayoutWidths, layoutWidths, layoutShareAt, projectNodeOf, type ProjectsNodeId, RepeatPage as CoreRepeatPage, type RepeatRule, type UndoService, type FunnelView, type ListPlace, type ProjectsDrop, projectsTakes, projectsDrop, type ProjectsRow, type CalendarPoll, StaleTaskError } from "../../core/application/contracts";
+import type { Answer, FunnelList, FunnelPlace, FunnelSpot, AnswerField, ListAbilities, ShownList, FoundGroup, MoreRow, Revealed, TaskMenuModel, FullEntryAt, FullTask, RepeatChange, RepeatPage, ScreenContext, SectionNameEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, RenameStart, ScreenData, ScreenPort, CarryEnd, ProjectsData, TreeLanding } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
 import { FullScreens } from "./FullScreens";
 import { WriteQueue } from "./WriteQueue";
@@ -741,6 +741,17 @@ export class CorePort implements ScreenPort {
 
 	dividerAt(wanted: number, widths: ListWidths, speed: number): DividerStop {
 		return dividerAt(wanted, widths, speed);
+	}
+
+	placeShowing(list: FunnelList, at: FunnelSpot): FunnelPlace {
+		return funnelPlaceShowing(list, at);
+	}
+
+	readonly flickSpeed = SWIPE_FLICK_SPEED;
+
+	/** The whole day's height is known here, so the settings' levels play no part in where a pinch settles. */
+	zoomAfterPinch(hourPx: number, wholeDayPx: number): Zoom {
+		return zoomAfterPinch(hourPx, wholeDayPx, []);
 	}
 
 	blankProjectName(name: string): boolean {

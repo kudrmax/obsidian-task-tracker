@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DESIGN, LAYOUT } from "../../../obsidian/ui/shared/design";
 import { EdgeHeading } from "../../../obsidian/ui/engine/drag/edgeHeading";
 import { edgeMinute, leastLength } from "../../../obsidian/ui/engine/gestures/Resize";
-import { hourOf, roomMeasure, zoomAfterPinch } from "../../../obsidian/ui/engine/gestures/Zoom";
+import { hourOf, roomMeasure } from "../../../obsidian/ui/engine/gestures/Zoom";
 import { CARD, layEvents, layTasks, opening, shadesOn, stackEnd } from "../../../obsidian/ui/engine/layout/calendar";
 import { TimeScale } from "../../../obsidian/ui/engine/layout/timeScale";
 import type { Block } from "../../../obsidian/ui/engine/port";
@@ -208,10 +208,6 @@ describe("heading into an edge", () => {
 });
 
 describe("the zoom", () => {
-	it("let go at or under the whole day, it is the whole day; else where it was let go (F97)", () => {
-		expect(zoomAfterPinch(30, 30.2)).toBe("wholeDay");
-		expect(zoomAfterPinch(80, 30)).toBe(80);
-	});
 	it("draws between the whole day and the largest hour", () => {
 		expect(hourOf("wholeDay", 30, 224)).toBe(30);
 		expect(hourOf(400, 30, 224)).toBe(224);

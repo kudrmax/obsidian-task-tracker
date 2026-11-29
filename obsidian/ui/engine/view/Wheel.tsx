@@ -66,7 +66,7 @@ export const Wheel = memo(function Wheel({ at }: { readonly at: FollowGestures["
 			return;
 		}
 		const from = api.getState().stop;
-		const to = wheelStop(from, list);
+		const to = wheelStop(from, list, api.getState().stopShowing);
 		if (to !== from) go(offsetOf(from), offsetOf(to));
 	};
 	const reel = (lens: boolean) => (

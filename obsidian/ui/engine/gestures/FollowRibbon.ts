@@ -110,7 +110,7 @@ export function useFollowRibbon(ribbon: RefObject<HTMLElement | null>, calendar:
 	const [shownDay, setShownDay] = useState(shown.current);
 	const drawnDays = useRef(days);
 	const glide = useRef<AnimationPlaybackControls | null>(null);
-	const pager = useRef(new FollowPager(line.get().placeOf(stop, dayOffset), Infinity));
+	const pager = useRef(new FollowPager(line.get().placeOf(stop, dayOffset), Infinity, api.getState().flickSpeed));
 	/** Where taps sent the ribbon while it landed (an arrow, the day's title, a key): each taken in turn once it rests (F46); fingers drop them (F47). */
 	const queued = useRef<{ readonly stop: Stop; readonly day: number }[]>([]);
 	/** Done is reached only while the screen stands at it (F257): a stroke from there may land on it, any other never. */
