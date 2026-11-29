@@ -1,6 +1,6 @@
-import { type DayService, type DropColumn, type EntryList, type EntryState, type LocalDate, type MenuProject, type ProjectsNodeId, type Placement, type QuickEntryView, QuickEntrySession, type ScreenReader, sameRule, type TaskItem, type TaskService, textParts, type WriteLine } from "../../core/application/contracts";
+import { type DayService, type DropColumn, screenListColumn, type EntryList, type EntryState, type LocalDate, type MenuProject, type ProjectsNodeId, type Placement, type QuickEntryView, QuickEntrySession, type ScreenReader, sameRule, type TaskItem, type TaskService, textParts, type WriteLine } from "../../core/application/contracts";
 import type { WriteQueue } from "./WriteQueue";
-import type { CardFace, Destination, EntryBar, EntryCommit, EntryDraft, EntryField, FullEntryAt, FunnelList, ListId, MenuFrom, PlaceId, RenameStart } from "../ui/engine/port";
+import type { CardFace, Destination, EntryBar, EntryCommit, EntryDraft, EntryField, FullEntryAt, ListId, MenuFrom, PlaceId, RenameStart } from "../ui/engine/port";
 import type { ProjectsList } from "./ProjectsList";
 import { ListCards } from "./ListCards";
 import { projectPageOf, repeatPageFor } from "./menuModel";
@@ -20,8 +20,9 @@ const onFull = (from: MenuFrom) => from === "full" || from === "fullSubtask";
 /** A field of the full screen: a new last subtask of `under`, or `renaming` renamed there. */
 const fullField = (under: string, renaming: string | null, dayOffset: number): EntryField => ({ at: { list: "day", before: null, dayOffset, under }, renaming, stack: false, full: true });
 
-/** A field the engine names, but for its depth: two such are the same field, shifted or not. */
-const placeOf = (field: EntryField) => JSON.stringify({ ...field, at: { ...field.at, depth: undefined } });
+/** A field the engine names, but for its depth, as one key of its parts in a fixed order: two such are the same field, shifted or not. */
+const placeOf = ({ at, renaming, stack, full }: EntryField): string =>
+	JSON.stringify([at.list, at.before, at.dayOffset, at.section ?? null, at.row ?? null, at.title ?? null, at.at ?? null, at.end ?? null, at.under ?? null, at.along ?? [], at.away?.list ?? null, at.away?.dayOffset ?? null, renaming, stack, full ?? false]);
 
 /** What the quick entry reads of the screen, kept as it changes: the day the field's list shows and the lists in sight. */
 interface Look {
@@ -138,6 +139,20 @@ export class CoreEntry {
 	label(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft {
 		this.follow(field, draft, text);
 		this.session.toggleLabel(name);
+		return this.draftOf(this.session.state!);
+	}
+
+	/** What is set once the flag's level `prefix` is tapped, as the core's quick entry toggles it. */
+	level(field: EntryField, draft: EntryDraft, text: string, prefix: string): EntryDraft {
+		this.follow(field, draft, text);
+		this.session.togglePriority(prefix);
+		return this.draftOf(this.session.state!);
+	}
+
+	/** What is set once the bar's Project page's `name` is tapped, as the core's quick entry toggles it. */
+	project(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft {
+		this.follow(field, draft, text);
+		this.session.toggleProject(name);
 		return this.draftOf(this.session.state!);
 	}
 
@@ -344,8 +359,8 @@ export class CoreEntry {
 	}
 
 	private placementOfList(list: ListId, dayOffset: number): Placement | null {
-		if (list === "projects") return null;
-		return list === "day" ? this.core.tasks.placementOfDay(this.dateOf(dayOffset)) : { kind: list satisfies Exclude<FunnelList, "day"> };
+		const column = screenListColumn(list);
+		return column && this.core.tasks.placementOfColumn(column, this.dateOf(dayOffset));
 	}
 
 	private item(id: string): TaskItem {

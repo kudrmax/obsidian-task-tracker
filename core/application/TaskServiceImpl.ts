@@ -453,6 +453,10 @@ export class TaskServiceImpl implements TaskService {
 		return this.reads.placementOfDay(date);
 	}
 
+	placementOfColumn(column: DropColumn, date: LocalDate): Placement {
+		return this.reads.placementOfColumn(column, date);
+	}
+
 	columnView(screen: ColumnSource, column: DropColumn): ColumnList {
 		return this.reads.columnView(screen, column);
 	}

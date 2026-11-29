@@ -48,6 +48,7 @@ import { funnelRank, placeOfTask, type TaskPlace } from "./taskPlaces";
 import { samePlace } from "./taskKeys";
 import { fullTree } from "./fullTree";
 import { type ItemLevels, itemLevels, ownCard, toItem } from "./taskItems";
+import { searchShowsPaths } from "./screenLists";
 import type { TaskRules } from "./TaskRules";
 import { droppedSpan, type ResizeEdge, type SlottedTask, type StretchSpan, TimelineSpans } from "./TimelineSpans";
 import { placesInGap, takesDrop } from "./drops";
@@ -196,7 +197,7 @@ export class TaskReads {
 			panel: { rows: panelRows(tree, s?.doc ?? null, state), open: reason !== null, reason, docked: wide, dimCloses: reason === "button" && !wide, missing: s === null },
 			plus: plusOf(view.mode, reason !== null),
 			topRow: node !== null || view.mode !== "twoColumns",
-			searchPaths: filter !== null,
+			searchPaths: searchShowsPaths(node),
 			place: funnelPlaceOf(state.place),
 		};
 	}
@@ -226,7 +227,7 @@ export class TaskReads {
 		const node = projectNodeOf(name);
 		const closed = nodeHeader(node, tree, s.doc).closed;
 		const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc), rows: this.rows });
-		return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: true, place: funnelPlaceOf(this.source.screen().place) };
+		return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: searchShowsPaths(node), place: funnelPlaceOf(this.source.screen().place) };
 	}
 
 	/** The view before the first read: the device's state alone (`firstViewOf`). */
@@ -531,6 +532,10 @@ export class TaskReads {
 
 	placementOfDay(date: LocalDate): Placement {
 		return placementOfDay(date, this.today());
+	}
+
+	placementOfColumn(column: DropColumn, date: LocalDate): Placement {
+		return column === "day" ? this.placementOfDay(date) : { kind: column };
 	}
 
 	/** The list `column` of `screen` draws: its tasks as the screen read them, in the sections it shows on the screen's day. */

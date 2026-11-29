@@ -59,7 +59,7 @@ function service(moment = at(13, 5), text: string = FILE, subprojects = true) {
 	const store = new InMemoryTaskFileStore(text);
 	const settings = new FakeSettingsStore(DEFAULT_SETTINGS);
 	const tasks = new TaskServiceImpl(store, settings, clockAt(moment), null, undefined, memoryProjectsScreen({ subprojects }), undefined, true);
-	const days = new DayServiceImpl(clockAt(moment), settings, tasks, noTicks);
+	const days = new DayServiceImpl(clockAt(moment), settings, tasks, noTicks, { set: () => 0, clear: () => undefined });
 	return { tasks, days, store };
 }
 

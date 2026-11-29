@@ -5,7 +5,7 @@ import { PLUS, SortableList, SortableRow, useListTarget } from "../drag/Drag";
 import { descendantsOf } from "../drag/tree";
 import { pressedIn, useMenuFrom, useOriginSetter, useSectionMenuFrom } from "../layers/Layers";
 import { ROW_PX, useDrawnBox } from "../layout/columns";
-import type { EntryField as Field, ListId, Row, SectionRow, ShownList } from "../port";
+import type { EntryField as Field, Row, SectionRow, ShownList } from "../port";
 import { DayContext, useData, useScreen, useScreenApi } from "../store";
 import { Card } from "./Card";
 import { MovingRow, MovingRows } from "./MovingRow";
@@ -54,9 +54,9 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 		const slot: Drawn = { kind: "plus", id: PLUS };
 		return [...rows.slice(0, index), slot, ...rows.slice(index)];
 	}, [rows, plusAt, list]);
-	/** A day's list draws the field only for its own day: the day sliding out keeps none. */
+	/** A day's list (the one drawn in a day, `DayContext`) draws the field only for its own day: the day sliding out keeps none. */
 	const day = useContext(DayContext);
-	const entry = useScreen((s) => (s.entry && !s.entry.stack && !s.entry.full && (list !== "day" || day === null || day === s.entry.at.dayOffset) ? s.entry : null));
+	const entry = useScreen((s) => (s.entry && !s.entry.stack && !s.entry.full && (day === null || day === s.entry.at.dayOffset) ? s.entry : null));
 	const entrySeq = useScreen((s) => s.entrySeq);
 	/** The rows drawn: the list's, with the new task's field standing in its slot when it is in this list. */
 	const naming = useScreen((s) => s.namingSection);
@@ -211,8 +211,7 @@ const RowFace = memo(function RowFace({ list, row }: { readonly list: ShownList;
 		haptics.tap();
 		api.getState().fold(row.id);
 	}, [api, haptics, row.id]);
-	/** Done draws its tasks only, never a section. */
-	if (row.kind === "section") return list === "done" ? null : <SectionHead list={list} row={row} />;
+	if (row.kind === "section") return <SectionHead row={row} />;
 	return (
 		<SortableRow
 			id={row.id}
@@ -232,7 +231,8 @@ const RowFace = memo(function RowFace({ list, row }: { readonly list: ShownList;
  * A section's header (F58, F62): a tap opens its menu (No section's opens none); while renamed, its name's field stands in
  * its place at its height, so nothing under it moves (the design's «Меню заголовка», `view="rename"`).
  */
-function SectionHead({ list, row }: { readonly list: ListId; readonly row: SectionRow }) {
+function SectionHead({ row }: { readonly row: SectionRow }) {
+	const { list } = row;
 	const api = useScreenApi();
 	const openSectionMenu = useSectionMenuFrom();
 	const renaming = useScreen((s) => s.sectionField?.row === row.id);

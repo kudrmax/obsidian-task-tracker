@@ -1,9 +1,7 @@
-import { DescriptionDraft, projectNodeOf, type ScreenReader, type TaskItem, type TaskService } from "../../core/application/contracts";
+import { DESCRIPTION_PAUSE_MS, DescriptionDraft, projectNodeOf, type ScreenReader, type TaskItem, type TaskService } from "../../core/application/contracts";
 import type { FullTask } from "../ui/engine/port";
 import type { ScreenDrawing } from "./ScreenDrawing";
 
-/** Waits this long after the last key before the notes are written, so a word is one write, not a letter each (the design's 0.6 s). */
-const NOTES_PAUSE_MS = 600;
 
 /** A task's notes open on the full screen: the core's rules of the editor, and the host's pause before a write. */
 interface OpenNotes {
@@ -11,7 +9,8 @@ interface OpenNotes {
 	text: string;
 	seq: number;
 	focused: boolean;
-	timer: ReturnType<typeof setTimeout> | null;
+	/** The write waiting for the pause after the last key; null while none waits. */
+	pending: (() => void) | null;
 }
 
 /**
@@ -29,6 +28,8 @@ export class FullScreens {
 		private readonly reader: () => ScreenReader,
 		/** A write of the port's, the one way: in the write queue, a failure to the host's notice, the file read anew after it. */
 		private readonly write: (job: () => Promise<void>) => Promise<void>,
+		/** A wait by the core's timers (`DayService.wait`); returns the cancel. */
+		private readonly wait: (ms: number, run: () => void) => () => void,
 	) {}
 
 	task(id: string): FullTask | null {
@@ -59,8 +60,8 @@ export class FullScreens {
 		if (!open) return;
 		open.text = text;
 		open.draft.typed();
-		if (open.timer !== null) clearTimeout(open.timer);
-		open.timer = setTimeout(() => void this.save(id), NOTES_PAUSE_MS);
+		open.pending?.();
+		open.pending = this.wait(DESCRIPTION_PAUSE_MS, () => void this.save(id));
 	}
 
 	focus(id: string, focused: boolean): void {
@@ -78,10 +79,10 @@ export class FullScreens {
 		let open = this.notes.get(item.id);
 		if (!open) {
 			const draft = new DescriptionDraft(item.description);
-			open = { draft, text: draft.text, seq: 0, focused: false, timer: null };
+			open = { draft, text: draft.text, seq: 0, focused: false, pending: null };
 			this.notes.set(item.id, open);
 		} else {
-			const replace = open.draft.read(item.description, { focused: open.focused, pending: open.timer !== null });
+			const replace = open.draft.read(item.description, { focused: open.focused, pending: open.pending !== null });
 			if (replace !== null) {
 				open.text = replace;
 				open.seq++;
@@ -94,8 +95,8 @@ export class FullScreens {
 	private async save(id: string): Promise<void> {
 		const open = this.notes.get(id);
 		if (!open) return;
-		if (open.timer !== null) clearTimeout(open.timer);
-		open.timer = null;
+		open.pending?.();
+		open.pending = null;
 		const item = this.reader().item(id);
 		if (!item || !open.draft.save(open.text)) return;
 		await this.write(() => this.tasks.setDescription(item.key, open.text));

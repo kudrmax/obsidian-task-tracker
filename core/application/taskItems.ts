@@ -52,14 +52,22 @@ function itemWithId(items: readonly TaskItem[], id: string): TaskItem | null {
 	return null;
 }
 
+/** What a card shows of its own task, whatever line it draws: the title and its marks. */
+type OwnTask = Pick<TaskItem, "text" | "title" | "status" | "description">;
+
+/** The marks a card of `item` draws: the dot of a task in progress, the description mark. */
+function marksOf(item: OwnTask): Pick<TaskCard, "inProgress" | "hasDescription"> {
+	return { inProgress: item.status === "inProgress", hasDescription: item.description !== null };
+}
+
 /** A card of one line: the task's own title. */
-export function ownCard(item: Pick<TaskItem, "text" | "title">): TaskCard {
-	return { text: item.text, title: item.title, over: null, step: null };
+export function ownCard(item: OwnTask): TaskCard {
+	return { text: item.text, title: item.title, over: null, step: null, ...marksOf(item) };
 }
 
 /** The card of a task: a folded task's next step under its own title, small; any other task's own title. */
-function cardOf(item: Pick<TaskItem, "text" | "title">, step: TaskItem | null): TaskCard {
-	return step ? { text: step.text, title: step.title, over: item.title, step } : ownCard(item);
+function cardOf(item: OwnTask, step: TaskItem | null): TaskCard {
+	return step ? { text: step.text, title: step.title, over: item.title, step, ...marksOf(item) } : ownCard(item);
 }
 
 /** The timeline's block of a task: a folded task's next step, else its own title. */
@@ -86,7 +94,7 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 	const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
 	const description = descriptionMarkdown(entry);
 	const step = shown && itemWithId(allSubtasks, shown.id);
-	const own = { text: entry.task.text, title: plainText(entry.task.text) };
+	const own = { text: entry.task.text, title: plainText(entry.task.text), status: entry.task.status, description };
 	const projects = levels.projectsOf(entry.projects);
 	return {
 		id: entry.id,
@@ -126,7 +134,7 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 		},
 		card: cardOf(own, step),
 		block: blockOf(own, step),
-		firstStepCard: { text: "", title: "", over: own.title, step: null },
+		firstStepCard: { text: "", title: "", over: own.title, step: null, ...marksOf(own) },
 		drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
 		subtasks: allSubtasks.filter((sub) => sub.open),
 		allSubtasks,

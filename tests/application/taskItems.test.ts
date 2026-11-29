@@ -56,9 +56,9 @@ describe("toItem", () => {
 			repeatDay: T,
 			can: { postpone: true, removeDue: false, remind: true, setPriority: true, setLabels: true, stop: false, addDescription: true, fold: false, resize: true, setProject: true, firstStep: true },
 			drawnOn: null,
-			card: { text: "Slotted today", title: "Slotted today", over: null, step: null },
+			card: { text: "Slotted today", title: "Slotted today", over: null, step: null, inProgress: true, hasDescription: false },
 			block: { text: "Slotted today", title: "Slotted today", step: null },
-			firstStepCard: { text: "", title: "", over: "Slotted today", step: null },
+			firstStepCard: { text: "", title: "", over: "Slotted today", step: null, inProgress: true, hasDescription: false },
 			subtasks: [],
 			allSubtasks: [],
 			progress: null,
@@ -114,6 +114,12 @@ describe("toItem", () => {
 		const d = TaskDocument.parse("## Now\n- [ ] A 📁\n  - [ ] B\n- [ ] C 📁\n  - [x] D\n- [ ] E\n  - [ ] F\n", SECTIONS, { ...M, collapsed: "📁" });
 		expect(d.tasks("now").map((e) => toItem(e, T).collapsed)).toEqual([true, false, false]);
 		expect(toItem(d.tasks("now")[0], T).subtasks.map((s) => s.text)).toEqual(["B"]);
+	});
+
+	it("marks a card with its own task's progress and description, a folded card's too", () => {
+		const doc = TaskDocument.parse("## Now\n- [/] Going\n\t- Notes\n- [ ] Folded 📁\n\t- [/] Step\n- [ ] Plain\n", SECTIONS, { ...M, collapsed: "📁" });
+		const cards = doc.tasks("now").map((e) => toItem(e, T).card);
+		expect(cards.map((c) => [c.over, c.inProgress, c.hasDescription])).toEqual([[null, true, true], ["Folded", false, false], [null, false, false]]);
 	});
 
 	it("carries the description of the task and of its subtasks", () => {

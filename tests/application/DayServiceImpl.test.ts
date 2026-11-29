@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DayChange } from "../../core/application/contracts";
 import { DayServiceImpl } from "../../core/application/DayServiceImpl";
-import type { Clock, Ticker } from "../../core/application/ports";
+import type { Clock, Ticker, Timers } from "../../core/application/ports";
 import { DEFAULT_SETTINGS } from "../../core/settings";
 import { FakeSettingsStore } from "../fakes/FakeSettingsStore";
 
@@ -31,18 +31,61 @@ class HandTicker implements Ticker {
 	}
 }
 
+/** One-shot timers run by hand: each waits with its ms until `run` fires it. */
+class HandTimers implements Timers {
+	waiting = new Map<number, { readonly fn: () => void; readonly ms: number }>();
+	private next = 1;
+	set(fn: () => void, ms: number): number {
+		this.waiting.set(this.next, { fn, ms });
+		return this.next++;
+	}
+	clear(id: number): void {
+		this.waiting.delete(id);
+	}
+	run(): void {
+		const all = [...this.waiting.entries()];
+		this.waiting.clear();
+		for (const [, { fn }] of all) fn();
+	}
+}
+
 function setUp(at: Date, dayStartHour = 0) {
 	const clock = new MovingClock(at);
 	const settings = new FakeSettingsStore({ ...DEFAULT_SETTINGS, dayStartHour });
 	const ticker = new HandTicker();
 	const log: string[] = [];
 	const tasks = { normalize: async () => void log.push("normalize") };
-	const days = new DayServiceImpl(clock, settings, tasks, ticker);
+	const timers = new HandTimers();
+	const days = new DayServiceImpl(clock, settings, tasks, ticker, timers);
 	const listen = (ready?: () => boolean) => days.onDayChange((change: DayChange) => log.push(change), ready);
-	return { clock, settings, ticker, log, days, listen };
+	return { clock, settings, ticker, timers, log, days, listen };
 }
 
 describe("DayServiceImpl", () => {
+	it("waits by the host's timers, and a cancel keeps the run from coming", () => {
+		const { days, timers } = setUp(new Date(2026, 10, 5, 3, 30));
+		const ran: string[] = [];
+		days.wait(250, () => ran.push("a"));
+		const cancel = days.wait(100, () => ran.push("b"));
+		expect([...timers.waiting.values()].map((t) => t.ms)).toEqual([250, 100]);
+		cancel();
+		timers.run();
+		expect(ran).toEqual(["a"]);
+	});
+
+	it("ticks at the start of every minute by the clock, until stopped", () => {
+		const { days, timers, clock } = setUp(new Date(2026, 10, 5, 3, 30, 45, 500));
+		let ticks = 0;
+		const stop = days.onMinute(() => ticks++);
+		expect([...timers.waiting.values()].map((t) => t.ms)).toEqual([14_500]);
+		clock.at = new Date(2026, 10, 5, 3, 31, 0, 0);
+		timers.run();
+		expect(ticks).toBe(1);
+		expect([...timers.waiting.values()].map((t) => t.ms)).toEqual([60_000]);
+		stop();
+		expect(timers.waiting.size).toBe(0);
+	});
+
 	it("tells how a day stands to today by the hour the day starts at", () => {
 		const { days } = setUp(new Date(2026, 10, 5, 3, 30), 4);
 		expect(days.relation("2026-11-04")).toBe("today");

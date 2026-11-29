@@ -6,7 +6,7 @@ import type { LocalDate } from "../domain/Task";
 import type { DayChange, DayOpening, DayService, DaySide, TaskService } from "./contracts";
 import { clockOf, daySide, dayNamed, firstDueDay, daysFrom, hourLabels, weekdayName, weekOf } from "./dayWords";
 import { boundaryOf } from "./documentText";
-import type { Clock, SettingsStore, Ticker } from "./ports";
+import type { Clock, SettingsStore, Ticker, Timers } from "./ports";
 
 const MINUTE_MS = 60_000;
 
@@ -33,7 +33,25 @@ export class DayServiceImpl implements DayService {
 		private readonly settings: SettingsStore,
 		private readonly tasks: Pick<TaskService, "normalize">,
 		private readonly ticker: Ticker,
+		private readonly timers: Timers,
 	) {}
+
+	wait(ms: number, run: () => void): () => void {
+		const id = this.timers.set(run, ms);
+		return () => this.timers.clear(id);
+	}
+
+	onMinute(listener: () => void): () => void {
+		let stop = () => undefined as void;
+		const next = () => {
+			stop = this.wait(MINUTE_MS - (this.clock.now().getTime() % MINUTE_MS), () => {
+				next();
+				listener();
+			});
+		};
+		next();
+		return () => stop();
+	}
 
 	today(): LocalDate {
 		return this.boundary().dayOf(this.clock.now());
