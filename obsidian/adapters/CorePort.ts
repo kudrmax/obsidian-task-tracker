@@ -1,4 +1,4 @@
-import { DEFAULT_LIST_SHARE, funnelPlaceShowing, SWIPE_FLICK_SPEED, type Zoom, zoomAfterPinch, DIVIDER_SNAP, dividerAt, type DividerStop, endsSelection, LIST_WIDTHS, layoutShareAt, layoutWidths, type LayoutWidths, levelsBetween, liftedPicks, listShareOf, type ListWidths, listWidths, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, screenCardFrom, screenListColumn, screenListDoes, setPicking, tapPick, treeWidths, type AssistantOutcome, type CalendarPoll, type UndoOutcome, undoNotice, type ViewChoice, type ViewLayout, type ViewMode } from "../../core/application/contracts";
+import { DEFAULT_LIST_SHARE, funnelPlaceShowing, SWIPE_FLICK_SPEED, type Zoom, zoomAfterPinch, DIVIDER_SNAP, dividerAt, type DividerStop, endsSelection, LIST_WIDTHS, layoutShareAt, layoutWidths, type LayoutWidths, levelsBetween, liftedPicks, subtreeEnd, listShareOf, type ListWidths, listWidths, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, screenCardFrom, screenListColumn, screenListDoes, setPicking, tapPick, treeWidths, type AssistantOutcome, type CalendarPoll, type UndoOutcome, undoNotice, type ViewChoice, type ViewLayout, type ViewMode } from "../../core/application/contracts";
 import type { Answer, FunnelList, FunnelPlace, FunnelSpot, AnswerField, CarryEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, FoundGroup, FullEntryAt, FullTask, LevelRange, ListAbilities, ListId, MenuAction, MenuFrom, MenuModel, MoreRow, Now, PlaceId, ProjectsData, RenameStart, RepeatChange, RepeatPage, Revealed, ScreenContext, ScreenData, ScreenPort, SectionNameEnd, ShownList, TaskMenuModel, TreeLanding } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
 import { CoreFind } from "./CoreFind";
@@ -166,6 +166,9 @@ export class CorePort implements ScreenPort {
 	}
 	levels(above: number | null, below: number | null): LevelRange {
 		return levelsBetween(above, below);
+	}
+	subtreeEnd(levels: readonly (number | null)[], at: number): number {
+		return subtreeEnd(levels, at);
 	}
 	clockAt(minute: number): string {
 		return this.screen.core.days.clockAt(minute);

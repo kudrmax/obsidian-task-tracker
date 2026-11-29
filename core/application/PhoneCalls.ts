@@ -58,7 +58,7 @@ import { allColumnsDividerAt, allColumnsShare, allColumnsWidthAt, allColumnsWidt
 import { foundDrawsDone, screenCardFrom, screenListColumn, screenListDoes, searchShowsPaths } from "./screenLists";
 import { missingFileWords, pickedWords } from "./screenWords";
 import { type LinkQuery, linkQuery, noteOfLink, noteSuggestions, type VaultNote, withNoteLink } from "./notes";
-import { fitLevel, gapAt, gapOfPlace, groupPlaceOf, type Header, levelRange, levelsBetween, type ListCard, placeOfDrop, placeOfGap, sameGap, shiftLevel } from "./nesting";
+import { fitLevel, gapAt, gapOfPlace, groupPlaceOf, type Header, levelRange, levelsBetween, type ListCard, placeOfDrop, placeOfGap, sameGap, shiftLevel, subtreeEnd } from "./nesting";
 import type { Clock, SettingsStore } from "./ports";
 import { emptySession, entryProject, isFolderRef, type EntryJob, type EntryLook, type EntrySession, type EntryState, type PendingRename, QuickEntry } from "./QuickEntry";
 import { sectionNameEnd } from "./SectionNameEntry";
@@ -958,6 +958,7 @@ const RULES: Readonly<Record<string, (...args: A[]) => unknown>> = {
 	foundDrawsDone,
 	searchShowsPaths,
 	levelsBetween,
+	subtreeEnd,
 	treeWidths,
 	missingFileWords,
 	pickedWords,

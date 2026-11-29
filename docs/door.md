@@ -955,7 +955,10 @@ menu from and is picked by: its column, By project's by `listCardMenuFrom(item)`
 into sight: `{ kind: "list", list: "done" }` → `true`), `searchShowsPaths(node)` (a search over a screen in `node` shows
 each find's `projectPath`: `null` → `false`, `"project:Дом"` → `true`, as `FunnelView.searchPaths`),
 `levelsBetween(above, below)` (the levels a gap between a card at level `above` and one at `below` allows, `null` for
-none there: `rules.levelsBetween(1, null)` → `{ min: 0, max: 2 }`), `treeWidths(viewWidth, dividerWidth)` (the projects
+none there: `rules.levelsBetween(1, null)` → `{ min: 0, max: 2 }`), `subtreeEnd(levels, at)` (where the subtree of the
+card at index `at` ends among cards at `levels`, `null` for a section's header: the index past its subtasks and theirs, the
+rows a carried card takes with it; a header ends any subtree, and a header's own is its section's cards:
+`rules.subtreeEnd([0, 1, 2, 1, 0], 0)` → `4`, `rules.subtreeEnd([0, 1, null, 1], 0)` → `2`), `treeWidths(viewWidth, dividerWidth)` (the projects
 tree's bounds and middle beside the lists, a `listWidths` answer `dividerAt` takes for the tree's divider;
 `rules.treeWidths(800, 16).center` → `392`), `missingFileWords(path)` (a screen without its tasks file:
 `{ text: "No tasks file at Tasks.md", create: "Create file" }`), `pickedWords(count)` (the menu of picked tasks:

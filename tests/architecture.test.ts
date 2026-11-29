@@ -425,6 +425,7 @@ const CONTRACT_RUNTIME: Readonly<Record<string, string>> = {
 	listCardMenuFrom: "./menus",
 	originOf: "./projectsLift",
 	levelsBetween: "./nesting",
+	subtreeEnd: "./nesting",
 	sectionNameEnd: "./SectionNameEntry",
 	foundDrawsDone: "./screenLists",
 	screenCardFrom: "./screenLists",

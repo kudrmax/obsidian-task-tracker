@@ -115,6 +115,18 @@ export function groupPlaceOf(groups: readonly GroupName[], lifted: number, slot:
 	return slot >= groups.length ? "end" : { before: groups[slot] };
 }
 
+/**
+ * Where the subtree of the card at `at` ends among cards at `levels` (null: a section's header): the index past the cards
+ * right under it deeper than it, its subtasks and theirs. A header ends any subtree; a header's own subtree is its
+ * section's cards. The rows a carried card takes with it, and folds away under it.
+ */
+export function subtreeEnd(levels: readonly (number | null)[], at: number): number {
+	const depth = (index: number): number => levels[index] ?? -1;
+	let end = at + 1;
+	while (end < levels.length && depth(end) > depth(at)) end++;
+	return end;
+}
+
 /** The levels a card may take between a card at level `above` and one at `below` of the same section (null: none there). */
 export function levelsBetween(above: number | null, below: number | null): { readonly min: number; readonly max: number } {
 	const cards: LevelCard[] = [...(above === null ? [] : [{ level: above, group: null }]), ...(below === null ? [] : [{ level: below, group: null }])];

@@ -1,4 +1,4 @@
-import { fitLevel, type GapPlace, type GroupName, type ListCard, type ListPlace, placeOfDrop } from "../../core/application/contracts";
+import { fitLevel, type GapPlace, type GroupName, type ListCard, type ListPlace, placeOfDrop, subtreeEnd } from "../../core/application/contracts";
 import type { Destination } from "../ui/engine/port";
 
 /** A list's groups as `ListCards` reads them: a funnel column's (`ColumnList`), or By project's parts (`ProjectsList`). */
@@ -39,13 +39,12 @@ export class ListCards {
 			const first = cards.length;
 			names.set(group.id, group.name);
 			if (group.header) ids.set(group.name, group.id);
-			let skipBelow: number | null = null;
-			for (const { item, level } of group.rows) {
-				if (skipBelow !== null && level > skipBelow) continue;
-				skipBelow = null;
+			const levels = group.rows.map((row) => row.level);
+			for (let at = 0; at < group.rows.length; at++) {
+				const { item, level } = group.rows[at];
 				if (item.id === without) {
 					this.home = { kind: "gap", index: cards.length, level, group: group.name };
-					skipBelow = level;
+					at = subtreeEnd(levels, at) - 1;
 					continue;
 				}
 				cards.push({ level, group: group.name, key: item.key, id: item.id });

@@ -5157,6 +5157,12 @@ function groupPlaceOf(groups, lifted2, slot) {
   if (slot === lifted2 || slot === lifted2 + 1) return null;
   return slot >= groups.length ? "end" : { before: groups[slot] };
 }
+function subtreeEnd(levels, at) {
+  const depth = (index) => levels[index] ?? -1;
+  let end = at + 1;
+  while (end < levels.length && depth(end) > depth(at)) end++;
+  return end;
+}
 function levelsBetween(above, below) {
   const cards = [...above === null ? [] : [{ level: above, group: null }], ...below === null ? [] : [{ level: below, group: null }]];
   return levelRange(cards, above === null ? 0 : 1, null);
@@ -11644,6 +11650,7 @@ var RULES = {
   foundDrawsDone,
   searchShowsPaths,
   levelsBetween,
+  subtreeEnd,
   treeWidths,
   missingFileWords,
   pickedWords,

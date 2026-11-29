@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskKey } from "../../core/application/contracts";
-import { type GapPlace, gapAt, gapOfPlace, groupPlaceOf, levelRange, type ListCard, fitLevel, placeOfDrop, placeOfGap, sameGap, shiftLevel } from "../../core/application/nesting";
+import { type GapPlace, gapAt, gapOfPlace, groupPlaceOf, levelRange, type ListCard, fitLevel, placeOfDrop, placeOfGap, sameGap, shiftLevel, subtreeEnd } from "../../core/application/nesting";
 
 const key = (index: number, path: number[] = []): TaskKey => ({ section: "now", index, path, raw: `${index}${path.join("")}` });
 /** A, its subtasks A0 and A1, A1's subtask A10, then B. */
@@ -161,5 +161,21 @@ describe("a lifted section", () => {
 	it("moves nothing at its own place", () => {
 		expect(groupPlaceOf(groups, 1, 1)).toBeNull();
 		expect(groupPlaceOf(groups, 1, 2)).toBeNull();
+	});
+});
+
+describe("a card's subtree", () => {
+	it("ends past the cards right under it that are deeper than it", () => {
+		const levels = [0, 1, 2, 1, 0];
+		expect(subtreeEnd(levels, 0)).toBe(4);
+		expect(subtreeEnd(levels, 1)).toBe(3);
+		expect(subtreeEnd(levels, 4)).toBe(5);
+	});
+	it("ends at a section's header: under a header no card is a subtask of the card above", () => {
+		expect(subtreeEnd([0, 1, null, 1], 0)).toBe(2);
+	});
+	it("of a section's header is its section's cards, up to the next header", () => {
+		expect(subtreeEnd([null, 0, 1, 0, null, 0], 0)).toBe(4);
+		expect(subtreeEnd([null, null, 0], 0)).toBe(1);
 	});
 });

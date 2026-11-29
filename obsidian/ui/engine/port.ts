@@ -671,6 +671,8 @@ export interface ScreenRules {
 	snap(minute: number, hourPx: number, tolerancePx: number): number;
 	/** The levels a card may take between a card at level `above` and one at level `below` (null: none, or a section's header): the core's nesting (E7). */
 	levels(above: number | null, below: number | null): LevelRange;
+	/** Where the subtree of the row at `at` ends among rows at `levels` (null: a section's header, which ends any subtree and whose own is its section's cards): the index past its subtasks and theirs, the rows a carried card takes with it (the core's `subtreeEnd`). */
+	subtreeEnd(levels: readonly (number | null)[], at: number): number;
 	/** What the cards of `list` take besides a tap (F135, F257): picked for actions on several tasks (the core's `canPick`), carried, a task typed in; Done's none of them. */
 	listDoes(list: ShownList): ListAbilities;
 	/** The funnel's place that brings `list` into sight from `at` (the core's `funnelPlaceShowing`): `at` while it shows it, else the nearest that does. */

@@ -50,7 +50,7 @@ export { MOST_CARD_COLORS } from "./marks";
 /** Where a card may go among cards with levels, and what a gap among them means: the nesting rules of the file. */
 export { fitLevel, gapOfPlace, levelRange, placeOfGap, shiftLevel, type GapPlace, type Header, type LevelCard, type ListCard, type ListPlace } from "./nesting";
 /** What a drop in a gap means, and none when it changes nothing; which section a gap is in; where a lifted section goes. */
-export { gapAt, groupPlaceOf, levelsBetween, placeOfDrop, sameGap } from "./nesting";
+export { gapAt, groupPlaceOf, levelsBetween, placeOfDrop, sameGap, subtreeEnd } from "./nesting";
 /** Typing tasks in place: every rule of the quick entry, the frontend drawing its state and turning gestures into its calls. */
 export { QuickEntrySession, type EntryAt, type EntryBarAction, type EntryBarGroup, type EntryDrawing, type EntryProject, type EntrySpot, type EntryState, type ListEntry as EntryInList, type PendingText, type PlaceChoice, type PlaceMove, type QuickEntryTasks, type QuickEntryView, type StackAt, type StackEntry, type WriteLine } from "./QuickEntrySession";
 /** Where the screen stands, the lists each place shows, and the place a list is shown from. */

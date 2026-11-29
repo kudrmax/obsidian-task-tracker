@@ -782,6 +782,7 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 		plain("rules.foundDrawsDone", { kind: "list", list: "done" }),
 		plain("rules.searchShowsPaths", null),
 		plain("rules.levelsBetween", 1, null),
+		plain("rules.subtreeEnd", [0, 1, 2, 1, 0], 0),
 		plain("rules.treeWidths", 800, 16),
 		plain("rules.missingFileWords", "Tasks.md"),
 		plain("rules.pickedWords", 3),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { descendantsOf, finalOrder, levelAt, levelBetween, sectionBefore, sectionOrder, spotKey, SWIPE_REST_MS, SWIPE_STEP, shiftsOf, slotOf, SwipeLevel } from "../../../obsidian/ui/engine/drag/tree";
+import { descendantsOf, finalOrder, foldedUnder, levelAt, levelBetween, sectionBefore, sectionOrder, spotKey, SWIPE_REST_MS, SWIPE_STEP, shiftsOf, slotOf, SwipeLevel } from "../../../obsidian/ui/engine/drag/tree";
 import type { Row } from "../../../obsidian/ui/engine/port";
-import { coreLevels } from "./coreRules";
+import { coreLevels, coreSubtree } from "./coreRules";
 
 const task = (id: string, depth = 0): Row => ({ kind: "task", id, depth });
 
@@ -38,9 +38,22 @@ describe("where a card stands among a list's rows", () => {
 describe("a carried card's subtasks", () => {
 	it("are the rows under it, deeper than it", () => {
 		const rows = [task("a"), task("a1", 1), task("a2", 2), task("a3", 1), task("b")];
-		expect([...descendantsOf(rows, "a")]).toEqual(["a1", "a2", "a3"]);
-		expect([...descendantsOf(rows, "a1")]).toEqual(["a2"]);
-		expect([...descendantsOf(rows, "b")]).toEqual([]);
+		expect([...descendantsOf(coreSubtree, rows, "a")]).toEqual(["a1", "a2", "a3"]);
+		expect([...descendantsOf(coreSubtree, rows, "a1")]).toEqual(["a2"]);
+		expect([...descendantsOf(coreSubtree, rows, "b")]).toEqual([]);
+		expect([...descendantsOf(coreSubtree, rows, "gone")]).toEqual([]);
+	});
+	it("end at a section's header; a lifted header takes its section's cards", () => {
+		const header = { kind: "section", list: "inbox", id: "s", title: "Идеи", tasks: 0, ungrouped: false, menu: null, section: "s", reorder: true, plate: null } as const;
+		const rows: Row[] = [task("a"), task("a1", 1), header, task("x"), task("x1", 1)];
+		expect([...descendantsOf(coreSubtree, rows, "a")]).toEqual(["a1"]);
+		expect([...descendantsOf(coreSubtree, rows, "s")]).toEqual(["x", "x1"]);
+	});
+	it("fold away under it while it is carried; nothing folds with nothing carried", () => {
+		const rows = [task("a"), task("a1", 1), task("b")];
+		expect(foldedUnder(coreSubtree, rows, "a").map((row) => row.id)).toEqual(["a", "b"]);
+		expect(foldedUnder(coreSubtree, rows, null)).toBe(rows);
+		expect(foldedUnder(coreSubtree, rows, "b")).toBe(rows);
 	});
 });
 
