@@ -4,6 +4,8 @@ import { Drag, type Grab, type Landing, useScreenRoom, useTouchPresses } from ".
 import { Layers } from "../layers/Layers";
 import { pressMark, useScreenPresses } from "../layers/press";
 import { Layout, type Place, reachOf, useProjectsPlace } from "../layout/Layout";
+import type { ScreenRules } from "../port";
+import { RulesContext } from "../rules";
 import { StoreContext, type ScreenStore, useScreen } from "../store";
 import { Card } from "./Card";
 import { RowScreen } from "./MovingRow";
@@ -74,12 +76,13 @@ function StackCount() {
  * The screen (spec, principle 1): one React tree over one store per mounted screen, the same in every place; the place
  * goes to the layout and nowhere else.
  */
-export function TaskScreen({ store, host, place }: { readonly store: ScreenStore; readonly host: ScreenHost; readonly place: Place }) {
+export function TaskScreen({ store, rules, host, place }: { readonly store: ScreenStore; readonly rules: ScreenRules; readonly host: ScreenHost; readonly place: Place }) {
 	useEffect(() => store.getState().start(), [store]);
 	const rows = useId();
 	return (
 		<RowScreen.Provider value={rows}>
 		<StoreContext.Provider value={store}>
+		<RulesContext.Provider value={rules}>
 			<HostContext.Provider value={host}>
 				<Layers>
 					<Drag doc={host.doc} carried={carried} plus={CARRIED_PLUS} project={(node) => <CarriedProject node={node} />} tick={() => host.haptics.tap()}>
@@ -87,6 +90,7 @@ export function TaskScreen({ store, host, place }: { readonly store: ScreenStore
 					</Drag>
 				</Layers>
 			</HostContext.Provider>
+		</RulesContext.Provider>
 		</StoreContext.Provider>
 		</RowScreen.Provider>
 	);

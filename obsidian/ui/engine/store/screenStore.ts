@@ -2,7 +2,7 @@ import { DESIGN } from "../../shared/design";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { EVERY_TASK } from "../port";
 import { type Stop, stopShowing } from "../layout/columns";
-import type { LayoutWidths, ViewChoice, ViewMode, Destination, SectionNameEnd, DividerStop, Edge, ScreenContext, UndoOutcome, EntryBar, EntryDraft, EntryField, FieldActionId, FoundGroup, LevelRange, ListId, ListAbilities, MenuAction, MenuFrom, MoreRow, Now, PlaceId, PickKeys, Picks, RepeatChange, ScreenData, ScreenPort, ShownList, FullEntryAt, FullTask } from "../port";
+import type { LayoutWidths, ViewChoice, ViewMode, Destination, SectionNameEnd, DividerStop, Edge, ScreenContext, UndoOutcome, EntryBar, EntryDraft, EntryField, FieldActionId, FoundGroup, ListId, MenuAction, MenuFrom, MoreRow, Now, PlaceId, PickKeys, Picks, RepeatChange, ScreenData, ScreenPort, ShownList, FullEntryAt, FullTask } from "../port";
 import { share } from "./share";
 import { type ProjectsActions, projectsSlice, type ProjectsState } from "./projects";
 import { type Anchor, type Asking, type BarPanelKind, type Full, type Layer, layerOf, type Menu, type MenuPage, NO_ANCHOR, openLayer, restateLayer, shutLayer } from "./layers";
@@ -185,14 +185,10 @@ interface ScreenActions {
 	setLiftedDepth(depth: number | null): void;
 	/** The carried task drawn in another list while carried: the port's preview of it there (dnd-kit's «multiple containers»). */
 	carryInto(id: string, to: Destination): void;
-	/** What a card let go on the column title of `list` means (F159, the port's): null where the title takes none. */
-	titleDrop(list: ShownList, dayOffset: number): Destination | null;
 	/** The carried task's place as it stands now (the port readies its preview). */
 	aim(id: string, to: Destination): void;
 	/** Whether `to` takes the carried task (the port's answer): a place that refuses opens no place. */
 	takes(id: string, to: Destination): boolean;
-	/** Whether letting the task go at `to` changes anything (the port's answer). */
-	changes(id: string, to: Destination): boolean;
 	/** The carried task's place back where it was taken: the screen as read, as over a place that refuses it. */
 	carryHome(): void;
 	/** The carried task let go at `to` (null: cancelled, or let go where nothing takes it). */
@@ -275,8 +271,6 @@ interface ScreenActions {
 	followList(follow: boolean): void;
 	/** The edge the carried card heads into (`room:edge`; null: none): a new one waits a quarter second before it may scroll. */
 	scrollToward(edge: string | null): void;
-	/** A minute of the day as the clock writes it (the port's): «14:15». */
-	clockOf(minute: number): string;
 	/** Selects a task on the calendar (null: none). */
 	select(id: string | null): void;
 	/** A dot taken: the menu closes and the task is drawn as the port stretches it while the dot is pulled (`resizeTo`). */
@@ -361,10 +355,6 @@ interface ScreenActions {
 	/** Undo, the button or ⌘Z (F267): the port takes its last step back, and the cards move as any change moves them. */
 	/** Creates the missing tasks file (F6); the screen reads it once written. */
 	createFile(): void;
-	/** The core's snap, through the port (E3): the time scale lands every gesture by it. */
-	snap(minute: number, hourPx: number, tolerancePx: number): number;
-	/** The core's nesting, through the port (E7): the levels a carried card may take between two rows. */
-	levels(above: number | null, below: number | null): LevelRange;
 	undo(): void;
 	/** ⌘⇧Z (F268): the step last taken back, done again. */
 	redo(): void;
@@ -389,8 +379,6 @@ interface ScreenActions {
 	clearPicks(): void;
 	/** A press beside the cards (F145): the ⌘-picked ones go, Select tasks keeps its picks (the port's `pressedBeside`). */
 	pressedBeside(): void;
-	/** What the cards of `list` take besides a tap (the port's, F135, F257). */
-	listDoes(list: ShownList): ListAbilities;
 	/** The menu for every picked task (F137, F139), standing by `at`. */
 	openBulk(at?: Anchor): void;
 	/**
@@ -714,9 +702,6 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			setZoom(next) {
 				if (get().zoom !== next) set({ zoom: next });
 			},
-			clockOf(minute) {
-				return port.clockAt(minute);
-			},
 			select(id) {
 				if (get().selected !== id) set({ selected: id });
 			},
@@ -817,14 +802,10 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				const along = get().along;
 				return port.takes(id, along.length > 0 ? { ...to, along } : to);
 			},
-			changes(id, to) {
-				return port.changes(id, to);
-			},
 			carryHome() {
 				const back = home ?? get().read;
 				if (get().shown !== back) set({ shown: back });
 			},
-			titleDrop: (list, dayOffset) => port.titleDrop(list, dayOffset),
 			carryInto(id, to) {
 				set({ shown: share(get().shown, port.preview(id, to)) });
 			},
@@ -1234,9 +1215,6 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			pressedBeside() {
 				setPicks(port.pressedBeside(picksOf(get())));
 			},
-			listDoes(list) {
-				return port.listDoes(list);
-			},
 			openBulk(at = NO_ANCHOR) {
 				const { picked, dayOffset } = get();
 				if (picked.length === 0) return;
@@ -1252,8 +1230,6 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			carriedWith(id) {
 				return port.carriedWith(id, get().picked);
 			},
-			snap: (minute, hourPx, tolerancePx) => port.snap(minute, hourPx, tolerancePx),
-			levels: (above, below) => port.levels(above, below),
 			undo() {
 				retrace("undo");
 			},

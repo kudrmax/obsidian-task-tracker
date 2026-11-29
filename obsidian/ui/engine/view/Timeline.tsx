@@ -7,6 +7,7 @@ import { Pinned, pressedIn, secondaryClick, useMenuFrom } from "../layers/Layers
 import { pressMark } from "../layers/press";
 import { type EventBox, layEvents, layTasks, opening, type Shade, shadesOn, stackEnd, type TaskBox } from "../layout/calendar";
 import { TimeScale } from "../layout/timeScale";
+import { useRules } from "../rules";
 import { type DayTurn, DayTurnContext } from "../gestures/FollowRibbon";
 import type { AllDayEvent, Block, DayData, DayEvent, EventPaint, Now } from "../port";
 import { type BlockLook, DayContext, layerOf, useData, useScreen, useScreenApi } from "../store";
@@ -52,8 +53,8 @@ export const Timeline = memo(function Timeline() {
 	const turn = useContext(DayTurnContext);
 	const { zoomMost } = useHost();
 	const [measured, setMeasured] = useState<RoomMeasure | null>(null);
-	const snap = useScreen((s) => s.snap);
-	const scale = useMemo(() => new TimeScale(hourOf(zoom, measured?.fit ?? null, zoomMost), snap), [zoom, measured, zoomMost, snap]);
+	const rules = useRules();
+	const scale = useMemo(() => new TimeScale(hourOf(zoom, measured?.fit ?? null, zoomMost), (minute, hourPx, tolerancePx) => rules.snap(minute, hourPx, tolerancePx)), [zoom, measured, zoomMost, rules]);
 	const { boxes, drawn } = useDayLayout(day, extra, scale);
 	const end = stackEnd(boxes);
 	const ids = useMemo(() => drawn.map(({ block }) => block.id), [drawn]);
@@ -397,7 +398,8 @@ const BlockItem = memo(function BlockItem({ block, box, shades, order, z, top, s
 
 /** The new task's place on the calendar, carried by the plus or a long press (its start written on it), or its field once let go. */
 function NewPlace({ minute, box, z, field }: { readonly minute: number; readonly box: TaskBox; readonly z: number; readonly field: boolean }) {
-	const clock = useScreen((s) => s.clockOf(minute));
+	const rules = useRules();
+	const clock = useMemo(() => rules.clockAt(minute), [rules, minute]);
 	const entrySeq = useScreen((s) => s.entrySeq);
 	if (field)
 		return (

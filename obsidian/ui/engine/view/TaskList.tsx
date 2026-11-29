@@ -5,6 +5,7 @@ import { PLUS, SortableList, SortableRow, useListTarget } from "../drag/Drag";
 import { descendantsOf, foldedUnder } from "../drag/tree";
 import { pressedIn, useMenuFrom, useSectionMenuFrom } from "../layers/Layers";
 import { ROW_PX, useDrawnBox } from "../layout/columns";
+import { useRules } from "../rules";
 import type { EntryField as Field, Row, SectionRow, ShownList } from "../port";
 import { DayContext, useData, useScreen, useScreenApi } from "../store";
 import { Card } from "./Card";
@@ -136,7 +137,8 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 	if (hold !== held) setHeld(hold);
 	const height = Math.max(hold.total, hold.floor);
 	/** Its cards show Select tasks' circle (the port's, F135): a list's, not Done's. */
-	const pickable = useMemo(() => api.getState().listDoes(list).pick, [api, list]);
+	const rules = useRules();
+	const pickable = useMemo(() => rules.listDoes(list).pick, [rules, list]);
 	/** Whether the pointer that pressed last was a mouse: the phone has no double click. */
 	const mouse = useRef(false);
 	return (
@@ -191,7 +193,8 @@ const RowFace = memo(function RowFace({ list, row }: { readonly list: ShownList;
 	const openMenuFrom = useMenuFrom();
 	const { haptics } = useHost();
 	/** Whether its cards are carried (the port's): Done's are tapped for their menu only (F257). */
-	const carried = useMemo(() => api.getState().listDoes(list).carry, [api, list]);
+	const rules = useRules();
+	const carried = useMemo(() => rules.listDoes(list).carry, [rules, list]);
 	const fold = useCallback(() => {
 		haptics.tap();
 		api.getState().fold(row.id);

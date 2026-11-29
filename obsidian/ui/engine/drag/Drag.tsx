@@ -7,6 +7,7 @@ import { ROW_PX } from "../layout/columns";
 import type { Destination, ListId, Row, ShownList } from "../port";
 import { secondaryClick, useFocusWhen } from "../layers/Layers";
 import { cssEase, FLY } from "../layers/motion";
+import { useRules } from "../rules";
 import { useScreen, useScreenApi } from "../store";
 import { EdgeHeading } from "./edgeHeading";
 import { holdsPointer, LONG_PRESS_TOLERANCE_PX, NEW_SLOT, PLUS, PlusTouchSensor, type PressOptions, PressMouseSensor, PressTouchSensor, TouchPresses } from "./sensors";
@@ -129,6 +130,7 @@ export interface DragProps {
 
 export function Drag({ doc, carried, plus, project, tick, children }: DragProps) {
 	const api = useScreenApi();
+	const rules = useRules();
 	const [presses] = useState(() => new TouchPresses());
 	const options = useMemo((): PressOptions & MouseSensorOptions => ({ busy: () => holdsPointer(api.getState().gesture), presses }), [api, presses]);
 	const sensors = useSensors(useSensor(PressMouseSensor, options), useSensor(PressTouchSensor, options), useSensor(PlusTouchSensor, options));
@@ -234,7 +236,7 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 	}, []);
 
 	/** Where a card let go on a column's title goes (F159): the port's, for the day the title shows; null where it takes none. */
-	const titleTo = (data: TitleData | undefined): Destination | null => (data ? api.getState().titleDrop(data.list, data.day ?? api.getState().dayOffset) : null);
+	const titleTo = (data: TitleData | undefined): Destination | null => (data ? rules.titleDrop(data.list, data.day ?? api.getState().dayOffset) : null);
 	/** A task's card (not the plus, a section or a project) over a title whose drop takes it. */
 	const titleTakes = (lifted: { readonly id: UniqueIdentifier; readonly data: { readonly current?: unknown } }, data: TitleData | undefined): boolean => {
 		if (isPlus(lifted.id) || liftedNode(lifted.id) !== null || liftedSection(lifted as Sortable) !== null) return false;
@@ -265,7 +267,7 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 	};
 	/** The carried card's (or plus's) level on the place it stands at, by its sideways swipes there (`SwipeLevel`). */
 	const swipe = useRef(new SwipeLevel(null, 0, 0, 0));
-	const levels: Levels = (above, below) => api.getState().levels(above, below);
+	const levels: Levels = (above, below) => rules.levels(above, below);
 	const sideLevel = (event: { readonly activatorEvent: Event; readonly delta: { readonly x: number } }, spot: string, allowed: (wanted: number) => number): number => swipe.current.at((getEventCoordinates(event.activatorEvent)?.x ?? 0) + event.delta.x, gestureNow(), spot, allowed);
 	/** The level the carried plus's field would take where the plus stands now among its list's rows: drawn by its place. */
 	const plusLevel = (plus: Sortable, over: Sortable | null, wanted: number): number | null => {
@@ -601,13 +603,13 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 		if (container === CALENDAR) {
 			const at = carriedAt.current;
 			const to: Destination | null = at === null ? null : { list: "day", before: null, dayOffset: api.getState().dayOffset, at };
-			const still = to === null || !api.getState().changes(id, to) || !api.getState().takes(id, to);
+			const still = to === null || !rules.changes(id, to) || !api.getState().takes(id, to);
 			return landed(() => api.getState().drop(id, still ? null : to), !still);
 		}
 		const depth = sideLevel(event, spotKey(container, orderAfter(lifted, over), id), (wanted) => projected(lifted, over, wanted) ?? 0);
 		const slot = slotOf(rowsOf(container), orderAfter(lifted, over), id);
 		const to: Destination = { list: container as ListId, ...slot, dayOffset: api.getState().dayOffset, depth };
-		const moves = api.getState().changes(id, to) && api.getState().takes(id, to);
+		const moves = rules.changes(id, to) && api.getState().takes(id, to);
 		landed(() => api.getState().drop(id, moves ? to : null), moves);
 	};
 	const cancel = () => {
@@ -751,9 +753,9 @@ interface TitleData {
  * takes no card (`listDoes(list).titleDrop`) and a day's page drawn beside the shown day (`away`) take nothing.
  */
 export function useTitleTarget(list: ShownList, day: number | null, away: boolean): { readonly ref: (element: HTMLElement | null) => void; readonly hot: boolean } {
-	const api = useScreenApi();
+	const rules = useRules();
 	const data = useMemo((): TitleData => ({ list, day }), [list, day]);
-	const takes = useMemo(() => api.getState().listDoes(list).titleDrop, [api, list]);
+	const takes = useMemo(() => rules.listDoes(list).titleDrop, [rules, list]);
 	const { setNodeRef, isOver } = useDroppable({ id: day === null ? `${TITLE_TARGET}${list}` : `${TITLE_TARGET}${list}@${day}`, disabled: away || !takes, data });
 	return { ref: setNodeRef, hot: isOver };
 }
