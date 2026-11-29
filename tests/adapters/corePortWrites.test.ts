@@ -4,6 +4,7 @@ import { memoryCore } from "../../obsidian/memoryCore";
 import type { ScreenData } from "../../obsidian/ui/engine/port";
 
 const NOW = new Date(2026, 10, 21, 14, 20);
+const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 const DAILY = { kind: "schedule", every: 1, unit: "day", days: [], dayOfMonth: null, from: null } as const;
 
 const FILE = ["## Inbox", "- [ ] Alpha", "- [ ] Beta", "- [ ] Gamma", "- [ ] Delta", "  - [ ] Delta's step", "## Now", "## Soon", "### Work", "- [ ] Report", "### Home", "- [ ] Clean", "## Backlog", "## Done", "## Projects", "- Дом", ""].join("\n");
@@ -15,6 +16,7 @@ async function screen(text: string | null = FILE) {
 	return { made, port, errors };
 }
 
+const sections = (data: ScreenData) => data.lists.soon.rows.flatMap((row) => (row.kind === "section" ? [row.section] : []));
 const idOf = (data: ScreenData, title: string) => Object.values(data.cards).find((card) => card.title === title)!.id;
 
 describe("Repeat on picked tasks (#54)", () => {
@@ -29,5 +31,45 @@ describe("Repeat on picked tasks (#54)", () => {
 		expect(repeated.map((line) => line.match(/\] (\w+)/)?.[1])).toEqual(["Alpha", "Beta", "Gamma"]);
 		await port.undo();
 		expect(made.file.text).toBe(before);
+	});
+});
+
+describe("every write of the port goes through the one write queue (#48)", () => {
+	/** Each write the port makes, on a screen whose tasks file went away after it was drawn. */
+	const writes: Readonly<Record<string, (port: CorePort, data: ScreenData) => Promise<unknown>>> = {
+		fold: (port, data) => port.fold(idOf(data, "Delta")),
+		firstStep: (port, data) => port.firstStep(idOf(data, "Alpha"), "step"),
+		tick: (port, data) => port.tick(idOf(data, "Alpha")),
+		renameProject: (port) => port.renameProject("Дом", "Дача"),
+		setProjectFolder: (port) => port.setProjectFolder("Дом", true),
+		setProjectNote: (port) => port.setProjectNote("Дом", "[[Дом]]"),
+		deleteProject: (port) => port.deleteProject("Дом"),
+		createProject: (port) => port.createProject("Работа", 0, 0),
+		renameSection: (port, data) => port.renameSection("soon", 0, sections(data)[0], "Job"),
+		removeSection: (port, data) => port.removeSection("soon", 0, sections(data)[0]),
+		moveSection: (port, data) => port.moveSection("soon", 0, sections(data)[1], sections(data)[0]),
+		act: (port, data) => port.act(idOf(data, "Alpha"), { kind: "repeat", rule: DAILY }, "list", 0),
+	};
+
+	for (const [name, write] of Object.entries(writes)) {
+		it(`${name}, the tasks file gone, resolves and says so through the host's notice`, async () => {
+			const { made, port, errors } = await screen();
+			const data = port.read(0);
+			made.file.text = null;
+			await expect(write(port, data)).resolves.not.toThrow();
+			await settled();
+			expect(errors.length).toBeGreaterThan(0);
+		});
+	}
+
+	it("a fold waits for the writes before it: two writes in a row land in the order made", async () => {
+		const { made, port, errors } = await screen();
+		made.file.delay = 10;
+		const data = port.read(0);
+		const repeat = port.act(idOf(data, "Alpha"), { kind: "repeat", rule: DAILY }, "list", 0);
+		const fold = port.fold(idOf(data, "Delta"));
+		await Promise.all([repeat, fold]);
+		expect(errors).toEqual([]);
+		expect(made.file.text).toContain("🔁");
 	});
 });
