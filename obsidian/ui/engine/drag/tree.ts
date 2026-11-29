@@ -136,22 +136,26 @@ export function finalOrder(ids: readonly string[], activeIndex: number, overInde
 	return arrayMove([...ids], activeIndex, overIndex < 0 ? activeIndex : overIndex);
 }
 
-/** The room the rows before `id` take in `order`: where `id` stands, from the order's first row. */
-function topIn(order: readonly string[], id: string, heightOf: (id: string) => number): number {
-	let sum = 0;
-	for (const other of order) {
-		if (other === id) return sum;
-		sum += heightOf(other);
-	}
-	return sum;
-}
-
 /**
  * How far each row moves for the carried card to stand where `final` puts it: the room the rows before it take in the
- * final order less the room they take now, the rows in flow one under another. `heightOf` gives a row's height.
+ * final order less the room they take now, the rows in flow one under another. `heightAt` gives the height of the row at
+ * an index of `ids`; each is read once, so a list of n rows costs n steps, not n per row (issue #52).
  */
-export function shiftOf(id: string, ids: readonly string[], final: readonly string[], heightOf: (id: string) => number): number {
-	return topIn(final, id, heightOf) - topIn(ids, id, heightOf);
+export function shiftsOf(ids: readonly string[], final: readonly string[], heightAt: (index: number) => number): ReadonlyMap<string, number> {
+	const index = new Map(ids.map((id, i) => [id, i]));
+	const heights = ids.map((_, i) => heightAt(i));
+	const shifts = new Map<string, number>();
+	let now = 0;
+	ids.forEach((id, i) => {
+		shifts.set(id, -now);
+		now += heights[i];
+	});
+	let then = 0;
+	for (const id of final) {
+		shifts.set(id, (shifts.get(id) ?? 0) + then);
+		then += heights[index.get(id) ?? -1] ?? 0;
+	}
+	return shifts;
 }
 
 /**

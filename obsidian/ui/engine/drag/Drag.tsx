@@ -10,7 +10,7 @@ import { cssEase, FLY } from "../layers/motion";
 import { useScreen, useScreenApi } from "../store";
 import { EdgeHeading } from "./edgeHeading";
 import { holdsPointer, LONG_PRESS_TOLERANCE_PX, NEW_SLOT, PLUS, PlusTouchSensor, type PressOptions, PressMouseSensor, PressTouchSensor, TouchPresses } from "./sensors";
-import { descendantsOf, finalOrder, levelAt, levelBetween, type Levels, sectionBefore, sectionOrder, spotKey, shiftOf, type Slot, slotOf, SwipeLevel } from "./tree";
+import { descendantsOf, finalOrder, levelAt, levelBetween, type Levels, sectionBefore, sectionOrder, spotKey, shiftsOf, type Slot, slotOf, SwipeLevel } from "./tree";
 
 /**
  * Drag and drop (spec, «The owners»): one `DndContext` per screen, one `DragOverlay`, one `onDragEnd` that makes one write
@@ -914,20 +914,19 @@ export function CarriedPlus({ onTap, children, ring, hidden = false }: { readonl
  */
 function finalOrderStrategy(ids: readonly string[], sections: ReadonlySet<string>): SortingStrategy {
 	let key = "";
-	let final: readonly string[] = ids;
+	let measured: unknown = null;
+	let shifts: ReadonlyMap<string, number> = new Map();
 	return ({ activeIndex, overIndex, index, rects, activeNodeRect }) => {
 		if (activeIndex < 0) return null;
-		const nextKey = `${activeIndex}:${overIndex}`;
-		if (nextKey !== key) {
+		const nextKey = `${activeIndex}:${overIndex}:${activeNodeRect?.height ?? ""}`;
+		/** Worked out once per place and measure for every row of the list (dnd-kit asks each row in turn), never once per row. */
+		if (nextKey !== key || rects !== measured) {
 			key = nextKey;
-			final = sections.has(ids[activeIndex]) ? sectionOrder(ids, sections, activeIndex, overIndex) : finalOrder(ids, activeIndex, overIndex);
+			measured = rects;
+			const final = sections.has(ids[activeIndex]) ? sectionOrder(ids, sections, activeIndex, overIndex) : finalOrder(ids, activeIndex, overIndex);
+			shifts = shiftsOf(ids, final, (at) => rects[at]?.height ?? (at === activeIndex ? activeNodeRect?.height : undefined) ?? ROW_PX);
 		}
-		const id = ids[index];
-		const heightOf = (other: string) => {
-			const at = ids.indexOf(other);
-			return rects[at]?.height ?? (at === activeIndex ? activeNodeRect?.height : undefined) ?? ROW_PX;
-		};
-		const y = shiftOf(id, ids, final, heightOf);
+		const y = shifts.get(ids[index]) ?? 0;
 		return y === 0 ? null : { x: 0, y, scaleX: 1, scaleY: 1 };
 	};
 }
