@@ -57,6 +57,11 @@ export interface Menu {
 	readonly at: Anchor;
 }
 
+/** A menu as it opens: on its first page, asking nothing, its Repeat page not opened; one task's unless `many`, with no stack unless one. */
+export function menuLayer(id: string, from: MenuFrom, model: MenuModel, at: Anchor, { stack = null, many = null }: Partial<Pick<Menu, "stack" | "many">> = {}): Menu {
+	return { kind: "menu", id, from, model, page: "menu", asking: null, asked: null, stack, repeat: null, many, at };
+}
+
 /**
  * The full screen (F239–F249): the tasks opened one inside another, the one shown last, as the port reads it now;
  * `notesFocus` counts the asks to put the caret in its notes (Notes, Add description).

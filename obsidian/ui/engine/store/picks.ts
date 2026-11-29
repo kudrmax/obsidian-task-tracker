@@ -1,5 +1,5 @@
 import type { MenuPort, PickKeys, Picks, PicksPort, ShownList } from "../port";
-import { type Anchor, NO_ANCHOR } from "./layers";
+import { type Anchor, menuLayer, NO_ANCHOR } from "./layers";
 import type { Kit, Screen } from "./kit";
 
 /** Select tasks' picks as the port's rules take them. */
@@ -61,7 +61,7 @@ export function picksSlice(kit: Kit<PicksPort & MenuPort>): PicksState & PicksAc
 		openBulk(at = NO_ANCHOR) {
 			const { picked, dayOffset } = get();
 			if (picked.length === 0) return;
-			set(opening({ kind: "menu", id: picked[0], from: "list", model: port.bulkMenu(picked, dayOffset), page: "menu", asking: null, asked: null, stack: null, repeat: null, many: picked, at }));
+			set(opening(menuLayer(picked[0], "list", port.bulkMenu(picked, dayOffset), at, { many: picked })));
 		},
 		tapPick(id, list, keys, at = NO_ANCHOR) {
 			const cards = get().shown.lists[list].rows.flatMap((row) => (row.kind === "task" ? [row.id] : []));

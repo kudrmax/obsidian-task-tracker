@@ -1,6 +1,6 @@
 import type { EntryPort, ListId, MenuAction, MenuFrom, MenuPort, RepeatChange, ScreenData, ScreenReads, SectionNameEnd } from "../port";
 import { share } from "./share";
-import { type Anchor, type Asking, type Layer, layerOf, type Menu, type MenuPage, NO_ANCHOR, restateLayer, shutLayer } from "./layers";
+import { type Anchor, type Asking, type Layer, layerOf, type Menu, type MenuPage, menuLayer, NO_ANCHOR, restateLayer, shutLayer } from "./layers";
 import { type Kit, NO_ENTRY, type Screen } from "./kit";
 
 /** A menu closed, with a field typed in its stack. */
@@ -144,7 +144,7 @@ export function menuSlice(kit: Kit<MenuPort & EntryPort & ScreenReads>, repeat: 
 			const over = from === "stack" ? menuNow() : null;
 			const stack = !over ? null : (over.stack ?? (over.model.kind === "task" ? { of: over.id, ids: over.model.subtasks } : null));
 			const model = port.menu(id, from, get().dayOffset);
-			set({ ...opening({ kind: "menu", id, from, model, page: "menu", asking: null, asked: null, stack, repeat: null, many: null, at: over ? over.at : at }), ...(from === "list" ? { selected: null } : {}) });
+			set({ ...opening(menuLayer(id, from, model, over ? over.at : at, { stack })), ...(from === "list" ? { selected: null } : {}) });
 		},
 		closeLayer() {
 			if (menuNow()) set(closed(get()));
@@ -244,7 +244,7 @@ export function menuSlice(kit: Kit<MenuPort & EntryPort & ScreenReads>, repeat: 
 		openSectionMenu(list, id, at = NO_ANCHOR) {
 			const row = get().shown.lists[list].rows.find((r) => r.id === id);
 			if (row?.kind !== "section" || !row.menu) return;
-			set({ ...opening({ kind: "menu", id, from: "list", model: { kind: "section", list, section: row.section, title: row.title, ...row.menu }, page: "menu", asking: null, asked: null, stack: null, repeat: null, many: null, at }), selected: null });
+			set({ ...opening(menuLayer(id, "list", { kind: "section", list, section: row.section, title: row.title, ...row.menu }, at)), selected: null });
 		},
 		startSectionRename() {
 			const layer = menuNow();
