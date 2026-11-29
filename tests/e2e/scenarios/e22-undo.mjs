@@ -1,4 +1,5 @@
-import { cardBy } from "../lib/carry.mjs";
+import { calendarTools } from "../lib/calendar.mjs";
+import { carry, cardBy } from "../lib/carry.mjs";
 import { frameFaults, stepsOf, trackOf } from "../lib/frames.mjs";
 import { menuButton } from "../lib/menu.mjs";
 
@@ -6,7 +7,7 @@ import { menuButton } from "../lib/menu.mjs";
  * E2, Undo (F267, F268, F269; docs/plugin/tasks.md «Отмена»; the design's «Отмена»; Decision 132): the capsule opposite
  * the plus takes the screen's last action back, its icon dim while there is none. A task done comes back where it stood,
  * fading in as the cards under it glide aside; a task sent to another list glides back to its place; a task done on the
- * calendar fades back in where it stood. On the Mac ⌘Z does what the button does and ⌘⇧Z does the step again. An edit
+ * calendar fades back in where it stood; a block carried to another hour glides back to its own, as any move glides. On the Mac ⌘Z does what the button does and ⌘⇧Z does the step again. An edit
  * from outside is not the screen's to take back, and a step the file changed under is refused with the notice. The
  * capsule is two cells, Undo and «⋯». The tasks file says what happened.
  */
@@ -16,7 +17,7 @@ const WHOLE = 0.9;
 export default {
 	name: "e22-undo",
 	features: ["E2: cards returning by Undo (F267, F268, F269)"],
-	cases: ["done", "moved", "calendar", "outside"],
+	cases: ["done", "moved", "calendar", "calendar-moved", "outside"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const press = async (words) => {
@@ -77,6 +78,31 @@ export default {
 			t.expect(fades.some((o) => o > SEEN && o < WHOLE), `it fades back in, never appearing in a frame: ${JSON.stringify(fades.slice(0, 12))}`);
 			const faults = frameFaults(frames, { maxStep: 40 });
 			t.expect(faults.length === 0, `frames of Undo on the calendar: ${JSON.stringify(faults.slice(0, 3))}`);
+			return;
+		}
+
+		if (item === "calendar-moved") {
+			await t.setClock("12:00");
+			await t.stand(`step("step-calendar")`);
+			await t.sleep(700);
+			const cal = calendarTools(t);
+			const base = (await cal.timeOf("Созвон с командой")).start - 60;
+			await cal.scrollTo(base + 60);
+			await t.sleep(300);
+			const lunch = await cal.blockBy("Обед");
+			const before = await cal.timeOf("Обед");
+			const target = await cal.onHour(base + 5 * 60, lunch);
+			await carry(t, lunch, async () => target);
+			await t.sleep(700);
+			const moved = await cal.blockBy("Обед");
+			t.expect(moved !== null && Math.abs(moved.top - lunch.top) > 40, `carried to another hour, it stands there: ${JSON.stringify(moved)} from ${JSON.stringify(lunch)}`);
+			const frames = await t.record(undo, { cast: "calendar-move-undo", settleMs: 900 });
+			t.expect(JSON.stringify(await cal.timeOf("Обед")) === JSON.stringify(before), `Undo writes its old time back: ${JSON.stringify(await cal.timeOf("Обед"))} for ${JSON.stringify(before)}`);
+			const ys = trackOf(frames, lunch.id).filter(Boolean).map((b) => b.y);
+			const way = Math.sign(lunch.top - moved.top);
+			t.expect(stepsOf(ys, way) >= 3 && Math.abs(ys.at(-1) - lunch.top) < 1, `it glides back to its hour, never jumping there: ${JSON.stringify(ys)}`);
+			const faults = frameFaults(frames, { maxStep: 40 });
+			t.expect(faults.length === 0, `frames of Undo of a block's move: ${JSON.stringify(faults.slice(0, 3))}`);
 			return;
 		}
 
