@@ -29,12 +29,12 @@ export class ScreenDrawing {
 		private readonly tasksFile: () => string,
 	) {}
 
-	/** A column of `screen` as it draws: the one way a list is read here (`TaskService.columnView`). */
 	/** The row a list's section header is drawn as: its own in each list and day (`SectionRow.id`). */
 	headerRow(which: ListId, day: LocalDate | null, group: string): string {
 		return `${which}@${which === "day" ? (day ?? "") : ""}#${group}`;
 	}
 
+	/** A column of `screen` as it draws: the one way a list is read here (`TaskService.columnView`). */
 	column(screen: ScreenView, column: DropColumn): ColumnList {
 		return this.tasks.columnView(screen, column);
 	}

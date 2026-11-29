@@ -10,7 +10,7 @@ export interface DividerTarget {
 	follow(screen: Screen, follow: boolean): void;
 }
 
-export const LIST_DIVIDER: DividerTarget = {
+const LIST_DIVIDER: DividerTarget = {
 	middle: (screen, view) => screen.dividerMiddle(view),
 	drag: (screen, wanted, view, speed) => screen.dragDivider(wanted, view, speed),
 	follow: (screen, follow) => screen.followList(follow),

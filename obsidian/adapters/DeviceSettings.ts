@@ -1,4 +1,4 @@
-import { levelsFor, type TaskService, type ViewChoice, type ViewMode, type Zoom, type ZoomLevel } from "../../core/application/contracts";
+import { levelsFor, type Zoom, type ZoomLevel } from "../../core/application/contracts";
 
 /**
  * The device's own part of the plugin's settings (`ViewSettings` in `obsidian/settingsFile.ts`, which `PluginSettings`
@@ -11,14 +11,13 @@ export interface DeviceViewKeys {
 
 /**
  * What this device keeps of the screen, read where the plugin has always kept it (the plan's step 5): the divider, the zoom and
- * the tree's width from the plugin's device keys; the view mode, a note block's mode and Subprojects from the core's
- * Projects screen (`ProjectsScreenStore`, kept under `task-calendar:projects-screen`), through `TaskService`. Nothing is
- * kept twice and no key is new.
+ * the tree's width from the plugin's device keys. The view mode, a note block's mode and Subprojects are the core's
+ * Projects screen (`ProjectsScreenStore`, kept under `task-calendar:projects-screen`), read and written by the port through
+ * the core's `TaskService` alone. Nothing is kept twice and no key is new.
  */
 export class DeviceSettings {
 	constructor(
 		private readonly view: DeviceViewKeys,
-		private readonly tasks: TaskService,
 		private readonly zoomLevels: () => readonly ZoomLevel[],
 	) {}
 
@@ -42,18 +41,5 @@ export class DeviceSettings {
 
 	keepTreeWidth(treeWidth: number | null): Promise<void> {
 		return this.view.update({ treeWidth });
-	}
-
-	/** The view mode, a note block's own (`note`), and the Subprojects row, as the device keeps them. */
-	viewOf(wide: boolean, note: boolean): ViewChoice {
-		return this.tasks.firstView(wide, note);
-	}
-
-	keepView(mode: ViewMode, note: boolean): Promise<void> {
-		return note ? this.tasks.setNoteViewMode(mode) : this.tasks.setViewMode(mode);
-	}
-
-	toggleSubprojects(): Promise<void> {
-		return this.tasks.toggleSubprojects();
 	}
 }

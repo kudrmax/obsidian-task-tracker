@@ -27,7 +27,7 @@ export interface CorePortServices {
 }
 
 /** The tasks file at a task's line (Open in Obsidian, F126), Apple's Calendar at an event (Open in Calendar). */
-export interface ScreenOpens {
+interface ScreenOpens {
 	line(line: number): void | Promise<void>;
 	event(event: CalendarEvent): void;
 }

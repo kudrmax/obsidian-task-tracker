@@ -23,7 +23,7 @@ async function device(local: Record<string, unknown>) {
 	const settings = new PluginSettings(storage, "data.json", SETTINGS_FILE);
 	await settings.load();
 	const { core } = memoryCore(standText(NOW), { now: () => NOW }, {}, [], new LocalProjectsScreenStore(storage));
-	return { storage, device: new DeviceSettings(settings, core.tasks, () => settings.get().zoomLevels) };
+	return { storage, tasks: core.tasks, device: new DeviceSettings(settings, () => settings.get().zoomLevels) };
 }
 
 describe("the engine's device settings are the old screen's keys", () => {
@@ -38,17 +38,17 @@ describe("the engine's device settings are the old screen's keys", () => {
 	});
 
 	it("reads the view mode, a note block's mode and Subprojects from the core's Projects screen, and keeps them there", async () => {
-		const { storage, device: settings } = await device({ [PROJECTS_SCREEN_KEY]: JSON.stringify({ view: "allColumns", noteView: "byProject", subprojects: false }) });
-		expect(settings.viewOf(true, false).chosen).toBe("allColumns");
-		expect(settings.viewOf(true, true).chosen).toBe("byProject");
-		await settings.keepView("byProject", false);
-		await settings.toggleSubprojects();
+		const { storage, tasks } = await device({ [PROJECTS_SCREEN_KEY]: JSON.stringify({ view: "allColumns", noteView: "byProject", subprojects: false }) });
+		expect(tasks.firstView(true, false).chosen).toBe("allColumns");
+		expect(tasks.firstView(true, true).chosen).toBe("byProject");
+		await tasks.setViewMode("byProject");
+		await tasks.toggleSubprojects();
 		expect(JSON.parse(storage.local[PROJECTS_SCREEN_KEY] as string)).toMatchObject({ view: "byProject", noteView: "byProject", subprojects: true });
 	});
 
 	it("opens a device that kept Rows, gone from the plugin, in Two columns, and a note's block by project (Decision 176)", async () => {
-		const { device: settings } = await device({ [PROJECTS_SCREEN_KEY]: JSON.stringify({ view: "rows", noteView: "rows" }) });
-		expect(settings.viewOf(true, false)).toMatchObject({ mode: "twoColumns", chosen: "twoColumns", wheel: true });
-		expect(settings.viewOf(false, true)).toMatchObject({ mode: "byProject", chosen: "byProject" });
+		const { tasks } = await device({ [PROJECTS_SCREEN_KEY]: JSON.stringify({ view: "rows", noteView: "rows" }) });
+		expect(tasks.firstView(true, false)).toMatchObject({ mode: "twoColumns", chosen: "twoColumns", wheel: true });
+		expect(tasks.firstView(false, true)).toMatchObject({ mode: "byProject", chosen: "byProject" });
 	});
 });

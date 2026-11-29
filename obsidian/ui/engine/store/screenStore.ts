@@ -29,7 +29,7 @@ export type Zoom = number | "wholeDay";
 export type { Asking, BarPanelKind, Layer, Menu };
 
 /** A layer of the screen besides a task's menu, opened by `openSheet`: «⋯»'s menu over the capsule (F261), the search (F251). */
-export type Sheet = "more" | "search";
+type Sheet = "more" | "search";
 
 interface ScreenState {
 	/** What the screen draws: the last read, or a drop's preview until its write is read back. */

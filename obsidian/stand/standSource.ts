@@ -64,7 +64,7 @@ export async function standSource(device: DeviceViewKeys, onError: (error: unkno
 	return {
 		opened: () => opened,
 		port,
-		device: new DeviceSettings(device, core.tasks, () => made.settings.get().zoomLevels),
+		device: new DeviceSettings(device, () => made.settings.get().zoomLevels),
 		paint: made.screenSettings,
 		fileText: () => file.text ?? "",
 		reset: (given) => {
