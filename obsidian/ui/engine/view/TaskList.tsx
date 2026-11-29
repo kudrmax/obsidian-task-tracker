@@ -9,7 +9,7 @@ import type { EntryField as Field, Row, SectionRow, ShownList } from "../port";
 import { DayContext, useData, useScreen, useScreenApi } from "../store";
 import { Card } from "./Card";
 import { MovingRow, MovingRows } from "./MovingRow";
-import { ObsidianEditor } from "./ObsidianEditor";
+import { NameInPlace, ObsidianEditor } from "./ObsidianEditor";
 import { useHost } from "./host";
 import { EntryField } from "./QuickAdd";
 import { NO_HOLD, scrollHold } from "./scrollHold";
@@ -281,15 +281,9 @@ const NAMING = "naming";
  */
 function NewSectionName() {
 	const api = useScreenApi();
-	const ended = useRef(false);
-	const end = (name: string | null) => {
-		if (ended.current) return;
-		ended.current = true;
-		api.getState().endNewSection(name);
-	};
 	return (
 		<div className="tc-new-section">
-			<ObsidianEditor text="" className="tc-quick-field tc-title-field is-section" placeholder="Section name" onEnter={end} onEscape={() => end(null)} onLeave={(_, text) => end(text())} />
+			<NameInPlace placeholder="Section name" leaveKeeps onEnd={(name) => api.getState().endNewSection(name)} />
 		</div>
 	);
 }

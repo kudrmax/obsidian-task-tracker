@@ -1,4 +1,4 @@
-import { type FocusEvent, useRef } from "react";
+import type { FocusEvent } from "react";
 import type { ProjectPage } from "../port";
 import { Row, RowGroup } from "./MenuRows";
 import { ObsidianEditor } from "./ObsidianEditor";
@@ -27,21 +27,15 @@ export function NewProjectRow({ label, onPick }: { readonly label: string; reado
 /**
  * «New project…»'s name, in place of the projects (F220; the plugin's `projectNamePage`): the way back, then one line in a
  * capsule ringed in the accent, «Project name» while empty, the caret in it. Enter ends it with the name, Escape and the
- * way back with none; it ends once.
+ * way back with none; the editor ends it once (`ends`).
  * `onLeave`: the focus went elsewhere before it ended.
  */
 export function ProjectNameField({ onEnd, onLeave }: { readonly onEnd: (name: string | null) => void; readonly onLeave?: (event: FocusEvent<HTMLDivElement>) => void }) {
-	const ended = useRef(false);
-	const end = (name: string | null) => {
-		if (ended.current) return;
-		ended.current = true;
-		onEnd(name);
-	};
 	return (
 		<div>
-			<Row label="New project" icon="chevronLeft" className="tc-menu-back" lead onPick={() => end(null)} />
+			<Row label="New project" icon="chevronLeft" className="tc-menu-back" lead onPick={() => onEnd(null)} />
 			<div className="tc-menu-group tc-project-name">
-				<ObsidianEditor text="" className="tc-quick-field tc-title-field tc-project-name-field" placeholder="Project name" onEnter={end} onEscape={() => end(null)} onLeave={onLeave ? (event) => (ended.current ? undefined : onLeave(event)) : undefined} />
+				<ObsidianEditor text="" className="tc-quick-field tc-title-field tc-project-name-field" placeholder="Project name" ends onEnter={onEnd} onEscape={() => onEnd(null)} onLeave={onLeave && ((event) => onLeave(event))} />
 			</div>
 		</div>
 	);
