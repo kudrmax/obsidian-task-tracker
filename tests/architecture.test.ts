@@ -581,7 +581,7 @@ const BY_HAND: readonly { readonly name: string; readonly pattern: RegExp; reado
 	{ name: "a size read from the page", pattern: /\bgetBoundingClientRect\s*\(|\bgetClientRects\s*\(|\bgetComputedStyle\s*\(|\.(?:client|offset)(?:Width|Height|Top|Left)\b|\.scroll(?:Top|Left|Width|Height)\b(?!\s*=(?!=))/, allowed: [] },
 	{ name: "an animation frame", pattern: /\brequestAnimationFrame\s*\(/, allowed: [] },
 	{ name: "an animation by hand", pattern: /(?<![.\w])animate\s*\(|\.animate\s*\(/, allowed: [RIBBON_LANDING] },
-	{ name: "a timer", pattern: /\bset(?:Timeout|Interval)\s*\(/, allowed: [] },
+	{ name: "a timer", pattern: /\bset(?:Timeout|Interval)\s*\(|\bqueueMicrotask\s*\(/, allowed: [] },
 	{ name: "a clock read by hand", pattern: /\bDate\.now\s*\(|\bperformance\.now\s*\(|\bnew Date\s*\(\s*\)/, allowed: [] },
 	{ name: "the focus moved outside the layers", pattern: /\.focus\s*\(/, allowed: [`${ENGINE}layers/`] },
 	{ name: "an observer", pattern: /\b(?:Resize|Mutation|Intersection)Observer\b/, allowed: [] },
@@ -604,10 +604,7 @@ const BY_HAND_EXCEPTIONS: readonly { readonly file: string; readonly rule: strin
 	{ file: `${ENGINE}gestures/Zoom.ts`, rule: "a size read from the page", call: /\.scrollTop\b(?!\s*=(?!=))/g, most: 1, why: "the calendar's scroll as a pinch begins, for the minute under the pointer" },
 	{ file: `${ENGINE}layout/columns.ts`, rule: "an observer", call: /\.ResizeObserver\s*\(/g, most: 1, why: "a drawn box as it changes (`useDrawnBox`): a still layout's width, for the core's widths of its columns (Decision 148); a list's foot, the room a revealed card keeps clear of (Decision 183)" },
 	{ file: `${ENGINE}layout/columns.ts`, rule: "a size read from the page", call: /\.clientWidth\b/g, most: 2, why: "the ribbon's and its calendar's drawn widths as a gesture needs them, read in this one place (@use-gesture's pager example reads the window's)" },
-	{ file: `${ENGINE}store/screenStore.ts`, rule: "a timer", call: /\bsetTimeout\s*\(\s*tick\b/g, most: 1, why: "the store's one minute tick (spec, «Time»)" },
-	{ file: `${ENGINE}store/screenStore.ts`, rule: "a timer", call: /\bsetTimeout\s*\(\s*\(\)\s*=>\s*set\(\{\s*scrollArmed:/g, most: 1, why: "a carried card's quarter second at a room's edge before it scrolls (F162): dnd-kit's auto-scroll has no delay" },
-	{ file: `${ENGINE}store/projects.ts`, rule: "a timer", call: /\bsetTimeout\s*\(\s*\(\)\s*=>\s*carried === at && tell\(\)/g, most: 1, why: "the carry told again where the finger stays once the core's wait is over (`carryAt`'s `CarryWait`, F222–F224): the core keeps the time a row opens" },
-	{ file: `${ENGINE}store/screenStore.ts`, rule: "a clock read by hand", call: /\bDate\.now\s*\(\s*\)/g, most: 1, why: "the minute tick set on the clock's next minute: the port's clock tells minutes, not the milliseconds to the next" },
+	{ file: `${ENGINE}mount.tsx`, rule: "a timer", call: /\bqueueMicrotask\s*\(/g, most: 1, why: "the answer popup's root unmounted once React's render that let it go is over: React refuses to unmount a root from inside its own render" },
 	{ file: `${ENGINE}drag/Drag.tsx`, rule: "a clock read by hand", call: /\bperformance\.now\s*\(\s*\)/g, most: 1, why: "a sideways swipe's pace (`SwipeLevel`), the gesture's own time: dnd-kit's move events carry none" },
 ];
 
@@ -654,6 +651,13 @@ describe("the engine's owners", () => {
 		expect(engineFiles().flatMap((file) => byHandIn(file, source(file)))).toEqual([]);
 	});
 
+	/** The port over the core decides nothing and keeps no time of its own: its waits are the core's (`DayService.wait`), its clock the core's (issue #51). */
+	it("leaves the adapters no timer, clock, listener, frame or observer of their own", () => {
+		const kept = ["a timer", "a clock read by hand", "a listener added by hand", "an animation frame", "an observer"];
+		const hits = FILES.filter((f) => f.startsWith(ADAPTERS)).flatMap((file) => byHandIn(file, source(file)));
+		expect(hits.filter((hit) => kept.some((rule) => hit.endsWith(`: ${rule}`)))).toEqual([]);
+	});
+
 	it("imports nothing from the core, and of the rest of the plugin only the shared folder (the design, the icons, the editor)", () => {
 		const outside = engineFiles().flatMap((file) => importsOf(file).filter((t) => (t.startsWith("core/") || t.startsWith("obsidian/") || t.startsWith("tests/")) && !t.startsWith(ENGINE) && !t.startsWith(ENGINE_MAY_ALSO) && !(file === CONTRACT_TYPES.file && t === CONTRACT_TYPES.target)).map((t) => `${file} → ${t}`));
 		expect(outside).toEqual([]);
@@ -693,7 +697,7 @@ describe("the owners' guard itself", () => {
 		);
 		expect(byHandIn(RIBBON_LANDING, "animate(x, 1, spring)")).toEqual([]);
 		expect(byHandIn(`${ENGINE}gestures/Zoom.ts`, "animate(x, 1, spring)")).toEqual([`${ENGINE}gestures/Zoom.ts: an animation by hand`]);
-		expect(byHandIn(`${ENGINE}store/screenStore.ts`, "setTimeout(tick, 60000)")).toEqual([]);
+		expect(byHandIn(`${ENGINE}store/screenStore.ts`, "setTimeout(tick, 60000)")).toEqual([`${ENGINE}store/screenStore.ts: a timer`]);
 		expect(byHandIn(`${ENGINE}view/Card.tsx`, "// el.addEventListener('x', f)\nconst a = el.scrollTop === 3;")).toEqual([`${ENGINE}view/Card.tsx: a size read from the page`]);
 	});
 
@@ -706,8 +710,10 @@ describe("the owners' guard itself", () => {
 		expect(byHandIn(card, "const day = new Date(2026, 10, 1);")).toEqual([]);
 		expect(byHandIn(card, "el.focus({ preventScroll: true });")).toEqual([`${card}: the focus moved outside the layers`]);
 		expect(byHandIn(`${ENGINE}layers/Layers.tsx`, "el.focus();")).toEqual([]);
-		expect(byHandIn(`${ENGINE}store/screenStore.ts`, "timer = window.setTimeout(tick, 1); wait = window.setTimeout(() => set({ scrollArmed: true }), 250); const ms = Date.now();")).toEqual([]);
-		expect(byHandIn(`${ENGINE}store/screenStore.ts`, "timer = window.setTimeout(tick, 1); again = window.setTimeout(tick, 2);")).toEqual([`${ENGINE}store/screenStore.ts: a timer`]);
+		expect(byHandIn(`${ENGINE}store/screenStore.ts`, "wait = window.setTimeout(() => set({ scrollArmed: true }), 250); const ms = Date.now();")).toEqual([`${ENGINE}store/screenStore.ts: a timer`, `${ENGINE}store/screenStore.ts: a clock read by hand`]);
+		expect(byHandIn(`${ENGINE}mount.tsx`, "queueMicrotask(() => root.unmount());")).toEqual([]);
+		expect(byHandIn(`${ENGINE}view/Card.tsx`, "queueMicrotask(() => go());")).toEqual([`${ENGINE}view/Card.tsx: a timer`]);
+		expect(byHandIn("obsidian/adapters/FullScreens.ts", "open.timer = setTimeout(() => save(), 600);")).toEqual(["obsidian/adapters/FullScreens.ts: a timer"]);
 		expect(byHandIn(`${ENGINE}layout/columns.ts`, "a.clientWidth; b.clientWidth; c.clientHeight;")).toEqual([`${ENGINE}layout/columns.ts: a size read from the page`]);
 	});
 
