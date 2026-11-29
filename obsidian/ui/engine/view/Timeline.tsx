@@ -12,13 +12,14 @@ import type { AllDayEvent, Block, DayData, DayEvent, EventPaint, Now } from "../
 import { type BlockLook, DayContext, layerOf, useData, useScreen, useScreenApi } from "../store";
 import { Card } from "./Card";
 import { useHost } from "./host";
-import { MovingRow, MovingRows } from "./MovingRow";
+import { MovingBox, MovingRow, MovingRows } from "./MovingRow";
 import { EntryField } from "./QuickAdd";
 import { type DayOffset, DaySlide } from "./Slide";
 
 const px = (n: number) => `${n}px`;
 const at = (minute: number, scale: TimeScale) => ({ [PROPERTY.y]: px(scale.y(minute)) }) as CSSProperties;
 const boxStyle = (box: TaskBox, z: number) => ({ [PROPERTY.y]: px(box.top), [PROPERTY.length]: px(box.height), [PROPERTY.x]: px(box.left), [PROPERTY.stackZ]: String(z) }) as CSSProperties;
+const stackStyle = (z: number) => ({ [PROPERTY.stackZ]: String(z) }) as CSSProperties;
 /** An event's paint in both themes, as the port gives it: the stylesheet shows the theme's own. */
 export const paintStyle = (paint: EventPaint) =>
 	({
@@ -58,7 +59,6 @@ export const Timeline = memo(function Timeline() {
 	const extra = plusMinute !== null ? plusMinute : entry?.at !== undefined && entry.dayOffset === dayOffset ? entry.at : null;
 	const { boxes, drawn } = useDayLayout(day, extra, scale);
 	const end = stackEnd(boxes);
-	const placedBy = usePlacedBy(scale.hourPx, day.blocks, day.events, extra);
 	const ids = useMemo(() => drawn.map(({ block }) => block.id), [drawn]);
 	const room = useRef<HTMLDivElement | null>(null);
 	const foot = useRef<HTMLDivElement | null>(null);
@@ -112,7 +112,7 @@ export const Timeline = memo(function Timeline() {
 			<AllDayBand days={change ? [[change.from, outOffset], [change.to, inOffset]] : [[shownDay, null]]} turn={turn} />
 			<div className="tc-timeline" data-timeline="" data-hour-px={scale.hourPx} data-step={scale.step} style={{ [PROPERTY.allDayExtraRows]: String(Math.max(0, day.allDay.length - 1)) } as CSSProperties} ref={setRoom}>
 				<div className="tc-foot-probe" ref={foot} />
-				<div className={`tc-canvas${placedBy === "scale" ? " is-rescaled" : ""}`} style={canvas} ref={setCanvas} {...slot.listeners}>
+				<div className="tc-canvas" style={canvas} ref={setCanvas} {...slot.listeners}>
 					{day.hours.map((label, hour) => (
 						<div key={label} className="tc-hour-mark">
 							<div className={`tc-hour-label${nearNow(hour * 60) ? " is-hidden" : ""}`} style={at(hour * 60, scale)} data-hour={label}>
@@ -175,7 +175,11 @@ function DayItemsOf({ day: dayOf, offset, scale, shown, now }: { readonly day: n
 	const dayOffset = useScreen((s) => s.dayOffset);
 	const extra = plusMinute !== null ? plusMinute : entry?.at !== undefined && entry.dayOffset === dayOffset ? entry.at : null;
 	const { events, boxes, drawn } = useDayLayout(day, extra, scale);
-	const order = useMemo(() => day.blocks.map((b) => `${b.id}@${b.start}+${b.length}`).join(" "), [day.blocks]);
+	/**
+	 * What places the blocks, the time scale apart: the tasks' times, the events they stand beside and the new task's place.
+	 * A change of it glides them; a change of scale (a zoom, a refit) draws them at once with the hour lines (Decision 196).
+	 */
+	const order = useMemo(() => [...day.blocks.map((b) => `${b.id}@${b.start}+${b.length}`), ...day.events.map((e) => `${e.id}@${e.start}-${e.end}`), `new@${extra}`].join(" "), [day.blocks, day.events, extra]);
 	const top = events.length + boxes.length;
 	const shades = useShades(boxes, day.blocks, events.length, top, plusMinute === null);
 	const gone = useScreen((s) => s.gone);
@@ -256,23 +260,6 @@ function useShades(boxes: readonly TaskBox[], blocks: readonly Block[], events: 
 		const cast = shadesOn(boxes, height);
 		return new Map(blocks.map((block, i) => [block.id, cast[i]]));
 	}, [boxes, blocks, events, top, field, lifted, selected, resizing]);
-}
-
-/**
- * Why the blocks stand where they are drawn: the scale last changed (a zoom, a refit), or what the day holds (a task
- * dropped, resized, written back, a new task's place, an event that stacks them). A change of scale is no move: drawn by
- * it, the blocks stand on the grid in the same frame as the hour lines, never gliding behind them (Max, 2026-11-19); a
- * change of what the day holds lets them glide again. It holds until the other changes, not for one render only, so a
- * render that changes neither keeps the blocks where the last change put them, without a glide.
- */
-function usePlacedBy(hourPx: number, blocks: readonly Block[], events: readonly DayEvent[], extra: number | null): "scale" | "data" {
-	const [placed, setPlaced] = useState({ hourPx, blocks, events, extra, by: "data" as "scale" | "data" });
-	if (placed.hourPx !== hourPx || placed.blocks !== blocks || placed.events !== events || placed.extra !== extra) {
-		const by = placed.hourPx !== hourPx ? "scale" : "data";
-		setPlaced({ hourPx, blocks, events, extra, by });
-		return by;
-	}
-	return placed.by;
 }
 
 /** The all-day events, a row each over the calendar (the design's «Строка событий на весь день»); a tap opens the event's menu. */
@@ -374,12 +361,12 @@ const BlockItem = memo(function BlockItem({ block, box, shades, order, z, top, s
 	const api = useScreenApi();
 	const open = useCalendarMenu();
 	const [element, setElement] = useState<HTMLDivElement | null>(null);
-	/** Its box glides (a drop, a resize let go, a write read back): its dots follow it every frame meanwhile. */
+	/** Its box glides (a drop, a resize, Undo, a write read back): its dots follow it every frame meanwhile. */
 	const [gliding, setGliding] = useState(false);
 	const className = `tc-block${selected ? " is-selected" : ""}${resizing ? " is-resizing" : ""}${renaming ? " is-renaming" : ""}`;
 	const look = { corner: box.stacked ? block.startParts : box.shortLength ? block.lengthParts : null, pill: resizing === "start" ? block.clock : resizing === "end" ? (block.endClock ?? block.clock) : null, clock: block.clock };
 	return (
-		<MovingRow ref={setElement} id={block.id} order={order} carried={lifted} fresh={fresh} placed part="block" className={className} style={boxStyle(box, selected || resizing ? top : z)} onGlide={setGliding}>
+		<MovingRow ref={setElement} id={block.id} order={order} carried={lifted} fresh={fresh} box={box} part="block" className={className} style={stackStyle(selected || resizing ? top : z)} onGlide={setGliding}>
 			<SortableRow
 				id={block.id}
 				placed
@@ -395,7 +382,7 @@ const BlockItem = memo(function BlockItem({ block, box, shades, order, z, top, s
 			{shades.length > 0 ? (
 				<div className="tc-shades" aria-hidden="true">
 					{shades.map((shade, i) => (
-						<div key={i} className="tc-shade" style={{ [PROPERTY.y]: px(shade.top), [PROPERTY.x]: px(shade.left), [PROPERTY.length]: px(shade.height) } as CSSProperties} />
+						<MovingBox key={i} className="tc-shade" box={shade} order={order} />
 					))}
 				</div>
 			) : null}

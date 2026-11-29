@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import { createContext, type CSSProperties, type ForwardedRef, forwardRef, type ReactNode, useCallback, useContext, useRef } from "react";
+import { createContext, type CSSProperties, type ForwardedRef, forwardRef, type ReactNode, useCallback, useContext, useEffect, useRef } from "react";
+import { PROPERTY } from "../../shared/design";
 import { EASE_OUT, GLIDE, LAYER_MS } from "../layers/motion";
 import { type PressPart, pressMark } from "../layers/press";
 
@@ -13,12 +14,19 @@ import { type PressPart, pressMark } from "../layers/press";
  * `LayoutGroup`: a list's rows already measure together (one `order`), and a group would make a row going away at a drop
  * measure every other row in the middle of the drop, without the place dnd-kit has them at, so they would glide back from
  * where they stood before the drag.
+ *
+ * A row placed by its own `box` (a calendar's block, Decision 196) is animated by Motion to that box, its size too, by
+ * the same rule as a list's layout: it glides when `order` changed, and stands at its box at once otherwise (a change of
+ * the time scale, a refit) and while carried.
  */
-export const MovingRow = forwardRef<HTMLDivElement, MovingRowProps>(function MovingRow({ id, order, context = 0, carried, fresh, placed = false, className, style, index, measure, onGlide, part, children }, ref) {
+export const MovingRow = forwardRef<HTMLDivElement, MovingRowProps>(function MovingRow({ id, order, context = 0, carried, fresh, box, className, style, index, measure, onGlide, part, children }, ref) {
 	const screen = useContext(RowScreen);
+	const placed = box !== undefined;
 	const still = carried || placed;
 	const present = useIsPresent();
 	const setElement = useMeasured(ref, measure, present);
+	const glides = useChanged(order) && !carried;
+	const at = placed ? boxValues(box) : null;
 	return (
 		<motion.div
 			ref={setElement}
@@ -30,19 +38,48 @@ export const MovingRow = forwardRef<HTMLDivElement, MovingRowProps>(function Mov
 			layoutId={still ? undefined : `row-${screen}-${context}-${id}`}
 			layoutDependency={order}
 			layoutCrossfade={false}
-			initial={fresh ? (placed ? FADED : COME_IN) : false}
-			animate={SHOWN}
+			initial={fresh ? (at ? { ...FADED, ...at } : COME_IN) : false}
+			animate={at ? { ...SHOWN, ...at } : SHOWN}
 			variants={{ leave: (gone: ReadonlySet<string>) => (!gone.has(id) ? AT_ONCE : placed ? { ...FADED, transition: LEAVE } : { ...COME_IN, transition: LEAVE }) }}
 			exit="leave"
-			transition={GLIDE}
-			onTransitionRun={onGlide && ((event) => event.target === event.currentTarget && onGlide(true))}
-			onTransitionEnd={onGlide && ((event) => event.target === event.currentTarget && onGlide(false))}
-			onTransitionCancel={onGlide && ((event) => event.target === event.currentTarget && onGlide(false))}
+			transition={at && !glides ? BOX_AT_ONCE : GLIDE}
+			onAnimationStart={onGlide && (() => onGlide(true))}
+			onAnimationComplete={onGlide && (() => onGlide(false))}
 		>
 			{children}
 		</motion.div>
 	);
 });
+
+/**
+ * A box drawn inside a placed row and moving with it (a card's shade, Decision 60): animated to its box by the row's own
+ * rule, gliding when `order` changed, at once otherwise.
+ */
+export function MovingBox({ box, order, className }: { readonly box: Box; readonly order: string; readonly className: string }) {
+	const glides = useChanged(order);
+	return <motion.div className={className} initial={false} animate={boxValues(box)} transition={glides ? GLIDE : BOX_AT_ONCE} />;
+}
+
+/** Where a placed row or box stands, in its parent's pixels: the stylesheet places it by these properties. */
+export interface Box {
+	readonly top: number;
+	readonly height: number;
+	readonly left: number;
+}
+
+const boxValues = (box: Box) => ({ [PROPERTY.y]: `${box.top}px`, [PROPERTY.length]: `${box.height}px`, [PROPERTY.x]: `${box.left}px` });
+
+/**
+ * Whether `value` differs from the one of the last render the screen drew: Motion's `layoutDependency` rule for what it
+ * animates by values.
+ */
+function useChanged(value: string): boolean {
+	const drawn = useRef(value);
+	useEffect(() => {
+		drawn.current = value;
+	});
+	return drawn.current !== value;
+}
 
 /**
  * The screen a row belongs to (Decision 139): Motion keeps one register of layout ids for the whole window, so a note's
@@ -94,10 +131,10 @@ export interface MovingRowProps {
 	readonly context?: number | string;
 	readonly carried: boolean;
 	/**
-	 * Placed by its own box in CSS (a calendar's block: its top, height and lane), so it glides by that box's CSS transition,
-	 * size and all, and Motion measures nothing; it comes and goes by fading where it stands.
+	 * Placed by its own box (a calendar's block: its top, height and lane): Motion animates it to the box, size and all, and
+	 * measures no layout; it comes and goes by fading where it stands.
 	 */
-	readonly placed?: boolean;
+	readonly box?: Box;
 	/** Its task is new in the last read: it comes in. */
 	readonly fresh: boolean;
 	readonly className?: string;
@@ -105,7 +142,7 @@ export interface MovingRowProps {
 	/** Its index for the list's virtualizer, and the virtualizer's measure of it; a row leaving has neither. */
 	readonly index?: number;
 	readonly measure?: (element: HTMLDivElement | null) => void;
-	/** A placed row's box starts or stops gliding by its CSS transition (the browser's own transition events). */
+	/** The row starts or ends an animation (Motion's own events): a placed row's box gliding, its fade. */
 	readonly onGlide?: (gliding: boolean) => void;
 	/** What a press on it counts as to the screen (`press.ts`): a calendar's block keeps its selection. */
 	readonly part?: PressPart;
@@ -118,5 +155,7 @@ const SHOWN = { opacity: 1, scale: 1 };
 /** A row leaves in the design's `--tc-duration-collapse` on its `--tc-ease-out`, as a layer closes (F296, F297). */
 const LEAVE = { duration: LAYER_MS.close / 1000, ease: EASE_OUT } as const;
 const AT_ONCE = { opacity: 0, transition: { duration: 0 } };
+/** A placed row's box drawn at once, its fade still gliding. */
+const BOX_AT_ONCE = { default: GLIDE, [PROPERTY.y]: { duration: 0 }, [PROPERTY.length]: { duration: 0 }, [PROPERTY.x]: { duration: 0 } };
 /** The index of a row leaving: out of every list's range, so the virtualizer ignores it. */
 const NO_INDEX = -1;
