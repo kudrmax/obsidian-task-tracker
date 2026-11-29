@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MINUTES_PER_DAY } from "../../../core/application/contracts";
+import { MINUTES_PER_DAY } from "../../../core/domain/LocalDate";
 import { DESIGN } from "../../../obsidian/ui/shared/design";
 
 describe("the day's length", () => {

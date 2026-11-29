@@ -16,11 +16,6 @@ export function sameLine(a: TaskKey, b: TaskKey): boolean {
 	return a.raw === b.raw;
 }
 
-/** One task of a list with its subtasks: the same section and index, whichever of its subtasks each names. */
-export function sameTaskTree(a: TaskKey, b: TaskKey): boolean {
-	return a.section === b.section && a.index === b.index;
-}
-
 /** A string that names the task as read: equal for equal keys, raw line included. */
 export function keyId(key: TaskKey): string {
 	return `${key.section}:${key.index}:${key.path.join(".")}:${key.raw}`;

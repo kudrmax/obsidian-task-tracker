@@ -921,9 +921,6 @@ function withPriority(text, prefix, prefixes) {
 // core/domain/Label.ts
 var CLEAR_COLOR = "clear";
 var LABEL_SWATCHES = [...PRIORITY_COLORS, CLEAR_COLOR];
-function usableLabelColor(color) {
-  return color === CLEAR_COLOR || usableColor(color);
-}
 function labelTitle(name) {
   return name.replace(/_/g, " ");
 }
@@ -3175,9 +3172,6 @@ function samePlace(a, b) {
 }
 function sameLine(a, b) {
   return a.raw === b.raw;
-}
-function sameTaskTree(a, b) {
-  return a.section === b.section && a.index === b.index;
 }
 function keyId(key) {
   return `${key.section}:${key.index}:${key.path.join(".")}:${key.raw}`;
@@ -7141,9 +7135,6 @@ var STACK_SLACK = 0.5;
 function overlayLeft(level, insets) {
   return level === 0 ? insets.itemInset : level * insets.overlayInset;
 }
-function eventLeft(level, insets) {
-  return overlayLeft(level.level, insets);
-}
 function stackTasks(tasks, events, hourPx, card, insets) {
   const head = card.height;
   const y = (minutes) => minutes / MINUTES_PER_HOUR2 * hourPx;
@@ -7161,8 +7152,8 @@ function stackTasks(tasks, events, hourPx, card, insets) {
     const parent = bodies.filter((b) => top < b.bottom && top + head > b.top).pop();
     const under = eventsUnder(top, top + height);
     const overlay = !!parent || under.length > 0;
-    const eventLeft2 = under.length ? overlayLeft(Math.max(...under.map((e) => e.level)) + 1, insets) : insets.itemInset;
-    const left = Math.max(parent ? parent.left + insets.overlayInset : insets.itemInset, eventLeft2);
+    const eventLeft = under.length ? overlayLeft(Math.max(...under.map((e) => e.level)) + 1, insets) : insets.itemInset;
+    const left = Math.max(parent ? parent.left + insets.overlayInset : insets.itemInset, eventLeft);
     if (height > head) bodies.push({ top: top + head, bottom: top + height, left });
     const stacked = top - natural > STACK_SLACK;
     if (stacked && previous) previous.stacked = true;
@@ -7290,9 +7281,6 @@ function setPicking(picks, on) {
 }
 function pressedBeside(picks) {
   return picks.picking ? picks : NO_PICKS;
-}
-function canLift(_picks, _id) {
-  return true;
 }
 function liftedPicks(picks, id) {
   return picks.picking || picks.picked.includes(id) ? picks : NO_PICKS;
@@ -11142,9 +11130,6 @@ var DoorError = class extends Error {
     this.code = code;
   }
 };
-function settingsOf(json2) {
-  return settingsFrom(json2.trim() === "" ? null : JSON.parse(json2));
-}
 var KEPT = (call) => call.snapshot();
 var TASKS = {
   priorityLevels: (c) => c.reads.priorityLevels(),
@@ -11546,43 +11531,25 @@ var HISTORY = {
   canRedo: (c) => new UndoSteps(c.context.history).canRedo()
 };
 var RULES = {
-  nextProgress,
   sameSlot,
   sameRule: (a, b) => sameRule(a ?? null, b ?? null),
-  repeatParts,
   editRepeat,
   repeatDraft: (day, rule) => repeatDraft(day, rule ?? null),
-  samePlacement,
   keyId,
-  sameLine,
-  samePlace,
-  sameTaskTree,
   fitLevel,
-  gapOfPlace,
-  levelRange,
-  placeOfGap,
-  shiftLevel,
   gapAt,
   groupPlaceOf,
   placeOfDrop: (cards, place, home) => placeOfDrop(cards, place, home ?? null),
   sameGap,
-  listView: (items, sections, listSections) => listView(items, sections, listSections ?? []),
-  sectionChoice,
   cardDue: (item, day) => cardDue(item, day ?? null),
   textParts,
-  oneLine,
-  sameLevels,
   labelTitle,
-  sameLabels,
   isPresetColor,
   usableColor,
-  usableLabelColor,
-  acceptsDrop,
   placesInGap,
   noteTags,
   projectNotes: (notes, tag) => projectNotesOfTexts(notes, tag),
   projectsTakes: (view, cards, place) => projectsTakes(view, cards, place),
-  projectsPlusTakes: (view, place) => projectsPlusTakes(view, place),
   projectsPlusPlace: (view, place) => projectsPlusPlace(view, place),
   projectsGap: (rows, gap, depth, lifted2) => projectsGap(rows, gap, depth, lifted2 ?? null),
   projectsLevels: (rows, gap, lifted2) => projectsLevels(rows, gap, lifted2 ?? null),
@@ -11590,22 +11557,18 @@ var RULES = {
   projectNodeOf,
   shadesOf,
   inkOf,
-  contrast,
   eventHex,
   bgAlphaFor,
   eventColors: (hex, bgAlpha, theme) => eventColors(hex, bgAlpha ?? EVENT_BG_ALPHA, theme ?? "dark"),
   dayTitle,
   dueLabel,
-  dayMonth,
   eventLevels,
   stackTasks,
   overlayLeft,
-  eventLeft,
   stackCorner,
   timeParts,
   durationParts,
   pastEventPaint,
-  parseZoomLevels,
   formatZoomLevels,
   levelsFor,
   gridAt,
@@ -11620,14 +11583,9 @@ var RULES = {
   gapBranch,
   swipeLanding,
   funnelPlaceShowing,
-  funnelPlaceOf,
   endsSelection,
-  stackedRows,
   stackedLists,
-  sameNewPlace,
   viewEntryLists,
-  viewContext: (node, mode, note, subprojects) => viewContext(node ?? null, mode, note === true, subprojects !== false),
-  viewLayout: (mode, note, titles) => viewLayout(mode, note === true, (list) => titles?.[list] ?? null),
   layoutWidths,
   layoutShareAt,
   projectsEntryLook,
@@ -11636,11 +11594,6 @@ var RULES = {
   listWidths,
   listShareOf,
   dividerAt,
-  allColumnsWidths,
-  allColumnsShare,
-  allColumnsDividerAt,
-  allColumnsWidthAt,
-  repeatValue,
   repeatSentence,
   onTheDay,
   canPick,
@@ -11654,17 +11607,12 @@ var RULES = {
   treeWidths,
   missingFileWords,
   pickedWords,
-  togglePick,
-  pickRun,
   tapPick,
   setPicking,
   pressedBeside,
-  canLift,
   liftedPicks,
   listCardMenuFrom,
   originOf,
-  viewPlates,
-  shownChange: (before, after) => shownChange(settingsOf(before), settingsOf(after)),
   undoNotice
 };
 var CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, DEFAULT_LIST_SHARE, DESCRIPTION_PAUSE_MS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };

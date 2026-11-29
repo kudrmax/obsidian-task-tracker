@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type GroupName, listView, type SectionChoice, sectionChoice, StaleTaskError, type TaskItem } from "../../core/application/contracts";
+import { type GroupName, type SectionChoice, StaleTaskError, type TaskItem } from "../../core/application/contracts";
+import { listView, sectionChoice } from "../../core/application/sections";
 import type { Clock } from "../../core/application/ports";
 import { TaskServiceImpl } from "../../core/application/TaskServiceImpl";
 import { DEFAULT_SETTINGS } from "../../core/settings";

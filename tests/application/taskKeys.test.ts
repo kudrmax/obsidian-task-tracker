@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskKey } from "../../core/application/contracts";
-import { keyId, sameLine, samePlace, sameTaskTree } from "../../core/application/taskKeys";
+import { keyId, sameLine, samePlace } from "../../core/application/taskKeys";
 
 const key = (extra: Partial<TaskKey> = {}): TaskKey => ({ section: "now", index: 1, path: [], raw: "- [ ] A", ...extra });
 
@@ -26,17 +26,6 @@ describe("sameLine", () => {
 	});
 });
 
-describe("sameTaskTree", () => {
-	it("is one task of a list with its subtasks", () => {
-		expect(sameTaskTree(key(), key({ path: [0, 1], raw: "- [ ] A1" }))).toBe(true);
-		expect(sameTaskTree(key({ path: [0] }), key({ path: [1] }))).toBe(true);
-	});
-
-	it("is another task for another section or index", () => {
-		expect(sameTaskTree(key(), key({ section: "inbox" }))).toBe(false);
-		expect(sameTaskTree(key(), key({ index: 0 }))).toBe(false);
-	});
-});
 
 describe("keyId", () => {
 	it("names the task as read: its place and its line", () => {

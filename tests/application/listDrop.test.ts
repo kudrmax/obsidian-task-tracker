@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type ListCard, placeOfGap, type TaskKey } from "../../core/application/contracts";
+import { type ListCard, type TaskKey } from "../../core/application/contracts";
+import { placeOfGap } from "../../core/application/nesting";
 import { sameGap } from "../../core/application/contracts";
 import { branchOf, carriedMiddle, gapBranch, levelAt, type PlacedCard, placeAt } from "../../core/application/listDrop";
 

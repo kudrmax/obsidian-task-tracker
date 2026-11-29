@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CARD_SIZE } from "../core/application/contracts";
+import { DEFAULT_CARD_SIZE } from "../core/settings";
 import { DESIGN, DESIGN_TOKENS, DesignMeasure } from "../obsidian/ui/shared/design";
 import { STATUS_BAR_SHOWN } from "../obsidian/host/StatusBarRoom";
 

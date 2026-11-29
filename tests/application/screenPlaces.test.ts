@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FUNNEL_PLACES, funnelPlaceShowing, SHOWN_LISTS } from "../../core/application/contracts";
+import { funnelPlaceShowing } from "../../core/application/contracts";
+import { FUNNEL_PLACES, SHOWN_LISTS } from "../../core/application/screenPlaces";
 
 describe("the funnel's places", () => {
 	it("stand left to right as Inbox, Soon and the calendar, each showing its lists in their order", () => {

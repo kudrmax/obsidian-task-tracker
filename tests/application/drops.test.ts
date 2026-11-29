@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { acceptsDrop, type DropColumn, type DroppedTask, type DropFrom, type DropOrigin, type DropTo, placesInGap, type ProjectNote, type TaskItem, type TaskKey } from "../../core/application/contracts";
+import { type DropColumn, type DroppedTask, type DropFrom, type DropOrigin, type DropTo, placesInGap, type ProjectNote, type TaskItem, type TaskKey } from "../../core/application/contracts";
+import { acceptsDrop } from "../../core/application/drops";
 import { TaskServiceImpl } from "../../core/application/TaskServiceImpl";
 import { FakeSettingsStore } from "../fakes/FakeSettingsStore";
 import { InMemoryTaskFileStore } from "../fakes/InMemoryTaskFileStore";

@@ -1,7 +1,7 @@
 import { type LabelColor, type LabelLevel, type LabelPaint, PRIORITY_COLORS, type PriorityColor, type PriorityLevel, shadesOf, usableColor } from "../../../core/application/contracts";
 import { onWindowDocument, windowDocuments } from "./windowDocuments";
 
-export { contrast, inkOf, type PriorityShades, shadesOf } from "../../../core/application/contracts";
+export { inkOf, type PriorityShades, shadesOf } from "../../../core/application/contracts";
 
 /** The properties each colour's rule sets, which the stylesheet's rules read. */
 const PROPERTY = { ink: "--tc-priority-ink", fill: "--tc-priority-fill", meta: "--tc-priority-meta" } as const;

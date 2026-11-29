@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type EntryList, type ListCard, projectsEntryLook, projectsPlusPlace, projectsPlusTakes, type ProjectsView, QuickEntrySession, viewEntryLists, type TaskItem, type WriteLine } from "../../core/application/contracts";
+import { type EntryList, type ListCard, projectsEntryLook, projectsPlusPlace, type ProjectsView, QuickEntrySession, viewEntryLists, type TaskItem, type WriteLine } from "../../core/application/contracts";
+import { projectsPlusTakes } from "../../core/application/projectsDrop";
 import { callDoor } from "../../core/application/PhoneCalls";
 import { memoryProjectsScreen, type Clock } from "../../core/application/ports";
 import { TaskServiceImpl } from "../../core/application/TaskServiceImpl";
@@ -360,12 +361,6 @@ describe("the entry on the Projects screen (Max, 2026-11-11: «Rename для з�
 		it("under Done the plus is let go nowhere", async () => {
 			const s = await projectsScreen("done", "byProject", FILE.replace("## Done\n", "## Done\n\n- [x] Closed 🗂️ Q\n"));
 			for (const section of s.view().sections) expect(projectsPlusTakes(s.view(), { kind: "task", group: section.group, before: null })).toBe(false);
-		});
-
-		it("the door answers it as `rules.projectsPlusTakes`", async () => {
-			const s = await projectsScreen("project:Work", "byProject", FOLDER);
-			const context = { tasks: FOLDER, settings: "", now: "2026-11-11T12:00:00" };
-			expect(callDoor("rules.projectsPlusTakes", [s.view(), { kind: "task", group: null, before: null }], context as never)).toMatchObject({ ok: true, result: false });
 		});
 	});
 });

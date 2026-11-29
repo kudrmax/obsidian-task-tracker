@@ -246,9 +246,6 @@ ${line}`;
   function usablePrefix(prefix) {
     return /^\S+$/.test(prefix);
   }
-  function sameLevels(a, b) {
-    return a.length === b.length && a.every((level, i) => level.prefix === b[i].prefix && level.color === b[i].color);
-  }
   function usableLevels(levels) {
     return levels.filter((level, i) => usablePrefix(level.prefix) && levels.findIndex((l) => l.prefix === level.prefix) === i);
   }
@@ -476,9 +473,6 @@ ${line}`;
   // core/domain/Label.ts
   var CLEAR_COLOR = "clear";
   var LABEL_SWATCHES = [...PRIORITY_COLORS, CLEAR_COLOR];
-  function usableLabelColor(color) {
-    return color === CLEAR_COLOR || usableColor(color);
-  }
   function labelTitle(name) {
     return name.replace(/_/g, " ");
   }
@@ -490,9 +484,6 @@ ${line}`;
   }
   function usableLabels(labels) {
     return labels.filter((label, i) => usableLabelName(label.name) && labels.findIndex((l) => l.name === label.name) === i);
-  }
-  function sameLabels(a, b) {
-    return a.length === b.length && a.every((label, i) => label.name === b[i].name && label.color === b[i].color);
   }
   function usableLabelTag(tag) {
     return /^[^\s#/]+$/.test(tag);
@@ -855,7 +846,7 @@ ${line}`;
     while (tail < before.length - head && tail < after.length - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
     const b = before.slice(head, before.length - tail);
     const a = after.slice(head, after.length - tail);
-    const same2 = sharedLines(b, a);
+    const same = sharedLines(b, a);
     const blocks = [];
     let i = 0;
     let j = 0;
@@ -864,7 +855,7 @@ ${line}`;
       if (open) blocks.push([head + open[0], head + i, head + open[1], head + j]);
       open = null;
     };
-    for (const [x, y] of [...same2, [b.length, a.length]]) {
+    for (const [x, y] of [...same, [b.length, a.length]]) {
       if (i < x || j < y) {
         open ??= [i, j];
         i = x;
@@ -2108,7 +2099,7 @@ ${line}`;
   }
   function nest(doc, entry, parent, before) {
     if (before && samePlace(before, entry)) return doc;
-    return intoUnfolded(doc, parent, (d, same2) => d.nestEntry(same2(entry), same2(parent), before && same2(before)));
+    return intoUnfolded(doc, parent, (d, same) => d.nestEntry(same(entry), same(parent), before && same(before)));
   }
   function subtaskDueDate(placement, inherited, today) {
     if (samePlacement(placement, inherited)) return null;
@@ -2119,7 +2110,7 @@ ${line}`;
     const dueDate = subtaskDueDate(draft.placement, placementOfEntry(parent, today), today);
     const { text, ...marks } = typed(doc, draft.text, draft.priority, draft.labels ?? []);
     const task = newTask(text, { dueDate, ...marks });
-    return intoUnfolded(doc, parent, (d, same2) => d.insertUnder(same2(parent), task));
+    return intoUnfolded(doc, parent, (d, same) => d.insertUnder(same(parent), task));
   }
   function firstStep(doc, entry, typedText) {
     const { text, ...marks } = typed(doc, typedText, null, []);
@@ -2174,10 +2165,10 @@ ${line}`;
       return doc.insert(section, "end", withDraftRepeat(newTask(text, { dueDate, slot: unsorted ? null : slot ?? null, ...marks, projects: draftProjects(doc, draft, []) ?? [] }), draft, today, boundary));
     }
     if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today, boundary);
-    const same2 = samePlacement(placementOfEntry(entry, today), draft.placement);
-    const changed2 = { ...entry.task, ...draftMarks(doc, entry.task, draft), ...same2 ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
+    const same = samePlacement(placementOfEntry(entry, today), draft.placement);
+    const changed2 = { ...entry.task, ...draftMarks(doc, entry.task, draft), ...same ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
     const edited = doc.replace(entry, withDraftRepeat(changed2, draft, today, boundary));
-    if (same2 || entry.section === section) return edited;
+    if (same || entry.section === section) return edited;
     return edited.moveEntry(sameEntryIn(edited, entry), section, "end");
   }
   function sendTo(doc, entry, placement, today) {
@@ -2258,7 +2249,7 @@ ${line}`;
         return intoUnfolded(
           doc,
           place.parent,
-          (d, same2) => d.insertUnder(same2(place.parent), withRepeat(newTask(text, marks), repeat, today, boundary), place.before && same2(place.before))
+          (d, same) => d.insertUnder(same(place.parent), withRepeat(newTask(text, marks), repeat, today, boundary), place.before && same(place.before))
         );
       case "slot": {
         const made = createInSlot(doc, place.slot, text, { ...marks, projects }, today, boundary);
@@ -2809,9 +2800,6 @@ ${e.calendar}`;
   function sameLine(a, b) {
     return a.raw === b.raw;
   }
-  function sameTaskTree(a, b) {
-    return a.section === b.section && a.index === b.index;
-  }
   function keyId(key) {
     return `${key.section}:${key.index}:${key.path.join(".")}:${key.raw}`;
   }
@@ -2846,8 +2834,8 @@ ${e.calendar}`;
     const soon = typedIn(view.soon, id);
     const inbox = typedIn(view.inbox, id);
     const backlog = typedIn(view.backlog, id);
-    const same2 = list === view.day.list && slotted2 === view.day.slotted && soon === view.soon && inbox === view.inbox && backlog === view.backlog;
-    return same2 ? view : { ...view, day: { ...view.day, list, slotted: slotted2 }, soon, inbox, backlog };
+    const same = list === view.day.list && slotted2 === view.day.slotted && soon === view.soon && inbox === view.inbox && backlog === view.backlog;
+    return same ? view : { ...view, day: { ...view.day, list, slotted: slotted2 }, soon, inbox, backlog };
   }
   function typedRows(rows, id) {
     const out = [];
@@ -3500,9 +3488,6 @@ ${key.title}`.toLowerCase();
   function overlayLeft(level, insets) {
     return level === 0 ? insets.itemInset : level * insets.overlayInset;
   }
-  function eventLeft(level, insets) {
-    return overlayLeft(level.level, insets);
-  }
   function stackTasks(tasks, events, hourPx, card, insets) {
     const head = card.height;
     const y = (minutes) => minutes / MINUTES_PER_HOUR * hourPx;
@@ -3520,8 +3505,8 @@ ${key.title}`.toLowerCase();
       const parent = bodies.filter((b) => top < b.bottom && top + head > b.top).pop();
       const under = eventsUnder(top, top + height);
       const overlay = !!parent || under.length > 0;
-      const eventLeft2 = under.length ? overlayLeft(Math.max(...under.map((e) => e.level)) + 1, insets) : insets.itemInset;
-      const left = Math.max(parent ? parent.left + insets.overlayInset : insets.itemInset, eventLeft2);
+      const eventLeft = under.length ? overlayLeft(Math.max(...under.map((e) => e.level)) + 1, insets) : insets.itemInset;
+      const left = Math.max(parent ? parent.left + insets.overlayInset : insets.itemInset, eventLeft);
       if (height > head) bodies.push({ top: top + head, bottom: top + height, left });
       const stacked = top - natural > STACK_SLACK;
       if (stacked && previous) previous.stacked = true;
@@ -4466,29 +4451,6 @@ ${key.title}`.toLowerCase();
     return Math.min(end, list.wanted);
   }
 
-  // core/application/newTaskPlaces.ts
-  function sameKey(a, b) {
-    return a === null || b === null ? a === b : keyId(a) === keyId(b);
-  }
-  function samePlacement2(a, b) {
-    if (a === void 0 || b === void 0) return a === b;
-    return a.kind === b.kind && (a.kind !== "date" || b.kind === "date" && a.date === b.date);
-  }
-  function sameNewPlace(a, b) {
-    switch (a.kind) {
-      case "list":
-        return b.kind === "list" && a.list === b.list && a.group === b.group && a.date === b.date && sameKey(a.before, b.before);
-      case "day":
-        return b.kind === "day" && a.date === b.date && a.group === b.group && sameKey(a.before, b.before);
-      case "subtask":
-        return b.kind === "subtask" && sameKey(a.parent, b.parent) && sameKey(a.before, b.before);
-      case "slot":
-        return b.kind === "slot" && sameSlot(a.slot, b.slot);
-      case "projects":
-        return b.kind === "projects" && a.group === b.group && a.node === b.node && sameKey(a.before, b.before) && samePlacement2(a.placement, b.placement);
-    }
-  }
-
   // core/application/projectsCarry.ts
   function panelReason(state) {
     if (state.panelOpen === true) return "button";
@@ -4570,27 +4532,27 @@ ${key.title}`.toLowerCase();
     return rest;
   }
 
-  // core/application/marks.ts
-  var MOST_CARD_COLORS = 4;
-  function markColors(priority, labels) {
-    const drawn = (color) => usableColor(color) ? [color] : [];
-    if (priority) return drawn(priority.color);
-    return labels.flatMap((label) => drawn(label.color)).slice(0, MOST_CARD_COLORS);
+  // core/application/newTaskPlaces.ts
+  function sameKey(a, b) {
+    return a === null || b === null ? a === b : keyId(a) === keyId(b);
   }
-  function draftMarksOf(marks, levels, labels) {
-    const choices = markChoices(marks);
-    const priority = levels.find((l) => l.prefix === marks.priority) ?? null;
-    const chosen = labels.filter((l) => marks.labels.includes(l.name));
-    return {
-      priority,
-      labels: chosen,
-      can: { setPriority: choices.priority, setLabels: choices.labels },
-      tint: markColors(priority, chosen)[0] ?? null,
-      tiles: {
-        levels: levels.map((mark) => ({ mark, on: mark.prefix === priority?.prefix, enabled: choices.priority })),
-        labels: labels.map((mark) => ({ mark, on: chosen.includes(mark), enabled: choices.labels }))
-      }
-    };
+  function samePlacement2(a, b) {
+    if (a === void 0 || b === void 0) return a === b;
+    return a.kind === b.kind && (a.kind !== "date" || b.kind === "date" && a.date === b.date);
+  }
+  function sameNewPlace(a, b) {
+    switch (a.kind) {
+      case "list":
+        return b.kind === "list" && a.list === b.list && a.group === b.group && a.date === b.date && sameKey(a.before, b.before);
+      case "day":
+        return b.kind === "day" && a.date === b.date && a.group === b.group && sameKey(a.before, b.before);
+      case "subtask":
+        return b.kind === "subtask" && sameKey(a.parent, b.parent) && sameKey(a.before, b.before);
+      case "slot":
+        return b.kind === "slot" && sameSlot(a.slot, b.slot);
+      case "projects":
+        return b.kind === "projects" && a.group === b.group && a.node === b.node && sameKey(a.before, b.before) && samePlacement2(a.placement, b.placement);
+    }
   }
 
   // core/application/nesting.ts
@@ -5092,11 +5054,11 @@ ${key.title}`.toLowerCase();
     for (const refs of chosen) for (const ref of refs) if (!options.some((option) => key(option.project) === key(ref))) options.push({ project: { ...ref, mark: true }, depth: 0 });
     const all = (ref) => chosen.length > 0 && chosen.every((refs) => refs.some((r) => key(r) === key(ref)));
     const first = chosen[0] ?? [];
-    const same2 = chosen.every((refs) => refs.length === first.length && refs.every((ref, i) => key(ref) === key(first[i])));
+    const same = chosen.every((refs) => refs.length === first.length && refs.every((ref, i) => key(ref) === key(first[i])));
     const none = chosen.every((refs) => refs.length === 0);
     const shared = first.find(all) ?? null;
     return {
-      value: none ? NO_PROJECT : same2 ? first.length === 1 ? first[0].name : `${first[0].name} +${first.length - 1}` : "",
+      value: none ? NO_PROJECT : same ? first.length === 1 ? first[0].name : `${first[0].name} +${first.length - 1}` : "",
       current: shared,
       options: options.map(({ project, depth }) => {
         const checked = all(project);
@@ -5168,6 +5130,29 @@ ${key.title}`.toLowerCase();
       if (!open) return step;
       step = at = open;
     }
+  }
+
+  // core/application/marks.ts
+  var MOST_CARD_COLORS = 4;
+  function markColors(priority, labels) {
+    const drawn = (color) => usableColor(color) ? [color] : [];
+    if (priority) return drawn(priority.color);
+    return labels.flatMap((label) => drawn(label.color)).slice(0, MOST_CARD_COLORS);
+  }
+  function draftMarksOf(marks, levels, labels) {
+    const choices = markChoices(marks);
+    const priority = levels.find((l) => l.prefix === marks.priority) ?? null;
+    const chosen = labels.filter((l) => marks.labels.includes(l.name));
+    return {
+      priority,
+      labels: chosen,
+      can: { setPriority: choices.priority, setLabels: choices.labels },
+      tint: markColors(priority, chosen)[0] ?? null,
+      tiles: {
+        levels: levels.map((mark) => ({ mark, on: mark.prefix === priority?.prefix, enabled: choices.priority })),
+        labels: labels.map((mark) => ({ mark, on: chosen.includes(mark), enabled: choices.labels }))
+      }
+    };
   }
 
   // core/application/taskItems.ts
@@ -6376,9 +6361,6 @@ ${key.title}`.toLowerCase();
   }
   function pressedBeside(picks) {
     return picks.picking ? picks : NO_PICKS;
-  }
-  function canLift(_picks, _id) {
-    return true;
   }
   function liftedPicks(picks, id) {
     return picks.picking || picks.picked.includes(id) ? picks : NO_PICKS;
@@ -7681,7 +7663,7 @@ ${key.title}`.toLowerCase();
     /** Tags `entries` in their order: the n-th is found again as `find(doc, n)`. */
     static tag(doc, entries) {
       const asRead = entries.map((entry) => doc.find(entry.section, entry.index, entry.path));
-      const tagged = doc.replaceAll(asRead.map((same2, n) => [same2, { ...same2.task, text: same2.task.text + markOf(n) }]));
+      const tagged = doc.replaceAll(asRead.map((same, n) => [same, { ...same.task, text: same.task.text + markOf(n) }]));
       return { doc: tagged, tags: new _EntryTags(asRead) };
     }
     /** `text` with the n-th mark: written in place of a tagged task's text, it keeps the task tagged. */
@@ -9035,23 +9017,6 @@ ${key.title}`.toLowerCase();
     return date === today ? { kind: "now", minute: boundary.offsetOf(date, now) } : { kind: "hour", minute: boundary.offsetOfHour(hour) };
   }
 
-  // core/application/readingSettings.ts
-  function readsAnew(before, after) {
-    return before.tasksFile !== after.tasksFile || readingKey(before) !== readingKey(after) || !sameLevels(before.priorities, after.priorities) || !sameLabels(before.labels, after.labels);
-  }
-  var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  function shownChange(before, after) {
-    const change = {
-      tasks: readsAnew(before, after),
-      drawn: before.tasksFile !== after.tasksFile || !same(before.sections, after.sections) || before.groups.ungrouped !== after.groups.ungrouped || !same(before.groups.presets, after.groups.presets) || !sameLevels(before.priorities, after.priorities) || !sameLabels(before.labels, after.labels) || before.labelPaint !== after.labelPaint,
-      cards: before.cardHeight !== after.cardHeight || before.cardGap !== after.cardGap,
-      timeline: before.dayStartHour !== after.dayStartHour || before.scrollToHour !== after.scrollToHour || !same(before.zoomLevels, after.zoomLevels),
-      gestures: before.longPressMs !== after.longPressMs,
-      calendars: !same(before.hiddenCalendars, after.hiddenCalendars) || before.workCalendarFile !== after.workCalendarFile || before.staleAfterMinutes !== after.staleAfterMinutes
-    };
-    return Object.values(change).some(Boolean) ? change : null;
-  }
-
   // core/application/PhoneCalls.ts
   var DoorError = class extends Error {
     constructor(code, message) {
@@ -9587,43 +9552,25 @@ ${key.title}`.toLowerCase();
     canRedo: (c) => new UndoSteps(c.context.history).canRedo()
   };
   var RULES = {
-    nextProgress,
     sameSlot,
     sameRule: (a, b) => sameRule(a ?? null, b ?? null),
-    repeatParts,
     editRepeat,
     repeatDraft: (day, rule) => repeatDraft(day, rule ?? null),
-    samePlacement,
     keyId,
-    sameLine,
-    samePlace: samePlace2,
-    sameTaskTree,
     fitLevel,
-    gapOfPlace,
-    levelRange,
-    placeOfGap,
-    shiftLevel,
     gapAt,
     groupPlaceOf,
     placeOfDrop: (cards, place, home) => placeOfDrop(cards, place, home ?? null),
     sameGap,
-    listView: (items, sections, listSections) => listView(items, sections, listSections ?? []),
-    sectionChoice,
     cardDue: (item, day) => cardDue(item, day ?? null),
     textParts,
-    oneLine,
-    sameLevels,
     labelTitle,
-    sameLabels,
     isPresetColor,
     usableColor,
-    usableLabelColor,
-    acceptsDrop,
     placesInGap,
     noteTags,
     projectNotes: (notes, tag) => projectNotesOfTexts(notes, tag),
     projectsTakes: (view, cards, place) => projectsTakes(view, cards, place),
-    projectsPlusTakes: (view, place) => projectsPlusTakes(view, place),
     projectsPlusPlace: (view, place) => projectsPlusPlace(view, place),
     projectsGap: (rows, gap, depth, lifted2) => projectsGap(rows, gap, depth, lifted2 ?? null),
     projectsLevels: (rows, gap, lifted2) => projectsLevels(rows, gap, lifted2 ?? null),
@@ -9631,22 +9578,18 @@ ${key.title}`.toLowerCase();
     projectNodeOf,
     shadesOf,
     inkOf,
-    contrast,
     eventHex,
     bgAlphaFor,
     eventColors: (hex, bgAlpha, theme) => eventColors(hex, bgAlpha ?? EVENT_BG_ALPHA, theme ?? "dark"),
     dayTitle,
     dueLabel,
-    dayMonth,
     eventLevels,
     stackTasks,
     overlayLeft,
-    eventLeft,
     stackCorner,
     timeParts,
     durationParts,
     pastEventPaint,
-    parseZoomLevels,
     formatZoomLevels,
     levelsFor,
     gridAt,
@@ -9661,14 +9604,9 @@ ${key.title}`.toLowerCase();
     gapBranch,
     swipeLanding,
     funnelPlaceShowing,
-    funnelPlaceOf,
     endsSelection,
-    stackedRows,
     stackedLists,
-    sameNewPlace,
     viewEntryLists,
-    viewContext: (node, mode, note, subprojects) => viewContext(node ?? null, mode, note === true, subprojects !== false),
-    viewLayout: (mode, note, titles) => viewLayout(mode, note === true, (list) => titles?.[list] ?? null),
     layoutWidths,
     layoutShareAt,
     projectsEntryLook,
@@ -9677,11 +9615,6 @@ ${key.title}`.toLowerCase();
     listWidths,
     listShareOf,
     dividerAt,
-    allColumnsWidths,
-    allColumnsShare,
-    allColumnsDividerAt,
-    allColumnsWidthAt,
-    repeatValue,
     repeatSentence,
     onTheDay,
     canPick,
@@ -9695,17 +9628,12 @@ ${key.title}`.toLowerCase();
     treeWidths,
     missingFileWords,
     pickedWords,
-    togglePick,
-    pickRun,
     tapPick,
     setPicking,
     pressedBeside,
-    canLift,
     liftedPicks,
     listCardMenuFrom,
     originOf,
-    viewPlates,
-    shownChange: (before, after) => shownChange(settingsOf(before), settingsOf(after)),
     undoNotice
   };
   var CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, DEFAULT_LIST_SHARE, DESCRIPTION_PAUSE_MS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };

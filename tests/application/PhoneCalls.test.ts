@@ -420,10 +420,8 @@ describe("the door's reads for the engine's port", () => {
 		expect([result("rules.undoNotice", "undo", "conflict"), result("rules.undoNotice", "redo", "done")]).toEqual(["Can’t undo: the tasks file changed", null]);
 	});
 
-	it("counts the days between two dates and says what another data.json changes on the screen", () => {
+	it("counts the days between two dates", () => {
 		expect(result("days.offset", "2026-11-05", "2026-10-30")).toBe(-6);
-		expect(result("rules.shownChange", JSON.stringify({ labelPaint: "stripes" }), JSON.stringify({ labelPaint: "blend" }))).toEqual({ tasks: false, drawn: true, cards: false, timeline: false, gestures: false, calendars: false });
-		expect(result("rules.shownChange", "", JSON.stringify({ assistant: { model: "other" } }))).toBeNull();
 	});
 });
 
@@ -466,18 +464,16 @@ describe("a label with no colour through the door", () => {
 		]);
 		expect(ok(callDoor("settings.form", [], { tasks: null, settings: clear, nowMs: NOW.getTime() }))).toMatchObject({ labelSwatches: ["red", "orange", "yellow", "green", "teal", "blue", "clear"], levelSwatches: ["red", "orange", "yellow", "green", "teal", "blue"] });
 		expect(ok(callDoor("rules.constants", [], context()))).toMatchObject({ CLEAR_COLOR: "clear" });
-		expect(ok(callDoor("rules.usableLabelColor", ["clear"], context()))).toBe(true);
 	});
 });
 
 describe("the door's Select tasks", () => {
 	const ok = (answer: DoorAnswer) => (answer as Extract<DoorAnswer, { ok: true }>).result;
-	it("answers what a tap does to the picks and that any card may be lifted, from the picks as the app holds them", () => {
+	it("answers what a tap does to the picks, from the picks as the app holds them", () => {
 		const none = ok(callDoor("rules.constants", [], context())) as { NO_PICKS: unknown };
 		expect(none.NO_PICKS).toEqual({ picking: false, picked: [], anchor: null });
 		const run = ok(callDoor("rules.tapPick", [{ picking: false, picked: ["a"], anchor: "a" }, "c", "inbox", ["a", "b", "c"], { mod: false, shift: true }], context()));
 		expect(run).toEqual({ took: true, picks: { picking: false, picked: ["a", "b", "c"], anchor: "c" }, opens: null });
-		expect(ok(callDoor("rules.canLift", [{ picking: true, picked: ["a"], anchor: "a" }, "b"], context()))).toBe(true);
 	});
 });
 
@@ -689,42 +685,26 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 		plain("description.save", { file: "- a", typed: true }),
 		plain("description.read", { file: "- a", typed: true }, "- b", { focused: false, pending: false }),
 		plain("rules.constants"),
-		plain("rules.nextProgress", ["todo", "inProgress"]),
 		plain("rules.sameSlot", { date: T, start: 1, end: null }, { date: T, start: 1, end: null }),
 		plain("rules.sameRule", rule, null),
-		plain("rules.repeatParts", rule),
 		plain("rules.repeatDraft", T, rule),
 		plain("rules.editRepeat", wire(callDoor("rules.repeatDraft", [T, null], context()) as { result: unknown }).result, { what: "kind", to: "schedule" }),
-		plain("rules.samePlacement", { kind: "now" }, { kind: "date", date: T }),
 		plain("rules.keyId", key(screen, "Shop")),
-		...["sameLine", "samePlace", "sameTaskTree"].map((m) => plain(`rules.${m}`, key(screen, "Shop"), key(screen, "Parent"))),
 		plain("rules.fitLevel", look.cards.day, gap),
-		plain("rules.gapOfPlace", look.cards.day, { kind: "task", group: null, before: null }),
-		plain("rules.levelRange", look.cards.day, 1, null),
-		plain("rules.placeOfGap", look.cards.day, gap),
-		plain("rules.shiftLevel", look.cards.day, gap, -1),
 		plain("rules.gapAt", look.cards.day, 1, 0.6, [], true),
 		plain("rules.groupPlaceOf", [null, "Errands"], 0, 2),
 		plain("rules.placeOfDrop", look.cards.day, gap, null),
 		plain("rules.sameGap", gap, gap),
-		plain("rules.listView", screen.day.list, true, screen.sections.now),
-		plain("rules.sectionChoice", [named(screen, "Shop")], screen.offer),
 		plain("rules.cardDue", named(screen, "Dated"), T),
 		plain("rules.textParts", "See [[Note|it]] and https://x.org"),
-		plain("rules.oneLine", "a\r\nb"),
-		plain("rules.sameLevels", [{ prefix: "p1", color: "red" }], [{ prefix: "p1", color: "red" }]),
 		plain("rules.labelTitle", "Very_Fast"),
-		plain("rules.sameLabels", [], []),
 		plain("rules.isPresetColor", "red"),
 		plain("rules.usableColor", "#12AB34"),
-		plain("rules.usableLabelColor", "clear"),
-		plain("rules.acceptsDrop", "inbox", ["soon"]),
 		plain("rules.placesInGap", "soon", "day", false),
 		plain("rules.noteTags", "---\ntags: [project]\n---\n#more"),
 		plain("rules.projectNotes", [{ path: "A.md", text: "#project" }, { path: "B.md", tags: ["#project"] }], "#project"),
 		plain("rules.shadesOf", "red", "dark"),
 		plain("rules.inkOf", "#12AB34", "light"),
-		plain("rules.contrast", "#FFFFFF", "#000000"),
 		plain("rules.eventHex", { color: null, source: "google" }),
 		plain("rules.bgAlphaFor", "work"),
 		plain("rules.eventColors", "#0A84FF", 0.22, "light"),
@@ -733,12 +713,10 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 		plain("rules.eventLevels", [{ start: 60, end: 120 }, { start: 90, end: 100 }]),
 		plain("rules.stackTasks", [{ start: 60, end: null }, { start: 60, end: 120 }], [{ start: 0, end: 30, level: 0 }], 50, { height: 35, gap: 2 }, { itemInset: 1, itemGap: 2, overlayInset: 18 }),
 		plain("rules.overlayLeft", 2, { itemInset: 1, itemGap: 2, overlayInset: 18 }),
-		plain("rules.eventLeft", { level: 1, layer: 0 }, { itemInset: 1, itemGap: 2, overlayInset: 18 }),
 		plain("rules.stackCorner", { stacked: true, hiddenDuration: false }, 600, { start: 600, end: null }),
 		plain("rules.timeParts", 605),
 		plain("rules.durationParts", 90),
 		plain("rules.pastEventPaint", "#000000", "#DADADA", "dark"),
-		plain("rules.parseZoomLevels", "28, 56"),
 		plain("rules.formatZoomLevels", [{ hourPx: 28 }, { hourPx: 56 }]),
 		plain("rules.levelsFor", 30, [{ hourPx: 28 }, { hourPx: 56 }, { hourPx: 112 }]),
 		plain("rules.gridAt", 192, { divisions: [5, 15, 30], labelGap: 40, tickMinutes: 5, tickGap: 16 }),
@@ -752,29 +730,19 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 		plain("rules.branchOf", [0, 1, 1], 1),
 		plain("rules.gapBranch", [{ level: 0, group: null }, { level: 1, group: null }], { kind: "gap", index: 1, level: 1, group: null }),
 		plain("rules.funnelPlaceShowing", "day", "inbox"),
-		plain("rules.funnelPlaceOf", -1),
 		plain("rules.placeShowing", "day", "projects"),
 		plain("rules.shownLists", "soon"),
 		plain("rules.shownEntryLists", "projects"),
 		plain("rules.endsSelection", "dropped"),
-		plain("rules.stackedRows", [900, 70, 400, 70], 600, 70),
 		plain("rules.viewEntryLists", "rows", "soon"),
 		plain("rules.stackedLists", [{ wanted: 380, stops: [90, 160, 230, 300, 370] }, { wanted: 90, stops: [] }], 200, 20),
-		plain("rules.viewContext", "project:Стиль", "rows", false),
-		plain("rules.sameNewPlace", { kind: "list", list: "inbox", group: null, before: null }, { before: null, group: null, list: "inbox", kind: "list" }),
-		plain("rules.viewLayout", "allColumns", false, { inbox: "Inbox", backlog: "Backlog", soon: "Soon", day: null }),
 		plain("rules.layoutWidths", { mode: "rows", columns: [{ id: "rows", lists: [], width: "list" }, { id: "timeline", lists: [], width: "rest" }], swipe: "none", divider: true, stack: null }, 0.3, 804, 16),
 		plain("rules.layoutShareAt", { mode: "allColumns", columns: [], swipe: "none", divider: true, stack: null }, 400, 804, 16),
-		plain("rules.allColumnsWidths", 0.5, 804, 16),
-		plain("rules.allColumnsShare", 189, 804, 16),
-		plain("rules.allColumnsDividerAt", 189, 16),
-		plain("rules.allColumnsWidthAt", 599, 16),
 		plain("rules.projectsEntryLook", null),
 		plain("rules.swipeLanding", 120, 200, 0.1),
 		plain("rules.listWidths", 0.5, 390, 16),
 		plain("rules.listShareOf", 187, 390, 16),
 		plain("rules.dividerAt", 190, { width: 187, min: 110, max: 280, center: 187 }, 0.01),
-		plain("rules.dayMonth", "2026-11-05"),
 		plain("rules.canPick", "timeline"),
 		plain("rules.screenListDoes", "done"),
 		plain("rules.screenListColumn", "projects"),
@@ -787,19 +755,12 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 		plain("rules.missingFileWords", "Tasks.md"),
 		plain("rules.pickedWords", 3),
 		plain("rules.tapPick", { picking: false, picked: ["a"], anchor: "a" }, "c", "inbox", ["a", "b", "c"], { mod: false, shift: true }),
-		plain("rules.togglePick", { picking: true, picked: ["a"], anchor: "a" }, "a"),
-		plain("rules.pickRun", { picking: false, picked: ["c"], anchor: "c" }, "a", ["a", "b", "c"]),
 		plain("rules.setPicking", { picking: false, picked: ["a"], anchor: "a" }, true),
 		plain("rules.pressedBeside", { picking: false, picked: ["a"], anchor: "a" }),
-		plain("rules.canLift", { picking: true, picked: ["a"], anchor: "a" }, "b"),
 		plain("rules.liftedPicks", { picking: false, picked: ["a"], anchor: "a" }, "b"),
 		plain("rules.originOf", named(screen, "Morning run")),
-		plain("rules.shownChange", "", JSON.stringify({ cardGap: 4 })),
 		plain("rules.undoNotice", "redo", "conflict"),
 		plain("rules.listCardMenuFrom", named(screen, "Parent")),
-		plain("rules.viewPlates", "project:Окружение", "twoColumns"),
-		plain("rules.repeatValue", { kind: "schedule", every: 2, unit: "month", days: [], dayOfMonth: 5, from: "2026-11-05" }),
-		plain("rules.repeatValue", { kind: "schedule", every: 1, unit: "week", days: [0, 2], dayOfMonth: null, from: null }),
 		plain("rules.repeatSentence", { kind: "schedule", every: 1, unit: "week", days: [0, 2], dayOfMonth: null, from: null }),
 		plain("rules.onTheDay", { kind: "schedule", every: 1, unit: "month", days: [], dayOfMonth: 22, from: null }),
 		plain("rules.wholeWidth", { width: 170, titleWidth: 140, textWidth: 200, fade: 16 }, { width: 390, margin: 10 }),
@@ -817,7 +778,6 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 		plain("rules.projectsLevels", [{ node: "all", kind: "all", depth: 0 }, { node: "project:A", kind: "project", depth: 0, title: "A" }, { node: "none", kind: "none", depth: 0 }], 2),
 		plain("rules.projectsGap", [{ node: "all", kind: "all", depth: 0 }, { node: "project:A", kind: "project", depth: 0, title: "A" }, { node: "none", kind: "none", depth: 0 }], 2, 1),
 		plain("rules.projectsTakes", { reorders: false, mode: "byProject", selected: "all", sections: [] }, [], { kind: "task", group: null, before: null }),
-		plain("rules.projectsPlusTakes", { reorders: false, mode: "byProject", selected: "all", sections: [] }, { kind: "task", group: null, before: null }),
 		plain("rules.projectsPlusPlace", { reorders: false, mode: "byProject", selected: "all", sections: [] }, { kind: "task", group: null, before: null }),
 		plain("rules.projectsDrop", [{ node: "all", kind: "all", depth: 0 }, { node: "project:A", kind: "project", depth: 0, title: "A" }, { node: "none", kind: "none", depth: 0 }], 2, 12),
 		...[

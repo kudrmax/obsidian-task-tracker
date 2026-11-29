@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { MOST_CARD_COLORS, PRIORITY_COLORS, type PriorityColor } from "../../../core/application/contracts";
-import { contrast, inkOf, LABEL_SLOTS, priorityRules, shadesOf, tintOf } from "../../../obsidian/ui/paint/priorityColors";
+import { PRIORITY_COLORS, type PriorityColor } from "../../../core/application/contracts";
+import { MOST_CARD_COLORS } from "../../../core/application/marks";
+import { contrast } from "../../../core/application/paints";
+import { inkOf, LABEL_SLOTS, priorityRules, shadesOf, tintOf } from "../../../obsidian/ui/paint/priorityColors";
 
 const THEMES = ["dark", "light"] as const;
 const BOARD_CARD = { dark: "#1C1C1E", light: "#F2F2F7" };

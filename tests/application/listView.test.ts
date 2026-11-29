@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type GroupName, listView, type TaskItem } from "../../core/application/contracts";
+import { type GroupName, type TaskItem } from "../../core/application/contracts";
+import { listView } from "../../core/application/sections";
 import { onDay } from "../fakes/itemOnDay";
 
 let n = 0;

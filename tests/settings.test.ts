@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { usableLabelColor } from "../core/domain/Label";
 import { usableColor } from "../core/domain/Priority";
 import { DEFAULT_SETTINGS, settingsFrom } from "../core/settings";
 import { storedSettingsFrom } from "../obsidian/settingsFile";
@@ -54,7 +53,6 @@ describe("settingsFrom", () => {
 		expect(settingsFrom(saved).labels).toEqual([{ name: "Skip", color: "clear" }]);
 		expect(storedSettingsFrom(saved).labels).toEqual([{ name: "Skip", color: "clear" }]);
 		expect(usableColor(settingsFrom(saved).priorities[0].color)).toBe(false);
-		expect(usableLabelColor(settingsFrom(saved).labels[0].color)).toBe(true);
 	});
 
 	it("keeps the other nested keys when one is saved", () => {

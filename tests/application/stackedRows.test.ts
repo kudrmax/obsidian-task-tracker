@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { stackedLists, stackedRows } from "../../core/application/contracts";
+import { stackedLists } from "../../core/application/contracts";
+import { stackedRows } from "../../core/application/stackedRows";
 
 /** The rows view's lists one under another: each as tall as it is while all fit, the long ones sharing what is left (ported from the app's StackedRowsTests). */
 describe("stackedRows", () => {

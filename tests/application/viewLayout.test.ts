@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { layoutShareAt, layoutWidths, viewLayout } from "../../core/application/contracts";
+import { layoutShareAt, layoutWidths } from "../../core/application/contracts";
+import { viewLayout } from "../../core/application/viewLayout";
 import { listWidths } from "../../core/application/listWidth";
 
 const NAMES = { inbox: "Inbox", backlog: "Backlog", soon: "Soon", day: null } as const;

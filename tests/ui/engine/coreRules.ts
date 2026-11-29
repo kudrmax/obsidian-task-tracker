@@ -1,4 +1,5 @@
-import { levelRange, subtreeEnd } from "../../../core/application/contracts";
+import { subtreeEnd } from "../../../core/application/contracts";
+import { levelRange } from "../../../core/application/nesting";
 import { snapMinute } from "../../../core/application/snapGrid";
 import type { Levels, Subtree } from "../../../obsidian/ui/engine/drag/tree";
 import type { SnapRule } from "../../../obsidian/ui/engine/layout/timeScale";

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { listView, type ScreenView, type TaskItem } from "../../core/application/contracts";
+import { type ScreenView, type TaskItem } from "../../core/application/contracts";
+import { listView } from "../../core/application/sections";
 import { DayServiceImpl } from "../../core/application/DayServiceImpl";
 import { memoryProjectsScreen, type Clock, type Ticker } from "../../core/application/ports";
 import { TaskServiceImpl } from "../../core/application/TaskServiceImpl";

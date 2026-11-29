@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { groupPlaceOf, type GroupName, type GroupPlace, listView, type ScreenView } from "../../core/application/contracts";
+import { groupPlaceOf, type GroupName, type GroupPlace, type ScreenView } from "../../core/application/contracts";
+import { listView } from "../../core/application/sections";
 import { callDoor, type DoorContext } from "../../core/application/PhoneCalls";
 import type { ListView } from "../../core/application/sections";
 import { TaskServiceImpl } from "../../core/application/TaskServiceImpl";
@@ -56,7 +57,7 @@ class Phone {
 
 	sections(): Drawn[] {
 		const screen = this.call("tasks.screen", [T]) as ScreenView;
-		const view = this.call("rules.listView", [screen.day.list, true, screen.sections.now]) as ListView;
+		const view: ListView = listView(screen.day.list, true, screen.sections.now);
 		return view.groups.map((g) => ({ name: g.name, id: g.id }));
 	}
 }

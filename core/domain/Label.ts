@@ -1,4 +1,4 @@
-import { PRIORITY_COLORS, type PriorityColor, usableColor } from "./Priority";
+import { PRIORITY_COLORS, type PriorityColor } from "./Priority";
 
 /** A label's colour that paints nothing: a card carrying it looks as it would without it. Priorities never take it. */
 export const CLEAR_COLOR = "clear";
@@ -7,11 +7,6 @@ export type LabelColor = PriorityColor | typeof CLEAR_COLOR;
 
 /** The colours the settings offer a label, in order: the presets, then no colour. */
 export const LABEL_SWATCHES: readonly LabelColor[] = [...PRIORITY_COLORS, CLEAR_COLOR];
-
-/** A colour a label may have: one a level may be drawn in, or none. */
-export function usableLabelColor(color: string): color is LabelColor {
-	return color === CLEAR_COLOR || usableColor(color);
-}
 
 /** A label: a task tagged `#<tag>/<name>` gets the tint of `color` (none for `CLEAR_COLOR`); a task may carry several. */
 export interface LabelLevel {

@@ -88,8 +88,7 @@ are numbers, every moment is epoch milliseconds (`…Ms`).
 
 ### `tasks.*`: `TaskService`
 
-Every method of `TaskService` but `onChange`, `onShownChange` and `reader` (the host watches its files and `data.json`; it asks
-`rules.shownChange` what another `data.json` changes on the screen), by its name and with its arguments: `tasks.screen(date)`,
+Every method of `TaskService` but `onChange`, `onShownChange` and `reader` (the host watches its files and `data.json`), by its name and with its arguments: `tasks.screen(date)`,
 `tasks.search(query)`, `tasks.menu(item, from, screen)` (its `groups`: the order the menu is drawn in, the plugin's), `tasks.drop(tasks, to, day)`, `tasks.createInPlace(text,
 priority, place, repeat?, labels?)`, … (every one `methods()` lists). The answers are those of the plugin's
 TaskServiceImpl over the same text, as `tests/application/PhoneCalls.test.ts` checks method by method.
@@ -253,8 +252,8 @@ as one tree, the first name winning, and is written back as one under the first 
   its line changed (a time, a date, a reminder stay); a card from another stage moves as a drop on that stage's column
   writes it (Today: into Now, dated today; Soon from Today: undated). An empty part: By stage the end of that stage's
   list, as the column; By project nothing moves. By project the part's project then takes the place of the card's
-  `from` in the line's order, the others stay. Where a stage's column would refuse a card (`rules.acceptsDrop`: Inbox
-  and Backlog no dated or timed task, Soon no timed one) the place takes no drop: `rules.projectsTakes(view, cards,
+  `from` in the line's order, the others stay. Where a stage's column would refuse a card (Inbox
+  and Backlog take no dated or timed task, Soon no timed one) the place takes no drop: `rules.projectsTakes(view, cards,
   place)` is false, the host shows no drop line and lets go of nothing, and `dropInProjects` writes nothing. One write;
   answers the tasks' keys as the file now has them; `staleTask` for a part the screen no longer has.
   `tasks.dropInProjects([card.drop], { kind: "task", group: "today", before: null })` puts a Soon card into Now.
@@ -391,7 +390,7 @@ adds to the calls above; the old ones answer as before.
   - `ProjectsPanel.open` is now true for any reason, `ProjectsPanel.reason` `"button" | "carry" | "naming" | null` says
     which.
 - **The place is the core's:** `tasks.setFunnelPlace(place)` keeps where the screen stands (anything: an old
-  `"projects"`, the app's old `ribbonPlace` numbers, read by `rules.funnelPlaceOf`: Projects and -1 → Inbox, 0 Inbox, 1
+  `"projects"`, the app's old `ribbonPlace` numbers: Projects and -1 → Inbox, 0 Inbox, 1
   Soon, 2 Today, nothing → Today); `FunnelView.place` and `tasks.firstPlace()` (synchronous) read it.
 - `ViewChoice.ribbon`: the screen is the ribbon (two columns, never a note): it swipes, a field moved to a list turns it to
   that list's place, and Done stands left of Inbox; elsewhere a done find opens on its own page.
@@ -415,9 +414,6 @@ adds to the calls above; the old ones answer as before.
   (`SHOWN_LISTS`, `[]` for Projects), `rules.shownEntryLists(place)` (`["projects"]` for Projects),
   `tasks.tapProjectNode` (`pickProjectNode` on a wide screen), `tasks.unfoldProjectNode`, `tasks.hoverProjectNode` (the
   pause `carryAt` acts on), `tasks.setProjectsMode` (answers, keeps nothing).
-- `rules.stackedRows(wanted, room, least)` → heights: the rows mode's lists, each as tall as it wants while all fit; else
-  a list shorter than an even share keeps its height and the others share the rest; none under `least`. Example:
-  `rules.stackedRows([900, 70, 400, 70], 600, 70)` → `[230, 70, 230, 70]`.
 - `EntryState.locksPanel` (the quick entry's state, `entry.*`): true while a field is open; the projects button can't be
   pressed then.
 
@@ -444,39 +440,31 @@ adds to the calls above; the old ones answer as before.
   rubber-band); `divider` before the timeline (false in a note's block, which has no timeline); `stack` in rows `{ lists,
   scrolls }` (`scrolls` false in a note's block: the lists grow with their cards). Two columns: Inbox (Inbox over
   Backlog) half, Soon half, the day `list`, the timeline `rest`. All columns: Inbox, Soon, the day `list`, the timeline.
-  Rows: `rows` then the timeline. By project: `projects` then the timeline. Also `rules.viewLayout(mode, note, titles)`
-  (`titles` `{ inbox, backlog, soon, day }`).
+  Rows: `rows` then the timeline. By project: `projects` then the timeline.
 - `rules.layoutWidths(layout, share, viewWidth, dividerWidth)` → `{ widths, divider }` for a still layout: each column's
   width, and the divider as `ListWidths` (`width` where it stands from the left, `min`, `max`, `center`; hand it to
   `rules.dividerAt` as it is); null for two columns (the ribbon's own rule sets them by its place). Example:
   `rules.layoutWidths(rowsLayout, 0.3, 804, 16)` → `{ widths: [236.4, 551.6], divider: { width: 236.4, min: 110, max:
   678, center: 394 } }`. `rules.layoutShareAt(layout, at, viewWidth, dividerWidth)` → the share a divider let go at `at`
   saves (null without a divider or in two columns): `rules.layoutShareAt(rowsLayout, 300, 804, 16)` → `0.3807`.
-- `rules.allColumnsWidths(share, viewWidth, dividerWidth)` → `ListWidths` of one of all columns' three lists;
-  `rules.allColumnsShare(width, viewWidth, dividerWidth)`, `rules.allColumnsDividerAt(width, dividerWidth)`,
-  `rules.allColumnsWidthAt(at, dividerWidth)`. Example: `rules.allColumnsWidths(0.5, 804, 16)` → `{ width: 189, min:
-  110, max: 215.33, center: 189 }`.
 - `rules.stackedLists(lists, room, fade)` → heights: the rows' lists measured, each `{ wanted, stops }` (its whole
-  height, and the bottom of each card from its top, the title in). All that fit keep `wanted`; else `stackedRows`' shares,
+  height, and the bottom of each card from its top, the title in). All that fit keep `wanted`; else a list shorter than an even share keeps its height and the others share the rest,
   a list that scrolls ending at a card's bottom plus `fade` (the fade never lies on a card), what that frees going a card
   at a time to the list it lets show one more; none under its first card and the fade (or its plate). Example:
   `rules.stackedLists([{ wanted: 380, stops: [90, 160, 230, 300, 370] }, { wanted: 90, stops: [] }], 300, 20)` → `[180,
-  90]`. `rules.stackedRows` still answers.
-- `ViewChoice.context` (also `rules.viewContext(node, mode, note, subprojects)`): the filter and the mode a view is read
+  90]`.
+- `ViewChoice.context`: the filter and the mode a view is read
   in, and the Subprojects check where it is off (`subprojects` false; left out or true: on), a string to compare: a read whose context differs from the one drawn is drawn still in place; the same context changed animates.
-  A note's block's context is its mode alone. Example: `rules.viewContext("project:Стиль", "rows", false)` →
+  A note's block's context is its mode alone. Example: in rows under the filter «Стиль» →
   `'["screen","project:Стиль","rows"]'`.
 - A carry let go in a list under the filter it opened on its way (`carryAt` over a row): `tasks.drop`, `tasks.landing`
   and `tasks.dropPreview` also give each task the opened project in the same write (one undo), as `dropOnProject` from
   the lift's filter (added when lifted with no filter). The core reads the carry from the `projectsScreen` handed in, so
   call `tasks.drop` before `tasks.endCarry("dropped")`, as now.
 - `ProjectsRow.muted` for No project: true only while no open task without a project stands in the funnel.
-- `rules.sameNewPlace(a, b)` → boolean: two places for a new task are the same, field by field (any key order). Example:
-  `rules.sameNewPlace({ kind: "list", list: "inbox", group: null, before: null }, { before: null, group: null, list:
-  "inbox", kind: "list" })` → `true`.
 - `rules.projectsPlusPlace(view, place)` → `ListPlace` or null: where the plus let go at `place` of the by project list
   stands: between cards anywhere in a part, the place its card lands (before `end`, else the part's end); under a task,
-  there; null where `rules.projectsPlusTakes` is false. Draw the plus's drop line at it. The quick entry snaps the field
+  there; null where the plus may not be let go (below, «The Projects screen's list is a list the field stands in»). Draw the plus's drop line at it. The quick entry snaps the field
   there itself.
 - `rules.projectsEntryLook(view)`'s `parts` add `end` (a `TaskKey` or null): the card a field opened at that part's end
   stands before, so the written card lands where the field was; the quick entry (`entry.*`) uses it when the look's
@@ -495,8 +483,7 @@ adds to the calls above; the old ones answer as before.
   lists, `filterHides`, and where a drop or a typed task goes at a section's end and which project a card dropped on a
   row gives way (`dropTasksOnProject`) all follow it. One device setting (`ProjectsScreenState.subprojects`, `false`
   when off, left out on), never synced; it changes no mode or filter and none changes it.
-- The check off is another context: `ViewChoice.context` gains `"own"` (`rules.viewContext("project:Люди", "rows",
-  false, false)` → `'["screen","project:Люди","rows","own"]'`), so the screen is drawn still in place, as for another filter.
+- The check off is another context: `ViewChoice.context` gains `"own"` (`'["screen","project:Люди","rows","own"]'`), so the screen is drawn still in place, as for another filter.
   The row and its setting hold in every mode, By project too.
 
 #### A folded task's next step
@@ -556,10 +543,10 @@ core, never building them themselves:
 
 - `tasks.columnView(screen, column)`: the list a column draws (`ColumnList`): `{ sections, showsHeaders, groups }`,
   `sections` whose sections it shows (`tasks.columnSections`'s answer on the screen's day; `null` for a past day) and
-  `groups` as `rules.listView` groups the column's tasks of `screen` (its `day.list`, `soon`, `inbox` or `backlog`, as
-  read, with the screen's filter) with those sections, the list's empty sections in. `screen` is a `tasks.screen` answer
+  `groups` the column's tasks of `screen` grouped of `screen` (its `day.list`, `soon`, `inbox` or `backlog`, as
+  read, with the screen's filter) in those sections, the list's empty sections in. `screen` is a `tasks.screen` answer
   (or a `tasks.firstStepScreen` one); only its `day`, `soon`, `inbox`, `backlog` and `sections` are read. A frontend draws
-  a list column from this and never chains `tasks.columnSections` and `rules.listView` itself:
+  a list column from this and never groups the tasks itself:
   `tasks.columnView(screen, "soon")` → `{ sections: { list: "soon", date: null }, showsHeaders: true, groups: [{ name: null, items: [...] }, { name: "Morning", items: [], empty: true, ... }] }`.
 - `tasks.placeOf(item)`: where Max sees the task (`TaskPlace`): `{ kind: "inbox" | "backlog" | "soon" | "done" }`, or
   `{ kind: "today" | "day", date }`; a subtask is where its task is, a closed task is `done`. A task dated ahead in the
@@ -582,7 +569,7 @@ core, never building them themselves:
 - A slot after midnight stands on the night it belongs to everywhere: `TaskItem.day`, `tasks.screenOf`, `tasks.reveal`,
   `tasks.placeOf` and the menus' Today/Tomorrow read a slot's day by the day's start, as the timeline does (00:30 on the
   19th, the day starting at 5, is the 18th's). Before, they took the slot's calendar date and opened the next day.
-- `rules.repeatSentence(rule)`: a rule in a sentence where no row draws the week's letters: `repeatValue`'s words, and
+- `rules.repeatSentence(rule)`: a rule in a sentence where no row draws the week's letters: the Repeat row's words, and
   for weeks on a schedule `"Every week on Mon, Wed"`.
 
 #### The engine's port (2026-11-21)
@@ -591,7 +578,7 @@ What the plugin's new screen (the engine, over `CorePort`) asks and a frontend u
 renamed or removed:
 
 - `tasks.takes(origins, to)`: whether the place `to` (a `DropTo`) takes the cards carried from `origins` (`DropOrigin`s,
-  the one under the finger first, `"new"` for the plus), `rules.acceptsDrop` at the column it lands in: a section of Now,
+  the one under the finger first, `"new"` for the plus), as the column it lands in takes them (Inbox and Backlog no dated or timed task, Soon no timed one): a section of Now,
   or of Soon on a later day, is the day's list; `nest` the column its parent is dragged from (`rules.originOf`), none
   under a closed task. A refused drop writes nothing. `tasks.takes(["timeline"], { kind: "list", column: "inbox", before:
   null })` → `false`; `tasks.takes(["soon"], { kind: "title", list: "soon", date: "2026-11-20" })` → `true`.
@@ -789,7 +776,7 @@ Typing tasks in place, every rule of it (`core/application/QuickEntry.ts`). Each
 
 - `session`: the `EntrySession` the last answer gave, `null` to start.
 - `look` (`WireLook`): the screen as it stands: `cards` of each list shown (`{ day?, soon?, inbox?, backlog?, projects? }`,
-  each a list of `ListCard` `{ key, level, group }` in drawing order: `rules.listView`'s rows), `sections` each draws,
+  each a list of `ListCard` `{ key, level, group }` in drawing order: `tasks.columnView`'s rows), `sections` each draws,
   which are `sectioned`, the `day` the day list shows, `shown`: the lists on screen in their order
   (`rules.viewEntryLists(mode, spot)`: a task is looked for there first; the plus opens in the day list while it shows, else
   in Inbox, and in the by project view in the part its plus writes), and `parts`: `{ projects? }`, the parts of a list
@@ -800,10 +787,10 @@ Typing tasks in place, every rule of it (`core/application/QuickEntry.ts`). Each
   view, all empty). A part (`EntryPart` `{ group, newTask, plus }`) is a `ProjectsSection`: its `group`, its `newTask`,
   and `plus` on the one part a tap on the plus types in (the one writing the screen's own `ProjectsView.newTask`, else
   the first that writes one, as under All; none when `ProjectsView.newTask` is null: a folder, Done). Where the plus
-  may be let go in the list is `rules.projectsPlusTakes(view, listPlace)`: true only where a new task may be written,
+  may be let go in the list is where `rules.projectsPlusPlace(view, listPlace)` answers a place: only where a new task may be written,
   a gap of a part with a `newTask`, or under a task a card may be nested under (a part that takes cards, a task carrying
-  no folder, a node whose list takes drops); elsewhere the host shows no drop line and opens no field. Example: a
-  folder's own part, `projectsPlusTakes(view, { kind: "task", group: null, before: null })` → `false`. Rename, Add Subtask, the No tasks plate (`openIn("projects", section.group)`), the plus
+  no folder, a node whose list takes drops); elsewhere it answers null, and the host shows no drop line and opens no field. Example: a
+  folder's own part, `projectsPlusPlace(view, { kind: "task", group: null, before: null })` → `null`. Rename, Add Subtask, the No tasks plate (`openIn("projects", section.group)`), the plus
   let go in the list (`openAt("projects", listPlace)`, the `ListPlace` of the drop) and Enter's next field then all stand
   in the Projects list, never in a funnel column; a new task's field starts with its part's project and the bar's place
   shows where its part writes. A task written there is `createInPlace` with a `NewTaskPlace` `{ kind: "projects", group,
@@ -918,17 +905,15 @@ replaces it only while it has no focus and no write waits).
 
 ### `rules.*`: the pure rules
 
-What the plugin's UI calls itself, by the names in `contracts.ts`: `nextProgress`, `sameSlot`, `sameRule`,
-`repeatParts`, `repeatDraft`, `editRepeat`, `samePlacement`, `keyId`, `sameLine`, `samePlace`, `sameTaskTree`,
-`fitLevel`, `gapOfPlace`, `levelRange`, `placeOfGap`, `shiftLevel`, `gapAt`, `groupPlaceOf`, `placeOfDrop`, `sameGap`,
-`listView`, `sectionChoice`, `cardDue`, `textParts` (a title in pieces, as every frontend draws it: `{ kind: "text", text }`
+What a frontend calls itself, by the names in `contracts.ts` (a rule neither the plugin nor the app reads is not here, Decision 201 of the engine's spec): `sameSlot`, `sameRule`,
+`repeatDraft`, `editRepeat`, `keyId`,
+`fitLevel`, `gapAt`, `groupPlaceOf`, `placeOfDrop`, `sameGap`,
+`cardDue`, `textParts` (a title in pieces, as every frontend draws it: `{ kind: "text", text }`
 as typed, `{ kind: "note", label, target }` for `[[target]]`, `[[target|label]]` and a markdown link to a note, `{ kind:
 "url", label, target }` for `[label](https://…)` and a bare address; a link's `label` is drawn in the accent and a tap on
 it opens `target`: a url as it is, a note by `notes.open(target, notes)`, the file the link resolves to; code spans,
-escapes and embeds stay text), `oneLine`, `sameLevels`, `labelTitle`, `sameLabels`,
+escapes and embeds stay text), `labelTitle`,
 `isPresetColor`, `usableColor` (a colour a level or a label may be drawn in: a preset or `#RRGGBB`; never `"clear"`),
-`usableLabelColor` (a colour a label may have: `usableColor`'s, or `"clear"`, no colour; `usableLabelColor("clear")` →
-`true`), `acceptsDrop`,
 `placesInGap`, `canPick(from)` (Select tasks picks a card drawn at `from`, a `MenuFrom`: a list column's, never the
 timeline's, Done's, a stack's or the full screen's), Select tasks' picks (`Picks` `{ picking, picked, anchor }`: on or
 off, the picked ids in the order picked, the card a Shift-click runs from; `rules.constants().NO_PICKS` is none, Select
@@ -937,11 +922,8 @@ tasks off): `tapPick(picks, id, from, cards, keys)` (a list card drawn at `from`
 changes nothing; ⌘ picks or lets go; Shift picks the run from `anchor` while something is picked; a tap on one of several
 picked opens `"bulk"`, their menu; otherwise `took: false`, the picks gone, `opens: "own"`, the card's own menu;
 `rules.tapPick({ picking: false, picked: ["a"], anchor: "a" }, "c", "inbox", ["a","b","c"], { mod: false, shift: true })`
-→ `{ took: true, picks: { picking: false, picked: ["a","b","c"], anchor: "c" }, opens: null }`), `togglePick(picks, id)`
-(picked, or let go, which leaves no `anchor`), `pickRun(picks, id, cards)` (the run from `anchor` to `id`, `id` last;
-without `anchor` in `cards`, `togglePick`), `setPicking(picks, on)` (on keeps the ⌘-picks; off is `NO_PICKS`),
-`pressedBeside(picks)` (a press beside the cards: the ⌘-picks go, Select tasks keeps its picks), `canLift(picks, id)`
-(any card may be lifted, picked or not, in Select tasks or not: `true`), `liftedPicks(picks, id)` (the picks once `id`
+→ `{ took: true, picks: { picking: false, picked: ["a","b","c"], anchor: "c" }, opens: null }`), `setPicking(picks, on)` (on keeps the ⌘-picks; off is `NO_PICKS`),
+`pressedBeside(picks)` (a press beside the cards: the ⌘-picks go, Select tasks keeps its picks), `liftedPicks(picks, id)` (the picks once `id`
 is lifted: a card not picked, outside Select tasks, lets the ⌘-picks go), `originOf(item)` (the column a task's card is dragged from, its
 `DroppedTask.from`: `"timeline"` on a time, `"day"` for Now's and a dated Soon task, else its list; `null` for a closed
 task), `listCardMenuFrom(item)` (the `MenuFrom` of its card in its list column: Now's `"day"`, Done's `"done"`),
@@ -963,15 +945,7 @@ tree's bounds and middle beside the lists, a `listWidths` answer `dividerAt` tak
 `rules.treeWidths(800, 16).center` → `392`), `missingFileWords(path)` (a screen without its tasks file:
 `{ text: "No tasks file at Tasks.md", create: "Create file" }`), `pickedWords(count)` (the menu of picked tasks:
 `rules.pickedWords(3)` → `{ title: "3 tasks", deleteLabel: "Delete 3 tasks" }`),
-`viewPlates(node, mode)` (each funnel list's No tasks plate words under the filter `node` or in rows, `null` for none:
-`rules.viewPlates(null, "twoColumns").inbox` → `null`, `rules.viewPlates("project:Дом", "twoColumns").inbox` → `"No tasks"`),
-`shownChange(before, after)` (two `data.json` texts, `""` for the defaults: what going from one to the other changes on the
-screen, `ShownChange` `{ tasks, drawn, cards, timeline, gestures, calendars }`, each part true drawn anew; `null` when the
-screen shows none of it, the assistant's or Google's settings; `rules.shownChange("", '{"labelPaint":"blend"}')` →
-`{ tasks: false, drawn: true, cards: false, timeline: false, gestures: false, calendars: false }`),
-`repeatValue(rule)` (the Repeat row's words, `null` for weeks on a
-schedule), `onTheDay(rule)` (`"On the 5th"` under a monthly schedule's unit, empty for any other), `dayMonth(date)`
-(`"5 Nov"`), `listWidths(share, viewWidth, dividerWidth)` (the list column beside the calendar, every number in points:
+`onTheDay(rule)` (`"On the 5th"` under a monthly schedule's unit, empty for any other), `listWidths(share, viewWidth, dividerWidth)` (the list column beside the calendar, every number in points:
 `{ width, min, max, center }`: the width drawn for the saved share of the columns' width, `viewWidth` less the divider's
 own `dividerWidth`, within the design's bounds on a phone and growing on a wider window, the bounds a drag of the divider
 moves within, and the width that centres it; `listWidths(0.5, 390, 16)` → `{ width: 187, min: 110, max: 280, center:
@@ -981,12 +955,11 @@ finger's in points or px per ms; brought within `DIVIDER_SNAP.distance` of the m
 `DIVIDER_SNAP.slowSpeed` it holds to `center`, else it stands at `wanted` rounded, within `min` and `max`; answers
 `{ width, snapped }`, and a host gives a tap of haptics as `snapped` turns on; `dividerAt(190, { width: 187, min: 110,
 max: 280, center: 187 }, 0.01)` → `{ width: 187, snapped: true }`), `keyId(key)` (a string naming the task as read, its line included); the paints every frontend draws alike: `shadesOf(color, theme)` (a level's or a label's `ink`, a card's
-`fill`, its date and dot's `meta`), `inkOf`, `contrast`, `eventHex(event)`, `bgAlphaFor(source)`, `eventColors(hex,
+`fill`, its date and dot's `meta`), `inkOf`, `eventHex(event)`, `bgAlphaFor(source)`, `eventColors(hex,
 bgAlpha, theme)` (an event's `bg`, `bar`, `text`); `dayTitle(date, relation, today)` (`Today`, `Tue, 3 Nov`) and
-`dueLabel(date)` (a card's corner: `{ day, month }`); `eventLevels(spans)` (how deep each event lies over the others); `stackTasks(tasks, events, hourPx, card, insets)` (each task card's top, height and left edge on the timeline: they never share the width), `overlayLeft(level, insets)`, `eventLeft(level, insets)`, `stackCorner(box, slotStart, span)` (what a stack card shows on the right: its start when stacked, its duration when shorter than one; null for neither), `timeParts`, `durationParts`; a past event's paint: `pastEventPaint(ground, text, theme)` (`{ bg, bar, text }` as
+`dueLabel(date)` (a card's corner: `{ day, month }`); `eventLevels(spans)` (how deep each event lies over the others); `stackTasks(tasks, events, hourPx, card, insets)` (each task card's top, height and left edge on the timeline: they never share the width), `overlayLeft(level, insets)`, `stackCorner(box, slotStart, span)` (what a stack card shows on the right: its start when stacked, its duration when shorter than one; null for neither), `timeParts`, `durationParts`; a past event's paint: `pastEventPaint(ground, text, theme)` (`{ bg, bar, text }` as
 `#RRGGBB`: the screen's ground mixed towards its text, 1.5% and 12.5% dark, 1.2% and 10% light, as the plugin's
-`--tc-event-past-*` tokens); the timeline's zoom: `parseZoomLevels(text)` (`"28, 56"` → `[{ hourPx: 28 }, { hourPx: 56 }]`,
-`null` for a text that doesn't read), `formatZoomLevels(levels)`, `levelsFor(wholeDayPx, levels)` (the levels a pinch
+`--tc-event-past-*` tokens); the timeline's zoom: `formatZoomLevels(levels)`, `levelsFor(wholeDayPx, levels)` (the levels a pinch
 moves between at this screen's height, the whole day first), `gridAt(hourPx, measures)` (`measures`:
 `{ divisions, labelGap, tickMinutes, tickGap }`, the frontend's own; answers `{ labels, lines }`, minutes),
 `gridMarks(grid, dayHours)` (every line between the hours: `{ minute, label }`, `minute` from the day's start, `label`
@@ -1052,7 +1025,7 @@ answers it in and the methods the host keeps (subscriptions, the clock, fetching
 why the host owns it whole. `tests/application/PhoneCalls.test.ts` reads the interfaces from `contracts.ts` and fails on
 one the table misses.
 
-`listView`'s groups carry `menu`: what a section's header menu offers (`{ section, rename, remove }`), null for the
+`tasks.columnView`'s groups carry `menu`: what a section's header menu offers (`{ section, rename, remove }`), null for the
 tasks outside any section. A task's and the bulk menu's `remove` is null when Delete is not offered; the plugin's
 Open full screen and Open in Obsidian are its own rows, outside the model.
 
