@@ -88,7 +88,7 @@ export interface Plain {
 
 export type Layer = Menu | Full | ProjectMenu | BarPanel | Plain;
 export type LayerKind = Layer["kind"];
-type LayerOf<K extends LayerKind> = Extract<Layer, { readonly kind: K }> extends never ? Plain : Extract<Layer, { readonly kind: K }>;
+export type LayerOf<K extends LayerKind> = Extract<Layer, { readonly kind: K }> extends never ? Plain : Extract<Layer, { readonly kind: K }>;
 
 /**
  * How high a layer stands: the full screen under every menu (a task's menu opens over it), the menus and popovers one at a
