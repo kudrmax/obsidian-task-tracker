@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { descendantsOf, finalOrder, foldedUnder, levelAt, levelBetween, sectionBefore, sectionOrder, spotKey, SWIPE_REST_MS, SWIPE_STEP, shiftsOf, slotOf, SwipeLevel } from "../../../obsidian/ui/engine/drag/tree";
+import { descendantsOf, finalOrder, foldedUnder, levelAt, levelBetween, sectionBefore, sectionOrder, spotKey, SWIPE_REST_MS, SWIPE_STEP, SWIPE_STILL_PX, shiftsOf, slotOf, SwipeLevel } from "../../../obsidian/ui/engine/drag/tree";
 import type { Row } from "../../../obsidian/ui/engine/port";
 import { coreLevels, coreSubtree } from "./coreRules";
 
@@ -132,6 +132,19 @@ describe("the carried card's level by swipes on its place (Max, 2026-11-18)", ()
 		expect(level.at(180, 1032, "p", upTo(1))).toBe(0);
 		expect(level.at(180, 1032 + SWIPE_REST_MS, "p", upTo(1))).toBe(0);
 		expect(level.at(180 + SWIPE_STEP, 1032 + SWIPE_REST_MS + 16, "p", upTo(1))).toBe(1);
+	});
+	/** Max, 2026-11-29: on the phone no card dragged could be made a subtask; a finger's touch never stands dead still. */
+	it("a finger resting on glass trembles: it rests all the same, and a swipe right then makes a subtask", () => {
+		const level = new SwipeLevel(null, 0, 0, 0);
+		let now = 1000;
+		level.at(100, now, "p", upTo(1));
+		for (const tremor of [0.6, -0.9, 1.4, -1.2, 0.3, 1.1, -0.4, 0.8]) expect(level.at(100 + tremor, (now += 16), "p", upTo(1))).toBe(0);
+		expect(level.at(100 + SWIPE_STILL_PX + SWIPE_STEP, (now += 16), "p", upTo(1))).toBe(1);
+	});
+	it("a hand that keeps going past the still's reach is no resting hand", () => {
+		const level = new SwipeLevel(null, 0, 0, 0);
+		let now = 1000;
+		for (let x = 100; x <= 300; x += SWIPE_STILL_PX + 1) expect(level.at(x, (now += 16), "p", upTo(1))).toBe(0);
 	});
 	it("where the hand is does not matter: a place reached far to the right starts as a task", () => {
 		const move = hand(new SwipeLevel(null, 0, 0, 0), "p", 100);
