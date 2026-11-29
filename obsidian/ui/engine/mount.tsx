@@ -61,7 +61,7 @@ export function mountScreen(el: HTMLElement, { port, place, app, sourcePath, hap
 		}
 	});
 	const root = createRoot(el);
-	root.render(<TaskScreen store={store} place={place} host={{ doc, win: doc.defaultView ?? window, layerRoot: doc.body, app, sourcePath, haptics, zoomMost: zoom.most, markdown, desk, notice, fingers, notes }} />);
+	root.render(<TaskScreen store={store} rules={port} place={place} host={{ doc, win: doc.defaultView ?? window, layerRoot: doc.body, app, sourcePath, haptics, zoomMost: zoom.most, markdown, desk, notice, fingers, notes }} />);
 	return {
 		store,
 		el,

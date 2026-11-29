@@ -1,4 +1,4 @@
-import { type CSSProperties, memo, type TouchEvent, useRef, useState } from "react";
+import { type CSSProperties, memo, type TouchEvent, useState } from "react";
 import { DESIGN, PROPERTY } from "../../shared/design";
 import type { IconName } from "../../shared/icons";
 import type { FollowGestures } from "../gestures/FollowRibbon";
@@ -32,8 +32,6 @@ export const Wheel = memo(function Wheel({ at }: { readonly at: FollowGestures["
 	const [held, setHeld] = useState<number | null>(null);
 	const [landing, setLanding] = useState<{ readonly from: number; readonly to: number } | null>(null);
 	const [element, setElement] = useState<HTMLDivElement | null>(null);
-	/** The click that ends a long press is no tap on an icon. */
-	const pressedLong = useRef(false);
 	const standing = () => offsetOf(api.getState().stop);
 	const slowSpeed = useScreen((s) => s.slowSpeed);
 	/** The wheel lands on `to` from where it stood (`from`); a place other than the one shown turns the ribbon there. */
@@ -41,7 +39,7 @@ export const Wheel = memo(function Wheel({ at }: { readonly at: FollowGestures["
 		setLanding({ from, to });
 		if (to !== standing()) standAt(api.getState(), to);
 	};
-	const bind = useWheelTurn({
+	const { bind, heldLong } = useWheelTurn({
 		standing,
 		last: CALENDAR,
 		step: () => DESIGN.wheelIcon,
@@ -51,20 +49,14 @@ export const Wheel = memo(function Wheel({ at }: { readonly at: FollowGestures["
 			setHeld(null);
 			go(from, to ?? standing());
 		},
-		held: () => {
-			pressedLong.current = true;
-			api.getState().openSources();
-		},
+		held: () => api.getState().openSources(),
 	});
 	/** A finger let go after the long press sends no click: the window just opened under it stays (the mouse's click goes to the wheel it holds). */
 	const endTouch = (event: TouchEvent) => {
-		if (pressedLong.current) event.preventDefault();
+		if (heldLong()) event.preventDefault();
 	};
 	const tap = (list: ListId | null) => {
-		if (pressedLong.current) {
-			pressedLong.current = false;
-			return;
-		}
+		if (heldLong()) return;
 		const from = api.getState().stop;
 		const to = wheelStop(from, list);
 		if (to !== from) go(offsetOf(from), offsetOf(to));
@@ -87,7 +79,7 @@ export const Wheel = memo(function Wheel({ at }: { readonly at: FollowGestures["
 	);
 	return (
 		<>
-			<StripWheel ref={setElement} at={at} last={CALENDAR} held={held} landing={landing} onLanded={() => setLanding(null)} className="tc-seg" role="group" aria-label="Columns" tabIndex={0} onPointerDownCapture={() => (pressedLong.current = false)} onTouchEnd={endTouch} {...bind()}>
+			<StripWheel ref={setElement} at={at} last={CALENDAR} held={held} landing={landing} onLanded={() => setLanding(null)} className="tc-seg" role="group" aria-label="Columns" tabIndex={0} onTouchEnd={endTouch} {...bind()}>
 				{face}
 			</StripWheel>
 			<SourcesWindow

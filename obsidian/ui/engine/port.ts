@@ -659,49 +659,32 @@ export interface TreeLanding {
 /** What a carry over the tree ends with (the core's `CarryEnd`): let go nowhere or cancelled, dropped in a list, the plus let go in the tree. */
 export type CarryEnd = "nowhere" | "dropped" | "naming";
 
-export interface ScreenPort {
+/** The port's answers that hold no screen's state: the views read them through `useRules`, the store as any part of the port. */
+export interface ScreenRules {
+	/** Whether letting the task go at `to` changes anything: false where it stands already (a card let go where it was lifted, a block at its own minute), and nothing is written. */
+	changes(id: string, to: Destination): boolean;
+	/** A minute from the day's start as the clock writes it: «14:15» (the day starts at the port's hour). */
+	clockAt(minute: number): string;
+	/** What a card let go on the column title of `list` (the day's of `dayOffset`) means (F159, the core's `titleDrops`); null for a list whose title takes no card (Done, By project). */
+	titleDrop(list: ShownList, dayOffset: number): Destination | null;
+	/** The minute a gesture lands on: `minute` snapped to the step the hour's height `hourPx` allows a finger moving `tolerancePx` (the core's snap, E3). */
+	snap(minute: number, hourPx: number, tolerancePx: number): number;
+	/** The levels a card may take between a card at level `above` and one at level `below` (null: none, or a section's header): the core's nesting (E7). */
+	levels(above: number | null, below: number | null): LevelRange;
+	/** What the cards of `list` take besides a tap (F135, F257): picked for actions on several tasks (the core's `canPick`), carried, a task typed in; Done's none of them. */
+	listDoes(list: ShownList): ListAbilities;
+}
+
+/** The screen's data and its change: the view and the day read in the screen's context, the clock, Undo, the file and the sources. */
+export interface ScreenReads {
 	/**
 	 * The view this screen draws, as the core gives it (`ViewChoice`, F10–F14): the mode drawn and its layout (columns,
 	 * swipe, divider, rows' stack), the button's modes and icon, the wheel, the plates, the context. In the screen's own
 	 * context: the main screen's, or a note's block's. A change fires `subscribe`.
 	 */
 	view(): ViewChoice;
-	/** The projects' panel, the filter and the context on a `wide` screen, as this device keeps them; null for a screen fixed to its project. A change fires `subscribe`. */
-	projects(wide: boolean): ProjectsData | null;
-	/** A row of the tree tapped (F213): a node not chosen is chosen; the chosen one folds or unfolds its branch; on a narrow screen a pick closes the panel. */
-	pickNode(node: string, wide: boolean): Promise<void>;
-	/** The cross beside the filter's name (F208): every task again. */
-	clearFilter(): Promise<void>;
-	/** The folder button (F205): the panel shown or hidden, kept on the device. */
-	setPanel(open: boolean): Promise<void>;
-	/** The project menu's Rename (F216): whether the name was taken (a blank one, the same, another project's are not). */
-	renameProject(from: string, to: string): Promise<boolean>;
-	/** The project menu's Folder (F217). */
-	setProjectFolder(name: string, folder: boolean): Promise<void>;
-	/** The project menu's note (F218): attached by its link, or taken off (null). */
-	setProjectNote(name: string, link: string | null): Promise<void>;
-	/** The project menu's Delete project (F219): its tasks keep everything but it. */
-	deleteProject(name: string): Promise<void>;
-	/** Where a project lifted in the tree (`lifted`; null: the plus) let go at gap `gap` of the rows (before row `gap`), `shift` px sideways, lands; null where it can't. */
-	treeLanding(gap: number, shift: number, lifted: string | null): TreeLanding | null;
-	/** The project of `node` lifted in the tree and let go at gap `gap`, `shift` px sideways (F215): reordered, nested or taken out a level. */
-	moveProject(node: string, gap: number, shift: number): Promise<void>;
-	/** The plus let go in the tree at gap `gap`, `shift` px sideways (F226), its name typed: the project made there and chosen; whether it was (a blank name, one the tree has make none). */
-	createProject(name: string, gap: number, shift: number): Promise<boolean>;
-	/** Cards (or the plus, `plus`) lifted for a carry that may reach the tree (F221–F226): the port keeps what is carried and the filter it was lifted under. */
-	startCarry(ids: readonly string[], plus: boolean, wide: boolean): Promise<void>;
-	/** The carrying finger at the narrow screen's left edge (`edge`) or over the row `node`, now by the port's clock: resolves to how long, ms, until it should be told again (null: nothing waits). */
-	carryAt(edge: boolean, node: string | null): Promise<number | null>;
-	/** The carried cards let go on the row `node` (F221): each gives up the project it was shown under for the row's. */
-	carryOnNode(node: string): Promise<void>;
-	/** The carry ends otherwise: nowhere (the lift's filter back), dropped in a list, or the plus let go in the tree. */
-	endCarry(how: CarryEnd): Promise<void>;
 	/** A mode picked in the view button's menu: kept on the device, every filter alike (F10, F15); a note's block keeps its own. */
 	setViewMode(mode: ViewMode): Promise<void>;
-	/** A still layout's columns' widths at the divider's `share` in a view `viewWidth` wide (the core's `layoutWidths`); null for the ribbon. */
-	layoutWidths(layout: ViewLayout, share: number, viewWidth: number, dividerWidth: number): LayoutWidths | null;
-	/** The share a still layout's divider let go at `at` saves (the core's `layoutShareAt`). */
-	layoutShareAt(layout: ViewLayout, at: number, viewWidth: number, dividerWidth: number): number | null;
 	/** The menu's Subprojects row tapped: the chosen project's subprojects shown or not (F13, F14). */
 	toggleSubprojects(): Promise<void>;
 	/**
@@ -721,6 +704,46 @@ export interface ScreenPort {
 	onMinute(listener: () => void): () => void;
 	/** `run` once, `ms` from now, by the core's timers (`wait`): a gesture's wait at an edge, a carry told again. Returns the cancel. */
 	wait(ms: number, run: () => void): () => void;
+	/** Creates the tasks file with its five empty sections (F6); the screen reads it once written. */
+	createFile(): Promise<void>;
+	/** The sources window's Refresh now (F276): Google asked again and the phone's calendars refreshed; resolves once the day's events are read anew. */
+	refreshSources(): Promise<void>;
+	/**
+	 * The screen's own steps taken back and done again, as the core's `UndoService` keeps them (F267–F270): one action one
+	 * step, an edit from outside none. Whether there is one to take back (Undo is dim without one) or to do again; a change
+	 * of either fires `subscribe`.
+	 */
+	canUndo(): boolean;
+	canRedo(): boolean;
+	/** Takes the screen's last step back; resolves once written and read back: done, nothing to take back, or refused because the file changed under it. */
+	undo(): Promise<UndoOutcome>;
+	redo(): Promise<UndoOutcome>;
+	/** What the notice says after `step` came out as `outcome` («Can’t undo: the tasks file changed»); null: no notice. */
+	undoNotice(step: "undo" | "redo", outcome: UndoOutcome): string | null;
+}
+
+/** Where the columns stand: the divider's rule, the list's and a still layout's widths, the tree's bounds (the core's). */
+export interface LayoutPort {
+	/** A still layout's columns' widths at the divider's `share` in a view `viewWidth` wide (the core's `layoutWidths`); null for the ribbon. */
+	layoutWidths(layout: ViewLayout, share: number, viewWidth: number, dividerWidth: number): LayoutWidths | null;
+	/** The share a still layout's divider let go at `at` saves (the core's `layoutShareAt`). */
+	layoutShareAt(layout: ViewLayout, at: number, viewWidth: number, dividerWidth: number): number | null;
+	/** Slower than this, px/ms, a finger is careful (the core's `DIVIDER_SNAP.slowSpeed`): the divider holds to the middle, the wheel turns freely. */
+	readonly slowSpeed: number;
+	/** The day list's width beside the calendar (the core's `listWidth`, core audit pair E8): its bounds on a phone, the width `share` draws in a window `viewWidth` wide. */
+	readonly listBounds: { readonly min: number; readonly max: number };
+	listWidths(share: number, viewWidth: number, dividerWidth: number): ListWidths;
+	listShareOf(width: number, viewWidth: number, dividerWidth: number): number;
+	/** The share a device that kept none opens with (the core's `DEFAULT_LIST_SHARE`). */
+	readonly openingShare: number;
+	/** The projects tree's bounds and middle beside the lists (the core's `treeWidths`): what its divider moves within. */
+	treeWidths(viewWidth: number, dividerWidth: number): ListWidths;
+	/** Where the divider dragged to make the list `wanted` wide stands, the finger moving at `speed` px/ms: held to the middle when brought there slowly. */
+	dividerAt(wanted: number, widths: ListWidths, speed: number): DividerStop;
+}
+
+/** A carried card, a stretched block and a lifted section: the place previewed, refused or taken, and the one write at the drop. */
+export interface DragPort {
 	/**
 	 * The screen as it will stand once `move(id, to)` is written: drawn while the task is carried and at the drop, before
 	 * the write's read-back. Writes made and not yet read back are in it already.
@@ -730,8 +753,6 @@ export interface ScreenPort {
 	ready(id: string, to: Destination): void;
 	/** Whether `to` takes the task: a place that refuses opens no place for it, and the card's place stays where it was. */
 	takes(id: string, to: Destination): boolean;
-	/** Whether letting the task go at `to` changes anything: false where it stands already (a card let go where it was lifted, a block at its own minute), and nothing is written. */
-	changes(id: string, to: Destination): boolean;
 	/**
 	 * The screen while the `edge` dot of the calendar's task `id` is held at `minute` (from the shown day's start): the
 	 * task drawn stretched as far as the rules let it (the end no earlier than the start; the start no later than the end,
@@ -746,26 +767,27 @@ export interface ScreenPort {
 	resized(id: string, dayOffset: number, edge: Edge, minute: number, least: number): Destination | null;
 	/** Writes a task to `to`; resolves once written and read back. */
 	move(id: string, to: Destination): Promise<void>;
-	/** A minute from the day's start as the clock writes it: «14:15» (the day starts at the port's hour). */
-	clockAt(minute: number): string;
+	/**
+	 * Whether letting the lifted section go before the header `before` (null: the list's end) moves it (the core's
+	 * `groupPlaceOf`): not at its own place.
+	 */
+	sectionMoves(list: ListId, dayOffset: number, section: string, before: string | null): boolean;
+	/** The section moved before the header `before` (null: the list's end), its tasks with it (the core's `moveGroup`). */
+	moveSection(list: ListId, dayOffset: number, section: string, before: string | null): Promise<void>;
+	/** The screen as it will stand once `moveSection` is written: drawn at the drop, before the write's read-back. */
+	previewSection(list: ListId, dayOffset: number, section: string, before: string | null): ScreenData;
+}
+
+/** The quick entry (the field a task is typed in): where it opens, what its bar offers, what Enter writes. */
+export interface EntryPort {
 	/** Where a tap on the plus puts a new task's field, on the screen showing the day `dayOffset` days from today and the lists `shown` (F174); null where it opens none (By project's Done and a folder's own part, F237). */
 	newTaskPlace(dayOffset: number, shown: readonly ListId[]): Destination | null;
 	/** The end of `list` (the day's of `dayOffset`), in its last section, at the top level: where a double click on its free room opens a new task's field; null for a list no task is typed into (Done). */
 	listEnd(list: ShownList, dayOffset: number): Destination | null;
-	/** What a card let go on the column title of `list` (the day's of `dayOffset`) means (F159, the core's `titleDrops`); null for a list whose title takes no card (Done, By project). */
-	titleDrop(list: ShownList, dayOffset: number): Destination | null;
 	/** Where Add subtask opens the field of a new last subtask of `id` opened `from` there: in its list under its last subtask, a level deeper (F124); a calendar task's in its menu's stack (F108). */
 	subtaskPlace(id: string, dayOffset: number, from: MenuFrom): EntryField;
 	/** The field shifted a level in (1) or out (-1) as the rules let it (its depth fitted between its neighbours), with what is set and typed; null where it can't go. */
 	entryShift(field: EntryField, draft: EntryDraft, text: string, by: 1 | -1): EntryField | null;
-	/** The minute a gesture lands on: `minute` snapped to the step the hour's height `hourPx` allows a finger moving `tolerancePx` (the core's snap, E3). */
-	snap(minute: number, hourPx: number, tolerancePx: number): number;
-	/** The levels a card may take between a card at level `above` and one at level `below` (null: none, or a section's header): the core's nesting (E7). */
-	levels(above: number | null, below: number | null): LevelRange;
-	/** Creates the tasks file with its five empty sections (F6); the screen reads it once written. */
-	createFile(): Promise<void>;
-	/** The sources window's Refresh now (F276): Google asked again and the phone's calendars refreshed; resolves once the day's events are read anew. */
-	refreshSources(): Promise<void>;
 	/** The field opened at `field`'s place as the core opens it: the place fitted, and where it stands among the drawn rows (`Destination.row`). */
 	entryAt(field: EntryField): EntryField;
 	/** What a new task's field at `field` starts with set: in a project's screen its project, in a list's part that part's (the core's quick entry). */
@@ -802,34 +824,14 @@ export interface ScreenPort {
 	 * (a name of nothing, a folder's).
 	 */
 	newProject(name: string): Promise<string | null>;
-	/** The task `id` on the full screen, as the file now has it; null once it is gone from its place (F248). */
-	full(id: string): FullTask | null;
-	/** Where the full screen of `id` draws the open field (`EntryField.full`); null where it draws none. */
-	fullEntry(id: string): FullEntryAt | null;
-	/** The circle of a subtask on the full screen: done, or open again (F241). Resolves once written and read back. */
-	tick(id: string): Promise<void>;
-	/** The full screen's notes of `id` typed: written by the port after a pause in typing (F244). */
-	typeNotes(id: string, text: string): void;
-	/** The notes' editor took or lost the focus: a change made elsewhere replaces its text only while it has none. */
-	focusNotes(id: string, focused: boolean): void;
-	/** The full screen leaves `id` (Done, another level, Close): what waits is written now. */
-	leaveNotes(id: string): Promise<void>;
+}
+
+/** A task's and a section's menu: the model, what a tap writes, the Repeat page, First step, folding, sections. */
+export interface MenuPort {
 	/** The Repeat page after a tap on it (the core's `editRepeat`); null when the tap changes nothing or would make a rule the file can't take. */
 	repeatEdit(page: RepeatPage, change: RepeatChange): RepeatPage | null;
 	/** What the menu of the task or event `id` offers, opened `from` there on the screen of the day `dayOffset` days from today. */
 	menu(id: string, from: MenuFrom, dayOffset: number): MenuModel;
-	/**
-	 * The screen's own steps taken back and done again, as the core's `UndoService` keeps them (F267–F270): one action one
-	 * step, an edit from outside none. Whether there is one to take back (Undo is dim without one) or to do again; a change
-	 * of either fires `subscribe`.
-	 */
-	canUndo(): boolean;
-	canRedo(): boolean;
-	/** Takes the screen's last step back; resolves once written and read back: done, nothing to take back, or refused because the file changed under it. */
-	undo(): Promise<UndoOutcome>;
-	redo(): Promise<UndoOutcome>;
-	/** What the notice says after `step` came out as `outcome` («Can’t undo: the tasks file changed»); null: no notice. */
-	undoNotice(step: "undo" | "redo", outcome: UndoOutcome): string | null;
 	/**
 	 * Writes what was tapped in the menu of `id` opened `from` there on the day `dayOffset` (a status tile of a folded block writes its step);
 	 * resolves once written and read back, to the task's id as the file now has it (the core's key is fresh after a
@@ -851,35 +853,32 @@ export interface ScreenPort {
 	renameSection(list: ListId, dayOffset: number, section: string, name: string): Promise<void>;
 	/** Removes the section's heading, its tasks joining No section (the core's `removeGroup`). */
 	removeSection(list: ListId, dayOffset: number, section: string): Promise<void>;
-	/**
-	 * Whether letting the lifted section go before the header `before` (null: the list's end) moves it (the core's
-	 * `groupPlaceOf`): not at its own place.
-	 */
-	sectionMoves(list: ListId, dayOffset: number, section: string, before: string | null): boolean;
-	/** The section moved before the header `before` (null: the list's end), its tasks with it (the core's `moveGroup`). */
-	moveSection(list: ListId, dayOffset: number, section: string, before: string | null): Promise<void>;
-	/** The screen as it will stand once `moveSection` is written: drawn at the drop, before the write's read-back. */
-	previewSection(list: ListId, dayOffset: number, section: string, before: string | null): ScreenData;
-	/** Slower than this, px/ms, a finger is careful (the core's `DIVIDER_SNAP.slowSpeed`): the divider holds to the middle, the wheel turns freely. */
-	readonly slowSpeed: number;
-	/** The tasks whose words hold `query`, grouped by list (the core's `search`, F252–F254); an empty query finds nothing. */
-	search(query: string): Promise<readonly FoundGroup[]>;
-	/** The found task `id` shown (the core's `reveal`, F255): its tasks unfold over it, and where the screen goes to show it. Null once it is gone. */
-	reveal(id: string): Promise<Revealed | null>;
-	/** «⋯»'s rows the assistant offers now (F261); none where no model is served (F266). */
-	moreRows(): readonly MoreRow[];
-	/** Something «⋯» started still runs: its dots are a spinning ring (F262). A change of it or of the rows fires `subscribe`. */
-	busy(): boolean;
-	/** A tap on an assistant's row of «⋯»: its run starts, or stops while it runs (F263); its answer comes as the host shows it. */
-	pressMore(id: string): void;
-	/** What the cards of `list` take besides a tap (F135, F257): picked for actions on several tasks (the core's `canPick`), carried, a task typed in; Done's none of them. */
-	listDoes(list: ShownList): ListAbilities;
-	/** Whether a carry that ended so ends Select tasks (the core's `endsSelection`): one that landed does, whatever it carried. */
-	endsPicking(landed: boolean): boolean;
 	/** The menu for the tasks `ids` picked at once (the core's `bulkMenu`, F140–F144), opened over the screen of the day `dayOffset`. */
 	bulkMenu(ids: readonly string[], dayOffset: number): TaskMenuModel;
 	/** Writes what was tapped in the bulk menu on every picked task, in one write; resolves to their ids as the file now has them (null for one gone). */
 	actAll(ids: readonly string[], action: MenuAction, dayOffset: number): Promise<readonly (string | null)[]>;
+}
+
+/** The full-screen task: its levels, its notes, its subtasks' circles. */
+export interface FullPort {
+	/** The task `id` on the full screen, as the file now has it; null once it is gone from its place (F248). */
+	full(id: string): FullTask | null;
+	/** Where the full screen of `id` draws the open field (`EntryField.full`); null where it draws none. */
+	fullEntry(id: string): FullEntryAt | null;
+	/** The circle of a subtask on the full screen: done, or open again (F241). Resolves once written and read back. */
+	tick(id: string): Promise<void>;
+	/** The full screen's notes of `id` typed: written by the port after a pause in typing (F244). */
+	typeNotes(id: string, text: string): void;
+	/** The notes' editor took or lost the focus: a change made elsewhere replaces its text only while it has none. */
+	focusNotes(id: string, focused: boolean): void;
+	/** The full screen leaves `id` (Done, another level, Close): what waits is written now. */
+	leaveNotes(id: string): Promise<void>;
+}
+
+/** Select tasks: the picks as the core's rules take them, and the picked tasks carried along. */
+export interface PicksPort {
+	/** Whether a carry that ended so ends Select tasks (the core's `endsSelection`): one that landed does, whatever it carried. */
+	endsPicking(landed: boolean): boolean;
 	/** The picked tasks that go along when `lifted` is carried (the core's `carried`, F149): the others, but those under another picked one; none when `lifted` is not picked. */
 	carriedWith(lifted: string, picked: readonly string[]): readonly string[];
 	/** Nothing picked, Select tasks off (the core's `NO_PICKS`): a screen's picks as it opens. */
@@ -895,14 +894,55 @@ export interface ScreenPort {
 	pressedBeside(picks: Picks): Picks;
 	/** The picks once the card `id` is lifted (the core's `liftedPicks`): one not picked, outside Select tasks, lets the ⌘-picks go. */
 	liftedPicks(picks: Picks, id: string): Picks;
-	/** The day list's width beside the calendar (the core's `listWidth`, core audit pair E8): its bounds on a phone, the width `share` draws in a window `viewWidth` wide. */
-	readonly listBounds: { readonly min: number; readonly max: number };
-	listWidths(share: number, viewWidth: number, dividerWidth: number): ListWidths;
-	listShareOf(width: number, viewWidth: number, dividerWidth: number): number;
-	/** The share a device that kept none opens with (the core's `DEFAULT_LIST_SHARE`). */
-	readonly openingShare: number;
-	/** The projects tree's bounds and middle beside the lists (the core's `treeWidths`): what its divider moves within. */
-	treeWidths(viewWidth: number, dividerWidth: number): ListWidths;
-	/** Where the divider dragged to make the list `wanted` wide stands, the finger moving at `speed` px/ms: held to the middle when brought there slowly. */
-	dividerAt(wanted: number, widths: ListWidths, speed: number): DividerStop;
 }
+
+/** The search, a found task brought into sight, and «⋯»'s assistant. */
+export interface FindPort {
+	/** The tasks whose words hold `query`, grouped by list (the core's `search`, F252–F254); an empty query finds nothing. */
+	search(query: string): Promise<readonly FoundGroup[]>;
+	/** The found task `id` shown (the core's `reveal`, F255): its tasks unfold over it, and where the screen goes to show it. Null once it is gone. */
+	reveal(id: string): Promise<Revealed | null>;
+	/** «⋯»'s rows the assistant offers now (F261); none where no model is served (F266). */
+	moreRows(): readonly MoreRow[];
+	/** Something «⋯» started still runs: its dots are a spinning ring (F262). A change of it or of the rows fires `subscribe`. */
+	busy(): boolean;
+	/** A tap on an assistant's row of «⋯»: its run starts, or stops while it runs (F263); its answer comes as the host shows it. */
+	pressMore(id: string): void;
+}
+
+/** The projects' panel, the filter and the tree: choosing, renaming, moving, a card carried onto a project. */
+export interface ProjectsPort {
+	/** The projects' panel, the filter and the context on a `wide` screen, as this device keeps them; null for a screen fixed to its project. A change fires `subscribe`. */
+	projects(wide: boolean): ProjectsData | null;
+	/** A row of the tree tapped (F213): a node not chosen is chosen; the chosen one folds or unfolds its branch; on a narrow screen a pick closes the panel. */
+	pickNode(node: string, wide: boolean): Promise<void>;
+	/** The cross beside the filter's name (F208): every task again. */
+	clearFilter(): Promise<void>;
+	/** The folder button (F205): the panel shown or hidden, kept on the device. */
+	setPanel(open: boolean): Promise<void>;
+	/** The project menu's Rename (F216): whether the name was taken (a blank one, the same, another project's are not). */
+	renameProject(from: string, to: string): Promise<boolean>;
+	/** The project menu's Folder (F217). */
+	setProjectFolder(name: string, folder: boolean): Promise<void>;
+	/** The project menu's note (F218): attached by its link, or taken off (null). */
+	setProjectNote(name: string, link: string | null): Promise<void>;
+	/** The project menu's Delete project (F219): its tasks keep everything but it. */
+	deleteProject(name: string): Promise<void>;
+	/** Where a project lifted in the tree (`lifted`; null: the plus) let go at gap `gap` of the rows (before row `gap`), `shift` px sideways, lands; null where it can't. */
+	treeLanding(gap: number, shift: number, lifted: string | null): TreeLanding | null;
+	/** The project of `node` lifted in the tree and let go at gap `gap`, `shift` px sideways (F215): reordered, nested or taken out a level. */
+	moveProject(node: string, gap: number, shift: number): Promise<void>;
+	/** The plus let go in the tree at gap `gap`, `shift` px sideways (F226), its name typed: the project made there and chosen; whether it was (a blank name, one the tree has make none). */
+	createProject(name: string, gap: number, shift: number): Promise<boolean>;
+	/** Cards (or the plus, `plus`) lifted for a carry that may reach the tree (F221–F226): the port keeps what is carried and the filter it was lifted under. */
+	startCarry(ids: readonly string[], plus: boolean, wide: boolean): Promise<void>;
+	/** The carrying finger at the narrow screen's left edge (`edge`) or over the row `node`, now by the port's clock: resolves to how long, ms, until it should be told again (null: nothing waits). */
+	carryAt(edge: boolean, node: string | null): Promise<number | null>;
+	/** The carried cards let go on the row `node` (F221): each gives up the project it was shown under for the row's. */
+	carryOnNode(node: string): Promise<void>;
+	/** The carry ends otherwise: nowhere (the lift's filter back), dropped in a list, or the plus let go in the tree. */
+	endCarry(how: CarryEnd): Promise<void>;
+}
+
+/** The screen's port (spec, «Data and writes»): its parts by owner, one implementation (`CorePort`, `MockPort`). */
+export interface ScreenPort extends ScreenRules, ScreenReads, LayoutPort, DragPort, EntryPort, MenuPort, FullPort, PicksPort, FindPort, ProjectsPort {}

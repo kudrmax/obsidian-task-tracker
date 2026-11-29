@@ -47,6 +47,11 @@ export interface ObsidianEditorProps {
 	readonly focus?: boolean;
 	/** The focus left the field: the event, and the text as typed then. */
 	readonly onLeave?: (event: FocusEvent<HTMLDivElement>, text: () => string) => void;
+	/**
+	 * Enter and Escape end the field (a name typed in place): nothing reaches its handlers after the first of them, the blur
+	 * of the editor going after Enter included. Its owner never guards its own end.
+	 */
+	readonly ends?: boolean;
 }
 
 /**
@@ -55,9 +60,16 @@ export interface ObsidianEditorProps {
  * scope stands over Obsidian's hotkeys (Decision 133). Made once as it mounts, given
  * the focus, destroyed as it goes.
  */
-export function ObsidianEditor({ text, className, placeholder, priority = null, lines = false, focus = true, onEnter, onEscape, onTab, onNewSection, onModEnter, onArrow, onChange, onLeave }: ObsidianEditorProps) {
+export function ObsidianEditor({ text, className, placeholder, priority = null, lines = false, focus = true, ends = false, onEnter, onEscape, onTab, onNewSection, onModEnter, onArrow, onChange, onLeave }: ObsidianEditorProps) {
 	const { app, sourcePath } = useHost();
 	const container = useRef<HTMLDivElement>(null);
+	/** Ended by Enter or Escape (`ends`): what comes after reaches no handler. */
+	const ended = useRef(false);
+	const ending = (run: () => void) => () => {
+		if (ended.current) return;
+		if (ends) ended.current = true;
+		run();
+	};
 	const handlers = useRef({ onEnter, onEscape, onTab, onNewSection, onModEnter, onArrow, onChange });
 	handlers.current = { onEnter, onEscape, onTab, onNewSection, onModEnter, onArrow, onChange };
 	const editorRef = useRef<EmbeddedEditor | null>(null);
@@ -74,8 +86,8 @@ export function ObsidianEditor({ text, className, placeholder, priority = null, 
 				],
 			},
 			keys: [
-				...(handlers.current.onEnter ? [{ key: "Enter", run: () => handlers.current.onEnter?.(editor.value) }] : []),
-				{ key: "Escape", run: () => handlers.current.onEscape() },
+				...(handlers.current.onEnter ? [{ key: "Enter", run: ending(() => handlers.current.onEnter?.(editor.value)) }] : []),
+				{ key: "Escape", run: ending(() => handlers.current.onEscape()) },
 				...(onTab ? [{ key: "Tab", run: () => handlers.current.onTab?.(false), shift: () => handlers.current.onTab?.(true) }] : []),
 				...(onArrow ? [{ key: "ArrowDown", run: () => handlers.current.onArrow?.(1) }, { key: "ArrowUp", run: () => handlers.current.onArrow?.(-1) }] : []),
 			],
@@ -91,5 +103,14 @@ export function ObsidianEditor({ text, className, placeholder, priority = null, 
 		// The editor is made once per mount; its text after that is the person's.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
-	return <div ref={container} className={className} data-priority={priority ?? undefined} onBlur={onLeave ? (event) => onLeave(event, () => editorRef.current?.value ?? "") : undefined} />;
+	return <div ref={container} className={className} data-priority={priority ?? undefined} onBlur={onLeave ? (event) => ended.current || onLeave(event, () => editorRef.current?.value ?? "") : undefined} />;
+}
+
+/**
+ * A name typed in place (a project renamed, a new project at the tree's gap, a new section): one line in the accent's
+ * capsule. Enter ends it with the name, Escape with none, a tap elsewhere with what was typed (`leaveKeeps`) or with none;
+ * once (`ends`).
+ */
+export function NameInPlace({ text = "", placeholder, className, leaveKeeps = false, onEnd }: { readonly text?: string; readonly placeholder?: string; readonly className?: string; readonly leaveKeeps?: boolean; readonly onEnd: (name: string | null) => void }) {
+	return <ObsidianEditor text={text} className={`tc-quick-field tc-title-field is-section${className ? ` ${className}` : ""}`} placeholder={placeholder} ends onEnter={onEnd} onEscape={() => onEnd(null)} onLeave={(_, typed) => onEnd(leaveKeeps ? typed() : null)} />;
 }

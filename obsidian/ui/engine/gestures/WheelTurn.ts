@@ -73,7 +73,8 @@ export class WheelTurn {
  * The wheel turned by a finger or the mouse (@use-gesture's drag, its taps left to the icons' clicks): `turned` while it
  * is held, the stop it is let go on `landed`; the columns stand still meanwhile and slide only once it lands. It holds
  * the gesture slot while it turns. Held still for the long press (the drag's own `delay`: a press that moves first turns
- * at once), it is `held` instead and turns no more until let go (F32).
+ * at once), it is `held` instead and turns no more until let go (F32); `heldLong` says so until the next press, so the
+ * click and the touch's end that close that press are no tap on an icon.
  */
 export function useWheelTurn({ standing, last, step, slowSpeed, turned, landed, held }: { readonly standing: () => number; readonly last: number; readonly step: () => number; readonly slowSpeed: number; readonly turned: (at: number) => void; readonly landed: (from: number, to: number | null) => void; readonly held: () => void }) {
 	const api = useScreenApi();
@@ -85,7 +86,7 @@ export function useWheelTurn({ standing, last, step, slowSpeed, turned, landed, 
 		},
 		[api],
 	);
-	return useDrag(
+	const bind = useDrag(
 		({ type, last: ended, intentional, canceled, xy: [x], timeStamp, cancel, tap }) => {
 			/** The press itself, and again when the drag's delay runs out with no move: the long press. */
 			if (type === "pointerdown") {
@@ -110,4 +111,5 @@ export function useWheelTurn({ standing, last, step, slowSpeed, turned, landed, 
 		},
 		{ filterTaps: true, threshold: TAP_PX, tapsThreshold: TAP_PX, axis: "x", pointer: { capture: true }, delay: LONG_PRESS_MS, triggerAllEvents: true },
 	);
+	return { bind, heldLong: () => pressedLong.current };
 }

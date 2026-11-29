@@ -1,12 +1,14 @@
 import { type CSSProperties, memo, type MouseEvent, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { DESIGN, PROPERTY } from "../../shared/design";
-import { CalendarBlocks, SortableRow, useCalendarDrop, useNewSlot } from "../drag/Drag";
+import { CalendarBlocks, SortableRow } from "../drag/rows";
+import { useCalendarDrop, useNewSlot } from "../drag/targets";
 import { type Edge, useResize } from "../gestures/Resize";
 import { hourOf, type RoomMeasure, useCalendarZoom } from "../gestures/Zoom";
 import { Pinned, pressedIn, secondaryClick, useMenuFrom } from "../layers/Layers";
 import { pressMark } from "../layers/press";
 import { type EventBox, layEvents, layTasks, opening, type Shade, shadesOn, stackEnd, type TaskBox } from "../layout/calendar";
 import { TimeScale } from "../layout/timeScale";
+import { useRules } from "../rules";
 import { type DayTurn, DayTurnContext } from "../gestures/FollowRibbon";
 import type { AllDayEvent, Block, DayData, DayEvent, EventPaint, Now } from "../port";
 import { type BlockLook, DayContext, layerOf, useData, useScreen, useScreenApi } from "../store";
@@ -46,17 +48,14 @@ export const Timeline = memo(function Timeline() {
 	const day = useData((d) => d.day);
 	const now = useScreen((s) => s.now);
 	const zoom = useScreen((s) => s.zoom);
-	const plusMinute = useScreen((s) => s.plusMinute);
-	const entry = useScreen((s) => (s.entry && s.entry.renaming === null && !s.entry.stack ? s.entry.at : null));
+	const { extra } = useNewPlace(true);
 	const dayOffset = useScreen((s) => s.dayOffset);
 	const own = useContext(DayContext);
 	const turn = useContext(DayTurnContext);
 	const { zoomMost } = useHost();
 	const [measured, setMeasured] = useState<RoomMeasure | null>(null);
-	const snap = useScreen((s) => s.snap);
-	const scale = useMemo(() => new TimeScale(hourOf(zoom, measured?.fit ?? null, zoomMost), snap), [zoom, measured, zoomMost, snap]);
-	/** A new task's place or field on the calendar stands in the stack as a card without a length. */
-	const extra = plusMinute !== null ? plusMinute : entry?.at !== undefined && entry.dayOffset === dayOffset ? entry.at : null;
+	const rules = useRules();
+	const scale = useMemo(() => new TimeScale(hourOf(zoom, measured?.fit ?? null, zoomMost), (minute, hourPx, tolerancePx) => rules.snap(minute, hourPx, tolerancePx)), [zoom, measured, zoomMost, rules]);
 	const { boxes, drawn } = useDayLayout(day, extra, scale);
 	const end = stackEnd(boxes);
 	const ids = useMemo(() => drawn.map(({ block }) => block.id), [drawn]);
@@ -168,12 +167,19 @@ const DayItems = memo(function DayItems({ day, turn, offset, scale, shown, now }
 	);
 });
 
+/**
+ * A new task's place on the shown day's calendar (`shown`; a day drawn beside it has none): the carried plus's minute, else
+ * the open field's. It stands in the stack as a card without a length.
+ */
+function useNewPlace(shown: boolean): { readonly extra: number | null; readonly plusMinute: number | null } {
+	const plusMinute = useScreen((s) => (shown ? s.plusMinute : null));
+	const field = useScreen((s) => (shown && s.entry && s.entry.renaming === null && !s.entry.stack && s.entry.at.dayOffset === s.dayOffset ? (s.entry.at.at ?? null) : null));
+	return { extra: plusMinute ?? field, plusMinute };
+}
+
 function DayItemsOf({ day: dayOf, offset, scale, shown, now }: { readonly day: number; readonly offset: DayOffset | null; readonly scale: TimeScale; readonly shown: boolean; readonly now: Now }) {
 	const day = useData((d) => d.day);
-	const plusMinute = useScreen((s) => (shown ? s.plusMinute : null));
-	const entry = useScreen((s) => (shown && s.entry && s.entry.renaming === null && !s.entry.stack ? s.entry.at : null));
-	const dayOffset = useScreen((s) => s.dayOffset);
-	const extra = plusMinute !== null ? plusMinute : entry?.at !== undefined && entry.dayOffset === dayOffset ? entry.at : null;
+	const { extra, plusMinute } = useNewPlace(shown);
 	const { events, boxes, drawn } = useDayLayout(day, extra, scale);
 	/**
 	 * What places the blocks, the time scale apart: the tasks' times, the events they stand beside and the new task's place.
@@ -393,7 +399,8 @@ const BlockItem = memo(function BlockItem({ block, box, shades, order, z, top, s
 
 /** The new task's place on the calendar, carried by the plus or a long press (its start written on it), or its field once let go. */
 function NewPlace({ minute, box, z, field }: { readonly minute: number; readonly box: TaskBox; readonly z: number; readonly field: boolean }) {
-	const clock = useScreen((s) => s.clockOf(minute));
+	const rules = useRules();
+	const clock = useMemo(() => rules.clockAt(minute), [rules, minute]);
 	const entrySeq = useScreen((s) => s.entrySeq);
 	if (field)
 		return (
