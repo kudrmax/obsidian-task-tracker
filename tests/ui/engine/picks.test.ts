@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { mockFile, subtasksFile, twoColumnsFile } from "../../../obsidian/stand/mockData";
 import { KEYS, takesKeys } from "../../../obsidian/ui/engine/keys";
 import type { ScreenPort } from "../../../obsidian/ui/engine/port";
-import { createScreenStore } from "../../../obsidian/ui/engine/store";
+import { createScreenStore, layerOf } from "../../../obsidian/ui/engine/store";
 import { settled, standPort } from "./standPort";
 
 const NOW = new Date(2026, 10, 21, 14, 20);
@@ -27,7 +27,7 @@ describe("Select tasks and ⌘-click (F135–F139, F145)", () => {
 		expect(store.getState().tapPick(b, "inbox", NO_KEYS)).toBe(true);
 		expect(store.getState().picked).toEqual([a, b]);
 		store.getState().openBulk();
-		const layer = store.getState().layer!;
+		const layer = layerOf(store.getState().layers, "menu")!;
 		expect(layer.many).toEqual([a, b]);
 		expect(layer.model.kind === "task" && layer.model.title).toBe("2 tasks");
 		expect(layer.model.kind === "task" && layer.model.deleteLabel).toBe("Delete 2 tasks");
@@ -70,7 +70,7 @@ describe("Select tasks and ⌘-click (F135–F139, F145)", () => {
 		const { port, store, stop } = await screen();
 		store.getState().tapPick(inbox(port)[0], "inbox", { mod: true, shift: false });
 		store.getState().openBulk();
-		const model = store.getState().layer!.model;
+		const model = layerOf(store.getState().layers, "menu")!.model;
 		expect(model.kind === "task" && [model.title, model.deleteLabel]).toEqual(["1 task", "Delete 1 task"]);
 		stop();
 	});
@@ -82,7 +82,7 @@ describe("Select tasks and ⌘-click (F135–F139, F145)", () => {
 		expect(store.getState().tapPick(c, "inbox", { mod: false, shift: true })).toBe(true);
 		expect(store.getState().picked).toEqual([a, b, c]);
 		expect(store.getState().tapPick(b, "inbox", NO_KEYS)).toBe(true);
-		expect(store.getState().layer?.many).toEqual([a, b, c]);
+		expect(layerOf(store.getState().layers, "menu")?.many).toEqual([a, b, c]);
 		store.getState().closeLayer();
 		expect(store.getState().tapPick(d, "inbox", NO_KEYS)).toBe(false);
 		expect(store.getState().picked).toEqual([]);
@@ -95,13 +95,13 @@ describe("Select tasks and ⌘-click (F135–F139, F145)", () => {
 		store.getState().tapPick(a, "inbox", { mod: true, shift: false });
 		store.getState().tapPick(b, "inbox", { mod: true, shift: false });
 		store.getState().openBulk();
-		const model = store.getState().layer!.model;
+		const model = layerOf(store.getState().layers, "menu")!.model;
 		const project = model.kind === "task" ? model.project.options.find((option) => !option.disabled && !option.on) : undefined;
 		expect(project).toBeDefined();
 		store.getState().actHere({ kind: "project", name: project!.name });
 		await settled(5);
-		const after = store.getState().layer!.model;
-		expect(store.getState().layer?.many).toHaveLength(2);
+		const after = layerOf(store.getState().layers, "menu")!.model;
+		expect(layerOf(store.getState().layers, "menu")?.many).toHaveLength(2);
 		expect(after.kind === "task" && after.project.options.find((option) => option.name === project!.name)?.on).toBe(true);
 		expect(store.getState().picked).toEqual([a, b]);
 		stop();
@@ -185,7 +185,7 @@ describe("the search (F252–F257)", () => {
 		expect(doneGroup.hits.length).toBeGreaterThan(0);
 		store.getState().goToFound(doneGroup.hits[0].id);
 		await settled(5);
-		expect(store.getState().sheet).toBeNull();
+		expect(store.getState().layers).toEqual([]);
 		expect(store.getState().stop).toBe("done");
 		expect(store.getState().context.done).toBe(true);
 		expect(store.getState().ringed).toBe(doneGroup.hits[0].id);

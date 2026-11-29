@@ -3,7 +3,7 @@ import { type CSSProperties, memo, type ReactNode, useCallback, useContext, useE
 import { DESIGN, PROPERTY } from "../../shared/design";
 import { PLUS, SortableList, SortableRow, useListTarget } from "../drag/Drag";
 import { descendantsOf } from "../drag/tree";
-import { pressedIn, useMenuFrom, useOriginSetter, useSectionMenuFrom } from "../layers/Layers";
+import { pressedIn, useMenuFrom, useSectionMenuFrom } from "../layers/Layers";
 import { ROW_PX, useDrawnBox } from "../layout/columns";
 import type { EntryField as Field, ListId, Row, SectionRow, ShownList } from "../port";
 import { DayContext, useData, useScreen, useScreenApi } from "../store";
@@ -203,7 +203,6 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 const RowFace = memo(function RowFace({ list, row }: { readonly list: ShownList; readonly row: Row }) {
 	const api = useScreenApi();
 	const openMenuFrom = useMenuFrom();
-	const standBy = useOriginSetter();
 	const { haptics } = useHost();
 	/** Whether its cards are carried (the port's): Done's are tapped for their menu only (F257). */
 	const carried = useMemo(() => api.getState().listDoes(list).carry, [api, list]);
@@ -219,8 +218,7 @@ const RowFace = memo(function RowFace({ list, row }: { readonly list: ShownList;
 			lifts={carried}
 			onTap={(target, held, keys = NO_KEYS) => {
 				const card = pressedIn(target, "[data-id]");
-				standBy(card);
-				if (!api.getState().tapPick(row.id, list, keys)) openMenuFrom(row.id, "list", card, null, !held);
+				if (!api.getState().tapPick(row.id, list, keys, { element: card, look: null })) openMenuFrom(row.id, "list", card, null, !held);
 			}}
 		>
 			<Card id={row.id} depth={row.depth} onFold={fold} />

@@ -1,6 +1,6 @@
 import { type CSSProperties, type HTMLAttributes, memo, type ReactNode, type Ref, useRef } from "react";
 import { PROPERTY } from "../../shared/design";
-import type { BlockLook } from "../layers/Layers";
+import type { BlockLook } from "../store";
 import type { CardFace as Face, TextPart } from "../port";
 import { useData, useScreen, useScreenApi } from "../store";
 import { ObsidianEditor } from "./ObsidianEditor";

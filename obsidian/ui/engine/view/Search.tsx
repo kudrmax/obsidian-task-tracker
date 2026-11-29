@@ -1,7 +1,7 @@
 import { Fragment, memo, type ReactNode, useEffect, useMemo, useState } from "react";
 import { SearchLayer } from "../layers/Popover";
 import type { Found, FoundPart } from "../port";
-import { useScreen, useScreenApi } from "../store";
+import { layerOf, useScreen, useScreenApi } from "../store";
 import { CardFace } from "./Card";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
@@ -23,7 +23,7 @@ const PATH_STEP = " › ";
 export const Search = memo(function Search({ view }: { readonly view: Element | null }) {
 	const api = useScreenApi();
 	const { layerRoot, desk } = useHost();
-	const open = useScreen((s) => s.sheet === "search");
+	const open = useScreen((s) => layerOf(s.layers, "search") !== null);
 	const close = () => api.getState().openSheet(null);
 	return (
 		<SearchLayer open={open} onClose={close} root={layerRoot} view={view} desk={desk}>

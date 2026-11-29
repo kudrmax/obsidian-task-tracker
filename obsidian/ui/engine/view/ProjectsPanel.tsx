@@ -5,7 +5,7 @@ import { TREE_DIVIDER, useDivider } from "../gestures/Divider";
 import { ControlMenu } from "../layers/Layers";
 import { drawnWidths } from "../layout/columns";
 import type { ProjectMenuData, TreeRow } from "../port";
-import { useScreen, useScreenApi } from "../store";
+import { layerOf, useScreen, useScreenApi } from "../store";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
 import { Row, RowGroup } from "./MenuRows";
@@ -87,7 +87,7 @@ function NameField({ name }: { readonly name: string }) {
 function ProjectMenu({ menu, reference }: { readonly menu: ProjectMenuData; readonly reference: HTMLElement | null }) {
 	const api = useScreenApi();
 	const { layerRoot, notes } = useHost();
-	const state = useScreen((s) => s.projectMenu);
+	const state = useScreen((s) => layerOf(s.layers, "project"));
 	const steps = api.getState();
 	const attach = () => {
 		if (!notes) return;

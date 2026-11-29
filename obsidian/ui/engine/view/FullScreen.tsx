@@ -2,7 +2,7 @@ import { type CSSProperties, type FocusEvent, memo, type ReactNode, useRef } fro
 import { PROPERTY } from "../../shared/design";
 import { Sheet, useMenuFrom } from "../layers/Layers";
 import type { FullRow, FullTask } from "../port";
-import { useScreen, useScreenApi } from "../store";
+import { layerOf, useScreen, useScreenApi } from "../store";
 import { CardFace } from "./Card";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
@@ -21,8 +21,9 @@ const typesIn = (el: EventTarget | null): boolean => el instanceof HTMLElement &
  */
 export const FullScreen = memo(function FullScreen() {
 	const api = useScreenApi();
-	const full = useScreen((s) => s.full);
-	const escapes = useScreen((s) => s.layer === null && s.entry === null && !s.fullTyping);
+	const full = useScreen((s) => layerOf(s.layers, "full"));
+	/** Escape is the full screen's while it is the top of the stack and nothing on it is typed in. */
+	const escapes = useScreen((s) => s.layers[s.layers.length - 1]?.kind === "full" && s.entry === null && !s.fullTyping);
 	const typing = useScreen((s) => s.fullTyping);
 	/** Drawn as it was while it fades out. */
 	const last = useRef(full);

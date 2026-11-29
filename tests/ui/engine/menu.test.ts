@@ -9,7 +9,7 @@ import { LAYER_MS } from "../../../obsidian/ui/engine/layers/motion";
 import { blockTop } from "../../../obsidian/ui/engine/layers/block";
 import { monthGrid, monthOf, monthTitle } from "../../../obsidian/ui/engine/layout/month";
 import type { EntryBar, TaskMenuModel } from "../../../obsidian/ui/engine/port";
-import { createScreenStore } from "../../../obsidian/ui/engine/store";
+import { createScreenStore, layerOf } from "../../../obsidian/ui/engine/store";
 import { tileRows } from "../../../obsidian/ui/engine/view/TaskMenu";
 import { settled, standPort } from "./standPort";
 
@@ -198,7 +198,7 @@ describe("the menu's fields and the plus, in the store", () => {
 		store.getState().openMenu(id);
 		store.getState().startRename();
 		const s = store.getState();
-		expect(s.layer).toBeNull();
+		expect(layerOf(s.layers, "menu")).toBeNull();
 		expect(s.entry).toMatchObject({ renaming: id, stack: false, at: { list: "inbox", before: id, depth: 0 } });
 		expect(s.entryText).toBe(s.shown.cards[id].title);
 		const bar = s.bar!;
@@ -238,11 +238,11 @@ describe("the menu's fields and the plus, in the store", () => {
 		]);
 		store.getState().openEntry(null);
 		store.getState().openMenu(moving, "calendar");
-		const child = (store.getState().layer!.model as { subtasks: readonly string[] }).subtasks[0];
+		const child = (layerOf(store.getState().layers, "menu")!.model as { subtasks: readonly string[] }).subtasks[0];
 		store.getState().openMenu(child, "stack");
 		store.getState().startRename();
 		s = store.getState();
-		expect(s.layer?.id).toBe(child);
+		expect(layerOf(s.layers, "menu")?.id).toBe(child);
 		expect(s.entry).toMatchObject({ renaming: child, stack: true });
 		expect(barOf(s.bar!)).toEqual([
 			["flag", ["level"]],
@@ -285,9 +285,9 @@ describe("the menu's fields and the plus, in the store", () => {
 		const { store } = await screen();
 		const id = firstInbox(store);
 		store.getState().openMenu(id, "list", false);
-		expect(store.getState().layer?.id).toBe(id);
+		expect(layerOf(store.getState().layers, "menu")?.id).toBe(id);
 		store.getState().openMenu(id, "list", false);
-		expect(store.getState().layer?.id).toBe(id);
+		expect(layerOf(store.getState().layers, "menu")?.id).toBe(id);
 		expect(store.getState().entry).toBeNull();
 	});
 
@@ -297,12 +297,12 @@ describe("the menu's fields and the plus, in the store", () => {
 		store.getState().typeEntry("Флажок");
 		store.getState().showEntryPanel("where");
 		store.getState().escapeEntry();
-		expect(store.getState().entryPanel).toBeNull();
+		expect((layerOf(store.getState().layers, "panel")?.panel ?? null)).toBeNull();
 		expect(store.getState().entry).not.toBeNull();
 		store.getState().showEntryPanel("priority");
 		store.getState().openEntry(null);
 		store.getState().plusTap(["soon", "day"]);
-		expect(store.getState().entryPanel).toBeNull();
+		expect((layerOf(store.getState().layers, "panel")?.panel ?? null)).toBeNull();
 		store.getState().escapeEntry();
 		expect(store.getState().entry).toBeNull();
 	});
@@ -367,11 +367,11 @@ describe("the menu's fields and the plus, in the store", () => {
 		expect(store.getState().entry!.at.depth).toBeUndefined();
 		store.getState().commitEntry("Отключить интернет", true);
 		await settled(20);
-		const model = store.getState().layer?.model;
+		const model = layerOf(store.getState().layers, "menu")?.model;
 		expect(model?.kind === "task" && model.subtasks.length).toBe(3);
 		expect(store.getState().entry).toMatchObject({ stack: true });
 		store.getState().commitEntry("", true);
-		expect(store.getState().layer).toBeNull();
+		expect(layerOf(store.getState().layers, "menu")).toBeNull();
 		expect(store.getState().entry).toBeNull();
 	});
 });
@@ -497,9 +497,9 @@ describe("the Project page and «New project…» (Decision 134), ⌥Tab's offer
 		store.getState().menuPage("projects");
 		store.getState().actHere({ kind: "project", name: "Дом" });
 		await wait(5);
-		expect(store.getState().layer?.page).toBe("projects");
+		expect(layerOf(store.getState().layers, "menu")?.page).toBe("projects");
 		expect(lineOf(p, task.title)).toContain("🗂️ Дом");
-		const model = store.getState().layer!.model as TaskMenuModel;
+		const model = layerOf(store.getState().layers, "menu")!.model as TaskMenuModel;
 		expect(model.project.options.find((o) => o.name === "Дом")?.on).toBe(true);
 		expect(model.project.none).toBe(false);
 	});
@@ -512,7 +512,7 @@ describe("the Project page and «New project…» (Decision 134), ⌥Tab's offer
 		store.getState().menuPage("projects");
 		store.getState().actHere({ kind: "project", name: "Дом" });
 		await wait(5);
-		const id = store.getState().layer?.id;
+		const id = layerOf(store.getState().layers, "menu")?.id;
 		expect(id && p.read(0).cards[id]?.title).toBe(task.title);
 		store.getState().actHere({ kind: "project", name: "Отпуск" });
 		await wait(5);
@@ -526,9 +526,9 @@ describe("the Project page and «New project…» (Decision 134), ⌥Tab's offer
 		store.getState().openMenu(task.id);
 		store.getState().menuPage("projectName");
 		store.getState().nameMenuProject("  🗂️ ");
-		expect(store.getState().layer?.page).toBe("projects");
+		expect(layerOf(store.getState().layers, "menu")?.page).toBe("projects");
 		store.getState().nameMenuProject("Дача");
-		expect(store.getState().layer).toBeNull();
+		expect(layerOf(store.getState().layers, "menu")).toBeNull();
 		store.getState().layerGone();
 		await wait(5);
 		expect(lineOf(p, task.title)).toContain("🗂️ Дача");
@@ -540,13 +540,13 @@ describe("the Project page and «New project…» (Decision 134), ⌥Tab's offer
 		store.getState().plusTap(["soon", "day"]);
 		store.getState().showEntryPanel("projectName");
 		store.getState().nameEntryProject(null);
-		expect(store.getState().entryPanel).toBe("project");
+		expect((layerOf(store.getState().layers, "panel")?.panel ?? null)).toBe("project");
 		store.getState().showEntryPanel("projectName");
 		store.getState().nameEntryProject(" ");
-		expect(store.getState().entryPanel).toBe("project");
+		expect((layerOf(store.getState().layers, "panel")?.panel ?? null)).toBe("project");
 		store.getState().showEntryPanel("projectName");
 		store.getState().nameEntryProject("Дача");
-		expect(store.getState().entryPanel).toBeNull();
+		expect((layerOf(store.getState().layers, "panel")?.panel ?? null)).toBeNull();
 		store.getState().commitEntry("Сразу Enter", true);
 		await until(() => lineOf(p, "Сразу Enter").includes("🗂️ Дача"));
 		expect(lineOf(p, "Сразу Enter")).toContain("🗂️ Дача");

@@ -2,7 +2,7 @@ import { autoUpdate, flip, FloatingFocusManager, FloatingOverlay, FloatingPortal
 import { type CSSProperties, createContext, type MouseEvent as ReactMouseEvent, type MutableRefObject, type ReactNode, type RefObject, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DESIGN, PROPERTY } from "../../shared/design";
 import type { ListId, MenuFrom } from "../port";
-import { useScreenApi } from "../store";
+import { type BlockLook, useScreenApi } from "../store";
 import { blockTop } from "./block";
 import { LAYER_MS } from "./motion";
 import { motionClass, useGone } from "./transition";
@@ -14,38 +14,15 @@ import { motionClass, useGone } from "./transition";
  * pop-out window draws its own (stage 0, «Integration findings» 11).
  */
 
-/**
- * What a calendar's task shows there besides a list's card (F91, F93, F94): its corner (its start in a stack, its length
- * when shorter than the card), the moving edge's time on a pill while a dot is pulled, and the start written on its dashed
- * place while carried. The menu's copy of a pressed block is drawn in the same look.
- */
-export interface BlockLook {
-	readonly corner: readonly [string, string] | null;
-	readonly pill: string | null;
-	readonly clock: string;
-}
+export type { BlockLook };
 
-/** Where the menu opened from: the element pressed, the copy standing over it, and a calendar block's look there. */
-export interface MenuOrigin {
-	readonly element: Element | null;
-	readonly look: BlockLook | null;
-}
-
-const NO_ORIGIN: MenuOrigin = { element: null, look: null };
-/** The one record of where the menu opened from, written only by `useMenuFrom`'s opener. */
-const OriginContext = createContext<MutableRefObject<MenuOrigin> | null>(null);
 /** The new task's field as it stands on the screen: the desktop's capsule stands by it. */
 const FieldContext = createContext<{ readonly field: Element | null; readonly setField: (el: Element | null) => void } | null>(null);
 
 export function Layers({ children }: { readonly children: ReactNode }) {
-	const origin = useRef<MenuOrigin>(NO_ORIGIN);
 	const [field, setField] = useState<Element | null>(null);
 	const fields = useMemo(() => ({ field, setField }), [field]);
-	return (
-		<OriginContext.Provider value={origin}>
-			<FieldContext.Provider value={fields}>{children}</FieldContext.Provider>
-		</OriginContext.Provider>
-	);
+	return <FieldContext.Provider value={fields}>{children}</FieldContext.Provider>;
 }
 
 /** The new task's field and how it says where it stands. */
@@ -64,51 +41,21 @@ export const secondaryClick = (event: ReactMouseEvent): boolean => {
 	return (event.nativeEvent as PointerEvent).pointerType !== "touch";
 };
 
-function useOrigin(): MutableRefObject<MenuOrigin> {
-	const origin = useContext(OriginContext);
-	if (!origin) throw new Error("a menu's origin outside the screen's layers");
-	return origin;
-}
-
-/** Says what a menu about to open stands by (the menu for several picked tasks opened by a click on one of them, F139). */
-export function useOriginSetter(): (element: Element) => void {
-	const origin = useOrigin();
-	return useCallback((element) => void (origin.current = { element, look: null }), [origin]);
-}
-
-/** Where the menu last opened from, for the menu to stand over it. */
-export function useMenuOrigin(): MenuOrigin {
-	return useOrigin().current;
-}
-
 /**
  * The one way a menu opens (spec, «Layers and focus»): the task or event `id`, opened `from` there, standing over `element`
  * (the pressed thing, found from the event's own target, never looked up in the document), a calendar block's copy drawn
- * in its `look`; `reveal` for a tap, which brings a card partly out of its list's sight into it first.
+ * in its `look`; `reveal` for a tap, which brings a card partly out of its list's sight into it first. The element goes
+ * into the store with the menu's layer, in the same change (`Menu.at`): the menu never stands by another press's element.
  */
 export function useMenuFrom(): (id: string, from: MenuFrom, element: Element, look?: BlockLook | null, reveal?: boolean) => void {
-	const origin = useOrigin();
 	const api = useScreenApi();
-	return useCallback(
-		(id, from, element, look = null, reveal = false) => {
-			origin.current = { element, look };
-			api.getState().openMenu(id, from, reveal);
-		},
-		[origin, api],
-	);
+	return useCallback((id, from, element, look = null, reveal = false) => api.getState().openMenu(id, from, reveal, { element, look }), [api]);
 }
 
 /** A section header's menu opens the same way (F62), standing over the header pressed. */
 export function useSectionMenuFrom(): (list: ListId, id: string, element: Element) => void {
-	const origin = useOrigin();
 	const api = useScreenApi();
-	return useCallback(
-		(list, id, element) => {
-			origin.current = { element, look: null };
-			api.getState().openSectionMenu(list, id);
-		},
-		[origin, api],
-	);
+	return useCallback((list, id, element) => api.getState().openSectionMenu(list, id, { element, look: null }), [api]);
 }
 
 /** The element takes the keyboard's focus each time the store asks (`seq`, null: not asked): a card a rename ended on by a key (Decision 58). */

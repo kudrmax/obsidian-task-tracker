@@ -2,9 +2,10 @@ import { DESIGN } from "../../shared/design";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { EVERY_TASK } from "../port";
 import { type Stop, stopShowing } from "../layout/columns";
-import type { LayoutWidths, ViewChoice, ViewMode, Destination, SectionNameEnd, DividerStop, Edge, ScreenContext, UndoOutcome, EntryBar, EntryDraft, EntryField, FieldActionId, FoundGroup, LevelRange, ListId, ListAbilities, MenuAction, MenuFrom, MenuModel, MoreRow, Now, PlaceId, MenuStatusId, PickKeys, Picks, RepeatChange, RepeatPage, ScreenData, ScreenPort, ShownList, FullEntryAt, FullTask } from "../port";
+import type { LayoutWidths, ViewChoice, ViewMode, Destination, SectionNameEnd, DividerStop, Edge, ScreenContext, UndoOutcome, EntryBar, EntryDraft, EntryField, FieldActionId, FoundGroup, LevelRange, ListId, ListAbilities, MenuAction, MenuFrom, MoreRow, Now, PlaceId, PickKeys, Picks, RepeatChange, ScreenData, ScreenPort, ShownList, FullEntryAt, FullTask } from "../port";
 import { share } from "./share";
 import { type ProjectsActions, projectsSlice, type ProjectsState } from "./projects";
+import { type Anchor, type Asking, type BarPanelKind, type Full, type Layer, layerOf, type Menu, type MenuPage, NO_ANCHOR, openLayer, restateLayer, shutLayer } from "./layers";
 
 export type { Stop };
 
@@ -13,8 +14,8 @@ const NONE: ReadonlySet<string> = new Set();
 const NO_DRAFT: EntryDraft = { level: null, labels: [], projects: [], descriptionLine: null, section: false, repeat: null };
 /** The search with nothing typed: nothing shows (F253). */
 const NOTHING_FOUND = { query: "", groups: [] } as const;
-/** No field open: what closing one leaves. */
-const NO_ENTRY = { entry: null, draft: NO_DRAFT, entryText: "", entryPanel: null, entryRepeat: null } as const;
+/** No field open: what closing one leaves (its bar's panel goes with it, `set`). */
+const NO_ENTRY = { entry: null, draft: NO_DRAFT, entryText: "" } as const;
 
 /** The task the full screen shows: the last one opened. */
 const topOf = (full: { readonly ids: readonly string[] }): string => full.ids[full.ids.length - 1];
@@ -25,37 +26,9 @@ type Gesture = "drag" | "ribbon" | "resize" | "zoom" | "divider" | "wheel";
 /** Where the calendar was zoomed to: an hour's height, or the whole day whatever the calendar's height. */
 export type Zoom = number | "wholeDay";
 
-/** A page of a task's menu: the menu itself, the month to pick a day in, the Reminder kinds, the projects and a new one's name, the Repeat page. */
-type MenuPage = "menu" | "picker" | "reminders" | "projects" | "projectName" | "repeat" | "sections";
+export type { Asking, BarPanelKind, Layer, Menu };
 
-/** What a menu asks before it acts (Won't do, Stop, Delete), in place of what was pressed. */
-export type Asking = MenuStatusId | "delete";
-
-/** A panel of the field's bar: the flag's levels, the projects (and «New project…»'s name in their place), the places, the month of Date. */
-export type BarPanelKind = "priority" | "project" | "projectName" | "where" | "date" | "repeat";
-
-/**
- * An open layer (spec, «Layers and focus»): the menu of a task or an event, with what the port offers in it, opened from a
- * list's card, a calendar's block or a block's stack; the page it shows and the question it asks, if any.
- */
-export interface Layer {
-	readonly kind: "menu";
-	readonly id: string;
-	readonly from: MenuFrom;
-	readonly model: MenuModel;
-	readonly page: MenuPage;
-	readonly asking: Asking | null;
-	/** A subtask's menu opened from a calendar menu's stack: the task whose copy and stack stay drawn, and the stack's cards. */
-	readonly stack: { readonly of: string; readonly ids: readonly string[] } | null;
-	/** The question last taken back by Cancel: what asked it takes the focus again. */
-	readonly asked: Asking | null;
-	/** The Repeat page as it stands (null: not opened yet), and whether a tap changed it: a changed rule is written as the menu closes (F120). */
-	readonly repeat: { readonly page: RepeatPage; readonly changed: boolean } | null;
-	/** The menu for the tasks picked at once (F137–F144): their ids; null for one task's or an event's menu. */
-	readonly many: readonly string[] | null;
-}
-
-/** A layer of the screen besides a task's menu (spec, «Layers and focus»): «⋯»'s menu over the capsule (F261), the search (F251). */
+/** A layer of the screen besides a task's menu, opened by `openSheet`: «⋯»'s menu over the capsule (F261), the search (F251). */
 export type Sheet = "more" | "search";
 
 interface ScreenState {
@@ -82,13 +55,13 @@ interface ScreenState {
 	readonly pending: boolean;
 	/** The present minute from today's start, ticking each minute (spec, «Time»). */
 	readonly now: Now;
-	readonly layer: Layer | null;
+	/**
+	 * The screen's one layer stack, bottom to top (spec, «Layers and focus»; issue #50): the full screen, a task's menu,
+	 * the view button's menu, the sources window, «⋯»'s menu, the search, the project menu, the field's panel.
+	 */
+	readonly layers: readonly Layer[];
 	/** The view the screen draws (the port's, F10–F14). */
 	readonly view: ViewChoice;
-	/** The view button's menu is open (F11): one layer at a time, a task's menu closed while it is. */
-	readonly viewMenu: boolean;
-	/** The calendar sources window is open over the wheel (F32, F273): one layer at a time, as the view button's menu. */
-	readonly sources: boolean;
 	/**
 	 * The field a task is typed in, open while not null (the plugin's one quick entry): a new task's or a rename's, where it
 	 * stands; in a list, on the calendar, or in an open menu's stack.
@@ -122,10 +95,6 @@ interface ScreenState {
 	readonly entryText: string;
 	/** The bar of the field open (the port's answer), worked out again only when the field, what the bar set, the text typed or the read changes; null without a field. */
 	readonly bar: EntryBar | null;
-	/** The bar's panel open over it: one at a time; every new field, or the field moved, opens with none. */
-	readonly entryPanel: BarPanelKind | null;
-	/** The bar's Repeat panel as it stands while open: each tap sets the field's rule at once (the design's «Повторы»). */
-	readonly entryRepeat: RepeatPage | null;
 	/** The open menu's block stands higher than its task (Decision 120): its copy is not over the task, so the task's dots go. */
 	readonly menuLifted: boolean;
 	/** Counts the fields opened: each new one (after Enter) is a fresh, empty field. */
@@ -151,11 +120,6 @@ interface ScreenState {
 	readonly canRedo: boolean;
 	/** A notice to show once per `seq` (the port's words): «Can’t undo: the tasks file changed». */
 	readonly notice: { readonly text: string; readonly seq: number } | null;
-	/**
-	 * The full screen (F239–F249): the tasks opened one inside another, the one shown last, as the port reads it now;
-	 * `notesFocus` counts the asks to put the caret in its notes (Notes, Add description). Null while closed.
-	 */
-	readonly full: { readonly ids: readonly string[]; readonly task: FullTask; readonly notesFocus: number } | null;
 	/** Where the full screen draws the open field (the port's answer for the field and the task shown), null for none. */
 	readonly fullAt: FullEntryAt | null;
 	/**
@@ -173,8 +137,6 @@ interface ScreenState {
 	readonly firstStep: string | null;
 	/** A section's header renamed in place (F62): its row, its list and the section while its name is typed. */
 	readonly sectionField: { readonly row: string; readonly list: ListId; readonly section: string } | null;
-	/** «⋯»'s menu or the search, open over the screen; null for neither. */
-	readonly sheet: Sheet | null;
 	/** What the search found for what is typed in it, and what is typed (F252, F253). */
 	readonly found: { readonly query: string; readonly groups: readonly FoundGroup[] };
 	/** The task the search led to: its card wears the ring until the screen is touched (F256). */
@@ -243,9 +205,10 @@ interface ScreenActions {
 	/**
 	 * Opens the menu of the task or event `id`, opened `from` there (a list's card unless said). `reveal`: a tap, not a finger
 	 * still held: a card partly out of its list's sight is scrolled into it first (the design's «Полная карточка»). It opens
-	 * at once: no double click is waited out (Max, 2026-11-20: the wait felt like lag; double click withdrawn).
+	 * at once: no double click is waited out (Max, 2026-11-20: the wait felt like lag; double click withdrawn). `at`: what it
+	 * stands by; a subtask's menu opened from a menu's stack stands where that menu stood.
 	 */
-	openMenu(id: string, from?: MenuFrom, reveal?: boolean): void;
+	openMenu(id: string, from?: MenuFrom, reveal?: boolean, at?: Anchor): void;
 	closeLayer(): void;
 	/**
 	 * First step from the menu (F199): the menu closes and in the same tap the task folds, its card's second line the field,
@@ -257,7 +220,7 @@ interface ScreenActions {
 	/** A tap on a list card's counter (F196): the task's subtasks fold away or show again, written through the port. */
 	fold(id: string): void;
 	/** A tap on a section's header (F62): its menu, Rename and Remove section as the port offers them; No section's offers none and opens nothing. */
-	openSectionMenu(list: ListId, id: string): void;
+	openSectionMenu(list: ListId, id: string, at?: Anchor): void;
 	/** Rename in a section's menu: the menu closes and in the same tap the header becomes its name's field. */
 	startSectionRename(): void;
 	/** Remove section in a section's menu: the menu closes, and once it has faded out the heading goes, its tasks joining No section. */
@@ -407,7 +370,7 @@ interface ScreenActions {
 	redo(): void;
 	/** The screen has drawn the read `seq`: what came in it no longer comes in. */
 	drawn(seq: number): void;
-	/** «⋯» tapped: its menu over the capsule (F261); null closes it, or the search. */
+	/** «⋯» tapped: its menu over the capsule (F261), or the search; null closes either. */
 	openSheet(sheet: Sheet | null): void;
 	/** The search's field typed (F252): what it finds comes in as the port answers, an older answer never over a newer. */
 	searchFor(query: string): void;
@@ -428,14 +391,14 @@ interface ScreenActions {
 	pressedBeside(): void;
 	/** What the cards of `list` take besides a tap (the port's, F135, F257). */
 	listDoes(list: ShownList): ListAbilities;
-	/** The menu for every picked task (F137, F139). */
-	openBulk(): void;
+	/** The menu for every picked task (F137, F139), standing by `at`. */
+	openBulk(at?: Anchor): void;
 	/**
 	 * A list card tapped or clicked, with the keys held (F135–F139), as the port's `tapPick` says: in Select tasks it is
 	 * picked or let go; ⌘ picks it, Shift a run; a click on one of several picked opens their menu. Whether the selection
 	 * took the tap; else the picks go and the card's own menu opens.
 	 */
-	tapPick(id: string, list: ShownList, keys: PickKeys): boolean;
+	tapPick(id: string, list: ShownList, keys: PickKeys, at?: Anchor): boolean;
 	/** The picked tasks that go along with `id` carried (the port's, F149): none when it is not picked. */
 	carriedWith(id: string): readonly string[];
 	/** Starts following the port and the clock; returns the stop. Called by the screen as it mounts. */
@@ -487,13 +450,22 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			/** A field gone from the screen ends in the port as it goes, whatever took it away; a commit has ended it there already. */
 			if (was.entry !== null && entry !== was.entry) port.entryEnded(was.entry);
 			const stale = entry !== was.entry || ("draft" in patch && patch.draft !== was.draft) || ("entryText" in patch && patch.entryText !== was.entryText) || (entry !== null && "read" in patch && patch.read !== was.read);
-			const full = "full" in patch ? (patch.full ?? null) : was.full;
+			/** The bar's panel belongs to its field: every new field, or the field moved or closed, stands with none. */
+			const layers = entry !== was.entry ? shutLayer(patch.layers ?? was.layers, "panel") : (patch.layers ?? was.layers);
+			const full = layerOf(layers, "full");
 			const bar = stale ? { bar: entry && port.entryBar(entry, patch.draft ?? was.draft, patch.entryText ?? was.entryText) } : {};
 			/** The field on the full screen stands where the port says once the bar has followed it there. */
-			const at = stale || full !== was.full ? { fullAt: entry?.full && full ? port.fullEntry(topOf(full)) : null } : {};
-			setRaw({ ...patch, ...bar, ...at });
-			if ("layer" in patch) leftRepeat(was.layer, patch.layer ?? null);
+			const at = stale || full !== layerOf(was.layers, "full") ? { fullAt: entry?.full && full ? port.fullEntry(topOf(full)) : null } : {};
+			setRaw({ ...patch, ...(layers === was.layers ? {} : { layers }), ...bar, ...at });
+			leftRepeat(layerOf(was.layers, "menu"), layerOf(layers, "menu"));
 		};
+		/** The open menu, the full screen, the field's panel. */
+		const menuNow = () => layerOf(get().layers, "menu");
+		const fullNow = () => layerOf(get().layers, "full");
+		/** The stack with `layer` opened, shut, or as it now stands (`store/layers.ts`). */
+		const opening = (layer: Layer): Partial<Screen> => ({ layers: openLayer(get().layers, layer) });
+		const shutting = (kind: Layer["kind"]): Partial<Screen> => ({ layers: shutLayer(get().layers, kind) });
+		const restating = (layer: Layer): Partial<Screen> => ({ layers: restateLayer(get().layers, layer) });
 		/** The last Repeat page's rule being written: what a tap in the menu writes waits for it. */
 		let repeatWritten: Promise<unknown> = Promise.resolve();
 		/**
@@ -501,30 +473,32 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 		 * menu over it, a field or the full screen opening), a rule changed there is written once, as it goes; on every picked
 		 * task from the bulk menu (`actAll`), which ends Select tasks.
 		 */
-		const leftRepeat = (was: Layer | null, next: Layer | null) => {
+		const leftRepeat = (was: Menu | null, next: Menu | null) => {
 			const repeat = was?.repeat;
-			if (!was || !repeat?.changed || (next !== null && next.repeat !== null)) return;
+			if (!was || was === next || !repeat?.changed || (next !== null && next.repeat !== null)) return;
 			const rule = { kind: "repeat", rule: repeat.page.draft.rule } as const;
 			repeatWritten = was.many ? port.actAll(was.many, rule, get().dayOffset) : port.act(was.id, rule, was.from, get().dayOffset);
 			write(repeatWritten);
 			if (was.many) get().clearPicks();
 		};
-		/** The full screen read again: each level as the file now has it, a level whose task left its place falling back (F248), none left closing it. */
-		const fullOver = (s: Screen): Partial<Screen> => {
-			if (!s.full) return {};
-			const ids = [...s.full.ids];
+		/** The full screen read again: each level as the file now has it, a level whose task left its place falling back (F248), none left closing it with what stood over it. */
+		const fullOver = (s: Screen, layers: readonly Layer[]): Partial<Screen> & { readonly layers: readonly Layer[] } => {
+			const full = layerOf(layers, "full");
+			if (!full) return { layers };
+			const ids = [...full.ids];
 			let task: FullTask | null = null;
 			while (ids.length > 0 && !(task = port.full(ids[ids.length - 1]))) void port.leaveNotes(ids.pop()!);
-			return { full: task ? { ...s.full, ids, task } : null, ...(task ? {} : { fullTyping: false }) };
+			return task ? { layers: restateLayer(layers, { ...full, ids, task }) } : { layers: shutLayer(layers, "full"), fullTyping: false, ...(s.entry?.full || s.entry?.stack ? NO_ENTRY : {}) };
 		};
 		/** A menu closed, with a field typed in its stack. */
-		const closed = (s: Screen): Partial<Screen> => ({ layer: null, ...(s.entry?.stack ? NO_ENTRY : {}) });
+		const closed = (s: Screen, layers: readonly Layer[] = s.layers): Partial<Screen> => ({ layers: shutLayer(layers, "menu"), ...(s.entry?.stack ? NO_ENTRY : {}) });
 		/** The open menu over `data`: it shows its task as it now stands (a subtask typed into its stack, F108); a menu whose task is no longer shown closes. */
-		const menuOver = (s: Screen, data: ScreenData, full: Screen["full"] = s.full): Partial<Screen> => {
-			const layer = s.layer;
-			if (layer?.model.kind === "section") return data.lists[layer.model.list].rows.some((row) => row.id === layer.id) ? {} : closed(s);
-			if (!layer || layer.model.kind !== "task" || layer.many) return {};
-			return layer.id in data.cards || (full !== null && layer.id in full.task.faces) ? { layer: { ...layer, model: port.menu(layer.id, layer.from, s.dayOffset) } } : closed(s);
+		const menuOver = (s: Screen, data: ScreenData, layers: readonly Layer[] = s.layers): Partial<Screen> => {
+			const layer = layerOf(layers, "menu");
+			const full = layerOf(layers, "full");
+			if (layer?.model.kind === "section") return data.lists[layer.model.list].rows.some((row) => row.id === layer.id) ? { layers } : closed(s, layers);
+			if (!layer || layer.model.kind !== "task" || layer.many) return { layers };
+			return layer.id in data.cards || (full !== null && layer.id in full.task.faces) ? { layers: restateLayer(layers, { ...layer, model: port.menu(layer.id, layer.from, s.dayOffset) }) } : closed(s, layers);
 		};
 		/**
 		 * The view as the port now gives it: another context of the core's (another mode, Subprojects turned) is drawn in place
@@ -572,13 +546,12 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			const same = next === s.read;
 			const came = Object.keys(next.cards).filter((id) => !(id in known));
 			const went = Object.keys(known).filter((id) => !(id in next.cards));
-			const full = fullOver(s);
-			const menu = menuOver(s, next, "full" in full ? (full.full ?? null) : s.full);
+			const full = fullOver(s, s.layers);
+			const menu = { ...full, ...menuOver(s, next, full.layers) };
 			const undo = { canUndo: port.canUndo(), canRedo: port.canRedo(), moreRows: port.moreRows(), busy: port.busy(), ...viewed(s), ...(context === s.context ? {} : { context }) };
-			if (same) return set({ shown: share(s.shown, next), pending: false, ...menu, ...undo, ...full });
+			if (same) return set({ shown: share(s.shown, next), pending: false, ...menu, ...undo });
 			const picked = s.picked.filter((id) => id in next.cards);
 			set({
-				...full,
 				read: next,
 				shown: share(s.shown, next),
 				pending: false,
@@ -645,7 +618,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 		/** The menu closes at once, and what was tapped in it is written once it has faded out (F132) and after the Repeat page's rule left there (F120): the screen's reads wait for it. */
 		const afterClose = (act: () => Promise<unknown>) => {
 			get().layerGone();
-			set({ layer: null });
+			set(shutting("menu"));
 			let done: () => void = () => undefined;
 			write(new Promise<void>((resolve) => (done = resolve)));
 			const after = repeatWritten;
@@ -669,30 +642,29 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			dayOffset: 0,
 			stop: "calendar",
 			view: port.view(),
-			viewMenu: false,
+			layers: [],
 			openViewMenu() {
-				set({ viewMenu: true, sources: false, layer: null, selected: null, projectMenu: null });
+				set({ ...opening({ kind: "view" }), selected: null });
 			},
-			sources: false,
 			openSources() {
-				if (get().stop === "calendar") set({ sources: true, viewMenu: false, layer: null, selected: null });
+				if (get().stop === "calendar") set({ ...opening({ kind: "sources" }), selected: null });
 			},
 			closeSources() {
-				if (get().sources) set({ sources: false });
+				set(shutting("sources"));
 			},
 			refreshSources() {
-				set({ sources: false });
+				set(shutting("sources"));
 				write(port.refreshSources());
 			},
 			closeViewMenu() {
-				if (get().viewMenu) set({ viewMenu: false });
+				set(shutting("view"));
 			},
 			pickViewMode(mode) {
-				set({ viewMenu: false });
+				set(shutting("view"));
 				if (mode !== get().view.chosen) write(port.setViewMode(mode));
 			},
 			toggleSubprojects() {
-				set({ viewMenu: false });
+				set(shutting("view"));
 				write(port.toggleSubprojects());
 			},
 			gesture: null,
@@ -701,12 +673,9 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			liftedDepth: null,
 			pending: false,
 			now: port.now(),
-			layer: null,
 			entry: null,
 			draft: NO_DRAFT,
 			entryText: "",
-			entryPanel: null,
-			entryRepeat: null,
 			bar: null,
 			menuLifted: false,
 			entrySeq: 0,
@@ -756,7 +725,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			},
 			startResize(id, edge) {
 				home = get().shown;
-				set({ resizing: { id, edge }, layer: null });
+				set({ resizing: { id, edge }, ...shutting("menu") });
 			},
 			resizeTo(id, edge, minute) {
 				set({ shown: share(get().shown, port.stretched(id, get().dayOffset, edge, minute)) });
@@ -786,10 +755,8 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			sectionField: null,
 			firstStep: null,
 			namingSection: null,
-			full: null,
 			fullAt: null,
 			fullTyping: false,
-			sheet: null,
 			found: NOTHING_FOUND,
 			ringed: null,
 			moreRows: port.moreRows(),
@@ -841,7 +808,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				const along = get().carriedWith(id);
 				/** A card not picked carried alone lets the ⌘-picks go; Select tasks keeps its picks (F145, the port's `liftedPicks`). */
 				setPicks(port.liftedPicks(picksOf(get()), id));
-				set({ lifted: id, along, liftedDepth: null, layer: null, selected: null });
+				set({ lifted: id, along, liftedDepth: null, ...shutting("menu"), selected: null });
 			},
 			setLiftedDepth(liftedDepth) {
 				if (get().liftedDepth !== liftedDepth) set({ liftedDepth });
@@ -889,21 +856,21 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				set({ lifted: null, liftedDepth: null });
 				get().release("drag");
 			},
-			openMenu(id, from = "list", reveal = false) {
+			openMenu(id, from = "list", reveal = false, at = NO_ANCHOR) {
 				if (reveal) set({ reveal: { id, seq: (get().reveal?.seq ?? 0) + 1 } });
-				const over = get().layer;
-				const stack = from !== "stack" || !over ? null : (over.stack ?? (over.model.kind === "task" ? { of: over.id, ids: over.model.subtasks } : null));
+				const over = from === "stack" ? menuNow() : null;
+				const stack = !over ? null : (over.stack ?? (over.model.kind === "task" ? { of: over.id, ids: over.model.subtasks } : null));
 				const model = port.menu(id, from, get().dayOffset);
-				set({ layer: { kind: "menu", id, from, model, page: "menu", asking: null, asked: null, stack, repeat: null, many: null }, projectMenu: null, ...(from === "list" ? { selected: null } : {}) });
+				set({ ...opening({ kind: "menu", id, from, model, page: "menu", asking: null, asked: null, stack, repeat: null, many: null, at: over ? over.at : at }), ...(from === "list" ? { selected: null } : {}) });
 			},
 			startRename() {
-				const layer = get().layer;
+				const layer = menuNow();
 				if (!layer) return;
 				const { field, draft, text } = port.rename(layer.id, layer.from, get().dayOffset);
-				set({ entry: field, draft, entryText: text, entrySeq: get().entrySeq + 1, entryPanel: null, layer: field.stack ? { ...layer, asking: null } : null });
+				set({ entry: field, draft, entryText: text, entrySeq: get().entrySeq + 1, ...(field.stack ? restating({ ...layer, asking: null }) : shutting("menu")) });
 			},
 			startNotes() {
-				const layer = get().layer;
+				const layer = menuNow();
 				/** On the full screen the notes are its own editor: the task opens there, the caret in them (F119). */
 				if (layer && (layer.from === "full" || layer.from === "fullSubtask")) {
 					set(closed(get()));
@@ -914,54 +881,58 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			},
 			openFull(id, notes = false) {
 				const s = get();
-				const shown = s.full && topOf(s.full);
-				const ids = shown === id ? s.full!.ids : [...(s.full?.ids ?? []), id];
+				const was = fullNow();
+				const shown = was && topOf(was);
+				const ids = shown === id ? was!.ids : [...(was?.ids ?? []), id];
 				const task = port.full(id);
 				if (!task) return;
 				if (shown && shown !== id) void port.leaveNotes(shown);
-				set({ full: { ids, task, notesFocus: (s.full?.notesFocus ?? 0) + (notes ? 1 : 0) }, ...(s.entry ? NO_ENTRY : {}), layer: null, selected: null });
+				const full: Full = { kind: "full", ids, task, notesFocus: (was?.notesFocus ?? 0) + (notes ? 1 : 0) };
+				set({ ...opening(full), ...(s.entry ? NO_ENTRY : {}), selected: null });
 			},
 			openFullFromMenu() {
-				const layer = get().layer;
+				const layer = menuNow();
 				if (!layer) return;
 				set(closed(get()));
 				get().openFull(layer.id);
 			},
 			fullUp() {
 				const s = get();
-				if (!s.full) return;
-				const shown = topOf(s.full);
-				if (s.full.ids.length > 1) {
+				const full = fullNow();
+				if (!full) return;
+				const shown = topOf(full);
+				if (full.ids.length > 1) {
 					void port.leaveNotes(shown);
-					const ids = s.full.ids.slice(0, -1);
+					const ids = full.ids.slice(0, -1);
 					const task = port.full(ids[ids.length - 1]);
-					if (task) return set({ full: { ...s.full, ids, task }, ...(s.entry ? NO_ENTRY : {}) });
+					if (task) return set({ ...restating({ ...full, ids, task }), ...(s.entry ? NO_ENTRY : {}) });
 				}
-				const parent = s.full.task.parent;
+				const parent = full.task.parent;
 				if (!parent) return;
 				const task = port.full(parent.id);
 				void port.leaveNotes(shown);
-				if (task) set({ full: { ...s.full, ids: [parent.id], task }, ...(s.entry ? NO_ENTRY : {}) });
+				if (task) set({ ...restating({ ...full, ids: [parent.id], task }), ...(s.entry ? NO_ENTRY : {}) });
 			},
 			closeFull() {
 				const s = get();
-				if (!s.full) return;
-				for (const id of s.full.ids) void port.leaveNotes(id);
-				set({ full: null, fullTyping: false, ...(s.entry?.full ? NO_ENTRY : {}) });
+				const full = fullNow();
+				if (!full) return;
+				for (const id of full.ids) void port.leaveNotes(id);
+				set({ ...shutting("full"), fullTyping: false, ...(s.entry?.full || s.entry?.stack ? NO_ENTRY : {}) });
 			},
 			tick(id) {
 				write(port.tick(id));
 			},
 			typeNotes(text) {
-				const full = get().full;
+				const full = fullNow();
 				if (full) port.typeNotes(topOf(full), text);
 			},
 			focusNotes(focused) {
-				const full = get().full;
+				const full = fullNow();
 				if (full) port.focusNotes(topOf(full), focused);
 			},
 			saveNotes() {
-				const full = get().full;
+				const full = fullNow();
 				if (full) write(port.leaveNotes(topOf(full)));
 			},
 			showProject(node) {
@@ -972,7 +943,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				if (get().fullTyping !== fullTyping) set({ fullTyping });
 			},
 			startNewSection() {
-				const layer = get().layer;
+				const layer = menuNow();
 				if (!layer) return;
 				set({ ...closed(get()), namingSection: layer.id });
 			},
@@ -983,36 +954,36 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				if (name !== null) write(port.act(id, { kind: "section", name }, "list", get().dayOffset));
 			},
 			fullPlus() {
-				const full = get().full;
+				const full = fullNow();
 				if (!full) return;
 				const entry = port.subtaskPlace(topOf(full), get().dayOffset, "full");
-				set({ entry, draft: port.entryDraft(entry), entryText: "", entrySeq: get().entrySeq + 1, entryPanel: null, layer: null });
+				set({ entry, draft: port.entryDraft(entry), entryText: "", entrySeq: get().entrySeq + 1, ...shutting("menu") });
 			},
 			startSubtask() {
-				const layer = get().layer;
+				const layer = menuNow();
 				if (!layer) return;
 				const entry = port.subtaskPlace(layer.id, get().dayOffset, layer.from);
-				set({ entry, draft: port.entryDraft(entry), entryText: "", entrySeq: get().entrySeq + 1, entryPanel: null, layer: entry.stack ? { ...layer, asking: null } : null });
+				set({ entry, draft: port.entryDraft(entry), entryText: "", entrySeq: get().entrySeq + 1, ...(entry.stack ? restating({ ...layer, asking: null }) : shutting("menu")) });
 			},
 			menuPage(page) {
-				const layer = get().layer;
-				if (layer && layer.page !== page) set({ layer: { ...layer, page, asking: null } });
+				const layer = menuNow();
+				if (layer && layer.page !== page) set(restating({ ...layer, page, asking: null }));
 			},
 			ask(asking) {
-				const layer = get().layer;
-				if (layer && layer.asking !== asking) set({ layer: { ...layer, asking, asked: asking === null ? layer.asking : null } });
+				const layer = menuNow();
+				if (layer && layer.asking !== asking) set(restating({ ...layer, asking, asked: asking === null ? layer.asking : null }));
 			},
 			pick(action) {
-				const layer = get().layer;
+				const layer = menuNow();
 				if (!layer) return;
 				/** Remove repeat is the page's write itself: the rule changed there goes unwritten. */
-				if (action.kind === "repeat" && layer.repeat) set({ layer: { ...layer, repeat: { ...layer.repeat, changed: false } } });
+				if (action.kind === "repeat" && layer.repeat) set(restating({ ...layer, repeat: { ...layer.repeat, changed: false } }));
 				const many = layer.many;
 				afterClose(() => (many ? port.actAll(many, action, get().dayOffset) : port.act(layer.id, action, layer.from, get().dayOffset)));
 				if (many) get().clearPicks();
 			},
 			startFirstStep() {
-				const layer = get().layer;
+				const layer = menuNow();
 				if (layer?.model.kind !== "task") return;
 				const { dayOffset } = get();
 				const view = share(get().read, port.firstStepView(layer.id, dayOffset));
@@ -1028,18 +999,18 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			fold(id) {
 				write(port.fold(id));
 			},
-			openSectionMenu(list, id) {
+			openSectionMenu(list, id, at = NO_ANCHOR) {
 				const row = get().shown.lists[list].rows.find((r) => r.id === id);
 				if (row?.kind !== "section" || !row.menu) return;
-				set({ layer: { kind: "menu", id, from: "list", model: { kind: "section", list, section: row.section, title: row.title, ...row.menu }, page: "menu", asking: null, asked: null, stack: null, repeat: null, many: null }, selected: null });
+				set({ ...opening({ kind: "menu", id, from: "list", model: { kind: "section", list, section: row.section, title: row.title, ...row.menu }, page: "menu", asking: null, asked: null, stack: null, repeat: null, many: null, at }), selected: null });
 			},
 			startSectionRename() {
-				const layer = get().layer;
+				const layer = menuNow();
 				if (layer?.model.kind !== "section") return;
-				set({ layer: null, sectionField: { row: layer.id, list: layer.model.list, section: layer.model.section } });
+				set({ ...shutting("menu"), sectionField: { row: layer.id, list: layer.model.list, section: layer.model.section } });
 			},
 			removeSection() {
-				const layer = get().layer;
+				const layer = menuNow();
 				const model = layer?.model;
 				if (model?.kind === "section") afterClose(() => port.removeSection(model.list, get().dayOffset, model.section));
 			},
@@ -1056,12 +1027,12 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				run?.();
 			},
 			actHere(action) {
-				const layer = get().layer;
+				const layer = menuNow();
 				if (!layer) return;
 				/** The menu stays on its page with the task as the file now has it: the core's key is fresh after a write. */
 				const follow = (id: string | null) => {
-					const now = get().layer;
-					if (id !== null && now && now.id === layer.id && id !== layer.id) set({ layer: { ...now, id } });
+					const now = menuNow();
+					if (id !== null && now && now.id === layer.id && id !== layer.id) set(restating({ ...now, id }));
 				};
 				if (layer.many) {
 					/** A label or a project on them all keeps the menu and the picks for the next (F143, F144): the menu drawn for them as they now stand. */
@@ -1069,8 +1040,8 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 					return write(
 						port.actAll(many, action, get().dayOffset).then((ids) => {
 							const kept = ids.flatMap((id) => (id === null ? [] : [id]));
-							const now = get().layer;
-							if (now?.many === many && kept.length > 0) set({ layer: { ...now, many: kept, model: port.bulkMenu(kept, get().dayOffset) } });
+							const now = menuNow();
+							if (now?.many === many && kept.length > 0) set(restating({ ...now, many: kept, model: port.bulkMenu(kept, get().dayOffset) }));
 						}),
 					);
 				}
@@ -1081,35 +1052,39 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				else get().pick({ kind: "newProject", name });
 			},
 			closeLayer() {
-				if (get().layer) set(closed(get()));
+				if (menuNow()) set(closed(get()));
 			},
 			menuRepeat(change) {
-				const layer = get().layer;
+				const layer = menuNow();
 				if (!layer || layer.model.kind !== "task") return;
 				const page = port.repeatEdit(layer.repeat?.page ?? layer.model.repeat, change);
-				if (page) set({ layer: { ...layer, repeat: { page, changed: true } } });
+				if (page) set(restating({ ...layer, repeat: { page, changed: true } }));
 			},
 			entryRepeatTap(change) {
-				const { entryRepeat, draft } = get();
-				const page = entryRepeat && port.repeatEdit(entryRepeat, change);
-				if (page) set({ entryRepeat: page, draft: { ...draft, repeat: page.draft.rule } });
+				const { layers, draft } = get();
+				const panel = layerOf(layers, "panel");
+				const page = panel?.repeat && port.repeatEdit(panel.repeat, change);
+				if (panel && page) set({ ...restating({ ...panel, repeat: page }), draft: { ...draft, repeat: page.draft.rule } });
 			},
 			removeEntryRepeat() {
-				set({ draft: { ...get().draft, repeat: null }, entryPanel: null, entryRepeat: null });
+				set({ draft: { ...get().draft, repeat: null }, ...shutting("panel") });
 			},
 			openEntry(at) {
 				const entry = at && port.entryAt({ at, renaming: null, stack: false });
-				set({ entry, entrySeq: get().entrySeq + 1, entryPanel: null, layer: null, entryText: "", draft: entry ? port.entryDraft(entry) : NO_DRAFT });
+				set({ entry, entrySeq: get().entrySeq + 1, ...shutting("menu"), entryText: "", draft: entry ? port.entryDraft(entry) : NO_DRAFT });
 			},
 			liftMenu(menuLifted) {
 				if (get().menuLifted !== menuLifted) set({ menuLifted });
 			},
-			showEntryPanel(entryPanel) {
-				if (get().entryPanel !== entryPanel) set({ entryPanel, entryRepeat: entryPanel === "repeat" ? (get().bar?.repeat ?? null) : null });
+			showEntryPanel(panel) {
+				const { layers, entry, bar } = get();
+				if (panel === null) return set(shutting("panel"));
+				if (!entry || layerOf(layers, "panel")?.panel === panel) return;
+				set(opening({ kind: "panel", panel, repeat: panel === "repeat" ? (bar?.repeat ?? null) : null }));
 			},
 			escapeEntry() {
-				const { entryPanel, entry } = get();
-				if (entryPanel !== null) return set({ entryPanel: null });
+				const { layers, entry } = get();
+				if (layerOf(layers, "panel")) return set(shutting("panel"));
 				get().openEntry(null);
 				if (entry?.renaming && !entry.stack) focusOn(entry.renaming);
 			},
@@ -1133,7 +1108,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			},
 			nameEntryProject(name) {
 				const back = name === null || port.blankProjectName(name);
-				set({ entryPanel: back ? "project" : null, entrySeq: get().entrySeq + 1 });
+				set({ ...(back ? opening({ kind: "panel", panel: "project", repeat: null }) : shutting("panel")), entrySeq: get().entrySeq + 1 });
 				if (back) return;
 				const made = port.newProject(name).then((project) => {
 					const { entry, draft } = get();
@@ -1156,7 +1131,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			toggleSection() {
 				const draft = get().draft;
 				if (!offers("newSection")) return;
-				set({ draft: { ...draft, section: !draft.section }, entryPanel: null });
+				set({ draft: { ...draft, section: !draft.section }, ...shutting("panel") });
 			},
 			entryPlace(choice, date, reach) {
 				const { entry, stop } = get();
@@ -1167,7 +1142,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				/** Another day than today stands past the calendar, where the ribbon turns the days (Decision 127); a list out of sight, the stop that shows it. */
 				const next = to.at.dayOffset !== 0 || get().view.layout.swipe !== "pages" ? "calendar" : stopShowing(stop, where);
 				/** The field opens again at its new place, with what was typed (a new field brought into sight, F193). */
-				set({ entry: to, entrySeq: get().entrySeq + 1, entryPanel: null, ...(next === stop ? {} : { stop: next }) });
+				set({ entry: to, entrySeq: get().entrySeq + 1, ...(next === stop ? {} : { stop: next }) });
 			},
 			plusTap(shown) {
 				get().openEntry(port.newTaskPlace(get().dayOffset, shown));
@@ -1198,11 +1173,11 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 					draft: done.draft,
 					entryText: "",
 					entrySeq: get().entrySeq + 1,
-					entryPanel: null,
+					...shutting("panel"),
 					/** The new name on every card at once, until the write is read back (F298). */
 					...(face ? { shown: { ...shown, cards: { ...shown.cards, [face.id]: face } } } : {}),
 					/** A field in a menu's stack ends with the menu. */
-					...(entry.stack && !done.next ? { layer: null } : {}),
+					...(entry.stack && !done.next ? shutting("menu") : {}),
 				});
 				if (done.write) write(done.write);
 				if (next && entry.renaming && !entry.stack && !done.next) focusOn(entry.renaming);
@@ -1219,19 +1194,21 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				void port.createFile();
 			},
 			openSheet(sheet) {
-				if (get().sheet === sheet) return;
-				set({ sheet, layer: null, ...(sheet === "search" ? { found: NOTHING_FOUND } : {}) });
+				const layers = get().layers;
+				if (sheet === null) return set({ layers: shutLayer(shutLayer(layers, "more"), "search") });
+				if (layerOf(layers, sheet)) return;
+				set({ ...opening({ kind: sheet }), ...(sheet === "search" ? { found: NOTHING_FOUND } : {}) });
 			},
 			searchFor(query) {
 				const asked = ++searches;
 				if (query === "") return set({ found: NOTHING_FOUND });
 				void port.search(query).then((groups) => {
-					if (asked === searches && get().sheet === "search") set({ found: { query, groups } });
+					if (asked === searches && layerOf(get().layers, "search")) set({ found: { query, groups } });
 				});
 			},
 			goToFound(id) {
 				searches++;
-				set({ sheet: null, found: NOTHING_FOUND });
+				set({ ...shutting("search"), found: NOTHING_FOUND });
 				write(
 					port.reveal(id).then((at) => {
 						if (!at) return;
@@ -1247,12 +1224,12 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				if (get().ringed !== null) set({ ringed: null });
 			},
 			pressMore(id) {
-				set({ sheet: null });
+				set(shutting("more"));
 				port.pressMore(id);
 			},
 			setPicking(on) {
 				setPicks(port.setPicking(picksOf(get()), on));
-				if (on) set({ sheet: null });
+				if (on) set(shutting("more"));
 			},
 			clearPicks() {
 				setPicks(port.noPicks);
@@ -1263,16 +1240,16 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			listDoes(list) {
 				return port.listDoes(list);
 			},
-			openBulk() {
+			openBulk(at = NO_ANCHOR) {
 				const { picked, dayOffset } = get();
 				if (picked.length === 0) return;
-				set({ sheet: null, layer: { kind: "menu", id: picked[0], from: "list", model: port.bulkMenu(picked, dayOffset), page: "menu", asking: null, asked: null, stack: null, repeat: null, many: picked } });
+				set(opening({ kind: "menu", id: picked[0], from: "list", model: port.bulkMenu(picked, dayOffset), page: "menu", asking: null, asked: null, stack: null, repeat: null, many: picked, at }));
 			},
-			tapPick(id, list, keys) {
+			tapPick(id, list, keys, at = NO_ANCHOR) {
 				const cards = get().shown.lists[list].rows.flatMap((row) => (row.kind === "task" ? [row.id] : []));
 				const tap = port.tapPick(picksOf(get()), id, list, cards, keys);
 				setPicks(tap.picks);
-				if (tap.opens === "bulk") get().openBulk();
+				if (tap.opens === "bulk") get().openBulk(at);
 				return tap.took;
 			},
 			carriedWith(id) {

@@ -5,7 +5,7 @@ import { mockFile } from "../../../obsidian/stand/mockData";
 import { columnsOf, reachOf, stopShowing } from "../../../obsidian/ui/engine/layout/columns";
 import { LAYER_MS } from "../../../obsidian/ui/engine/layers/motion";
 import { share } from "../../../obsidian/ui/engine/store/share";
-import { createScreenStore, type ScreenStore } from "../../../obsidian/ui/engine/store";
+import { layerOf, createScreenStore, type ScreenStore } from "../../../obsidian/ui/engine/store";
 import { settled, standPort } from "./standPort";
 
 const NOW = new Date(2026, 10, 18, 14, 20);
@@ -67,11 +67,11 @@ describe("the screen's store", () => {
 		store.getState().start();
 		const id = store.getState().shown.lists.inbox.rows.find((r) => r.kind === "task")!.id;
 		store.getState().openMenu(id);
-		const model = store.getState().layer!.model;
+		const model = layerOf(store.getState().layers, "menu")!.model;
 		const when = model.kind === "task" ? model.layout.find((group) => group.group === "when")!.actions : [];
 		expect(when.map((action) => action.id)).toEqual(["today", "tomorrow", "pickDate", "repeat"]);
 		store.getState().pick({ kind: "date", date: when[0].date });
-		expect(store.getState().layer).toBeNull();
+		expect(layerOf(store.getState().layers, "menu")).toBeNull();
 		expect(titles(store, "day")).not.toContain(model.title);
 		await new Promise((resolve) => setTimeout(resolve, LAYER_MS.close + 20));
 		expect(titles(store, "day")).not.toContain(model.title);
@@ -89,12 +89,12 @@ describe("one rule for a menu whose task the screen no longer shows (review of p
 		store.getState().start();
 		const id = store.getState().shown.lists.inbox.rows.find((r) => r.kind === "task")!.id;
 		store.getState().openMenu(id);
-		expect(store.getState().layer?.id).toBe(id);
+		expect(layerOf(store.getState().layers, "menu")?.id).toBe(id);
 		const without = structuredClone(file);
 		without.inbox[0].tasks.shift();
 		source.reset(without);
 		await settled();
-		expect(store.getState().layer).toBeNull();
+		expect(layerOf(store.getState().layers, "menu")).toBeNull();
 	});
 });
 

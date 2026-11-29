@@ -1,9 +1,9 @@
 import { memo, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { IconName } from "../../shared/icons";
-import { type BlockLook, MenuLayer, secondaryClick, useMenuFrom, useMenuOrigin } from "../layers/Layers";
+import { MenuLayer, secondaryClick, useMenuFrom } from "../layers/Layers";
 import { monthGrid, monthOf, monthTitle } from "../layout/month";
 import type { ListPlaceId, MenuAction, MenuActionGroup, MenuStatusId, ReminderKind, RepeatChange, TaskMenuActionId, TaskMenuModel } from "../port";
-import { type Asking, type Layer, useScreen, useScreenApi } from "../store";
+import { type Asking, type BlockLook, layerOf, type Menu, useScreen, useScreenApi } from "../store";
 import { CardFace, type OnLink } from "./Card";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
@@ -30,7 +30,7 @@ export const PLACE_ICONS: Readonly<Record<ListPlaceId | "date", IconName>> = { i
 type Offered = MenuActionGroup<TaskMenuActionId>["actions"][number];
 
 interface MenuSteps {
-	menuPage(page: Layer["page"]): void;
+	menuPage(page: Menu["page"]): void;
 	ask(what: Asking | null): void;
 	startRename(): void;
 	startSubtask(): void;
@@ -125,19 +125,17 @@ export function tileRows<T>(tiles: readonly T[]): readonly (readonly T[])[] {
 export const TaskMenu = memo(function TaskMenu() {
 	const api = useScreenApi();
 	const { layerRoot } = useHost();
-	const origin = useMenuOrigin();
 	/** The menu for several picked tasks is `BulkMenu`'s. */
-	const layer = useScreen((s) => (s.layer?.many ? null : s.layer));
+	const layer = useScreen((s) => {
+		const menu = layerOf(s.layers, "menu");
+		return menu?.many ? null : menu;
+	});
 	/** A field typed in the menu itself: a stack's card renamed in its place, or a new subtask at the stack's end (F108). */
 	const typing = useScreen((s) => (s.entry?.stack ? (s.entry.renaming === null ? "subtask" : "rename") : null));
-	const last = useRef<{ layer: Layer; reference: Element | null; look: BlockLook | null; seq: number } | null>(null);
-	const was = useRef<Layer | null>(null);
-	/** Opened afresh: from the element pressed now; another page or a question of the same menu keeps it. */
-	if (layer && layer !== was.current) {
-		const fresh = was.current === null || !last.current;
-		/** A subtask's menu over its task's (F107) takes the sheet as it stands: the copy and the stack stay, the panel under them. */
-		last.current = fresh ? { layer, reference: origin.element, look: origin.look, seq: (last.current?.seq ?? 0) + 1 } : { ...last.current!, layer };
-	}
+	const last = useRef<{ layer: Menu; seq: number } | null>(null);
+	const was = useRef<Menu | null>(null);
+	/** Opened afresh: a new layer to fade in; another page or a question of the same menu, or a subtask's menu over its task's (F107, standing where it stood: `openMenu`), redraws it in place. */
+	if (layer && layer !== was.current) last.current = { layer, seq: was.current === null || !last.current ? (last.current?.seq ?? 0) + 1 : last.current.seq };
 	was.current = layer;
 	const shown = last.current;
 	if (!shown) return null;
@@ -158,7 +156,7 @@ export const TaskMenu = memo(function TaskMenu() {
 			onGone={api.getState().layerGone}
 			escapes={typing === null}
 			root={layerRoot}
-			reference={shown.reference}
+			reference={shown.layer.at.element}
 			label={model.kind === "event" ? "Event menu" : model.kind === "section" ? "Section menu" : "Task menu"}
 			over={
 				<>
@@ -167,7 +165,7 @@ export const TaskMenu = memo(function TaskMenu() {
 							<span className="tc-group-name">{model.title}</span>
 						</div>
 					) : (
-						<MenuCopy id={shown.layer.stack?.of ?? shown.layer.id} look={shown.look} notes={model.kind === "task" && !shown.layer.stack && typing === null ? model.peek : null} notesOf={model.kind === "task" ? model.peekTask : null} />
+						<MenuCopy id={shown.layer.stack?.of ?? shown.layer.id} look={shown.layer.at.look} notes={model.kind === "task" && !shown.layer.stack && typing === null ? model.peek : null} notesOf={model.kind === "task" ? model.peekTask : null} />
 					)}
 					{shown.layer.stack ? (
 						<Stack ids={shown.layer.stack.ids} typing={false} renaming={typing === "rename" ? shown.layer.id : null} pressed={shown.layer.id} />
@@ -186,7 +184,7 @@ export const TaskMenu = memo(function TaskMenu() {
 });
 
 /** The groups of a task's menu on its page (the menu itself, Pick a date, the Reminder kinds, the projects and a new one's name), all under its copy. */
-export function taskGroups(layer: Layer, typing: boolean, model: TaskMenuModel, steps: MenuSteps): readonly ReactNode[] {
+export function taskGroups(layer: Menu, typing: boolean, model: TaskMenuModel, steps: MenuSteps): readonly ReactNode[] {
 	const { pick } = steps;
 	/** Typing in the menu: the panel gives its room to the field (the plugin's `giveToField`). */
 	if (typing) return [];
@@ -402,7 +400,7 @@ function MenuCopy({ id, look, notes, notesOf }: { readonly id: string; readonly 
 		if (link.kind === "note") vault?.open(link.target);
 		else win.open(link.target, "_blank", "noopener");
 	};
-	const face = useScreen((s) => s.shown.cards[id] ?? s.full?.task.faces[id]);
+	const face = useScreen((s) => s.shown.cards[id] ?? layerOf(s.layers, "full")?.task.faces[id]);
 	const block = useScreen((s) => s.shown.day.blocks.find((b) => b.id === id));
 	const event = useScreen((s) => s.shown.day.events.find((e) => e.id === id) ?? s.shown.day.allDay.find((e) => e.id === id));
 	const selected = useScreen((s) => s.selected === id);

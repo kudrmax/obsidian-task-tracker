@@ -1,16 +1,11 @@
 import { DESIGN } from "../../shared/design";
 import type { DividerStop, ProjectsData, ScreenPort } from "../port";
+import { type Layer, layerOf, openLayer, restateLayer, shutLayer } from "./layers";
 
-/** The project menu open over the filter's name (F216–F219): its page, the menu or Delete's question. */
-export interface ProjectMenuState {
-	readonly asking: boolean;
-}
-
-/** What the store keeps of the projects (F205–F219): the port's projects, the project menu, the name renamed in place. */
+/** What the store keeps of the projects (F205–F219): the port's projects, the name renamed in place; the project menu is a layer of the stack (`layers.ts`). */
 export interface ProjectsState {
 	/** The projects' panel, the filter and the top row as the port gives them; null for a screen fixed to its project (a note's block). */
 	readonly projects: ProjectsData | null;
-	readonly projectMenu: ProjectMenuState | null;
 	/** The filter's name is its own field (Rename, F216). */
 	readonly renamingProject: boolean;
 	/** The docked tree's width as its divider set it (F54), px; null: the design's. Kept on the device by the host. */
@@ -82,8 +77,8 @@ export function projectsSlice(
 	port: ScreenPort,
 	wide: boolean,
 	treeWidth: number | null,
-	get: () => ProjectsState & { readonly layer: unknown; readonly viewMenu: boolean },
-	set: (patch: Partial<ProjectsState> & { readonly layer?: null; readonly viewMenu?: boolean }) => void,
+	get: () => ProjectsState & { readonly layers: readonly Layer[] },
+	set: (patch: Partial<ProjectsState> & { readonly layers?: readonly Layer[] }) => void,
 	write: (done: Promise<unknown>) => void,
 ): ProjectsState & ProjectsActions {
 	const menuName = () => get().projects?.filter?.menu?.name ?? null;
@@ -107,12 +102,11 @@ export function projectsSlice(
 	/** The menu closes and `act` writes over the project it was opened on. */
 	const fromMenu = (act: (name: string) => Promise<unknown>) => {
 		const name = menuName();
-		set({ projectMenu: null });
+		set({ layers: shutLayer(get().layers, "project") });
 		if (name !== null) write(act(name));
 	};
 	return {
 		projects: port.projects(wide),
-		projectMenu: null,
 		renamingProject: false,
 		treeOver: null,
 		treeGap: null,
@@ -200,13 +194,13 @@ export function projectsSlice(
 			write(port.clearFilter());
 		},
 		openProjectMenu() {
-			if (get().projects?.filter?.menu) set({ projectMenu: { asking: false }, layer: null, viewMenu: false });
+			if (get().projects?.filter?.menu) set({ layers: openLayer(get().layers, { kind: "project", asking: false }) });
 		},
 		closeProjectMenu() {
-			if (get().projectMenu) set({ projectMenu: null });
+			set({ layers: shutLayer(get().layers, "project") });
 		},
 		askDeleteProject(asking) {
-			if (get().projectMenu) set({ projectMenu: { asking } });
+			if (layerOf(get().layers, "project")) set({ layers: restateLayer(get().layers, { kind: "project", asking }) });
 		},
 		deleteProject() {
 			fromMenu((name) => port.deleteProject(name));
@@ -219,7 +213,7 @@ export function projectsSlice(
 			fromMenu((name) => port.setProjectNote(name, link));
 		},
 		startProjectRename() {
-			if (menuName() !== null) set({ projectMenu: null, renamingProject: true });
+			if (menuName() !== null) set({ layers: shutLayer(get().layers, "project"), renamingProject: true });
 		},
 		endProjectRename(name) {
 			const from = menuName();

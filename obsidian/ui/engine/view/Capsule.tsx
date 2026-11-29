@@ -1,8 +1,7 @@
 import { memo, useState } from "react";
 import { isIconName } from "../../shared/icons";
-import { useOriginSetter } from "../layers/Layers";
 import { Popover } from "../layers/Popover";
-import { useScreen, useScreenApi } from "../store";
+import { layerOf, useScreen, useScreenApi } from "../store";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
 import { RowGroup, type RowSpec } from "./MenuRows";
@@ -52,7 +51,6 @@ function UndoMore() {
 function CrossCount() {
 	const api = useScreenApi();
 	const count = useScreen((s) => s.picked.length);
-	const standBy = useOriginSetter();
 	return (
 		<>
 			<button type="button" className="tc-btn is-icon is-plain tc-select-exit" aria-label="Stop selecting" title="Stop selecting" onClick={() => api.getState().setPicking(false)}>
@@ -63,10 +61,7 @@ function CrossCount() {
 				className={`tc-btn is-icon is-plain tc-select-num${count === 0 ? " is-off" : ""}`}
 				aria-label="Picked tasks"
 				aria-disabled={count === 0}
-				onClick={(event) => {
-					standBy(event.currentTarget);
-					api.getState().openBulk();
-				}}
+				onClick={(event) => api.getState().openBulk({ element: event.currentTarget, look: null })}
 			>
 				{count}
 			</button>
@@ -88,7 +83,7 @@ export function ControlCopy({ of }: { readonly of: "capsule" | "picks" | "circle
 function MoreMenu({ capsule }: { readonly capsule: Element | null }) {
 	const api = useScreenApi();
 	const { layerRoot } = useHost();
-	const open = useScreen((s) => s.sheet === "more");
+	const open = useScreen((s) => layerOf(s.layers, "more") !== null);
 	const offered = useScreen((s) => s.moreRows);
 	const rows: RowSpec[] = [
 		{ label: "Search", icon: "search", onPick: () => api.getState().openSheet("search") },
@@ -110,17 +105,7 @@ export const PickedButton = memo(function PickedButton() {
 	const api = useScreenApi();
 	const none = useScreen((s) => s.picked.length === 0);
 	const hidden = useScreen((s) => !s.picking || s.gesture === "drag");
-	const standBy = useOriginSetter();
-	return (
-		<PickedCircle
-			off={none}
-			hidden={hidden}
-			onPress={(button) => {
-				standBy(button);
-				api.getState().openBulk();
-			}}
-		/>
-	);
+	return <PickedCircle off={none} hidden={hidden} onPress={(button) => api.getState().openBulk({ element: button, look: null })} />;
 });
 
 function PickedCircle({ off, hidden, onPress }: { readonly off: boolean; readonly hidden: boolean; readonly onPress: (button: HTMLElement) => void }) {
