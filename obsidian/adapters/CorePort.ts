@@ -358,7 +358,7 @@ export class CorePort implements ScreenPort {
 		/** Where the screen stands: its view is the main screen's, or the block's of its note. */
 		private readonly screen: ScreenPlace,
 	) {
-		if (fixed) this.use(fixed);
+		if (fixed) this.setContext(fixed);
 		this.entry = new CoreEntry(shared.core, shared.drawing, () => this.reader, () => this.refresh(), shared.queue, () => this.filter(), () => this.projectsList(), (id) => this.item(id));
 		this.fulls = new FullScreens(shared.core.tasks, shared.drawing, () => this.reader, (job) => this.written(job, undefined));
 	}
@@ -438,8 +438,13 @@ export class CorePort implements ScreenPort {
 		return this.shared.eventsOf(date);
 	}
 
-	read(dayOffset: number, context?: ScreenContext): ScreenData {
-		this.use(context);
+	setContext(context: ScreenContext): void {
+		this.context = context.node ?? EVERY;
+		this.project = context.project ?? null;
+		this.done = context.done === true;
+	}
+
+	read(dayOffset: number): ScreenData {
 		return this.drawnNow(dayOffset);
 	}
 
@@ -587,8 +592,7 @@ export class CorePort implements ScreenPort {
 		return { minute, label: this.core.days.clockAt(minute) };
 	}
 
-	preview(id: string, to: Destination, context?: ScreenContext): ScreenData {
-		this.use(context);
+	preview(id: string, to: Destination): ScreenData {
 		if (this.changedOutside(id)) return this.given.get(this.givenKey(to.dayOffset)) ?? this.read(to.dayOffset);
 		const move = this.moveOf(id, to);
 		const date = this.dateOf(to.dayOffset);
@@ -636,8 +640,7 @@ export class CorePort implements ScreenPort {
 		return move.kind !== "drop" || this.reader.takes(move.tasks.map((task) => task.from), move.to);
 	}
 
-	stretched(id: string, dayOffset: number, edge: Edge, minute: number, context?: ScreenContext): ScreenData {
-		this.use(context);
+	stretched(id: string, dayOffset: number, edge: Edge, minute: number): ScreenData {
 		const date = this.dateOf(dayOffset);
 		const span = this.reader.stretch(id, date, edge, minute);
 		return this.drawn(date, span && { id, start: span.start, end: span.end > span.start ? span.end : null });
@@ -662,8 +665,7 @@ export class CorePort implements ScreenPort {
 		}, undefined);
 	}
 
-	firstStepView(id: string, dayOffset: number, context?: ScreenContext): ScreenData {
-		this.use(context);
+	firstStepView(id: string, dayOffset: number): ScreenData {
 		const item = this.item(id);
 		const date = this.dateOf(dayOffset);
 		if (!item) return this.drawnNow(dayOffset);
@@ -717,10 +719,9 @@ export class CorePort implements ScreenPort {
 		return this.written(() => this.core.tasks.moveGroup(move.list, move.name, move.place), undefined);
 	}
 
-	previewSection(list: ListId, dayOffset: number, section: string, before: string | null, context?: ScreenContext): ScreenData {
-		this.use(context);
+	previewSection(list: ListId, dayOffset: number, section: string, before: string | null): ScreenData {
 		const move = this.groupMove(list, dayOffset, section, before);
-		if (!move) return this.read(dayOffset, context);
+		if (!move) return this.read(dayOffset);
 		const date = this.dateOf(dayOffset);
 		const screen = this.reader.groupPreview(move.list, move.name, move.place, date);
 		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plates());
@@ -1200,13 +1201,6 @@ export class CorePort implements ScreenPort {
 	/** The node By project's list is read for: the screen's, none for All. */
 	private node(): ProjectsNodeId | undefined {
 		return this.context === EVERY ? undefined : this.context;
-	}
-
-	/** The screen drawn in `context` (every task when absent) from now on. */
-	private use(context: ScreenContext | undefined): void {
-		this.context = context?.node ?? EVERY;
-		this.project = context?.project ?? null;
-		this.done = context?.done === true;
 	}
 
 	/** The node the screen is filtered by and the project a new task starts with, as the quick entry and a drop take them; null for every task. */

@@ -16,7 +16,10 @@ async function byProject(node: string | null): Promise<{ port: CorePort; fileTex
 	await port.setViewMode("byProject");
 	if (node) await port.chooseProject(node);
 	await settle();
-	const rows = () => port.read(0, port.projects(true)!.context).lists.projects.rows;
+	const rows = () => {
+		port.setContext(port.projects(true)!.context);
+		return port.read(0).lists.projects.rows;
+	};
 	return { port, fileText: () => core.file.text ?? "", rows };
 }
 
@@ -38,13 +41,14 @@ describe("By project through CorePort (F229–F237, Decision 165)", () => {
 		const before = rows().filter((row) => row.kind === "task").slice(-1)[0].id;
 		const to = { list: "projects" as const, before, section: head.id, dayOffset: 0, depth: 0 };
 		const context = port.projects(true)!.context;
-		port.read(0, context);
+		port.setContext(context);
+		port.read(0);
 		expect(port.takes(card.id, to)).toBe(true);
 		expect(port.changes(card.id, to)).toBe(true);
-		const title = port.read(0, context).cards[card.id].title;
+		const title = port.read(0).cards[card.id].title;
 		port.ready(card.id, to);
 		await settle();
-		expect(port.preview(card.id, to, context).lists.projects.rows.length).toBeGreaterThan(0);
+		expect(port.preview(card.id, to).lists.projects.rows.length).toBeGreaterThan(0);
 		await port.move(card.id, to);
 		const line = fileText().split("\n").find((l) => l.includes(title))!;
 		expect(line).toContain("🗂️ Ремонт");
@@ -57,7 +61,8 @@ describe("By project through CorePort (F229–F237, Decision 165)", () => {
 		expect(at?.list).toBe("projects");
 		await port.pickNode("done", true);
 		await settle();
-		port.read(0, port.projects(true)!.context);
+		port.setContext(port.projects(true)!.context);
+		port.read(0);
 		expect(port.newTaskPlace(0, ["projects"])).toBeNull();
 	});
 });

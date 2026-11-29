@@ -10,7 +10,7 @@ const NO_DRAFT: EntryDraft = { level: null, labels: [], projects: [], descriptio
 async function typedInLeaf(withBlock: boolean): Promise<string> {
 	const source = await standPort(NOW);
 	const leaf = source.port.within();
-	if (withBlock) source.port.within(HOME).read(0, HOME);
+	if (withBlock) source.port.within(HOME).read(0);
 	leaf.read(0);
 	const field = { at: leaf.listEnd("inbox", 0)!, renaming: null, stack: false };
 	await leaf.commit(field, "Из главного экрана", leaf.entryDraft(field), false).write;
@@ -27,7 +27,7 @@ describe("each screen's port keeps its own context", () => {
 		const run = async (withBlock: boolean) => {
 			const source = await standPort(NOW);
 			const leaf = source.port.within();
-			if (withBlock) source.port.within(HOME).read(0, HOME);
+			if (withBlock) source.port.within(HOME).read(0);
 			const data = leaf.read(0);
 			const id = data.lists.inbox.rows.find((row) => row.kind === "task")!.id;
 			await leaf.move(id, { list: "inbox", before: null, dayOffset: 0 });
@@ -40,7 +40,7 @@ describe("each screen's port keeps its own context", () => {
 	it("a new task in a project's block starts with that project, and is written with it", async () => {
 		const source = await standPort(NOW);
 		const block = source.port.within(HOME);
-		block.read(0, HOME);
+		block.read(0);
 		const field = { at: block.listEnd("inbox", 0)!, renaming: null, stack: false };
 		const draft = block.entryDraft(field);
 		expect(draft.projects).toEqual(["Дом"]);

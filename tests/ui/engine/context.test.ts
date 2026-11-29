@@ -21,9 +21,9 @@ describe("a change of context (F23, Decision 132)", async () => {
 		store.getState().setContext({ node: "project:Дом", project: "Дом" });
 		const { left, read } = store.getState();
 		expect(Object.keys(left)).toEqual(["1"]);
-		expect(titles(left[1].read)).toEqual(titles(port.read(1, { node: "project:Дом", project: "Дом" })));
-		expect(titles(left[1].shown)).toEqual(titles(port.read(1, { node: "project:Дом", project: "Дом" })));
-		expect(titles(read)).toEqual(titles(port.read(0, { node: "project:Дом", project: "Дом" })));
+		expect(titles(left[1].read)).toEqual(titles(port.read(1)));
+		expect(titles(left[1].shown)).toEqual(titles(port.read(1)));
+		expect(titles(read)).toEqual(titles(port.read(0)));
 	});
 
 	it("counts the contexts and starts with nothing come or gone: the new context draws in place", async () => {
@@ -49,7 +49,9 @@ describe("a change of context (F23, Decision 132)", async () => {
 	it("closes a menu whose task the new context doesn't show, and keeps one whose task it does", async () => {
 		const { port, store } = await screen();
 		const day = port.read(0);
-		const home = port.read(0, { node: "project:Дом", project: "Дом" });
+		port.setContext({ node: "project:Дом", project: "Дом" });
+		const home = port.read(0);
+		port.setContext({ node: null, project: null });
 		const theirs = day.lists.day.rows.find((row) => row.kind === "task" && row.id in home.cards)!.id;
 		const other = day.lists.day.rows.find((row) => row.kind === "task" && !(row.id in home.cards))!.id;
 		store.getState().openMenu(theirs);

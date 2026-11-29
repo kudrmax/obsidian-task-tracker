@@ -16,6 +16,7 @@ async function screen(text: string | null = FILE) {
 	return { made, port, errors };
 }
 
+const titles = (data: ScreenData, list: "inbox" | "soon" | "day") => data.lists[list].rows.flatMap((row) => (row.kind === "task" ? [data.cards[row.id].title] : []));
 const sections = (data: ScreenData) => data.lists.soon.rows.flatMap((row) => (row.kind === "section" ? [row.section] : []));
 const idOf = (data: ScreenData, title: string) => Object.values(data.cards).find((card) => card.title === title)!.id;
 
@@ -71,5 +72,25 @@ describe("every write of the port goes through the one write queue (#48)", () =>
 		await Promise.all([repeat, fold]);
 		expect(errors).toEqual([]);
 		expect(made.file.text).toContain("🔁");
+	});
+});
+
+describe("the screen's context (#48)", () => {
+	it("is what `setContext` set last: reads draw in it and never change it, a new task starts in it", async () => {
+		const { port } = await screen();
+		const draftProjects = () => {
+			const field = { at: port.listEnd("inbox", 0)!, renaming: null, stack: false };
+			const { projects } = port.entryDraft(field);
+			port.entryEnded(field);
+			return projects;
+		};
+		port.setContext({ node: "project:Дом", project: "Дом" });
+		port.read(0);
+		port.read(1);
+		expect(titles(port.read(0), "inbox")).toEqual([]);
+		expect(draftProjects()).toEqual(["Дом"]);
+		port.setContext({ node: null, project: null });
+		expect(titles(port.read(0), "inbox")).toEqual(["Alpha", "Beta", "Gamma", "Delta", "Delta's step"]);
+		expect(draftProjects()).toEqual([]);
 	});
 });
