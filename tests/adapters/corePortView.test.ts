@@ -71,7 +71,7 @@ describe("CorePort's view", () => {
 		const { port, core } = await corePortOver(TREE, NOW);
 		const asks = vi.spyOn(core.tasks, "projectsScreen");
 		/** A read of the file, as a write or Sync brings one. */
-		const fileRead = () => (port as unknown as { refresh(): Promise<void> }).refresh();
+		const fileRead = () => (port as unknown as { screen: { refresh(): Promise<void> } }).screen.refresh();
 		const note = port.within({ node: projectNodeOf("Дом"), project: "Дом" }, { wide: true, note: "Дом.md" });
 		note.read(0);
 		await vi.waitFor(() => expect(note.read(0).lists.projects.rows.length).toBeGreaterThan(0));
