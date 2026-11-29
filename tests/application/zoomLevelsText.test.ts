@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ZOOM_LEVELS, formatZoomLevels, parseZoomLevels } from "../../core/application/contracts";
+import { formatZoomLevels } from "../../core/application/contracts";
+import { DEFAULT_ZOOM_LEVELS, parseZoomLevels } from "../../core/application/timelineZoom";
 
 describe("zoom levels text", () => {
 	it("formats the defaults as the hour's heights", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sameNewPlace } from "../../core/application/contracts";
+import { sameNewPlace } from "../../core/application/newTaskPlaces";
 
 const key = { section: "inbox", index: 1, path: [], raw: "- [ ] A" } as const;
 

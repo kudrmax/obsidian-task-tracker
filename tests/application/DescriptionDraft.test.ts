@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DESCRIPTION_TEMPLATE } from "../../core/application/contracts";
+import { DESCRIPTION_TEMPLATE } from "../../core/domain/description";
 import { DescriptionDraft } from "../../core/application/DescriptionDraft";
 
 const idle = { focused: false, pending: false };

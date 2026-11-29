@@ -3,7 +3,7 @@ import { type CSSProperties, memo, type ReactNode, useCallback, useContext, useE
 import { DESIGN, PROPERTY } from "../../shared/design";
 import { PLUS, SortableList, SortableRow } from "../drag/rows";
 import { useListTarget } from "../drag/targets";
-import { descendantsOf, foldedUnder } from "../drag/tree";
+import { descendantsOf, foldedUnder, type Subtree } from "../drag/tree";
 import { pressedIn, useMenuFrom, useSectionMenuFrom } from "../layers/Layers";
 import { ROW_PX, useDrawnBox } from "../layout/columns";
 import { useRules } from "../rules";
@@ -40,8 +40,10 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 	const readRows = useData((d) => d.lists[list].rows, true);
 	const lifted = useScreen((s) => s.lifted);
 	const liftedDepth = useScreen((s) => s.liftedDepth);
+	const rules = useRules();
+	const subtree = useCallback((levels: readonly (number | null)[], at: number) => rules.subtreeEnd(levels, at), [rules]);
 	/** A carried task's subtasks fold away under it while it is carried (dnd-kit's «Sortable tree»): they travel with it. */
-	const listed = useMemo(() => foldedUnder(allRows, lifted), [allRows, lifted]);
+	const listed = useMemo(() => foldedUnder(subtree, allRows, lifted), [subtree, allRows, lifted]);
 	const plusAt = useScreen((s) => s.plusAt);
 	const rows = listed;
 	/** The rows with the carried plus among them, as a row of this list while it is over it. */
@@ -58,7 +60,7 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 	const entrySeq = useScreen((s) => s.entrySeq);
 	/** The rows drawn: the list's, with the new task's field standing in its slot when it is in this list. */
 	const naming = useScreen((s) => s.namingSection);
-	const drawn = useMemo(() => withEntry(withNaming(withPlus, naming), list, entry), [withPlus, naming, list, entry]);
+	const drawn = useMemo(() => withEntry(withNaming(subtree, withPlus, naming), list, entry), [subtree, withPlus, naming, list, entry]);
 	const fresh = useScreen((s) => s.fresh);
 	const gone = useScreen((s) => s.gone);
 	const reveal = useScreen((s) => s.reveal);
@@ -138,7 +140,6 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 	if (hold !== held) setHeld(hold);
 	const height = Math.max(hold.total, hold.floor);
 	/** Its cards show Select tasks' circle (the port's, F135): a list's, not Done's. */
-	const rules = useRules();
 	const pickable = useMemo(() => rules.listDoes(list).pick, [rules, list]);
 	/** Whether the pointer that pressed last was a mouse: the phone has no double click. */
 	const mouse = useRef(false);
@@ -255,9 +256,9 @@ type Drawn = Row | { readonly kind: "entry"; readonly id: string; readonly depth
  * The task sent to New section from its menu (`naming`), with its subtasks, waiting at the list's end under the new
  * section's name field (the design's «Поле имени»); the rows as they are in a list that doesn't hold it.
  */
-function withNaming(all: readonly Drawn[], naming: string | null): readonly Drawn[] {
+function withNaming(subtree: Subtree, all: readonly Drawn[], naming: string | null): readonly Drawn[] {
 	if (naming === null || !all.some((row) => row.id === naming)) return all;
-	const under = descendantsOf(all.filter((row): row is Row => row.kind === "task" || row.kind === "section"), naming);
+	const under = descendantsOf(subtree, all.filter((row): row is Row => row.kind === "task" || row.kind === "section"), naming);
 	const goes = (row: Drawn) => row.id === naming || under.has(row.id);
 	return [...all.filter((row) => !goes(row)), { kind: "naming", id: NAMING }, ...all.filter(goes)];
 }

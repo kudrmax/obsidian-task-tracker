@@ -11,7 +11,7 @@ import { collisionOf } from "./collision";
 import { PlusCarry } from "./plusCarry";
 import { TreeCarry } from "./treeCarry";
 import { holdsPointer, LONG_PRESS_TOLERANCE_PX, NEW_SLOT, PLUS, PlusTouchSensor, type PressOptions, PressMouseSensor, PressTouchSensor, TouchPresses } from "./sensors";
-import { descendantsOf, foldedUnder, levelAt, levelBetween, type Levels, sectionBefore, sectionOrder, spotKey, type Slot, slotOf, SwipeLevel } from "./tree";
+import { descendantsOf, foldedUnder, levelAt, levelBetween, type Levels, sectionBefore, sectionOrder, spotKey, type Slot, slotOf, type Subtree, SwipeLevel } from "./tree";
 import { CALENDAR, CALENDAR_ROOM, CALENDAR_TARGET, CANCEL, type CalendarData, containerOf, crossing, isPlus, itemsOf, LIST_TARGET, liftedNode, orderAfter, type Sortable, TITLE_TARGET, type TitleData, TREE_ROOM, TREE_ROW } from "./targets";
 import type { RowData } from "./rows";
 
@@ -171,6 +171,7 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 		return list !== null && list !== CALENDAR && sectionsOf(list).has(String(lifted.id)) ? list : null;
 	};
 	const levels: Levels = (above, below) => rules.levels(above, below);
+	const subtree: Subtree = (rowLevels, at) => rules.subtreeEnd(rowLevels, at);
 	const sideLevel = (event: { readonly activatorEvent: Event; readonly delta: { readonly x: number } }, spot: string, allowed: (wanted: number) => number): number => carry.swipe.at((getEventCoordinates(event.activatorEvent)?.x ?? 0) + event.delta.x, gestureNow(), spot, allowed);
 	const tree = new TreeCarry(api.getState, carry);
 	const plusCarry = new PlusCarry(api.getState, carry, rowsOf, levels, sideLevel);
@@ -179,7 +180,7 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 		const container = containerOf(lifted);
 		if (container === null) return null;
 		const id = String(lifted.id);
-		return levelAt(levels, foldedUnder(rowsOf(container), id), id, over ? String(over.id) : id, wanted);
+		return levelAt(levels, foldedUnder(subtree, rowsOf(container), id), id, over ? String(over.id) : id, wanted);
 	};
 	/** What a let-go does, with its tick when it lands somewhere new (F171). */
 	const landed = (write: () => void, moves = true) => {
@@ -293,7 +294,7 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 		const rows = container === null ? [] : rowsOf(container);
 		const own = rows.find((row) => row.id === String(lifted.id));
 		const depth = own?.kind === "task" ? own.depth : 0;
-		const under = descendantsOf(rows, String(lifted.id));
+		const under = descendantsOf(subtree, rows, String(lifted.id));
 		if (container !== null) carry.swipe = new SwipeLevel(spotKey(container, itemsOf(lifted).filter((other) => !under.has(other)), String(lifted.id)), depth, liftX, gestureNow());
 		const block = container === CALENDAR ? (screen.shown.day.blocks.find((b) => b.id === String(lifted.id)) ?? null) : null;
 		carry.carriedAt = block?.start ?? null;

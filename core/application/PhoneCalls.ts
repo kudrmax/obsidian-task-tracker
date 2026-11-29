@@ -6,30 +6,27 @@ import { dayRelation } from "../domain/Days";
 import { addDays, daysBetween, MINUTES_PER_DAY, minutesToHHMM } from "../domain/LocalDate";
 import { DESCRIPTION_TEMPLATE } from "../domain/description";
 import { isPresetColor, PRIORITY_COLORS, usableColor } from "../domain/Priority";
-import { CLEAR_COLOR, labelTitle, sameLabels, usableLabelColor } from "../domain/Label";
-import { sameRule, repeatParts } from "../domain/Repeat";
+import { CLEAR_COLOR, labelTitle } from "../domain/Label";
+import { sameRule } from "../domain/Repeat";
 import { editRepeat, repeatDraft } from "../domain/RepeatDraft";
-import { nextProgress, REMINDER_KINDS, sameSlot } from "../domain/Task";
+import { REMINDER_KINDS, sameSlot } from "../domain/Task";
 import { textParts } from "../domain/TaskText";
-import { oneLine } from "../domain/TaskTitle";
-import { samePlacement } from "../domain/operations";
-import { CARD_GAPS, CARD_HEIGHTS, DEFAULT_CARD_SIZE, sameLevels, settingsFrom, type TaskCalendarSettings } from "../settings";
+import { CARD_GAPS, CARD_HEIGHTS, DEFAULT_CARD_SIZE, settingsFrom, type TaskCalendarSettings } from "../settings";
 import { CalendarDay, type CalendarReading, NO_DAY_EVENTS } from "./calendarDay";
 import { CALENDAR_SOURCES, type CalendarFile, calendarPath, readCalendarFile } from "./calendarFile";
 import { captureTitle } from "./captureTitle";
 import { cardDue } from "./cardDue";
-import { dayMonth, dayTitle, dueLabel } from "./dayLabels";
+import { dayTitle, dueLabel } from "./dayLabels";
 import { eventLevels } from "./eventLevels";
-import { durationParts, eventLeft, overlayLeft, stackCorner, stackTasks, timeParts } from "./timelineStack";
-import { bgAlphaFor, contrast, EVENT_BG_ALPHA, eventColors, eventHex, inkOf, pastEventPaint, shadesOf } from "./paints";
+import { durationParts, overlayLeft, stackCorner, stackTasks, timeParts } from "./timelineStack";
+import { bgAlphaFor, EVENT_BG_ALPHA, eventColors, eventHex, inkOf, pastEventPaint, shadesOf } from "./paints";
 import { type EntryList, FUNNEL_PLACES, type FunnelAt, type FunnelPlace, type FunnelSpot, funnelPlaceOf, funnelPlaceShowing, SHOWN_LISTS, stepFunnel, SWIPE_FLICK_SPEED, swipeLanding } from "./screenPlaces";
-import { ROW_LISTS, VIEW_WORDS, toggledSubprojects, viewContext, viewEntryLists, viewPlates, withMode } from "./viewModes";
-import { layoutShareAt, layoutWidths, viewLayout } from "./viewLayout";
-import { stackedLists, stackedRows } from "./stackedRows";
-import { sameNewPlace } from "./newTaskPlaces";
+import { ROW_LISTS, VIEW_WORDS, toggledSubprojects, viewEntryLists, withMode } from "./viewModes";
+import { layoutShareAt, layoutWidths } from "./viewLayout";
+import { stackedLists } from "./stackedRows";
 import { carriedAt, carryEnded, carryStarted, endsSelection, gestureGone, nameEnded } from "./projectsCarry";
 import { type EntryPart, projectsEntryLook } from "./projectsEntry";
-import { DEFAULT_ZOOM_HOUR, DEFAULT_ZOOM_LEVELS, formatZoomLevels, gridAt, gridMarks, labelHidesNearNow, levelsFor, parseZoomLevels, zoomAfterPinch, zoomLevelsOf, zoomShown } from "./timelineZoom";
+import { DEFAULT_ZOOM_HOUR, DEFAULT_ZOOM_LEVELS, formatZoomLevels, gridAt, gridMarks, labelHidesNearNow, levelsFor, zoomAfterPinch, zoomLevelsOf, zoomShown } from "./timelineZoom";
 import {
 	type CalendarEvent,
 	type CalendarSource,
@@ -46,31 +43,30 @@ import {
 	type TaskKey,
 	TasksFileMissingError,
 } from "./contracts";
-import { acceptsDrop, placesInGap } from "./drops";
+import { placesInGap } from "./drops";
 import { SourceProblemError } from "./EventSource";
 import { branchOf, carriedMiddle, gapBranch, levelAt, placeAt } from "./listDrop";
 import { grownStart, wholeWidth } from "./wholeCard";
-import { onTheDay, REPEAT_WORDS, repeatSentence, repeatValue } from "./repeatWords";
+import { onTheDay, REPEAT_WORDS, repeatSentence } from "./repeatWords";
 import { canPick, listCardMenuFrom } from "./menus";
-import { canLift, liftedPicks, NO_PICKS, pickRun, pressedBeside, setPicking, tapPick, togglePick } from "./picks";
+import { liftedPicks, NO_PICKS, pressedBeside, setPicking, tapPick } from "./picks";
 import { originOf } from "./projectsLift";
-import { allColumnsDividerAt, allColumnsShare, allColumnsWidthAt, allColumnsWidths, DEFAULT_LIST_SHARE, DIVIDER_SNAP, dividerAt, LIST_WIDTHS, listShareOf, listWidths, treeWidths } from "./listWidth";
+import { DEFAULT_LIST_SHARE, DIVIDER_SNAP, dividerAt, LIST_WIDTHS, listShareOf, listWidths, treeWidths } from "./listWidth";
 import { foundDrawsDone, screenCardFrom, screenListColumn, screenListDoes, searchShowsPaths } from "./screenLists";
 import { missingFileWords, pickedWords } from "./screenWords";
 import { type LinkQuery, linkQuery, noteOfLink, noteSuggestions, type VaultNote, withNoteLink } from "./notes";
-import { fitLevel, gapAt, gapOfPlace, groupPlaceOf, type Header, levelRange, levelsBetween, type ListCard, placeOfDrop, placeOfGap, sameGap, shiftLevel } from "./nesting";
+import { fitLevel, gapAt, groupPlaceOf, type Header, levelsBetween, type ListCard, placeOfDrop, sameGap, subtreeEnd } from "./nesting";
 import type { Clock, SettingsStore } from "./ports";
 import { emptySession, entryProject, isFolderRef, type EntryJob, type EntryLook, type EntrySession, type EntryState, type PendingRename, QuickEntry } from "./QuickEntry";
 import { sectionNameEnd } from "./SectionNameEntry";
 import { screenSettingsOf } from "./ScreenSettingsImpl";
 import { SettingsServiceImpl } from "./SettingsServiceImpl";
-import { listView, sectionChoice } from "./sections";
 import { ProjectIndex, projectNotesOfTexts, projectTreeOf } from "./projects";
 import { noteTags } from "../domain/NoteTags";
 import { ProjectTree } from "../domain/ProjectTree";
-import { projectsPlusPlace, projectsPlusTakes, projectsTakes } from "./projectsDrop";
+import { projectsPlusPlace, projectsTakes } from "./projectsDrop";
 import { cleared, PROJECTS_HOVER_MS, PROJECTS_INDENT, panelRows, picked, projectNodeOf, projectOfNode, projectsDrop, projectsGap, projectsLevels, hovered, renamedIn, selected, tapped, unfolded } from "./projectsScreen";
-import { keyId, sameLine, samePlace, sameTaskTree } from "./taskKeys";
+import { keyId } from "./taskKeys";
 import { MOST_CARD_COLORS } from "./marks";
 import { type Read, type Snapshot, TaskReads } from "./TaskReads";
 import { type Operation, TaskRules } from "./TaskRules";
@@ -81,7 +77,6 @@ import { NO_TASK_IDS, TaskIdentity, type TaskIdState } from "./TaskIdentity";
 import type { PatchIds } from "../domain/TextPatch";
 import { snapMinute } from "./snapGrid";
 import { dayOpening } from "./DayServiceImpl";
-import { shownChange } from "./readingSettings";
 import { undoNotice } from "./undoNotice";
 import { repeatPageEnd } from "./RepeatPage";
 import { DESCRIPTION_PAUSE_MS, descriptionOpen, descriptionRead, descriptionSave, descriptionTyped } from "./DescriptionDraft";
@@ -854,43 +849,25 @@ const HISTORY: Readonly<Record<string, Handler>> = {
 
 /** The pure rules the plugin's UI calls itself, by their names in contracts.ts. */
 const RULES: Readonly<Record<string, (...args: A[]) => unknown>> = {
-	nextProgress,
 	sameSlot,
 	sameRule: (a, b) => sameRule(a ?? null, b ?? null),
-	repeatParts,
 	editRepeat,
 	repeatDraft: (day, rule) => repeatDraft(day, rule ?? null),
-	samePlacement,
 	keyId,
-	sameLine,
-	samePlace,
-	sameTaskTree,
 	fitLevel,
-	gapOfPlace,
-	levelRange,
-	placeOfGap,
-	shiftLevel,
 	gapAt,
 	groupPlaceOf,
 	placeOfDrop: (cards, place, home) => placeOfDrop(cards, place, home ?? null),
 	sameGap,
-	listView: (items, sections, listSections) => listView(items, sections, listSections ?? []),
-	sectionChoice,
 	cardDue: (item, day) => cardDue(item, day ?? null),
 	textParts,
-	oneLine,
-	sameLevels,
 	labelTitle,
-	sameLabels,
 	isPresetColor,
 	usableColor,
-	usableLabelColor,
-	acceptsDrop,
 	placesInGap,
 	noteTags,
 	projectNotes: (notes, tag) => projectNotesOfTexts(notes, tag),
 	projectsTakes: (view, cards, place) => projectsTakes(view as A, cards as A, place as A),
-	projectsPlusTakes: (view, place) => projectsPlusTakes(view as A, place as A),
 	projectsPlusPlace: (view, place) => projectsPlusPlace(view as A, place as A),
 	projectsGap: (rows, gap, depth, lifted) => projectsGap(rows, gap, depth, lifted ?? null),
 	projectsLevels: (rows, gap, lifted) => projectsLevels(rows, gap, lifted ?? null),
@@ -898,22 +875,18 @@ const RULES: Readonly<Record<string, (...args: A[]) => unknown>> = {
 	projectNodeOf,
 	shadesOf,
 	inkOf,
-	contrast,
 	eventHex,
 	bgAlphaFor,
 	eventColors: (hex, bgAlpha, theme) => eventColors(hex, bgAlpha ?? EVENT_BG_ALPHA, theme ?? "dark"),
 	dayTitle,
 	dueLabel,
-	dayMonth,
 	eventLevels,
 	stackTasks,
 	overlayLeft,
-	eventLeft,
 	stackCorner,
 	timeParts,
 	durationParts,
 	pastEventPaint,
-	parseZoomLevels,
 	formatZoomLevels,
 	levelsFor,
 	gridAt,
@@ -928,14 +901,9 @@ const RULES: Readonly<Record<string, (...args: A[]) => unknown>> = {
 	gapBranch,
 	swipeLanding,
 	funnelPlaceShowing,
-	funnelPlaceOf,
 	endsSelection,
-	stackedRows,
 	stackedLists,
-	sameNewPlace,
 	viewEntryLists,
-	viewContext: (node, mode, note, subprojects) => viewContext(node ?? null, mode, note === true, subprojects !== false),
-	viewLayout: (mode, note, titles) => viewLayout(mode, note === true, (list: string) => (titles as Record<string, string | null> | undefined)?.[list] ?? null),
 	layoutWidths,
 	layoutShareAt,
 	projectsEntryLook,
@@ -944,11 +912,6 @@ const RULES: Readonly<Record<string, (...args: A[]) => unknown>> = {
 	listWidths,
 	listShareOf,
 	dividerAt,
-	allColumnsWidths,
-	allColumnsShare,
-	allColumnsDividerAt,
-	allColumnsWidthAt,
-	repeatValue,
 	repeatSentence,
 	onTheDay,
 	canPick,
@@ -958,20 +921,16 @@ const RULES: Readonly<Record<string, (...args: A[]) => unknown>> = {
 	foundDrawsDone,
 	searchShowsPaths,
 	levelsBetween,
+	subtreeEnd,
 	treeWidths,
 	missingFileWords,
 	pickedWords,
-	togglePick,
-	pickRun,
 	tapPick,
 	setPicking,
 	pressedBeside,
-	canLift,
 	liftedPicks,
 	listCardMenuFrom,
 	originOf,
-	viewPlates,
-	shownChange: (before: string, after: string) => shownChange(settingsOf(before), settingsOf(after)),
 	undoNotice,
 };
 

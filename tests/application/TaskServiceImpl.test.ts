@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DESCRIPTION_TEMPLATE, type SearchGroup, StaleTaskError, TasksFileMissingError } from "../../core/application/contracts";
+import { type SearchGroup, StaleTaskError, TasksFileMissingError } from "../../core/application/contracts";
+import { DESCRIPTION_TEMPLATE } from "../../core/domain/description";
 import type { Clock } from "../../core/application/ports";
 import { TaskServiceImpl } from "../../core/application/TaskServiceImpl";
 import { UndoHistory } from "../../core/application/UndoHistory";

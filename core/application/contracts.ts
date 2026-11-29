@@ -16,17 +16,13 @@ import type { TreePlace } from "../domain/ProjectTree";
 export type { GroupName, LocalDate, ReminderKind, SectionKey, TaskStatus };
 /** Where a project goes in the tree: among `parent`'s subprojects (null: the top level), right before `before` or last. */
 export type { TreePlace };
-/** What In progress or Stop progress sets on tasks of these statuses. */
-export { nextProgress } from "../domain/Task";
 /** Whether two slots are the same time: the same day, start and end. */
 export { sameSlot } from "../domain/Task";
-/** The kinds a task's reminder is chosen from, in the order the menu offers them. */
-export { REMINDER_KINDS } from "../domain/Task";
 export type { RepeatRule, RepeatUnit, Weekday } from "../domain/Repeat";
 /** Whether two rules are the same but for where they are anchored: the UI asks, never compares rules itself. */
 export { sameRule } from "../domain/Repeat";
 /** The parts a rule is worded with («every 3 weeks», «on the 5th», a weekly schedule's days): the UI composes its summary from them. */
-export { repeatParts, type RepeatParts } from "../domain/Repeat";
+export type { RepeatParts } from "../domain/Repeat";
 /**
  * The repeat panel's rules: `repeatDraft(day, rule)` is what it offers and shows for a rule (a new one from `day`, a task's
  * `repeatDay` or the quick entry's), `editRepeat(draft, change)` the draft after a tap, or null when the tap changes nothing.
@@ -34,42 +30,32 @@ export { repeatParts, type RepeatParts } from "../domain/Repeat";
 export { editRepeat, repeatDraft, type RepeatChange, type RepeatDraft, type RepeatKind } from "../domain/RepeatDraft";
 /** Where a day begins: the UI places slots, events and now on the timeline by it. */
 export { DayBoundary } from "../domain/DayBoundary";
-/** Minutes in a day: the timeline's length. */
-export { MINUTES_PER_DAY } from "../domain/LocalDate";
 /** Minutes from the start of the shown day to a card's start and end; a null end for a task without a duration. */
 export type { Span as DaySpan } from "../domain/DayBoundary";
 import type { Span as DaySpan } from "../domain/DayBoundary";
 import type { ResizeEdge, StretchSpan } from "./TimelineSpans";
 export type { ResizeEdge, StretchSpan } from "./TimelineSpans";
-/** Whether two placements are the same place: the same kind, and for a date the same day. */
-export { samePlacement } from "../domain/operations";
-/** How the UI tells tasks apart by their keys: the same place, the same line, one task with its subtasks, an id. */
-export { keyId, sameLine, samePlace, sameTaskTree } from "./taskKeys";
-/** The most colours a card is painted in (`TaskItem.colors` never has more). */
-export { MOST_CARD_COLORS } from "./marks";
-/** Where a card may go among cards with levels, and what a gap among them means: the nesting rules of the file. */
-export { fitLevel, gapOfPlace, levelRange, placeOfGap, shiftLevel, type GapPlace, type Header, type LevelCard, type ListCard, type ListPlace } from "./nesting";
-/** What a drop in a gap means, and none when it changes nothing; which section a gap is in; where a lifted section goes. */
-export { gapAt, groupPlaceOf, levelsBetween, placeOfDrop, sameGap } from "./nesting";
+/** A task's id from its key: what the UI tells tasks apart by. */
+export { keyId } from "./taskKeys";
+/** The level a card in a gap among cards with levels takes: the nesting rules of the file. */
+export { fitLevel, type GapPlace, type Header, type LevelCard, type ListCard, type ListPlace } from "./nesting";
+/** What a drop in a gap means, and none when it changes nothing; which section a gap is in; where a lifted section goes; the levels between two cards; where a card's subtree ends. */
+export { gapAt, groupPlaceOf, levelsBetween, placeOfDrop, sameGap, subtreeEnd } from "./nesting";
 /** Typing tasks in place: every rule of the quick entry, the frontend drawing its state and turning gestures into its calls. */
 export { QuickEntrySession, type EntryAt, type EntryBarAction, type EntryBarGroup, type EntryDrawing, type EntryProject, type EntrySpot, type EntryState, type ListEntry as EntryInList, type PendingText, type PlaceChoice, type PlaceMove, type QuickEntryTasks, type QuickEntryView, type StackAt, type StackEntry, type WriteLine } from "./QuickEntrySession";
 /** Where the screen stands, the lists each place shows, and the place a list is shown from. */
-export { SHOWN_LISTS, SWIPE_FLICK_SPEED, swipeLanding, type EntryList } from "./screenPlaces";
+export { SWIPE_FLICK_SPEED, swipeLanding, type EntryList } from "./screenPlaces";
 /** The funnel's places as the wheel and a swipe walk them, without Projects: the tree is a panel whose node filters them. */
-/** The rows view's list heights: `stackedRows(wanted, room, least)`, each as tall as it wants while all fit, the long ones sharing what the short ones leave. */
-export { stackedRows } from "./stackedRows";
-/** The same from measured lists: one that scrolls ends under a whole card and the fade (`stackedLists(lists, room, fade)`). */
+/** The rows view's list heights from measured lists: one that scrolls ends under a whole card and the fade (`stackedLists(lists, room, fade)`). */
 export { type StackedList, stackedLists } from "./stackedRows";
-/** Two places for a new task are the same, field by field (`sameNewPlace`): what every frontend matches places by. */
-export { sameNewPlace } from "./newTaskPlaces";
 /** How each view mode stands (`ViewChoice.layout`), its columns' widths and the share a divider let go saves. */
-export { type LayoutColumn, type LayoutColumnId, type LayoutList, type LayoutStack, type LayoutWidth, type LayoutWidths, layoutShareAt, layoutWidths, type ViewLayout, viewLayout } from "./viewLayout";
+export { type LayoutColumn, type LayoutColumnId, type LayoutList, type LayoutStack, type LayoutWidth, type LayoutWidths, layoutShareAt, layoutWidths, type ViewLayout } from "./viewLayout";
 import type { ViewLayout } from "./viewLayout";
 /** Whether a carry's end ends Select Tasks (`endsSelection(end)`): one that landed does, whatever path it took. */
 export { endsSelection } from "./projectsCarry";
-export { FUNNEL_PLACES, funnelPlaceOf, funnelPlaceShowing, stepFunnel, type FunnelAt, type FunnelPlace, type FunnelSpot } from "./screenPlaces";
-/** The view modes' words, the lists the rows mode stacks, and the lists a field can stand in for a mode and a place. */
-export { ROW_LISTS, VIEW_WORDS, viewContext, viewEntryLists, viewPlates } from "./viewModes";
+export { funnelPlaceShowing, stepFunnel, type FunnelAt, type FunnelPlace, type FunnelSpot } from "./screenPlaces";
+/** The lists a field can stand in for a mode and a place. */
+export { viewEntryLists } from "./viewModes";
 /** The Projects screen's list as the quick entry reads it: a list the field stands in, like a funnel's column. */
 export { projectsEntryLook, type EntryListLook, type EntryPart } from "./projectsEntry";
 /**
@@ -79,7 +65,7 @@ export { projectsEntryLook, type EntryListLook, type EntryPart } from "./project
 export { grownStart, type GrownWidth, type TitleFit, type WholeRoom, wholeWidth } from "./wholeCard";
 import type { FunnelAt as FunnelAtOf, FunnelPlace as FunnelPlaceOf } from "./screenPlaces";
 /** What Enter, Escape and a tap elsewhere mean for a section's name typed in place. */
-export { SectionNameEntry, sectionNameEnd, type SectionNameEvent } from "./SectionNameEntry";
+export { sectionNameEnd, type SectionNameEvent } from "./SectionNameEntry";
 /** What each list of a screen does (`ScreenList`: a funnel column, Done, By project's), and where its cards open their menu from. */
 export { foundDrawsDone, screenCardFrom, screenListColumn, screenListDoes, type ScreenList, type ScreenListDoes, searchShowsPaths } from "./screenLists";
 /** The screen's own words: a missing tasks file, a menu of picked tasks. */
@@ -89,44 +75,35 @@ export { RepeatPage } from "./RepeatPage";
 /** When the full screen's description editor writes, and when a change made elsewhere replaces what it shows. */
 export { DESCRIPTION_PAUSE_MS, DescriptionDraft } from "./DescriptionDraft";
 /** A list in its sections, and whether it shows their headers. */
-export { listView, type ListGroup, type ListRow, type ListView } from "./sections";
+export type { ListGroup, ListRow, ListView } from "./sections";
 /** What the corner of a card shows on a column's day: the due date unless it is that day, and the repeat icon. */
 export { cardDue, type CardDue } from "./cardDue";
 /** Where in its list's sections a task, or several, can go from a menu, by the sections offered with the screen. */
-export { sectionChoice, type SectionChoice, type SectionOffer } from "./sections";
-/** What a new description starts as in the editor: one empty point, which alone is no description. */
-export { DESCRIPTION_TEMPLATE } from "../domain/description";
+export type { SectionChoice, SectionOffer } from "./sections";
 /** A task's text cut into text and links, each link by its word. */
 export { textParts, type TextPart } from "../domain/TaskText";
-/** A task is one line of the file: a line break in its title reads as one space, the same as the domain writes it. */
-export { LINE_BREAK, oneLine } from "../domain/TaskTitle";
 import type { LabelPaint, ScreenBehaviour, SectionNames } from "../settings";
 export type { LabelPaint, ScreenBehaviour, SectionNames } from "../settings";
-export { sameLevels } from "../settings";
-/** The bounds of a card's height and of the gap between cards, and both before the settings say otherwise. */
-export { CARD_GAPS, CARD_HEIGHTS, DEFAULT_CARD_SIZE } from "../settings";
-/** A date as the quick entry's place button and the sources window write it: `5 Nov`. */
-export { dayMonth } from "./dayLabels";
 /** The list column's width beside the calendar: drawn, its bounds, its middle, and the share a divider let go saves. */
-export { allColumnsDividerAt, allColumnsShare, allColumnsWidthAt, allColumnsWidths, DEFAULT_LIST_SHARE, DIVIDER_SNAP, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, treeWidths } from "./listWidth";
+export { DEFAULT_LIST_SHARE, DIVIDER_SNAP, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, treeWidths } from "./listWidth";
 export type { Clock } from "./ports";
 
 /** A priority level, its colours in the order the settings offer them. */
-export { CLEAR_COLOR, type LabelColor, type LabelLevel, labelTitle, sameLabels, usableLabelColor } from "../domain/Label";
+export { CLEAR_COLOR, type LabelColor, type LabelLevel, labelTitle } from "../domain/Label";
 export { isPresetColor, PRIORITY_COLORS, type PresetColor, type PriorityColor, type PriorityLevel, usableColor } from "../domain/Priority";
 export type { DayColumn, DayRelation, EndList, GroupedList, GroupPlace, Placement, TaskDraft, TaskScreen };
 /** How a level's or a label's colour paints a card, and a calendar's an event, in either theme: every frontend draws the same shades. */
-export { bgAlphaFor, contrast, EVENT_BG_ALPHA, eventColors, type EventColors, eventHex, inkOf, pastEventPaint, type PriorityShades, shadesOf, type Theme } from "./paints";
+export { bgAlphaFor, eventColors, type EventColors, eventHex, inkOf, pastEventPaint, type PriorityShades, shadesOf, type Theme } from "./paints";
 /** A day as the screens name it (`Today`, `Tue, 3 Nov`), and a due date as a card's corner writes it. */
 export { dayTitle, type DueLabel, dueLabel } from "./dayLabels";
 /** How deep each event of a day lies over the others on the timeline. */
 export { type EventLevel, eventLevels, type EventSpan } from "./eventLevels";
 /** The timeline's zoom: its levels, the grid of lines and labels at an hour's height. */
-export { DEFAULT_ZOOM_HOUR, DEFAULT_ZOOM_LEVELS, formatZoomLevels, type Grid, type GridMark, gridAt, gridMarks, type GridMeasures, labelHidesNearNow, levelsFor, parseZoomLevels, type Zoom, zoomAfterPinch, type ZoomLevel, zoomShown } from "./timelineZoom";
+export { DEFAULT_ZOOM_HOUR, formatZoomLevels, type Grid, type GridMark, gridAt, gridMarks, type GridMeasures, labelHidesNearNow, levelsFor, type Zoom, zoomAfterPinch, type ZoomLevel, zoomShown } from "./timelineZoom";
 /** Where a finger carrying a card stands in a list, and the branch lines a row or an open gap draws: every frontend drops and draws alike. */
 export { type Branch, branchOf, carriedMiddle, gapBranch, levelAt, type ListSpan, type PlacedCard, type PlacedHead, placeAt } from "./listDrop";
 /** The stack of task cards on the timeline: tasks never share the width, each on its time or one gap under the card before. */
-export { durationParts, eventLeft, type LevelledSpan, overlayLeft, stackCorner, timeParts, type StackBox, type StackCard, stackTasks, type TaskSpan, type TimelineInsets } from "./timelineStack";
+export { durationParts, type LevelledSpan, overlayLeft, stackCorner, timeParts, type StackBox, type StackCard, stackTasks, type TaskSpan, type TimelineInsets } from "./timelineStack";
 
 /**
  * How the UI names a task between a read and an action: its section, its index among the tasks of that section, the
@@ -595,7 +572,7 @@ export interface DropPreview {
 }
 
 /** Whether a target takes the tasks carried from these places, and whether a list shows where in it a task goes or puts it at its end. */
-export { acceptsDrop, placesInGap } from "./drops";
+export { placesInGap } from "./drops";
 
 /**
  * The file as one read saw it, answering at once while a finger moves (`TaskService.reader`): every answer is the one the
@@ -678,7 +655,7 @@ export { canPick } from "./menus";
 /** The `MenuFrom` of a task's card in its list column: Now's in the day's list, Done's in Done. */
 export { listCardMenuFrom } from "./menus";
 /** Select tasks' picks (`Picks`) and what a tap, ⌘-click, Shift-click, a press beside the cards and a lift do to them; any card may be lifted. */
-export { canLift, liftedPicks, NO_PICKS, pickRun, type PickKeys, type Picks, type PickTap, pressedBeside, setPicking, tapPick, togglePick } from "./picks";
+export { liftedPicks, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, setPicking, tapPick } from "./picks";
 
 /** A picked task of the bulk menu and the column its card stands in. */
 export interface PickedTask {
@@ -733,8 +710,8 @@ export interface MenuProjectOption {
 /** The Repeat row of one task's menu: its value on the right, or the weekdays lit among the week's letters. */
 export type { RepeatRow } from "./repeatWords";
 import type { RepeatRow } from "./repeatWords";
-/** The words for a rule (`repeatValue`, `onTheDay`) and the repeat page's own (`REPEAT_WORDS`). */
-export { onTheDay, REPEAT_WORDS, repeatSentence, repeatValue } from "./repeatWords";
+/** The words for a rule (`repeatSentence`, `onTheDay`) and the repeat page's own (`REPEAT_WORDS`). */
+export { onTheDay, REPEAT_WORDS, repeatSentence } from "./repeatWords";
 
 /**
  * The Project page, several checks: every project of the tree in its order (a pick toggles it, `toggleProject`), No
@@ -1341,7 +1318,7 @@ export { projectsDrop } from "./projectsScreen";
  * funnel's columns refuse it (`acceptsDrop`: Inbox and Backlog no dated or timed task, Soon no timed one). A frontend
  * shows no drop line there and lets go of nothing, as over a list that does not take the card.
  */
-export { projectsPlusTakes, projectsTakes } from "./projectsDrop";
+export { projectsTakes } from "./projectsDrop";
 /** Where the plus let go in the Projects list stands (`projectsPlusPlace(view, place)`): snapped to where its card lands; null where it may not. */
 export { projectsPlusPlace } from "./projectsDrop";
 /** How long a held card waits over a row before it unfolds or opens (`carryAt`), ms; the indent of a tree's step, px (pt). */

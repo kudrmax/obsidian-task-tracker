@@ -69,11 +69,6 @@ export function spotKey(list: string, order: readonly string[], id: string): str
 	return `${list}|${order[at - 1] ?? ""}|${order[at + 1] ?? ""}`;
 }
 
-/** The depth a section header stands for: under it no card can be a subtask. */
-const HEADER = -1;
-
-const depthOf = (row: Row): number => (row.kind === "task" ? row.depth : HEADER);
-
 /** Where a card stands in a list's order of rows: the section it is in (null: none), and the task right after it (null: none, it ends its section). */
 export interface Slot {
 	readonly section: string | null;
@@ -121,19 +116,19 @@ export function levelAt(levels: Levels, rows: readonly Row[], activeId: string, 
 	return levelBetween(levels, moved[to - 1], moved[to + 1], wanted);
 }
 
-/** The rows under `id` (its subtasks, theirs…): they fold away while it is carried and travel with it. */
-export function descendantsOf(rows: readonly Row[], id: string): ReadonlySet<string> {
+/** The core's subtree, asked through the port: where the subtree of the row at `at` ends among rows at `levels` (null: a section's header). */
+export type Subtree = (levels: readonly (number | null)[], at: number) => number;
+
+/** The rows under `id` (its subtasks, theirs…; a header's, its section's cards): they fold away while it is carried and travel with it. */
+export function descendantsOf(subtree: Subtree, rows: readonly Row[], id: string): ReadonlySet<string> {
 	const at = rows.findIndex((row) => row.id === id);
-	const out = new Set<string>();
-	if (at < 0) return out;
-	const top = depthOf(rows[at]);
-	for (let i = at + 1; i < rows.length && depthOf(rows[i]) > top; i++) out.add(rows[i].id);
-	return out;
+	if (at < 0) return new Set();
+	return new Set(rows.slice(at + 1, subtree(rows.map(levelOf), at)).map((row) => row.id));
 }
 
 /** The rows as drawn while `id` is carried (dnd-kit's «Sortable tree», its `removeChildrenOf`): its subtasks folded away under it, travelling with it; the same rows when it has none. */
-export function foldedUnder(rows: readonly Row[], id: string | null): readonly Row[] {
-	const under = id === null ? null : descendantsOf(rows, id);
+export function foldedUnder(subtree: Subtree, rows: readonly Row[], id: string | null): readonly Row[] {
+	const under = id === null ? null : descendantsOf(subtree, rows, id);
 	return !under || under.size === 0 ? rows : rows.filter((row) => !under.has(row.id));
 }
 

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { funnelPlaceShowing, viewLayout } from "../../../core/application/contracts";
+import { funnelPlaceShowing } from "../../../core/application/contracts";
+import { viewLayout } from "../../../core/application/viewLayout";
 import { mockFile } from "../../../obsidian/stand/mockData";
 import { columnsOf, reachOf, stopShowing } from "../../../obsidian/ui/engine/layout/columns";
 import { LAYER_MS } from "../../../obsidian/ui/engine/layers/motion";
