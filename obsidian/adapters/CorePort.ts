@@ -1,5 +1,5 @@
-import { type AssistantOffer, type AssistantOutcome, canPick, endsSelection, keyId, liftedPicks, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, setPicking, tapPick, DIVIDER_SNAP, type ColumnList, groupPlaceOf, SectionNameEntry, levelRange, sameSlot, type CalendarEvent, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayChange, type DayService, type DropColumn, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, type ViewChoice, type ViewMode, type ViewLayout, type LayoutWidths, layoutWidths, layoutShareAt, projectNodeOf, type ProjectsNodeId, RepeatPage as CoreRepeatPage, type RepeatRule, type UndoService, type FunnelView, type ListPlace, type ProjectsDrop, projectsTakes, projectsDrop, type ProjectsRow, type CalendarPoll, StaleTaskError } from "../../core/application/contracts";
-import type { Answer, AnswerField, ListAbilities, ShownList, FoundGroup, MoreRow, Revealed, TaskMenuModel, FullEntryAt, FullTask, RepeatChange, RepeatPage, ScreenContext, SectionNameEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, RenameStart, ScreenData, ScreenPort, FunnelList, CarryEnd, ProjectsData, TreeLanding } from "../ui/engine/port";
+import { DEFAULT_LIST_SHARE, treeWidths, type AssistantOffer, type AssistantOutcome, endsSelection, foundDrawsDone, levelsBetween, screenCardFrom, screenListColumn, screenListDoes, searchShowsPaths, sectionNameEnd, keyId, liftedPicks, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, setPicking, tapPick, DIVIDER_SNAP, type ColumnList, groupPlaceOf, sameSlot, type CalendarEvent, type CalendarService, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, type Clock, type DayEvents, type DayChange, type DayService, type DroppedTask, type DropTo, type LocalDate, listCardMenuFrom, type MenuFrom as CoreMenuFrom, originOf, type ScreenReader, type ShownChange, type TaskItem, type TaskService, type UndoOutcome, undoNotice, type ViewChoice, type ViewMode, type ViewLayout, type LayoutWidths, layoutWidths, layoutShareAt, projectNodeOf, type ProjectsNodeId, RepeatPage as CoreRepeatPage, type RepeatRule, type UndoService, type FunnelView, type ListPlace, type ProjectsDrop, projectsTakes, projectsDrop, type ProjectsRow, type CalendarPoll, StaleTaskError } from "../../core/application/contracts";
+import type { Answer, AnswerField, ListAbilities, ShownList, FoundGroup, MoreRow, Revealed, TaskMenuModel, FullEntryAt, FullTask, RepeatChange, RepeatPage, ScreenContext, SectionNameEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, LevelRange, ListId, MenuAction, MenuFrom, MenuModel, Now, PlaceId, RenameStart, ScreenData, ScreenPort, CarryEnd, ProjectsData, TreeLanding } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
 import { FullScreens } from "./FullScreens";
 import { WriteQueue } from "./WriteQueue";
@@ -40,8 +40,8 @@ export interface MoreAssistant {
 	offers(): readonly AssistantOffer[];
 	readonly busy: boolean;
 	onChange(listener: () => void): () => void;
-	press(actionId: string): void;
-	stop(actionId: string): void;
+	/** A tap on a row of «⋯»: its run, or Stop while it runs (the core's `AssistantService.tap`). */
+	tap(actionId: string): void;
 }
 
 /**
@@ -81,18 +81,9 @@ const EVERY = "";
 /** A card and its place, as one key. */
 const readyKey = (id: string, to: Destination): string => JSON.stringify([id, to.before, to.depth ?? null, to.section ?? null]);
 
-const COLUMNS: Readonly<Record<FunnelList, DropColumn>> = { inbox: "inbox", backlog: "backlog", soon: "soon", day: "day" };
 /** No filter: every task's context. */
 const NO_FILTER = { node: null, project: null } as const;
 
-/** The column of the core a list is, where a task is carried and typed into; Done and By project are none (Done's cards are only tapped, By project's go by their parts). */
-const DROP_COLUMNS: Readonly<Record<ShownList, DropColumn | null>> = { ...COLUMNS, done: null, projects: null };
-/** By project's cards are carried and typed in by their parts, and picked as their tasks' own columns allow (F235, Decision 175). */
-const BY_PROJECT_DOES: ListAbilities = { pick: true, carry: true, type: true };
-/** Whether a found task's list draws Done in sight. */
-const SHOWS_DONE: Readonly<Record<ShownList, boolean>> = { done: true, inbox: false, backlog: false, soon: false, day: false, projects: false };
-/** The list a found task's screen shows it in. */
-const FOUND_LIST: Readonly<Record<"done" | "inbox" | "backlog" | "soon", ShownList>> = { done: "done", inbox: "inbox", backlog: "backlog", soon: "soon" };
 
 /**
  * What every screen's port over the core shares (Decision 145): the core's held read of the file, taken anew when the
@@ -360,7 +351,7 @@ export class CorePort implements ScreenPort {
 	) {
 		if (fixed) this.setContext(fixed);
 		this.entry = new CoreEntry(shared.core, shared.drawing, () => this.reader, () => this.refresh(), shared.queue, () => this.filter(), () => this.projectsList(), (id) => this.item(id));
-		this.fulls = new FullScreens(shared.core.tasks, shared.drawing, () => this.reader, (job) => this.written(job, undefined));
+		this.fulls = new FullScreens(shared.core.tasks, shared.drawing, () => this.reader, (job) => this.written(job, undefined), (ms, run) => shared.core.days.wait(ms, run));
 	}
 
 	/** The port over `core`, once the file is read, in every task's context. */
@@ -592,6 +583,14 @@ export class CorePort implements ScreenPort {
 		return { minute, label: this.core.days.clockAt(minute) };
 	}
 
+	onMinute(listener: () => void): () => void {
+		return this.core.days.onMinute(listener);
+	}
+
+	wait(ms: number, run: () => void): () => void {
+		return this.core.days.wait(ms, run);
+	}
+
 	preview(id: string, to: Destination): ScreenData {
 		if (this.changedOutside(id)) return this.given.get(this.givenKey(to.dayOffset)) ?? this.read(to.dayOffset);
 		const move = this.moveOf(id, to);
@@ -687,12 +686,7 @@ export class CorePort implements ScreenPort {
 	}
 
 	sectionNameEnd(how: SectionNameEnd, text: string): string | null {
-		let name: string | null = null;
-		const entry = new SectionNameEntry((ended) => (name = ended));
-		if (how === "enter") entry.enter(text);
-		else if (how === "escape") entry.escape();
-		else entry.blur();
-		return name;
+		return sectionNameEnd(false, how, text).end?.name ?? null;
 	}
 
 	renameSection(list: ListId, dayOffset: number, section: string, name: string): Promise<void> {
@@ -739,6 +733,12 @@ export class CorePort implements ScreenPort {
 		return listShareOf(width, viewWidth, dividerWidth);
 	}
 
+	readonly openingShare = DEFAULT_LIST_SHARE;
+
+	treeWidths(viewWidth: number, dividerWidth: number): ListWidths {
+		return treeWidths(viewWidth, dividerWidth);
+	}
+
 	dividerAt(wanted: number, widths: ListWidths, speed: number): DividerStop {
 		return dividerAt(wanted, widths, speed);
 	}
@@ -750,7 +750,7 @@ export class CorePort implements ScreenPort {
 	newProject(name: string): Promise<string | null> {
 		return this.written(async () => {
 			const made = await this.core.tasks.newProject(name, []);
-			return made && !made.folder ? made.name : null;
+			return made?.name ?? null;
 		}, null);
 	}
 
@@ -783,12 +783,12 @@ export class CorePort implements ScreenPort {
 	}
 
 	listEnd(list: ShownList, dayOffset: number): Destination | null {
-		return list === "done" ? null : this.entry.end(list, dayOffset);
+		return screenListDoes(list).type ? this.entry.end(list as ListId, dayOffset) : null;
 	}
 
 	titleDrop(list: ShownList, dayOffset: number): Destination | null {
-		const column = DROP_COLUMNS[list];
-		return column === null || this.projectsList() !== null ? null : { list: list as ListId, before: null, dayOffset, title: true };
+		const column = screenListColumn(list);
+		return column === null || !screenListDoes(list).titleDrop || this.projectsList() !== null ? null : { list: column, before: null, dayOffset, title: true };
 	}
 
 	subtaskPlace(id: string, dayOffset: number, from: MenuFrom): EntryField {
@@ -804,8 +804,7 @@ export class CorePort implements ScreenPort {
 	}
 
 	levels(above: number | null, below: number | null): LevelRange {
-		const cards = [...(above === null ? [] : [{ level: above, group: null }]), ...(below === null ? [] : [{ level: below, group: null }])];
-		return levelRange(cards, above === null ? 0 : 1, null);
+		return levelsBetween(above, below);
 	}
 
 	createFile(): Promise<void> {
@@ -826,6 +825,14 @@ export class CorePort implements ScreenPort {
 
 	entryLabel(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft {
 		return this.entry.label(field, draft, text, name);
+	}
+
+	entryLevel(field: EntryField, draft: EntryDraft, text: string, prefix: string): EntryDraft {
+		return this.entry.level(field, draft, text, prefix);
+	}
+
+	entryProject(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft {
+		return this.entry.project(field, draft, text, name);
 	}
 
 	entryEnded(field: EntryField): void {
@@ -897,7 +904,7 @@ export class CorePort implements ScreenPort {
 
 	async search(query: string): Promise<readonly FoundGroup[]> {
 		const groups = await this.core.tasks.search(query);
-		const paths = this.context !== EVERY;
+		const paths = searchShowsPaths(this.node() ?? null);
 		return groups.map((group) => ({
 			title: this.core.tasks.listName(group.list),
 			hits: group.hits.map((hit) => ({
@@ -927,8 +934,7 @@ export class CorePort implements ScreenPort {
 		const context = found.clearsFilter ? NO_FILTER : kept;
 		const screen = found.screen;
 		if (screen.kind === "day") return { list: "day", day: this.core.days.offset(this.core.days.today(), screen.date), context, full: false };
-		const list = FOUND_LIST[screen.list];
-		return { list, day: null, context: { ...context, done: SHOWS_DONE[list] }, full: false };
+		return { list: screen.list, day: null, context: { ...context, done: foundDrawsDone(screen) }, full: false };
 	}
 
 	moreRows(): readonly MoreRow[] {
@@ -940,17 +946,11 @@ export class CorePort implements ScreenPort {
 	}
 
 	pressMore(id: string): void {
-		const assistant = this.core.more;
-		const offer = assistant?.offers().find((row) => row.actionId === id);
-		if (!assistant || !offer) return;
-		if (offer.running) assistant.stop(id);
-		else assistant.press(id);
+		this.core.more?.tap(id);
 	}
 
 	listDoes(list: ShownList): ListAbilities {
-		if (list === "projects") return BY_PROJECT_DOES;
-		const column = DROP_COLUMNS[list];
-		return { pick: canPick(column ?? "done"), carry: column !== null, type: column !== null };
+		return screenListDoes(list);
 	}
 
 	endsPicking(landed: boolean): boolean {
@@ -980,8 +980,7 @@ export class CorePort implements ScreenPort {
 	readonly noPicks = NO_PICKS;
 
 	tapPick(picks: Picks, id: string, list: ShownList, cards: readonly string[], keys: PickKeys): PickTap {
-		const item = list === "projects" ? this.item(id) : null;
-		return tapPick(picks, id, item ? listCardMenuFrom(item) : (DROP_COLUMNS[list] ?? "done"), cards, keys);
+		return tapPick(picks, id, screenCardFrom(list, this.item(id)), cards, keys);
 	}
 
 	setPicking(picks: Picks, on: boolean): Picks {
@@ -1071,7 +1070,7 @@ export class CorePort implements ScreenPort {
 	/** The column `list` of the day `dayOffset` as it draws, and the grouped list whose sections it shows; null for one that shows none. */
 	private columnOf(list: ListId, dayOffset: number): { readonly column: ColumnList; readonly list: NonNullable<ColumnList["sections"]>["list"] } | null {
 		if (list === "projects") return null;
-		const column = this.drawing.column(this.reader.screen(this.dateOf(dayOffset)), COLUMNS[list]);
+		const column = this.drawing.column(this.reader.screen(this.dateOf(dayOffset)), list);
 		return column.sections ? { column, list: column.sections.list } : null;
 	}
 
@@ -1146,7 +1145,7 @@ export class CorePort implements ScreenPort {
 		if (to.at !== undefined && to.end !== undefined) return { kind: "slot", key: item.key, slot: this.core.days.boundary().slotAt(day, to.at, to.end), day };
 		const tasks = [{ key: item.key, from }, ...this.droppedAlong(to.along ?? [])];
 		if (to.at !== undefined) return { kind: "drop", tasks, to: { kind: "time", start: to.at }, day };
-		const column: DropColumn | undefined = COLUMNS[to.list as FunnelList];
+		const column = screenListColumn(to.list);
 		if (!column) return null;
 		if (to.title) return { kind: "drop", tasks, to: this.reader.screen(day).titleDrops[column], day };
 		if (!this.core.tasks.opensGaps(tasks.map((task) => task.from), column, day)) return { kind: "drop", tasks, to: { kind: "place", column, place: null }, day };

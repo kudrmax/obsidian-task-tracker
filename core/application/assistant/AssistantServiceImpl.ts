@@ -95,6 +95,13 @@ export class AssistantServiceImpl implements AssistantService {
 		return this.runs.get(key)?.outcome ?? this.start(action, target, key);
 	}
 
+	tap(actionId: string, target: AssistantTarget = MORE): Promise<AssistantOutcome> | null {
+		const action = this.actions.find((each) => each.id === actionId);
+		if (!action || !this.runs.has(runKey(action.id, target))) return this.press(actionId, target);
+		this.stop(actionId, target);
+		return null;
+	}
+
 	stop(actionId: string, target: AssistantTarget = MORE): void {
 		this.runs.get(runKey(this.actionOf(actionId).id, target))?.stop.stop("user");
 	}

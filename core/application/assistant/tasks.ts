@@ -1,5 +1,6 @@
 import type { LocalDate, SectionKey } from "../../domain/Task";
 import type { MenuFrom, MenuScreen, TaskCard, TaskItem, TaskKey, TaskMenuModel } from "../contracts";
+import { ownCard } from "../taskItems";
 import type { SectionOffer } from "../sections";
 
 /** The funnel's columns the assistant can read: Today and Soon, as the screen draws them on today. */
@@ -80,5 +81,5 @@ export function drawnAnswer(chosen: TaskItem, tasks: TaskLookup): DrawnAnswer {
 	const folded = above.find((item) => item.collapsed);
 	if (folded && folded.card.step?.id === chosen.id) return { task: folded, card: folded.card };
 	const over = above.length > 0 ? above[above.length - 1].title : null;
-	return { task: chosen, card: { text: chosen.text, title: chosen.title, over, step: null } };
+	return { task: chosen, card: { ...ownCard(chosen), over } };
 }

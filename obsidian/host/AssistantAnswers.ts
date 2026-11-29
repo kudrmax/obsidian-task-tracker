@@ -37,18 +37,26 @@ export class AssistantAnswers implements MoreAssistant {
 		return this.service.onChange(listener);
 	}
 
-	press(actionId: string): void {
-		const run = this.service.press(actionId);
-		if (this.awaited.has(run)) return;
-		this.awaited.add(run);
-		void run.then((outcome) => {
-			this.awaited.delete(run);
-			void this.show(outcome, actionId);
-		});
+	tap(actionId: string): void {
+		const run = this.service.tap(actionId);
+		if (run) this.follow(run, actionId);
 	}
 
-	stop(actionId: string): void {
-		this.service.stop(actionId);
+	private press(actionId: string): void {
+		this.follow(this.service.press(actionId), actionId);
+	}
+
+	/** A run's outcome shown once it comes, however many taps joined it; an action no button has shows nothing. */
+	private follow(run: Promise<AssistantOutcome>, actionId: string): void {
+		if (this.awaited.has(run)) return;
+		this.awaited.add(run);
+		void run.then(
+			(outcome) => {
+				this.awaited.delete(run);
+				void this.show(outcome, actionId);
+			},
+			() => void this.awaited.delete(run),
+		);
 	}
 
 	private async show(outcome: AssistantOutcome, actionId: string): Promise<void> {

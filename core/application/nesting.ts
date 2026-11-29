@@ -114,3 +114,9 @@ export function groupPlaceOf(groups: readonly GroupName[], lifted: number, slot:
 	if (slot === lifted || slot === lifted + 1) return null;
 	return slot >= groups.length ? "end" : { before: groups[slot] };
 }
+
+/** The levels a card may take between a card at level `above` and one at `below` of the same section (null: none there). */
+export function levelsBetween(above: number | null, below: number | null): { readonly min: number; readonly max: number } {
+	const cards: LevelCard[] = [...(above === null ? [] : [{ level: above, group: null }]), ...(below === null ? [] : [{ level: below, group: null }])];
+	return levelRange(cards, above === null ? 0 : 1, null);
+}

@@ -8,7 +8,7 @@ import { CopyOver, LayerFocus, LayerFrame, useLayer } from "./layer";
 import { pressedOn, pressMark } from "./press";
 
 /**
- * Layers and focus (spec, «The owners»; Decision 197): every menu, popover and sheet is one entry of the store's layer stack
+ * Layers and focus (spec, «The owners»; Decision 198): every menu, popover and sheet is one entry of the store's layer stack
  * (`store/layers.ts`) and is built by `useLayer` (`layer.tsx`): a Floating UI element placed against the element it opens
  * from, dismissed by Escape and an outside press (`useDismiss`; the key table takes no Escape then), keeping the focus
  * inside (`FloatingFocusManager`) and portalled into the view's own document, so a pop-out window draws its own (stage 0,

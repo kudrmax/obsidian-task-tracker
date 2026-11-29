@@ -56,7 +56,7 @@ export function composeCore(ports: CorePorts): Core {
 	const undo = new UndoHistory(ports.tasksFile, identity);
 	const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows);
 	const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
-	const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker);
+	const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker, ports.timers);
 	const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });
 	const assistant = new AssistantServiceImpl({ tasks, steps: undo, settings: ports.settings, timers: ports.timers, models: ports.models });
 	const agent = new AgentReads({ tasks, days, calendars, assistant, screenSettings: new ScreenSettingsImpl(ports.settings), clock: ports.clock, storedTasks: ports.storedTasks ?? (() => ports.tasksFile.read()) });

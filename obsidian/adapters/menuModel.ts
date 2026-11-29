@@ -1,4 +1,4 @@
-import { type BulkActionId, editRepeat, type GroupedList, labelTitle, type LocalDate, type MenuProject, onTheDay, REPEAT_WORDS, type RepeatChange, type RepeatDraft, repeatDraft, type RepeatRule, type TaskItem, type TaskMenuActionId, type TaskMenuModel as CoreMenuModel } from "../../core/application/contracts";
+import { type BulkActionId, editRepeat, type GroupedList, labelTitle, type LocalDate, type MenuProject, onTheDay, pickedWords, REPEAT_WORDS, type RepeatChange, type RepeatDraft, repeatDraft, type RepeatRule, type TaskItem, type TaskMenuActionId, type TaskMenuModel as CoreMenuModel } from "../../core/application/contracts";
 import type { ListPlaceId, ProjectPage, RepeatPage, TaskMenuModel } from "../ui/engine/port";
 
 /** The Repeat page over the core's draft, worded as the core words it. */
@@ -25,24 +25,31 @@ export function projectPageOf(page: MenuProject): ProjectPage {
 /** The words of Pick a date's list tiles: the lists' own names as the core's settings give them. */
 export type ListNames = (list: GroupedList) => string;
 
+/** What one task's menu and the picked tasks' share, from the core's model as it is: the layout, the tiles and the pages. */
+function sharedOf(model: CoreMenuModel<TaskMenuActionId> | CoreMenuModel<BulkActionId>, names: ListNames, today: LocalDate, first: LocalDate) {
+	return {
+		kind: "task" as const,
+		layout: model.layout,
+		levels: model.levels.tiles.map((tile) => ({ prefix: tile.level.prefix, color: tile.level.color, on: tile.on })),
+		labels: model.labels.tiles.map(labelTileOf),
+		date: { today, picked: model.dueDate, first, removable: model.removeDue },
+		places: model.places.flatMap((choice) => (choice.kind === "date" ? [] : [{ id: choice.kind as ListPlaceId, title: names(choice.kind), on: choice.on }])),
+		sections: sectionPageOf(model),
+		repeat: repeatPageFor(model.repeatOf.repeatDay, model.repeatOf.repeat),
+		project: projectPageOf(model.project),
+	};
+}
+
 /**
  * A task's menu in the engine's words, from the core's `TaskMenuModel` as it is: the layout the table of task actions
  * gives, the tiles and pages with what is on, the title the status tiles write. `subtasks`: a calendar task's open ones.
  */
 export function menuModelOf(item: TaskItem, model: CoreMenuModel<TaskMenuActionId>, subtasks: readonly string[], names: ListNames, today: LocalDate, first: LocalDate): TaskMenuModel {
 	return {
-		kind: "task",
+		...sharedOf(model, names, today, first),
 		title: item.title,
 		statusTitle: model.statusTasks[0]?.title ?? item.title,
-		layout: model.layout,
-		levels: model.levels.tiles.map((tile) => ({ prefix: tile.level.prefix, color: tile.level.color, on: tile.on })),
-		labels: model.labels.tiles.map(labelTileOf),
-		date: { today, picked: model.dueDate, first, removable: model.removeDue },
-		places: model.places.flatMap((choice) => (choice.kind === "date" ? [] : [{ id: choice.kind as ListPlaceId, title: names(choice.kind), on: choice.on }])),
 		reminders: model.reminders.map((row) => ({ kind: row.kind, checked: row.checked })),
-		sections: sectionPageOf(model),
-		repeat: repeatPageFor(model.repeatOf.repeatDay, model.repeatOf.repeat),
-		project: projectPageOf(model.project),
 		peek: model.peek?.description ?? null,
 		peekTask: model.peek?.id ?? null,
 		subtasks,
@@ -58,30 +65,21 @@ function sectionPageOf(model: CoreMenuModel<TaskMenuActionId> | CoreMenuModel<Bu
 /** A label's tile: its tag's name, what a tap writes, and its title as the screen shows labels. */
 const labelTileOf = (tile: CoreMenuModel<TaskMenuActionId>["labels"]["tiles"][number]): TaskMenuModel["labels"][number] => ({ name: tile.label.name, title: labelTitle(tile.label.name), color: tile.label.color, on: tile.on });
 
-/** How many tasks, as the menu's title and Delete name them: «1 task», «3 tasks». */
-const tasksCount = (count: number): string => (count === 1 ? "1 task" : `${count} tasks`);
-
 /**
  * The menu of `count` tasks picked at once (F140–F144) in the engine's words, from the core's bulk menu as it is: its title
- * «N tasks», the groups the table of task actions gives the bulk menu, the tiles and pages with what is on for them all.
+ * and Delete as the core words them (`pickedWords`), the groups the table of task actions gives the bulk menu, the tiles and
+ * pages with what is on for them all.
  */
 export function bulkMenuModelOf(count: number, model: CoreMenuModel<BulkActionId>, names: ListNames, today: LocalDate, first: LocalDate): TaskMenuModel {
+	const words = pickedWords(count);
 	return {
-		kind: "task",
-		title: tasksCount(count),
-		statusTitle: tasksCount(count),
-		layout: model.layout,
-		levels: model.levels.tiles.map((tile) => ({ prefix: tile.level.prefix, color: tile.level.color, on: tile.on })),
-		labels: model.labels.tiles.map(labelTileOf),
-		date: { today, picked: model.dueDate, first, removable: model.removeDue },
-		places: model.places.flatMap((choice) => (choice.kind === "date" ? [] : [{ id: choice.kind as ListPlaceId, title: names(choice.kind), on: choice.on }])),
+		...sharedOf(model, names, today, first),
+		title: words.title,
+		statusTitle: words.title,
 		reminders: [],
-		sections: sectionPageOf(model),
-		repeat: repeatPageFor(model.repeatOf.repeatDay, model.repeatOf.repeat),
-		project: projectPageOf(model.project),
 		peek: null,
 		peekTask: null,
 		subtasks: [],
-		deleteLabel: `Delete ${tasksCount(count)}`,
+		deleteLabel: words.deleteLabel,
 	};
 }

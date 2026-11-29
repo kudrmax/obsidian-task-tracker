@@ -259,6 +259,11 @@ describe("the picked tasks carried along", () => {
 		expect(carriedWith(a1, [a1, a11, b])).toEqual([b]);
 		expect(carriedWith(a, [a, b])).toEqual([b]);
 	});
+
+	it("are none when the lifted card is not one of them: it goes alone", () => {
+		const [a, b, c] = [key(0), key(1), key(2)];
+		expect(carriedWith(c, [a, b])).toEqual([]);
+	});
 });
 
 describe("the order of the groups", () => {

@@ -408,7 +408,6 @@ interface ScreenActions {
 export type Screen = ScreenState & ScreenActions & ProjectsState & ProjectsActions;
 export type ScreenStore = StoreApi<Screen>;
 
-const MINUTE_MS = 60_000;
 /** How long a carried card stays at a room's edge it headed into before the room scrolls under it (F162: a quarter second). */
 const SCROLL_DWELL_MS = 250;
 /** Days kept beside the shown one, either way: as many as fast strokes can leave in sight at once. */
@@ -416,18 +415,16 @@ const LEFT_KEPT = 4;
 
 /** Gestures during which data that arrives waits (spec, principle 5): what the finger holds stays still under it. */
 const HOLDING: readonly (Gesture | null)[] = ["drag", "resize"];
-/** The share a device that kept none opens with: the divider in the middle, the day list and its calendar in halves. */
-const HALVES = 0.5;
 
 /** One store per mounted screen, over its port (spec, «Screen state»); `zoom`, the calendar's zoom the host kept. */
-export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, listShare = HALVES, opening: ScreenContext = EVERY_TASK, wide = false, treeWidth: number | null = null): ScreenStore {
+export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, listShare = port.openingShare, opening: ScreenContext = EVERY_TASK, wide = false, treeWidth: number | null = null): ScreenStore {
 	/** Writes of the screen's own not yet read back: their reads come together once the last is in. */
 	let writing = 0;
 	/** The screen as it stood when the carried task was lifted: its place's home, a drop's in-flight write drawn in it. */
 	let home: ScreenData | null = null;
 	/** The edge a carried card heads into, and the wait before its room may scroll. */
 	let scrollEdge: string | null = null;
-	let scrollWait = 0;
+	let scrollWait = () => undefined as void;
 	/** Counts the searches asked: an answer to an older one comes too late to show. */
 	let searches = 0;
 	/** What was tapped in a closing menu, written once the menu has faded out (`layerGone`). */
@@ -506,9 +503,9 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 		 */
 		const viewed = (s: Screen): Partial<Screen> => {
 			const projects = port.projects(wide);
-			const kept = JSON.stringify(projects) === JSON.stringify(s.projects) ? {} : { projects };
+			const kept = share(s.projects, projects) === s.projects ? {} : { projects };
 			const view = port.view();
-			if (JSON.stringify(view) === JSON.stringify(s.view)) return kept;
+			if (share(s.view, view) === s.view) return kept;
 			if (view.context === s.view.context) return { view, ...kept };
 			return { view, ...kept, contextSeq: s.contextSeq + 1, ...(view.layout.swipe === "pages" ? {} : { stop: "calendar" as const }) };
 		};
@@ -532,7 +529,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				 */
 				const opened = s.gesture === "drag" && projects && projects.context.node !== s.context.node;
 				if (opened) return drawIn(projects.context, true);
-				if (!s.pending || JSON.stringify(projects) !== JSON.stringify(s.projects)) set({ pending: true, projects });
+				if (!s.pending || share(s.projects, projects) !== s.projects) set({ pending: true, projects });
 				return;
 			}
 			/** The device's filter chose another node: the screen is drawn in it, in place. */
@@ -705,9 +702,9 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			scrollToward(edge) {
 				if (edge === scrollEdge) return;
 				scrollEdge = edge;
-				window.clearTimeout(scrollWait);
+				scrollWait();
 				if (get().scrollArmed) set({ scrollArmed: false });
-				if (edge !== null) scrollWait = window.setTimeout(() => set({ scrollArmed: true }), SCROLL_DWELL_MS);
+				if (edge !== null) scrollWait = port.wait(SCROLL_DWELL_MS, () => set({ scrollArmed: true }));
 			},
 			selected: null,
 			resizing: null,
@@ -1092,16 +1089,16 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				if (get().entryText !== entryText) set({ entryText });
 			},
 			draftLevel(prefix) {
-				const draft = get().draft;
-				set({ draft: { ...draft, level: draft.level === prefix ? null : prefix } });
+				const { entry, draft, entryText } = get();
+				if (entry) set({ draft: port.entryLevel(entry, draft, entryText, prefix) });
 			},
 			draftLabel(name) {
 				const { entry, draft, entryText } = get();
 				if (entry) set({ draft: port.entryLabel(entry, draft, entryText, name) });
 			},
 			toggleProject(name) {
-				const draft = get().draft;
-				set({ draft: { ...draft, projects: draft.projects.includes(name) ? draft.projects.filter((p) => p !== name) : [...draft.projects, name] } });
+				const { entry, draft, entryText } = get();
+				if (entry) set({ draft: port.entryProject(entry, draft, entryText, name) });
 			},
 			clearProjects() {
 				set({ draft: { ...get().draft, projects: [] } });
@@ -1253,8 +1250,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				return tap.took;
 			},
 			carriedWith(id) {
-				const { picked } = get();
-				return picked.includes(id) ? port.carriedWith(id, picked) : [];
+				return port.carriedWith(id, get().picked);
 			},
 			snap: (minute, hourPx, tolerancePx) => port.snap(minute, hourPx, tolerancePx),
 			levels: (above, below) => port.levels(above, below),
@@ -1271,21 +1267,20 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			start() {
 				const off = port.subscribe(refresh);
 				const offToday = port.onDayStartMoved(() => get().backToToday());
-				let timer = 0;
 				/** Each minute the clock moves and the screen reads again: what rides the now line moves with it, what is over fades. */
 				const tick = () => {
 					set({ now: port.now() });
 					refresh();
-					timer = window.setTimeout(tick, MINUTE_MS - (Date.now() % MINUTE_MS));
 				};
 				tick();
+				const offMinute = port.onMinute(tick);
 				return () => {
 					const live = get().entry;
 					if (live) port.entryEnded(live);
 					off();
 					offToday();
-					window.clearTimeout(timer);
-					window.clearTimeout(scrollWait);
+					offMinute();
+					scrollWait();
 					scrollEdge = null;
 					get().layerGone();
 				};

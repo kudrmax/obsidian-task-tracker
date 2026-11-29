@@ -1,4 +1,4 @@
-import { bgAlphaFor, cardDue, type CalendarEvent, type CalendarService, type ColumnList, type DayEvents, type DayService, dayTitle, type DropColumn, dueLabel, durationParts, eventColors, eventHex, type LocalDate, projectNodeOf, type ScreenView, type TaskItem, type TaskService, textParts, timeParts, type SourceStatus } from "../../core/application/contracts";
+import { missingFileWords, bgAlphaFor, cardDue, type CalendarEvent, type CalendarService, type ColumnList, type DayEvents, type DayService, dayTitle, type DropColumn, dueLabel, durationParts, eventColors, eventHex, type LocalDate, projectNodeOf, type ScreenView, type TaskItem, type TaskService, textParts, timeParts, type SourceStatus } from "../../core/application/contracts";
 import type { AllDayEvent, Block, CardFace, DayEvent, EventPaint, FunnelList, ListData, ListId, Row, ScreenData, DaySources, SourceRow } from "../ui/engine/port";
 
 /** What a screen of `date` is drawn from: the core's screen, its lists as `columnView` reads them, and the day's events. */
@@ -15,8 +15,6 @@ export interface ScreenSource {
 
 /** By project's list where the mode doesn't draw it: nothing. */
 const NO_LIST: ListData = { title: "", rows: [], plate: null };
-
-const LIST_COLUMNS: Readonly<Record<FunnelList, DropColumn>> = { inbox: "inbox", backlog: "backlog", soon: "soon", day: "day" };
 
 /**
  * The core's answers in the engine's words (`engine/port.ts`): each list as `columnView` reads it, each card as its
@@ -42,7 +40,7 @@ export class ScreenDrawing {
 	}
 
 	listsOf(screen: ScreenView): Readonly<Record<FunnelList, ColumnList>> {
-		return { inbox: this.column(screen, LIST_COLUMNS.inbox), backlog: this.column(screen, LIST_COLUMNS.backlog), soon: this.column(screen, LIST_COLUMNS.soon), day: this.column(screen, LIST_COLUMNS.day) };
+		return { inbox: this.column(screen, "inbox"), backlog: this.column(screen, "backlog"), soon: this.column(screen, "soon"), day: this.column(screen, "day") };
 	}
 
 	/** Each list's No tasks plate as the screen's view has it (`ViewChoice.plates`): its words, or null for none. */
@@ -60,7 +58,7 @@ export class ScreenDrawing {
 				projects: NO_LIST,
 			},
 			cards,
-			missing: screen.missing ? { text: `No tasks file at ${this.tasksFile()}`, create: "Create file" } : null,
+			missing: screen.missing ? missingFileWords(this.tasksFile()) : null,
 			day: {
 				title,
 				isToday: this.days.relation(date) === "today",
@@ -87,9 +85,9 @@ export class ScreenDrawing {
 			id: item.id,
 			title: item.card.over ?? item.card.title,
 			color: item.colors[0] ?? null,
-			inProgress: item.status === "inProgress",
+			inProgress: item.card.inProgress,
 			count: item.progress,
-			description: item.description !== null,
+			description: item.card.hasDescription,
 			due: due === null ? null : dueLabel(due),
 			repeats: corner?.repeats ?? false,
 			project: project === null ? null : { name: project, node: projectNodeOf(project) },
@@ -108,7 +106,7 @@ export class ScreenDrawing {
 	private list(which: ListId, title: string, column: ColumnList, screen: ScreenView, cards: Record<string, CardFace>, day: LocalDate | null, plate: string | null): ListData {
 		const rows: Row[] = [];
 		for (const group of column.groups) {
-			if (group.header) rows.push({ kind: "section", id: this.headerRow(which, day, group.id), section: group.id, reorder: group.reorder, title: group.name ?? screen.offer.ungrouped, tasks: group.items.length, ungrouped: group.name === null, menu: group.menu && { rename: group.menu.rename, remove: group.menu.remove }, plate: null });
+			if (group.header) rows.push({ kind: "section", id: this.headerRow(which, day, group.id), section: group.id, list: which, reorder: group.reorder, title: group.name ?? screen.offer.ungrouped, tasks: group.items.length, ungrouped: group.name === null, menu: group.menu && { rename: group.menu.rename, remove: group.menu.remove }, plate: null });
 			for (const { item, level } of group.rows) {
 				cards[item.id] = this.face(item, day);
 				rows.push({ kind: "task", id: item.id, depth: level });

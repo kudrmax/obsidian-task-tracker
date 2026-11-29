@@ -110,6 +110,8 @@ TaskServiceImpl over the same text, as `tests/application/PhoneCalls.test.ts` ch
   paints every one it is given. `TaskItem.labels` still lists a clear label, its `color` `"clear"`.
 - `tasks.screen(date)` with no tasks file answers the empty screen with `missing: true`.
 - `tasks.createFile()` answers the new file's text in `tasks`; with a file already there it fails.
+- `tasks.placementOfColumn(column, date)`: where a task typed into `column` on `date` goes: the day column's
+  `placementOfDay(date)`, another column its own list (`tasks.placementOfColumn("backlog", day)` → `{ kind: "backlog" }`).
 - `tasks.placementTitle(placement)`: the quick entry's place button's words for its `place`: the list's name as the
   settings head it, a day as `5 Nov` (`{ kind: "date", date: "2026-11-05" }` → `"5 Nov"`), never the device's locale.
 - A menu's `repeat` (`RepeatRow` `{ value, days }`): the Repeat row's value on the right, ready: `"Every 3 days"`,
@@ -611,7 +613,8 @@ from Projects; `rules.swipeLanding` still makes one swipe one step), `boundary()
 timeline opens, minutes from the day's start: `{ kind: "now", minute }` for today (the now line, which the plugin holds
 at half the height), `{ kind: "hour", minute }` for another day (the settings' `scrollToHour`, at the top). `onDayChange` and `catchUp` are the
 host's: it checks the clock (once a minute while a screen is open), and when `days.today` answers another day it calls
-`tasks.normalize` and draws the day anew.
+`tasks.normalize` and draws the day anew. `wait(ms, run)` and `onMinute(listener)` are the host's too: its own timers
+(the plugin's screen waits and ticks through them); the door answers neither.
 
 `week("this" | "next")`: the week's days, Monday to Sunday, by today (`days.week("next")` on Wed 18 Nov →
 `["2026-11-23", …, "2026-11-29"]`). `days(from, count)`: `count` days from `from` on. `dayNamed(text)`: the day words name,
@@ -905,7 +908,8 @@ nothing: its session holds the rule.
 
 ### `description.*`: the full screen's description editor
 
-The host keeps `state` (`{ file, typed }`) between calls and debounces the typing itself:
+The host keeps `state` (`{ file, typed }`) between calls and debounces the typing itself, writing
+`rules.constants().DESCRIPTION_PAUSE_MS` (600) after the last key:
 `open(description)` → `{ state, text }` (the text to edit, the template for none); `typed(state)` → `state`;
 `save(state)` → `{ state, write }` (write what the editor holds now with `tasks.setDescription` only when `write`: an
 editor left untouched never writes an old text back); `read(state, description, { focused, pending })` after the file
@@ -941,6 +945,21 @@ without `anchor` in `cards`, `togglePick`), `setPicking(picks, on)` (on keeps th
 is lifted: a card not picked, outside Select tasks, lets the ⌘-picks go), `originOf(item)` (the column a task's card is dragged from, its
 `DroppedTask.from`: `"timeline"` on a time, `"day"` for Now's and a dated Soon task, else its list; `null` for a closed
 task), `listCardMenuFrom(item)` (the `MenuFrom` of its card in its list column: Now's `"day"`, Done's `"done"`),
+what each list of a screen does (`ScreenList`: a funnel column `"day"`, `"soon"`, `"inbox"`, `"backlog"`, or `"done"`, or
+By project's `"projects"`): `screenListDoes(list)` → `{ pick, carry, type, titleDrop }` (Select tasks picks its cards,
+they are carried, a new task is typed into it, a card let go on its title goes into it: every one for a funnel column,
+none for Done, all but `titleDrop` for By project; `rules.screenListDoes("done")` → all `false`), `screenListColumn(list)`
+(the funnel column it is, `null` for Done and By project), `screenCardFrom(list, item)` (where a card of `list` opens its
+menu from and is picked by: its column, By project's by `listCardMenuFrom(item)`, else `"done"`;
+`rules.screenCardFrom("projects", null)` → `"done"`), `foundDrawsDone(screen)` (a found task's `TaskScreen` brings Done
+into sight: `{ kind: "list", list: "done" }` → `true`), `searchShowsPaths(node)` (a search over a screen in `node` shows
+each find's `projectPath`: `null` → `false`, `"project:Дом"` → `true`, as `FunnelView.searchPaths`),
+`levelsBetween(above, below)` (the levels a gap between a card at level `above` and one at `below` allows, `null` for
+none there: `rules.levelsBetween(1, null)` → `{ min: 0, max: 2 }`), `treeWidths(viewWidth, dividerWidth)` (the projects
+tree's bounds and middle beside the lists, a `listWidths` answer `dividerAt` takes for the tree's divider;
+`rules.treeWidths(800, 16).center` → `392`), `missingFileWords(path)` (a screen without its tasks file:
+`{ text: "No tasks file at Tasks.md", create: "Create file" }`), `pickedWords(count)` (the menu of picked tasks:
+`rules.pickedWords(3)` → `{ title: "3 tasks", deleteLabel: "Delete 3 tasks" }`),
 `viewPlates(node, mode)` (each funnel list's No tasks plate words under the filter `node` or in rows, `null` for none:
 `rules.viewPlates(null, "twoColumns").inbox` → `null`, `rules.viewPlates("project:Дом", "twoColumns").inbox` → `"No tasks"`),
 `shownChange(before, after)` (two `data.json` texts, `""` for the defaults: what going from one to the other changes on the
@@ -1013,7 +1032,8 @@ a quick-entry chip and a label row's sample draw it untinted, and `TaskItem.colo
 `shadesOf` or `inkOf`), `EVENT_BG_ALPHA`, `LISTS` (the lists a task is written into: Inbox, Backlog, Now, Soon),
 `DEFAULT_ZOOM_LEVELS` and `DEFAULT_ZOOM_HOUR` (the zoom a timeline opens at before a pinch settled on another),
 `CARD_HEIGHTS`, `CARD_GAPS` and `DEFAULT_CARD_SIZE` (the Cards bounds and defaults), `LIST_WIDTHS` (`{ min: 110,
-max: 280 }`), `DIVIDER_SNAP` (`{ distance: 8, slowSpeed: 0.08 }`), `MOST_CARD_COLORS` (4), `REPEAT_WORDS` (the repeat page's words: `kinds` `{ schedule: "Schedule", afterDone: "After done" }`,
+max: 280 }`), `DEFAULT_LIST_SHARE` (`0.5`: the divider's share before a device kept one), `DESCRIPTION_PAUSE_MS` (`600`: the
+pause after the last key before the description is written), `DIVIDER_SNAP` (`{ distance: 8, slowSpeed: 0.08 }`), `MOST_CARD_COLORS` (4), `REPEAT_WORDS` (the repeat page's words: `kinds` `{ schedule: "Schedule", afterDone: "After done" }`,
 `every` `"Every"`, `units` `{ day: "days", week: "weeks", month: "months" }`, `weekdays` Monday first `{ short: "Mon",
 name: "Monday", letter: "M" }`, `remove` `"Remove repeat"`),
 `NO_DAY_EVENTS` (a day before any calendar file was read, as `calendars.events` answers it: no events, no statuses, `alert` `"none"`, its `words`),

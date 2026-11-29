@@ -273,5 +273,6 @@ export function bulkMenuOf(items: readonly TaskItem[], today: LocalDate, levels:
 /** The picked tasks a lifted one carries along: all but itself and those under another picked one, which go with it. */
 export function carriedWith(lifted: TaskKey, picked: readonly TaskKey[]): readonly TaskKey[] {
 	const id = keyId(lifted);
+	if (!picked.some((key) => keyId(key) === id)) return [];
 	return picked.filter((key) => keyId(key) !== id && !picked.some((other) => other !== key && isUnder(key, other)));
 }

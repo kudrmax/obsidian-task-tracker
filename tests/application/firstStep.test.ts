@@ -143,7 +143,7 @@ describe("the card First step's field is drawn on", () => {
 	it("is a folded card: over it the task's own title, plain; its step line the field", async () => {
 		const { svc } = setup(file("- [ ] Read [[Deep Work]]\n- [ ] Trip 📁\n\t- [ ] Pack\n\t\t- [ ] Socks\n"));
 		const read = await named(svc, "Read [[Deep Work]]");
-		expect(read.firstStepCard).toEqual({ text: "", title: "", over: "Read Deep Work", step: null });
+		expect(read.firstStepCard).toEqual({ text: "", title: "", over: "Read Deep Work", step: null, inProgress: false, hasDescription: false });
 		expect((await named(svc, "Trip")).firstStepCard.over).toBe("Trip");
 		expect((await named(svc, "Pack")).firstStepCard.over).toBe("Pack");
 	});

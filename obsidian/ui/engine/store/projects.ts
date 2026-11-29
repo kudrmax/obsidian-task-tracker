@@ -84,20 +84,20 @@ export function projectsSlice(
 	const menuName = () => get().projects?.filter?.menu?.name ?? null;
 	/** Where the carrying finger was told last, and the wait the port asked for before it is told again. */
 	let carried: { edge: boolean; node: string | null } | null = null;
-	let carryWait = 0;
+	let carryWait = () => undefined as void;
 	/** The finger told again where it stays, once the port's wait is over: a row opens, the panel comes out. */
 	const tell = () => {
-		window.clearTimeout(carryWait);
+		carryWait();
 		const at = carried;
 		if (!at) return;
 		void port.carryAt(at.edge, at.node).then((wait) => {
 			if (carried !== at || wait === null) return;
-			carryWait = window.setTimeout(() => carried === at && tell(), wait);
+			carryWait = port.wait(wait, () => carried === at && tell());
 		});
 	};
 	const stopCarry = () => {
 		carried = null;
-		window.clearTimeout(carryWait);
+		carryWait();
 	};
 	/** The menu closes and `act` writes over the project it was opened on. */
 	const fromMenu = (act: (name: string) => Promise<unknown>) => {
@@ -169,11 +169,10 @@ export function projectsSlice(
 		treeWidth,
 		treeFollow: false,
 		treeMiddle(viewWidth) {
-			return port.listWidths(0, viewWidth, DESIGN.dividerWidth).center;
+			return port.treeWidths(viewWidth, DESIGN.dividerWidth).center;
 		},
 		dragTree(wanted, viewWidth, speed) {
-			const widths = port.listWidths(wanted / (viewWidth - DESIGN.dividerWidth), viewWidth, DESIGN.dividerWidth);
-			const stop = port.dividerAt(wanted, widths, speed);
+			const stop = port.dividerAt(wanted, port.treeWidths(viewWidth, DESIGN.dividerWidth), speed);
 			if (stop.width !== get().treeWidth) set({ treeWidth: stop.width });
 			return stop;
 		},

@@ -1,6 +1,9 @@
 /** The bounds of the list column's width beside the calendar on a phone: the design's. */
 export const LIST_WIDTHS = { min: 110, max: 280 } as const;
 
+/** The share a device that kept none opens with: the divider in the middle, the day list and its calendar in halves. */
+export const DEFAULT_LIST_SHARE = 0.5;
+
 /** The list column's width for a window, every number in the window's px or points. */
 export interface ListWidths {
 	/** The width the list is drawn at: its share of the columns' width, within `min` and `max`. */
@@ -26,6 +29,14 @@ export function listWidths(share: number, viewWidth: number, dividerWidth: numbe
 /** The share of the columns' width a list `width` wide takes: what a divider let go at `width` saves. */
 export function listShareOf(width: number, viewWidth: number, dividerWidth: number): number {
 	return width / (viewWidth - dividerWidth);
+}
+
+/**
+ * The projects tree's panel beside the lists, dragged by its own divider: a list column's bounds and middle
+ * (`listWidths`), whatever width it stands at. `dividerAt` over them is where its divider stands.
+ */
+export function treeWidths(viewWidth: number, dividerWidth: number): ListWidths {
+	return listWidths(0, viewWidth, dividerWidth);
 }
 
 /** How a drag of the divider holds to the middle: brought within `distance` of it slower than `slowSpeed` (px or points per ms). */
