@@ -1507,6 +1507,8 @@ export interface TaskService {
 	columnSections(column: DropColumn, date: LocalDate): ColumnSections | null;
 	/** The placement of a task for `date`: `now` for today, else `date`. */
 	placementOfDay(date: LocalDate): Placement;
+	/** Where a task typed into `column` on `date` goes: the day column's day (`placementOfDay`), else the column's own list. */
+	placementOfColumn(column: DropColumn, date: LocalDate): Placement;
 	/**
 	 * The list `column` of `screen` draws, in its sections (`ColumnList`): the column's tasks as the screen read them (its
 	 * filter's), grouped as `listView` groups them with the sections the column shows on the screen's day. Every frontend

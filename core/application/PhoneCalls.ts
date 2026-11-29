@@ -419,6 +419,7 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	dayColumn: (c, [date]) => c.reads.dayColumn(date as string),
 	columnSections: (c, [column, date]) => c.reads.columnSections(column as A, date as string),
 	placementOfDay: (c, [date]) => c.reads.placementOfDay(date as string),
+	placementOfColumn: (c, [column, date]) => c.reads.placementOfColumn(column as A, date as string),
 	columnView: (c, [screen, column]) => c.reads.columnView(screen as A, column as A),
 	placeOf: (c, [item]) => c.reads.placeOf(KEPT(c), item as A),
 	ridesNow: (c, [item, day]) => c.reads.ridesNow(item as A, day as string),

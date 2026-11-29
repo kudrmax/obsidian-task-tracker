@@ -67,6 +67,22 @@ const ENGINE_DECISIONS: readonly { readonly name: string; readonly pattern: RegE
 
 const ENGINE = "obsidian/ui/engine";
 
+/** The names of the lists a task is in, as the screen and the core name them. */
+const LIST_NAMES = "inbox|backlog|soon|now|day|done";
+
+/**
+ * A list told by its name: a bare `list` compared with a list's name, the port's answer (`listDoes`, `titleDrop`, the core's
+ * `screenListDoes`) repeated by hand; and a table by list (`Record<ShownList, …> = {…}`) written outside the core. Not
+ * watched in the layout (`engine/layout/`), the owner of where each list stands on the ribbon (the spec's owners table,
+ * «Where things stand»): its `list` is a column of the screen, a place, as `PLACE_NAMES` say for a destination's; nor in
+ * the core's own answers to the agents (`core/application/agent/`), whose tables put the core's lists in the program's words.
+ */
+const NAMED_LISTS: readonly { readonly name: string; readonly pattern: RegExp }[] = [
+	{ name: "a list told by its name", pattern: new RegExp(`(?<![.\\w$])list\\s*[!=]==\\s*"(?:${LIST_NAMES})"|"(?:${LIST_NAMES})"\\s*[!=]==\\s*list\\b`, "g") },
+	{ name: "a table by list written outside the core", pattern: new RegExp(`\\bRecord<\\s*(?:ShownList|ListId|FunnelList|DropColumn|ScreenList|SectionKey|GroupedList|"(?:${LIST_NAMES})")[^=;]*=\\s*\\{`, "g") },
+];
+const LAYOUT = `${ENGINE}/layout/`;
+
 /**
  * Today's hits, by file, with the package of the layers review that removes them. A count may only go down: lower it
  * here when a hit goes, delete the file's line when it reaches zero. Never raise one or add a file.
@@ -84,9 +100,9 @@ function withoutComments(text: string): string {
 	return text.replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, "")).replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
 }
 
-/** Each hit of a file as `line: what it decides`; the engine's files are watched for its port's fields too. */
-function hitsIn(text: string, engine = false): string[] {
-	const watched = engine ? [...DECISIONS, ...ENGINE_DECISIONS] : DECISIONS;
+/** Each hit of a file as `line: what it decides`; the engine's files are watched for its port's fields too, every file but the layout's and the core's for a list told by its name. */
+function hitsIn(text: string, engine = false, placesOrCore = false): string[] {
+	const watched = [...DECISIONS, ...(engine ? ENGINE_DECISIONS : []), ...(placesOrCore ? [] : NAMED_LISTS)];
 	return withoutComments(text)
 		.split("\n")
 		.flatMap((line, i) => watched.flatMap((d) => [...line.matchAll(d.pattern)].map(() => `${i + 1}: ${d.name}`)));
@@ -102,7 +118,7 @@ const BUILT = ["agent/build.mjs", "agent/obsidian-task-calendar.mjs"];
 const HITS: Readonly<Record<string, string[]>> = Object.fromEntries(
 	WATCHED.flatMap(files)
 		.filter((file) => !BUILT.includes(file))
-		.map((file) => [file, hitsIn(readFileSync(join(ROOT, file), "utf8"), file.startsWith(ENGINE))] as const)
+		.map((file) => [file, hitsIn(readFileSync(join(ROOT, file), "utf8"), file.startsWith(ENGINE), file.startsWith(LAYOUT) || file.startsWith("core/"))] as const)
 		.filter(([, hits]) => hits.length > 0),
 );
 
@@ -137,6 +153,16 @@ describe("the UI decides nothing", () => {
 		expect(hitsIn('if (to.list === "inbox") refuse();', true)).toEqual(["1: which list a task is in"]);
 		expect(hitsIn('<div data-status={face.inProgress ? "inProgress" : "open"} className={face.step !== null ? "is-two-line" : ""} style={{ level: row.depth }} />', true)).toEqual([]);
 		expect(hitsIn("if (row.depth > 0) noPlace();")).toEqual([]);
+	});
+
+	it("trips on a list told by its name and a table by list, not on a place's list nor in the layout (issue #51)", () => {
+		expect(hitsIn('disabled: away || list === "done" || list === "projects"')).toEqual(["1: a list told by its name"]);
+		expect(hitsIn('const stopFor = (from) => (from === "done" ? "inbox" : from); if ("day" !== list) a();')).toEqual(["1: a list told by its name"]);
+		expect(hitsIn('return list === "done" ? null : end(list);', false, true)).toEqual([]);
+		expect(hitsIn('if (to.list === "inbox") a(); if (shownList === "done") b();')).toEqual(["1: which list a task is in"]);
+		expect(hitsIn('const SHOWS_DONE: Readonly<Record<ShownList, boolean>> = { done: true };')).toEqual(["1: a table by list written outside the core"]);
+		expect(hitsIn('const FOUND: Readonly<Record<"done" | "inbox", ShownList>> = { done: "done", inbox: "inbox" };')).toEqual(["1: a table by list written outside the core"]);
+		expect(hitsIn("readonly lists: Readonly<Record<ShownList, ListData>>; lists(): Record<FunnelList, ColumnList> {")).toEqual([]);
 	});
 
 	it("trips on the forms it watches and not on drawing", () => {

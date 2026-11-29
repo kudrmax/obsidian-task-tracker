@@ -534,6 +534,10 @@ export class TaskReads {
 		return placementOfDay(date, this.today());
 	}
 
+	placementOfColumn(column: DropColumn, date: LocalDate): Placement {
+		return column === "day" ? this.placementOfDay(date) : { kind: column };
+	}
+
 	/** The list `column` of `screen` draws: its tasks as the screen read them, in the sections it shows on the screen's day. */
 	columnView(screen: ColumnSource, column: DropColumn): ColumnList {
 		const sections = this.columnSections(column, screen.day.date);

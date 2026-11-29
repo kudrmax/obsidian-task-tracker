@@ -1,6 +1,6 @@
-import { type DayService, type DropColumn, type EntryList, type EntryState, type LocalDate, type MenuProject, type ProjectsNodeId, type Placement, type QuickEntryView, QuickEntrySession, type ScreenReader, sameRule, type TaskItem, type TaskService, textParts, type WriteLine } from "../../core/application/contracts";
+import { type DayService, type DropColumn, screenListColumn, type EntryList, type EntryState, type LocalDate, type MenuProject, type ProjectsNodeId, type Placement, type QuickEntryView, QuickEntrySession, type ScreenReader, sameRule, type TaskItem, type TaskService, textParts, type WriteLine } from "../../core/application/contracts";
 import type { WriteQueue } from "./WriteQueue";
-import type { CardFace, Destination, EntryBar, EntryCommit, EntryDraft, EntryField, FullEntryAt, FunnelList, ListId, MenuFrom, PlaceId, RenameStart } from "../ui/engine/port";
+import type { CardFace, Destination, EntryBar, EntryCommit, EntryDraft, EntryField, FullEntryAt, ListId, MenuFrom, PlaceId, RenameStart } from "../ui/engine/port";
 import type { ProjectsList } from "./ProjectsList";
 import { ListCards } from "./ListCards";
 import { projectPageOf, repeatPageFor } from "./menuModel";
@@ -359,8 +359,8 @@ export class CoreEntry {
 	}
 
 	private placementOfList(list: ListId, dayOffset: number): Placement | null {
-		if (list === "projects") return null;
-		return list === "day" ? this.core.tasks.placementOfDay(this.dateOf(dayOffset)) : { kind: list satisfies Exclude<FunnelList, "day"> };
+		const column = screenListColumn(list);
+		return column && this.core.tasks.placementOfColumn(column, this.dateOf(dayOffset));
 	}
 
 	private item(id: string): TaskItem {

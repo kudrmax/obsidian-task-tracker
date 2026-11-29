@@ -110,6 +110,8 @@ TaskServiceImpl over the same text, as `tests/application/PhoneCalls.test.ts` ch
   paints every one it is given. `TaskItem.labels` still lists a clear label, its `color` `"clear"`.
 - `tasks.screen(date)` with no tasks file answers the empty screen with `missing: true`.
 - `tasks.createFile()` answers the new file's text in `tasks`; with a file already there it fails.
+- `tasks.placementOfColumn(column, date)`: where a task typed into `column` on `date` goes: the day column's
+  `placementOfDay(date)`, another column its own list (`tasks.placementOfColumn("backlog", day)` → `{ kind: "backlog" }`).
 - `tasks.placementTitle(placement)`: the quick entry's place button's words for its `place`: the list's name as the
   settings head it, a day as `5 Nov` (`{ kind: "date", date: "2026-11-05" }` → `"5 Nov"`), never the device's locale.
 - A menu's `repeat` (`RepeatRow` `{ value, days }`): the Repeat row's value on the right, ready: `"Every 3 days"`,

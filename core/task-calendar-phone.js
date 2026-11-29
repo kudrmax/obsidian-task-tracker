@@ -7504,6 +7504,9 @@ ${key.title}`.toLowerCase();
     placementOfDay(date) {
       return placementOfDay(date, this.today());
     }
+    placementOfColumn(column, date) {
+      return column === "day" ? this.placementOfDay(date) : { kind: column };
+    }
     /** The list `column` of `screen` draws: its tasks as the screen read them, in the sections it shows on the screen's day. */
     columnView(screen, column) {
       const sections = this.columnSections(column, screen.day.date);
@@ -9215,6 +9218,7 @@ ${key.title}`.toLowerCase();
     dayColumn: (c, [date]) => c.reads.dayColumn(date),
     columnSections: (c, [column, date]) => c.reads.columnSections(column, date),
     placementOfDay: (c, [date]) => c.reads.placementOfDay(date),
+    placementOfColumn: (c, [column, date]) => c.reads.placementOfColumn(column, date),
     columnView: (c, [screen, column]) => c.reads.columnView(screen, column),
     placeOf: (c, [item]) => c.reads.placeOf(KEPT(c), item),
     ridesNow: (c, [item, day]) => c.reads.ridesNow(item, day),
