@@ -1,3 +1,4 @@
+import { SWIPE_FLICK_SPEED } from "../../../core/application/contracts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -116,7 +117,7 @@ describe("the trackpad followed as a finger", () => {
 		expect(plain.filter((k) => k === "begin")).toHaveLength(1);
 		expect(cues.filter((k) => k === "begin" || k === "release")).toEqual(["begin", "release", "begin", "release"]);
 		const stalled2 = new WheelFollow();
-		const pager = new FollowPager(1, Infinity);
+		const pager = new FollowPager(1, Infinity, SWIPE_FLICK_SPEED);
 		let at = 1;
 		for (const [i, e] of events.entries())
 			for (const cue of [...(i === 20 || i === 4 ? stalled2.tick(Infinity) : []), ...stalled2.feed(e)]) {

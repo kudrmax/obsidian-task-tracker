@@ -47,7 +47,7 @@ export function SortableList({ list, ids, sections, children }: { readonly list:
 
 /** What a carried row tells dnd-kit besides its place (its sortable `data`): how it opens its menu, from the row pressed, held or tapped. */
 /** The keys held with a mouse's click on a row: ⌘ (Ctrl elsewhere) and Shift pick cards (F138). */
-export interface TapKeys {
+interface TapKeys {
 	readonly mod: boolean;
 	readonly shift: boolean;
 }

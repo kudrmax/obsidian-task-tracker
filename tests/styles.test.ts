@@ -257,9 +257,15 @@ describe("styles.css keeps to its design system", () => {
 	});
 
 	it("uses every token it defines, and every property the code sets", () => {
-		const used = sheet.used;
+		const used = new Set([...sheet.used, ...Object.values(DESIGN_TOKENS)]);
 		expect([...sheet.tokens.keys()].filter((name) => !used.has(name))).toEqual([]);
 		expect([...code.setProperties].filter((name) => !used.has(name))).toEqual([]);
+	});
+
+	/** A measure of `DESIGN` keeps its token alive for the code that reads it (a pinned grip's offset, read by no rule), so the code reads every one. */
+	it("reads every measure of DESIGN in the code", () => {
+		const read = (measure: string) => code.files.some(({ path, text }) => !path.endsWith("design.ts") && new RegExp(`\\bDESIGN\\.${measure}\\b`).test(text));
+		expect((Object.keys(DESIGN) as DesignMeasure[]).filter((measure) => !read(measure))).toEqual([]);
 	});
 
 	it("agrees with the measures the code lays the calendar out with", () => {
@@ -377,10 +383,10 @@ describe("styles.css keeps to its design system", () => {
 
 	it("shows a label of a row of four tiles whole while it fits the tile and its gap; a longer one fades as in any tile", () => {
 		const of = (selector: string) => new Map(sheet.rules.filter((d) => d.selector === selector).map((d) => [d.property, d.value]));
-		const fits = of(".tc-menu-tiles.is-four .tc-menu-tile-label:not(.is-long)");
+		const fits = of(".tc-menu-tiles.is-four .tc-menu-tile-label");
 		expect([fits.get("width"), fits.get("padding")]).toEqual(["calc(100% + var(--tc-space-6))", "0"]);
 		expect(of(".tc-menu-tile-row").get("gap")).toBe("var(--tc-space-6)");
-		expect(sheet.rules.filter((d) => d.selector.includes("is-four") && d.selector.includes(".is-long") && !d.selector.includes(":not(.is-long)"))).toEqual([]);
+		expect(of(":is(.tc-menu-layer, .tc-quick-panel) :is(.tc-menu-tile-label, .tc-menu-ask-title)").get("animation-name")).toBe("tc-cut-tile");
 		expect(sheet.rules.filter((d) => d.selector.includes("is-four") && d.property === "overflow")).toEqual([]);
 	});
 
@@ -473,6 +479,24 @@ describe("the code keeps to the design system", () => {
 		const written = code.files.map(({ text }) => text).join("\n");
 		const read = new Set(sheet.rules.flatMap((d) => [...d.selector.matchAll(/\.(tc-[\w-]+)/g)].map(([, name]) => name)));
 		expect([...read].filter((name) => !new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(written))).toEqual([]);
+	});
+
+	/**
+	 * Issue #53: a state class the code stopped writing left its rules behind (`is-arriving`, `is-long`, `is-gliding`…). Each
+	 * `is-`/`has-` class a rule reads is written by the code, by its name or as `is-${…}` over a value the code or the core
+	 * names; Obsidian's own body classes apart.
+	 */
+	it("styles no state class the code never writes", () => {
+		const OBSIDIAN = new Set(["is-mobile", "is-phone"]);
+		const written = code.files.map(({ text }) => text).join("\n");
+		const named = `${written}\n${new Code(join(__dirname, "..", "core", "application")).files.map(({ text }) => text).join("\n")}`;
+		const read = new Set(sheet.rules.flatMap((d) => [...d.selector.matchAll(/\.((?:is|has)-[\w-]+)/g)].map(([, name]) => name)));
+		const writes = (name: string) => {
+			if (new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(written)) return true;
+			const [prefix, value] = [name.slice(0, name.indexOf("-")), name.slice(name.indexOf("-") + 1)];
+			return written.includes(`${prefix}-\${`) && named.includes(`"${value}"`);
+		};
+		expect([...read].filter((name) => !OBSIDIAN.has(name) && !writes(name))).toEqual([]);
 	});
 
 	it("hides nothing by an inline style, and calls the DOM helper by its name", () => {

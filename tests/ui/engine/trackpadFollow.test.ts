@@ -1,7 +1,8 @@
+import { SWIPE_FLICK_SPEED } from "../../../core/application/contracts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FLICK_SPEED, FollowPager, landingAt, landingVelocity } from "../../../obsidian/ui/engine/gestures/followPager";
+import { FollowPager, landingAt, landingVelocity } from "../../../obsidian/ui/engine/gestures/followPager";
 import { AxisLock } from "../../../obsidian/ui/engine/gestures/axisLock";
 import { type FingerSignal, TrackpadFollow } from "../../../obsidian/ui/engine/gestures/trackpadFollow";
 import type { WheelCue } from "../../../obsidian/ui/engine/gestures/wheelFollow";
@@ -33,7 +34,7 @@ interface Stroke {
 /** The session through `TrackpadFollow` and the gallery's rule, as the ribbon of step 7 runs them: the columns `WIDTH` px a place, the landing's spring solved. */
 function replay(events: readonly Heard[]) {
 	const follow = new TrackpadFollow();
-	const pager = new FollowPager(1000, 2000);
+	const pager = new FollowPager(1000, 2000, SWIPE_FLICK_SPEED);
 	let at = 1000;
 	let landing: { from: number; to: number; velocity: number; heard: number } | null = null;
 	const strokes: Stroke[] = [];
@@ -127,7 +128,7 @@ describe("TrackpadFollow on Max's probe session (Decision 126)", () => {
 
 	/** Max asked twice (CLAUDE.md, «Behaviours Max had to ask for twice»): one place a stroke from the very first after the screen opens. */
 	it("takes the session's very first stroke one place, as every one after it (Max)", () => {
-		const meant = (s: Stroke) => Math.abs(s.moved) * 2 >= WIDTH || (Math.abs(s.released!.speed) >= FLICK_SPEED && Math.sign(s.released!.speed) === Math.sign(s.moved));
+		const meant = (s: Stroke) => Math.abs(s.moved) * 2 >= WIDTH || (Math.abs(s.released!.speed) >= SWIPE_FLICK_SPEED && Math.sign(s.released!.speed) === Math.sign(s.moved));
 		const first = strokes.find(meant)!;
 		expect(first.origin).toBe(1000);
 		expect(first.released!.to - first.origin).toBe(Math.sign(first.moved));
@@ -165,7 +166,7 @@ describe("TrackpadFollow on Max's probe session (Decision 126)", () => {
 		const withMomentum = lifts.filter((l) => l.osSpeed !== null && Math.abs(l.fingers) > 0);
 		const disagree = withMomentum.filter((l) => {
 			const stroke = strokes.find((s) => s.released && s.released.heard >= l.heardUp && s.began <= l.up && s.began >= l.down - 100);
-			return stroke && Math.abs(stroke.released!.speed) >= FLICK_SPEED !== Math.abs(l.osSpeed!) >= FLICK_SPEED;
+			return stroke && Math.abs(stroke.released!.speed) >= SWIPE_FLICK_SPEED !== Math.abs(l.osSpeed!) >= SWIPE_FLICK_SPEED;
 		});
 		expect(withMomentum.length).toBeGreaterThan(40);
 		expect(disagree).toEqual([]);

@@ -1,3 +1,4 @@
+import { SWIPE_FLICK_SPEED } from "../../../core/application/contracts.ts";
 import { FollowPager, landingAt, landingVelocity } from "../../../obsidian/ui/engine/gestures/followPager.ts";
 import { WheelFollow } from "../../../obsidian/ui/engine/gestures/wheelFollow.ts";
 
@@ -19,7 +20,7 @@ import { WheelFollow } from "../../../obsidian/ui/engine/gestures/wheelFollow.ts
  */
 export function followSteps(wheels, width, { start = 1000, last = 2000, ended = null, heard = null, endedAt = null, stillOnResume = false } = {}) {
 	const fingers = new WheelFollow();
-	const pager = new FollowPager(start, last);
+	const pager = new FollowPager(start, last, SWIPE_FLICK_SPEED);
 	let at = start;
 	let landing = null;
 	let origin = start;

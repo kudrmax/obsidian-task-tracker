@@ -42,7 +42,6 @@ interface MenuSteps {
 	menuRepeat(change: RepeatChange): void;
 	openFullFromMenu(): void;
 	openFull(id: string): void;
-	/** First step is the subtasks batch's (7B); until it lands here the tile closes the menu and writes nothing. */
 	closeLayer(): void;
 	startNewSection(): void;
 }

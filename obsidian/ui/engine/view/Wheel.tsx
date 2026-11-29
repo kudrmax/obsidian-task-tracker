@@ -4,8 +4,9 @@ import type { IconName } from "../../shared/icons";
 import type { FollowGestures } from "../gestures/FollowRibbon";
 import { StripWheel } from "../gestures/RibbonTrack";
 import { useWheelTurn } from "../gestures/WheelTurn";
-import { CALENDAR, offsetOf, standAt, wheelStop } from "../layout/columns";
+import { CALENDAR, offsetOf, standAt, stopShowing, wheelStop } from "../layout/columns";
 import type { ListId } from "../port";
+import { useRules } from "../rules";
 import { useData, useScreen, useScreenApi } from "../store";
 import { Icon } from "./Icon";
 import { SourcesWindow } from "./SourcesWindow";
@@ -28,6 +29,7 @@ const ICONS: readonly { readonly name: IconName; readonly label: string; readonl
  */
 export const Wheel = memo(function Wheel({ at }: { readonly at: FollowGestures["at"] }) {
 	const api = useScreenApi();
+	const rules = useRules();
 	const alert = useData((d) => d.day.alert);
 	const [held, setHeld] = useState<number | null>(null);
 	const [landing, setLanding] = useState<{ readonly from: number; readonly to: number } | null>(null);
@@ -58,7 +60,7 @@ export const Wheel = memo(function Wheel({ at }: { readonly at: FollowGestures["
 	const tap = (list: ListId | null) => {
 		if (heldLong()) return;
 		const from = api.getState().stop;
-		const to = wheelStop(from, list);
+		const to = wheelStop(from, list, (at, shown) => stopShowing(at, shown, api.getState().view.layout, (shown2, spot) => rules.placeShowing(shown2, spot)));
 		if (to !== from) go(offsetOf(from), offsetOf(to));
 	};
 	const reel = (lens: boolean) => (

@@ -2,6 +2,7 @@ import { useGesture } from "@use-gesture/react";
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { DESIGN } from "../../shared/design";
 import { TimeScale } from "../layout/timeScale";
+import { useRules } from "../rules";
 import { useScreenApi, type Zoom } from "../store";
 
 /**
@@ -47,6 +48,7 @@ export function roomMeasure(roomHeight: number, footHeight: number): RoomMeasure
  */
 export function useCalendarZoom(room: RefObject<HTMLElement | null>, foot: RefObject<HTMLElement | null>, scale: TimeScale, most: number, setMeasure: (measure: RoomMeasure) => void): (element: HTMLElement | null) => void {
 	const api = useScreenApi();
+	const rules = useRules();
 	const fit = useRef<number | null>(null);
 	const drawn = useRef(scale);
 	drawn.current = scale;
@@ -121,7 +123,7 @@ export function useCalendarZoom(room: RefObject<HTMLElement | null>, foot: RefOb
 			onPinchEnd: ({ offset: [hourPx] }) => {
 				if (api.getState().gesture !== "zoom") return;
 				const before = api.getState().zoom;
-				api.getState().setZoom(zoomAfterPinch(hourPx, fit.current ?? 0));
+				api.getState().setZoom(rules.zoomAfterPinch(hourPx, fit.current ?? 0));
 				api.getState().release("zoom");
 				/** Settling changed nothing drawn: no scale comes to hold it, so the anchor goes now. */
 				if (api.getState().zoom === before) anchor.current = null;
@@ -141,11 +143,6 @@ export function useCalendarZoom(room: RefObject<HTMLElement | null>, foot: RefOb
 		},
 	);
 	return measure;
-}
-
-/** The zoom a pinch let go at `hourPx` settles on: the whole day at or under its height, else the height itself. */
-export function zoomAfterPinch(hourPx: number, wholeDay: number): Zoom {
-	return hourPx <= wholeDay + 0.5 ? "wholeDay" : hourPx;
 }
 
 /** The hour's height a zoom draws at, held between the whole day and the largest hour. */

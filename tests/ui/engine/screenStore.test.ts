@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { viewLayout } from "../../../core/application/contracts";
+import { funnelPlaceShowing, viewLayout } from "../../../core/application/contracts";
 import { mockFile } from "../../../obsidian/stand/mockData";
 import { columnsOf, reachOf, stopShowing } from "../../../obsidian/ui/engine/layout/columns";
 import { LAYER_MS } from "../../../obsidian/ui/engine/layers/motion";
@@ -144,12 +144,29 @@ describe("what each stop shows, said once by the layout (review of part 1, findi
 		expect(columnsOf("leaf", "calendar", all)).toEqual(["inbox", "backlog", "soon", "day"]);
 		expect(reachOf("leaf", two)).toEqual(["inbox", "backlog", "soon", "day"]);
 		expect(reachOf("note", viewLayout("byProject", true, () => null))).toEqual(["projects"]);
-		expect(stopShowing("calendar", "day")).toBe("calendar");
-		expect(stopShowing("calendar", "inbox")).toBe("inbox");
-		expect(stopShowing("calendar", "soon")).toBe("soon");
-		expect(stopShowing("calendar", "backlog")).toBe("inbox");
-		expect(stopShowing("inbox", "day")).toBe("soon");
-		expect(stopShowing("inbox", "soon")).toBe("inbox");
+		const showing = (stop: Parameters<typeof stopShowing>[0], list: Parameters<typeof stopShowing>[1]) => stopShowing(stop, list, two, funnelPlaceShowing);
+		expect(showing("calendar", "day")).toBe("calendar");
+		expect(showing("calendar", "inbox")).toBe("inbox");
+		expect(showing("calendar", "soon")).toBe("soon");
+		expect(showing("calendar", "backlog")).toBe("inbox");
+		expect(showing("inbox", "day")).toBe("soon");
+		expect(showing("inbox", "soon")).toBe("inbox");
+		expect(showing("soon", "inbox")).toBe("inbox");
+		expect(showing("calendar", "projects")).toBe("calendar");
+	});
+
+	it("keeps Done while its Inbox column shows the list, and goes on from Done as the core counts it, as Inbox (issue #53)", () => {
+		const two = viewLayout("twoColumns", false, () => null);
+		const showing = (list: Parameters<typeof stopShowing>[1]) => stopShowing("done", list, two, funnelPlaceShowing);
+		expect([showing("done"), showing("inbox"), showing("backlog"), showing("soon"), showing("day")]).toEqual(["done", "done", "done", "inbox", "soon"]);
+	});
+
+	it("asks the core through the port for the stop a list comes into sight at", async () => {
+		const { port, store } = await screen();
+		const layout = store.getState().view.layout;
+		expect(layout.swipe).toBe("pages");
+		expect(stopShowing("calendar", "backlog", layout, port.placeShowing)).toBe("inbox");
+		expect(stopShowing("inbox", "day", layout, port.placeShowing)).toBe("soon");
 	});
 });
 
@@ -181,5 +198,12 @@ describe("structural sharing", () => {
 		expect(next.b[0]).toBe(prev.b[0]);
 		expect(next.b[1]).not.toBe(prev.b[1]);
 		expect(share(prev, structuredClone(prev))).toBe(prev);
+	});
+});
+
+describe("the zoom a pinch let go settles on (issue #53: the core's `zoomAfterPinch`, through the port)", () => {
+	it("is the whole day at or under its height, else where it was let go (F97)", async () => {
+		const { port } = await screen();
+		expect([port.zoomAfterPinch(30, 30.2), port.zoomAfterPinch(80, 30), port.zoomAfterPinch(30, 30)]).toEqual(["wholeDay", 80, "wholeDay"]);
 	});
 });

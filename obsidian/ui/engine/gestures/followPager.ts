@@ -1,6 +1,3 @@
-/** A finger let go at least this fast, px/ms, goes one place its way, however little of the way it drew (the core's `SWIPE_FLICK_SPEED`). */
-export const FLICK_SPEED = 0.3;
-
 /**
  * How the fingers' pixels become places: `width` px a place everywhere, or a mapping where places are drawn at different
  * widths (`after`: the place `px` of fingers on from `base`).
@@ -33,7 +30,11 @@ export class FollowPager {
 	/** The first place a stroke may reach: Inbox's, or Done's while the screen stands at Done (F257). */
 	first = 0;
 
-	constructor(stop: number, last: number) {
+	/**
+	 * `flickSpeed`: a finger let go at least this fast, px/ms, goes one place its way, however little of the way it drew
+	 * (the core's `SWIPE_FLICK_SPEED`, served by the port).
+	 */
+	constructor(stop: number, last: number, private readonly flickSpeed: number) {
 		this.stop = stop;
 		this.last = last;
 	}
@@ -61,7 +62,7 @@ export class FollowPager {
 		if (this.origin === null) return this.stop;
 		/** A flick the way this stroke drew goes one place that way, one against it springs back (the core's `swipeLanding`); slower, the nearest place. */
 		const drawn = Math.sign(this.moved);
-		const flick = Math.abs(speed) >= FLICK_SPEED ? Math.sign(speed) : 0;
+		const flick = Math.abs(speed) >= this.flickSpeed ? Math.sign(speed) : 0;
 		const step = flick !== 0 ? (flick === drawn ? flick : 0) : nearest(at - this.stop, widthOf(scale));
 		this.stop = Math.min(this.last, Math.max(this.first, this.origin - 1, Math.min(this.origin + 1, this.stop + step)));
 		this.before = this.origin;

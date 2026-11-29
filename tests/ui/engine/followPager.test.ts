@@ -1,7 +1,8 @@
+import { SWIPE_FLICK_SPEED } from "../../../core/application/contracts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FLICK_SPEED, FollowPager } from "../../../obsidian/ui/engine/gestures/followPager";
+import { FollowPager } from "../../../obsidian/ui/engine/gestures/followPager";
 import { WheelFollow } from "../../../obsidian/ui/engine/gestures/wheelFollow";
 import { COLUMN_SHARE, DayLine, offsetOf, shownAt, STRIP_WIDTH } from "../../../obsidian/ui/engine/layout/columns";
 import { createScreenStore, type ScreenStore } from "../../../obsidian/ui/engine/store";
@@ -12,9 +13,9 @@ const RECORDINGS = join(__dirname, "..", "..", "e2e", "recordings");
 
 /** A finger's stroke from a pager standing at a place: drawn `moved` px (positive on), let go at a flick's sign; the places it moved. */
 function swipeStep(moved: number, width: number, flick: number): number {
-	const pager = new FollowPager(5, Infinity);
+	const pager = new FollowPager(5, Infinity, SWIPE_FLICK_SPEED);
 	pager.begin(5, true);
-	return pager.release(pager.move(moved, width), flick * FLICK_SPEED, width) - 5;
+	return pager.release(pager.move(moved, width), flick * SWIPE_FLICK_SPEED, width) - 5;
 }
 
 /** The ribbon of a screen just opened, as `useFollowRibbon` runs it: its pager starts where the store stands, and each stroke's landing is where the store stands from then on. */
@@ -22,7 +23,7 @@ function ribbon(store: ScreenStore) {
 	const width = 195;
 	const { stop, dayOffset } = store.getState();
 	const line = DayLine.plain(dayOffset);
-	const pager = new FollowPager(line.placeOf(stop, dayOffset), Infinity);
+	const pager = new FollowPager(line.placeOf(stop, dayOffset), Infinity, SWIPE_FLICK_SPEED);
 	return {
 		step(shift: -1 | 1) {
 			pager.begin(pager.stop, true);
@@ -105,7 +106,7 @@ describe("FollowPager: one place a stroke from the first (Max)", () => {
 	it("takes a finger's very first stroke one place, however far or fast it went", () => {
 		for (const moved of [-2000, -400, 400, 2000])
 			for (const flick of [0, 1, -1]) {
-				const pager = new FollowPager(2, Infinity);
+				const pager = new FollowPager(2, Infinity, SWIPE_FLICK_SPEED);
 				pager.begin(2, true);
 				const to = pager.release(pager.move(moved, 195), flick * 5, 195);
 				expect(Math.abs(to - 2)).toBeLessThanOrEqual(1);
@@ -116,7 +117,7 @@ describe("FollowPager: one place a stroke from the first (Max)", () => {
 	it("takes the very first stroke of two fingers on the trackpad one place, then each of Max's swipes one", () => {
 		const { w, events } = JSON.parse(readFileSync(join(RECORDINGS, "max-2026-11-17.json"), "utf8")) as { w: number; events: { type: string; t: number; dx?: number; dy?: number; ctrl?: boolean }[] };
 		const fingers = new WheelFollow();
-		const pager = new FollowPager(1, Infinity);
+		const pager = new FollowPager(1, Infinity, SWIPE_FLICK_SPEED);
 		const width = w / 2;
 		let at = 1;
 		const steps: number[] = [];
@@ -139,29 +140,29 @@ describe("the gallery's rule", () => {
 	const width = 400;
 
 	it("held mid-way and let go: under half back, past half on", () => {
-		const under = new FollowPager(1, 2);
+		const under = new FollowPager(1, 2, SWIPE_FLICK_SPEED);
 		under.begin(1, true);
 		expect(under.release(under.move(150, width), 0, width)).toBe(1);
-		const past = new FollowPager(1, 2);
+		const past = new FollowPager(1, 2, SWIPE_FLICK_SPEED);
 		past.begin(1, true);
 		expect(past.release(past.move(-250, width), 0, width)).toBe(0);
 	});
 
 	it("a flick goes one place its way, however little drawn, never two", () => {
-		const pager = new FollowPager(0, 2);
+		const pager = new FollowPager(0, 2, SWIPE_FLICK_SPEED);
 		pager.begin(0, true);
 		expect(pager.move(2000, width)).toBe(1);
 		expect(pager.release(1, 5, width)).toBe(1);
 	});
 
 	it("a flick against the way drawn springs back", () => {
-		const pager = new FollowPager(1, 2);
+		const pager = new FollowPager(1, 2, SWIPE_FLICK_SPEED);
 		pager.begin(1, true);
 		expect(pager.release(pager.move(60, width), -1, width)).toBe(1);
 	});
 
 	it("two quick flicks the same way, the second during the first's landing, go two places, one each", () => {
-		const pager = new FollowPager(0, 2);
+		const pager = new FollowPager(0, 2, SWIPE_FLICK_SPEED);
 		pager.begin(0, true);
 		expect(pager.release(pager.move(80, width), 2, width)).toBe(1);
 		pager.begin(0.6, true);
@@ -169,7 +170,7 @@ describe("the gallery's rule", () => {
 	});
 
 	it("the same stroke going on after a lift that was not one keeps its own place", () => {
-		const pager = new FollowPager(0, 2);
+		const pager = new FollowPager(0, 2, SWIPE_FLICK_SPEED);
 		pager.begin(0, true);
 		expect(pager.release(pager.move(60, width), 2, width)).toBe(1);
 		pager.begin(0.2, false);
@@ -178,7 +179,7 @@ describe("the gallery's rule", () => {
 	});
 
 	it("stops at the row's ends", () => {
-		const pager = new FollowPager(0, 2);
+		const pager = new FollowPager(0, 2, SWIPE_FLICK_SPEED);
 		pager.begin(0, true);
 		expect(pager.move(-300, width)).toBe(0);
 		expect(pager.release(0, -3, width)).toBe(0);
@@ -203,20 +204,20 @@ describe("the ribbon's drag, on @use-gesture's documented options (review of par
 describe("Done, one place before Inbox (F257, Decision 159)", () => {
 	const width = 195;
 	it("from Done a swipe on lands on Inbox, and back never goes past Done", () => {
-		const pager = new FollowPager(offsetOf("done"), Infinity);
+		const pager = new FollowPager(offsetOf("done"), Infinity, SWIPE_FLICK_SPEED);
 		pager.first = -1;
 		pager.begin(-1, true);
 		expect(pager.move(-3 * width, width)).toBe(-1);
-		expect(pager.release(-1, -FLICK_SPEED, width)).toBe(-1);
+		expect(pager.release(-1, -SWIPE_FLICK_SPEED, width)).toBe(-1);
 		pager.begin(-1, true);
-		expect(pager.release(pager.move(width, width), FLICK_SPEED, width)).toBe(0);
+		expect(pager.release(pager.move(width, width), SWIPE_FLICK_SPEED, width)).toBe(0);
 	});
 
 	it("once the ribbon left Done (its first place Inbox's again), a swipe back from Inbox stays at Inbox", () => {
-		const pager = new FollowPager(0, Infinity);
+		const pager = new FollowPager(0, Infinity, SWIPE_FLICK_SPEED);
 		pager.begin(0, true);
 		expect(pager.move(-width, width)).toBe(0);
-		expect(pager.release(0, -FLICK_SPEED, width)).toBe(0);
+		expect(pager.release(0, -SWIPE_FLICK_SPEED, width)).toBe(0);
 	});
 
 	it("draws Done and Inbox at Done; the stop Done stands one column before Inbox's", () => {

@@ -5,7 +5,7 @@ import type { ProjectMenuData, ProjectsData, TreeRow } from "../ui/engine/port";
 export const NO_PROJECTS: ProjectsData = { panel: { rows: [], open: false, docked: false, dimCloses: false }, filter: null, topRow: false, context: { node: null, project: null } };
 
 /** A row of the core's tree in the engine's words: every field the core's. */
-export function treeRowOf(row: ProjectsRow): TreeRow {
+function treeRowOf(row: ProjectsRow): TreeRow {
 	return {
 		node: row.node,
 		kind: row.kind,

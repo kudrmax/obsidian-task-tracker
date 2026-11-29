@@ -2,6 +2,7 @@ import { useGesture, useWheel } from "@use-gesture/react";
 import { animate, type AnimationPlaybackControls, type MotionValue, useMotionValue, useTransform } from "motion/react";
 import { createContext, type RefObject, useEffect, useRef, useState } from "react";
 import { CALENDAR, DayLine, drawnWidths, firstPlace, landingWidth, type PlaceWidths, placesAfter, type Stop } from "../layout/columns";
+import { useRules } from "../rules";
 import { useScreen, useScreenApi } from "../store";
 import { type ChangeTiming, changeLook, changeTiming, type DayChange } from "./dayChange";
 import { FollowPager, LANDING, landingAt, landingVelocity } from "./followPager";
@@ -72,6 +73,7 @@ const sameDays = (a: readonly number[], b: readonly number[]) => a.length === b.
  */
 export function useFollowRibbon(ribbon: RefObject<HTMLElement | null>, calendar: RefObject<HTMLElement | null>, win: Window, fingers: TrackpadFingers | null, swipes = true): FollowGestures {
 	const api = useScreenApi();
+	const rules = useRules();
 	const stop = useScreen((s) => s.stop);
 	const dayOffset = useScreen((s) => s.dayOffset);
 	const dragging = useScreen((s) => s.gesture === "drag");
@@ -110,7 +112,7 @@ export function useFollowRibbon(ribbon: RefObject<HTMLElement | null>, calendar:
 	const [shownDay, setShownDay] = useState(shown.current);
 	const drawnDays = useRef(days);
 	const glide = useRef<AnimationPlaybackControls | null>(null);
-	const pager = useRef(new FollowPager(line.get().placeOf(stop, dayOffset), Infinity));
+	const pager = useRef(new FollowPager(line.get().placeOf(stop, dayOffset), Infinity, rules.flickSpeed));
 	/** Where taps sent the ribbon while it landed (an arrow, the day's title, a key): each taken in turn once it rests (F46); fingers drop them (F47). */
 	const queued = useRef<{ readonly stop: Stop; readonly day: number }[]>([]);
 	/** Done is reached only while the screen stands at it (F257): a stroke from there may land on it, any other never. */

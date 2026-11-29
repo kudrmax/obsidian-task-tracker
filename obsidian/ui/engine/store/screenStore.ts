@@ -16,7 +16,6 @@ import { type PicksActions, picksSlice, type PicksState } from "./picks";
 import { type SheetsActions, sheetsSlice, type SheetsState } from "./sheets";
 
 export type { Asking, BarPanelKind, Layer, Menu, Stop, Zoom };
-export type { Sheet } from "./sheets";
 
 /**
  * The screen's data as read and drawn, its context and its layer stack: what every part of the store stands on (spec,

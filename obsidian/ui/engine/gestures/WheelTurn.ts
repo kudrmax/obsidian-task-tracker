@@ -6,7 +6,7 @@ import { useScreenApi } from "../store";
 /** Slower than the port's slow speed (px/ms, the divider's magnet's) for this long, the wheel turns freely to the gesture's end (the design's «Колёсико»). */
 export const CAREFUL_MS = 100;
 /** A finger that moves less than this is a tap on an icon, not a turn (the old plugin's press tolerance). */
-export const TAP_PX = 8;
+const TAP_PX = 8;
 
 /**
  * How a finger turns the wheel (the design's «Колёсико»; the old plugin's `CarefulPace`): a quick swipe reaches no

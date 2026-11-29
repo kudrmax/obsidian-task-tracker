@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useState } from "react";
 import { DESIGN } from "../../shared/design";
-import type { FunnelList, ListId, ShownList, ViewLayout } from "../port";
+import type { FunnelList, FunnelPlace, FunnelSpot, ListId, ShownList, ViewLayout } from "../port";
 import type { Screen } from "../store";
 
 /** Where the ribbon stands: Inbox–Soon, Soon–the day, the day–its calendar; Done–Inbox while the search keeps Done in sight (F257). */
@@ -20,9 +20,6 @@ export const ROW_PX = DESIGN.cardHeight + DESIGN.cardGap;
 export type Column = Exclude<FunnelList, "backlog"> | "done" | "timeline";
 const STRIP: readonly Column[] = ["inbox", "soon", "day", "timeline"];
 
-/** The lists a column of the strip shows: Inbox over Backlog in the first, one list in the others, none on the calendar or Done (its own column). */
-const LISTS_OF: Readonly<Record<Column, readonly ListId[]>> = { done: [], inbox: ["inbox", "backlog"], soon: ["soon"], day: ["day"], timeline: [] };
-
 /** The ribbon's window shows two columns side by side. */
 const SHOWN = 2;
 
@@ -40,13 +37,17 @@ export function shownAt(stop: Stop): readonly [Column, Column] {
 /** The engine's lists a still layout's columns draw, left to right and top to bottom (the core's `ViewLayout`): By project's its one list. */
 const listsOf = (layout: ViewLayout): readonly ListId[] => layout.columns.flatMap((column) => column.lists.map((one) => one.list));
 
+/** The lists the ribbon's two columns at `stop` draw, as the core's layout fills its columns; Done's own column holds none of them. */
+const listsAt = (stop: Stop, layout: ViewLayout): readonly ListId[] =>
+	shownAt(stop).flatMap((id) => layout.columns.find((column) => column.id === id)?.lists.map((one) => one.list) ?? []);
+
 /**
  * What each stop shows (the one place it is said): the lists a screen mounted at `place` shows at `stop`; a note's block
  * shows the list of its own view's layout (By project's one); a layout that doesn't swipe, every list its
  * columns draw at once.
  */
 export function columnsOf(place: Place, stop: Stop, layout: ViewLayout): readonly ListId[] {
-	return place === "leaf" && layout.swipe === "pages" ? shownAt(stop).flatMap((column) => LISTS_OF[column]) : listsOf(layout);
+	return place === "leaf" && layout.swipe === "pages" ? listsAt(stop, layout) : listsOf(layout);
 }
 
 /** The lists a screen mounted at `place` can bring into sight: the ribbon turns to any; a note's block shows its own. */
@@ -54,21 +55,28 @@ export function reachOf(place: Place, layout: ViewLayout): readonly ListId[] {
 	return [...new Set(STOPS.flatMap((stop) => columnsOf(place, stop, layout)))];
 }
 
-/** The stop that brings `list` into sight from `stop`: the same while it shows it, else the last of the lists' own stops (Inbox–Soon, Soon–day) that does; Done's own for Done. */
-export function stopShowing(stop: Stop, list: ShownList): Stop {
+/** The core's rule of the funnel's place that brings a list into sight (`funnelPlaceShowing`), asked through the port. */
+export type PlaceShowing = (list: FunnelList, at: FunnelSpot) => FunnelPlace;
+
+/**
+ * The stop that brings `list` into sight from `stop`, in the ribbon's `layout`: Done's own for Done, and Done kept while
+ * its Inbox column shows the list; By project's list where it stands; a list of the funnel where the core says
+ * (`placeShowing`: the same stop while it shows it, else the nearest that does, Done counted as Inbox).
+ */
+export function stopShowing(stop: Stop, list: ShownList, layout: ViewLayout, placeShowing: PlaceShowing): Stop {
 	if (list === "done") return "done";
-	const shows = (at: Stop) => shownAt(at).flatMap((column) => LISTS_OF[column]).includes(list);
-	if (shows(stop)) return stop;
-	return [...STOPS].reverse().find((other) => other !== "calendar" && shows(other)) ?? stop;
+	if (stop === "done" && listsAt(stop, layout).includes(list)) return stop;
+	if (list === "projects") return stop;
+	return placeShowing(list, stop);
 }
 
 /**
- * The stop a tap on the wheel's icon of `list` turns to from `stop` (`stopShowing`); the calendar's own for none. From
- * Done the wheel leaves it, as Inbox's own stop does (F257).
+ * The stop a tap on the wheel's icon of `list` turns to from `stop` (`showing`, the store's `stopShowing`); the
+ * calendar's own for none. From Done the wheel leaves it, as Inbox's own stop does (F257).
  */
-export function wheelStop(stop: Stop, list: ListId | null): Stop {
+export function wheelStop(stop: Stop, list: ListId | null, showing: (from: Stop, list: ListId) => Stop): Stop {
 	if (list === null) return "calendar";
-	return stopShowing(stop === "done" ? "inbox" : stop, list);
+	return showing(stop === "done" ? "inbox" : stop, list);
 }
 
 /** How far the strip stands from its start at a stop, in columns: where the ribbon's gestures take it. */

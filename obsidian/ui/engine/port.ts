@@ -1,11 +1,11 @@
-import type { DividerStop, EntryBarGroup, PickKeys, Picks, PickTap, FieldActionId, FieldGroup, ListWidths, MenuActionGroup, DropColumn, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskActionId, TaskMenuActionId, TaskMenuGroup, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday } from "../../../core/application/contracts";
+import type { DividerStop, EntryBarGroup, FunnelPlace, FunnelSpot, PickKeys, Picks, PickTap, FieldActionId, ListWidths, MenuActionGroup, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskMenuActionId, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday, Zoom } from "../../../core/application/contracts";
 
 /**
  * The task actions are the core's (`core/application/taskActions.ts`, task actions spec): the ids, the groups and the
  * offered actions a surface lays out. The port answers with them; the engine keeps only each action's look and handler,
  * an exhaustive `Record` over the surface's ids. Types only: the engine runs no code of the core.
  */
-export type { DividerStop, EntryBarGroup, PickKeys, Picks, PickTap, FieldActionId, FieldGroup, ListWidths, MenuActionGroup, DropColumn, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskActionId, TaskMenuActionId, TaskMenuGroup, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday };
+export type { DividerStop, EntryBarGroup, FunnelPlace, FunnelSpot, PickKeys, Picks, FieldActionId, MenuActionGroup, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, TaskMenuActionId, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday };
 
 /**
  * The screen's one port (docs/superpowers/specs/2026-11-18-ui-engine.md, «The owners», «Data and writes»): what the screen
@@ -109,7 +109,7 @@ export interface Block {
 }
 
 /** How an event is painted in one theme: its ground, its bar and its title (CSS colours). */
-export interface EventInk {
+interface EventInk {
 	readonly bg: string;
 	readonly bar: string;
 	readonly text: string;
@@ -203,7 +203,7 @@ export interface LevelRange {
 }
 
 /** The words the screen shows without a tasks file: where it was looked for, and the button's. */
-export interface MissingFile {
+interface MissingFile {
 	readonly text: string;
 	readonly create: string;
 }
@@ -325,7 +325,7 @@ export interface EntryCommit {
 }
 
 /** The words of the Repeat page (the core's `REPEAT_WORDS`): its kinds, «Every», its units, the weekdays short and whole, Monday first, and Remove repeat. */
-export interface RepeatWords {
+interface RepeatWords {
 	readonly kinds: Readonly<Record<RepeatKind, string>>;
 	readonly every: string;
 	readonly units: Readonly<Record<RepeatUnit, string>>;
@@ -369,7 +369,7 @@ export interface EntryBar {
 }
 
 /** A project of a Project page (the bar's and the menu's), the tree in its order (the core's `MenuProjectOption`): how deep, whether the task has it, whether it can't be picked (a folder it hasn't). */
-export interface ProjectChoice {
+interface ProjectChoice {
 	readonly name: string;
 	readonly depth: number;
 	readonly on: boolean;
@@ -393,7 +393,7 @@ export type ReminderKind = "live" | "notification" | "alarm" | "none";
 export type ListPlaceId = Exclude<PlaceId, "date">;
 
 /** A priority level's tile: its prefix, its colour (a preset's name or `#RRGGBB`) and whether the task has it. */
-export interface LevelTile {
+interface LevelTile {
 	readonly prefix: string;
 	readonly color: string;
 	readonly on: boolean;
@@ -449,13 +449,13 @@ export interface TaskMenuModel {
 }
 
 /** An event's menu: its one row, Open in Calendar. */
-export interface EventMenuModel {
+interface EventMenuModel {
 	readonly kind: "event";
 	readonly title: string;
 }
 
 /** A section header's menu (F62; the design's «Меню заголовка»): Rename and Remove section, as the core offers them. */
-export interface SectionMenuModel {
+interface SectionMenuModel {
 	readonly kind: "section";
 	readonly list: ListId;
 	/** Who the section is (`SectionRow.section`). */
@@ -609,7 +609,7 @@ export interface TreeRow {
 }
 
 /** The projects' panel (the core's `ProjectsPanel`): its rows, shown or not, docked beside the lists (a wide screen) or over them with a dim. */
-export interface ProjectsPanelData {
+interface ProjectsPanelData {
 	readonly rows: readonly TreeRow[];
 	readonly open: boolean;
 	readonly docked: boolean;
@@ -630,7 +630,7 @@ export interface ProjectMenuData {
 }
 
 /** The filter over the tasks (the core's `ProjectFilter`): the node's name, big; the cross that clears it; the chosen project's menu. */
-export interface FilterData {
+interface FilterData {
 	readonly node: string;
 	readonly title: string;
 	readonly clearable: boolean;
@@ -673,6 +673,12 @@ export interface ScreenRules {
 	levels(above: number | null, below: number | null): LevelRange;
 	/** What the cards of `list` take besides a tap (F135, F257): picked for actions on several tasks (the core's `canPick`), carried, a task typed in; Done's none of them. */
 	listDoes(list: ShownList): ListAbilities;
+	/** The funnel's place that brings `list` into sight from `at` (the core's `funnelPlaceShowing`): `at` while it shows it, else the nearest that does. */
+	placeShowing(list: FunnelList, at: FunnelSpot): FunnelPlace;
+	/** A finger let go at least this fast, px/ms, sends the ribbon one place its way (the core's `SWIPE_FLICK_SPEED`). */
+	readonly flickSpeed: number;
+	/** The zoom a pinch let go at `hourPx` settles on, the whole day fitting at `wholeDayPx` (the core's `zoomAfterPinch`). */
+	zoomAfterPinch(hourPx: number, wholeDayPx: number): Zoom;
 }
 
 /** The screen's data and its change: the view and the day read in the screen's context, the clock, Undo, the file and the sources. */

@@ -1,5 +1,5 @@
-import { DEFAULT_LIST_SHARE, DIVIDER_SNAP, dividerAt, type DividerStop, endsSelection, LIST_WIDTHS, layoutShareAt, layoutWidths, type LayoutWidths, levelsBetween, liftedPicks, listShareOf, type ListWidths, listWidths, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, screenCardFrom, screenListColumn, screenListDoes, setPicking, tapPick, treeWidths, type AssistantOutcome, type CalendarPoll, type UndoOutcome, undoNotice, type ViewChoice, type ViewLayout, type ViewMode } from "../../core/application/contracts";
-import type { Answer, AnswerField, CarryEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, FoundGroup, FullEntryAt, FullTask, LevelRange, ListAbilities, ListId, MenuAction, MenuFrom, MenuModel, MoreRow, Now, PlaceId, ProjectsData, RenameStart, RepeatChange, RepeatPage, Revealed, ScreenContext, ScreenData, ScreenPort, SectionNameEnd, ShownList, TaskMenuModel, TreeLanding } from "../ui/engine/port";
+import { DEFAULT_LIST_SHARE, funnelPlaceShowing, SWIPE_FLICK_SPEED, type Zoom, zoomAfterPinch, DIVIDER_SNAP, dividerAt, type DividerStop, endsSelection, LIST_WIDTHS, layoutShareAt, layoutWidths, type LayoutWidths, levelsBetween, liftedPicks, listShareOf, type ListWidths, listWidths, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, screenCardFrom, screenListColumn, screenListDoes, setPicking, tapPick, treeWidths, type AssistantOutcome, type CalendarPoll, type UndoOutcome, undoNotice, type ViewChoice, type ViewLayout, type ViewMode } from "../../core/application/contracts";
+import type { Answer, FunnelList, FunnelPlace, FunnelSpot, AnswerField, CarryEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, FoundGroup, FullEntryAt, FullTask, LevelRange, ListAbilities, ListId, MenuAction, MenuFrom, MenuModel, MoreRow, Now, PlaceId, ProjectsData, RenameStart, RepeatChange, RepeatPage, Revealed, ScreenContext, ScreenData, ScreenPort, SectionNameEnd, ShownList, TaskMenuModel, TreeLanding } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
 import { CoreFind } from "./CoreFind";
 import { CoreMenus } from "./CoreMenus";
@@ -9,7 +9,7 @@ import { type CorePortServices, CoreReads, type ScreenPlace } from "./CoreReads"
 import { CoreScreen } from "./CoreScreen";
 import { FullScreens } from "./FullScreens";
 
-export type { CorePortServices, MoreAssistant, ScreenOpens, ScreenPlace } from "./CoreReads";
+export type { CorePortServices, MoreAssistant, ScreenPlace } from "./CoreReads";
 
 const MAIN_NARROW: ScreenPlace = { wide: false, note: null };
 
@@ -172,6 +172,17 @@ export class CorePort implements ScreenPort {
 	}
 	listDoes(list: ShownList): ListAbilities {
 		return screenListDoes(list);
+	}
+
+	placeShowing(list: FunnelList, at: FunnelSpot): FunnelPlace {
+		return funnelPlaceShowing(list, at);
+	}
+
+	readonly flickSpeed = SWIPE_FLICK_SPEED;
+
+	/** The whole day's height is known here, so the settings' levels play no part in where a pinch settles. */
+	zoomAfterPinch(hourPx: number, wholeDayPx: number): Zoom {
+		return zoomAfterPinch(hourPx, wholeDayPx, []);
 	}
 	titleDrop(list: ShownList, dayOffset: number): Destination | null {
 		const column = screenListColumn(list);

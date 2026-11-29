@@ -55,7 +55,7 @@ export default class TaskCalendarPlugin extends Plugin implements SettingsStore 
 			source: async () => {
 				const more = new AssistantAnswers(services.assistant, () => host.answerPlace());
 				const port = await CorePort.open({ ...services, more, clock: systemClock, onError: (error) => new Notice(failureText(error)), tasksFile: () => this.get().tasksFile, opens: new TaskOpens(this.app, () => this.get().tasksFile) });
-				return { port, device: new DeviceSettings({ get: () => this.get(), update: (patch) => this.update(patch) }, services.tasks, () => this.get().zoomLevels) };
+				return { port, device: new DeviceSettings({ get: () => this.get(), update: (patch) => this.update(patch) }, () => this.get().zoomLevels) };
 			},
 			paint: new ScreenSettingsImpl(this),
 		});

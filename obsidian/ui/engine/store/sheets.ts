@@ -1,5 +1,5 @@
 import { stopShowing } from "../layout/columns";
-import type { FindPort, FoundGroup, MoreRow, ScreenReads, ViewMode } from "../port";
+import type { FindPort, FoundGroup, MoreRow, ScreenReads, ScreenRules, ViewMode } from "../port";
 import { layerOf, shutLayer } from "./layers";
 import type { Kit } from "./kit";
 
@@ -7,7 +7,7 @@ import type { Kit } from "./kit";
 const NOTHING_FOUND = { query: "", groups: [] } as const;
 
 /** A layer of the screen besides a task's menu, opened by `openSheet`: «⋯»'s menu over the capsule (F261), the search (F251). */
-export type Sheet = "more" | "search";
+type Sheet = "more" | "search";
 
 /** The screen's own layers besides a task's menu: the view button's menu, the sources window, «⋯» with the assistant's rows, and the search with the task it led to. */
 export interface SheetsState {
@@ -49,7 +49,7 @@ export interface SheetsActions {
 }
 
 /** The store's sheets part, over its port and the store's one way to change and to write (`Kit`). */
-export function sheetsSlice(kit: Kit<FindPort & ScreenReads>): SheetsState & SheetsActions {
+export function sheetsSlice(kit: Kit<FindPort & ScreenReads & Pick<ScreenRules, "placeShowing">>): SheetsState & SheetsActions {
 	const { port, get, set, write, opening, shutting } = kit;
 	/** Counts the searches asked: an answer to an older one comes too late to show. */
 	let searches = 0;
@@ -104,7 +104,7 @@ export function sheetsSlice(kit: Kit<FindPort & ScreenReads>): SheetsState & She
 					if (at.full) return get().openFull(id);
 					get().setContext(at.context);
 					get().showDay(at.day ?? 0);
-					get().setStop(at.day === null ? stopShowing(get().stop, at.list) : "calendar");
+					get().setStop(at.day === null ? stopShowing(get().stop, at.list, get().view.layout, (list, spot) => port.placeShowing(list, spot)) : "calendar");
 					set({ ringed: id, reveal: { id, seq: (get().reveal?.seq ?? 0) + 1 } });
 				}),
 			);
