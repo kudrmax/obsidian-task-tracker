@@ -17,11 +17,24 @@ const MIDDLE = `(() => {
  * the middle of a zoom, the hour lines already drawn at the new scale): for each task and event on the calendar, how far
  * its top stands from where the hour lines drawn in that frame put its minute, `minutes` naming each one's minute; and,
  * for every task, stacked ones too, how far its top stands from its own place at the scale drawn (a glide lagging the zoom).
+ * Read as the frame is painted, after every animation frame callback of the page (Motion draws its values in its own,
+ * which may run after this one's): a `ResizeObserver` on a probe resized each frame is delivered after the frame's
+ * callbacks and its layout, before its paint (the HTML standard's «update the rendering»).
  */
 const ZOOM_FRAMES = (minutes) => `(() => {
 	const minutes = ${JSON.stringify(minutes)};
 	const state = { frames: [], run: true };
+	const probe = document.createElement("div");
+	probe.style.cssText = "position: fixed; left: 0; top: 0; width: 1px; height: 1px; pointer-events: none";
+	document.body.append(probe);
+	const painted = new ResizeObserver(() => measure());
+	painted.observe(probe);
 	const tick = () => {
+		if (!state.run) return;
+		probe.style.width = probe.style.width === "1px" ? "2px" : "1px";
+		requestAnimationFrame(tick);
+	};
+	const measure = () => {
 		if (!state.run) return;
 		const room = document.querySelector(".tc-timeline");
 		const canvas = room?.querySelector(".tc-canvas");
@@ -39,10 +52,9 @@ const ZOOM_FRAMES = (minutes) => `(() => {
 			}
 			state.frames.push({ hour: Number(room.dataset.hourPx), items });
 		}
-		requestAnimationFrame(tick);
 	};
 	requestAnimationFrame(tick);
-	window.__tcZoomFrames = () => { state.run = false; return state.frames; };
+	window.__tcZoomFrames = () => { state.run = false; painted.disconnect(); probe.remove(); return state.frames; };
 	return 1;
 })()`;
 
