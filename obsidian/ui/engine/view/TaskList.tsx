@@ -2,7 +2,7 @@ import { defaultRangeExtractor, type Range, useVirtualizer } from "@tanstack/rea
 import { type CSSProperties, memo, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DESIGN, PROPERTY } from "../../shared/design";
 import { PLUS, SortableList, SortableRow, useListTarget } from "../drag/Drag";
-import { descendantsOf } from "../drag/tree";
+import { descendantsOf, foldedUnder } from "../drag/tree";
 import { pressedIn, useMenuFrom, useSectionMenuFrom } from "../layers/Layers";
 import { ROW_PX, useDrawnBox } from "../layout/columns";
 import type { EntryField as Field, Row, SectionRow, ShownList } from "../port";
@@ -39,11 +39,7 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 	const lifted = useScreen((s) => s.lifted);
 	const liftedDepth = useScreen((s) => s.liftedDepth);
 	/** A carried task's subtasks fold away under it while it is carried (dnd-kit's «Sortable tree»): they travel with it. */
-	const listed = useMemo(() => {
-		if (lifted === null) return allRows;
-		const under = descendantsOf(allRows, lifted);
-		return under.size === 0 ? allRows : allRows.filter((row) => !under.has(row.id));
-	}, [allRows, lifted]);
+	const listed = useMemo(() => foldedUnder(allRows, lifted), [allRows, lifted]);
 	const plusAt = useScreen((s) => s.plusAt);
 	const rows = listed;
 	/** The rows with the carried plus among them, as a row of this list while it is over it. */
@@ -164,29 +160,19 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 						<MovingRows gone={gone}>
 							{items.map((item) => {
 								const row = drawn[item.index];
-								if (row.kind === "plus")
-									return (
-										<MovingRow key={row.id} id={row.id} context={context} index={item.index} measure={virtualizer.measureElement} order={order} carried fresh={false} className="tc-list-item">
+								return (
+									<MovingRow key={row.id} id={row.id} context={context} index={item.index} measure={virtualizer.measureElement} order={order} carried={row.kind === "plus" || row.id === lifted} fresh={fresh.has(row.id)} className="tc-list-item">
+										{row.kind === "plus" ? (
 											<SortableRow id={row.id} gap>
 												<div className="tc-card" style={{ [PROPERTY.level]: String(liftedDepth ?? 0) } as CSSProperties} />
 											</SortableRow>
-										</MovingRow>
-									);
-								if (row.kind === "naming")
-									return (
-										<MovingRow key={row.id} id={row.id} context={context} index={item.index} measure={virtualizer.measureElement} order={order} carried={false} fresh={false} className="tc-list-item">
+										) : row.kind === "naming" ? (
 											<NewSectionName />
-										</MovingRow>
-									);
-								if (row.kind === "entry")
-									return (
-										<MovingRow key={row.id} id={row.id} context={context} index={item.index} measure={virtualizer.measureElement} order={order} carried={false} fresh={false} className="tc-list-item">
+										) : row.kind === "entry" ? (
 											<EntryField key={entrySeq} depth={row.depth} />
-										</MovingRow>
-									);
-								return (
-									<MovingRow key={row.id} id={row.id} context={context} index={item.index} measure={virtualizer.measureElement} order={order} carried={lifted === row.id} fresh={fresh.has(row.id)} className="tc-list-item">
-										<RowFace list={list} row={row.kind === "task" && row.id === lifted && liftedDepth !== null ? { ...row, depth: liftedDepth } : row} />
+										) : (
+											<RowFace list={list} row={row.kind === "task" && row.id === lifted && liftedDepth !== null ? { ...row, depth: liftedDepth } : row} />
+										)}
 									</MovingRow>
 								);
 							})}

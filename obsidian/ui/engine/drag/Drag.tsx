@@ -10,7 +10,7 @@ import { cssEase, FLY } from "../layers/motion";
 import { useScreen, useScreenApi } from "../store";
 import { EdgeHeading } from "./edgeHeading";
 import { holdsPointer, LONG_PRESS_TOLERANCE_PX, NEW_SLOT, PLUS, PlusTouchSensor, type PressOptions, PressMouseSensor, PressTouchSensor, TouchPresses } from "./sensors";
-import { descendantsOf, finalOrder, levelAt, levelBetween, type Levels, sectionBefore, sectionOrder, spotKey, shiftsOf, type Slot, slotOf, SwipeLevel } from "./tree";
+import { descendantsOf, finalOrder, foldedUnder, levelAt, levelBetween, type Levels, sectionBefore, sectionOrder, spotKey, shiftsOf, type Slot, slotOf, SwipeLevel } from "./tree";
 
 /**
  * Drag and drop (spec, «The owners»): one `DndContext` per screen, one `DragOverlay`, one `onDragEnd` that makes one write
@@ -281,10 +281,7 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 		const container = containerOf(lifted);
 		if (container === null) return null;
 		const id = String(lifted.id);
-		const rows = rowsOf(container);
-		const under = descendantsOf(rows, id);
-		const visible = under.size === 0 ? rows : rows.filter((row) => !under.has(row.id));
-		return levelAt(levels, visible, id, over ? String(over.id) : id, wanted);
+		return levelAt(levels, foldedUnder(rowsOf(container), id), id, over ? String(over.id) : id, wanted);
 	};
 	/**
 	 * The carried plus comes into a list the way a card crosses into another (dnd-kit's «multiple containers»): it becomes

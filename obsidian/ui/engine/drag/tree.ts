@@ -131,6 +131,12 @@ export function descendantsOf(rows: readonly Row[], id: string): ReadonlySet<str
 	return out;
 }
 
+/** The rows as drawn while `id` is carried (dnd-kit's «Sortable tree», its `removeChildrenOf`): its subtasks folded away under it, travelling with it; the same rows when it has none. */
+export function foldedUnder(rows: readonly Row[], id: string | null): readonly Row[] {
+	const under = id === null ? null : descendantsOf(rows, id);
+	return !under || under.size === 0 ? rows : rows.filter((row) => !under.has(row.id));
+}
+
 /** The list's order once the carried card (at `activeIndex` of `ids`) is let go where it stands now (`overIndex`), as dnd-kit's sortable list puts it. */
 export function finalOrder(ids: readonly string[], activeIndex: number, overIndex: number): readonly string[] {
 	return arrayMove([...ids], activeIndex, overIndex < 0 ? activeIndex : overIndex);
