@@ -1,23 +1,32 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import type { LevelRange, Row } from "../port";
+import { LONG_PRESS_TOLERANCE_PX } from "./sensors";
 
 /** How far a sideways swipe goes for one level deeper or shallower (Max, 2026-11-18: «try 20»). */
 export const SWIPE_STEP = 20;
 /** How long the hand rests on a new spot before its sideways moves count as swipes: the way there is no swipe. */
 export const SWIPE_REST_MS = 100;
+/**
+ * A hand rests while it stays this near where it stopped, as a long press counts it still: a finger on glass never stops
+ * dead, its touch trembles a pixel or two (Max, 2026-11-29: on the phone no card dragged could be made a subtask).
+ */
+export const SWIPE_STILL_PX = LONG_PRESS_TOLERANCE_PX;
 
 /**
  * The carried card's level by sideways swipes, not by where the hand is (Max, 2026-11-18). On a new spot the card is a
  * task of the row below it (its own level on its own spot). Once the hand has rested there a moment, each `SWIPE_STEP`
  * swiped right is one level deeper, left one shallower, as far as the spot allows (`allowed`, the levels between the rows
- * around it); the moves that brought the hand there count for nothing. A swipe past what the spot allows builds up
- * nothing: from there one step back is one level back.
+ * around it); the moves that brought the hand there count for nothing. Resting is staying within `SWIPE_STILL_PX` of where
+ * the hand stopped, not standing dead still. A swipe past what the spot allows builds up nothing: from there one step back
+ * is one level back.
  */
 export class SwipeLevel {
 	private spot: string | null;
 	private level: number;
 	private moved = 0;
 	private resting = false;
+	/** Where the hand last stopped: moves within `SWIPE_STILL_PX` of it are a resting hand's. */
+	private still: number;
 
 	/**
 	 * `home`: the card's own spot, where it keeps its own `depth` (null for the plus); `from`, `lastMove`: where and when it
@@ -31,6 +40,7 @@ export class SwipeLevel {
 	) {
 		this.spot = home;
 		this.level = depth;
+		this.still = from;
 	}
 
 	/** The level at the pointer's `x` at time `now` (ms) on `spot` (a key naming the place: a new key is a new place). */
@@ -40,12 +50,16 @@ export class SwipeLevel {
 			this.moved = 0;
 			this.resting = false;
 			this.lastMove = now;
+			this.still = x;
 			this.level = allowed(spot === this.home ? this.depth : 0);
 		}
 		const dx = x - this.from;
 		this.from = x;
 		if (!this.resting && now - this.lastMove >= SWIPE_REST_MS) this.resting = true;
-		if (dx !== 0) this.lastMove = now;
+		if (Math.abs(x - this.still) > SWIPE_STILL_PX) {
+			this.still = x;
+			this.lastMove = now;
+		}
 		if (!this.resting) return this.level;
 		this.moved += dx;
 		while (Math.abs(this.moved) >= SWIPE_STEP) {
