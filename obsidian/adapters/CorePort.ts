@@ -72,6 +72,9 @@ async function repeatWrite(item: TaskItem, rule: RepeatRule | null, write: (rule
 	await written;
 }
 
+/** Whose menu a tap came from: one task's (its Repeat page writes as the core's `RepeatPage` says) or the picked tasks' (the core's `setRepeatAll`, one write). */
+type MenuOf = "one" | "picked";
+
 /** The context of every task: no project chosen. */
 const EVERY = "";
 
@@ -887,7 +890,7 @@ export class CorePort implements ScreenPort {
 		const item = this.item(id);
 		if (action.kind === "row") return this.open(id, item, action.id);
 		const model = item && this.reader.menu(id, this.coreFrom(item, from), this.dateOf(dayOffset));
-		const [after] = await this.write(item ? [item] : [], model?.statusTasks ?? (item ? [item] : []), action);
+		const [after] = await this.write(item ? [item] : [], model?.statusTasks ?? (item ? [item] : []), action, "one");
 		return after ?? null;
 	}
 
@@ -959,7 +962,7 @@ export class CorePort implements ScreenPort {
 
 	async actAll(ids: readonly string[], action: MenuAction, dayOffset: number): Promise<readonly (string | null)[]> {
 		const items = this.items(ids);
-		return this.write(items, this.coreBulkMenu(items, dayOffset).statusTasks, action);
+		return this.write(items, this.coreBulkMenu(items, dayOffset).statusTasks, action, "picked");
 	}
 
 	carriedWith(lifted: string, picked: readonly string[]): readonly string[] {
@@ -1005,12 +1008,12 @@ export class CorePort implements ScreenPort {
 	 * anything else on the tasks themselves, in the one write queue (`written`); none left to write on (changed or gone from
 	 * outside since the menu opened) is the core's refusal. Resolves to their ids as the file now has them, null for one gone.
 	 */
-	private async write(items: readonly TaskItem[], statusTasks: readonly TaskItem[], action: MenuAction): Promise<readonly (string | null)[]> {
-		await this.written(() => this.writeOn(items, statusTasks, action), undefined);
+	private async write(items: readonly TaskItem[], statusTasks: readonly TaskItem[], action: MenuAction, menu: MenuOf): Promise<readonly (string | null)[]> {
+		await this.written(() => this.writeOn(items, statusTasks, action, menu), undefined);
 		return items.map((item) => (this.reader.item(item.id) ? item.id : null));
 	}
 
-	private async writeOn(items: readonly TaskItem[], statusTasks: readonly TaskItem[], action: MenuAction): Promise<void> {
+	private async writeOn(items: readonly TaskItem[], statusTasks: readonly TaskItem[], action: MenuAction, menu: MenuOf): Promise<void> {
 		if (items.length === 0) throw new StaleTaskError();
 		const tasks = this.core.tasks;
 		const keys = items.map((item) => item.key);
@@ -1039,7 +1042,7 @@ export class CorePort implements ScreenPort {
 				await tasks.toSection(keys, action.name);
 				break;
 			case "repeat":
-				for (const item of items) await repeatWrite(item, action.rule, (rule) => tasks.setRepeat(item.key, rule));
+				await (menu === "one" ? repeatWrite(items[0], action.rule, (rule) => tasks.setRepeat(items[0].key, rule)) : tasks.setRepeatAll(keys, action.rule));
 				break;
 			case "project":
 				await (action.name === null ? tasks.setProject(keys, null) : tasks.toggleProject(keys, action.name));
