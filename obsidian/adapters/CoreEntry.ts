@@ -20,8 +20,9 @@ const onFull = (from: MenuFrom) => from === "full" || from === "fullSubtask";
 /** A field of the full screen: a new last subtask of `under`, or `renaming` renamed there. */
 const fullField = (under: string, renaming: string | null, dayOffset: number): EntryField => ({ at: { list: "day", before: null, dayOffset, under }, renaming, stack: false, full: true });
 
-/** A field the engine names, but for its depth: two such are the same field, shifted or not. */
-const placeOf = (field: EntryField) => JSON.stringify({ ...field, at: { ...field.at, depth: undefined } });
+/** A field the engine names, but for its depth, as one key of its parts in a fixed order: two such are the same field, shifted or not. */
+const placeOf = ({ at, renaming, stack, full }: EntryField): string =>
+	JSON.stringify([at.list, at.before, at.dayOffset, at.section ?? null, at.row ?? null, at.title ?? null, at.at ?? null, at.end ?? null, at.under ?? null, at.along ?? [], at.away?.list ?? null, at.away?.dayOffset ?? null, renaming, stack, full ?? false]);
 
 /** What the quick entry reads of the screen, kept as it changes: the day the field's list shows and the lists in sight. */
 interface Look {

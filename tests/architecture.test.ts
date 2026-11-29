@@ -435,6 +435,7 @@ const CONTRACT_RUNTIME: Readonly<Record<string, string>> = {
 	pickedWords: "./screenWords",
 	DEFAULT_LIST_SHARE: "./listWidth",
 	treeWidths: "./listWidth",
+	DESCRIPTION_PAUSE_MS: "./DescriptionDraft",
 };
 
 /**
@@ -475,6 +476,7 @@ const DOOR_OF_RUNTIME: Readonly<Record<string, string>> = {
 	SectionNameEntry: "sectionName.end",
 	sectionNameEnd: "sectionName.end",
 	DEFAULT_LIST_SHARE: "rules.constants",
+	DESCRIPTION_PAUSE_MS: "rules.constants",
 	RepeatPage: "repeatPage.end",
 	DescriptionDraft: "description.read",
 };

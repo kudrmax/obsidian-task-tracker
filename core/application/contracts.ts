@@ -87,7 +87,7 @@ export { missingFileWords, type MissingFileWords, pickedWords, type PickedWords 
 /** What a task menu's repeat page writes: a rule changed there as the menu closes, unless it is the task's own again; Remove at once. */
 export { RepeatPage } from "./RepeatPage";
 /** When the full screen's description editor writes, and when a change made elsewhere replaces what it shows. */
-export { DescriptionDraft } from "./DescriptionDraft";
+export { DESCRIPTION_PAUSE_MS, DescriptionDraft } from "./DescriptionDraft";
 /** A list in its sections, and whether it shows their headers. */
 export { listView, type ListGroup, type ListRow, type ListView } from "./sections";
 /** What the corner of a card shows on a column's day: the due date unless it is that day, and the repeat icon. */

@@ -1,5 +1,8 @@
 import { DESCRIPTION_TEMPLATE } from "../domain/description";
 
+/** How long after the last key the host writes what was typed, so a word is one write, not a letter each (the design's 0.6 s). */
+export const DESCRIPTION_PAUSE_MS = 600;
+
 /** What the description editor's rules keep: the description as the file had it when last read, and whether anything was typed since the last write. */
 export interface DescriptionState {
 	readonly file: string | null;

@@ -351,7 +351,7 @@ export class CorePort implements ScreenPort {
 	) {
 		if (fixed) this.setContext(fixed);
 		this.entry = new CoreEntry(shared.core, shared.drawing, () => this.reader, () => this.refresh(), shared.queue, () => this.filter(), () => this.projectsList(), (id) => this.item(id));
-		this.fulls = new FullScreens(shared.core.tasks, shared.drawing, () => this.reader, (job) => this.written(job, undefined));
+		this.fulls = new FullScreens(shared.core.tasks, shared.drawing, () => this.reader, (job) => this.written(job, undefined), (ms, run) => shared.core.days.wait(ms, run));
 	}
 
 	/** The port over `core`, once the file is read, in every task's context. */

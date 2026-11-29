@@ -906,7 +906,8 @@ nothing: its session holds the rule.
 
 ### `description.*`: the full screen's description editor
 
-The host keeps `state` (`{ file, typed }`) between calls and debounces the typing itself:
+The host keeps `state` (`{ file, typed }`) between calls and debounces the typing itself, writing
+`rules.constants().DESCRIPTION_PAUSE_MS` (600) after the last key:
 `open(description)` → `{ state, text }` (the text to edit, the template for none); `typed(state)` → `state`;
 `save(state)` → `{ state, write }` (write what the editor holds now with `tasks.setDescription` only when `write`: an
 editor left untouched never writes an old text back); `read(state, description, { focused, pending })` after the file
@@ -1029,7 +1030,8 @@ a quick-entry chip and a label row's sample draw it untinted, and `TaskItem.colo
 `shadesOf` or `inkOf`), `EVENT_BG_ALPHA`, `LISTS` (the lists a task is written into: Inbox, Backlog, Now, Soon),
 `DEFAULT_ZOOM_LEVELS` and `DEFAULT_ZOOM_HOUR` (the zoom a timeline opens at before a pinch settled on another),
 `CARD_HEIGHTS`, `CARD_GAPS` and `DEFAULT_CARD_SIZE` (the Cards bounds and defaults), `LIST_WIDTHS` (`{ min: 110,
-max: 280 }`), `DEFAULT_LIST_SHARE` (`0.5`: the divider's share before a device kept one), `DIVIDER_SNAP` (`{ distance: 8, slowSpeed: 0.08 }`), `MOST_CARD_COLORS` (4), `REPEAT_WORDS` (the repeat page's words: `kinds` `{ schedule: "Schedule", afterDone: "After done" }`,
+max: 280 }`), `DEFAULT_LIST_SHARE` (`0.5`: the divider's share before a device kept one), `DESCRIPTION_PAUSE_MS` (`600`: the
+pause after the last key before the description is written), `DIVIDER_SNAP` (`{ distance: 8, slowSpeed: 0.08 }`), `MOST_CARD_COLORS` (4), `REPEAT_WORDS` (the repeat page's words: `kinds` `{ schedule: "Schedule", afterDone: "After done" }`,
 `every` `"Every"`, `units` `{ day: "days", week: "weeks", month: "months" }`, `weekdays` Monday first `{ short: "Mon",
 name: "Monday", letter: "M" }`, `remove` `"Remove repeat"`),
 `NO_DAY_EVENTS` (a day before any calendar file was read, as `calendars.events` answers it: no events, no statuses, `alert` `"none"`, its `words`),
