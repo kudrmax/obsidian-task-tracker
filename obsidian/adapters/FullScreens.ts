@@ -27,8 +27,8 @@ export class FullScreens {
 		private readonly tasks: TaskService,
 		private readonly drawing: ScreenDrawing,
 		private readonly reader: () => ScreenReader,
-		private readonly written: () => Promise<void>,
-		private readonly onError: (error: unknown) => void,
+		/** A write of the port's, the one way: in the write queue, a failure to the host's notice, the file read anew after it. */
+		private readonly write: (job: () => Promise<void>) => Promise<void>,
 	) {}
 
 	task(id: string): FullTask | null {
@@ -51,12 +51,7 @@ export class FullScreens {
 	async tick(id: string): Promise<void> {
 		const item = this.reader().item(id);
 		if (!item) return;
-		try {
-			await this.tasks.toggleDone(item.key);
-		} catch (error) {
-			this.onError(error);
-		}
-		await this.written();
+		await this.write(() => this.tasks.toggleDone(item.key));
 	}
 
 	typed(id: string, text: string): void {
@@ -103,11 +98,6 @@ export class FullScreens {
 		open.timer = null;
 		const item = this.reader().item(id);
 		if (!item || !open.draft.save(open.text)) return;
-		try {
-			await this.tasks.setDescription(item.key, open.text);
-			await this.written();
-		} catch (error) {
-			this.onError(error);
-		}
+		await this.write(() => this.tasks.setDescription(item.key, open.text));
 	}
 }

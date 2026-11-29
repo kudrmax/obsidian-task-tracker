@@ -700,8 +700,13 @@ export interface ScreenPort {
 	layoutShareAt(layout: ViewLayout, at: number, viewWidth: number, dividerWidth: number): number | null;
 	/** The menu's Subprojects row tapped: the chosen project's subprojects shown or not (F13, F14). */
 	toggleSubprojects(): Promise<void>;
-	/** The screen for the day `dayOffset` days from today, in `context` (every task when absent). */
-	read(dayOffset: number, context?: ScreenContext): ScreenData;
+	/**
+	 * The context the screen is drawn in from now on: what every read draws, and what a drop, a menu and a new task go by.
+	 * The store's context is the one owner; it tells the port each time it changes, and a read never changes it.
+	 */
+	setContext(context: ScreenContext): void;
+	/** The screen for the day `dayOffset` days from today, in the screen's context (`setContext`). */
+	read(dayOffset: number): ScreenData;
 	/** Fires after the data changed: a write, an edit from outside. Returns the unsubscribe. The screen reads again each minute too: what rides the now line and what is past changes with the clock. */
 	subscribe(listener: () => void): () => void;
 	/** Fires when the day starts at another hour (the settings' Day starts at): the screen opens today afresh (F50). Returns the unsubscribe. */
@@ -712,7 +717,7 @@ export interface ScreenPort {
 	 * The screen as it will stand once `move(id, to)` is written: drawn while the task is carried and at the drop, before
 	 * the write's read-back. Writes made and not yet read back are in it already.
 	 */
-	preview(id: string, to: Destination, context?: ScreenContext): ScreenData;
+	preview(id: string, to: Destination): ScreenData;
 	/** The carried task's place as it stands now, told as it changes: a port whose previews take a read of the file readies that one, so the drop draws it at once (By project's). */
 	ready(id: string, to: Destination): void;
 	/** Whether `to` takes the task: a place that refuses opens no place for it, and the card's place stays where it was. */
@@ -724,7 +729,7 @@ export interface ScreenPort {
 	 * task drawn stretched as far as the rules let it (the end no earlier than the start; the start no later than the end,
 	 * and on a task without a length no later than its start, which becomes its end).
 	 */
-	stretched(id: string, dayOffset: number, edge: Edge, minute: number, context?: ScreenContext): ScreenData;
+	stretched(id: string, dayOffset: number, edge: Edge, minute: number): ScreenData;
 	/**
 	 * Where the task goes once its `edge` dot is let go at `minute`; null when nothing changes. Stretched no longer than
 	 * `least` minutes it keeps no length; the bottom dot changes only how long it lasts (a task riding the now line keeps its
@@ -823,7 +828,7 @@ export interface ScreenPort {
 	 * The screen while First step's field is open on the task `id` (F199, the core's `firstStepScreen`): the task folded,
 	 * its subtasks gone under its card, its card two lines, its own title small over an empty step.
 	 */
-	firstStepView(id: string, dayOffset: number, context?: ScreenContext): ScreenData;
+	firstStepView(id: string, dayOffset: number): ScreenData;
 	/** First step's text written as the task's first subtask, the task folded on it (the core's `firstStep`; a blank text writes nothing). */
 	firstStep(id: string, text: string): Promise<void>;
 	/** A tap on a list card's counter (F196): the task's subtasks fold away under its card, or show again (the core's `toggleCollapsed`). */
@@ -842,7 +847,7 @@ export interface ScreenPort {
 	/** The section moved before the header `before` (null: the list's end), its tasks with it (the core's `moveGroup`). */
 	moveSection(list: ListId, dayOffset: number, section: string, before: string | null): Promise<void>;
 	/** The screen as it will stand once `moveSection` is written: drawn at the drop, before the write's read-back. */
-	previewSection(list: ListId, dayOffset: number, section: string, before: string | null, context?: ScreenContext): ScreenData;
+	previewSection(list: ListId, dayOffset: number, section: string, before: string | null): ScreenData;
 	/** Slower than this, px/ms, a finger is careful (the core's `DIVIDER_SNAP.slowSpeed`): the divider holds to the middle, the wheel turns freely. */
 	readonly slowSpeed: number;
 	/** The tasks whose words hold `query`, grouped by list (the core's `search`, F252–F254); an empty query finds nothing. */

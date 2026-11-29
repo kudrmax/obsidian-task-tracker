@@ -72,6 +72,9 @@ async function repeatWrite(item: TaskItem, rule: RepeatRule | null, write: (rule
 	await written;
 }
 
+/** Whose menu a tap came from: one task's (its Repeat page writes as the core's `RepeatPage` says) or the picked tasks' (the core's `setRepeatAll`, one write). */
+type MenuOf = "one" | "picked";
+
 /** The context of every task: no project chosen. */
 const EVERY = "";
 
@@ -245,11 +248,26 @@ class CoreReads {
 		}
 	}
 
-	/** A write of the device's view (the mode, Subprojects): every screen reads its view again once it is kept. */
-	async keepView(write: Promise<void>): Promise<void> {
-		await write;
+	/**
+	 * The one way a write reaches the core: in the one write queue, after every write before it; one that fails reaches
+	 * the host's notice (`onError`: «the task changed in the file», «tasks file not found») and resolves to `otherwise`,
+	 * never rejected.
+	 */
+	async write<T>(job: () => Promise<T>, otherwise: T): Promise<T> {
+		let result = otherwise;
+		this.queue.push(async () => {
+			result = await job();
+		});
+		await this.queue.idle();
+		return result;
+	}
+
+	/** A write of the device's view (the mode, Subprojects, the panel, a carry): every screen reads its view again once it is kept. */
+	async keepView<T>(job: () => Promise<T>, otherwise: T): Promise<T> {
+		const result = await this.write(job, otherwise);
 		await Promise.all([...this.wanted].map((wide) => this.askView(wide)));
 		this.changed();
+		return result;
 	}
 
 	eventsOf(date: LocalDate): DayEvents | null {
@@ -340,9 +358,9 @@ export class CorePort implements ScreenPort {
 		/** Where the screen stands: its view is the main screen's, or the block's of its note. */
 		private readonly screen: ScreenPlace,
 	) {
-		if (fixed) this.use(fixed);
+		if (fixed) this.setContext(fixed);
 		this.entry = new CoreEntry(shared.core, shared.drawing, () => this.reader, () => this.refresh(), shared.queue, () => this.filter(), () => this.projectsList(), (id) => this.item(id));
-		this.fulls = new FullScreens(shared.core.tasks, shared.drawing, () => this.reader, () => this.refresh(), shared.core.onError);
+		this.fulls = new FullScreens(shared.core.tasks, shared.drawing, () => this.reader, (job) => this.written(job, undefined));
 	}
 
 	/** The port over `core`, once the file is read, in every task's context. */
@@ -399,18 +417,16 @@ export class CorePort implements ScreenPort {
 		return this.shared.refresh();
 	}
 
-	/**
-	 * A write of the core's, in the one write queue: one that fails reaches the host's notice (`onError`: the core's
-	 * «the task changed in the file», «tasks file not found»), and the file is read anew after it either way.
-	 */
+	/** A write of the tasks file, the one way (`CoreReads.write`): the file is read anew after it, whether it was written or failed. */
 	private async written<T>(job: () => Promise<T>, otherwise: T): Promise<T> {
-		let result = otherwise;
-		this.shared.queue.push(async () => {
-			result = await job();
-		});
-		await this.shared.queue.idle();
+		const result = await this.shared.write(job, otherwise);
 		await this.refresh();
 		return result;
+	}
+
+	/** A write of the device's view, the one way (`CoreReads.keepView`). */
+	private viewWritten(job: () => Promise<void>): Promise<void> {
+		return this.shared.keepView(job, undefined);
 	}
 
 	/** A task the screen drew that the file no longer has as it was: changed or gone from outside since (`TaskItem.id`). */
@@ -422,8 +438,13 @@ export class CorePort implements ScreenPort {
 		return this.shared.eventsOf(date);
 	}
 
-	read(dayOffset: number, context?: ScreenContext): ScreenData {
-		this.use(context);
+	setContext(context: ScreenContext): void {
+		this.context = context.node ?? EVERY;
+		this.project = context.project ?? null;
+		this.done = context.done === true;
+	}
+
+	read(dayOffset: number): ScreenData {
 		return this.drawnNow(dayOffset);
 	}
 
@@ -452,41 +473,36 @@ export class CorePort implements ScreenPort {
 	}
 
 	pickNode(node: string, wide: boolean): Promise<void> {
-		return this.shared.keepView(this.core.tasks.pickProjectNode(node, wide));
+		return this.viewWritten(() => this.core.tasks.pickProjectNode(node, wide));
 	}
 
 	/** The project named `name` chosen, its branch unfolded so its row shows (the stand's command, a search hit's path); null: none. */
 	chooseProject(name: string | null): Promise<void> {
-		return this.shared.keepView(name === null ? this.core.tasks.clearProjectFilter() : this.core.tasks.selectProjectNode(projectNodeOf(name)));
+		return this.viewWritten(() => (name === null ? this.core.tasks.clearProjectFilter() : this.core.tasks.selectProjectNode(projectNodeOf(name))));
 	}
 
 	clearFilter(): Promise<void> {
-		return this.shared.keepView(this.core.tasks.clearProjectFilter());
+		return this.viewWritten(() => this.core.tasks.clearProjectFilter());
 	}
 
 	setPanel(open: boolean): Promise<void> {
-		return this.shared.keepView(this.core.tasks.setProjectsPanel(open));
+		return this.viewWritten(() => this.core.tasks.setProjectsPanel(open));
 	}
 
-	async renameProject(from: string, to: string): Promise<boolean> {
-		const renamed = await this.core.tasks.renameProject(from, to);
-		await this.refresh();
-		return renamed;
+	renameProject(from: string, to: string): Promise<boolean> {
+		return this.written(() => this.core.tasks.renameProject(from, to), false);
 	}
 
-	async setProjectFolder(name: string, folder: boolean): Promise<void> {
-		await this.core.tasks.setProjectFolder(name, folder);
-		await this.refresh();
+	setProjectFolder(name: string, folder: boolean): Promise<void> {
+		return this.written(async () => void (await this.core.tasks.setProjectFolder(name, folder)), undefined);
 	}
 
-	async setProjectNote(name: string, link: string | null): Promise<void> {
-		await this.core.tasks.setProjectNote(name, link);
-		await this.refresh();
+	setProjectNote(name: string, link: string | null): Promise<void> {
+		return this.written(() => this.core.tasks.setProjectNote(name, link), undefined);
 	}
 
-	async deleteProject(name: string): Promise<void> {
-		await this.core.tasks.deleteProject(name);
-		await this.refresh();
+	deleteProject(name: string): Promise<void> {
+		return this.written(() => this.core.tasks.deleteProject(name), undefined);
 	}
 
 	treeLanding(gap: number, shift: number, lifted: string | null): TreeLanding | null {
@@ -496,44 +512,43 @@ export class CorePort implements ScreenPort {
 		return { depth: landing.depth, moves: landing.moves };
 	}
 
-	async moveProject(node: string, gap: number, shift: number): Promise<void> {
+	moveProject(node: string, gap: number, shift: number): Promise<void> {
 		const rows = this.shared.treeRows;
 		const name = rows.find((row) => row.node === node)?.project?.name;
-		if (name === undefined) return;
-		await this.core.tasks.moveProject(name, projectsDrop(rows, gap, shift, node).place);
-		await this.refresh();
+		if (name === undefined) return Promise.resolve();
+		return this.written(() => this.core.tasks.moveProject(name, projectsDrop(rows, gap, shift, node).place), undefined);
 	}
 
-	async createProject(name: string, gap: number, shift: number): Promise<boolean> {
-		const made = await this.core.tasks.createProject(name, projectsDrop(this.shared.treeRows, gap, shift, null).place);
-		await this.core.tasks.endProjectName();
-		await this.refresh();
-		return made !== null;
+	createProject(name: string, gap: number, shift: number): Promise<boolean> {
+		return this.written(async () => {
+			try {
+				return (await this.core.tasks.createProject(name, projectsDrop(this.shared.treeRows, gap, shift, null).place)) !== null;
+			} finally {
+				await this.core.tasks.endProjectName();
+			}
+		}, false);
 	}
 
-	async startCarry(ids: readonly string[], plus: boolean, wide: boolean): Promise<void> {
+	startCarry(ids: readonly string[], plus: boolean, wide: boolean): Promise<void> {
 		const keys = ids.flatMap((id) => this.item(id)?.key ?? []);
-		await this.core.tasks.startCarry({ keys, ...(plus ? { plus } : {}) }, wide);
+		return this.shared.write(() => this.core.tasks.startCarry({ keys, ...(plus ? { plus } : {}) }, wide), undefined);
 	}
 
-	async carryAt(edge: boolean, node: string | null): Promise<number | null> {
-		const { wait } = await this.core.tasks.carryAt({ edge, node }, this.core.clock.now().getTime());
-		await this.shared.keepView(Promise.resolve());
-		return wait;
+	carryAt(edge: boolean, node: string | null): Promise<number | null> {
+		return this.shared.keepView(async () => (await this.core.tasks.carryAt({ edge, node }, this.core.clock.now().getTime())).wait, null);
 	}
 
-	async carryOnNode(node: string): Promise<void> {
-		await this.core.tasks.carryOnNode(node);
-		await this.shared.keepView(Promise.resolve());
+	carryOnNode(node: string): Promise<void> {
+		return this.viewWritten(() => this.core.tasks.carryOnNode(node));
 	}
 
 	endCarry(how: CarryEnd): Promise<void> {
-		return this.shared.keepView(this.core.tasks.endCarry(how));
+		return this.viewWritten(() => this.core.tasks.endCarry(how));
 	}
 
 	/** A mode picked: the main screen's, or in a note's block every block's (the core's `setNoteViewMode`). */
 	setViewMode(mode: ViewMode): Promise<void> {
-		return this.shared.keepView(this.screen.note === null ? this.core.tasks.setViewMode(mode) : this.core.tasks.setNoteViewMode(mode));
+		return this.viewWritten(() => (this.screen.note === null ? this.core.tasks.setViewMode(mode) : this.core.tasks.setNoteViewMode(mode)));
 	}
 
 	layoutWidths(layout: ViewLayout, share: number, viewWidth: number, dividerWidth: number): LayoutWidths | null {
@@ -554,7 +569,7 @@ export class CorePort implements ScreenPort {
 	}
 
 	toggleSubprojects(): Promise<void> {
-		return this.shared.keepView(this.core.tasks.toggleSubprojects());
+		return this.viewWritten(() => this.core.tasks.toggleSubprojects());
 	}
 
 	onDayStartMoved(listener: () => void): () => void {
@@ -577,8 +592,7 @@ export class CorePort implements ScreenPort {
 		return { minute, label: this.core.days.clockAt(minute) };
 	}
 
-	preview(id: string, to: Destination, context?: ScreenContext): ScreenData {
-		this.use(context);
+	preview(id: string, to: Destination): ScreenData {
 		if (this.changedOutside(id)) return this.given.get(this.givenKey(to.dayOffset)) ?? this.read(to.dayOffset);
 		const move = this.moveOf(id, to);
 		const date = this.dateOf(to.dayOffset);
@@ -626,8 +640,7 @@ export class CorePort implements ScreenPort {
 		return move.kind !== "drop" || this.reader.takes(move.tasks.map((task) => task.from), move.to);
 	}
 
-	stretched(id: string, dayOffset: number, edge: Edge, minute: number, context?: ScreenContext): ScreenData {
-		this.use(context);
+	stretched(id: string, dayOffset: number, edge: Edge, minute: number): ScreenData {
 		const date = this.dateOf(dayOffset);
 		const span = this.reader.stretch(id, date, edge, minute);
 		return this.drawn(date, span && { id, start: span.start, end: span.end > span.start ? span.end : null });
@@ -652,8 +665,7 @@ export class CorePort implements ScreenPort {
 		}, undefined);
 	}
 
-	firstStepView(id: string, dayOffset: number, context?: ScreenContext): ScreenData {
-		this.use(context);
+	firstStepView(id: string, dayOffset: number): ScreenData {
 		const item = this.item(id);
 		const date = this.dateOf(dayOffset);
 		if (!item) return this.drawnNow(dayOffset);
@@ -661,23 +673,17 @@ export class CorePort implements ScreenPort {
 		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plates());
 	}
 
-	/** A write that fails is said by the host's notice, and the screen reads the file as it is. */
-	async firstStep(id: string, text: string): Promise<void> {
+	firstStep(id: string, text: string): Promise<void> {
 		const item = this.item(id);
-		try {
+		return this.written(async () => {
 			if (item) await this.core.tasks.firstStep(item.key, text);
-		} catch (error) {
-			this.core.onError(error);
-		} finally {
-			await this.refresh();
-		}
+		}, undefined);
 	}
 
-	async fold(id: string): Promise<void> {
+	fold(id: string): Promise<void> {
 		const item = this.item(id);
-		if (!item) return;
-		await this.core.tasks.toggleCollapsed(item.key);
-		await this.refresh();
+		if (!item) return Promise.resolve();
+		return this.written(() => this.core.tasks.toggleCollapsed(item.key), undefined);
 	}
 
 	sectionNameEnd(how: SectionNameEnd, text: string): string | null {
@@ -689,35 +695,33 @@ export class CorePort implements ScreenPort {
 		return name;
 	}
 
-	async renameSection(list: ListId, dayOffset: number, section: string, name: string): Promise<void> {
+	renameSection(list: ListId, dayOffset: number, section: string, name: string): Promise<void> {
 		const found = this.sectionOf(list, dayOffset, section);
-		if (!found?.group.menu?.rename) return;
-		await this.core.tasks.renameGroup(found.list, found.group.menu.section, name);
-		await this.refresh();
+		const menu = found?.group.menu;
+		if (!found || !menu?.rename) return Promise.resolve();
+		return this.written(async () => void (await this.core.tasks.renameGroup(found.list, menu.section, name)), undefined);
 	}
 
-	async removeSection(list: ListId, dayOffset: number, section: string): Promise<void> {
+	removeSection(list: ListId, dayOffset: number, section: string): Promise<void> {
 		const found = this.sectionOf(list, dayOffset, section);
-		if (!found?.group.menu?.remove) return;
-		await this.core.tasks.removeGroup(found.list, found.group.menu.section);
-		await this.refresh();
+		const menu = found?.group.menu;
+		if (!found || !menu?.remove) return Promise.resolve();
+		return this.written(() => this.core.tasks.removeGroup(found.list, menu.section), undefined);
 	}
 
 	sectionMoves(list: ListId, dayOffset: number, section: string, before: string | null): boolean {
 		return this.groupMove(list, dayOffset, section, before) !== null;
 	}
 
-	async moveSection(list: ListId, dayOffset: number, section: string, before: string | null): Promise<void> {
+	moveSection(list: ListId, dayOffset: number, section: string, before: string | null): Promise<void> {
 		const move = this.groupMove(list, dayOffset, section, before);
-		if (!move) return;
-		await this.core.tasks.moveGroup(move.list, move.name, move.place);
-		await this.refresh();
+		if (!move) return Promise.resolve();
+		return this.written(() => this.core.tasks.moveGroup(move.list, move.name, move.place), undefined);
 	}
 
-	previewSection(list: ListId, dayOffset: number, section: string, before: string | null, context?: ScreenContext): ScreenData {
-		this.use(context);
+	previewSection(list: ListId, dayOffset: number, section: string, before: string | null): ScreenData {
 		const move = this.groupMove(list, dayOffset, section, before);
-		if (!move) return this.read(dayOffset, context);
+		if (!move) return this.read(dayOffset);
 		const date = this.dateOf(dayOffset);
 		const screen = this.reader.groupPreview(move.list, move.name, move.place, date);
 		return this.drawing.draw({ date, screen, lists: this.drawing.listsOf(screen), events: this.eventsOf(date) }, this.plates());
@@ -887,7 +891,7 @@ export class CorePort implements ScreenPort {
 		const item = this.item(id);
 		if (action.kind === "row") return this.open(id, item, action.id);
 		const model = item && this.reader.menu(id, this.coreFrom(item, from), this.dateOf(dayOffset));
-		const [after] = await this.write(item ? [item] : [], model?.statusTasks ?? (item ? [item] : []), action);
+		const [after] = await this.write(item ? [item] : [], model?.statusTasks ?? (item ? [item] : []), action, "one");
 		return after ?? null;
 	}
 
@@ -910,7 +914,8 @@ export class CorePort implements ScreenPort {
 		const item = this.reader.item(id) ?? this.shared.reader(EVERY).item(id);
 		if (!item) return null;
 		const filter = this.filter();
-		const found = await this.core.tasks.foundAt(item, { node: filter?.node ?? null, wide: this.screen.wide, note: this.screen.note !== null });
+		const found = await this.shared.write(() => this.core.tasks.foundAt(item, { node: filter?.node ?? null, wide: this.screen.wide, note: this.screen.note !== null }), null);
+		if (!found) return null;
 		const kept = filter ? { node: filter.node, project: filter.project } : NO_FILTER;
 		if (found.kind === "full") {
 			await this.refresh();
@@ -959,7 +964,7 @@ export class CorePort implements ScreenPort {
 
 	async actAll(ids: readonly string[], action: MenuAction, dayOffset: number): Promise<readonly (string | null)[]> {
 		const items = this.items(ids);
-		return this.write(items, this.coreBulkMenu(items, dayOffset).statusTasks, action);
+		return this.write(items, this.coreBulkMenu(items, dayOffset).statusTasks, action, "picked");
 	}
 
 	carriedWith(lifted: string, picked: readonly string[]): readonly string[] {
@@ -1005,12 +1010,12 @@ export class CorePort implements ScreenPort {
 	 * anything else on the tasks themselves, in the one write queue (`written`); none left to write on (changed or gone from
 	 * outside since the menu opened) is the core's refusal. Resolves to their ids as the file now has them, null for one gone.
 	 */
-	private async write(items: readonly TaskItem[], statusTasks: readonly TaskItem[], action: MenuAction): Promise<readonly (string | null)[]> {
-		await this.written(() => this.writeOn(items, statusTasks, action), undefined);
+	private async write(items: readonly TaskItem[], statusTasks: readonly TaskItem[], action: MenuAction, menu: MenuOf): Promise<readonly (string | null)[]> {
+		await this.written(() => this.writeOn(items, statusTasks, action, menu), undefined);
 		return items.map((item) => (this.reader.item(item.id) ? item.id : null));
 	}
 
-	private async writeOn(items: readonly TaskItem[], statusTasks: readonly TaskItem[], action: MenuAction): Promise<void> {
+	private async writeOn(items: readonly TaskItem[], statusTasks: readonly TaskItem[], action: MenuAction, menu: MenuOf): Promise<void> {
 		if (items.length === 0) throw new StaleTaskError();
 		const tasks = this.core.tasks;
 		const keys = items.map((item) => item.key);
@@ -1039,7 +1044,7 @@ export class CorePort implements ScreenPort {
 				await tasks.toSection(keys, action.name);
 				break;
 			case "repeat":
-				for (const item of items) await repeatWrite(item, action.rule, (rule) => tasks.setRepeat(item.key, rule));
+				await (menu === "one" ? repeatWrite(items[0], action.rule, (rule) => tasks.setRepeat(items[0].key, rule)) : tasks.setRepeatAll(keys, action.rule));
 				break;
 			case "project":
 				await (action.name === null ? tasks.setProject(keys, null) : tasks.toggleProject(keys, action.name));
@@ -1196,13 +1201,6 @@ export class CorePort implements ScreenPort {
 	/** The node By project's list is read for: the screen's, none for All. */
 	private node(): ProjectsNodeId | undefined {
 		return this.context === EVERY ? undefined : this.context;
-	}
-
-	/** The screen drawn in `context` (every task when absent) from now on. */
-	private use(context: ScreenContext | undefined): void {
-		this.context = context?.node ?? EVERY;
-		this.project = context?.project ?? null;
-		this.done = context?.done === true;
 	}
 
 	/** The node the screen is filtered by and the project a new task starts with, as the quick entry and a drop take them; null for every task. */

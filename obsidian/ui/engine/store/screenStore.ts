@@ -473,7 +473,8 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 	let waitingContext: ScreenContext | null = null;
 	/** The main screen opens in the device's filter; a screen fixed to its project in its own. */
 	const context = port.projects(wide)?.context ?? opening;
-	const first = port.read(0, context);
+	port.setContext(context);
+	const first = port.read(0);
 	return createStore<Screen>()((setRaw, get) => {
 		/**
 		 * The store's one way to change: the field's bar is worked out again in the same change whenever the field, what the
@@ -564,7 +565,8 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			if (projects && projects.context.node !== s.context.node) return get().setContext(projects.context);
 			/** Done left behind (the ribbon went on to Inbox): it is drawn no more, in place, from the next read on (F257). */
 			const context = s.context.done && s.stop !== "done" ? { ...s.context, done: false } : s.context;
-			const next = share(s.read, s.firstStep === null ? port.read(s.dayOffset, context) : port.firstStepView(s.firstStep, s.dayOffset, context));
+			if (context !== s.context) port.setContext(context);
+			const next = share(s.read, s.firstStep === null ? port.read(s.dayOffset) : port.firstStepView(s.firstStep, s.dayOffset));
 			const known = s.read.cards;
 			/** A read that changed nothing (a write's read-back after its own change came) keeps what came and went in the last one. */
 			const same = next === s.read;
@@ -592,8 +594,9 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 		/** The screen drawn in `context`, in place; `held`: under a carried card, which stays carried (its place home, its drop not yet known). */
 		const drawIn = (context: ScreenContext, held: boolean) => {
 			const s = get();
-			const next = port.read(s.dayOffset, context);
-			const left = Object.fromEntries(Object.keys(s.left).map((day) => [day, ((data) => ({ shown: data, read: data }))(port.read(Number(day), context))]));
+			port.setContext(context);
+			const next = port.read(s.dayOffset);
+			const left = Object.fromEntries(Object.keys(s.left).map((day) => [day, ((data) => ({ shown: data, read: data }))(port.read(Number(day)))]));
 			if (held) home = next;
 			set({ context, contextSeq: s.contextSeq + 1, read: next, shown: next, left, pending: false, readSeq: s.readSeq + 1, fresh: NONE, gone: NONE, selected: null, ...menuOver(s, next), ...viewed(s), canUndo: port.canUndo(), canRedo: port.canRedo() });
 		};
@@ -612,7 +615,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			const { dayOffset: from, shown, read, left } = get();
 			if (dayOffset === from) return;
 			const drawn = left[dayOffset];
-			const fresh = port.read(dayOffset, get().context);
+			const fresh = port.read(dayOffset);
 			const next = drawn ? share(drawn.read, fresh) : fresh;
 			const kept = Object.entries(left).filter(([day]) => Math.abs(Number(day) - dayOffset) <= LEFT_KEPT);
 			set({ left: { ...Object.fromEntries(kept), [from]: { shown, read } }, dayOffset, read: next, shown: drawn ? share(drawn.shown, next) : next, fresh: NONE, gone: NONE });
@@ -624,7 +627,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 		/** A carried or stretched task let go: drawn at `to` and written there, or back where it was taken (null). */
 		const letGo = (id: string, to: Destination | null) => {
 			if (to) {
-				set({ shown: share(get().shown, port.preview(id, to, get().context)) });
+				set({ shown: share(get().shown, port.preview(id, to)) });
 				write(port.move(id, to));
 			} else get().carryHome();
 			home = null;
@@ -756,7 +759,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				set({ resizing: { id, edge }, layer: null });
 			},
 			resizeTo(id, edge, minute) {
-				set({ shown: share(get().shown, port.stretched(id, get().dayOffset, edge, minute, get().context)) });
+				set({ shown: share(get().shown, port.stretched(id, get().dayOffset, edge, minute)) });
 			},
 			endResize(id, edge, minute, least) {
 				const to = minute === null ? null : port.resized(id, get().dayOffset, edge, minute, least);
@@ -813,7 +816,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 					.filter((day) => day !== dayOffset)
 					.map((day): [number, { shown: ScreenData; read: ScreenData }] => {
 						const had = left[day];
-						const data = had ? share(had.read, port.read(day, get().context)) : port.read(day, get().context);
+						const data = had ? share(had.read, port.read(day)) : port.read(day);
 						return [day, had && had.read === data && had.shown === data ? had : { shown: data, read: data }];
 					});
 				if (read.every(([day, kept]) => left[day] === kept)) return;
@@ -859,7 +862,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			},
 			titleDrop: (list, dayOffset) => port.titleDrop(list, dayOffset),
 			carryInto(id, to) {
-				set({ shown: share(get().shown, port.preview(id, to, get().context)) });
+				set({ shown: share(get().shown, port.preview(id, to)) });
 			},
 			drop(id, to) {
 				const along = get().along;
@@ -870,7 +873,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				get().release("drag");
 			},
 			dropSection(list, id, to) {
-				const { dayOffset, context, shown } = get();
+				const { dayOffset, shown } = get();
 				/** The screen's header rows by their own ids, the port's sections by who they are. */
 				const sectionOf = (row: string): string | null => {
 					const found = shown.lists[list].rows.find((r) => r.id === row);
@@ -879,7 +882,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				const section = sectionOf(id);
 				const before = to && to.before !== null ? sectionOf(to.before) : null;
 				if (to && section !== null && port.sectionMoves(list, dayOffset, section, before)) {
-					set({ shown: share(shown, port.previewSection(list, dayOffset, section, before, context)) });
+					set({ shown: share(shown, port.previewSection(list, dayOffset, section, before)) });
 					write(port.moveSection(list, dayOffset, section, before));
 				} else get().carryHome();
 				home = null;
@@ -1011,8 +1014,8 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			startFirstStep() {
 				const layer = get().layer;
 				if (layer?.model.kind !== "task") return;
-				const { dayOffset, context } = get();
-				const view = share(get().read, port.firstStepView(layer.id, dayOffset, context));
+				const { dayOffset } = get();
+				const view = share(get().read, port.firstStepView(layer.id, dayOffset));
 				set({ ...closed(get()), firstStep: layer.id, read: view, shown: share(get().shown, view), selected: null });
 			},
 			endFirstStep(how, text) {
