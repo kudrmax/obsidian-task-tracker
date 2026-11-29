@@ -149,7 +149,7 @@ describe("a project note's block", () => {
 });
 
 describe("the host's source", () => {
-	it("opened after the plugin unloaded, its port is let go at once", async () => {
+	it("opened after the plugin unloaded, its port is let go at once, and no screen's parts are made over it (#48)", async () => {
 		const dispose = vi.fn();
 		let open: () => void = () => undefined;
 		const plugin = Object.assign(new (Plugin as unknown as new (app: unknown) => object)({ workspace: { iterateAllLeaves: () => undefined, on: () => () => undefined } }), {
@@ -168,11 +168,14 @@ describe("the host's source", () => {
 			paint: { get: () => ({ cardHeight: 35, cardGap: 2, priorities: [], labels: [], labelPaint: "blend" }) as never, onChange: () => () => undefined },
 		});
 		host.load();
-		const mounts = host.mounts();
+		let mounted = false;
+		void host.mounts().then(() => (mounted = true));
 		for (const end of plugin.ends) end();
 		open();
-		await mounts;
-		expect(dispose).toHaveBeenCalled();
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		expect(dispose).toHaveBeenCalledTimes(1);
+		expect(mounted).toBe(false);
+		expect(host.openScreens()).toEqual([]);
 	});
 });
 

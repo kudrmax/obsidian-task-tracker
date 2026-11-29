@@ -65,7 +65,7 @@ export class ScreenHost {
 		return this.plugin.app;
 	}
 
-	/** The screens' mounts, once the source is open and the fingers are heard (or known not to be). */
+	/** The screens' mounts, once the source is open and the fingers are heard (or known not to be); never, once the plugin ended before they were. */
 	mounts(): Promise<ScreenMounts> {
 		this.ready ??= this.assemble();
 		return this.ready;
@@ -111,7 +111,9 @@ export class ScreenHost {
 		if (this.ended) {
 			fingers?.dispose();
 			source.port.dispose();
-		} else this.fingers = fingers;
+			return new Promise<ScreenMounts>(() => undefined);
+		}
+		this.fingers = fingers;
 		const app = this.plugin.app;
 		const mounts = new ScreenMounts({
 			port: source.port,
@@ -143,7 +145,7 @@ export class ScreenHost {
 			notes: vaultNotes(app),
 		});
 		this.assembled = mounts;
-		if (!this.ended) this.keepCalendarsFresh(source.port, mounts);
+		this.keepCalendarsFresh(source.port, mounts);
 		return mounts;
 	}
 
