@@ -13,9 +13,9 @@ export function onDay(item: Omit<TaskItem, "day" | "repeatDay" | "can" | "title"
 	return {
 		id: keyId(item.key),
 		drawnOn: null,
-		card: { ...ownCard({ text: item.text, title }) },
+		card: { ...ownCard({ text: item.text, title, status: item.status, description: item.description }) },
 		block: { text: item.text, title, step: null },
-		firstStepCard: { text: "", title: "", over: title, step: null },
+		firstStepCard: { text: "", title: "", over: title, step: null, inProgress: item.status === "inProgress", hasDescription: item.description !== null },
 		labels: [],
 		colors: markColors(item.priority, item.labels ?? []),
 		collapsed: false,

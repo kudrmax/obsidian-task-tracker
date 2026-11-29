@@ -3363,6 +3363,673 @@ function carriedWith(lifted2, picked2) {
   return picked2.filter((key) => keyId(key) !== id && !picked2.some((other) => other !== key && isUnder(key, other)));
 }
 
+// core/domain/Marks.ts
+function marksOf(priority, labels) {
+  return { priority, labels: priority === null ? labels : [] };
+}
+function markChoices(marks) {
+  return { priority: marks.labels.length === 0, labels: marks.priority === null };
+}
+function typedMarks(text, priority, labels, prefixes) {
+  const typed2 = priority === null ? priorityOfTitle(text, prefixes) : { text: taskTitle(text), priority };
+  return { text: typed2.text, ...marksOf(typed2.priority, labels) };
+}
+
+// core/domain/queries.ts
+function slottedOnDate(entry, date, boundary) {
+  return entry.task.slot !== null && boundary.dayOfSlot(entry.task.slot) === date;
+}
+function listed(doc) {
+  return [...doc.tasks("now"), ...doc.tasks("soon")];
+}
+function dayList(doc, date, today, boundary = DayBoundary.MIDNIGHT) {
+  const shown3 = (e) => date === today ? e.section === "now" || e.task.dueDate === date : e.task.dueDate === date;
+  return listed(doc).filter((e) => shown3(e) && !slottedOnDate(e, date, boundary));
+}
+function slottedOn(doc, date, boundary = DayBoundary.MIDNIGHT) {
+  const start2 = (e) => boundary.spanOf(e.task.slot, date).start;
+  return listed(doc).filter((e) => slottedOnDate(e, date, boundary)).sort((a, b) => start2(a) - start2(b));
+}
+function openSlotted(doc) {
+  return listed(doc).filter((e) => e.task.slot !== null && isOpen(e.task.status));
+}
+function soonWithoutDate(doc) {
+  return doc.tasks("soon").filter((e) => e.task.dueDate === null && e.task.slot === null);
+}
+function inboxList(doc) {
+  return doc.tasks("inbox");
+}
+function backlogList(doc) {
+  return doc.tasks("backlog");
+}
+function repeatable(entry) {
+  return isOpen(entry.task.status);
+}
+function columnList(column, today) {
+  if (column.kind !== "day") return column.kind;
+  const day = dayColumn(column.date, today);
+  return day.sections ? day.list : null;
+}
+function columnGroups(doc, column, today, boundary = DayBoundary.MIDNIGHT) {
+  const list = columnList(column, today);
+  if (list === null) return [];
+  const shown3 = column.kind === "day" ? dayList(doc, column.date, today, boundary) : column.kind === "soon" ? soonWithoutDate(doc) : doc.tasks(list);
+  const groups = doc.groups(list);
+  const ungrouped = ungroupedIndex(groups);
+  const others = shown3.filter((e) => e.section !== list);
+  return groups.map((g) => ({ list, index: g.index, name: g.name, entries: [...g.index === ungrouped ? others : [], ...shown3.filter((e) => e.section === list && g.entries.includes(e))] })).filter((g, i) => g.entries.length > 0 || groups[i].heading && g.name !== null && groups[i].entries.length === 0);
+}
+
+// core/domain/operations.ts
+var HOUR_MINUTES3 = 60;
+var MINUTE_MS4 = 6e4;
+function newTask(text, patch2 = {}) {
+  return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, priority: null, labels: [], projects: [], collapsed: false, children: [], ...patch2 };
+}
+function dayOf(task, boundary) {
+  return task.dueDate ?? (task.slot ? boundary.dayOfSlot(task.slot) : null);
+}
+function isUndated(section) {
+  return section === "inbox" || section === "backlog";
+}
+function listSection(date, today) {
+  return date === today ? "now" : "soon";
+}
+function patch(doc, entry, changes) {
+  return doc.replace(entry, { ...entry.task, ...changes });
+}
+function sameEntryIn(doc, entry) {
+  return doc.find(entry.section, entry.index, entry.path);
+}
+function samePlace2(a, b) {
+  return a.section === b.section && a.index === b.index && a.path.length === b.path.length && a.path.every((i, k) => b.path[k] === i);
+}
+function leavingItsTask(operation) {
+  return (doc, entry, ...rest) => {
+    if (entry.path.length === 0) return operation(doc, entry, ...rest);
+    const moved2 = doc.moveEntry(entry, entry.section, "end");
+    const ungrouped = moved2.groups(entry.section)[ungroupedIndex(moved2.groups(entry.section))].entries;
+    return operation(moved2, ungrouped[ungrouped.length - 1], ...rest);
+  };
+}
+function moveInto(doc, entry, section, index, today) {
+  if (section !== "now" || entry.task.dueDate === today) return doc.moveEntry(entry, section, index);
+  const dated = patch(doc, entry, { dueDate: today });
+  return dated.moveEntry(sameEntryIn(dated, entry), section, index);
+}
+function createInList(doc, date, today, text) {
+  return doc.insert(listSection(date, today), "end", newTask(text, { dueDate: date }));
+}
+function createInSoon(doc, text) {
+  return doc.insert("soon", "end", newTask(text));
+}
+function createInSlot(doc, slot, text, marks, today, boundary) {
+  const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
+  return doc.insert(listSection(boundary.dayOfSlot(clamped), today), "end", newTask(text, { slot: clamped, ...marks }));
+}
+function createAtTime(doc, date, today, start2, text, boundary = DayBoundary.MIDNIGHT) {
+  return createInSlot(doc, { date, start: start2, end: null }, text, marksOf(null, []), today, boundary);
+}
+function setStatus(doc, entry, status) {
+  return patch(doc, entry, { status, statusChar: STATUS_CHARS[status] });
+}
+function anchoredRepeat(rule, date) {
+  return Repeat.of(Repeat.anchored(rule, date));
+}
+function setRepeat(doc, entry, rule, today, boundary = DayBoundary.MIDNIGHT) {
+  return doc.replace(entry, repeated(entry.task, rule, today, boundary));
+}
+function repeated(task, rule, today, boundary) {
+  if (rule === null) return { ...task, repeat: null };
+  const day = dayOf(task, boundary);
+  if (day !== null) return { ...task, repeat: anchoredRepeat(rule, day) };
+  const first = rule.kind === "schedule" ? Repeat.of({ ...rule, every: 1, from: null }).first(today) : null;
+  if (first === null) return { ...task, repeat: Repeat.of(rule) };
+  return { ...task, repeat: anchoredRepeat(rule, first), dueDate: first };
+}
+function withRepeat(task, rule, today, boundary) {
+  return rule ? repeated(task, rule, today, boundary) : task;
+}
+function withDraftRepeat(task, draft, today, boundary) {
+  return draft.repeat === void 0 ? task : repeated(task, draft.repeat, today, boundary);
+}
+function stop(doc, entry) {
+  return patch(doc, entry, { repeat: null, status: "done", statusChar: STATUS_CHARS.done });
+}
+function setDueDate(doc, entry, date) {
+  return patch(doc, entry, { dueDate: date });
+}
+function marksOfTask(task) {
+  return marksOf(task.priority, task.labels);
+}
+function setPriority(doc, entry, priority) {
+  const marks = marksOfTask(entry.task);
+  if (priority !== null && !markChoices(marks).priority) return doc;
+  return patch(doc, entry, marksOf(priority, marks.labels));
+}
+function setLabels(doc, entry, labels) {
+  if (labels.length > 0 && !markChoices(marksOfTask(entry.task)).labels) return doc;
+  return patch(doc, entry, { labels });
+}
+function setProjects(doc, entry, projects) {
+  if (entry.path.length > 0) return doc;
+  return patch(doc, entry, { projects: uniqueNames(projects) });
+}
+function withProject(projects, name, on) {
+  const others = projects.filter((p) => projectKey(p) !== projectKey(name));
+  return on ? [...others, ...namesProject(projects, name) ? [projects.find((p) => projectKey(p) === projectKey(name))] : [name]] : others;
+}
+function setReminder(doc, entry, reminder) {
+  return patch(doc, entry, { reminder });
+}
+function rename(doc, entry, text) {
+  return patch(doc, entry, typed(doc, text, entry.task.priority, entry.task.labels));
+}
+function toggleDone(doc, entry) {
+  return setStatus(doc, entry, isOpen(entry.task.status) ? "done" : "todo");
+}
+function setDescription(doc, entry, markdown) {
+  return doc.setDescription(entry, markdown);
+}
+function addContext(doc, entry, text) {
+  const markdown = withContext(descriptionMarkdown(entry), text);
+  return markdown === null ? doc : doc.setDescription(entry, markdown);
+}
+function remove(doc, entry) {
+  return doc.removeEntry(entry);
+}
+function moveBefore(doc, entry, before, date, today) {
+  if (before === null) return moveInto(doc, entry, listSection(date, today), "end", today);
+  if (samePlace2(before, entry)) return doc;
+  return moveInto(doc, entry, before.section, before.index, today);
+}
+function hasOpenSubtask(entry) {
+  return entry.subtasks.some((sub) => isOpen(sub.task.status));
+}
+function setCollapsed(doc, entry, collapsed) {
+  if (collapsed && !hasOpenSubtask(entry)) return doc;
+  return patch(doc, entry, { collapsed });
+}
+function unfoldAbove(doc, entry) {
+  const folded2 = entry.path.map((_, depth) => doc.find(entry.section, entry.index, entry.path.slice(0, depth))).filter((above) => above.task.collapsed);
+  return doc.replaceAll(folded2.map((above) => [above, { ...above.task, collapsed: false }]));
+}
+function intoUnfolded(doc, parent, operation) {
+  if (!parent.task.collapsed) return operation(doc, (entry) => entry);
+  const opened = patch(doc, parent, { collapsed: false });
+  return operation(opened, (entry) => sameEntryIn(opened, entry));
+}
+function nest(doc, entry, parent, before) {
+  if (before && samePlace2(before, entry)) return doc;
+  return intoUnfolded(doc, parent, (d, same2) => d.nestEntry(same2(entry), same2(parent), before && same2(before)));
+}
+function subtaskDueDate(placement, inherited, today) {
+  if (samePlacement(placement, inherited)) return null;
+  if (placement.kind === "now") return today;
+  return placement.kind === "date" ? placement.date : null;
+}
+function createSubtask(doc, parent, draft, today) {
+  const dueDate = subtaskDueDate(draft.placement, placementOfEntry(parent, today), today);
+  const { text, ...marks } = typed(doc, draft.text, draft.priority, draft.labels ?? []);
+  const task = newTask(text, { dueDate, ...marks });
+  return intoUnfolded(doc, parent, (d, same2) => d.insertUnder(same2(parent), task));
+}
+function firstStep(doc, entry, typedText) {
+  const { text, ...marks } = typed(doc, typedText, null, []);
+  const inserted2 = doc.insertUnder(entry, newTask(text, marks), entry.subtasks[0] ?? null);
+  const task = sameEntryIn(inserted2, entry);
+  return patch(inserted2, task, { collapsed: true });
+}
+function placeOnTimeline(doc, entry, slot, today, boundary = DayBoundary.MIDNIGHT) {
+  const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
+  if (boundary.dayOfSlot(clamped) === today || entry.section !== "now") return patch(doc, entry, { slot: clamped });
+  const slotted2 = patch(doc, entry, { slot: clamped, dueDate: entry.task.dueDate === today ? null : entry.task.dueDate });
+  return slotted2.moveEntry(sameEntryIn(slotted2, entry), "soon", "end");
+}
+function clearSlot(doc, entry) {
+  return patch(doc, entry, { slot: null });
+}
+function snoozedSlot(slot, now, minutes) {
+  const at = new Date(now.getTime() + minutes * MINUTE_MS4);
+  const start2 = at.getHours() * HOUR_MINUTES3 + at.getMinutes();
+  return { date: localDateOf(at), start: start2, end: slot.end === null ? null : start2 + (slot.end - slot.start) };
+}
+function toList(doc, entry, date, today) {
+  return date === today ? moveInto(doc, entry, "now", "end", today) : setDueDate(doc, entry, date);
+}
+function placementOfEntry(entry, today) {
+  if (entry.task.dueDate === today) return { kind: "now" };
+  if (entry.task.dueDate !== null) return { kind: "date", date: entry.task.dueDate };
+  if (entry.section === "inbox" || entry.section === "backlog") return { kind: entry.section };
+  return entry.section === "soon" ? { kind: "soon" } : { kind: "now" };
+}
+function samePlacement(a, b) {
+  return a.kind === b.kind && (a.kind !== "date" || b.kind !== "date" || a.date === b.date);
+}
+function placementTarget(placement, today) {
+  switch (placement.kind) {
+    case "inbox":
+    case "backlog":
+      return { section: placement.kind, dueDate: null };
+    case "soon":
+      return { section: "soon", dueDate: null };
+    case "now":
+      return { section: "now", dueDate: today };
+    case "date":
+      return { section: placement.date <= today ? "now" : "soon", dueDate: placement.date };
+  }
+}
+function placeTask(doc, entry, draft, today, slot, boundary = DayBoundary.MIDNIGHT) {
+  const { section, dueDate } = placementTarget(draft.placement, today);
+  const unsorted = isUndated(section);
+  if (entry === null) {
+    const { text, ...marks } = typed(doc, draft.text, draft.priority, draft.labels ?? []);
+    return doc.insert(section, "end", withDraftRepeat(newTask(text, { dueDate, slot: unsorted ? null : slot ?? null, ...marks, projects: draftProjects(doc, draft, []) ?? [] }), draft, today, boundary));
+  }
+  if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today, boundary);
+  const same2 = samePlacement(placementOfEntry(entry, today), draft.placement);
+  const changed3 = { ...entry.task, ...draftMarks(doc, entry.task, draft), ...same2 ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
+  const edited = doc.replace(entry, withDraftRepeat(changed3, draft, today, boundary));
+  if (same2 || entry.section === section) return edited;
+  return edited.moveEntry(sameEntryIn(edited, entry), section, "end");
+}
+function sendTo(doc, entry, placement, today) {
+  if (entry.path.length > 0 || samePlacement(placementOfEntry(entry, today), placement)) return doc;
+  const { section, dueDate } = placementTarget(placement, today);
+  const edited = doc.replace(entry, { ...entry.task, dueDate, ...isUndated(section) ? { slot: null } : {} });
+  return entry.section === section ? edited : edited.moveEntry(sameEntryIn(edited, entry), section, "end");
+}
+function placeSubtask(doc, entry, draft, today, boundary) {
+  const current = placementOfEntry(entry, today);
+  const dueDate = samePlacement(current, draft.placement) ? entry.task.dueDate : subtaskDueDate(draft.placement, current, today);
+  return doc.replace(entry, withDraftRepeat({ ...entry.task, ...draftMarks(doc, entry.task, draft), dueDate }, draft, today, boundary));
+}
+function typed(doc, text, priority, labels) {
+  const marked = typedMarks(taskTitle(text), priority, labels, doc.priorityPrefixes());
+  return { ...marked, text: taskTitle(marked.text) };
+}
+function draftMarks(doc, task, draft) {
+  return typed(doc, draft.text, draft.priority, draft.labels ?? task.labels);
+}
+function draftProjects(doc, draft, had) {
+  const named = draft.projects !== void 0 ? draft.projects : draft.project === void 0 ? void 0 : draft.project === null ? [] : [draft.project];
+  return named === void 0 ? void 0 : uniqueNames(named.filter((name) => namesProject(had, name) || !isFolder(doc, name)));
+}
+function toEnd(doc, entry, section) {
+  const prepared = isUndated(section) ? patch(doc, entry, { dueDate: null, slot: null }) : doc;
+  return prepared.moveEntry(sameEntryIn(prepared, entry), section, "end");
+}
+function toSoon(doc, entry, date, today) {
+  const undated = setDueDate(doc, entry, null);
+  return date === today ? undated.moveEntry(sameEntryIn(undated, entry), "soon", "end") : undated;
+}
+function putOff(doc, entry, date, today) {
+  const postponed = patch(doc, entry, { dueDate: date, slot: null });
+  const section = date <= today ? "now" : "soon";
+  return entry.section === section ? postponed : postponed.moveEntry(sameEntryIn(postponed, entry), section, "end");
+}
+function groupIndex(doc, list, name) {
+  const groups = doc.groups(list);
+  return name === null ? ungroupedIndex(groups) : groups.findIndex((g) => g.index > 0 && g.name === name);
+}
+function usablePresets(presets) {
+  const trimmed = presets.map((p) => p.trim());
+  return trimmed.filter((p, i) => p !== "" && trimmed.indexOf(p) === i);
+}
+function presetPlace(groups, name, presets) {
+  const rank = (g) => g.index > 0 && g.name !== null ? presets.indexOf(g.name) : -1;
+  const own = presets.indexOf(name);
+  const earlier = groups.filter((g) => rank(g) >= 0 && rank(g) < own);
+  if (earlier.length > 0) return earlier[earlier.length - 1].index + 1;
+  const later = groups.find((g) => rank(g) > own);
+  return later ? later.index : groups.length;
+}
+function enteringList(list, today, date) {
+  if (list === "now") return { dueDate: today, slot: null };
+  return { dueDate: list === "soon" && date !== null && date > today ? date : null, slot: null };
+}
+function moveToGroup(doc, entry, list, group, before, today, date = null) {
+  if (before !== null && entry.path.length === 0 && before.section === entry.section && before.index === entry.index) return doc;
+  const entered = patch(doc, entry, enteringList(list, today, date));
+  return entered.moveEntry(sameEntryIn(entered, entry), list, positionIn(entered, list, group, before));
+}
+function reorder(doc, entry, group, before) {
+  if (before !== null && samePlace2(before, entry)) return doc;
+  const list = entry.section;
+  if (list === "done") return doc;
+  return doc.moveEntry(entry, list, positionIn(doc, list, group, before));
+}
+function positionIn(doc, list, group, before) {
+  if (before !== null && before.section === list) return before.index;
+  return group === null ? "end" : { endOf: groupIndex(doc, list, group) };
+}
+function createInPlace(doc, typedText, priority, place, today, boundary, repeat, labels = [], own) {
+  const { text, ...marks } = typed(doc, typedText, priority, labels);
+  const projects = uniqueNames(own ?? []);
+  switch (place.kind) {
+    case "subtask":
+      return intoUnfolded(
+        doc,
+        place.parent,
+        (d, same2) => d.insertUnder(same2(place.parent), withRepeat(newTask(text, marks), repeat, today, boundary), place.before && same2(place.before))
+      );
+    case "slot": {
+      const made = createInSlot(doc, place.slot, text, { ...marks, projects }, today, boundary);
+      const inserted2 = repeat ? made.insertedSince(doc) : void 0;
+      return repeat && inserted2 ? setRepeat(made, inserted2, repeat, today, boundary) : made;
+    }
+    case "list": {
+      const { list, before } = place;
+      const dueDate = list === "now" ? place.date ?? today : enteringList(list, today, place.date).dueDate;
+      const task = withRepeat(newTask(text, { dueDate, ...marks, projects }), repeat, today, boundary);
+      return doc.insert(list, positionIn(doc, list, place.group, before), task);
+    }
+  }
+}
+function createGroup(doc, entry, list, name, groups, today, date = null) {
+  const trimmed = name.trim();
+  if (trimmed === "") return doc;
+  if (trimmed === groups.ungrouped) return moveToGroup(doc, entry, list, null, null, today, date);
+  if (groupIndex(doc, list, trimmed) >= 0) return moveToGroup(doc, entry, list, trimmed, null, today, date);
+  const presets = usablePresets(groups.presets);
+  const at = presets.includes(trimmed) ? presetPlace(doc.groups(list), trimmed, presets) : doc.groups(list).length;
+  const added = doc.addGroup(list, trimmed, at);
+  return moveToGroup(added, sameEntryIn(added, entry), list, trimmed, null, today, date);
+}
+function createSection(doc, column, group, before, name, groups, today, boundary = DayBoundary.MIDNIGHT) {
+  const list = columnList(column, today);
+  const trimmed = name.trim();
+  if (list === null || trimmed === "" || trimmed === groups.ungrouped || trimmed === group) return doc;
+  const shown3 = columnGroups(doc, column, today, boundary).find((g) => g.name === group)?.entries ?? [];
+  const at = before === null ? shown3.length : shown3.findIndex((e) => samePlace2(e, before));
+  if (at < 0) throw new Error(`Not a task the column shows in its group: ${before.raw}`);
+  const below = shown3.slice(at);
+  const own = below.filter((e) => e.section === list);
+  const index = groupIndex(doc, list, group);
+  const twin = groupIndex(doc, list, trimmed) >= 0;
+  if (twin && below.length === 0) return doc;
+  let split2 = doc.splitGroup(list, index, trimmed, own);
+  if (twin) split2 = split2.mergeGroup(list, index + 1, split2.groups(list).findIndex((g) => g.index > 0 && g.index !== index + 1 && g.name === trimmed), "end");
+  const date = column.kind === "day" ? column.date : null;
+  return below.filter((e) => e.section !== list).reduce((current, entry, i) => {
+    const target = current.groups(list)[groupIndex(current, list, trimmed)].entries;
+    const first = own.length > 0 ? target[target.length - own.length] : null;
+    return moveToGroup(current, current.tasks(entry.section)[entry.index - i], list, trimmed, first, today, date);
+  }, split2);
+}
+function moveGroupTo(doc, list, group, place) {
+  const from = groupIndex(doc, list, group);
+  const before = place === "end" ? doc.groups(list).length : groupIndex(doc, list, place.before);
+  if (before === from) return doc;
+  if (before > 0) return doc.moveGroup(list, from, before);
+  const moved2 = doc.moveGroup(list, from, 1);
+  return doc.groups(list)[0].entries.length === 0 ? moved2 : moved2.moveGroup(list, 0, 2);
+}
+function renameGroup(doc, list, from, to, ungrouped) {
+  const name = to.trim();
+  if (name === "" || name === from) return doc;
+  if (name === ungrouped) return removeGroup(doc, list, from);
+  return doc.renameGroup(list, groupIndex(doc, list, from), name);
+}
+function removeGroup(doc, list, name) {
+  return doc.mergeGroup(list, groupIndex(doc, list, name), ungroupedIndex(doc.groups(list)), "end");
+}
+var setSlot = leavingItsTask(placeOnTimeline);
+var moveToList = leavingItsTask(toList);
+var moveToSoon = leavingItsTask(toSoon);
+var postpone = leavingItsTask(putOff);
+var moveToEnd = leavingItsTask(toEnd);
+
+// core/domain/RepeatDraft.ts
+var KINDS2 = ["schedule", "afterDone"];
+var UNITS = ["day", "week", "month"];
+function repeatDay(taskDay, today) {
+  return taskDay ?? today;
+}
+function ruleOf({ kind, every, unit, days, dayOfMonth }) {
+  const schedule = kind === "schedule";
+  return { kind, every, unit, days: schedule && unit === "week" ? days : [], dayOfMonth: schedule && unit === "month" ? dayOfMonth : null, from: null };
+}
+function writable(state) {
+  return Repeat.problemWith(Repeat.anchored(ruleOf(state), state.day)) === null;
+}
+function detailOf({ kind, unit }) {
+  if (kind !== "schedule") return null;
+  return unit === "week" ? "weekdays" : unit === "month" ? "monthDay" : null;
+}
+function draftOf(state) {
+  return { ...state, kinds: KINDS2, units: UNITS, detail: detailOf(state), can: { fewer: writable({ ...state, every: state.every - 1 }) }, rule: ruleOf(state) };
+}
+function repeatDraft(day, rule) {
+  return draftOf({
+    kind: rule?.kind ?? "schedule",
+    every: rule?.every ?? 1,
+    unit: rule?.unit ?? "week",
+    days: rule && rule.days.length > 0 ? rule.days : [weekdayOf(day)],
+    dayOfMonth: rule?.dayOfMonth ?? partsOf(day).day,
+    day,
+    removable: rule !== null
+  });
+}
+function changed(draft, change) {
+  switch (change.what) {
+    case "kind":
+      return change.to === draft.kind ? null : { ...draft, kind: change.to };
+    case "unit":
+      return change.to === draft.unit ? null : { ...draft, unit: change.to };
+    case "every":
+      return { ...draft, every: draft.every + change.by };
+    case "weekday": {
+      if (draft.detail !== "weekdays") return null;
+      const on = draft.days.includes(change.day);
+      return { ...draft, days: on ? draft.days.filter((d) => d !== change.day) : [...draft.days, change.day].sort((a, b) => a - b) };
+    }
+  }
+}
+function editRepeat(draft, change) {
+  const next = changed(draft, change);
+  return next && writable(next) ? draftOf(next) : null;
+}
+
+// core/domain/TaskText.ts
+var TOKEN_RE = new RegExp(
+  [
+    "(?<code>`[^`]*`)",
+    "(?<escape>\\\\.)",
+    "(?<embed>!\\[\\[[^\\]]*\\]\\]|!\\[[^\\]]*\\]\\([^)]*\\))",
+    "\\[\\[(?<wiki>[^\\[\\]|]+?)(?:\\|(?<alias>[^\\[\\]]+?))?\\]\\]",
+    "\\[(?<label>[^\\[\\]]+)\\]\\((?<href><[^>]+>|[^()\\s]+)\\)",
+    "(?<bare>https?://[^\\s<>]+)"
+  ].join("|"),
+  "gu"
+);
+var SCHEME_RE = /^[a-z][a-z\d+.-]*:/i;
+var SAFE_SCHEME_RE = /^(?:https?|mailto|obsidian):/i;
+var TRAILING_PUNCTUATION_RE = /[.,;:!?)\]}'"»]+$/u;
+function textParts(text) {
+  const parts = [];
+  const pushText = (s) => {
+    if (s === "") return;
+    const last = parts[parts.length - 1];
+    if (last?.kind === "text") parts[parts.length - 1] = { kind: "text", text: last.text + s };
+    else parts.push({ kind: "text", text: s });
+  };
+  let at = 0;
+  for (const m of text.matchAll(TOKEN_RE)) {
+    const link = linkOf(m.groups);
+    if (!link) continue;
+    pushText(text.slice(at, m.index));
+    parts.push(link.part);
+    pushText(link.rest);
+    at = m.index + m[0].length;
+  }
+  pushText(text.slice(at));
+  return parts;
+}
+function plainText(text) {
+  return textParts(text).map((p) => p.kind === "text" ? p.text : p.label).join("");
+}
+function linkOf(g) {
+  if (g.wiki !== void 0) {
+    const target = g.wiki.trim();
+    return { part: { kind: "note", label: g.alias?.trim() || noteLabel(target), target }, rest: "" };
+  }
+  if (g.label !== void 0 && g.href !== void 0) {
+    const href = g.href.startsWith("<") ? g.href.slice(1, -1) : g.href;
+    if (!SCHEME_RE.test(href)) return { part: { kind: "note", label: g.label, target: decoded(href) }, rest: "" };
+    return SAFE_SCHEME_RE.test(href) ? { part: { kind: "url", label: g.label, target: href }, rest: "" } : null;
+  }
+  if (g.bare !== void 0) {
+    const rest = TRAILING_PUNCTUATION_RE.exec(g.bare)?.[0] ?? "";
+    const url = g.bare.slice(0, g.bare.length - rest.length);
+    return { part: { kind: "url", label: url, target: url }, rest };
+  }
+  return null;
+}
+function noteLabel(target) {
+  const [note, ...subpath] = target.split("#");
+  if (subpath.length === 0) return note;
+  return note === "" ? subpath.join(" > ") : [note, ...subpath].join(" > ");
+}
+function decoded(href) {
+  try {
+    return decodeURI(href);
+  } catch {
+    return href;
+  }
+}
+
+// core/domain/NextStep.ts
+function nextStep(entry) {
+  let step = null;
+  for (let at = entry; ; ) {
+    const open = at.subtasks.find((sub) => isOpen(sub.task.status));
+    if (!open) return step;
+    step = at = open;
+  }
+}
+
+// core/application/marks.ts
+var MOST_CARD_COLORS = 4;
+function markColors(priority, labels) {
+  const drawn = (color) => usableColor(color) ? [color] : [];
+  if (priority) return drawn(priority.color);
+  return labels.flatMap((label) => drawn(label.color)).slice(0, MOST_CARD_COLORS);
+}
+function draftMarksOf(marks, levels, labels) {
+  const choices = markChoices(marks);
+  const priority = levels.find((l) => l.prefix === marks.priority) ?? null;
+  const chosen = labels.filter((l) => marks.labels.includes(l.name));
+  return {
+    priority,
+    labels: chosen,
+    can: { setPriority: choices.priority, setLabels: choices.labels },
+    tint: markColors(priority, chosen)[0] ?? null,
+    tiles: {
+      levels: levels.map((mark) => ({ mark, on: mark.prefix === priority?.prefix, enabled: choices.priority })),
+      labels: labels.map((mark) => ({ mark, on: chosen.includes(mark), enabled: choices.labels }))
+    }
+  };
+}
+
+// core/application/taskItems.ts
+function progressOf2(entry) {
+  if (entry.subtasks.length === 0) return null;
+  const counted = entry.subtasks.filter((s) => s.task.status !== "cancelled");
+  return { done: counted.filter((s) => s.task.status === "done").length, total: counted.length };
+}
+var NO_LEVELS = { levelOf: () => null, labelsOf: () => [], projectsOf: () => [] };
+function itemLevels(levels, labels, projectOf = (name) => ({ name, path: [name], note: null, canOpenNote: false, mark: true, folder: false })) {
+  return {
+    levelOf: (prefix) => levels.find((l) => l.prefix === prefix) ?? null,
+    labelsOf: (names) => labels.filter((l) => names.includes(l.name)),
+    projectsOf: (names) => names.map(projectOf)
+  };
+}
+function itemWithId(items, id) {
+  for (const item of items) {
+    if (item.id === id) return item;
+    const inner = itemWithId(item.allSubtasks, id);
+    if (inner) return inner;
+  }
+  return null;
+}
+function marksOf2(item) {
+  return { inProgress: item.status === "inProgress", hasDescription: item.description !== null };
+}
+function ownCard(item) {
+  return { text: item.text, title: item.title, over: null, step: null, ...marksOf2(item) };
+}
+function cardOf(item, step) {
+  return step ? { text: step.text, title: step.title, over: item.title, step, ...marksOf2(item) } : ownCard(item);
+}
+function blockOf(item, step) {
+  return step ? { text: step.text, title: step.title, step } : { text: item.text, title: item.title, step: null };
+}
+function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayBoundary.MIDNIGHT, drawn = null) {
+  const marks = marksOfTask(entry.task);
+  const choices = markChoices(marks);
+  const priority = marks.priority === null ? null : levels.levelOf(marks.priority);
+  const labels = levels.labelsOf(marks.labels);
+  const open = isOpen(entry.task.status);
+  const collapsed = entry.task.collapsed && hasOpenSubtask(entry);
+  const shown3 = collapsed && open ? nextStep(entry) : null;
+  const drawnBelow = shown3 ? { id: shown3.id, on: entry } : drawn;
+  const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
+  const description = descriptionMarkdown(entry);
+  const step = shown3 && itemWithId(allSubtasks, shown3.id);
+  const own = { text: entry.task.text, title: plainText(entry.task.text), status: entry.task.status, description };
+  const projects = levels.projectsOf(entry.projects);
+  return {
+    id: entry.id,
+    key: keyOf(entry),
+    text: entry.task.text,
+    title: plainText(entry.task.text),
+    status: entry.task.status,
+    dueDate: entry.task.dueDate,
+    slot: entry.task.slot,
+    durationMin: entry.task.slot && entry.task.slot.end !== null ? entry.task.slot.end - entry.task.slot.start : null,
+    reminder: entry.task.reminder,
+    repeat: entry.task.repeat?.rule ?? null,
+    open,
+    repeatable: repeatable(entry),
+    priority,
+    labels,
+    colors: markColors(priority, labels),
+    group: entry.group,
+    project: projects[0] ?? null,
+    projects,
+    list: entry.section,
+    isSubtask: entry.path.length > 0,
+    day: dayOfTask(entry.section, entry.task, today, boundary),
+    repeatDay: repeatDay(dayOf(entry.task, boundary), today),
+    can: {
+      postpone: canPostpone(entry.section),
+      removeDue: canRemoveDue(entry.task.dueDate, today),
+      remind: canRemind(entry.task.slot),
+      setPriority: choices.priority,
+      setLabels: choices.labels,
+      stop: entry.task.repeat !== null && repeatable(entry),
+      addDescription: description === null,
+      fold: hasOpenSubtask(entry),
+      resize: entry.task.slot !== null,
+      setProject: entry.path.length === 0,
+      firstStep: open
+    },
+    card: cardOf(own, step),
+    block: blockOf(own, step),
+    firstStepCard: { text: "", title: "", over: own.title, step: null, ...marksOf2(own) },
+    drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
+    subtasks: allSubtasks.filter((sub) => sub.open),
+    allSubtasks,
+    progress: progressOf2(entry),
+    collapsed,
+    description,
+    parentText: parent?.task.text ?? null,
+    parentKey: parent ? keyOf(parent) : null
+  };
+}
+
 // core/application/assistant/tasks.ts
 var TaskLookup = class {
   constructor(listed2) {
@@ -3396,7 +4063,7 @@ function drawnAnswer(chosen, tasks) {
   const folded2 = above.find((item) => item.collapsed);
   if (folded2 && folded2.card.step?.id === chosen.id) return { task: folded2, card: folded2.card };
   const over = above.length > 0 ? above[above.length - 1].title : null;
-  return { task: chosen, card: { text: chosen.text, title: chosen.title, over, step: null } };
+  return { task: chosen, card: { ...ownCard(chosen), over } };
 }
 
 // core/application/assistant/options/labelChoices.ts
@@ -3785,7 +4452,7 @@ var AssistantServiceImpl = class {
   }
   async set(change) {
     const settings = this.assistant();
-    await this.settings.update({ assistant: changed(settings, change) });
+    await this.settings.update({ assistant: changed2(settings, change) });
   }
   async prepare(actionId, target = MORE) {
     const action = this.actionOf(actionId);
@@ -4001,7 +4668,7 @@ function runKey(actionId, target) {
 function stoppedReply(reason) {
   return reason === "user" ? { ok: false, failure: { kind: "stopped", detail: "stopped by the user" } } : { ok: false, failure: { kind: "timeout", detail: "stopped by the timeout" } };
 }
-function changed(settings, change) {
+function changed2(settings, change) {
   switch (change.kind) {
     case "model":
       return { ...settings, model: change.id };
@@ -4058,8 +4725,8 @@ function swipeLanding(moved2, distance, speed) {
 
 // core/application/dayWords.ts
 var DAYS_IN_WEEK = 7;
-var HOUR_MINUTES3 = 60;
-var DAY_HOURS2 = MINUTES_PER_DAY / HOUR_MINUTES3;
+var HOUR_MINUTES4 = 60;
+var DAY_HOURS2 = MINUTES_PER_DAY / HOUR_MINUTES4;
 var DATE_RE2 = /^\d{4}-\d{2}-\d{2}$/;
 var SHIFT_RE = /^([+-])(\d{1,4})$/;
 var NAMED = { today: 0, tomorrow: 1, yesterday: -1 };
@@ -4088,7 +4755,7 @@ function daySide(date, today) {
   return date < today ? "past" : "future";
 }
 function clockOf(boundary, minute) {
-  const clock = boundary.startHour * HOUR_MINUTES3 + Math.floor(minute);
+  const clock = boundary.startHour * HOUR_MINUTES4 + Math.floor(minute);
   return minutesToHHMM((clock % MINUTES_PER_DAY + MINUTES_PER_DAY) % MINUTES_PER_DAY);
 }
 function hourLabels(boundary) {
@@ -4097,423 +4764,6 @@ function hourLabels(boundary) {
 
 // core/domain/Lists.ts
 var GROUPED_LISTS = ["inbox", "backlog", "now", "soon"];
-
-// core/domain/Marks.ts
-function marksOf(priority, labels) {
-  return { priority, labels: priority === null ? labels : [] };
-}
-function markChoices(marks) {
-  return { priority: marks.labels.length === 0, labels: marks.priority === null };
-}
-function typedMarks(text, priority, labels, prefixes) {
-  const typed2 = priority === null ? priorityOfTitle(text, prefixes) : { text: taskTitle(text), priority };
-  return { text: typed2.text, ...marksOf(typed2.priority, labels) };
-}
-
-// core/domain/queries.ts
-function slottedOnDate(entry, date, boundary) {
-  return entry.task.slot !== null && boundary.dayOfSlot(entry.task.slot) === date;
-}
-function listed(doc) {
-  return [...doc.tasks("now"), ...doc.tasks("soon")];
-}
-function dayList(doc, date, today, boundary = DayBoundary.MIDNIGHT) {
-  const shown3 = (e) => date === today ? e.section === "now" || e.task.dueDate === date : e.task.dueDate === date;
-  return listed(doc).filter((e) => shown3(e) && !slottedOnDate(e, date, boundary));
-}
-function slottedOn(doc, date, boundary = DayBoundary.MIDNIGHT) {
-  const start2 = (e) => boundary.spanOf(e.task.slot, date).start;
-  return listed(doc).filter((e) => slottedOnDate(e, date, boundary)).sort((a, b) => start2(a) - start2(b));
-}
-function openSlotted(doc) {
-  return listed(doc).filter((e) => e.task.slot !== null && isOpen(e.task.status));
-}
-function soonWithoutDate(doc) {
-  return doc.tasks("soon").filter((e) => e.task.dueDate === null && e.task.slot === null);
-}
-function inboxList(doc) {
-  return doc.tasks("inbox");
-}
-function backlogList(doc) {
-  return doc.tasks("backlog");
-}
-function repeatable(entry) {
-  return isOpen(entry.task.status);
-}
-function columnList(column, today) {
-  if (column.kind !== "day") return column.kind;
-  const day = dayColumn(column.date, today);
-  return day.sections ? day.list : null;
-}
-function columnGroups(doc, column, today, boundary = DayBoundary.MIDNIGHT) {
-  const list = columnList(column, today);
-  if (list === null) return [];
-  const shown3 = column.kind === "day" ? dayList(doc, column.date, today, boundary) : column.kind === "soon" ? soonWithoutDate(doc) : doc.tasks(list);
-  const groups = doc.groups(list);
-  const ungrouped = ungroupedIndex(groups);
-  const others = shown3.filter((e) => e.section !== list);
-  return groups.map((g) => ({ list, index: g.index, name: g.name, entries: [...g.index === ungrouped ? others : [], ...shown3.filter((e) => e.section === list && g.entries.includes(e))] })).filter((g, i) => g.entries.length > 0 || groups[i].heading && g.name !== null && groups[i].entries.length === 0);
-}
-
-// core/domain/operations.ts
-var HOUR_MINUTES4 = 60;
-var MINUTE_MS4 = 6e4;
-function newTask(text, patch2 = {}) {
-  return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, priority: null, labels: [], projects: [], collapsed: false, children: [], ...patch2 };
-}
-function dayOf(task, boundary) {
-  return task.dueDate ?? (task.slot ? boundary.dayOfSlot(task.slot) : null);
-}
-function isUndated(section) {
-  return section === "inbox" || section === "backlog";
-}
-function listSection(date, today) {
-  return date === today ? "now" : "soon";
-}
-function patch(doc, entry, changes) {
-  return doc.replace(entry, { ...entry.task, ...changes });
-}
-function sameEntryIn(doc, entry) {
-  return doc.find(entry.section, entry.index, entry.path);
-}
-function samePlace2(a, b) {
-  return a.section === b.section && a.index === b.index && a.path.length === b.path.length && a.path.every((i, k) => b.path[k] === i);
-}
-function leavingItsTask(operation) {
-  return (doc, entry, ...rest) => {
-    if (entry.path.length === 0) return operation(doc, entry, ...rest);
-    const moved2 = doc.moveEntry(entry, entry.section, "end");
-    const ungrouped = moved2.groups(entry.section)[ungroupedIndex(moved2.groups(entry.section))].entries;
-    return operation(moved2, ungrouped[ungrouped.length - 1], ...rest);
-  };
-}
-function moveInto(doc, entry, section, index, today) {
-  if (section !== "now" || entry.task.dueDate === today) return doc.moveEntry(entry, section, index);
-  const dated = patch(doc, entry, { dueDate: today });
-  return dated.moveEntry(sameEntryIn(dated, entry), section, index);
-}
-function createInList(doc, date, today, text) {
-  return doc.insert(listSection(date, today), "end", newTask(text, { dueDate: date }));
-}
-function createInSoon(doc, text) {
-  return doc.insert("soon", "end", newTask(text));
-}
-function createInSlot(doc, slot, text, marks, today, boundary) {
-  const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
-  return doc.insert(listSection(boundary.dayOfSlot(clamped), today), "end", newTask(text, { slot: clamped, ...marks }));
-}
-function createAtTime(doc, date, today, start2, text, boundary = DayBoundary.MIDNIGHT) {
-  return createInSlot(doc, { date, start: start2, end: null }, text, marksOf(null, []), today, boundary);
-}
-function setStatus(doc, entry, status) {
-  return patch(doc, entry, { status, statusChar: STATUS_CHARS[status] });
-}
-function anchoredRepeat(rule, date) {
-  return Repeat.of(Repeat.anchored(rule, date));
-}
-function setRepeat(doc, entry, rule, today, boundary = DayBoundary.MIDNIGHT) {
-  return doc.replace(entry, repeated(entry.task, rule, today, boundary));
-}
-function repeated(task, rule, today, boundary) {
-  if (rule === null) return { ...task, repeat: null };
-  const day = dayOf(task, boundary);
-  if (day !== null) return { ...task, repeat: anchoredRepeat(rule, day) };
-  const first = rule.kind === "schedule" ? Repeat.of({ ...rule, every: 1, from: null }).first(today) : null;
-  if (first === null) return { ...task, repeat: Repeat.of(rule) };
-  return { ...task, repeat: anchoredRepeat(rule, first), dueDate: first };
-}
-function withRepeat(task, rule, today, boundary) {
-  return rule ? repeated(task, rule, today, boundary) : task;
-}
-function withDraftRepeat(task, draft, today, boundary) {
-  return draft.repeat === void 0 ? task : repeated(task, draft.repeat, today, boundary);
-}
-function stop(doc, entry) {
-  return patch(doc, entry, { repeat: null, status: "done", statusChar: STATUS_CHARS.done });
-}
-function setDueDate(doc, entry, date) {
-  return patch(doc, entry, { dueDate: date });
-}
-function marksOfTask(task) {
-  return marksOf(task.priority, task.labels);
-}
-function setPriority(doc, entry, priority) {
-  const marks = marksOfTask(entry.task);
-  if (priority !== null && !markChoices(marks).priority) return doc;
-  return patch(doc, entry, marksOf(priority, marks.labels));
-}
-function setLabels(doc, entry, labels) {
-  if (labels.length > 0 && !markChoices(marksOfTask(entry.task)).labels) return doc;
-  return patch(doc, entry, { labels });
-}
-function setProjects(doc, entry, projects) {
-  if (entry.path.length > 0) return doc;
-  return patch(doc, entry, { projects: uniqueNames(projects) });
-}
-function withProject(projects, name, on) {
-  const others = projects.filter((p) => projectKey(p) !== projectKey(name));
-  return on ? [...others, ...namesProject(projects, name) ? [projects.find((p) => projectKey(p) === projectKey(name))] : [name]] : others;
-}
-function setReminder(doc, entry, reminder) {
-  return patch(doc, entry, { reminder });
-}
-function rename(doc, entry, text) {
-  return patch(doc, entry, typed(doc, text, entry.task.priority, entry.task.labels));
-}
-function toggleDone(doc, entry) {
-  return setStatus(doc, entry, isOpen(entry.task.status) ? "done" : "todo");
-}
-function setDescription(doc, entry, markdown) {
-  return doc.setDescription(entry, markdown);
-}
-function addContext(doc, entry, text) {
-  const markdown = withContext(descriptionMarkdown(entry), text);
-  return markdown === null ? doc : doc.setDescription(entry, markdown);
-}
-function remove(doc, entry) {
-  return doc.removeEntry(entry);
-}
-function moveBefore(doc, entry, before, date, today) {
-  if (before === null) return moveInto(doc, entry, listSection(date, today), "end", today);
-  if (samePlace2(before, entry)) return doc;
-  return moveInto(doc, entry, before.section, before.index, today);
-}
-function hasOpenSubtask(entry) {
-  return entry.subtasks.some((sub) => isOpen(sub.task.status));
-}
-function setCollapsed(doc, entry, collapsed) {
-  if (collapsed && !hasOpenSubtask(entry)) return doc;
-  return patch(doc, entry, { collapsed });
-}
-function unfoldAbove(doc, entry) {
-  const folded2 = entry.path.map((_, depth) => doc.find(entry.section, entry.index, entry.path.slice(0, depth))).filter((above) => above.task.collapsed);
-  return doc.replaceAll(folded2.map((above) => [above, { ...above.task, collapsed: false }]));
-}
-function intoUnfolded(doc, parent, operation) {
-  if (!parent.task.collapsed) return operation(doc, (entry) => entry);
-  const opened = patch(doc, parent, { collapsed: false });
-  return operation(opened, (entry) => sameEntryIn(opened, entry));
-}
-function nest(doc, entry, parent, before) {
-  if (before && samePlace2(before, entry)) return doc;
-  return intoUnfolded(doc, parent, (d, same2) => d.nestEntry(same2(entry), same2(parent), before && same2(before)));
-}
-function subtaskDueDate(placement, inherited, today) {
-  if (samePlacement(placement, inherited)) return null;
-  if (placement.kind === "now") return today;
-  return placement.kind === "date" ? placement.date : null;
-}
-function createSubtask(doc, parent, draft, today) {
-  const dueDate = subtaskDueDate(draft.placement, placementOfEntry(parent, today), today);
-  const { text, ...marks } = typed(doc, draft.text, draft.priority, draft.labels ?? []);
-  const task = newTask(text, { dueDate, ...marks });
-  return intoUnfolded(doc, parent, (d, same2) => d.insertUnder(same2(parent), task));
-}
-function firstStep(doc, entry, typedText) {
-  const { text, ...marks } = typed(doc, typedText, null, []);
-  const inserted2 = doc.insertUnder(entry, newTask(text, marks), entry.subtasks[0] ?? null);
-  const task = sameEntryIn(inserted2, entry);
-  return patch(inserted2, task, { collapsed: true });
-}
-function placeOnTimeline(doc, entry, slot, today, boundary = DayBoundary.MIDNIGHT) {
-  const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
-  if (boundary.dayOfSlot(clamped) === today || entry.section !== "now") return patch(doc, entry, { slot: clamped });
-  const slotted2 = patch(doc, entry, { slot: clamped, dueDate: entry.task.dueDate === today ? null : entry.task.dueDate });
-  return slotted2.moveEntry(sameEntryIn(slotted2, entry), "soon", "end");
-}
-function clearSlot(doc, entry) {
-  return patch(doc, entry, { slot: null });
-}
-function snoozedSlot(slot, now, minutes) {
-  const at = new Date(now.getTime() + minutes * MINUTE_MS4);
-  const start2 = at.getHours() * HOUR_MINUTES4 + at.getMinutes();
-  return { date: localDateOf(at), start: start2, end: slot.end === null ? null : start2 + (slot.end - slot.start) };
-}
-function toList(doc, entry, date, today) {
-  return date === today ? moveInto(doc, entry, "now", "end", today) : setDueDate(doc, entry, date);
-}
-function placementOfEntry(entry, today) {
-  if (entry.task.dueDate === today) return { kind: "now" };
-  if (entry.task.dueDate !== null) return { kind: "date", date: entry.task.dueDate };
-  if (entry.section === "inbox" || entry.section === "backlog") return { kind: entry.section };
-  return entry.section === "soon" ? { kind: "soon" } : { kind: "now" };
-}
-function samePlacement(a, b) {
-  return a.kind === b.kind && (a.kind !== "date" || b.kind !== "date" || a.date === b.date);
-}
-function placementTarget(placement, today) {
-  switch (placement.kind) {
-    case "inbox":
-    case "backlog":
-      return { section: placement.kind, dueDate: null };
-    case "soon":
-      return { section: "soon", dueDate: null };
-    case "now":
-      return { section: "now", dueDate: today };
-    case "date":
-      return { section: placement.date <= today ? "now" : "soon", dueDate: placement.date };
-  }
-}
-function placeTask(doc, entry, draft, today, slot, boundary = DayBoundary.MIDNIGHT) {
-  const { section, dueDate } = placementTarget(draft.placement, today);
-  const unsorted = isUndated(section);
-  if (entry === null) {
-    const { text, ...marks } = typed(doc, draft.text, draft.priority, draft.labels ?? []);
-    return doc.insert(section, "end", withDraftRepeat(newTask(text, { dueDate, slot: unsorted ? null : slot ?? null, ...marks, projects: draftProjects(doc, draft, []) ?? [] }), draft, today, boundary));
-  }
-  if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today, boundary);
-  const same2 = samePlacement(placementOfEntry(entry, today), draft.placement);
-  const changed3 = { ...entry.task, ...draftMarks(doc, entry.task, draft), ...same2 ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
-  const edited = doc.replace(entry, withDraftRepeat(changed3, draft, today, boundary));
-  if (same2 || entry.section === section) return edited;
-  return edited.moveEntry(sameEntryIn(edited, entry), section, "end");
-}
-function sendTo(doc, entry, placement, today) {
-  if (entry.path.length > 0 || samePlacement(placementOfEntry(entry, today), placement)) return doc;
-  const { section, dueDate } = placementTarget(placement, today);
-  const edited = doc.replace(entry, { ...entry.task, dueDate, ...isUndated(section) ? { slot: null } : {} });
-  return entry.section === section ? edited : edited.moveEntry(sameEntryIn(edited, entry), section, "end");
-}
-function placeSubtask(doc, entry, draft, today, boundary) {
-  const current = placementOfEntry(entry, today);
-  const dueDate = samePlacement(current, draft.placement) ? entry.task.dueDate : subtaskDueDate(draft.placement, current, today);
-  return doc.replace(entry, withDraftRepeat({ ...entry.task, ...draftMarks(doc, entry.task, draft), dueDate }, draft, today, boundary));
-}
-function typed(doc, text, priority, labels) {
-  const marked = typedMarks(taskTitle(text), priority, labels, doc.priorityPrefixes());
-  return { ...marked, text: taskTitle(marked.text) };
-}
-function draftMarks(doc, task, draft) {
-  return typed(doc, draft.text, draft.priority, draft.labels ?? task.labels);
-}
-function draftProjects(doc, draft, had) {
-  const named = draft.projects !== void 0 ? draft.projects : draft.project === void 0 ? void 0 : draft.project === null ? [] : [draft.project];
-  return named === void 0 ? void 0 : uniqueNames(named.filter((name) => namesProject(had, name) || !isFolder(doc, name)));
-}
-function toEnd(doc, entry, section) {
-  const prepared = isUndated(section) ? patch(doc, entry, { dueDate: null, slot: null }) : doc;
-  return prepared.moveEntry(sameEntryIn(prepared, entry), section, "end");
-}
-function toSoon(doc, entry, date, today) {
-  const undated = setDueDate(doc, entry, null);
-  return date === today ? undated.moveEntry(sameEntryIn(undated, entry), "soon", "end") : undated;
-}
-function putOff(doc, entry, date, today) {
-  const postponed = patch(doc, entry, { dueDate: date, slot: null });
-  const section = date <= today ? "now" : "soon";
-  return entry.section === section ? postponed : postponed.moveEntry(sameEntryIn(postponed, entry), section, "end");
-}
-function groupIndex(doc, list, name) {
-  const groups = doc.groups(list);
-  return name === null ? ungroupedIndex(groups) : groups.findIndex((g) => g.index > 0 && g.name === name);
-}
-function usablePresets(presets) {
-  const trimmed = presets.map((p) => p.trim());
-  return trimmed.filter((p, i) => p !== "" && trimmed.indexOf(p) === i);
-}
-function presetPlace(groups, name, presets) {
-  const rank = (g) => g.index > 0 && g.name !== null ? presets.indexOf(g.name) : -1;
-  const own = presets.indexOf(name);
-  const earlier = groups.filter((g) => rank(g) >= 0 && rank(g) < own);
-  if (earlier.length > 0) return earlier[earlier.length - 1].index + 1;
-  const later = groups.find((g) => rank(g) > own);
-  return later ? later.index : groups.length;
-}
-function enteringList(list, today, date) {
-  if (list === "now") return { dueDate: today, slot: null };
-  return { dueDate: list === "soon" && date !== null && date > today ? date : null, slot: null };
-}
-function moveToGroup(doc, entry, list, group, before, today, date = null) {
-  if (before !== null && entry.path.length === 0 && before.section === entry.section && before.index === entry.index) return doc;
-  const entered = patch(doc, entry, enteringList(list, today, date));
-  return entered.moveEntry(sameEntryIn(entered, entry), list, positionIn(entered, list, group, before));
-}
-function reorder(doc, entry, group, before) {
-  if (before !== null && samePlace2(before, entry)) return doc;
-  const list = entry.section;
-  if (list === "done") return doc;
-  return doc.moveEntry(entry, list, positionIn(doc, list, group, before));
-}
-function positionIn(doc, list, group, before) {
-  if (before !== null && before.section === list) return before.index;
-  return group === null ? "end" : { endOf: groupIndex(doc, list, group) };
-}
-function createInPlace(doc, typedText, priority, place, today, boundary, repeat, labels = [], own) {
-  const { text, ...marks } = typed(doc, typedText, priority, labels);
-  const projects = uniqueNames(own ?? []);
-  switch (place.kind) {
-    case "subtask":
-      return intoUnfolded(
-        doc,
-        place.parent,
-        (d, same2) => d.insertUnder(same2(place.parent), withRepeat(newTask(text, marks), repeat, today, boundary), place.before && same2(place.before))
-      );
-    case "slot": {
-      const made = createInSlot(doc, place.slot, text, { ...marks, projects }, today, boundary);
-      const inserted2 = repeat ? made.insertedSince(doc) : void 0;
-      return repeat && inserted2 ? setRepeat(made, inserted2, repeat, today, boundary) : made;
-    }
-    case "list": {
-      const { list, before } = place;
-      const dueDate = list === "now" ? place.date ?? today : enteringList(list, today, place.date).dueDate;
-      const task = withRepeat(newTask(text, { dueDate, ...marks, projects }), repeat, today, boundary);
-      return doc.insert(list, positionIn(doc, list, place.group, before), task);
-    }
-  }
-}
-function createGroup(doc, entry, list, name, groups, today, date = null) {
-  const trimmed = name.trim();
-  if (trimmed === "") return doc;
-  if (trimmed === groups.ungrouped) return moveToGroup(doc, entry, list, null, null, today, date);
-  if (groupIndex(doc, list, trimmed) >= 0) return moveToGroup(doc, entry, list, trimmed, null, today, date);
-  const presets = usablePresets(groups.presets);
-  const at = presets.includes(trimmed) ? presetPlace(doc.groups(list), trimmed, presets) : doc.groups(list).length;
-  const added = doc.addGroup(list, trimmed, at);
-  return moveToGroup(added, sameEntryIn(added, entry), list, trimmed, null, today, date);
-}
-function createSection(doc, column, group, before, name, groups, today, boundary = DayBoundary.MIDNIGHT) {
-  const list = columnList(column, today);
-  const trimmed = name.trim();
-  if (list === null || trimmed === "" || trimmed === groups.ungrouped || trimmed === group) return doc;
-  const shown3 = columnGroups(doc, column, today, boundary).find((g) => g.name === group)?.entries ?? [];
-  const at = before === null ? shown3.length : shown3.findIndex((e) => samePlace2(e, before));
-  if (at < 0) throw new Error(`Not a task the column shows in its group: ${before.raw}`);
-  const below = shown3.slice(at);
-  const own = below.filter((e) => e.section === list);
-  const index = groupIndex(doc, list, group);
-  const twin = groupIndex(doc, list, trimmed) >= 0;
-  if (twin && below.length === 0) return doc;
-  let split2 = doc.splitGroup(list, index, trimmed, own);
-  if (twin) split2 = split2.mergeGroup(list, index + 1, split2.groups(list).findIndex((g) => g.index > 0 && g.index !== index + 1 && g.name === trimmed), "end");
-  const date = column.kind === "day" ? column.date : null;
-  return below.filter((e) => e.section !== list).reduce((current, entry, i) => {
-    const target = current.groups(list)[groupIndex(current, list, trimmed)].entries;
-    const first = own.length > 0 ? target[target.length - own.length] : null;
-    return moveToGroup(current, current.tasks(entry.section)[entry.index - i], list, trimmed, first, today, date);
-  }, split2);
-}
-function moveGroupTo(doc, list, group, place) {
-  const from = groupIndex(doc, list, group);
-  const before = place === "end" ? doc.groups(list).length : groupIndex(doc, list, place.before);
-  if (before === from) return doc;
-  if (before > 0) return doc.moveGroup(list, from, before);
-  const moved2 = doc.moveGroup(list, from, 1);
-  return doc.groups(list)[0].entries.length === 0 ? moved2 : moved2.moveGroup(list, 0, 2);
-}
-function renameGroup(doc, list, from, to, ungrouped) {
-  const name = to.trim();
-  if (name === "" || name === from) return doc;
-  if (name === ungrouped) return removeGroup(doc, list, from);
-  return doc.renameGroup(list, groupIndex(doc, list, from), name);
-}
-function removeGroup(doc, list, name) {
-  return doc.mergeGroup(list, groupIndex(doc, list, name), ungroupedIndex(doc.groups(list)), "end");
-}
-var setSlot = leavingItsTask(placeOnTimeline);
-var moveToList = leavingItsTask(toList);
-var moveToSoon = leavingItsTask(toSoon);
-var postpone = leavingItsTask(putOff);
-var moveToEnd = leavingItsTask(toEnd);
 
 // core/domain/recurrence.ts
 function closedWithRepeat(entry) {
@@ -4830,80 +5080,6 @@ var DayServiceImpl = class {
   }
 };
 
-// core/domain/RepeatDraft.ts
-var KINDS2 = ["schedule", "afterDone"];
-var UNITS = ["day", "week", "month"];
-function repeatDay(taskDay, today) {
-  return taskDay ?? today;
-}
-function ruleOf({ kind, every, unit, days, dayOfMonth }) {
-  const schedule = kind === "schedule";
-  return { kind, every, unit, days: schedule && unit === "week" ? days : [], dayOfMonth: schedule && unit === "month" ? dayOfMonth : null, from: null };
-}
-function writable(state) {
-  return Repeat.problemWith(Repeat.anchored(ruleOf(state), state.day)) === null;
-}
-function detailOf({ kind, unit }) {
-  if (kind !== "schedule") return null;
-  return unit === "week" ? "weekdays" : unit === "month" ? "monthDay" : null;
-}
-function draftOf(state) {
-  return { ...state, kinds: KINDS2, units: UNITS, detail: detailOf(state), can: { fewer: writable({ ...state, every: state.every - 1 }) }, rule: ruleOf(state) };
-}
-function repeatDraft(day, rule) {
-  return draftOf({
-    kind: rule?.kind ?? "schedule",
-    every: rule?.every ?? 1,
-    unit: rule?.unit ?? "week",
-    days: rule && rule.days.length > 0 ? rule.days : [weekdayOf(day)],
-    dayOfMonth: rule?.dayOfMonth ?? partsOf(day).day,
-    day,
-    removable: rule !== null
-  });
-}
-function changed2(draft, change) {
-  switch (change.what) {
-    case "kind":
-      return change.to === draft.kind ? null : { ...draft, kind: change.to };
-    case "unit":
-      return change.to === draft.unit ? null : { ...draft, unit: change.to };
-    case "every":
-      return { ...draft, every: draft.every + change.by };
-    case "weekday": {
-      if (draft.detail !== "weekdays") return null;
-      const on = draft.days.includes(change.day);
-      return { ...draft, days: on ? draft.days.filter((d) => d !== change.day) : [...draft.days, change.day].sort((a, b) => a - b) };
-    }
-  }
-}
-function editRepeat(draft, change) {
-  const next = changed2(draft, change);
-  return next && writable(next) ? draftOf(next) : null;
-}
-
-// core/application/marks.ts
-var MOST_CARD_COLORS = 4;
-function markColors(priority, labels) {
-  const drawn = (color) => usableColor(color) ? [color] : [];
-  if (priority) return drawn(priority.color);
-  return labels.flatMap((label) => drawn(label.color)).slice(0, MOST_CARD_COLORS);
-}
-function draftMarksOf(marks, levels, labels) {
-  const choices = markChoices(marks);
-  const priority = levels.find((l) => l.prefix === marks.priority) ?? null;
-  const chosen = labels.filter((l) => marks.labels.includes(l.name));
-  return {
-    priority,
-    labels: chosen,
-    can: { setPriority: choices.priority, setLabels: choices.labels },
-    tint: markColors(priority, chosen)[0] ?? null,
-    tiles: {
-      levels: levels.map((mark) => ({ mark, on: mark.prefix === priority?.prefix, enabled: choices.priority })),
-      labels: labels.map((mark) => ({ mark, on: chosen.includes(mark), enabled: choices.labels }))
-    }
-  };
-}
-
 // core/application/nesting.ts
 function levelRange(cards, index, group) {
   const prev = cards[index - 1] && cards[index - 1].group === group ? cards[index - 1] : void 0;
@@ -4957,179 +5133,6 @@ function placeOfDrop(cards, place, home) {
 function groupPlaceOf(groups, lifted2, slot) {
   if (slot === lifted2 || slot === lifted2 + 1) return null;
   return slot >= groups.length ? "end" : { before: groups[slot] };
-}
-
-// core/domain/TaskText.ts
-var TOKEN_RE = new RegExp(
-  [
-    "(?<code>`[^`]*`)",
-    "(?<escape>\\\\.)",
-    "(?<embed>!\\[\\[[^\\]]*\\]\\]|!\\[[^\\]]*\\]\\([^)]*\\))",
-    "\\[\\[(?<wiki>[^\\[\\]|]+?)(?:\\|(?<alias>[^\\[\\]]+?))?\\]\\]",
-    "\\[(?<label>[^\\[\\]]+)\\]\\((?<href><[^>]+>|[^()\\s]+)\\)",
-    "(?<bare>https?://[^\\s<>]+)"
-  ].join("|"),
-  "gu"
-);
-var SCHEME_RE = /^[a-z][a-z\d+.-]*:/i;
-var SAFE_SCHEME_RE = /^(?:https?|mailto|obsidian):/i;
-var TRAILING_PUNCTUATION_RE = /[.,;:!?)\]}'"»]+$/u;
-function textParts(text) {
-  const parts = [];
-  const pushText = (s) => {
-    if (s === "") return;
-    const last = parts[parts.length - 1];
-    if (last?.kind === "text") parts[parts.length - 1] = { kind: "text", text: last.text + s };
-    else parts.push({ kind: "text", text: s });
-  };
-  let at = 0;
-  for (const m of text.matchAll(TOKEN_RE)) {
-    const link = linkOf(m.groups);
-    if (!link) continue;
-    pushText(text.slice(at, m.index));
-    parts.push(link.part);
-    pushText(link.rest);
-    at = m.index + m[0].length;
-  }
-  pushText(text.slice(at));
-  return parts;
-}
-function plainText(text) {
-  return textParts(text).map((p) => p.kind === "text" ? p.text : p.label).join("");
-}
-function linkOf(g) {
-  if (g.wiki !== void 0) {
-    const target = g.wiki.trim();
-    return { part: { kind: "note", label: g.alias?.trim() || noteLabel(target), target }, rest: "" };
-  }
-  if (g.label !== void 0 && g.href !== void 0) {
-    const href = g.href.startsWith("<") ? g.href.slice(1, -1) : g.href;
-    if (!SCHEME_RE.test(href)) return { part: { kind: "note", label: g.label, target: decoded(href) }, rest: "" };
-    return SAFE_SCHEME_RE.test(href) ? { part: { kind: "url", label: g.label, target: href }, rest: "" } : null;
-  }
-  if (g.bare !== void 0) {
-    const rest = TRAILING_PUNCTUATION_RE.exec(g.bare)?.[0] ?? "";
-    const url = g.bare.slice(0, g.bare.length - rest.length);
-    return { part: { kind: "url", label: url, target: url }, rest };
-  }
-  return null;
-}
-function noteLabel(target) {
-  const [note, ...subpath] = target.split("#");
-  if (subpath.length === 0) return note;
-  return note === "" ? subpath.join(" > ") : [note, ...subpath].join(" > ");
-}
-function decoded(href) {
-  try {
-    return decodeURI(href);
-  } catch {
-    return href;
-  }
-}
-
-// core/domain/NextStep.ts
-function nextStep(entry) {
-  let step = null;
-  for (let at = entry; ; ) {
-    const open = at.subtasks.find((sub) => isOpen(sub.task.status));
-    if (!open) return step;
-    step = at = open;
-  }
-}
-
-// core/application/taskItems.ts
-function progressOf2(entry) {
-  if (entry.subtasks.length === 0) return null;
-  const counted = entry.subtasks.filter((s) => s.task.status !== "cancelled");
-  return { done: counted.filter((s) => s.task.status === "done").length, total: counted.length };
-}
-var NO_LEVELS = { levelOf: () => null, labelsOf: () => [], projectsOf: () => [] };
-function itemLevels(levels, labels, projectOf = (name) => ({ name, path: [name], note: null, canOpenNote: false, mark: true, folder: false })) {
-  return {
-    levelOf: (prefix) => levels.find((l) => l.prefix === prefix) ?? null,
-    labelsOf: (names) => labels.filter((l) => names.includes(l.name)),
-    projectsOf: (names) => names.map(projectOf)
-  };
-}
-function itemWithId(items, id) {
-  for (const item of items) {
-    if (item.id === id) return item;
-    const inner = itemWithId(item.allSubtasks, id);
-    if (inner) return inner;
-  }
-  return null;
-}
-function ownCard(item) {
-  return { text: item.text, title: item.title, over: null, step: null };
-}
-function cardOf(item, step) {
-  return step ? { text: step.text, title: step.title, over: item.title, step } : ownCard(item);
-}
-function blockOf(item, step) {
-  return step ? { text: step.text, title: step.title, step } : { text: item.text, title: item.title, step: null };
-}
-function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayBoundary.MIDNIGHT, drawn = null) {
-  const marks = marksOfTask(entry.task);
-  const choices = markChoices(marks);
-  const priority = marks.priority === null ? null : levels.levelOf(marks.priority);
-  const labels = levels.labelsOf(marks.labels);
-  const open = isOpen(entry.task.status);
-  const collapsed = entry.task.collapsed && hasOpenSubtask(entry);
-  const shown3 = collapsed && open ? nextStep(entry) : null;
-  const drawnBelow = shown3 ? { id: shown3.id, on: entry } : drawn;
-  const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
-  const description = descriptionMarkdown(entry);
-  const step = shown3 && itemWithId(allSubtasks, shown3.id);
-  const own = { text: entry.task.text, title: plainText(entry.task.text) };
-  const projects = levels.projectsOf(entry.projects);
-  return {
-    id: entry.id,
-    key: keyOf(entry),
-    text: entry.task.text,
-    title: plainText(entry.task.text),
-    status: entry.task.status,
-    dueDate: entry.task.dueDate,
-    slot: entry.task.slot,
-    durationMin: entry.task.slot && entry.task.slot.end !== null ? entry.task.slot.end - entry.task.slot.start : null,
-    reminder: entry.task.reminder,
-    repeat: entry.task.repeat?.rule ?? null,
-    open,
-    repeatable: repeatable(entry),
-    priority,
-    labels,
-    colors: markColors(priority, labels),
-    group: entry.group,
-    project: projects[0] ?? null,
-    projects,
-    list: entry.section,
-    isSubtask: entry.path.length > 0,
-    day: dayOfTask(entry.section, entry.task, today, boundary),
-    repeatDay: repeatDay(dayOf(entry.task, boundary), today),
-    can: {
-      postpone: canPostpone(entry.section),
-      removeDue: canRemoveDue(entry.task.dueDate, today),
-      remind: canRemind(entry.task.slot),
-      setPriority: choices.priority,
-      setLabels: choices.labels,
-      stop: entry.task.repeat !== null && repeatable(entry),
-      addDescription: description === null,
-      fold: hasOpenSubtask(entry),
-      resize: entry.task.slot !== null,
-      setProject: entry.path.length === 0,
-      firstStep: open
-    },
-    card: cardOf(own, step),
-    block: blockOf(own, step),
-    firstStepCard: { text: "", title: "", over: own.title, step: null },
-    drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
-    subtasks: allSubtasks.filter((sub) => sub.open),
-    allSubtasks,
-    progress: progressOf2(entry),
-    collapsed,
-    description,
-    parentText: parent?.task.text ?? null,
-    parentKey: parent ? keyOf(parent) : null
-  };
 }
 
 // core/application/fullTree.ts

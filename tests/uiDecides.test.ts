@@ -71,9 +71,7 @@ const ENGINE = "obsidian/ui/engine";
  * Today's hits, by file, with the package of the layers review that removes them. A count may only go down: lower it
  * here when a hit goes, delete the file's line when it reaches zero. Never raise one or add a file.
  */
-const BASELINE: Readonly<Record<string, { readonly count: number; readonly removedBy: string }>> = {
-	"obsidian/adapters/ScreenDrawing.ts": { count: 2, removedBy: "none: the card's marks as `CardFace` flags, as the old screen's card drew them (the dot of a task in progress, the description mark); the core has no ready field for either" },
-};
+const BASELINE: Readonly<Record<string, { readonly count: number; readonly removedBy: string }>> = {};
 
 function files(dir: string): string[] {
 	return readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((entry) => {

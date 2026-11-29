@@ -333,6 +333,10 @@ export interface TaskCard {
 	readonly over: string | null;
 	/** The step the menu's status tiles write; null: the task's own. */
 	readonly step: TaskItem | null;
+	/** The card's dot of a task in progress: its own task's status, a folded card's too. */
+	readonly inProgress: boolean;
+	/** The card's description mark: its own task has a description. */
+	readonly hasDescription: boolean;
 }
 
 /**

@@ -5177,11 +5177,14 @@ ${key.title}`.toLowerCase();
     }
     return null;
   }
+  function marksOf2(item) {
+    return { inProgress: item.status === "inProgress", hasDescription: item.description !== null };
+  }
   function ownCard(item) {
-    return { text: item.text, title: item.title, over: null, step: null };
+    return { text: item.text, title: item.title, over: null, step: null, ...marksOf2(item) };
   }
   function cardOf2(item, step) {
-    return step ? { text: step.text, title: step.title, over: item.title, step } : ownCard(item);
+    return step ? { text: step.text, title: step.title, over: item.title, step, ...marksOf2(item) } : ownCard(item);
   }
   function blockOf(item, step) {
     return step ? { text: step.text, title: step.title, step } : { text: item.text, title: item.title, step: null };
@@ -5198,7 +5201,7 @@ ${key.title}`.toLowerCase();
     const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
     const description = descriptionMarkdown(entry);
     const step = shown3 && itemWithId(allSubtasks, shown3.id);
-    const own = { text: entry.task.text, title: plainText(entry.task.text) };
+    const own = { text: entry.task.text, title: plainText(entry.task.text), status: entry.task.status, description };
     const projects = levels.projectsOf(entry.projects);
     return {
       id: entry.id,
@@ -5238,7 +5241,7 @@ ${key.title}`.toLowerCase();
       },
       card: cardOf2(own, step),
       block: blockOf(own, step),
-      firstStepCard: { text: "", title: "", over: own.title, step: null },
+      firstStepCard: { text: "", title: "", over: own.title, step: null, ...marksOf2(own) },
       drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
       subtasks: allSubtasks.filter((sub) => sub.open),
       allSubtasks,
