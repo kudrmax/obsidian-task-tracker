@@ -1,11 +1,19 @@
 import SwiftUI
 import UIKit
 
+/// A tab of the tab bar: a place of the ribbon, its words and its glyph.
+struct PlaceTab: Hashable {
+    let place: RibbonPlace
+    let name: String
+    let symbol: String
+}
+
 /// The system tab bar as iOS 26 lays it out with its trailing search button: a `UITabBarController` with the ribbon's
-/// three places and a search-role tab whose round slot the plus stands on. Its tabs hold nothing: the one ribbon lies
+/// places (three, four while Soon is split) and a search-role tab whose round slot the plus stands on. Its tabs hold nothing: the one ribbon lies
 /// under it, and every touch outside the bar's own controls passes through to it. A tab chosen moves the ribbon; the
 /// search slot never becomes the selected tab.
 struct PlaceTabs: UIViewControllerRepresentable {
+    let tabs: [PlaceTab]
     let place: RibbonPlace
     /// Room the bar leaves at its left for the view button.
     var leading: CGFloat = 0
@@ -29,6 +37,7 @@ struct PlaceTabs: UIViewControllerRepresentable {
     private func update(_ controller: TabsController) {
         controller.choose = choose
         controller.slot = slot
+        controller.use(tabs)
         controller.show(place)
         controller.give(way: hidden)
     }
@@ -74,9 +83,7 @@ final class TabsController: UITabBarController, UITabBarControllerDelegate {
         view.backgroundColor = .clear
         search.title = Self.plusTitle
         search.image = UIImage(systemName: "plus")
-        tabs = RibbonPlace.allCases.map { place in
-            UITab(title: place.name, image: UIImage(systemName: place.symbol), identifier: String(place.rawValue)) { _ in Self.empty() }
-        } + [search]
+        build()
         delegate = self
         tabBarMinimizeBehavior = .never
     }
@@ -93,15 +100,32 @@ final class TabsController: UITabBarController, UITabBarControllerDelegate {
     }
 
     private var given = false
+    /// The places' tabs as last laid out: built again only when the places or their names change.
+    private var shown: [PlaceTab] = []
+
+    /// The places as the core gives them now, the search slot after them.
+    func use(_ places: [PlaceTab]) {
+        guard places != shown else { return }
+        shown = places
+        if isViewLoaded { build() }
+    }
+
+    private func build() {
+        let kept = selectedTab?.identifier
+        setTabs(shown.map { tab in
+            UITab(title: tab.name, image: UIImage(systemName: tab.symbol), identifier: tab.place.key) { _ in Self.empty() }
+        } + [search], animated: false)
+        if let kept, let tab = tabs.first(where: { $0.identifier == kept }) { selectedTab = tab }
+    }
 
     func show(_ place: RibbonPlace) {
-        guard let tab = tabs.first(where: { $0.identifier == String(place.rawValue) }), selectedTab !== tab else { return }
+        guard let tab = tabs.first(where: { $0.identifier == place.key }), selectedTab !== tab else { return }
         selectedTab = tab
     }
 
     func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
         if tab === search { return false }
-        if let raw = Int(tab.identifier), let place = RibbonPlace(rawValue: raw) { choose(place) }
+        if shown.contains(where: { $0.place.key == tab.identifier }) { choose(RibbonPlace(key: tab.identifier)) }
         return true
     }
 

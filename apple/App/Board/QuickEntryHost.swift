@@ -337,8 +337,9 @@ final class QuickEntryHost {
     /// view without the ribbon every list shows already.
     private func turn(to column: BoardColumn) {
         guard let model, model.ribbon,
-              let key: String = model.ruleNow("rules.funnelPlaceShowing", [.string(column.rawValue), .string(model.place.key)]),
-              let place = RibbonPlace(key: key), place != model.place else { return }
+              let key: String = model.ruleNow("rules.funnelPlaceShowing", [.string(column.rawValue), .string(model.place.key), .bool(model.funnelModel?.split ?? false)]),
+              RibbonPlace(key: key) != model.place else { return }
+        let place = RibbonPlace(key: key)
         turnedTo = place
         model.go(to: place)
     }
@@ -393,9 +394,10 @@ final class QuickEntryHost {
     /// The lists the screen shows, in order, as the core says (`rules.viewEntryLists`): in the ribbon its place's, in rows
     /// every funnel list, By project its own.
     private func shown(at place: RibbonPlace, in mode: ViewMode) -> [String] {
-        let key = mode.rawValue + "/" + place.key
+        let split = model?.funnelModel?.split ?? false
+        let key = mode.rawValue + "/" + place.key + (split ? "/split" : "")
         if let known = shownLists[key] { return known }
-        let found: [String] = model?.ruleNow("rules.viewEntryLists", [.string(mode.rawValue), .string(place.key)]) ?? []
+        let found: [String] = model?.ruleNow("rules.viewEntryLists", [.string(mode.rawValue), .string(place.key), .bool(split)]) ?? []
         shownLists[key] = found
         return found
     }

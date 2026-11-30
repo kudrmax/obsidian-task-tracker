@@ -280,17 +280,19 @@ struct SectionsPage: View {
             }
             if let form = plugin.form {
                 Section {
-                    ForEach(form.sectionOrder, id: \.self) { key in
-                        LabeledContent(key.capitalized) {
-                            TextField(key.capitalized, text: Binding(get: { lists[key] ?? "" }, set: { lists[key] = $0 }))
-                                .multilineTextAlignment(.trailing)
-                                .onSubmit { Task { await plugin.write("settings.setSection", [.string(key), .string(lists[key] ?? "")]) } }
-                        }
-                    }
+                    ForEach(form.sectionOrder, id: \.self) { key in listName(key) }
                 } header: {
                     Text("Lists")
                 } footer: {
                     Text("The headings of the tasks file, as the screens name the lists.")
+                }
+                Section {
+                    Toggle("Split Soon", isOn: Binding(get: { form.soonSplit }, set: { on in Task { await plugin.write("settings.setSoonSplit", [.bool(on)]) } }))
+                    if form.soonSplit {
+                        ForEach(form.soonPartOrder, id: \.self) { key in listName(key) }
+                    }
+                } footer: {
+                    Text("Soon becomes two lists side by side, the later one on the left.")
                 }
             }
         }
@@ -298,6 +300,25 @@ struct SectionsPage: View {
         .toolbar { EditButton() }
         .onAppear(perform: fill)
         .onChange(of: plugin.form?.presets) { fill() }
+        .onChange(of: plugin.form?.sections) { fill() }
+    }
+
+    /// A list's heading, typed in its row; the row is labelled with the list's default name.
+    private func listName(_ key: String) -> some View {
+        LabeledContent(Self.label(key)) {
+            TextField(Self.label(key), text: Binding(get: { lists[key] ?? "" }, set: { lists[key] = $0 }))
+                .multilineTextAlignment(.trailing)
+                .onSubmit { Task { await plugin.write("settings.setSection", [.string(key), .string(lists[key] ?? "")]) } }
+        }
+    }
+
+    /// The label of a list's row, as the plugin's settings label it.
+    private static func label(_ key: String) -> String {
+        switch key {
+        case "soonFar": "This month"
+        case "soonNear": "This week"
+        default: key.capitalized
+        }
     }
 
     private func fill() {
