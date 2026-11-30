@@ -21,7 +21,7 @@ export type FunnelList = "inbox" | "backlog" | "soon" | "soonFar" | "soonNear" |
 export type ListId = FunnelList | "projects";
 
 /** Where a card of By project stands in the funnel (F232): the stage's mark on its right; a dated Soon task shows its date instead (`due`). */
-export type StageMark = "inbox" | "backlog" | "soon" | "soonFar" | "soonNear" | "now" | "done";
+export type StageMark = "inbox" | "backlog" | "soon" | "soonFar" | "now" | "done";
 /** Every list drawn: Done too, left of Inbox, while the search keeps it in sight (F257); its cards are tapped, never carried or typed into. */
 export type ShownList = ListId | "done";
 

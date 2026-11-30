@@ -12,7 +12,7 @@ import { Icon } from "./Icon";
 import { SourcesWindow } from "./SourcesWindow";
 
 /** Each wheel icon's glyph by the core's key (`WheelIcon.key`): the icons, their order and their names are the core's. */
-const GLYPHS: Readonly<Record<WheelKey, IconName>> = { inbox: "inbox", soon: "soon", soonFar: "soonFar", soonNear: "soonNear", now: "now", calendar: "calendar" };
+const GLYPHS: Readonly<Record<WheelKey, IconName>> = { inbox: "inbox", soon: "soon", soonFar: "soonFar", soonNear: "soon", now: "now", calendar: "calendar" };
 
 
 /**

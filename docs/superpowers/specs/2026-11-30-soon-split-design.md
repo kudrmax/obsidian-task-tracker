@@ -149,3 +149,27 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
 14. backend: Sections moved from `###` to `####` everywhere, Soon whole too, as the spec says; the stand's mock file
     (`obsidian/stand/mockData.ts`, `standSource.ts`) and the e2e oracle (`tests/e2e/lib/oracle.mjs`) were moved the same
     way so they keep reading sections. No other frontend file reads the level.
+15. obsidian: The engine's ribbon is one `Strip` (`obsidian/ui/engine/layout/columns.ts`) built from the core's
+    `FunnelModel` (strip, stops, `halves`): the columns, the rules between them, every stop's place, the day list's width
+    from the last stop of halves to the calendar, the keys' steps, the wheel's last place. The store keeps `funnel` and
+    `strip` and reads them again with the view (`ShownChange.drawn`). Soon whole's strip is kept only as `WHOLE`, which
+    the guarded tests of «one swipe, one place» and «halves» read through the old free functions; the screen never draws it.
+16. obsidian: Split Soon turned while the screen is open: the ribbon stands at once, without a glide, at the place that
+    stands for the one it stood at (Soon ↔ This week, read as the core's `funnelPlaceShowing` of the list of the same
+    name); Inbox, the calendar and the day stay. A stop of the other Soon set from outside maps the same way. The
+    frontend needs nothing new from the door for it.
+17. obsidian (changed by the lead, from the Swift frontend: two hourglass halves were indistinguishable at icon size):
+    the parts' glyphs are the same in both frontends, This month a calendar (SF `calendar`), This week an hourglass (SF
+    `hourglass`), on the wheel, the place tiles of the menu and the quick entry and By project's stage marks. In the
+    plugin This month is a month's page with its days as dots (as SF `calendar` draws it), so it stays apart from the
+    wheel's plain calendar of the day's timeline and the Date tile; This week is Soon's own hourglass.
+18. obsidian: The Split Soon switch stands on More → Tasks file under Section headings, after the five names; the two
+    part names show under it only while it is on («Heading text after ###.»).
+19. obsidian: The folder button's room at the left edge (`--tc-lead`) follows the strip column by its index
+    (`--tc-strip-col`), so the parts' columns make it as Soon's did; All columns keeps it on Inbox.
+20. obsidian: The stand has the step «Soon in two: This month and This week» (a file with both parts, sections in both,
+    a dated task in This week) and the commands Split Soon on/off; the e2e page and `__tcStand.setSoonSplit(on)` use them.
+21. obsidian: The place tiles (the menu's Pick a date and the quick entry's place) stay one row while the lists are Soon
+    whole's four; Soon split's five go in rows of three as the levels' tiles do (five: three and two; with the quick
+    entry's Date six: three and three). In one row of five on the phone «This month» was drawn at 9 px and «Backlog» at
+    7.5 px; in rows each name is whole at or near the tile's own size.

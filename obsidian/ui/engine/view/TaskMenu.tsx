@@ -24,7 +24,7 @@ const STATUS_LOOKS: Readonly<Record<MenuStatusId, { readonly label: string; read
 };
 
 /** A list's icon, as the place tiles of the bar and of Pick a date show it. */
-export const PLACE_ICONS: Readonly<Record<ListPlaceId | "date", IconName>> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soonFar", soonNear: "soonNear", now: "now", date: "calendar" };
+export const PLACE_ICONS: Readonly<Record<ListPlaceId | "date", IconName>> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soonFar", soonNear: "soon", now: "now", date: "calendar" };
 
 /** An action as the menu offers it now (the core's `MenuAction`). */
 type Offered = MenuActionGroup<TaskMenuActionId>["actions"][number];
@@ -106,6 +106,18 @@ function lookOf(action: Offered): ActionLook | null {
 const REMINDER_NAMES: Readonly<Record<ReminderKind, string>> = { live: "Live Activity", notification: "Notification", alarm: "Alarm", none: "Off" };
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 const TILES_PER_ROW = 3;
+
+/** The lists one row of place tiles holds: Soon whole's four; Soon split's five go in rows (`placeRows`). */
+const PLACES_IN_ONE_ROW = 4;
+
+/**
+ * The place tiles (the menu's Pick a date, the quick entry's place): one row while the lists are Soon whole's four (and
+ * the day's tile beside them), in rows of three as the levels go once Soon split makes them five, so no list's name is
+ * drawn too small to read.
+ */
+export function placeRows<T extends { readonly list: boolean }>(tiles: readonly T[]): readonly (readonly T[])[] {
+	return tiles.filter((tile) => tile.list).length > PLACES_IN_ONE_ROW ? tileRows(tiles) : [tiles];
+}
 
 /** Tiles in rows of at most three, as even as they go: four make two and two, five three and two (the design's levels). */
 export function tileRows<T>(tiles: readonly T[]): readonly (readonly T[])[] {
@@ -191,7 +203,7 @@ export function taskGroups(layer: Menu, typing: boolean, model: TaskMenuModel, s
 	if (layer.page === "picker")
 		return [
 			<div key="picker" className="tc-picker-page">
-				{model.places.length > 0 ? <TileGroup kind="is-place" rows={[model.places.map((list) => ({ label: list.title, icon: PLACE_ICONS[list.id], on: list.on, onPick: () => pick({ kind: "sendTo", list: list.id }) }))]} /> : null}
+				{model.places.length > 0 ? <TileGroup kind="is-place" rows={placeRows(model.places.map((list) => ({ label: list.title, icon: PLACE_ICONS[list.id], on: list.on, list: true, onPick: () => pick({ kind: "sendTo", list: list.id }) })))} /> : null}
 				<MonthPage key={`month-${layer.id}`} model={model} pick={pick} />
 				{model.date.removable ? <Row label="Remove due date" icon="removeDue" className="tc-picker-remove" onPick={() => pick({ kind: "date", date: null })} /> : null}
 			</div>,

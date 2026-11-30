@@ -12,7 +12,7 @@ const sectionsInFile = async (t, list) => {
 	const at = lines.indexOf(`## ${list}`);
 	const out = [];
 	for (let i = at + 1; i < lines.length && !lines[i].startsWith("## "); i++) {
-		if (lines[i].startsWith("#### ")) out.push(lines[i].slice(4));
+		if (lines[i].startsWith("#### ")) out.push(lines[i].slice(5));
 		else if (lines[i].startsWith("- [") && out.length === 0) out.push("(none)");
 	}
 	return out;

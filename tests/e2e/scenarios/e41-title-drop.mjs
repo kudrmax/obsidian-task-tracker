@@ -6,7 +6,7 @@ const partsOf = (text, list) => {
 	let on = false;
 	for (const line of text.split("\n")) {
 		if (line.startsWith("## ")) on = line === `## ${list}`;
-		else if (on && line.startsWith("#### ")) parts.push([line.slice(4)]);
+		else if (on && line.startsWith("#### ")) parts.push([line.slice(5)]);
 		else if (on) {
 			const m = /^- \[.\] (.*)$/.exec(line);
 			if (m) parts[parts.length - 1].push(m[1]);
