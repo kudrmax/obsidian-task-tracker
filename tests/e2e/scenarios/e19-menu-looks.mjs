@@ -56,7 +56,7 @@ export default {
 			await press("Cancel");
 			await press("Delete");
 			const del = await t.cdp.eval(`document.querySelector(".tc-menu-ask-question")?.textContent ?? ""`);
-			t.expect(del.includes("Переезд"), `Delete is for the whole task and names it, as the plugin's: ${del}`);
+			t.expect(del.includes("Упаковать книги"), `Delete is for the shown step and names it, as Won't do (issue #71, docs/plugin/screen.md): ${del}`);
 			await press("Cancel");
 			await press("Done");
 			await t.sleep(500);
