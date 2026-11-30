@@ -29,12 +29,13 @@ import Testing
         #expect(board.markInk("nonsense") == nil)
     }
 
-    @Test func aLabelsRowOffersNoColorAfterThePresetsAndAPrioritysDoesNot() throws {
+    @Test func aLabelsRowOffersNoColorAfterThePresets() throws {
         let (board, vault) = board()
         let form: SettingsForm = try board.read("settings.form", over: board.settingsOnly())
         let clear = try #require(board.clearColor())
-        #expect(form.labelSwatches == form.levelSwatches + [clear])
-        #expect(!form.levelSwatches.contains(clear))
+        let constants: [String: JSONValue] = try board.rule("rules.constants")
+        let presets = try #require(constants["PRIORITY_COLORS"]?.array).compactMap(\.string)
+        #expect(form.labelSwatches == presets + [clear])
         #expect(form.labels.map(\.color) == ["blue", clear])
         try board.writeSettings("settings.recolourLabel", [0, .string(clear)])
         vault.settings = vault.files[try core.settingsFile()] ?? ""

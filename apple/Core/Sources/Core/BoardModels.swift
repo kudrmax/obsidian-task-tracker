@@ -28,7 +28,7 @@ public struct Slot: Codable, Hashable, Sendable {
     public let end: Int?
 }
 
-/// A priority level or a label, by its colour: a preset's name or `#RRGGBB`.
+/// A label, by its colour: a preset's name or `#RRGGBB`.
 public struct Mark: Codable, Hashable, Sendable {
     public let prefix: String?
     public let name: String?
@@ -46,8 +46,6 @@ public struct TaskAbilities: Codable, Hashable, Sendable {
     public let postpone: Bool
     public let removeDue: Bool
     public let remind: Bool
-    public let setPriority: Bool
-    public let setLabels: Bool
     public let stop: Bool
     public let addDescription: Bool
     public let fold: Bool
@@ -87,7 +85,6 @@ public struct TaskItem: Decodable, Hashable, Sendable, Identifiable {
     public let repeatRule: JSONValue
     public let open: Bool
     public let repeatable: Bool
-    public let priority: Mark?
     public let labels: [Mark]
     public let colors: [String]
     public let group: String?
@@ -119,7 +116,7 @@ public struct TaskItem: Decodable, Hashable, Sendable, Identifiable {
     public var closed: Bool { !open }
 
     enum CodingKeys: String, CodingKey {
-        case id, key, text, title, status, dueDate, slot, durationMin, reminder, open, repeatable, priority, labels, colors, group, list
+        case id, key, text, title, status, dueDate, slot, durationMin, reminder, open, repeatable, labels, colors, group, list
         case isSubtask, day, repeatDay, can, subtasks, allSubtasks, progress, collapsed, description, parentKey, project, projects, parentText
         case card, block
         case repeatRule = "repeat"
@@ -139,7 +136,6 @@ public struct TaskItem: Decodable, Hashable, Sendable, Identifiable {
         repeatRule = try c.decodeIfPresent(JSONValue.self, forKey: .repeatRule) ?? .null
         open = try c.decode(Bool.self, forKey: .open)
         repeatable = try c.decode(Bool.self, forKey: .repeatable)
-        priority = try c.decodeIfPresent(Mark.self, forKey: .priority)
         labels = try c.decode([Mark].self, forKey: .labels)
         colors = try c.decode([String].self, forKey: .colors)
         group = try c.decodeIfPresent(String.self, forKey: .group)
@@ -464,16 +460,14 @@ public struct MenuStatus: Decodable, Hashable, Sendable {
 }
 
 public struct MenuTile: Decodable, Hashable, Sendable {
-    public let level: Mark?
-    public let label: Mark?
+    public let label: Mark
     public let on: Bool
 
-    public var mark: Mark { level ?? label! }
+    public var mark: Mark { label }
 }
 
 public struct MenuTiles: Decodable, Hashable, Sendable {
     public let tiles: [MenuTile]
-    public let disabled: Bool
 }
 
 public struct QuickMove: Decodable, Hashable, Sendable {
@@ -559,7 +553,6 @@ public struct TaskMenuModel: Decodable, Hashable, Sendable {
     /// The task whose description stands over one task's menu, a tap opening it on the whole screen: a folded card's
     /// shown step, else the menu's own task; nil without a description, and in the bulk menu.
     public let peek: TaskItem?
-    public let levels: MenuTiles
     public let labels: MenuTiles
     public let moves: [QuickMove]
     public let removeDue: Bool
@@ -719,7 +712,6 @@ public struct SettingsForm: Decodable, Sendable {
     public let tasksFile: String
     public let sections: [String: String]
     public let sectionOrder: [String]
-    public let priorities: [Mark]
     public let labelTag: String
     public let labels: [Mark]
     public let presets: [String]
@@ -730,8 +722,7 @@ public struct SettingsForm: Decodable, Sendable {
     public let staleAfterMinutes: Int
     public let workCalendarFile: String
     public let dayStartHours: [Int]
-    /// The colours a priority's row offers (the presets) and a label's (the presets, then `CLEAR_COLOR`, No Color).
-    public let levelSwatches: [String]
+    /// The colours a label's row offers: the presets, then `CLEAR_COLOR`, No Color.
     public let labelSwatches: [String]
     /// Several labels: the paint saved, and the paints offered in order.
     public let labelPaint: String
@@ -770,7 +761,6 @@ public struct ScreenSettings: Decodable, Hashable, Sendable {
     public let tasksFile: String
     public let sections: [String: String]
     public let ungrouped: String
-    public let priorities: [Mark]
     public let labels: [Mark]
     public let labelPaint: String
     /// A card's height and the gap between two cards, points.

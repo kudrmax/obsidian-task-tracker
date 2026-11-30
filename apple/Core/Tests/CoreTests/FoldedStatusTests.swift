@@ -50,7 +50,7 @@ import Testing
             #expect(menu.writes(id) == .shown, "\(id)")
             #expect(titles(id) == ["Проверить проекты"], "\(id)")
         }
-        for id in ["today", "tomorrow", "pickDate", "repeat", "level", "label", "project", "subtask"] {
+        for id in ["today", "tomorrow", "pickDate", "repeat", "label", "project", "subtask"] {
             #expect(menu.writes(id) == .whole, "\(id)")
             #expect(titles(id) == ["Навести порядок"], "\(id)")
         }

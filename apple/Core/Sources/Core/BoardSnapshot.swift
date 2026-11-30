@@ -789,7 +789,7 @@ struct Painter {
         pure ? try board.previewRule(method, arguments) : try board.readRule(method, arguments)
     }
 
-    /// A task's card colours (`TaskCard.colors`, a folded card's its task's and its shown step's): none without a priority or a label.
+    /// A task's card colours (`TaskCard.colors`, a folded card's its task's and its shown step's): none without a label.
     mutating func paint(_ item: TaskItem) throws -> CardPaint? {
         let colors = item.card.colors
         return colors.isEmpty ? nil : CardPaint(colors: try colors.map { try shades($0) }, blend: blend)
