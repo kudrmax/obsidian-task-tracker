@@ -242,6 +242,29 @@ describe("the settings tab: the tasks file", () => {
 		}
 	});
 
+	it("writes a section's name on Enter, and leaving the field after it writes nothing more", async () => {
+		page("Tasks file");
+		const enter = (field: HTMLInputElement, value: string) => {
+			field.value = value;
+			field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+		};
+		await writes(() => enter(input("Now"), "Today"), { sections: { ...START.sections, now: "Today" } });
+		const saves = disk.saves;
+		type(input("Now"), "Today", "change");
+		await settled();
+		expect(disk.saves).toBe(saves);
+	});
+
+	it("refuses a name on Enter as on leaving the field: says why, keeps the old name", async () => {
+		page("Tasks file");
+		await rejects(() => {
+			input("Backlog").value = "inbox";
+			input("Backlog").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+		});
+		expect(input("Backlog").closest(".setting-item")?.querySelector(".mod-warning")?.textContent).toContain("Inbox");
+		expect(input("Backlog").value).toBe(START.sections.backlog);
+	});
+
 	/** Spec 2026-11-30, Decisions 36, 37: another list's name is refused, its words under the field, the old name back in it. */
 	it("refuses another list's name: writes nothing, says why under the field, keeps the old name", async () => {
 		page("Tasks file");

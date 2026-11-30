@@ -125,7 +125,7 @@ export const QuickBar = memo(function QuickBar({ reach }: { readonly reach: read
 							{repeat ? <RepeatPanel page={repeat} onChange={(change) => api.getState().entryRepeatTap(change)} onRemove={() => api.getState().removeEntryRepeat()} /> : null}
 						</BarPanel>
 						<BarPanel open={panel === "where"} onClose={close} reference={anchors.where ?? null} capsule={desk ? capsule : null} away={away} className="is-place">
-							<TileGroup kind="is-place" rows={placeRows(bar.places.map((choice) => ({ label: choice.title ?? DATE_WORD, icon: PLACE_ICONS[choice.id], on: choice.on, list: choice.id !== "date", onPick: () => (choice.id === "date" ? setPanel("date") : (api.getState().entryPlace(choice.id, null, reach), close())) })))} />
+							<TileGroup kind="is-place" words rows={placeRows(bar.places.map((choice) => ({ label: choice.title ?? DATE_WORD, icon: PLACE_ICONS[choice.id], on: choice.on, list: choice.id !== "date", onPick: () => (choice.id === "date" ? setPanel("date") : (api.getState().entryPlace(choice.id, null, reach), close())) })))} />
 						</BarPanel>
 						<BarPanel open={panel === "date"} onClose={close} reference={anchors.where ?? null} capsule={desk ? capsule : null} away={away} className="is-picker">
 							<MonthGrid today={bar.date.today} picked={bar.date.picked} first={bar.date.first} onPick={(date) => (api.getState().entryPlace("date", date, reach), close())} />

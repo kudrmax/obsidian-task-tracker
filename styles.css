@@ -432,6 +432,8 @@ body {
 	--tc-tile-room: var(--tc-space-8);
 	--tc-tile-room-small: var(--tc-space-4);
 	--tc-tile-leading: 16px;
+	/* A place tile's room over its icon and under its name: what centres the icon and a one-line name in the tile. */
+	--tc-tile-words-pad: calc((var(--tc-menu-tile-h) - var(--tc-menu-tile-icon) - var(--tc-space-6) - var(--tc-tile-leading)) / 2);
 	/* The hidden copy a tile label is measured by, at this share of its size (short enough to fit any tile), and a container's whole width. */
 	--tc-tile-probe-scale: 0.25;
 	--tc-cq-whole: 100cqi;
@@ -1729,6 +1731,9 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 .tc-tile-fit > .tc-tile-probe::before { content: attr(data-text); }
 .tc-tile-fit > .tc-tile-probe { flex: none; visibility: hidden; white-space: nowrap; font-size: calc(var(--tc-tile-font) * var(--tc-tile-probe-scale)); font-weight: var(--tc-weight-menu-tile); }
 .tc-tile-fit > .tc-tile-room > .tc-menu-tile-label { --tc-fit-left: var(--tc-cq-whole); display: block; width: var(--tc-fit-whole); padding: 0; overflow: visible; line-height: var(--tc-tile-leading); animation: none; font-size: min(var(--tc-tile-font), calc(var(--tc-tile-font) * var(--tc-tile-probe-scale) * tan(atan2(var(--tc-fit-whole), var(--tc-fit-whole) - var(--tc-fit-left))))); }
+/* Tiles whose names break between words (the place tiles): the icon stands where a one-line tile centres it, a second line makes the row taller. */
+.tc-panel .tc-menu-tiles.is-words button.tc-menu-tile { height: auto; min-height: var(--tc-menu-tile-h); justify-content: flex-start; padding-top: var(--tc-tile-words-pad); padding-bottom: var(--tc-tile-words-pad); }
+.tc-menu-tiles.is-words .tc-tile-fit > .tc-tile-room > .tc-menu-tile-label { white-space: normal; text-wrap: balance; overflow-wrap: normal; }
 /* Edit's tiles are the smaller ones (Max's menu, 2026-11-20): a lower tile, a smaller icon and label. */
 .tc-panel .tc-menu-tiles.is-edit button.tc-menu-tile { height: var(--tc-menu-tile-h-small); gap: var(--tc-space-4); }
 .tc-menu-tiles.is-edit .tc-menu-tile > svg { width: var(--tc-menu-tile-icon-small); height: var(--tc-menu-tile-icon-small); }

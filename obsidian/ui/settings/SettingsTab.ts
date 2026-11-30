@@ -467,13 +467,21 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		const refusal = row.descEl.createDiv("mod-warning");
 		row.addText((t) => {
 			t.setValue(this.settings.sections[key]);
-			t.inputEl.addEventListener("input", () => (refusal.textContent = ""));
-			t.inputEl.addEventListener("change", () => {
+			/** The name as last committed here: Enter commits, and leaving the field after it commits nothing again. */
+			let committed = t.getValue();
+			const commit = () => {
 				const name = t.getValue();
+				if (name === committed) return;
 				const refused = this.service.refusedSectionName(key, name);
 				refusal.textContent = refused?.words ?? "";
-				if (refused) return void t.setValue(this.settings.sections[key]);
+				if (refused) return void t.setValue((committed = this.settings.sections[key]));
+				committed = name;
 				void this.service.setSection(key, name);
+			};
+			t.inputEl.addEventListener("input", () => (refusal.textContent = ""));
+			t.inputEl.addEventListener("change", commit);
+			t.inputEl.addEventListener("keydown", (event) => {
+				if (event.key === "Enter" && !event.isComposing) commit();
 			});
 		});
 	}

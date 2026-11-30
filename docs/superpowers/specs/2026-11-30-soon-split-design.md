@@ -250,3 +250,7 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
 42. backend: A This month task dropped on a later day's list (any of its sections, or a new section made there) keeps its
     place and section in This month and only takes that day, as Tomorrow and Pick a date do (Decision 6); a This week
     task, or one from elsewhere, goes into the day's section as before. Its drop preview and landing say the same.
+43. obsidian: The place tiles' names (the menu's Pick a date, the quick entry's place) break between their words before
+    they would be drawn smaller, so every name in the rows stands at the tile's own 13 px: on the phone «This month»
+    goes on two lines in its 67 px tile instead of 11.5 px on one. The icon stays where a one-line tile centres it and a
+    row grows to its tallest tile; a single word too long for its tile still steps down as before, never cut.
