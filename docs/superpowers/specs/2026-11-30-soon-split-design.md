@@ -149,3 +149,27 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
 14. backend: Sections moved from `###` to `####` everywhere, Soon whole too, as the spec says; the stand's mock file
     (`obsidian/stand/mockData.ts`, `standSource.ts`) and the e2e oracle (`tests/e2e/lib/oracle.mjs`) were moved the same
     way so they keep reading sections. No other frontend file reads the level.
+21. swift: The app draws the core's `FunnelModel` (`tasks.funnel`, `FunnelModel` in `apple/Core`): the tab bar's tabs are
+    its `places`, named by its `names`; the ribbon's columns are its strip left of the day; `RibbonColumns` counts the
+    stops that halve the screen (`lists`, two with Soon whole, so split off keeps its old widths), the places standing at
+    the ribbon's stops in the core's order. The calendar's tab keeps the word Today with the sun, as before: the place
+    opens on today's list; the core's «Calendar» is the plugin wheel's last icon, which the app has no tab for.
+22. swift: The parts' tab glyphs are This month `calendar` (the month's grid) and This week `hourglass` (Soon's own, the
+    Soon close at hand); Soon whole keeps `hourglass`. Tried first as decision 17 says (`hourglass.tophalf.filled` and
+    `hourglass.bottomhalf.filled`): at the tab bar's size the two read as the same hourglass, and split the tabs show
+    glyphs alone (23), so the pair must differ at a glance. The lead chooses one pair for both frontends; By project's
+    stage marks take the same glyphs.
+23. swift: Split, the four places' names (two words each) don't fit their tabs: iOS 26's bar runs a title under its
+    neighbour (the selected pill showed a piece of «This month» in Inbox's). Then the bar shows the glyphs alone, each
+    named to VoiceOver; whenever every name fits (Soon whole, or short part names), titles as before. The bar is made
+    anew when its places or names change (the system reads a tab's look once).
+24. swift: New Task's list chooser stays the segmented control while every name fits; with five lists (Soon split) it is
+    a List row with a menu, like the Project row under it, never a name cut short.
+25. swift: Settings → Sections: the Split Soon switch in its own group after Lists, the two part names under it only
+    while it is on, rows labelled This month and This week as the plugin's settings label them. Every list's name stays
+    editable under Lists.
+26. swift: Split Soon switched while the board is open: the read after Settings closes brings the other places; a place
+    the screen stood at that is gone is the core's `tasks.firstPlace` (the other Soon read as the one it stands for), and
+    the ribbon stands there at once, without a glide.
+27. swift: By project's stage marks are read out to VoiceOver with the lists' names from the settings (`FunnelModel.names`),
+    the parts' too, never fixed words.
