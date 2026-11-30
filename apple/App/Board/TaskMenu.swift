@@ -56,23 +56,26 @@ struct TaskMenu {
     }
 
     private func group(_ id: String) -> MenuNode? {
-        let items = items, model = model
+        let model = model
         let children: [MenuNode]
         var row = true
         switch id {
         case "statuses":
             children = menu.statuses.map(status)
         case "levels":
+            let items = targets("level")
             children = menu.levels.tiles.map { tile in
                 .action(title: tile.mark.title, symbol: "flag.fill", tint: tile.mark.color, checked: tile.on, disabled: menu.levels.disabled) { Task { await model.togglePriority(items, tile.mark.title) } }
             }
         case "labels":
+            let items = targets("label")
             children = menu.labels.tiles.map { tile in
                 .action(title: model.labelTitle(tile.mark.title), symbol: model.tagSymbol(tile.mark.color), tint: tile.mark.color, checked: tile.on, keepsOpen: true, disabled: menu.labels.disabled) { Task { await model.toggleLabel(items, tile.mark.title) } }
             }
         case "moves":
             children = menu.moves.map { move in
-                .action(title: MoveWords.title(move.id), symbol: MoveWords.symbol(move.id), opens: move.date == nil) {
+                let items = targets(move.id == "pick" ? "pickDate" : move.id)
+                return .action(title: MoveWords.title(move.id), symbol: MoveWords.symbol(move.id), opens: move.date == nil) {
                     if let date = move.date { Task { await model.postpone(items, to: date) } } else { model.dateFor = items }
                 }
             }
@@ -80,7 +83,7 @@ struct TaskMenu {
             children = editRows
             row = false
         case "opens":
-            children = single ? items.first.map(opens) ?? [] : []
+            children = single ? opens : []
             row = false
         case "remove":
             children = remove.map { [$0] } ?? []
@@ -91,12 +94,19 @@ struct TaskMenu {
         return children.isEmpty ? nil : .group(row: row, children: children)
     }
 
-    /// The edit rows in the core's order (`menu.edits`).
+    /// The tasks action `id` writes, as the core's layout says (`MenuAction.writes`): a folded card's shown step for
+    /// what is about that one task, the menu's own tasks for what is about the card's place and colour.
+    private func targets(_ id: String) -> [TaskItem] {
+        menu.targets(of: id, items)
+    }
+
+    /// The edit rows in the core's order (`menu.edits`), each on the tasks the core's layout says it writes.
     private var editRows: [MenuNode] {
-        let items = items, model = model, inStack = inStack, describe = describe, selectsText = selectsText
-        guard let item = items.first else { return [] }
+        let model = model, inStack = inStack, describe = describe, selectsText = selectsText, own = items.first?.id
         var rows: [MenuNode] = []
         for edit in menu.edits {
+            let items = targets(edit)
+            guard let item = items.first else { continue }
             switch edit {
             case "rename" where single:
                 rows.append(.action(title: "Rename", symbol: "pencil") { if inStack { model.entry.renameInStack(item) } else { model.entry.rename(item) } })
@@ -106,7 +116,7 @@ struct TaskMenu {
                     .action(title: ReminderWords.title(reminder.kind), symbol: nil, checked: reminder.checked) { Task { await model.setReminder(item, reminder.kind) } }
                 }))
             case "description" where single:
-                rows.append(.action(title: "Description", symbol: "text.alignleft", opens: true) { if let describe { describe() } else { model.describe(item) } })
+                rows.append(.action(title: "Description", symbol: "text.alignleft", opens: true) { if let describe, item.id == own { describe() } else { model.describe(item) } })
             case "repeat" where single:
                 rows.append(.action(title: "Repeat…", symbol: "repeat", subtitle: repeatValue, opens: true) { model.repeatFor = item })
             case "section":
@@ -134,7 +144,7 @@ struct TaskMenu {
     /// in its own group, «New project…» last; a subtask's row shows its parent's projects and can't be pressed. The words
     /// are the core's.
     private var projectPage: MenuNode {
-        let page = menu.project, items = items, model = model
+        let page = menu.project, items = targets("project"), model = model
         let subtitle = page.value.isEmpty ? nil : page.value
         guard !page.disabled else {
             return .action(title: "Project", symbol: "folder", subtitle: subtitle, disabled: true) {}
@@ -147,7 +157,7 @@ struct TaskMenu {
 
     private var sectionPage: MenuNode? {
         guard let sections = menu.sections else { return nil }
-        let items = items, model = model
+        let items = targets("section"), model = model
         var rows: [MenuNode] = sections.options.map { option in
             .action(title: option.name ?? sections.choice.ungrouped, symbol: nil, checked: option.checked) { Task { await model.toSection(items, option.name) } }
         }
@@ -159,7 +169,7 @@ struct TaskMenu {
     }
 
     private func status(_ status: MenuStatus) -> MenuNode {
-        let targets = menu.statusTasks, model = model
+        let targets = menu.targets(ofStatus: status.id, items), model = model
         let title = StatusWords.title(status.id), symbol = StatusWords.symbol(status.id)
         let pick: @MainActor () -> Void = { Task { await model.pickStatus(targets, status.id) } }
         guard status.confirm else { return .action(title: title, symbol: symbol, run: pick) }
@@ -174,18 +184,18 @@ struct TaskMenu {
 
     private var remove: MenuNode? {
         guard let remove = menu.remove else { return nil }
-        let items = items, model = model, single = single
+        let items = targets("delete"), model = model, single = single
         let delete: @MainActor () -> Void = { Task { await model.remove(items) } }
         guard remove.confirm && single else { return .action(title: single ? "Delete" : "Delete \(items.count) Tasks", symbol: "trash", destructive: true, run: delete) }
         return asking("Delete “\(items.first?.title ?? "")”?", title: "Delete", symbol: "trash", answer: "Delete", destructive: true, run: delete)
     }
 
-    /// The pages a task opens: its repeat, its full screen, its line in Obsidian.
-    private func opens(_ item: TaskItem) -> [MenuNode] {
+    /// The pages a task opens: its full screen, its line in Obsidian; a folded card's shown step's, as the core's layout says.
+    private var opens: [MenuNode] {
         let model = model
         var opens: [MenuNode] = []
-        if !ownPage { opens.append(.action(title: "Open Full Screen", symbol: "arrow.up.left.and.arrow.down.right", opens: true) { Task { await model.openFullScreen(item) } }) }
-        opens.append(.action(title: "Open in Obsidian", symbol: "arrow.up.forward.app") { Task { await model.openInObsidian(item) } })
+        if !ownPage, let item = targets("openFull").first { opens.append(.action(title: "Open Full Screen", symbol: "arrow.up.left.and.arrow.down.right", opens: true) { Task { await model.openFullScreen(item) } }) }
+        if let item = targets("openInObsidian").first { opens.append(.action(title: "Open in Obsidian", symbol: "arrow.up.forward.app") { Task { await model.openInObsidian(item) } }) }
         return opens
     }
 }

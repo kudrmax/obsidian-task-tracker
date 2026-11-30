@@ -178,8 +178,14 @@ public struct TaskCard: Decodable, Hashable, Sendable {
     /// The step a tap on the card opens the menu of; `nil`: the task's own. Held in a list, as a value can't hold itself.
     private let steps: [TaskItem]
     public var step: TaskItem? { steps.first }
+    /// The dot of a task in progress: the task drawn's, a folded card's shown step's.
+    public let inProgress: Bool
+    /// The description mark: the task drawn has a description, a folded card's shown step.
+    public let hasDescription: Bool
+    /// The card's colours: its task's (`TaskItem.colors`), a folded card's its task's labels and its shown step's together.
+    public let colors: [String]
 
-    enum CodingKeys: String, CodingKey { case text, title, over, step }
+    enum CodingKeys: String, CodingKey { case text, title, over, step, inProgress, hasDescription, colors }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -187,6 +193,9 @@ public struct TaskCard: Decodable, Hashable, Sendable {
         title = try c.decode(String.self, forKey: .title)
         over = try c.decodeIfPresent(String.self, forKey: .over)
         steps = try c.decodeIfPresent(TaskItem.self, forKey: .step).map { [$0] } ?? []
+        inProgress = try c.decode(Bool.self, forKey: .inProgress)
+        hasDescription = try c.decode(Bool.self, forKey: .hasDescription)
+        colors = try c.decode([String].self, forKey: .colors)
     }
 }
 
@@ -542,8 +551,11 @@ public struct TaskMenuModel: Decodable, Hashable, Sendable {
     /// The order the groups are drawn in, top to bottom: the core's, the same as the plugin's.
     public let groups: [String]
     public let statuses: [MenuStatus]
-    /// The tasks a status row writes and its question names: a folded card's shown step, else the menu's own task.
+    /// The tasks every action of `writes: "shown"` writes and its question names: a folded card's shown step, else the
+    /// menu's own task.
     public let statusTasks: [TaskItem]
+    /// The core's actions as offered, each with the tasks it writes.
+    public let layout: [MenuActionGroup]
     /// The task whose description stands over one task's menu, a tap opening it on the whole screen: a folded card's
     /// shown step, else the menu's own task; nil without a description, and in the bulk menu.
     public let peek: TaskItem?
@@ -563,6 +575,42 @@ public struct TaskMenuModel: Decodable, Hashable, Sendable {
     /// Pick a Date's list tiles (Inbox, Backlog, Soon or its two parts, Now), each on while every task goes there; none
     /// for subtasks. A tap is `tasks.sendTo(keys, { kind })`.
     public let places: [MenuPlace]
+}
+
+extension TaskMenuModel {
+    /// The tasks action `id` writes, as the core's layout says: the shown ones (`statusTasks`) or the menu's own `items`.
+    public func targets(of id: String, _ items: [TaskItem]) -> [TaskItem] {
+        writes(id) == .shown ? statusTasks : items
+    }
+
+    /// The tasks a status row writes (`MenuStatus.id`), as the core's layout says for the action that writes that status.
+    public func targets(ofStatus status: String, _ items: [TaskItem]) -> [TaskItem] {
+        layout.lazy.flatMap(\.actions).first { $0.status == status }?.writes == .shown ? statusTasks : items
+    }
+
+    /// Which tasks action `id` writes; nil for one the menu doesn't offer.
+    public func writes(_ id: String) -> ActionWrites? {
+        layout.lazy.flatMap(\.actions).first { $0.id == id }?.writes
+    }
+}
+
+/// `MenuActionGroup`: a group of the menu's actions in the core's order.
+public struct MenuActionGroup: Decodable, Hashable, Sendable {
+    public let group: String
+    public let actions: [MenuAction]
+}
+
+/// `MenuAction`: an action as offered, and the tasks it writes.
+public struct MenuAction: Decodable, Hashable, Sendable {
+    public let id: String
+    /// The status a status tile writes; nil for any other action.
+    public let status: String?
+    public let writes: ActionWrites
+}
+
+/// `ActionWrites`: `shown`, the menu's `statusTasks` (a folded card's shown step); `whole`, the menu's own tasks.
+public enum ActionWrites: String, Decodable, Hashable, Sendable {
+    case shown, whole
 }
 
 /// `TaskMenuModel.places`: a list a task may be sent to, on while every task of the menu goes there.

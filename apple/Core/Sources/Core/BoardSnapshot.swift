@@ -48,23 +48,28 @@ public struct CardFace: Sendable, Hashable {
     /// Whose menu a tap on the card (but on `over`) opens; nil: the card's own task.
     private let steps: [TaskItem]
     public var step: TaskItem? { steps.first }
+    /// The dot of a task in progress and the description mark: the task the card shows, a folded card's shown step.
+    public let inProgress: Bool
+    public let hasDescription: Bool
 
-    public init(text: String, over: String? = nil, overSymbol: String = "scope", step: TaskItem? = nil) {
+    public init(text: String, over: String? = nil, overSymbol: String = "scope", step: TaskItem? = nil, inProgress: Bool = false, hasDescription: Bool = false) {
         self.text = text
         self.over = over
         self.overSymbol = overSymbol
         self.steps = step.map { [$0] } ?? []
+        self.inProgress = inProgress
+        self.hasDescription = hasDescription
     }
 
-    /// What the core says a card draws (`TaskItem.card`): a list's (a folded task's next step under its title), and the task's
-    /// own title on the full screen and in a search, whose items carry that card.
+    /// What the core says a card draws (`TaskItem.card`): a list's (a folded task's next step under its title, with the
+    /// step's marks), and the task's own title on the full screen and in a search, whose items carry that card.
     public init(_ card: TaskCard) {
-        self.init(text: card.text, over: card.over, step: card.step)
+        self.init(text: card.text, over: card.over, step: card.step, inProgress: card.inProgress, hasDescription: card.hasDescription)
     }
 
-    /// The timeline's block (`TaskItem.block`): no line over it, and regular weight, as a block has no room for marks.
+    /// The timeline's block (`TaskItem.block`): no line over it, and regular weight; its marks the card's, as the plugin's.
     public static func block(_ item: TaskItem) -> CardFace {
-        CardFace(text: item.block.text, step: item.block.step)
+        CardFace(text: item.block.text, step: item.block.step, inProgress: item.card.inProgress, hasDescription: item.card.hasDescription)
     }
 
     /// Two lines: the folded task's title over its next step.
@@ -784,9 +789,10 @@ struct Painter {
         pure ? try board.previewRule(method, arguments) : try board.readRule(method, arguments)
     }
 
-    /// A task's card colours: none without a priority or a label.
+    /// A task's card colours (`TaskCard.colors`, a folded card's its task's and its shown step's): none without a priority or a label.
     mutating func paint(_ item: TaskItem) throws -> CardPaint? {
-        item.colors.isEmpty ? nil : CardPaint(colors: try item.colors.map { try shades($0) }, blend: blend)
+        let colors = item.card.colors
+        return colors.isEmpty ? nil : CardPaint(colors: try colors.map { try shades($0) }, blend: blend)
     }
 
     mutating func shades(_ color: String) throws -> Themed<Shades> {
