@@ -29,16 +29,22 @@ interface ScreenOpens {
 	event(event: CalendarEvent): void;
 }
 
+/** Which «⋯» a row is in: the main screen's, or a project note's block's. */
+export type MorePlace = "more" | "note";
+
 /**
  * What «⋯» gets of the assistant (F261–F266): the core's offers for «⋯», whether a run waits, their changes, and a tap on
  * a row, which the host runs and whose answer it shows wherever Max is by then.
  */
 export interface MoreAssistant {
-	offers(): readonly AssistantOffer[];
+	/** The rows of «⋯» at `place`: the main screen's (`more`) or a project note's block's (`note`). */
+	offers(place: MorePlace): readonly AssistantOffer[];
 	readonly busy: boolean;
 	onChange(listener: () => void): () => void;
-	/** A tap on a row of «⋯»: its run, or Stop while it runs (the core's `AssistantService.tap`). */
-	tap(actionId: string): void;
+	/** A tap on a row of «⋯»: its run, with the text its field took (`input`), or Stop while it runs (the core's `AssistantService.tap`). */
+	tap(actionId: string, place: MorePlace, input?: string): void;
+	/** Whether Enter in a row's field runs it with `text` (the core's `AssistantService.acceptsInput`). */
+	acceptsInput(actionId: string, text: string): boolean;
 }
 
 /** Where a screen stands, for its view: on a wide screen or not, and the note whose block it is (null: the main screen). */

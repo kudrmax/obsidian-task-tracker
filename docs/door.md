@@ -338,6 +338,12 @@ adds to the calls above; the old ones answer as before.
   button. `tasks.setViewMode(mode)`: a pick in the view button's menu, the screen's one mode (2026-11-12: no longer kept
   apart with and without a filter; a pick or a clear never changes it).
   `tasks.setNoteViewMode(mode)`: the same in a note's block. Each answers `projectsScreen`.
+- The topic filter (2026-11-30, issue #68; the plugin's Find by topic, no app draws it yet). `tasks.setTopicFilter(text,
+  taskIds)`: the topic on over the node chosen, `projectsScreen.topic` the topic's words and found tasks; an empty set or a
+  blank text takes it off. `tasks.clearFilter()`: the header's cross, the topic off while one is on, else the node.
+  `tasks.clearProjectFilter()` takes off both. Under a topic `funnelView().filter.node` is the topic's context
+  (`topic:<run>|<node>`), which every call taking a filter or a node reads as the node and the topic at once. Each answers
+  `projectsScreen`. Example: `tasks.setTopicFilter("дружба", [hit.item.id])`, then `tasks.clearFilter()`.
 - `tasks.dropTasksOnProject(keys, to, filter)`: funnel cards let go on a panel row; the project each is shown by under
   `filter` gives way to the row's (no filter, All: its first project). Example: `tasks.dropTasksOnProject([key],
   "project:Дружба", "project:Стиль")`.

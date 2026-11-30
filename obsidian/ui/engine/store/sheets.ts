@@ -43,8 +43,13 @@ export interface SheetsActions {
 	goToFound(id: string): void;
 	/** The screen touched: the found task's ring goes (F256). */
 	touched(): void;
-	/** An assistant's row of «⋯» tapped: «⋯» closes and the run starts, or stops while it runs (F262, F263). */
+	/**
+	 * An assistant's row of «⋯» tapped: «⋯» closes and the run starts, or stops while it runs (F262, F263); a row that asks
+	 * for words first opens the search's field for them instead (`MoreRow.asks`).
+	 */
 	pressMore(id: string): void;
+	/** Enter in the field a row of «⋯» asked for: the row runs with `text` and the field closes, when the port takes the text; else nothing. */
+	answerMore(text: string): void;
 }
 
 /** The store's sheets part, over its port and the store's one way to change and to write (`Kit`). */
@@ -112,8 +117,16 @@ export function sheetsSlice(kit: Kit<FindPort & ScreenReads & Pick<ScreenRules, 
 			if (get().ringed !== null) set({ ringed: null });
 		},
 		pressMore(id) {
+			const row = get().moreRows.find((offered) => offered.id === id);
+			if (row && row.asks !== null && !row.running) return set({ ...opening({ kind: "search", asks: { id, placeholder: row.asks } }), found: NOTHING_FOUND });
 			set(shutting("more"));
 			port.pressMore(id);
+		},
+		answerMore(text) {
+			const asks = layerOf(get().layers, "search")?.asks;
+			if (!asks || !port.acceptsInput(asks.id, text)) return;
+			set(shutting("search"));
+			port.pressMore(asks.id, text);
 		},
 	};
 }

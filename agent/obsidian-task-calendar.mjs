@@ -4263,7 +4263,7 @@ function failed(action, words, detail) {
 // core/application/assistant/actions/bestTask.ts
 var bestTask = {
   id: "bestTask",
-  places: ["more"],
+  places: ["more", "note"],
   labels: { idle: "Best task", running: "Stop" },
   icon: "sparkles",
   title: "Best task",
@@ -4292,8 +4292,42 @@ function isCandidate(briefing, ref) {
   return Object.prototype.hasOwnProperty.call(briefing.refs, ref);
 }
 
+// core/application/assistant/actions/findByTopic.ts
+var findByTopic = {
+  id: "findByTopic",
+  places: ["more"],
+  labels: { idle: "Find by topic", running: "Stop" },
+  icon: "sparkles",
+  title: "Find by topic",
+  failureTitle: "Couldn't find tasks by topic",
+  scope: { kind: "all" },
+  briefing: "tasks",
+  defaultPrompt: "You help me gather my tasks on one topic. The topic, in my words: «{topic}». Below is each of my open tasks with its ref, its list, its projects, its labels and its description; a subtask names the task it belongs to by that task's ref. Pick every task that relates to this topic by meaning, not by shared words: a task belongs when doing it serves the topic or is a part of it, even if none of the topic's words are in it. Be generous: when a task may well belong, include it — one task too many is better than one missed. Judge each task by itself: a subtask can belong while its task doesn't, and the other way round. Don't invent what a task is about; judge by what is written. A description line that starts with «Контекст:» is context I added myself: take it as true. Answer with the refs of the tasks that belong and nothing else; an empty list when none does.",
+  answerSchema: {
+    type: "object",
+    properties: { taskRefs: { type: "array", items: { type: "string" } } },
+    required: ["taskRefs"],
+    additionalProperties: false
+  },
+  emptyWords: "There are no open tasks.",
+  noneWords: "Nothing matches this topic.",
+  input: { placeholder: "Topic", slot: "{topic}", label: "Topic" },
+  read(answer2, briefing, tasks) {
+    const { taskRefs } = answer2 ?? {};
+    if (!Array.isArray(taskRefs) || !taskRefs.every((ref) => typeof ref === "string")) return { kind: "failed", why: "badAnswer" };
+    if (taskRefs.length === 0) return { kind: "failed", why: "none" };
+    return foundIn(taskRefs, briefing, tasks);
+  }
+};
+function foundIn(refs, briefing, tasks) {
+  const named = [...new Set(refs.filter((ref) => Object.prototype.hasOwnProperty.call(briefing.refs, ref)).map((ref) => briefing.refs[ref]))];
+  if (named.length === 0) return { kind: "failed", why: "badAnswer" };
+  const open = named.filter((id) => tasks.find(id)?.open === true);
+  return open.length === 0 ? { kind: "failed", why: "gone" } : { kind: "tasks", taskIds: open };
+}
+
 // core/application/assistant/actions/index.ts
-var ASSISTANT_ACTIONS = [bestTask];
+var ASSISTANT_ACTIONS = [bestTask, findByTopic];
 
 // core/application/assistant/briefing.ts
 var NONE_KEPT = () => false;
@@ -4521,18 +4555,24 @@ var AssistantServiceImpl = class {
     if (this.choice.chosen() === null) return [];
     return this.actions.filter((action) => action.places.includes(place)).map((action) => {
       const running = this.runs.has(runKey(action.id, target));
-      return { actionId: action.id, label: running ? action.labels.running : action.labels.idle, icon: action.icon, running };
+      return { actionId: action.id, label: running ? action.labels.running : action.labels.idle, icon: action.icon, running, input: action.input ? { placeholder: action.input.placeholder } : null };
     });
   }
-  press(actionId, target = MORE) {
+  press(actionId, target = MORE, input) {
     const action = this.actions.find((each) => each.id === actionId);
     if (!action) return Promise.reject(new Error(`No assistant action "${actionId}".`));
     const key = runKey(action.id, target);
-    return this.runs.get(key)?.outcome ?? this.start(action, target, key);
+    const running = this.runs.get(key)?.outcome;
+    if (running) return running;
+    if (!this.acceptsInput(action.id, input ?? "")) return Promise.resolve(STOPPED);
+    return this.start(action, target, key, inputOf(action, input));
   }
-  tap(actionId, target = MORE) {
+  acceptsInput(actionId, text) {
+    return this.actionOf(actionId).input === void 0 || text.trim() !== "";
+  }
+  tap(actionId, target = MORE, input) {
     const action = this.actions.find((each) => each.id === actionId);
-    if (!action || !this.runs.has(runKey(action.id, target))) return this.press(actionId, target);
+    if (!action || !this.runs.has(runKey(action.id, target))) return this.press(actionId, target, input);
     this.stop(actionId, target);
     return null;
   }
@@ -4576,8 +4616,10 @@ var AssistantServiceImpl = class {
     const settings = this.assistant();
     await this.settings.update({ assistant: changed2(settings, change2) });
   }
-  async prepare(actionId, target = MORE) {
+  async prepare(actionId, target = MORE, input) {
     const action = this.actionOf(actionId);
+    if (!this.acceptsInput(action.id, input ?? "")) return STOPPED;
+    const text = inputOf(action, input);
     const profile = this.choice.chosen();
     if (profile === null) return failed(action, this.choice.named()?.unavailable ?? NO_MODEL_WORDS, `model "${this.assistant().model}" is not served here`);
     const listed2 = await this.tasks.listed();
@@ -4593,8 +4635,9 @@ var AssistantServiceImpl = class {
       actionId: action.id,
       modelId: profile.id,
       target,
-      question: { instructions: this.promptOf(action), input: briefing.input, answerSchema: action.answerSchema },
-      refs: briefing.refs
+      question: { instructions: withInput(action, this.promptOf(action), text), input: briefing.input, answerSchema: action.answerSchema },
+      refs: briefing.refs,
+      input: text
     };
   }
   finish(prepared, reply) {
@@ -4615,12 +4658,19 @@ var AssistantServiceImpl = class {
     const listed2 = await this.tasks.listed();
     const tasks = new TaskLookup(listed2);
     const result = action.read(reply.answer, { input: prepared.question.input, refs: prepared.refs }, tasks);
+    if (result.kind !== "failed" && run2?.stop.stopped) return this.finished(prepared, stoppedReply(run2.stop.stopped), null);
     if (result.kind === "task") {
-      if (run2?.stop.stopped) return this.finished(prepared, stoppedReply(run2.stop.stopped), null);
       run2?.marking();
       return this.answered(action, result.taskId, result.note, listed2);
     }
+    if (result.kind === "tasks") {
+      run2?.marking();
+      const topic = prepared.input ?? "";
+      await this.tasks.setTopicFilter(topic, result.taskIds);
+      return { kind: "stopped", filtered: { title: action.title, topic, count: result.taskIds.length } };
+    }
     const answer2 = `answer: ${JSON.stringify(reply.answer)}`;
+    if (result.why === "none") return { kind: "failed", title: action.title, words: action.noneWords ?? failureWords(profile, "badAnswer", this.assistant().timeoutSeconds), detail: `the answer names no task; ${answer2}` };
     if (result.why === "gone") return failed(action, goneWords(profile), `the task named is closed or gone; ${answer2}`);
     return failed(action, failureWords(profile, "badAnswer", this.assistant().timeoutSeconds), `the answer names no task sent; ${answer2}`);
   }
@@ -4697,7 +4747,7 @@ var AssistantServiceImpl = class {
     }));
   }
   /** A run: under way from now (the spinner), stopped by the timeout or by Max, ended once, whichever comes first. */
-  start(action, target, key) {
+  start(action, target, key, input) {
     const stop2 = new StopSwitch();
     const timeoutMs = this.assistant().timeoutSeconds * 1e3;
     let grace = null;
@@ -4726,12 +4776,12 @@ var AssistantServiceImpl = class {
     this.runs.set(key, { stop: stop2, outcome });
     this.emit();
     const gate = { stop: stop2, marking: () => marking = true };
-    this.work(action, target, gate).then(end, (error) => end(failed(action, this.unknownWords(), `the run failed: ${String(error)}`)));
+    this.work(action, target, input, gate).then(end, (error) => end(failed(action, this.unknownWords(), `the run failed: ${String(error)}`)));
     return outcome;
   }
-  async work(action, target, gate) {
+  async work(action, target, input, gate) {
     const { stop: stop2 } = gate;
-    const prepared = await this.prepare(action.id, target);
+    const prepared = await this.prepare(action.id, target, input ?? void 0);
     if (prepared.kind !== "question") return prepared;
     if (stop2.stopped !== null) return this.finish(prepared, stoppedReply(stop2.stopped));
     const profile = this.choice.profileOf(prepared.modelId);
@@ -4784,6 +4834,16 @@ var AssistantServiceImpl = class {
     for (const listener of [...this.listeners]) listener();
   }
 };
+function inputOf(action, text) {
+  return action.input ? (text ?? "").trim() : null;
+}
+function withInput(action, prompt, text) {
+  if (!action.input || text === null) return prompt;
+  const { slot, label } = action.input;
+  return prompt.includes(slot) ? prompt.split(slot).join(text) : `${prompt}
+
+${label}: ${text}`;
+}
 function runKey(actionId, target) {
   return JSON.stringify([actionId, target.place, [...target.taskIds ?? []].sort(), target.projectId ?? null]);
 }
@@ -5212,6 +5272,79 @@ function funnelRank(place) {
   return "date" in place ? `${ranks[place.kind]}${place.date}` : ranks[place.kind];
 }
 
+// core/application/topicFilter.ts
+var TOPIC_PREFIX = "topic:";
+var NODE_AFTER = "|";
+function topicNode(topic, node) {
+  return `${TOPIC_PREFIX}${topic.run}${NODE_AFTER}${node ?? "all"}`;
+}
+function isTopicNode(filter) {
+  return typeof filter === "string" && filter.startsWith(TOPIC_PREFIX);
+}
+function baseNode(filter) {
+  if (!isTopicNode(filter)) return filter;
+  const at = filter.indexOf(NODE_AFTER);
+  return at < 0 ? "all" : filter.slice(at + 1);
+}
+function topicFound(filter, state) {
+  if (!isTopicNode(filter) || !state.topic) return null;
+  return new Set(state.topic.found.map((task) => task.id));
+}
+function topicShows(found) {
+  return (entry) => flatten([entry]).some((each) => found.has(each.id));
+}
+function topicStarted(state, text, ids, doc) {
+  const found = tasksOf(doc, ids);
+  const words = text.trim();
+  if (found.length === 0 || words === "") return topicCleared(state);
+  return { ...state, topic: { text: words, run: (state.topic?.run ?? 0) + 1, found } };
+}
+function topicCleared(state) {
+  if (state.topic === void 0) return state;
+  const { topic: _gone, ...rest } = state;
+  return rest;
+}
+function topicFollowed(state, before, after) {
+  if (!state.topic) return state;
+  const old = new Set(flatten(before.allTasks()).map((entry) => entry.id));
+  const made = flatten(after.allTasks()).filter((entry) => !old.has(entry.id));
+  const known = new Set(state.topic.found.map((task) => task.id));
+  const joined = [...state.topic.found, ...made.filter((entry) => !known.has(entry.id)).map(taskOf)];
+  return withFound(state, linesIn(joined, after));
+}
+function topicLines(state, doc) {
+  return state.topic ? withFound(state, linesIn(state.topic.found, doc)) : state;
+}
+function topicRestored(state, doc) {
+  if (!state.topic) return state;
+  const lines = new Set(state.topic.found.map((task) => task.line));
+  const found = flatten(doc.allTasks()).filter((entry) => lines.has(lineOf(entry))).map(taskOf);
+  if (found.length === 0) return topicCleared(state);
+  return withFound(state, found);
+}
+function withFound(state, found) {
+  const topic = state.topic;
+  const same3 = found.length === topic.found.length && found.every((task, i) => task.id === topic.found[i].id && task.line === topic.found[i].line);
+  return same3 ? state : { ...state, topic: { ...topic, found } };
+}
+function linesIn(found, doc) {
+  const all2 = new Map(flatten(doc.allTasks()).map((entry) => [entry.id, entry]));
+  return found.map((task) => {
+    const entry = all2.get(task.id);
+    return entry ? taskOf(entry) : task;
+  });
+}
+function tasksOf(doc, ids) {
+  const wanted = new Set(ids);
+  return flatten(doc.allTasks()).filter((entry) => wanted.has(entry.id)).map(taskOf);
+}
+function taskOf(entry) {
+  return { id: entry.id, line: lineOf(entry) };
+}
+function lineOf(entry) {
+  return entry.raw.trim();
+}
+
 // core/application/projectsScreen.ts
 var PROJECTS_WORDS = {
   all: "All",
@@ -5237,15 +5370,20 @@ function projectNodeOf(name) {
   return `${PROJECT_PREFIX}${name}`;
 }
 function projectOfNode(node) {
-  return node.startsWith(PROJECT_PREFIX) ? node.slice(PROJECT_PREFIX.length) : null;
+  const base = baseNode(node);
+  return base.startsWith(PROJECT_PREFIX) ? base.slice(PROJECT_PREFIX.length) : null;
 }
 function sameNode(a, b) {
   const x = projectOfNode(a);
   const y = projectOfNode(b);
   return x !== null && y !== null ? projectKey(x) === projectKey(y) : a === b;
 }
-function tasksOf(doc) {
+function tasksOf2(doc) {
   return doc.allTasks();
+}
+function shownOf(input, doc) {
+  const all2 = tasksOf2(doc);
+  return input.shows ? all2.filter(input.shows) : all2;
 }
 function counts(entry) {
   return isOpen(entry.task.status) ? entry.section !== "done" : true;
@@ -5273,7 +5411,7 @@ function projectStatuses(tree, doc) {
 }
 function tasksByProject(doc) {
   const byProject = /* @__PURE__ */ new Map();
-  for (const entry of tasksOf(doc)) {
+  for (const entry of tasksOf2(doc)) {
     if (!counts(entry)) continue;
     for (const key of new Set(entry.task.projects.map(projectKey))) {
       const own = byProject.get(key);
@@ -5293,10 +5431,12 @@ function chosenNode(state, tree) {
   return filterNode(state.selected, tree);
 }
 function filterNode(node, tree) {
-  return node === "all" ? null : nodeIn(node, tree);
+  const base = node === null || node === void 0 ? node : baseNode(node);
+  return base === "all" ? null : nodeIn(base, tree);
 }
-function nodeIn(node, tree) {
-  if (node === null || node === void 0) return null;
+function nodeIn(filter, tree) {
+  if (filter === null || filter === void 0) return null;
+  const node = baseNode(filter);
   const name = projectOfNode(node);
   if (name === null) return node === "all" || node === "none" || node === "done" ? node : null;
   const found = tree.find(name);
@@ -5333,9 +5473,10 @@ function panelRows(tree, doc, state) {
   return treeRows(tree, state, selectedNode(state, tree), statusOf3, (node) => doc !== null && nodeReorders(node, statusOf3), hasLooseOpen(doc));
 }
 function hasLooseOpen(doc) {
-  return doc !== null && tasksOf(doc).some((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
+  return doc !== null && tasksOf2(doc).some((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
 }
-function nodeHeader(node, tree, doc) {
+function nodeHeader(filter, tree, doc) {
+  const node = baseNode(filter);
   const name = projectOfNode(node);
   const placed = name === null ? null : tree.find(name);
   if (!placed) return { title: node === "none" ? PROJECTS_WORDS.none : node === "done" ? PROJECTS_WORDS.done : PROJECTS_WORDS.all, menu: null, project: null, closed: node === "done" };
@@ -5351,6 +5492,12 @@ function cleared(state) {
   if (state.selected === void 0) return state;
   const { selected: _gone, ...rest } = state;
   return rest;
+}
+function everyFilterCleared(state) {
+  return topicCleared(cleared(state));
+}
+function filterCleared(state) {
+  return state.topic ? topicCleared(state) : cleared(state);
 }
 function nodeReorders(node, statusOf3) {
   const name = projectOfNode(node);
@@ -5463,8 +5610,8 @@ function menuFromOf(entry) {
   if (entry.section === "now") return "day";
   return entry.section;
 }
-function tasksNaming(doc, name, closed) {
-  return tasksOf(doc).filter((entry) => namesProject(entry.task.projects, name) && (closed ? stageOf(entry) === "done" : stageOf(entry) !== "done"));
+function tasksNaming(input, doc, name, closed) {
+  return shownOf(input, doc).filter((entry) => namesProject(entry.task.projects, name) && (closed ? stageOf(entry) === "done" : stageOf(entry) !== "done"));
 }
 function byStage(entries) {
   const rank = (entry) => STAGE_ORDER.indexOf(stageOf(entry));
@@ -5487,13 +5634,13 @@ function sectionsOf(input, doc, selected2, statusOf3) {
   if (placed) return projectSections(input, doc, placed, statusOf3);
   if (selected2 === "done") return doneSections(input, doc, statusOf3);
   if (selected2 === "none") {
-    const loose = tasksOf(doc).filter((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
+    const loose = shownOf(input, doc).filter((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
     return shown2([part("none", null, [], 0, byStage(loose).map((e) => cardOf2(input, e, null)), inInbox(null))], true);
   }
   return allSections(input, doc, statusOf3);
 }
 function allSections(input, doc, statusOf3) {
-  const open = tasksOf(doc).filter((entry) => stageOf(entry) !== "done");
+  const open = shownOf(input, doc).filter((entry) => stageOf(entry) !== "done");
   const tops = input.tree.roots.filter((node) => statusOf3(node.name) !== "done").map((node) => input.tree.find(node.name));
   const parts = tops.map((top) => {
     const branch = input.tree.all().filter((p) => p.path.length >= 1 && projectKey(p.path[0]) === projectKey(top.node.name) && statusOf3(p.node.name) !== "done").map((p) => p.node.name);
@@ -5521,13 +5668,13 @@ function projectSections(input, doc, placed, statusOf3, history = false) {
   const whole = subprojectsOn(input.state) || placed.node.folder;
   const branch = whole ? input.tree.all().filter((p) => p.path.length > top && p.path.slice(0, top).every((n, i) => projectKey(n) === projectKey(placed.path[i])) && (closed || statusOf3(p.node.name) !== "done")) : [];
   const write = (project) => closed ? null : inInbox(project);
-  const own = projectPart(OWN, { ...placed, title: null }, [], 0, byStage(tasksNaming(doc, placed.node.name, closed)).map((e) => cardOf2(input, e, placed.node.name)), write(placed.node.name));
-  const subs = branch.map((p) => projectPart(`project:${p.node.name}`, p, p.path.slice(top), p.path.length - top, byStage(tasksNaming(doc, p.node.name, closed)).map((e) => cardOf2(input, e, p.node.name)), write(p.node.name)));
+  const own = projectPart(OWN, { ...placed, title: null }, [], 0, byStage(tasksNaming(input, doc, placed.node.name, closed)).map((e) => cardOf2(input, e, placed.node.name)), write(placed.node.name));
+  const subs = branch.map((p) => projectPart(`project:${p.node.name}`, p, p.path.slice(top), p.path.length - top, byStage(tasksNaming(input, doc, p.node.name, closed)).map((e) => cardOf2(input, e, p.node.name)), write(p.node.name)));
   return shown2([own, ...subs], !closed);
 }
 function doneSections(input, doc, statusOf3) {
   const done = input.tree.all().filter((p) => statusOf3(p.node.name) === "done");
-  return shown2(done.map((p) => part(`project:${p.node.name}`, p.node.name, p.path, p.path.length, tasksNaming(doc, p.node.name, true).map((e) => cardOf2(input, e, p.node.name)), null)), false);
+  return shown2(done.map((p) => part(`project:${p.node.name}`, p.node.name, p.path, p.path.length, tasksNaming(input, doc, p.node.name, true).map((e) => cardOf2(input, e, p.node.name)), null)), false);
 }
 var OWN = "own";
 function part(key, title, path, depth, cards, newTask2, takes2 = true) {
@@ -5811,8 +5958,9 @@ function viewChoice(state, ask) {
   };
 }
 function firstViewOf(state, wide, note, title, branches, rows, split2 = false) {
-  const node = note ? "note" : state.selected === void 0 || state.selected === "all" ? null : state.selected;
-  return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches, rows, split: split2 });
+  const chosen = note ? "note" : state.selected === void 0 || state.selected === "all" ? null : state.selected;
+  const node = !note && state.topic ? topicNode(state.topic, chosen) : chosen;
+  return viewChoice(state, { node, closed: chosen === "done", wide, note, title, branches: !note && branches, rows, split: split2 });
 }
 function toggledSubprojects(state) {
   return { ...state, subprojects: !subprojectsOn(state) };
@@ -9170,8 +9318,8 @@ var TaskRules = class {
         const at = named.findIndex((k) => sameKey2(k, key));
         return at >= 0 ? at : named.push(key) - 1;
       };
-      const lineOf = (key) => doc.lineOf(this.entryOf(doc, key));
-      const plan = now.filter((step) => !(MOVES.has(step.change.kind) && now.some((other) => MOVES.has(other.change.kind) && isUnder(step.key, other.key)))).sort((a, b) => lineOf(a.key) - lineOf(b.key)).map((step) => ({ change: step.change, own: tagOf(step.key), refs: refsOf(step.change).map((ref) => ref === null ? null : tagOf(ref)) }));
+      const lineOf2 = (key) => doc.lineOf(this.entryOf(doc, key));
+      const plan = now.filter((step) => !(MOVES.has(step.change.kind) && now.some((other) => MOVES.has(other.change.kind) && isUnder(step.key, other.key)))).sort((a, b) => lineOf2(a.key) - lineOf2(b.key)).map((step) => ({ change: step.change, own: tagOf(step.key), refs: refsOf(step.change).map((ref) => ref === null ? null : tagOf(ref)) }));
       const { doc: tagged, tags } = EntryTags.tag(doc, named.map((key) => this.entryOf(doc, key)));
       let current = tagged;
       for (const { change: change2, own, refs } of plan) {
@@ -9687,6 +9835,7 @@ var TaskReads = class {
     const levels = this.itemLevels(new ProjectIndex(tree), false);
     const today = s?.today ?? this.today();
     const boundary = s?.boundary ?? this.rules.moment().boundary;
+    const found = topicFound(node, this.source.screen());
     return projectsView({
       doc: s?.doc ?? null,
       tree,
@@ -9695,7 +9844,8 @@ var TaskReads = class {
       state: this.source.screen(),
       item: (entry) => toItem(entry, today, levels, null, boundary),
       listName: (list) => this.listName(list),
-      ...node !== void 0 && { node }
+      ...node !== void 0 && { node },
+      ...found !== null && { shows: topicShows(found) }
     });
   }
   /** The funnel's view as this device shows it; without a file, no filter and the panel's fixed rows. */
@@ -9706,17 +9856,18 @@ var TaskReads = class {
     const state = this.source.screen();
     const tree = s ? projectTreeOf(s.doc) : ProjectTree.EMPTY;
     const node = chosenNode(state, tree);
-    const filter = node === null ? null : this.filterOf(node, tree, s?.doc ?? null, true);
+    const context = state.topic ? topicNode(state.topic, node) : node;
+    const filter = context === null ? null : this.filterOf(context, tree, s?.doc ?? null, true);
     const closed = node !== null && nodeHeader(node, tree, s?.doc ?? null).closed;
-    const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows, split: this.split() });
+    const view = viewChoice(state, { node: context, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows, split: this.split() });
     const reason = panelReason(state);
     return {
       filter,
       view,
       panel: { rows: panelRows(tree, s?.doc ?? null, state), open: reason !== null, reason, docked: wide, dimCloses: reason === "button" && !wide, missing: s === null },
       plus: plusOf(view.mode, reason !== null),
-      topRow: node !== null || view.mode !== "twoColumns",
-      searchPaths: searchShowsPaths(node),
+      topRow: context !== null || view.mode !== "twoColumns",
+      searchPaths: searchShowsPaths(context),
       place: funnelPlaceOf(state.place, this.split())
     };
   }
@@ -9771,16 +9922,29 @@ var TaskReads = class {
     return { kind: "screen", screen, clearsFilter: this.filterHides(s, item, at.node) };
   }
   filterHides({ doc }, item, filter) {
+    const shows = this.shownTest(filter, doc);
+    const entry = this.rules.named(doc, item.key) ?? doc.find(item.key.section, item.key.index, item.key.path);
+    if (shows === null || !entry) return false;
+    const top = entry.path.length === 0 ? entry : doc.find(entry.section, entry.index, []);
+    return top !== void 0 && !shows(top);
+  }
+  /**
+   * Which tasks at the top of their trees `filter` lets through, each with its whole tree: the node's (`filterTest`), and
+   * under a topic's context only the trees holding a task of the topic (`topicShows`), both at once; null: every one.
+   */
+  shownTest(filter, doc) {
     const tree = projectTreeOf(doc);
     const node = filterNode(filter, tree);
-    const entry = this.rules.named(doc, item.key) ?? doc.find(item.key.section, item.key.index, item.key.path);
-    if (node === null || !entry) return false;
-    const top = entry.path.length === 0 ? entry : doc.find(entry.section, entry.index, []);
-    return top !== void 0 && !filterTest(node, tree, doc, this.subprojects())(top);
+    const found = topicFound(filter, this.source.screen());
+    const byNode = node === null ? null : filterTest(node, tree, doc, this.subprojects());
+    const byTopic = found === null ? null : topicShows(found);
+    if (byNode === null || byTopic === null) return byNode ?? byTopic;
+    return (entry) => byNode(entry) && byTopic(entry);
   }
   filterOf(node, tree, doc, clearable) {
     const { title, menu, project } = nodeHeader(node, tree, doc);
-    return { node, title, menu, clearable, project, emptyLabel: PROJECTS_WORDS.noTasks };
+    const topic = topicFound(node, this.source.screen()) === null ? null : this.source.screen().topic;
+    return { node, title: topic?.text ?? title, menu: topic ? null : menu, clearable, project, emptyLabel: PROJECTS_WORDS.noTasks };
   }
   priorityLevels() {
     return this.rules.priorityLevels();
@@ -10171,9 +10335,8 @@ var TaskReads = class {
    * task, and how each is drawn, without the folder mark under a project.
    */
   filtered({ doc, today }, filter) {
-    const tree = projectTreeOf(doc);
-    const node = filterNode(filter, tree);
-    const shows = node === null ? () => true : filterTest(node, tree, doc, this.subprojects());
+    const node = filterNode(filter, projectTreeOf(doc));
+    const shows = this.shownTest(filter, doc) ?? (() => true);
     return { shows, item: this.itemOf(today, doc, node === null || projectOfNode(node) === null) };
   }
   /** The item of a task of `doc`, its subtasks below it, its projects as `doc`'s tree has them; `mark`, the card shows the folder mark. */
@@ -10255,7 +10418,7 @@ var TaskWrites = class {
   createWithId(text, priority, place, repeat, labels = [], project, filter, description) {
     return {
       operation: this.rules.withDescription(
-        place.kind === "projects" ? this.createInProjects(text, priority, place, repeat, labels, project) : filter !== null && filter !== void 0 && !this.rules.isBlank(text) ? (doc, today, settings, boundary) => this.rules.placeNew(text, priority, shownPlace(doc, place, filter, today, this.reads.subprojects()), repeat, labels, project)(doc, today, settings, boundary) : this.rules.createInPlace(text, priority, place, repeat, labels, project),
+        place.kind === "projects" ? this.createInProjects(text, priority, place, repeat, labels, project) : filter !== null && filter !== void 0 && !this.rules.isBlank(text) ? (doc, today, settings, boundary) => this.rules.placeNew(text, priority, shownPlace(doc, place, this.reads.shownTest(filter, doc), today), repeat, labels, project)(doc, today, settings, boundary) : this.rules.createInPlace(text, priority, place, repeat, labels, project),
         description
       ),
       answer: (change2) => {
@@ -10638,11 +10801,10 @@ var TaskWrites = class {
   }
   /** A drop at a section's end of a filtered list: right after the last task of the section the filter shows (`afterShown`). */
   shownDrop(s, read, filter, tasks) {
-    const tree = projectTreeOf(s.doc);
-    const node = filterNode(filter, tree);
-    if (node === null) return read;
+    const shows = this.reads.shownTest(filter, s.doc);
+    if (shows === null) return read;
     const carried = new Set(tasks.map((task) => this.rules.entryOf(s.doc, task.key).id));
-    return { ...read, before: afterShown(s.doc, read.list, read.group, filterTest(node, tree, s.doc, this.reads.subprojects()), carried) };
+    return { ...read, before: afterShown(s.doc, read.list, read.group, shows, carried) };
   }
   /**
    * A carry let go in a list under a filter it opened on its way (`carryAt` over a row, so the filter differs from the
@@ -10701,13 +10863,10 @@ var TaskWrites = class {
     }
   }
 };
-function shownPlace(doc, place, filter, today, subprojects) {
-  if (place.kind !== "list" && place.kind !== "day" || place.before !== null) return place;
-  const tree = projectTreeOf(doc);
-  const node = filterNode(filter, tree);
-  if (node === null) return place;
+function shownPlace(doc, place, shows, today) {
+  if (place.kind !== "list" && place.kind !== "day" || place.before !== null || shows === null) return place;
   const list = place.kind === "list" ? place.list : dayColumn(place.date, today, doc.daySoon()).list;
-  return { ...place, before: afterShown(doc, list, place.group, filterTest(node, tree, doc, subprojects)) };
+  return { ...place, before: afterShown(doc, list, place.group, shows) };
 }
 
 // core/application/TaskIdentity.ts
@@ -10903,6 +11062,8 @@ var TaskServiceImpl = class {
     this.unsubscribeSettings = null;
     this.unsubscribeProjects = null;
     this.normalized = null;
+    /** The document the topic's tasks were last followed in; null until the first read, which finds them again by their lines. */
+    this.topicDoc = null;
     this.rules = new TaskRules(settings, clock, identity, true, { list: () => legacyProjects.list(), ready: () => legacyProjects.ready?.() ?? true });
     this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows);
     this.writes = new TaskWrites(this.rules, this.reads);
@@ -11008,7 +11169,15 @@ var TaskServiceImpl = class {
     return funnelPlaceOf(this.projectsScreenStore.get().place, this.settings.get().soonSplit);
   }
   async clearProjectFilter() {
-    this.keepScreen(cleared(this.projectsScreenStore.get()));
+    this.keepScreen(everyFilterCleared(this.projectsScreenStore.get()));
+  }
+  async clearFilter() {
+    this.keepScreen(filterCleared(this.projectsScreenStore.get()));
+  }
+  async setTopicFilter(text, taskIds) {
+    const s = await this.snapshotOrNull();
+    const state = this.projectsScreenStore.get();
+    this.keepScreen(s ? topicStarted(state, text, taskIds, s.doc) : topicCleared(state));
   }
   async setProjectsPanel(open) {
     const state = this.projectsScreenStore.get();
@@ -11459,6 +11628,7 @@ var TaskServiceImpl = class {
    */
   async mutate(operation, record = true) {
     if (!operation) return null;
+    if (this.topicDoc === null && this.projectsScreenStore.get().topic) await this.snapshotOrNull();
     const at = this.rules.moment();
     let failure = null;
     let change2 = null;
@@ -11478,6 +11648,8 @@ var TaskServiceImpl = class {
     const { before, written, ids } = change2;
     this.normalized = { text: written.text, today: at.today, reading: at.reading, doc: written.after, changed: false };
     if (record) this.history?.record(before, written.text, { before: ids, after: this.rules.idsOf(written.text) });
+    this.keepScreen(topicFollowed(this.projectsScreenStore.get(), written.before, written.after));
+    this.topicDoc = written.after;
     return { before: written.before, after: written.after };
   }
   async snapshot() {
@@ -11489,7 +11661,17 @@ var TaskServiceImpl = class {
     const at = this.rules.moment();
     const text = await this.store.read();
     if (text === null) return null;
-    return { text, doc: this.normalizedOf(text, at).doc, today: at.today, boundary: at.boundary };
+    const { doc } = this.normalizedOf(text, at);
+    this.followTopic(doc);
+    return { text, doc, today: at.today, boundary: at.boundary };
+  }
+  /** The topic's tasks in `doc`: found again by their lines at the first read, their lines followed after (`TopicFilterState`). */
+  followTopic(doc) {
+    if (doc === this.topicDoc) return;
+    const state = this.projectsScreenStore.get();
+    const followed = this.topicDoc === null ? topicRestored(state, doc) : topicLines(state, doc);
+    this.topicDoc = doc;
+    if (followed !== state) this.projectsScreenStore.set(followed);
   }
   /** The text parsed and normalized, kept until the text, the day or the settings it is read by change. */
   normalizedOf(text, at) {
@@ -11898,7 +12080,9 @@ var TASKS = {
     c.keepProjectsScreen(gestureGone(c.projectsScreen));
     return funnelPlaceOf(c.projectsScreen.place, c.settings.soonSplit);
   },
-  clearProjectFilter: (c) => c.keepProjectsScreen(cleared(c.projectsScreen)),
+  clearProjectFilter: (c) => c.keepProjectsScreen(everyFilterCleared(c.projectsScreen)),
+  clearFilter: (c) => c.keepProjectsScreen(filterCleared(c.projectsScreen)),
+  setTopicFilter: (c, [text, ids]) => c.keepProjectsScreen(c.hasTasks() ? topicStarted(c.projectsScreen, text, ids, c.snapshot().doc) : topicCleared(c.projectsScreen)),
   setProjectsPanel: (c, [open]) => {
     if (c.projectsScreen.panelOpen === true !== (open === true)) c.keepProjectsScreen({ ...c.projectsScreen, panelOpen: open === true });
   },

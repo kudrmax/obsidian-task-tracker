@@ -54,6 +54,7 @@ import { originOf } from "./projectsLift";
 import { DEFAULT_LIST_SHARE, DIVIDER_SNAP, dividerAt, LIST_WIDTHS, listShareOf, listWidths, treeWidths } from "./listWidth";
 import { foundDrawsDone, screenCardFrom, screenListColumn, screenListDoes, searchShowsPaths } from "./screenLists";
 import { missingFileWords, pickedWords } from "./screenWords";
+import { topicCleared, topicStarted } from "./topicFilter";
 import { type LinkQuery, linkQuery, noteOfLink, noteSuggestions, type VaultNote, withNoteLink } from "./notes";
 import { fitLevel, gapAt, groupPlaceOf, type Header, levelsBetween, type ListCard, placeOfDrop, sameGap, subtreeEnd } from "./nesting";
 import type { Clock, SettingsStore } from "./ports";
@@ -65,7 +66,7 @@ import { ProjectIndex, projectNotesOfTexts, projectTreeOf } from "./projects";
 import { noteTags } from "../domain/NoteTags";
 import { ProjectTree } from "../domain/ProjectTree";
 import { projectsPlusPlace, projectsTakes } from "./projectsDrop";
-import { cleared, PROJECTS_HOVER_MS, PROJECTS_INDENT, panelRows, picked, projectNodeOf, projectOfNode, projectsDrop, projectsGap, projectsLevels, hovered, renamedIn, selected, tapped, unfolded } from "./projectsScreen";
+import { everyFilterCleared, filterCleared, PROJECTS_HOVER_MS, PROJECTS_INDENT, panelRows, picked, projectNodeOf, projectOfNode, projectsDrop, projectsGap, projectsLevels, hovered, renamedIn, selected, tapped, unfolded } from "./projectsScreen";
 import { keyId } from "./taskKeys";
 import { MOST_CARD_COLORS } from "./marks";
 import { type Read, type Snapshot, TaskReads } from "./TaskReads";
@@ -494,7 +495,9 @@ const TASKS: Readonly<Record<string, Handler>> = {
 		c.keepProjectsScreen(gestureGone(c.projectsScreen));
 		return funnelPlaceOf(c.projectsScreen.place, c.settings.soonSplit);
 	},
-	clearProjectFilter: (c) => c.keepProjectsScreen(cleared(c.projectsScreen)),
+	clearProjectFilter: (c) => c.keepProjectsScreen(everyFilterCleared(c.projectsScreen)),
+	clearFilter: (c) => c.keepProjectsScreen(filterCleared(c.projectsScreen)),
+	setTopicFilter: (c, [text, ids]) => c.keepProjectsScreen(c.hasTasks() ? topicStarted(c.projectsScreen, text as string, ids as readonly string[], c.snapshot().doc) : topicCleared(c.projectsScreen)),
 	setProjectsPanel: (c, [open]) => {
 		if ((c.projectsScreen.panelOpen === true) !== (open === true)) c.keepProjectsScreen({ ...c.projectsScreen, panelOpen: open === true });
 	},
