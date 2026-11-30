@@ -45,7 +45,6 @@ describe("toItem", () => {
 			repeat: null,
 			open: true,
 			repeatable: true,
-			priority: null,
 			labels: [],
 			colors: [],
 			group: null,
@@ -55,7 +54,7 @@ describe("toItem", () => {
 			isSubtask: false,
 			day: T,
 			repeatDay: T,
-			can: { postpone: true, removeDue: false, remind: true, setPriority: true, setLabels: true, stop: false, addDescription: true, fold: false, resize: true, setProject: true, firstStep: true },
+			can: { postpone: true, removeDue: false, remind: true, stop: false, addDescription: true, fold: false, resize: true, setProject: true, firstStep: true },
 			drawnOn: null,
 			card: { text: "Slotted today", title: "Slotted today", over: null, step: null, inProgress: true, hasDescription: false, colors: [] },
 			block: { text: "Slotted today", title: "Slotted today", step: null },
@@ -141,14 +140,16 @@ describe("toItem on a day", () => {
 	});
 
 	it("may be put off unless done, and its due date taken off unless it has none or today's", () => {
-		const pick = ({ postpone, removeDue, remind, setPriority, setLabels }: ReturnType<typeof toItem>["can"]) => ({ postpone, removeDue, remind, setPriority, setLabels });
+		const pick = ({ postpone, removeDue, remind }: ReturnType<typeof toItem>["can"]) => ({ postpone, removeDue, remind });
 		expect(d.tasks("now").map((e) => pick(toItem(e, T).can))).toEqual([
-			{ postpone: true, removeDue: false, remind: false, setPriority: true, setLabels: true },
-			{ postpone: true, removeDue: false, remind: false, setPriority: true, setLabels: true },
-			{ postpone: true, removeDue: true, remind: false, setPriority: true, setLabels: true },
+			{ postpone: true, removeDue: false, remind: false },
+			{ postpone: true, removeDue: false, remind: false },
+			{ postpone: true, removeDue: true, remind: false },
 		]);
-		expect(pick(toItem(d.tasks("soon")[0], T).can)).toEqual({ postpone: true, removeDue: false, remind: false, setPriority: true, setLabels: true });
-		expect(pick(toItem(d.tasks("done")[0], T).can)).toEqual({ postpone: false, removeDue: true, remind: false, setPriority: true, setLabels: true });
+		expect(pick(toItem(d.tasks("soon")[0], T).can)).toEqual({ postpone: true, removeDue: false, remind: false });
+		expect(pick(toItem(d.tasks("done")[0], T).can)).toEqual({ postpone: false, removeDue: true, remind: false });
+		expect(toItem(d.tasks("now")[0], T).can).not.toHaveProperty("setPriority");
+		expect(toItem(d.tasks("now")[0], T).can).not.toHaveProperty("setLabels");
 	});
 
 	it("has a title with each link's word in its place", () => {
@@ -161,27 +162,24 @@ describe("toItem on a day", () => {
 	});
 });
 
-describe("toItem with priority levels", () => {
-	const RED = { prefix: "p1", color: "red" } as const;
-	const levelOf = itemLevels([RED], []);
-
-	it("gives the level of the task's prefix, none without one", () => {
-		const d = TaskDocument.parse("## Now\n- [ ] p1 A\n- [ ] B\n", SECTIONS, { ...M, priorities: ["p1"] });
-		expect(toItem(d.tasks("now")[0], T, levelOf)).toMatchObject({ text: "A", priority: RED });
-		expect(toItem(d.tasks("now")[1], T, levelOf).priority).toBeNull();
+describe("toItem of a title starting with p1 (issue #73)", () => {
+	it("keeps the p1 in its text and paints nothing for it", () => {
+		const d = TaskDocument.parse("## Now\n- [ ] p1 A\n", SECTIONS, { ...M });
+		const item = toItem(d.tasks("now")[0], T, itemLevels([]));
+		expect(item).toMatchObject({ text: "p1 A", title: "p1 A", colors: [] });
+		expect(item).not.toHaveProperty("priority");
 	});
 });
 
 describe("toItem with labels", () => {
-	const RED = { prefix: "p1", color: "red" } as const;
 	const URGENT = { name: "Срочное", color: "orange", titlePrefix: "" } as const;
 	const IMPORTANT = { name: "Важное", color: "red", titlePrefix: "" } as const;
-	const levels = itemLevels([RED], [IMPORTANT, URGENT]);
-	const markers = { ...M, priorities: ["p1"], labelTag: "label", labels: ["Важное", "Срочное"] };
+	const levels = itemLevels([IMPORTANT, URGENT]);
+	const markers = { ...M, labelTag: "label", labels: ["Важное", "Срочное"] };
 
 	it("gives the task's labels in the settings' order, whatever order the line has them in", () => {
 		const d = TaskDocument.parse("## Now\n- [ ] A #label/Срочное #label/Важное\n", SECTIONS, markers);
-		expect(toItem(d.tasks("now")[0], T, levels)).toMatchObject({ text: "A", labels: [IMPORTANT, URGENT], priority: null, colors: [IMPORTANT.color, URGENT.color] });
+		expect(toItem(d.tasks("now")[0], T, levels)).toMatchObject({ text: "A", labels: [IMPORTANT, URGENT], colors: [IMPORTANT.color, URGENT.color] });
 	});
 
 	/** Max, issue #71: a folded card shows its task's labels and its shown step's together. */
@@ -192,9 +190,9 @@ describe("toItem with labels", () => {
 		expect(b.card.colors).toEqual([]);
 	});
 
-	it("gives a task with a priority no labels, though its line has both", () => {
+	it("gives a title starting with p1 its labels and their colours", () => {
 		const d = TaskDocument.parse("## Now\n- [ ] p1 A #label/Срочное\n", SECTIONS, markers);
-		expect(toItem(d.tasks("now")[0], T, levels)).toMatchObject({ priority: RED, labels: [], colors: [RED.color] });
+		expect(toItem(d.tasks("now")[0], T, levels)).toMatchObject({ text: "p1 A", labels: [URGENT], colors: [URGENT.color] });
 	});
 });
 
@@ -202,9 +200,8 @@ describe("toItem with labels' prefixes", () => {
 	const FIRE = { name: "Fire", color: "red", titlePrefix: "🔥" } as const;
 	const CLOCK = { name: "Clock", color: "orange", titlePrefix: " ⏰ " } as const;
 	const URGENT = { name: "Urgent", color: "blue", titlePrefix: "СРОЧНО" } as const;
-	const P1 = { prefix: "p1", color: "red" } as const;
-	const levels = itemLevels([P1], [FIRE, CLOCK, URGENT]);
-	const markers = { ...M, collapsed: "📁", priorities: ["p1"], labelTag: "label", labels: ["Fire", "Clock", "Urgent"] };
+	const levels = itemLevels([FIRE, CLOCK, URGENT]);
+	const markers = { ...M, collapsed: "📁", labelTag: "label", labels: ["Fire", "Clock", "Urgent"] };
 	const parsed = (text: string) => TaskDocument.parse(text, SECTIONS, markers);
 
 	it("shows the title with the prefixes in the settings' order, and keeps the task's own text and title as written", () => {
@@ -224,16 +221,16 @@ describe("toItem with labels' prefixes", () => {
 		expect(item.shownTitle).toBe("🔥 Trip");
 	});
 
-	it("shows no prefix on a task with a priority, though its line has a label too", () => {
+	it("shows the label's prefix before a title starting with p1", () => {
 		const d = parsed("## Now\n- [ ] p1 A #label/Fire\n");
 		const item = toItem(d.tasks("now")[0], T, levels);
-		expect(item).toMatchObject({ title: "A", shownTitle: "A" });
-		expect(item.card).toMatchObject({ text: "A", title: "A" });
+		expect(item).toMatchObject({ title: "p1 A", shownTitle: "🔥 p1 A" });
+		expect(item.card).toMatchObject({ text: "🔥 p1 A", title: "🔥 p1 A" });
 	});
 
 	it("shows no prefix where the levels leave prefixes out: the phone's door", () => {
 		const d = parsed("## Now\n- [ ] A #label/Fire\n");
-		const item = toItem(d.tasks("now")[0], T, itemLevels([P1], [FIRE], undefined, false));
+		const item = toItem(d.tasks("now")[0], T, itemLevels([FIRE], undefined, false));
 		expect(item).toMatchObject({ shownTitle: "A" });
 		expect(item.card).toMatchObject({ text: "A", title: "A" });
 		expect(item.block).toMatchObject({ text: "A", title: "A" });

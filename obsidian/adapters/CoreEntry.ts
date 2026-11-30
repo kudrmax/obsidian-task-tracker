@@ -6,7 +6,7 @@ import { ListCards } from "./ListCards";
 import { projectPageOf, repeatPageFor } from "./menuModel";
 import type { ScreenDrawing } from "./ScreenDrawing";
 
-const NO_DRAFT: EntryDraft = { level: null, labels: [], projects: [], descriptionLine: null, section: false, repeat: null };
+const NO_DRAFT: EntryDraft = { labels: [], projects: [], descriptionLine: null, section: false, repeat: null };
 const ENTRY_LISTS: readonly ListId[] = ["day", "soon", "soonFar", "soonNear", "inbox", "backlog"];
 /** A field with no Project button of its own (a subtask's, a section's name): an empty page, never drawn. */
 const NO_PROJECT_PAGE: MenuProject = { current: null, options: [], none: true, noneLabel: "", value: "", disabled: true, newLabel: "" };
@@ -142,13 +142,6 @@ export class CoreEntry {
 		return this.draftOf(this.session.state!);
 	}
 
-	/** What is set once the flag's level `prefix` is tapped, as the core's quick entry toggles it. */
-	level(field: EntryField, draft: EntryDraft, text: string, prefix: string): EntryDraft {
-		this.follow(field, draft, text);
-		this.session.togglePriority(prefix);
-		return this.draftOf(this.session.state!);
-	}
-
 	/** What is set once the bar's Project page's `name` is tapped, as the core's quick entry toggles it. */
 	project(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft {
 		this.follow(field, draft, text);
@@ -165,8 +158,7 @@ export class CoreEntry {
 		const state = this.follow(field, draft, text);
 		return {
 			bar: state.bar,
-			levels: state.marks.tiles.levels.map((tile) => ({ prefix: tile.mark.prefix, color: tile.mark.color, on: tile.on, enabled: tile.enabled })),
-			labels: state.marks.tiles.labels.map((tile) => ({ name: tile.mark.name, color: tile.mark.color, on: tile.on, enabled: tile.enabled })),
+			labels: state.marks.tiles.labels.map((tile) => ({ name: tile.mark.name, color: tile.mark.color, on: tile.on })),
 			tint: state.marks.tint,
 			project: projectPageOf(state.project?.page ?? NO_PROJECT_PAGE),
 			where: state.place && { id: state.place.kind, title: this.core.tasks.placementTitle(state.place) },
@@ -283,7 +275,6 @@ export class CoreEntry {
 
 	private setDraft(draft: EntryDraft): void {
 		const state = () => this.session.state!;
-		if (draft.level !== state().priority) this.session.setPriority(draft.level);
 		if (!sameNames(draft.labels, state().labels)) this.session.setLabels(draft.labels);
 		this.setProjects(draft.projects);
 		if (draft.descriptionLine !== null && draft.descriptionLine !== state().description) {
@@ -306,7 +297,7 @@ export class CoreEntry {
 	}
 
 	private draftOf(state: EntryState): EntryDraft {
-		return { level: state.priority, labels: state.labels, projects: this.projectsOf(state), descriptionLine: state.description, section: state.section === true, repeat: state.repeat };
+		return { labels: state.labels, projects: this.projectsOf(state), descriptionLine: state.description, section: state.section === true, repeat: state.repeat };
 	}
 
 	/** The engine's field for the core's: a list's gap as the card it goes before, a slot as its minute, a stack by its task. */

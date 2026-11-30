@@ -3,7 +3,7 @@ import { menuButton, menuFrames, menuNow } from "../lib/menu.mjs";
 
 /**
  * E4, what the task menu's taps do (F113, F115, F116, F118, F128; the design's «Меню задачи», «Подтверждение Delete и
- * Won’t do», «Срок: выбор даты»): a level set and taken off by its tile, the card recoloured; Won't do and Delete ask in
+ * Won’t do», «Срок: выбор даты»): Won't do and Delete ask in
  * place (Cancel puts the menu back, the confirming button and, on the Mac, Enter act), Today and Tomorrow and a picked day
  * put the task off, Remove due date takes its day; the Reminder page sets a timed task's kind. What is written is read from
  * the tasks file.
@@ -11,7 +11,7 @@ import { menuButton, menuFrames, menuNow } from "../lib/menu.mjs";
 export default {
 	name: "e11-menu-flows",
 	features: ["E4: the menu's flows (F113, F115, F116, F118, F128)"],
-	cases: ["priority", "questions", "question in a small window", "pick a date", "reminder"],
+	cases: ["questions", "question in a small window", "pick a date", "reminder"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const press = async (words) => {
@@ -27,28 +27,12 @@ export default {
 			await tap(await cardBy(t, name, list));
 			await t.sleep(400);
 		};
-		if (item === "priority") {
-			await open();
-			await press("p2");
-			await t.sleep(300);
-			t.expect(/- \[.\] p2 /.test(await line(title)), `p2 written: ${await line(title)}`);
-			const card = await t.cdp.eval(`[...document.querySelectorAll("[data-list=day] .tc-card")].find((c) => c.textContent.includes(${JSON.stringify(title)}))?.dataset.priority ?? null`);
-			t.expect(card === "orange", `the card takes the level's colour: ${card}`);
-			await open();
-			const now = await menuNow(t);
-			const on = await t.cdp.eval(`[...document.querySelectorAll(".tc-menu-layer .tc-menu-tile.is-on")].map((b) => b.textContent + (b.querySelector(".tc-menu-badge") ? "×" : ""))`);
-			t.expect(JSON.stringify(on) === JSON.stringify(["p2×"]), `the level the task has is on, with its cross: ${JSON.stringify(on)} ${JSON.stringify(now?.words)}`);
-			await t.shot("level-on");
-			await press("p2");
-			await t.sleep(300);
-			t.expect(!/ p2 /.test(await line(title)), `a tap on the level it has takes it off: ${await line(title)}`);
-		}
 		if (item === "questions") {
 			await open();
 			await press("Won’t do");
 			const asked = await menuNow(t);
 			t.expect(asked?.question === `Won’t do “${title}”?`, `Won't do asks in place, naming the task: ${asked?.question}`);
-			t.expect(asked && !asked.words.includes("Done") && asked.words.includes("Delete") && asked.words.includes("p1"), `the question takes the status tiles' place, the rest of the menu stays: ${JSON.stringify(asked?.words)}`);
+			t.expect(asked && !asked.words.includes("Done") && asked.words.includes("Delete") && asked.words.includes("Tomorrow"), `the question takes the status tiles' place, the rest of the menu stays: ${JSON.stringify(asked?.words)}`);
 			await t.shot("ask-wontdo");
 			await press("Cancel");
 			t.expect((await menuNow(t))?.words.includes("Done"), "Cancel puts the menu back as it was");
@@ -60,7 +44,7 @@ export default {
 			await press("Delete");
 			const asked2 = await parts();
 			const sideOf = (all, word) => all.find((p) => p.words.includes(word))?.above ?? null;
-			t.expect(["Done", "p1", "Tomorrow", "Rename"].every((w) => sideOf(beforeAsk, w) === sideOf(asked2, w)), `the question keeps every group on its side of the copy: ${JSON.stringify(beforeAsk.map((p) => [p.above, p.words.slice(0, 3)]))} → ${JSON.stringify(asked2.map((p) => [p.above, p.words.slice(0, 3)]))}`);
+			t.expect(["Done", "Tomorrow", "Rename"].every((w) => sideOf(beforeAsk, w) === sideOf(asked2, w)), `the question keeps every group on its side of the copy: ${JSON.stringify(beforeAsk.map((p) => [p.above, p.words.slice(0, 3)]))} → ${JSON.stringify(asked2.map((p) => [p.above, p.words.slice(0, 3)]))}`);
 			t.expect(asked2.every((p) => p.bar === 0), `no part shows a scrollbar: ${JSON.stringify(asked2.map((p) => p.bar))}`);
 			const del = await menuNow(t);
 			t.expect(del?.question === `Delete “${title}”?` && del.words.includes("Done"), `Delete asks in place of its row: ${del?.question}`);
@@ -97,7 +81,7 @@ export default {
 			await t.sleep(300);
 			const after = await parts();
 			const sideOf = (all, word) => all.find((p) => p.words.includes(word))?.above ?? null;
-			t.expect(["Done", "p1", "Tomorrow", "Rename", "Open in Obsidian"].every((w) => sideOf(before, w) === sideOf(after, w)), `the question keeps every group on its side of the copy: ${JSON.stringify(before.map((p) => [p.above, p.words.slice(0, 2)]))} → ${JSON.stringify(after.map((p) => [p.above, p.words.slice(0, 2)]))}`);
+			t.expect(["Done", "Tomorrow", "Rename", "Open in Obsidian"].every((w) => sideOf(before, w) === sideOf(after, w)), `the question keeps every group on its side of the copy: ${JSON.stringify(before.map((p) => [p.above, p.words.slice(0, 2)]))} → ${JSON.stringify(after.map((p) => [p.above, p.words.slice(0, 2)]))}`);
 			t.expect(after.every((p) => !p.scrolls || p.hidden), `a part that must scroll shows no scrollbar: ${JSON.stringify(after.map((p) => [p.scrolls, p.hidden]))}`);
 			const ask = await t.cdp.eval(`(() => { const a = document.querySelector(".tc-menu-layer .tc-menu-ask"); const p = a.closest(".tc-panel"); const r = a.getBoundingClientRect(); const q = p.getBoundingClientRect(); return { inside: r.top >= q.top - 1 && r.bottom <= q.bottom + 1 }; })()`);
 			t.expect(ask.inside, "the question shows whole in its part");

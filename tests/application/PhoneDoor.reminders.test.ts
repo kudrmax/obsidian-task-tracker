@@ -21,7 +21,7 @@ describe("the phone door's.reminders", () => {
 		);
 		const list = phone.reminders(text, at(4, 9));
 		expect(list.map((r) => [r.title, r.body, r.kind, r.date])).toEqual([
-			["Call Mom", "10:00–11:00", "notification", "2026-11-04"],
+			["p1 Call Mom", "10:00–11:00", "notification", "2026-11-04"],
 			["Wake", "12:00", "alarm", "2026-11-04"],
 			["Pinned", "13:30", "live", "2026-11-04"],
 		]);

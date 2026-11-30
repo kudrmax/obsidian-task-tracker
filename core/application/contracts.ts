@@ -3,7 +3,7 @@ import type { RepeatRule } from "../domain/Repeat";
 import type { EndList, GroupedList, GroupPlace } from "../domain/Lists";
 import type { Placement, TaskDraft } from "../domain/Placement";
 import type { LabelColor, LabelLevel } from "../domain/Label";
-import type { PresetColor, PriorityColor, PriorityLevel } from "../domain/Priority";
+import type { PresetColor, PriorityColor } from "../domain/Color";
 import type { DayColumn, DayRelation, TaskScreen } from "../domain/Days";
 import type { DueLabel } from "./dayLabels";
 import type { DayBoundary } from "../domain/DayBoundary";
@@ -91,11 +91,11 @@ export type { LabelPaint, ScreenBehaviour, SectionNames } from "../settings";
 export { DEFAULT_LIST_SHARE, DIVIDER_SNAP, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, treeWidths } from "./listWidth";
 export type { Clock } from "./ports";
 
-/** A priority level, its colours in the order the settings offer them. */
+/** A label, and the colours it may be drawn in, in the order the settings offer them. */
 export { CLEAR_COLOR, type LabelColor, type LabelLevel, labelTitle, prefixedTitle } from "../domain/Label";
-export { isPresetColor, PRIORITY_COLORS, type PresetColor, type PriorityColor, type PriorityLevel, usableColor } from "../domain/Priority";
+export { isPresetColor, PRIORITY_COLORS, type PresetColor, type PriorityColor, usableColor } from "../domain/Color";
 export type { DayColumn, DayRelation, EndList, GroupedList, GroupPlace, Placement, TaskDraft, TaskScreen };
-/** How a level's or a label's colour paints a card, and a calendar's an event, in either theme: every frontend draws the same shades. */
+/** How a label's colour paints a card, and a calendar's an event, in either theme: every frontend draws the same shades. */
 export { bgAlphaFor, eventColors, type EventColors, eventHex, inkOf, pastEventPaint, type PriorityShades, shadesOf, type Theme } from "./paints";
 /** A day as the screens name it (`Today`, `Tue, 3 Nov`), and a due date as a card's corner writes it. */
 export { dayTitle, type DueLabel, dueLabel } from "./dayLabels";
@@ -231,11 +231,9 @@ export interface TaskItem {
 	readonly open: boolean;
 	/** The task may be given a rule: an open task or subtask; a closed task repeats no more. */
 	readonly repeatable: boolean;
-	/** The level whose prefix starts the task's text, which `text` then goes without. */
-	readonly priority: PriorityLevel | null;
-	/** The labels the task is tagged with, in the settings' order; none while it has a priority, which wins on a line with both. */
+	/** The labels the task is tagged with, in the settings' order. */
 	readonly labels: readonly LabelLevel[];
-	/** The colours its card is drawn in: its priority's alone, else its labels' in the settings' order, at most `MOST_CARD_COLORS`; the first tints it. None without either. */
+	/** The colours its card is drawn in: its labels' in the settings' order, at most `MOST_CARD_COLORS`; the first tints it. None without labels. */
 	readonly colors: readonly PriorityColor[];
 	/** The section of its list it sits in; null outside any. */
 	readonly group: GroupName;
@@ -253,15 +251,12 @@ export interface TaskItem {
 	readonly repeatDay: LocalDate;
 	/**
 	 * What may be done to it: put off (not a done task), its due date taken off (one it has, not today's), a reminder (a task
-	 * on a time), a priority set (one without labels), labels set (one without a priority), stopped (a task that repeats and
-	 * may), a description added (one without any), its subtasks folded away (one with an open subtask).
+	 * on a time), stopped (a task that repeats and may), a description added (one without any), its subtasks folded away (one with an open subtask).
 	 */
 	readonly can: {
 		readonly postpone: boolean;
 		readonly removeDue: boolean;
 		readonly remind: boolean;
-		readonly setPriority: boolean;
-		readonly setLabels: boolean;
 		readonly stop: boolean;
 		readonly addDescription: boolean;
 		readonly fold: boolean;
@@ -310,7 +305,7 @@ export interface TaskItem {
  * open subtask (at any depth) is a card of two lines: `over` (the task's own title, small, in the caption colour) and its
  * next step's title. A tap anywhere opens the task's own menu, whose status tiles write the step (`TaskMenuModel.statusTasks`):
  * Done closes the step and the next one takes its place. The card keeps the task's own marks
- * (its counter, project, date, repeat, description, priority and labels), its pick and its drag. Any other card is one
+ * (its counter, project, date, repeat, description and labels), its pick and its drag. Any other card is one
  * line, the task's own title, a tap opening its own menu.
  */
 export interface TaskCard {
@@ -474,7 +469,6 @@ export class TasksFileMissingError extends Error {
 /** One change `applyAll` makes to a task: each kind does what the single call of that name does. */
 export type TaskChange =
 	| { readonly kind: "status"; readonly status: TaskStatus }
-	| { readonly kind: "priority"; readonly priority: string | null }
 	| { readonly kind: "labels"; readonly labels: readonly string[] }
 	| { readonly kind: "dueDate"; readonly date: LocalDate | null }
 	| { readonly kind: "postpone"; readonly date: LocalDate }
@@ -646,13 +640,7 @@ export interface QuickMove {
 	readonly date: LocalDate | null;
 }
 
-/** A level's tile: on when every task that may have a priority has this one. */
-export interface MenuLevel {
-	readonly level: PriorityLevel;
-	readonly on: boolean;
-}
-
-/** A label's tile: on when every task that may carry labels has it. */
+/** A label's tile: on when every task has it. */
 export interface MenuLabel {
 	readonly label: LabelLevel;
 	readonly on: boolean;
@@ -721,8 +709,8 @@ export interface MenuReminder {
 
 /** A row of the edit group. Project is in every menu, one task's and the bulk menu's, right after Section or where it would stand. */
 export type MenuEditId = "rename" | "reminder" | "description" | "repeat" | "section" | "project" | "subtask" | "firstStep";
-/** A task menu's groups: the statuses, the priorities, the labels, the moves, the edit rows, Open full screen and Open in Obsidian, Delete. */
-export type MenuGroupId = "statuses" | "levels" | "labels" | "moves" | "edits" | "opens" | "remove";
+/** A task menu's groups: the statuses, the labels, the moves, the edit rows, Open full screen and Open in Obsidian, Delete. */
+export type MenuGroupId = "statuses" | "labels" | "moves" | "edits" | "opens" | "remove";
 
 /**
  * A project the Project page offers, the whole tree in its order: `depth` its indent, `checked` while every task has it.
@@ -765,8 +753,7 @@ export interface MenuProject {
 
 /**
  * The menu of one task, or of several picked at once, as `TaskService.menu` and `bulkMenu` read it: what its groups offer,
- * what is on, what can't be pressed, and what asks first. A status tile writes `pickStatus`, a level `togglePriority`, a
- * label `toggleLabel`, a move `postpone` (`postponeAll`), Remove due date `removeDue`, Delete `remove` (`removeAll`). A tap
+ * what is on, what can't be pressed, and what asks first. A status tile writes `pickStatus`, a label `toggleLabel`, a move `postpone` (`postponeAll`), Remove due date `removeDue`, Delete `remove` (`removeAll`). A tap
  * on a label keeps the menu open, drawn again for the tasks as they then stand, and the bulk menu its picked tasks; any
  * other pick closes it and lets the picked tasks go.
  */
@@ -788,7 +775,7 @@ export interface MenuAction<Id extends TaskActionId = TaskActionId> extends Offe
 }
 
 /**
- * A group of the menu, top to bottom (Max, 2026-11-20): the statuses; the levels; the labels; `copy`, where the task's
+ * A group of the menu, top to bottom (Max, 2026-11-20): the statuses; the labels; `copy`, where the task's
  * copy stands (one task's menu only, no actions); `when`, a strip of tiles (Tomorrow or Today, Pick a date, Repeat,
  * Reminder); `edit`, a strip of smaller tiles (Rename, Description, Project, Section, Subtask); `rows` (First step, Open
  * full screen, Open in Obsidian); `remove` (Delete).
@@ -834,10 +821,8 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	 * one, in the bulk menu, and in the menu of the task the full screen shows (its «⋯»: the notes stand on the screen).
 	 */
 	readonly peek: TaskItem | null;
-	/** In the settings' order; `disabled` while none of the tasks may have a priority (they carry labels). */
-	readonly levels: { readonly tiles: readonly MenuLevel[]; readonly disabled: boolean };
-	/** In the settings' order; `disabled` while none of the tasks may carry labels (they have a priority). */
-	readonly labels: { readonly tiles: readonly MenuLabel[]; readonly disabled: boolean };
+	/** In the settings' order. */
+	readonly labels: { readonly tiles: readonly MenuLabel[] };
 	/** Today, Tomorrow, Pick a date: a move is offered when one of the tasks doesn't stand on its day already; none for tasks put off nowhere. */
 	readonly moves: readonly QuickMove[];
 	/** Pick a date offers Remove due date: one of the tasks has a due date that can be taken off. */
@@ -1398,36 +1383,27 @@ export { PROJECTS_HOVER_MS, PROJECTS_INDENT } from "./projectsScreen";
 /** A call that takes the last task out of a section takes the section away; a section left empty any other way stays. */
 /** The marks a task being typed is written with, and what may still be chosen for it: the bar shows exactly these. */
 export interface DraftMarks {
-	readonly priority: PriorityLevel | null;
-	/** In the settings' order; none while there is a priority. */
+	/** In the settings' order. */
 	readonly labels: readonly LabelLevel[];
-	readonly can: { readonly setPriority: boolean; readonly setLabels: boolean };
-	/** The colour the field and the flag take: the priority's, else the first label's; none without either. */
+	/** The colour the field and the flag take: the first label's; none without labels. */
 	readonly tint: PriorityColor | null;
 	/** The colours a card of the task is drawn in (`TaskItem.colors`): `tint` first, then its other labels'. */
 	readonly colors: readonly PriorityColor[];
-	/** Every level and then every label, as the flag's panel offers them: on when the task is written with it, enabled while it may be chosen. */
-	readonly tiles: { readonly levels: readonly MarkTile<PriorityLevel>[]; readonly labels: readonly MarkTile<LabelLevel>[] };
+	/** Every label, as the flag's panel offers them: on when the task is written with it. */
+	readonly tiles: { readonly labels: readonly MarkTile<LabelLevel>[] };
 }
 
-/** A level or a label offered for a task being typed. */
+/** A label offered for a task being typed. */
 export interface MarkTile<T> {
 	readonly mark: T;
 	readonly on: boolean;
-	readonly enabled: boolean;
 }
 
 export interface TaskService {
-	/** The levels that mark tasks, in the settings' order: one-word prefixes, the first of two alike. */
-	priorityLevels(): readonly PriorityLevel[];
 	/** The labels that tag tasks, in the settings' order: usable names, the first of two alike. */
 	labelLevels(): readonly LabelLevel[];
-	/** The level a typed title starts with and the title without it, as the file will read it. */
-	parseTitle(text: string): { readonly text: string; readonly priority: PriorityLevel | null };
-	/** Nothing to write: no text, or a level's prefix alone. */
+	/** Nothing to write: no text. */
 	isBlank(text: string): boolean;
-	/** `text` with `prefix` first in place of the one it had; null takes it off. */
-	withPriority(text: string, prefix: string | null): string;
 
 	/**
 	 * Everything the screen shows of the tasks for `date`, the file normalized first; without a tasks file, the empty screen
@@ -1484,8 +1460,8 @@ export interface TaskService {
 	/**
 	 * Quick entry. `list`: in section `group` of the list right before `before` (null: at the end of the section), with the
 	 * due-date rules of `moveToGroup`: Now gets today, Inbox none, Soon `date` (the column's day) or none. `subtask`: among
-	 * `parent`'s subtasks before `before` or last; it has no due date of its own. `slot`: as `createAtTime`. `priority` is a
-	 * level's prefix or null; whitespace-only text creates nothing. `repeat` is set as `setRepeat` sets it, in the same write, on a task or a subtask: a slot takes none.
+	 * `parent`'s subtasks before `before` or last; it has no due date of its own. `slot`: as `createAtTime`. Whitespace-only text
+	 * creates nothing. `repeat` is set as `setRepeat` sets it, in the same write, on a task or a subtask: a slot takes none.
 	 * One write per call. Gives the new task's key as the file stands after the write, wherever its rules put it (a schedule
 	 * takes an Inbox task to Soon); null when nothing was created.
 	 */
@@ -1498,17 +1474,14 @@ export interface TaskService {
 	 * `filter`, the screen's (`ProjectFilter.node`): a task typed at the end of a section of a list (`before` null) goes right
 	 * after the last task of that section the filter shows, not after the tasks it hides (none shown: the section's end).
 	 */
-	createInPlace(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels?: readonly string[], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Promise<TaskKey | null>;
+	createInPlace(text: string, place: NewTaskPlace, repeat?: RepeatRule | null, labels?: readonly string[], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Promise<TaskKey | null>;
 	/**
 	 * `createInPlace`, answering the new task's id with its key: the key names it as the file stands right after this write,
 	 * the id for as long as the service runs, whatever writes come before the screen draws it. Null when nothing was created.
 	 */
-	createWithId(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels?: readonly string[], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Promise<CreatedTask | null>;
-	/**
-	 * The marks `createInPlace`, `create` or `edit` writes for a title typed as `text` with `priority` (a level's prefix or
-	 * null) and `labels` chosen: the chosen priority, else the level the text's first word is; the labels only without one.
-	 */
-	draftMarks(text: string, priority: string | null, labels: readonly string[]): DraftMarks;
+	createWithId(text: string, place: NewTaskPlace, repeat?: RepeatRule | null, labels?: readonly string[], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Promise<CreatedTask | null>;
+	/** The marks `createInPlace`, `create` or `edit` writes for a task typed with the labels `labels` chosen. */
+	draftMarks(labels: readonly string[]): DraftMarks;
 
 	/**
 	 * The task sheet. `inbox`, `backlog`: end of that section, no due date and no slot, even with `slot`. `soon`: end of Soon, no due date. `now`: end of Now, due today. `date` D: due date D, end of Now
@@ -1522,7 +1495,7 @@ export interface TaskService {
 	createSubtask(parent: TaskKey, draft: TaskDraft): Promise<void>;
 	/**
 	 * First step (the menu's `firstStep` row, and later an AI that names the step): `text`, typed as the quick entry types
-	 * a task (one line, trimmed, a priority prefix read), becomes the task's first subtask, before every one it has, and
+	 * a task (one line, trimmed), becomes the task's first subtask, before every one it has, and
 	 * the task folds (`📁`), so its card shows that step. A task or a subtask at any depth, folded or not. A blank text
 	 * writes nothing. One write, one undo step; a stale key rejects with `StaleTaskError`.
 	 */
@@ -1547,7 +1520,7 @@ export interface TaskService {
 	 * The task sheet on an existing task: new text and placement in one write. The slot stays. A placement equal to the
 	 * task's current one leaves its position in the file alone; a different one moves it as `create` would place it.
 	 * Inbox takes the slot away too. A subtask stays where it is: a different placement only sets its due date, as for
-	 * `createSubtask`. A blank text (a level's prefix alone too) writes nothing. The task as it now stands, its key fresh;
+	 * `createSubtask`. A blank text writes nothing. The task as it now stands, its key fresh;
 	 * null when nothing was written.
 	 */
 	edit(key: TaskKey, draft: TaskDraft): Promise<TaskItem | null>;
@@ -1604,8 +1577,6 @@ export interface TaskService {
 	/** The circle of a task: an open one, by its status in the file, is ticked done; a done or given-up one is open again. */
 	toggleDone(key: TaskKey): Promise<void>;
 	setDueDate(key: TaskKey, date: LocalDate | null): Promise<void>;
-	/** A level's prefix first in the task's text, in place of the one it had; null takes it off. */
-	setPriority(key: TaskKey, priority: string | null): Promise<void>;
 	/**
 	 * The tasks' projects become `project` alone (null: none). A task keeps its place in the lane; a subtask is left as it
 	 * is, its projects its parent's. One write. A folder writes nothing.
@@ -1767,20 +1738,15 @@ export interface TaskService {
 	projectsDropPreview(cards: readonly ProjectsDrop[], place: ListPlace, node?: ProjectsNodeId): Promise<ProjectsDropPreview>;
 	/** A project's name of nothing, as typed (`cleanProjectName`): the Create button of New project… is off for it. */
 	isBlankProjectName(name: string): boolean;
-	/** The task's labels become these names, written as tags; a task with a priority keeps none. The task as it now stands, its key fresh; null once it is gone. */
+	/** The task's labels become these names, written as tags. The task as it now stands, its key fresh; null once it is gone. */
 	setLabels(key: TaskKey, labels: readonly string[]): Promise<TaskItem | null>;
 	/** `setLabels` for several tasks in one write; each task as it then stands, in the order given, null for one gone. */
 	setLabelsAll(steps: readonly { readonly key: TaskKey; readonly labels: readonly string[] }[]): Promise<readonly (TaskItem | null)[]>;
 	/** How the phone reminds of a task on a time: the marker before its slot. */
 	setReminder(key: TaskKey, reminder: ReminderKind): Promise<void>;
 	/**
-	 * A tap on level `prefix` in a menu of these tasks: taken off them all when every one that may have a priority has it,
-	 * else set on them all (a task with labels keeps its labels and gets none). One write.
-	 */
-	togglePriority(keys: readonly TaskKey[], prefix: string): Promise<void>;
-	/**
-	 * A tap on label `name` in a menu of these tasks: taken off them all when every one that may carry labels has it, else
-	 * put last on each that lacks it; a task with a priority keeps none. One write; each task as it then stands, in the order
+	 * A tap on label `name` in a menu of these tasks: taken off them all when every one has it, else
+	 * put last on each that lacks it. One write; each task as it then stands, in the order
 	 * given, its key fresh; null for one gone.
 	 */
 	toggleLabel(keys: readonly TaskKey[], name: string): Promise<readonly (TaskItem | null)[]>;
@@ -1822,8 +1788,8 @@ export interface TaskService {
 	/** Stops a repeating task: the rule goes and the task is done, with no next copy. */
 	stop(key: TaskKey): Promise<void>;
 	/**
-	 * The title as typed: on one line and trimmed, a level's prefix first the priority of a task without one (a task's own
-	 * priority and labels stay, as for `edit`). A blank text, or the same title and marks, writes nothing. The task as it now
+	 * The title as typed: on one line and trimmed, the task's labels kept (as for `edit`). A blank text, or the same title,
+	 * writes nothing. The task as it now
 	 * stands, its key fresh; null when nothing was written.
 	 */
 	rename(key: TaskKey, text: string): Promise<TaskItem | null>;
@@ -2269,7 +2235,7 @@ export interface WorkCalendarSetup {
 }
 
 /**
- * What a screen reads of the shared settings: the path, the names and the levels it draws, when a touch becomes a drag
+ * What a screen reads of the shared settings: the path, the names and the labels it draws, when a touch becomes a drag
  * and the hour a day opens at. How a frontend lays out its own screen is its own settings, not these.
  */
 export interface ScreenSettings extends ScreenBehaviour {
@@ -2277,7 +2243,6 @@ export interface ScreenSettings extends ScreenBehaviour {
 	readonly sections: SectionNames;
 	/** The heading over tasks outside any section. */
 	readonly ungrouped: string;
-	readonly priorities: readonly PriorityLevel[];
 	readonly labels: readonly LabelLevel[];
 	/** How a card of several labels is painted: `blend`, or stripes. */
 	readonly labelPaint: LabelPaint;
@@ -2296,9 +2261,9 @@ export interface SizeBounds {
 
 /** What a change of the settings changes on the screen, part by part: each part true is drawn anew. */
 export interface ShownChange {
-	/** The tasks read anew: the file, the sections' names, the marks, the levels and labels (`onChange` fires too). */
+	/** The tasks read anew: the file, the sections' names, the marks and labels (`onChange` fires too). */
 	readonly tasks: boolean;
-	/** What the screen draws straight from the settings: Soon split or whole (its columns, stops and wheel), a list's name, No section's, the preset sections, the file's path, the levels, the labels and how a card of several is painted. */
+	/** What the screen draws straight from the settings: Soon split or whole (its columns, stops and wheel), a list's name, No section's, the preset sections, the file's path, the labels and how a card of several is painted. */
 	readonly drawn: boolean;
 	/** A card's height or the gap between two cards: the lists and the timeline's stacks lay out anew. */
 	readonly cards: boolean;
@@ -2342,11 +2307,8 @@ export interface SettingsForm {
 	readonly markers: Readonly<Record<Marker, string>>;
 	/** The line markers the tab edits, in the order it shows them. */
 	readonly markerOrder: readonly Marker[];
-	readonly priorities: readonly PriorityLevel[];
 	readonly labelTag: string;
 	readonly labels: readonly LabelLevel[];
-	/** The colours a priority level's row offers, in order: the presets. */
-	readonly levelSwatches: readonly PriorityColor[];
 	/** The colours a label's row offers, in order: the presets, then no colour (`CLEAR_COLOR`). */
 	readonly labelSwatches: readonly LabelColor[];
 	readonly labelPaint: LabelPaint;
@@ -2386,7 +2348,7 @@ export interface SecretField {
 
 /**
  * The settings tab's commands: each checks its value against the settings of this moment, and writes nothing on a bad
- * one. A level or a preset is changed in the levels or presets as they are saved then, so one edit never undoes the one
+ * one. A label or a preset is changed in the labels or presets as they are saved then, so one edit never undoes the one
  * before it.
  */
 export interface SettingsService {
@@ -2415,14 +2377,6 @@ export interface SettingsService {
 	/** Written when the text reads as a number of zero or more. */
 	setCount(field: CountField, text: string): Promise<void>;
 	setDayStartHour(hour: number): Promise<void>;
-	/** The prefix trimmed. */
-	renameLevel(index: number, prefix: string): Promise<void>;
-	recolourLevel(index: number, color: PriorityColor): Promise<void>;
-	removeLevel(index: number): Promise<void>;
-	/** The next `p<n>` no level has, in the first colour no level has. */
-	addLevel(): Promise<void>;
-	/** The level at `from` goes to `to`, the others keeping their order. */
-	moveLevel(from: number, to: number): Promise<void>;
 	/** The tag folder trimmed; written when it is one word. */
 	setLabelTag(tag: string): Promise<void>;
 	/** Written when it is one of the form's `labelPaints`. */
@@ -2449,16 +2403,16 @@ export interface SettingsService {
 	addLabel(): Promise<void>;
 	moveLabel(from: number, to: number): Promise<void>;
 	/**
-	 * A code typed for a level's or a label's colour, read with the shade each preset takes on the frontend's screen now: a
+	 * A code typed for a label's colour, read with the shade each preset takes on the frontend's screen now: a
 	 * preset's own shade is that preset, so it keeps its other shade; any other code is itself. Null for text that is no colour.
 	 */
 	colourOf(text: string, shades: Readonly<Record<PresetColor, string>>): PriorityColor | null;
 	/**
-	 * A code typed for the colour of level or label `index` and left: the colour to write (`colourOf`), or null when it is
+	 * A code typed for the colour of label `index` and left: the colour to write (`colourOf`), or null when it is
 	 * no colour (an emptied field too) or the one it has already; the field then shows its colour's code again. Typing never
 	 * makes a label clear: that is the No colour swatch.
 	 */
-	typedColour(of: "level" | "label", index: number, text: string, shades: Readonly<Record<PresetColor, string>>): PriorityColor | null;
+	typedColour(index: number, text: string, shades: Readonly<Record<PresetColor, string>>): PriorityColor | null;
 	/** The name trimmed. */
 	renamePreset(index: number, name: string): Promise<void>;
 	removePreset(index: number): Promise<void>;

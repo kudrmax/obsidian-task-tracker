@@ -106,7 +106,7 @@ const SETTINGS: Readonly<Record<string, string>> = {
 	blankJson: "  ",
 	russian: JSON.stringify({ sections: { inbox: "Входящие", now: "Сейчас", soon: "Скоро", backlog: "Когда-нибудь", done: "Готово" }, labels: [{ name: "Быстрее", color: "blue" }] }),
 	early: JSON.stringify({ dayStartHour: 0 }),
-	late: JSON.stringify({ dayStartHour: 4, priorities: [{ prefix: "!!", color: "red" }], labels: [{ name: "Fast", color: "green" }] }),
+	late: JSON.stringify({ dayStartHour: 4, labels: [{ name: "Fast", color: "green" }] }),
 	marks: JSON.stringify({ sections: { now: "Today" }, alarmSlotMarker: "ring:", slotMarker: "at:" }),
 };
 
@@ -256,7 +256,7 @@ describe("TaskCalendarPhone's answers", { timeout: CORPUS_MS }, () => {
 		expect(staleCases()).toMatchSnapshot();
 	});
 
-	it("to capture stay as they were, a title of only a priority included", () => {
+	it("to capture stay as they were, a title of only p1 included", () => {
 		expect(captureCases()).toMatchSnapshot();
 	});
 

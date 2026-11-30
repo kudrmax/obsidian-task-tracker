@@ -1,10 +1,10 @@
 import type { CalendarEvent, CalendarSource } from "./contracts";
-import { isPresetColor, type PresetColor, type PriorityColor } from "../domain/Priority";
+import { isPresetColor, type PresetColor, type PriorityColor } from "../domain/Color";
 
 /** The two themes every frontend draws in: the colours below are given for each. */
 export type Theme = "dark" | "light";
 
-/** What a level's colour paints: the flag and the dot (ink), a card's ground (fill), a card's date, time and progress dot (meta). */
+/** What a label's colour paints: the flag and the dot (ink), a card's ground (fill), a card's date, time and progress dot (meta). */
 export interface PriorityShades {
 	readonly ink: string;
 	readonly fill: string;

@@ -120,7 +120,7 @@ import Testing
         try board.write("tasks.rename", [try item(Self.exchange, in: snapshot(vault)).key.json, "Сходить на обмен снова"])
         try keeps(vault, "Сходить на обмен снова")
         let parent = try item("Сходить на обмен снова", in: snapshot(vault))
-        try board.write("tasks.createInPlace", ["Найти клуб", .null, ["kind": "subtask", "parent": parent.key.json, "before": .null]])
+        try board.write("tasks.createInPlace", ["Найти клуб", ["kind": "subtask", "parent": parent.key.json, "before": .null]])
         try keeps(vault, "Сходить на обмен снова")
         #expect(line("Найти клуб", in: vault.text)?.contains("🗂️") == false)
         let tree: FullTree = try board.rule("tasks.fullTree", [try item("Сходить на обмен снова", in: snapshot(vault)).json])
@@ -137,7 +137,7 @@ import Testing
         #expect(menu.sections?.choice.names.contains("Дальний") == true)
 
         let keys = { (titles: [String]) throws -> JSONValue in .array(try titles.map { try item($0, in: self.snapshot(vault)).key.json }) }
-        try board.write("tasks.togglePriority", [try keys(["Someday", "Free"]), "p1"])
+        try board.write("tasks.pickStatus", [try keys(["Someday", "Free"]), "inProgress"])
         try keepsLine(vault, "Someday")
         try board.write("tasks.toSection", [try keys(["Someday"]), "Дальний"])
         try keepsLine(vault, "Someday")
@@ -243,6 +243,6 @@ import Testing
     }
 
     private func line(_ title: String, in text: String) -> String? {
-        text.split(separator: "\n").map(String.init).first { $0.range(of: #"\] (p1 )?"# + NSRegularExpression.escapedPattern(for: title) + "( |$)", options: .regularExpression) != nil }
+        text.split(separator: "\n").map(String.init).first { $0.range(of: #"\] "# + NSRegularExpression.escapedPattern(for: title) + "( |$)", options: .regularExpression) != nil }
     }
 }

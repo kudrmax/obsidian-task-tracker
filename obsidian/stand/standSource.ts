@@ -1,7 +1,7 @@
 import { CorePort, type MoreAssistant } from "../adapters/CorePort";
 import { DeviceSettings, type DeviceViewKeys } from "../adapters/DeviceSettings";
 import type { ScreenHostOptions } from "../host/ScreenHost";
-import { labelsNamed, levelsNamed, type MemoryCore, memoryCore, type MemoryModel, type MemoryTasksFile } from "../memoryCore";
+import { labelsNamed, type MemoryCore, memoryCore, type MemoryModel, type MemoryTasksFile } from "../memoryCore";
 import { dateOf, dayOf, fileText, LIST_NAMES, type ListKey, type MockFile, mockFile } from "./mockData";
 import { standEvents } from "./standEvents";
 
@@ -33,8 +33,6 @@ export interface StandSource {
 	removeFromOutside(title: string): void;
 	/** The settings' labels: these names, each in the next preset colour. */
 	setLabels(names: readonly string[]): Promise<void>;
-	/** The levels of the settings' Priorities, none for an empty list. */
-	setLevels(prefixes: readonly string[]): Promise<void>;
 	/** The settings' Split Soon: Soon one column, or This month and This week. */
 	setSoonSplit(on: boolean): Promise<void>;
 }
@@ -79,13 +77,12 @@ export async function standSource(device: DeviceViewKeys, onError: (error: unkno
 		moveFromOutside: (title, list, before) => file.replace(movedLine(file, title, list, before)),
 		removeFromOutside: (title) => file.replace(withoutTask(file, title)),
 		setLabels: (names) => made.settings.update({ labels: labelsNamed(names) }),
-		setLevels: (prefixes) => made.settings.update({ priorities: levelsNamed(prefixes) }),
 		setSoonSplit: async (on) => {
 			if (made.settings.get().soonSplit !== on) await made.settings.update({ soonSplit: on });
 		},
 	};
 }
-const isTaskOf = (line: string, title: string) => new RegExp(`^\\s*- \\[.\\] (?:p\\d )?${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?: |$)`).test(line);
+const isTaskOf = (line: string, title: string) => new RegExp(`^\\s*- \\[.\\] ${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?: |$)`).test(line);
 
 /** The line of the list's heading, and where the list's first section ends (its first `###` or the next list). */
 function listBounds(lines: readonly string[], list: ListKey): { readonly head: number; readonly firstEnd: number } {

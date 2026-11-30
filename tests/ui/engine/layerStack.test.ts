@@ -10,7 +10,7 @@ const NOW = new Date(2026, 10, 18, 14, 20);
 const VIEW: Layer = { kind: "view" };
 const SOURCES: Layer = { kind: "sources" };
 const SEARCH: Layer = { kind: "search" };
-const PANEL: Layer = { kind: "panel", panel: "priority", repeat: null };
+const PANEL: Layer = { kind: "panel", panel: "flag", repeat: null };
 
 describe("the screen's one layer stack (issue #50; spec, «Layers and focus»)", () => {
 	it("a layer opened takes the place of every layer at its level or over it and keeps the ones under it", () => {
@@ -51,11 +51,11 @@ describe("the screen's one layer stack (issue #50; spec, «Layers and focus»)",
 		const store = createScreenStore(port);
 		const s = () => store.getState();
 		s().plusTap(["inbox"]);
-		s().showEntryPanel("priority");
-		expect(layerOf(s().layers, "panel")?.panel).toBe("priority");
+		s().showEntryPanel("flag");
+		expect(layerOf(s().layers, "panel")?.panel).toBe("flag");
 		s().indentEntry(1);
 		s().escapeEntry();
-		s().showEntryPanel("priority");
+		s().showEntryPanel("flag");
 		s().openEntry(null);
 		expect(s().layers).toEqual([]);
 	});

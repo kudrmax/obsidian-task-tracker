@@ -2252,7 +2252,7 @@ exports[`TaskCalendarPhone's answers > to calendarFiles and meetings stay as the
 }
 `;
 
-exports[`TaskCalendarPhone's answers > to capture stay as they were, a title of only a priority included 1`] = `
+exports[`TaskCalendarPhone's answers > to capture stay as they were, a title of only p1 included 1`] = `
 {
   "capture · empty · blankJson · backlog · "   "": {
     "changed": false,
@@ -43076,7 +43076,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00",
       "kind": "notification",
       "startMs": "2026-11-04 10:00",
-      "title": "Call Mom",
+      "title": "p1 Call Mom",
     },
     {
       "body": "12:00",
@@ -43112,7 +43112,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p2 Ring later ⏰ 2026-11-04 18:00",
       "kind": "notification",
       "startMs": "2026-11-04 18:00",
-      "title": "Ring later",
+      "title": "p2 Ring later",
     },
     {
       "body": "23:30–00:30",
@@ -43159,7 +43159,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00",
       "kind": "notification",
       "startMs": "2026-11-04 10:00",
-      "title": "Call Mom",
+      "title": "p1 Call Mom",
     },
     {
       "body": "12:00",
@@ -43195,7 +43195,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p2 Ring later ⏰ 2026-11-04 18:00",
       "kind": "notification",
       "startMs": "2026-11-04 18:00",
-      "title": "Ring later",
+      "title": "p2 Ring later",
     },
     {
       "body": "23:30–00:30",
@@ -43242,7 +43242,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00",
       "kind": "notification",
       "startMs": "2026-11-04 10:00",
-      "title": "Call Mom",
+      "title": "p1 Call Mom",
     },
     {
       "body": "12:00",
@@ -43278,7 +43278,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p2 Ring later ⏰ 2026-11-04 18:00",
       "kind": "notification",
       "startMs": "2026-11-04 18:00",
-      "title": "Ring later",
+      "title": "p2 Ring later",
     },
     {
       "body": "23:30–00:30",
@@ -43345,7 +43345,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00",
       "kind": "notification",
       "startMs": "2026-11-04 10:00",
-      "title": "Call Mom",
+      "title": "p1 Call Mom",
     },
     {
       "body": "12:00",
@@ -43381,7 +43381,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p2 Ring later ⏰ 2026-11-04 18:00",
       "kind": "notification",
       "startMs": "2026-11-04 18:00",
-      "title": "Ring later",
+      "title": "p2 Ring later",
     },
     {
       "body": "23:30–00:30",
@@ -43428,7 +43428,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00",
       "kind": "notification",
       "startMs": "2026-11-04 10:00",
-      "title": "Call Mom",
+      "title": "p1 Call Mom",
     },
     {
       "body": "12:00",
@@ -43464,7 +43464,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p2 Ring later ⏰ 2026-11-04 18:00",
       "kind": "notification",
       "startMs": "2026-11-04 18:00",
-      "title": "Ring later",
+      "title": "p2 Ring later",
     },
     {
       "body": "23:30–00:30",
@@ -43511,7 +43511,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00",
       "kind": "notification",
       "startMs": "2026-11-04 10:00",
-      "title": "Call Mom",
+      "title": "p1 Call Mom",
     },
     {
       "body": "12:00",
@@ -43547,7 +43547,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p2 Ring later ⏰ 2026-11-04 18:00",
       "kind": "notification",
       "startMs": "2026-11-04 18:00",
-      "title": "Ring later",
+      "title": "p2 Ring later",
     },
     {
       "body": "23:30–00:30",
@@ -43643,7 +43643,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00",
       "kind": "notification",
       "startMs": "2026-11-04 10:00",
-      "title": "Call Mom",
+      "title": "p1 Call Mom",
     },
     {
       "body": "12:00",
@@ -43679,7 +43679,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p2 Ring later ⏰ 2026-11-04 18:00",
       "kind": "notification",
       "startMs": "2026-11-04 18:00",
-      "title": "Ring later",
+      "title": "p2 Ring later",
     },
     {
       "body": "23:30–00:30",
@@ -43726,7 +43726,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00",
       "kind": "notification",
       "startMs": "2026-11-04 10:00",
-      "title": "Call Mom",
+      "title": "p1 Call Mom",
     },
     {
       "body": "12:00",
@@ -43762,7 +43762,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
       "id": "- [ ] p2 Ring later ⏰ 2026-11-04 18:00",
       "kind": "notification",
       "startMs": "2026-11-04 18:00",
-      "title": "Ring later",
+      "title": "p2 Ring later",
     },
     {
       "body": "23:30–00:30",

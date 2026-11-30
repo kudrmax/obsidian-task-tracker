@@ -6,7 +6,6 @@ import { bulkMenuModelOf, menuModelOf, repeatPageEdited } from "./menuModel";
 /** The row of the table of task actions each tap of a menu stands for: its `writes` tells which tasks it writes. */
 const ACTION_OF: Readonly<Record<MenuAction["kind"], TaskActionId>> = {
 	status: "done",
-	priority: "level",
 	label: "label",
 	date: "pickDate",
 	sendTo: "pickDate",
@@ -166,9 +165,6 @@ export class CoreMenus implements MenuPort {
 				return;
 			case "status":
 				await tasks.pickStatus(keys, action.id);
-				break;
-			case "priority":
-				await tasks.togglePriority(keys, action.prefix);
 				break;
 			case "label":
 				await tasks.toggleLabel(keys, action.name);

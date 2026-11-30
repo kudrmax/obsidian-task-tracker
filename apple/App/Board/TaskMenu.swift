@@ -32,8 +32,8 @@ indirect enum MenuNode {
     }
 }
 
-/// The task's menu as iOS 26 draws a menu, in the plugin's order as the core gives it: the statuses, the priorities and
-/// the labels as rows of icons, the moves, the edits, the pages, Delete last. Every row is the core's `TaskMenuModel`.
+/// The task's menu as iOS 26 draws a menu, in the plugin's order as the core gives it: the statuses, the labels as a
+/// row of icons, the moves, the edits, the pages, Delete last. Every row is the core's `TaskMenuModel`.
 @MainActor
 struct TaskMenu {
     let items: [TaskItem]
@@ -62,15 +62,10 @@ struct TaskMenu {
         switch id {
         case "statuses":
             children = menu.statuses.map(status)
-        case "levels":
-            let items = targets("level")
-            children = menu.levels.tiles.map { tile in
-                .action(title: tile.mark.title, symbol: "flag.fill", tint: tile.mark.color, checked: tile.on, disabled: menu.levels.disabled) { Task { await model.togglePriority(items, tile.mark.title) } }
-            }
         case "labels":
             let items = targets("label")
             children = menu.labels.tiles.map { tile in
-                .action(title: model.labelTitle(tile.mark.title), symbol: model.tagSymbol(tile.mark.color), tint: tile.mark.color, checked: tile.on, keepsOpen: true, disabled: menu.labels.disabled) { Task { await model.toggleLabel(items, tile.mark.title) } }
+                .action(title: model.labelTitle(tile.mark.title), symbol: model.tagSymbol(tile.mark.color), tint: tile.mark.color, checked: tile.on, keepsOpen: true) { Task { await model.toggleLabel(items, tile.mark.title) } }
             }
         case "moves":
             children = menu.moves.map { move in
@@ -220,8 +215,7 @@ extension MenuNode {
         switch self {
         case .action(let title, let symbol, let subtitle, let tint, let destructive, let checked, let keepsOpen, let opens, let disabled, let run):
             var image = symbol.flatMap { UIImage(systemName: $0) }
-            // A tile shown but not pressed (a label's while the task has a priority, a level's while it has labels) is
-            // dimmed as the plugin dims it (`--tc-tile-off-opacity`): its colour drawn as is would read as pressable.
+            // A tinted row shown but not pressable is dimmed as the plugin dims it (`--tc-tile-off-opacity`): its colour drawn as is would read as pressable.
             if let tint, let color = palette(tint) { image = image?.withTintColor(disabled ? color.withAlphaComponent(CardMetrics.tileOffOpacity) : color, renderingMode: .alwaysOriginal) }
             var attributes: UIMenuElement.Attributes = destructive ? [.destructive] : []
             if keepsOpen { attributes.insert(.keepsMenuPresented) }

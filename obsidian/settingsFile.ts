@@ -49,7 +49,6 @@ const FILE_ORDER: readonly (keyof StoredSettings)[] = [
 	"dayStartHour",
 	"listShare",
 	"staleAfterMinutes",
-	"priorities",
 	"labelTag",
 	"labels",
 	"labelPaint",

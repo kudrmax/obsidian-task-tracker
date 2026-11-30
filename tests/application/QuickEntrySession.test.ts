@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type DropColumn, type EntrySpot, type EntryState, type ListCard, type NewTaskPlace, QuickEntrySession, type RepeatRule, StaleTaskError, type TaskDraft, type TaskItem, type TaskKey, type WriteLine } from "../../core/application/contracts";
-import { priorityTitles } from "../fakes/FakePriorityTitles";
+import { entryMarks } from "../fakes/FakeEntryMarks";
 import { type EntryList, FUNNEL_PLACES, type FunnelPlace, SHOWN_LISTS as SHOWN, shownLists, SPLIT_FUNNEL_PLACES } from "../../core/application/screenPlaces";
 import { onDay } from "../fakes/itemOnDay";
 import { toItem } from "../../core/application/taskItems";
@@ -29,7 +29,6 @@ function item(name: string, subtasks: TaskItem[] = []): TaskItem {
 		repeat: null,
 		open: true,
 		repeatable: true,
-		priority: { prefix: "!", color: "red" },
 		group: null,
 		subtasks,
 		progress: null,
@@ -74,7 +73,7 @@ function deferred(): { promise: Promise<void>; resolve(): void } {
  */
 class FakeTasks {
 	cards: ListCard[];
-	readonly created: { text: string; priority: string | null; place: NewTaskPlace }[] = [];
+	readonly created: { text: string; place: NewTaskPlace }[] = [];
 	readonly edits: { key: TaskKey; draft: TaskDraft }[] = [];
 	readonly changes: (EntryState | null)[] = [];
 	/** Per change: whether the lists were about to draw it anyway. */
@@ -122,19 +121,13 @@ class FakeTasks {
 	readonly renamed: [string, string][] = [];
 
 	entry(): QuickEntrySession {
-		const titles = priorityTitles(
-			[
-				{ prefix: "!!", color: "red" },
-				{ prefix: "p1", color: "orange" },
-			],
-			this.labels,
-		);
+		const titles = entryMarks(this.labels);
 		return new QuickEntrySession(
 			{
 				...titles,
-				createWithId: async (text, priority, place, repeat) => {
+				createWithId: async (text, place, repeat) => {
 					if (this.failing.has(text)) throw new Error(`no ${text}`);
-					this.created.push({ text, priority, place });
+					this.created.push({ text, place });
 					// A schedule gives the task its first day: it leaves a column of tasks without one.
 					if (this.elsewhere || (this.undated && repeat?.kind === "schedule")) return withId({ section: "soon", index: 0, path: [], raw: text });
 					return withId(this.land(text, place));
@@ -217,11 +210,10 @@ describe("QuickEntrySession", () => {
 		const entry = tasks.entry();
 		entry.open(at(1));
 		entry.type("New");
-		entry.setPriority("!");
 		entry.enter();
-		expect(entry.state).toMatchObject({ text: "", priority: null, pending: [{ text: "New", level: 0 }], spot: at(1) });
+		expect(entry.state).toMatchObject({ text: "", pending: [{ text: "New", level: 0 }], spot: at(1) });
 		await entry.idle();
-		expect(tasks.created).toEqual([{ text: "New", priority: "!", place: { kind: "day", date: DAY, group: null, before: key("B") } }]);
+		expect(tasks.created).toEqual([{ text: "New", place: { kind: "day", date: DAY, group: null, before: key("B") } }]);
 		expect(tasks.names).toEqual(["A:0", "New:0", "B:0"]);
 		expect(entry.state).toMatchObject({ text: "", pending: [], spot: at(2) });
 		expect(tasks.changes[tasks.changes.length - 1]).toEqual(entry.state);
@@ -311,7 +303,6 @@ describe("QuickEntrySession", () => {
 		entry.open(at(2, 1));
 		walks = 0;
 		for (const text of ["a", "ab", "abc", "abcd", "abcde", "p1 abcde", "x", "xy", "xyz", "xyzw"]) entry.type(text);
-		entry.setPriority("!!");
 		expect(entry.state).toMatchObject({ canIndent: true, canOutdent: true });
 		expect(walks).toBe(0);
 		entry.indent(-1);
@@ -380,36 +371,16 @@ describe("QuickEntrySession", () => {
 		expect(tasks.created).toEqual([]);
 	});
 
-	it("a text that is only a priority's prefix is blank: Enter, a tap elsewhere and a rename write nothing", async () => {
-		const tasks = new FakeTasks(["A", ["A0", 1]]);
-		const entry = tasks.entry();
-		entry.open(at(2, 1));
-		entry.type("!! ");
-		entry.enter();
-		expect(entry.state).toMatchObject({ spot: at(2, 0), pending: [] });
-		entry.type("p1  ");
-		entry.enter();
-		expect(entry.state).toBeNull();
-		entry.open(at(2));
-		entry.type("!! ");
-		entry.blur();
-		entry.open(at(0), item("A"));
-		entry.type("p1 ");
-		entry.enter();
-		expect(entry.state).toBeNull();
-		await entry.idle();
-		expect(tasks.created).toEqual([]);
-		expect(tasks.edits).toEqual([]);
-	});
-
-	it("a text after a prefix is not blank", async () => {
+	it("a text starting with p1 is a task like any other, p1 alone too (issue #73: priorities are gone)", async () => {
 		const tasks = new FakeTasks(["A"]);
 		const entry = tasks.entry();
 		entry.open(at(1));
-		entry.type("!! Call");
+		entry.type("p1 Call");
+		entry.enter();
+		entry.type("p1 ");
 		entry.enter();
 		await entry.idle();
-		expect(tasks.created.map((c) => c.text)).toEqual(["!! Call"]);
+		expect(tasks.created.map((c) => c.text)).toEqual(["p1 Call", "p1 "]);
 	});
 
 	it("blur flushes the queue", async () => {
@@ -451,16 +422,16 @@ describe("QuickEntrySession", () => {
 		expect(tasks.names).toEqual(["kept:0"]);
 	});
 
-	it("a place chosen keeps the text and priority, and stands the field at the end of that place's column, in its last section", () => {
+	it("a place chosen keeps the text and labels, and stands the field at the end of that place's column, in its last section", () => {
 		const tasks = new FakeTasks(["A"]);
 		tasks.sections = ["Home", "Work"];
 		const entry = tasks.entry();
 		entry.open(at(1));
 		entry.type("Call");
-		entry.setPriority("!");
+		entry.setLabels(["home"]);
 		expect(entry.choosePlace({ kind: "soon" })).toEqual({ column: "soon", day: null });
 		const soonEnd: EntrySpot = { kind: "list", column: "soon", place: { kind: "gap", index: 1, level: 0, group: "Work" } };
-		expect(entry.state).toMatchObject({ spot: soonEnd, text: "Call", priority: "!", pending: [], place: { kind: "soon" } });
+		expect(entry.state).toMatchObject({ spot: soonEnd, text: "Call", labels: ["home"], pending: [], place: { kind: "soon" } });
 	});
 
 	it("moveTo leaves the writes queued at the old place there", async () => {
@@ -512,12 +483,12 @@ describe("QuickEntrySession", () => {
 		const tasks = new FakeTasks(["A", "B"]);
 		const entry = tasks.entry();
 		entry.open(at(0), item("A"));
-		expect(entry.state).toMatchObject({ text: "A", priority: "!", canIndent: false, canOutdent: false });
+		expect(entry.state).toMatchObject({ text: "A", canIndent: false, canOutdent: false });
 		entry.type("A2");
 		entry.enter();
-		expect(entry.state).toMatchObject({ spot: at(1), text: "", priority: null, renaming: null });
+		expect(entry.state).toMatchObject({ spot: at(1), text: "", renaming: null });
 		await entry.idle();
-		expect(tasks.edits).toEqual([{ key: key("A"), draft: { text: "A2", placement: { kind: "now" }, priority: "!" } }]);
+		expect(tasks.edits).toEqual([{ key: key("A"), draft: { text: "A2", placement: { kind: "now" } } }]);
 		expect(tasks.created).toEqual([]);
 	});
 
@@ -548,7 +519,7 @@ describe("QuickEntrySession", () => {
 		const entry = tasks.entry();
 		const gate = deferred();
 		tasks.gate = gate.promise;
-		const a: TaskItem = { ...item("A"), priority: null, labels: [hot] };
+		const a: TaskItem = { ...item("A"), labels: [hot] };
 		entry.open(at(0), a);
 		entry.type("A2");
 		entry.enter();
@@ -635,7 +606,7 @@ describe("QuickEntrySession", () => {
 		entry.enter();
 		expect(entry.state).toBeNull();
 		await entry.idle();
-		expect(tasks.created).toEqual([{ text: "Meet", priority: null, place: { kind: "slot", slot: SLOT } }]);
+		expect(tasks.created).toEqual([{ text: "Meet", place: { kind: "slot", slot: SLOT } }]);
 	});
 
 	it("slot blank enter, blur without text and escape create nothing", async () => {
@@ -950,7 +921,7 @@ describe("QuickEntrySession", () => {
 		await entry.idle();
 		expect(tasks.errors).toEqual([]);
 		expect(tasks.names).toEqual(["X:0", "A:0", "B:0"]);
-		expect(tasks.edits).toEqual([{ key: tasks.cards[2].key, draft: { text: "B2", placement: { kind: "now" }, priority: "!" } }]);
+		expect(tasks.edits).toEqual([{ key: tasks.cards[2].key, draft: { text: "B2", placement: { kind: "now" } } }]);
 	});
 	it("the field switched to a section writes `#### name` where it stands and closes", async () => {
 		const tasks = new FakeTasks(["A", "B"]);
@@ -980,11 +951,13 @@ describe("QuickEntrySession", () => {
 		expect(entry.state).toMatchObject(task);
 	});
 
-	it("a section's name has no tint, though its text starts with a level's prefix; back to a task, the tint comes back", () => {
+	it("a section's name has no tint, though a label is chosen; back to a task, the tint comes back", () => {
 		const tasks = new FakeTasks(["A", "B"]);
+		tasks.labels = [{ name: "home", color: "red", titlePrefix: "" }];
 		const entry = tasks.entry();
 		entry.open(at(1));
-		entry.type("p1 Errands");
+		entry.type("Errands");
+		entry.setLabels(["home"]);
 		const tint = entry.state?.marks.tint;
 		expect(tint).not.toBeNull();
 		entry.toggleSection();
@@ -1051,20 +1024,6 @@ describe("QuickEntrySession", () => {
 	});
 
 	describe("what the bar shows and what its taps write", () => {
-		it("a level tapped is chosen, tapped again taken off; a prefix typed gives way to the level chosen", () => {
-			const entry = new FakeTasks([]).entry();
-			entry.open(at(0));
-			entry.type("p1 Call");
-			expect(entry.state?.marks.priority?.prefix).toBe("p1");
-			entry.togglePriority("!!");
-			expect(entry.state).toMatchObject({ text: "Call", priority: "!!" });
-			entry.togglePriority("!!");
-			expect(entry.state).toMatchObject({ text: "Call", priority: null });
-			entry.type("p1 Call");
-			entry.togglePriority("p1");
-			expect(entry.state).toMatchObject({ text: "Call", priority: null, marks: { priority: null } });
-		});
-
 		it("a label tapped goes on, tapped again comes off, the others kept", () => {
 			const tasks = new FakeTasks([]);
 			tasks.labels = [

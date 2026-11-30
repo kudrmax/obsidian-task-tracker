@@ -28,7 +28,7 @@ export const answerLabel: ActionOption = {
 			const today = listed.today;
 			const menu = tasks.menu(task, listCardMenuFrom(task), { today, day: today, offer: await tasks.sectionOffer(today) });
 			const tile = menu.labels.tiles.find((each) => each.label.name === name);
-			if (!menu.groups.includes("labels") || menu.labels.disabled || !tile) return refused;
+			if (!menu.groups.includes("labels") || !tile) return refused;
 			if (!tile.on) {
 				const [marked] = await tasks.toggleLabel([task.key], name);
 				if (!carries(marked, name)) return refused;

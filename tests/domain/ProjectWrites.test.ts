@@ -3,7 +3,7 @@ import { awaitsMove, movedToProjects, renameProject, withTasksInTree } from "../
 import { TaskDocument } from "../../core/domain/TaskDocument";
 import type { Markers } from "../../core/domain/TaskLine";
 
-const M: Markers = { dueDate: "📅", slot: "⏰", collapsed: "📁", priorities: ["p1"], labelTag: "label", labels: ["Fast"] };
+const M: Markers = { dueDate: "📅", slot: "⏰", collapsed: "📁", labelTag: "label", labels: ["Fast"] };
 const SECTIONS = { inbox: "Inbox", backlog: "Backlog", now: "Now", soon: "Soon", done: "Done", ungrouped: "No section" };
 const parse = (text: string) => TaskDocument.parse(text, SECTIONS, M);
 
@@ -50,7 +50,7 @@ describe("the one move to projects", () => {
 		expect(moved).toContain("\t- [ ] Составить план 🗂️ Старое\n");
 	});
 
-	it("takes the result mark off every line, the priority after it kept as the priority", () => {
+	it("takes the result mark off every line, the words after it kept as the title", () => {
 		expect(moved).toContain("- [ ] p1 МТС 🗂️ Дела #label/Fast 📁\n\t- [ ] Позвонить\n");
 		expect(moved).toContain("- [ ] iPhone\n");
 		expect(moved).not.toContain("🎯");

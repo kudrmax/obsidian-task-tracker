@@ -63,15 +63,14 @@ const day = (action: Offered, steps: MenuSteps) => steps.pick({ kind: "date", da
 
 /**
  * Each action of a task's menu: its words and icon, and what a tap does (task actions spec, Decision 95). Exhaustive over
- * the ids the core's table places in the menu: a new action does not compile here until it gets its look. The level and
- * label actions are their groups' tiles, drawn from the model's levels and labels.
+ * the ids the core's table places in the menu: a new action does not compile here until it gets its look. The label
+ * action is its group's tiles, drawn from the model's labels.
  */
-const MENU_ACTIONS: Readonly<Record<TaskMenuActionId, ActionLook | { readonly tiles: "levels" | "labels" }>> = {
+const MENU_ACTIONS: Readonly<Record<TaskMenuActionId, ActionLook | { readonly tiles: "labels" }>> = {
 	done: { label: "Done", icon: "done", onPick: status },
 	progress: { label: "In progress", icon: "progress", onPick: status },
 	wontDo: { label: "Won’t do", icon: "wontdo", onPick: status },
 	stop: { label: "Stop", icon: "stop", onPick: status },
-	level: { tiles: "levels" },
 	label: { tiles: "labels" },
 	today: { label: "Today", icon: "now", onPick: day },
 	tomorrow: { label: "Tomorrow", icon: "tomorrow", onPick: day },
@@ -244,11 +243,8 @@ export function taskGroups(layer: Menu, typing: boolean, model: TaskMenuModel, s
 				if (asking !== null && asking !== "delete") groups.push(<Ask key={group} what={asking} title={model.statusTitle} onCancel={() => steps.ask(null)} onConfirm={() => pick({ kind: "status", id: asking })} />);
 				else groups.push(<TileGroup key={group} kind={actions.length > 3 ? "is-status is-four" : "is-status"} rows={[actions.flatMap(tile)]} />);
 				break;
-			case "levels":
-				groups.push(<TileGroup key={group} kind="is-priority" rows={tileRows(model.levels.map((level) => ({ label: level.prefix, icon: "priority" as const, color: level.color, on: level.on, disabled: actions[0]?.disabled, onPick: () => pick({ kind: "priority", prefix: level.prefix }) })))} />);
-				break;
 			case "labels":
-				groups.push(<TileGroup key={group} kind="is-priority is-label" rows={tileRows(model.labels.map((label) => ({ label: label.title, icon: "label" as const, color: label.color, on: label.on, disabled: actions[0]?.disabled, onPick: () => steps.actHere({ kind: "label", name: label.name }) })))} />);
+				groups.push(<TileGroup key={group} kind="is-label" rows={tileRows(model.labels.map((label) => ({ label: label.title, icon: "label" as const, color: label.color, on: label.on, disabled: actions[0]?.disabled, onPick: () => steps.actHere({ kind: "label", name: label.name }) })))} />);
 				break;
 			case "copy":
 				/** The copy stands over the whole panel (Decision 120): its place among the groups draws nothing. */
@@ -305,7 +301,7 @@ function TileLabel({ text, words }: { readonly text: string; readonly words: boo
 export interface TileSpec {
 	readonly label: string;
 	readonly icon: IconName;
-	/** A level's colour: its icon and, while the task has it, its ground. */
+	/** A label's colour: its icon and, while the task has it, its ground. */
 	readonly color?: string;
 	readonly on?: boolean;
 	readonly disabled?: boolean;
@@ -314,7 +310,7 @@ export interface TileSpec {
 	readonly onPick: () => void;
 }
 
-/** A group of tiles row by row: the icon over the label; the level the task has carries a badge with a cross, a tap taking it off. */
+/** A group of tiles row by row: the icon over the label; a label the task has carries a badge with a cross, a tap taking it off. */
 /**
  * Tiles in rows. `words` (the place tiles, the lists' names): a name breaks between its words before it would be drawn
  * smaller, so every tile's name stands at the tile's own size where its longest word fits; the row grows to the tallest.

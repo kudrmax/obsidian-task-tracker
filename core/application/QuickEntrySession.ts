@@ -121,14 +121,6 @@ export class QuickEntrySession {
 		this.entry.type(text);
 	}
 
-	setPriority(prefix: string | null): void {
-		this.entry.setPriority(prefix);
-	}
-
-	togglePriority(prefix: string): void {
-		this.entry.togglePriority(prefix);
-	}
-
 	setLabels(labels: readonly string[]): void {
 		this.entry.setLabels(labels);
 	}

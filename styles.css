@@ -289,7 +289,7 @@ body {
 	--tc-label-stripe-3: calc(3 * var(--tc-label-stripe));
 	--tc-label-stripe-4: calc(4 * var(--tc-label-stripe));
 	--tc-label-stripe-angle: 120deg;
-	/* A menu tile that can't be pressed: a label's while the task has a priority, a level's while it has labels. */
+	/* A menu tile that can't be pressed. */
 	--tc-tile-off-opacity: 0.35;
 	/* A subtask's card stands this much further in per level. */
 	--tc-subtask-indent: 20px;
@@ -420,7 +420,7 @@ body {
 	--tc-menu-split-pad: var(--tc-space-6);
 	--tc-menu-icon: var(--tc-icon-l);
 	--tc-back-icon: var(--tc-icon-m);
-	/* The task menu's tiles: the statuses and the priority levels, the icon over the label. */
+	/* The task menu's tiles: the statuses and the labels, the icon over the label. */
 	--tc-menu-tile-h: 66px;
 	--tc-radius-menu-tile: 10px;
 	--tc-menu-tile-icon: var(--tc-icon-xl);
@@ -440,17 +440,15 @@ body {
 	--tc-weight-menu-tile: 500;
 	/* A label too long for its tile fades out from here to the tile's edge padding. */
 	--tc-fade-tile: 20px;
-	/* The cross on the task's own level: a tap there takes the priority off. */
+	/* The cross on a label the task has: a tap there takes the label off. */
 	--tc-menu-badge: 18px;
 	--tc-menu-badge-inset: 5px;
 	--tc-menu-badge-icon: var(--tc-icon-xs);
 	--tc-stroke-badge: var(--tc-stroke-3-6);
-	/* The settings' priority rows: the prefix field and the colour swatches, the chosen one ringed off the page's ground. */
-	--tc-level-prefix-w: 48px;
-	/* A label's prefix field, in its own type with its padding: «Prefix», an emoji or a word such as «СРОЧНО» shows whole at any font size, on the phone's roomier field too. */
+	/* The settings' label rows: the colour swatches, the chosen one ringed off the page's ground. A label's prefix field, in its own type with its padding: «Prefix», an emoji or a word such as «СРОЧНО» shows whole at any font size, on the phone's roomier field too. */
 	--tc-label-prefix-w: 6.5em;
 	--tc-label-name-w: 88px;
-	/* The row's card shows its title and its time: a row with less room for it lays out as on the phone. */
+	/* The row's card shows its title and its time. */
 	--tc-level-preview-min: 140px;
 	--tc-swatch: 26px;
 	--tc-swatch-ring: 2px;
@@ -507,7 +505,7 @@ body {
 	 * the dim ink off and on the accent on; dimmed as a tile that can't be pressed, its reason a caption under the label.
 	 */
 	/*
-	 * The quick bar over the keyboard, on the view's own ground: the shift buttons in one pill, the priority flag, the repeat
+	 * The quick bar over the keyboard, on the view's own ground: the shift buttons in one pill, the labels' flag, the repeat
 	 * and the place button in pills of the wheel's track; its panels use the menu's. The repeat's icon is the flag's size.
 	 */
 	--tc-bar-h: 44px;
@@ -955,7 +953,7 @@ body.is-mobile .task-calendar > .tc-seg { left: calc(var(--tc-foot-mid) + (var(-
 @media (hover: hover) {
 	body:not(.is-mobile) .tc-list > .tc-card .tc-count:hover, body:not(.is-mobile) :is(.tc-list-item, .tc-drag-source) > .tc-card .tc-count:hover { color: var(--tc-text); }
 }
-/* The dot of a task in progress, level with the first line of the title; on a card with a priority it takes the level's meta tint, like the date and the time. */
+/* The dot of a task in progress, level with the first line of the title; on a card with a label it takes the label's meta tint, like the date and the time. */
 .tc-progress-dot { position: absolute; left: calc((var(--tc-card-pad-start) - var(--tc-progress-dot)) / 2); top: calc((var(--tc-card-h) - var(--tc-progress-dot)) / 2); width: var(--tc-progress-dot); height: var(--tc-progress-dot); border-radius: var(--tc-radius-circle); background: var(--tc-muted); pointer-events: none; }
 [data-priority] .tc-progress-dot, .tc-quick-row:has(> [data-priority]) > .tc-progress-dot { background: var(--tc-priority-meta); }
 /* The same dot on a card drawn by the screen's components: its task's status is on the card, the stylesheet draws the dot. */
@@ -1117,9 +1115,9 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-menu-subtasks { position: fixed; z-index: var(--tc-layer-panel); padding-top: var(--tc-card-gap); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--tc-card-gap); font-size: var(--tc-font-body); }
 :is(.tc-lifted, .tc-menu-subtasks).is-closing { opacity: 0; transition-duration: var(--tc-duration-collapse); }
 
-/* A task with a priority: its card, wherever it stands, takes the level's tint; a dot shows the level's colour. The shades come per colour from obsidian/ui/priorityColors.ts; a field's row takes its field's, for the dot of the task it renames. */
+/* A task with a label: its card, wherever it stands, takes the first label's tint (`data-priority`, the colour's mark); a dot shows that colour. The shades come per colour from obsidian/ui/paint/priorityColors.ts; a field's row takes its field's, for the dot of the task it renames. */
 .tc-card[data-priority], .tc-block-card[data-priority], .tc-lifted[data-priority] { background: var(--tc-priority-fill); }
-/* A task with several labels: narrow diagonal stripes of their colours in turn, or, with the settings' blend, one colour flowing into the next. Each label's fill comes from obsidian/ui/priorityColors.ts; the first also tints the card as a priority would, for the dot and the time. */
+/* A task with several labels: narrow diagonal stripes of their colours in turn, or, with the settings' blend, one colour flowing into the next. Each label's fill comes from obsidian/ui/paint/priorityColors.ts; the first also tints the card, for the dot and the time. */
 :is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="2"] { background: repeating-linear-gradient(var(--tc-label-stripe-angle), var(--tc-label-fill-0) 0 var(--tc-label-stripe), var(--tc-label-fill-1) var(--tc-label-stripe) var(--tc-label-stripe-2)); }
 :is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="3"] { background: repeating-linear-gradient(var(--tc-label-stripe-angle), var(--tc-label-fill-0) 0 var(--tc-label-stripe), var(--tc-label-fill-1) var(--tc-label-stripe) var(--tc-label-stripe-2), var(--tc-label-fill-2) var(--tc-label-stripe-2) var(--tc-label-stripe-3)); }
 :is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="4"] { background: repeating-linear-gradient(var(--tc-label-stripe-angle), var(--tc-label-fill-0) 0 var(--tc-label-stripe), var(--tc-label-fill-1) var(--tc-label-stripe) var(--tc-label-stripe-2), var(--tc-label-fill-2) var(--tc-label-stripe-2) var(--tc-label-stripe-3), var(--tc-label-fill-3) var(--tc-label-stripe-3) var(--tc-label-stripe-4)); }
@@ -1284,7 +1282,7 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-quick-bar.is-desk .tc-bar-place { width: auto; min-width: var(--tc-desk-place-w); max-width: var(--tc-desk-place-max); height: var(--tc-seg-btn-h); padding: 0 var(--tc-space-10) 0 var(--tc-space-8); border-radius: var(--tc-radius-seg-btn); gap: var(--tc-space-5); font-size: var(--tc-font-desk-place); }
 .task-calendar .tc-quick-bar.is-desk .tc-bar-place, .tc-quick-bar.is-desk.is-over .tc-bar-place { background: var(--tc-desk-place-bg); }
 .task-calendar .tc-quick-bar.is-desk[data-panel="place"] .tc-bar-place, .tc-quick-bar.is-desk.is-over[data-panel="place"] .tc-bar-place { background-color: var(--tc-place-on-bg); }
-.tc-quick-bar.is-desk[data-panel="priority"] .tc-bar-flag, .tc-quick-bar.is-desk[data-panel="project"] .tc-bar-project, .tc-quick-bar.is-desk[data-panel="repeat"] .tc-bar-repeat { background: var(--tc-hover); }
+.tc-quick-bar.is-desk[data-panel="flag"] .tc-bar-flag, .tc-quick-bar.is-desk[data-panel="project"] .tc-bar-project, .tc-quick-bar.is-desk[data-panel="repeat"] .tc-bar-repeat { background: var(--tc-hover); }
 .tc-quick-bar.is-desk .tc-bar-place svg { width: var(--tc-desk-place-icon); height: var(--tc-desk-place-icon); }
 .tc-quick-bar.is-desk .tc-quick-panel { right: 0; }
 .tc-quick-bar.is-desk .tc-quick-panel.is-below { top: calc(100% + var(--tc-desk-bar-gap)); bottom: auto; transform-origin: 100% 0; transform: translate3d(0, calc(-1 * var(--tc-menu-rise)), 0) scale(var(--tc-menu-scale)); }
@@ -1298,10 +1296,9 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .task-calendar .tc-desc-text.is-editing { --file-margins: 0; --view-top-spacing-markdown: 0; --view-bottom-spacing-markdown: 0; }
 .task-calendar .tc-desc-text.is-editing .markdown-source-view.mod-cm6, .task-calendar .tc-desc-text.is-editing .markdown-source-view.mod-cm6 .cm-editor, .task-calendar .tc-desc-text.is-editing .markdown-source-view.mod-cm6 .cm-scroller, .task-calendar .tc-desc-text.is-editing .markdown-source-view.mod-cm6 .cm-sizer, .task-calendar .tc-desc-text.is-editing .markdown-source-view.mod-cm6 .cm-contentContainer { padding: 0; margin: 0; max-width: none; min-height: 0; }
 
-/* A level keeps its parts in one row, where Obsidian stacks a setting's parts on the phone. */
+/* A label's or a preset's row keeps its parts in rows of its own, where Obsidian stacks a setting's parts on the phone. */
 /* The gap is the circles' own: with the grip the row still leaves the card room for its title. */
 .setting-item.tc-level-row, .is-phone .modal .setting-item.tc-level-row { flex-direction: row; align-items: center; gap: var(--tc-space-8); }
-.tc-level-row input[type="text"].tc-level-prefix { width: var(--tc-level-prefix-w); flex-shrink: 0; margin: 0; }
 .tc-level-row input[type="text"].tc-label-prefix { width: var(--tc-label-prefix-w); flex-shrink: 0; margin: 0; }
 .tc-preset-row input[type="text"].tc-preset-name { flex: 1; min-width: 0; }
 .tc-level-row input[type="text"].tc-label-name { flex: 1 1 var(--tc-label-name-w); width: auto; min-width: var(--tc-label-name-w); margin: 0; }
@@ -1323,11 +1320,6 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-level-preview:not([data-priority]) { background: var(--tc-card-bg); }
 .tc-level-preview:not([data-priority]) > .tc-level-preview-time { color: var(--tc-muted); }
 .tc-level-preview-time { flex-shrink: 0; font-size: var(--tc-font-block); font-weight: var(--tc-weight-semibold); color: var(--tc-priority-meta); font-variant-numeric: tabular-nums; }
-/* A row too narrow for all of it, the phone's and a narrow settings window's: the name, the card and the bin; under them the circles across the row; then the code. */
-:is(.is-phone .modal, .tc-level-rows.is-wrapped) .setting-item.tc-level-row { flex-wrap: wrap; column-gap: var(--tc-space-8); row-gap: var(--tc-space-12); }
-:is(.is-phone, .tc-level-rows.is-wrapped) .tc-level-row :is(.tc-level-preview, .extra-setting-button:not(.tc-row-grip)) { order: 1; }
-:is(.is-phone, .tc-level-rows.is-wrapped) .tc-level-row .tc-swatches { order: 2; flex-basis: 100%; justify-content: space-between; }
-:is(.is-phone, .tc-level-rows.is-wrapped) .tc-level-row .tc-level-hex { order: 2; }
 /* A label's row, on every width, in three lines: what it is (the grip, then the prefix and the name as a card shows them, the name taking the rest of the line); its colour (the circles across); the colour's code, the card it makes and the bin, as under a priority on the phone. */
 .tc-label-rows .setting-item.tc-level-row { flex-wrap: wrap; column-gap: var(--tc-space-8); row-gap: var(--tc-space-12); }
 .tc-level-rows.tc-label-rows .tc-level-row.setting-item .tc-swatches { order: 1; flex-basis: 100%; justify-content: space-between; }

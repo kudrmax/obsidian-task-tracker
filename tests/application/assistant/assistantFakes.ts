@@ -27,7 +27,7 @@ export const FILE = [
 	"",
 	"## Now",
 	"",
-	"- [/] p1 Write the offer ⏰ 2026-10-30 14:00 🗂️ Offers",
+	"- [/] Write the offer ⏰ 2026-10-30 14:00 🗂️ Offers",
 	"\t- [ ] Find the template",
 	"\t- [x] Old step",
 	"- [ ] Pay rent 🗂️ Home",

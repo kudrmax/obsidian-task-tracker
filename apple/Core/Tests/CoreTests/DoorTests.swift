@@ -46,7 +46,7 @@ import Testing
 
     @Test func errorsComeByTheirCode() {
         #expect(code { try core.call("tasks.nothing", context: DoorContext(tasks: Self.file, now: at)) } == "unknownMethod")
-        #expect(code { try core.call("tasks.createInPlace", ["A", NSNull(), ["kind": "list", "list": "inbox", "group": NSNull(), "before": NSNull()]], context: DoorContext(tasks: nil, now: at)) } == "tasksFileMissing")
+        #expect(code { try core.call("tasks.createInPlace", ["A", ["kind": "list", "list": "inbox", "group": NSNull(), "before": NSNull()]], context: DoorContext(tasks: nil, now: at)) } == "tasksFileMissing")
     }
 
     @Test func theTasksFileAsThePluginReadsIt() throws {

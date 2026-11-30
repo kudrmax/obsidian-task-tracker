@@ -27,7 +27,7 @@ const FILE = [
 	"## Inbox",
 	"",
 	"- [ ] Idea",
-	"- [ ] p1 Call the bank",
+	"- [ ] Call the bank",
 	"",
 	"## Now",
 	"",
@@ -94,12 +94,9 @@ const KEPT_CASES: readonly Case[] = [
 
 /** Every TaskService method the door answers, with arguments taken from the screen as read. */
 const TASK_CASES: readonly Case[] = [
-	{ method: "priorityLevels", args: () => [] },
 	{ method: "labelLevels", args: () => [] },
-	{ method: "parseTitle", args: () => ["p1 Ring"] },
 	{ method: "isBlank", args: () => ["p1 "] },
-	{ method: "withPriority", args: () => ["Ring", "p1"] },
-	{ method: "draftMarks", args: () => ["p2 Ring", null, ["Fast"]] },
+	{ method: "draftMarks", args: () => [["Fast"]] },
 	{ method: "screen", args: () => [T] },
 	{ method: "screen", args: () => [LATER] },
 	{ method: "screen", args: () => [T], text: null },
@@ -126,21 +123,21 @@ const TASK_CASES: readonly Case[] = [
 	{ method: "createInList", args: () => [LATER, "New later"] },
 	{ method: "createInSoon", args: () => ["New soon"] },
 	{ method: "createAtTime", args: () => [T, 600, "At ten"] },
-	{ method: "createInPlace", args: () => ["Placed", "p1", { kind: "list", list: "now", group: "Errands", before: null }, null, ["Fast"]] },
-	{ method: "createInPlace", args: (s) => ["Sub", null, { kind: "subtask", parent: key(s, "Parent"), before: null }] },
-	{ method: "createInPlace", args: () => ["Filtered", null, { kind: "list", list: "inbox", group: null, before: null }, null, [], null, "none"] },
-	{ method: "createInPlace", args: () => ["   ", null, { kind: "day", date: T, group: null, before: null }] },
-	{ method: "createWithId", args: () => ["Placed", "p1", { kind: "list", list: "now", group: "Errands", before: null }, null, ["Fast"]] },
-	{ method: "createWithId", args: () => ["   ", null, { kind: "day", date: T, group: null, before: null }] },
-	{ method: "create", args: () => [{ text: "Drafted", placement: { kind: "soon" }, priority: null }] },
-	{ method: "create", args: () => [{ text: "Slotted", placement: { kind: "now" }, priority: null }, { date: T, start: 900, end: 960 }] },
-	{ method: "createSubtask", args: (s) => [key(s, "Parent"), { text: "Under", placement: { kind: "now" }, priority: null }] },
+	{ method: "createInPlace", args: () => ["p1 Placed", { kind: "list", list: "now", group: "Errands", before: null }, null, ["Fast"]] },
+	{ method: "createInPlace", args: (s) => ["Sub", { kind: "subtask", parent: key(s, "Parent"), before: null }] },
+	{ method: "createInPlace", args: () => ["Filtered", { kind: "list", list: "inbox", group: null, before: null }, null, [], null, "none"] },
+	{ method: "createInPlace", args: () => ["   ", { kind: "day", date: T, group: null, before: null }] },
+	{ method: "createWithId", args: () => ["p1 Placed", { kind: "list", list: "now", group: "Errands", before: null }, null, ["Fast"]] },
+	{ method: "createWithId", args: () => ["   ", { kind: "day", date: T, group: null, before: null }] },
+	{ method: "create", args: () => [{ text: "Drafted", placement: { kind: "soon" } }] },
+	{ method: "create", args: () => [{ text: "Slotted", placement: { kind: "now" } }, { date: T, start: 900, end: 960 }] },
+	{ method: "createSubtask", args: (s) => [key(s, "Parent"), { text: "Under", placement: { kind: "now" } }] },
 	{ method: "firstStep", args: (s) => [key(s, "Parent"), "First of all"] },
 	{ method: "firstStep", args: (s) => [key(s, "Idea"), "   "] },
 	{ method: "stepSubtask", args: (s) => [key(s, "Parent"), "Under the step"] },
 	{ method: "firstStepScreen", args: (s) => [s, key(s, "Parent")] },
 	{ method: "firstStepProjects", args: (s) => [{ sections: [{ cards: [], rows: [{ id: "p", item: named(s, "Parent"), level: 0, card: null, drop: null }, { id: "c", item: named(s, "Child one"), level: 1, card: null, drop: null }] }] }, key(s, "Parent")] },
-	{ method: "edit", args: (s) => [key(s, "Later"), { text: "Later, renamed", placement: { kind: "date", date: LATER }, priority: null }] },
+	{ method: "edit", args: (s) => [key(s, "Later"), { text: "Later, renamed", placement: { kind: "date", date: LATER } }] },
 	{ method: "placementOf", args: (s) => [named(s, "Dated")] },
 	{ method: "dayColumn", args: () => [LATER] },
 	{ method: "columnSections", args: () => ["day", T] },
@@ -173,12 +170,9 @@ const TASK_CASES: readonly Case[] = [
 	{ method: "setStatus", args: (s) => [key(s, "Lunch"), "done"] },
 	{ method: "toggleDone", args: (s) => [key(s, "Idea")] },
 	{ method: "setDueDate", args: (s) => [key(s, "Later"), LATER] },
-	{ method: "setPriority", args: (s) => [key(s, "Idea"), "p1"] },
 	{ method: "setLabels", args: (s) => [key(s, "Idea"), ["Fast"]] },
 	{ method: "setLabelsAll", args: (s) => [[{ key: key(s, "Idea"), labels: ["Fast"] }, { key: key(s, "Someday"), labels: ["Fast"] }]] },
 	{ method: "setReminder", args: (s) => [key(s, "Morning run"), "alarm"] },
-	{ method: "togglePriority", args: (s) => [[key(s, "Idea"), key(s, "Someday")], "p1"] },
-	{ method: "togglePriority", args: () => [[], "p1"] },
 	{ method: "toggleLabel", args: (s) => [[key(s, "Idea")], "Fast"] },
 	{ method: "removeDue", args: (s) => [[key(s, "Dated"), key(s, "Parent")]] },
 	{ method: "menu", args: (s) => [named(s, "Parent"), "day", menuScreen(s)] },
@@ -467,7 +461,7 @@ describe("a label with no colour through the door", () => {
 			["Both", ["clear", "green"], ["green"]],
 			["Only", ["clear"], []],
 		]);
-		expect(ok(callDoor("settings.form", [], { tasks: null, settings: clear, nowMs: NOW.getTime() }))).toMatchObject({ labelSwatches: ["red", "orange", "yellow", "green", "teal", "blue", "clear"], levelSwatches: ["red", "orange", "yellow", "green", "teal", "blue"] });
+		expect(ok(callDoor("settings.form", [], { tasks: null, settings: clear, nowMs: NOW.getTime() }))).toMatchObject({ labelSwatches: ["red", "orange", "yellow", "green", "teal", "blue", "clear"] });
 		expect(ok(callDoor("rules.constants", [], context()))).toMatchObject({ CLEAR_COLOR: "clear" });
 	});
 });
@@ -489,7 +483,7 @@ describe("a label's prefix through the door", () => {
 		expect(hits.flatMap((h) => h.title.map((p) => p.text)).join("")).toBe("Call");
 	});
 
-	it("never gives a label a prefix key: the app tells a priority level from a label by it", () => {
+	it("never gives a label a prefix key", () => {
 		const items = all(ok(callDoor("tasks.screen", [T], at)) as ScreenView);
 		const form = ok(callDoor("settings.form", [], at)) as { labels: object[] };
 		for (const label of [...items.flatMap((item) => item.labels), ...form.labels]) expect(label).not.toHaveProperty("prefix");
@@ -527,7 +521,7 @@ describe("the door's timeline", () => {
 
 /** A data.json as the plugin writes it, with a key of the device's own the door must keep. */
 const DATA = JSON.stringify(
-	{ tasksFile: "Tasks.md", priorities: [{ prefix: "p1", color: "red" }, { prefix: "p2", color: "orange" }], labels: [{ name: "Fast", color: "green" }], groups: { presets: ["Home", "Work"], ungrouped: "No section" }, zoom: 3 },
+	{ tasksFile: "Tasks.md", labels: [{ name: "Fast", color: "green" }], groups: { presets: ["Home", "Work"], ungrouped: "No section" }, zoom: 3 },
 	null,
 	2,
 );
@@ -548,11 +542,6 @@ const SETTINGS_CASES: readonly (readonly [string, ...unknown[]])[] = [
 	["setCount", "refreshSeconds", "120"],
 	["setCount", "staleAfterMinutes", "-1"],
 	["setDayStartHour", 4],
-	["renameLevel", 1, " !! "],
-	["recolourLevel", 0, "#123456"],
-	["removeLevel", 0],
-	["addLevel"],
-	["moveLevel", 1, 0],
 	["setLabelTag", " tags "],
 	["setLabelTag", "two words"],
 	["setLabelPaint", "blend"],
@@ -573,9 +562,9 @@ const SETTINGS_CASES: readonly (readonly [string, ...unknown[]])[] = [
 	["colourOf", "#ff453a", SHADES],
 	["colourOf", "#abcdef", SHADES],
 	["colourOf", "nope", SHADES],
-	["typedColour", "level", 0, "#123456", SHADES],
-	["typedColour", "label", 0, "nope", SHADES],
-	["typedColour", "label", 0, "", SHADES],
+	["typedColour", 0, "#123456", SHADES],
+	["typedColour", 0, "nope", SHADES],
+	["typedColour", 0, "", SHADES],
 	["renamePreset", 0, " Дом "],
 	["removePreset", 1],
 	["addPreset"],
@@ -836,7 +825,7 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 			["listEntry", "day"],
 			["placeOf", "day", { kind: "task", group: null, before: null }],
 		].map(([m, ...a]) => entry(m as string, ...a)),
-		...[["type", "x"], ["setPriority", "p1"], ["togglePriority", "p1"], ["setLabels", ["Fast"]], ["toggleLabel", "Fast"], ["setRepeat", rule], ["setProject", "Alpha"], ["toggleProject", "Alpha"], ["openDescription"], ["typeDescription", "Notes"], ["indent", 1], ["toggleSection"], ["enter"], ["blur"], ["escape"], ["choosePlace", { kind: "soon" }], ["moveToEnd", "soon"]].map(([m, ...a]) =>
+		...[["type", "x"], ["setLabels", ["Fast"]], ["toggleLabel", "Fast"], ["setRepeat", rule], ["setProject", "Alpha"], ["toggleProject", "Alpha"], ["openDescription"], ["typeDescription", "Notes"], ["indent", 1], ["toggleSection"], ["enter"], ["blur"], ["escape"], ["choosePlace", { kind: "soon" }], ["moveToEnd", "soon"]].map(([m, ...a]) =>
 			plain(`entry.${m}`, (opened.result as { session: unknown }).session, look, ...a),
 		),
 		...[["call", job], ["job", job], ["shown", job, null, {}], ["unshown", job], ["done", job]].map(([m, ...a]) => plain(`entry.${m}`, session, look, ...a)),
@@ -914,7 +903,7 @@ describe("the door's quick entry", () => {
 		const entered = step("enter");
 		expect(entered.state).toMatchObject({ text: "", pending: [{ text: "Buy milk" }] });
 		const [job] = entered.jobs;
-		expect(step("call", job.id).value).toEqual({ method: "createInPlace", args: ["Buy milk", null, { kind: "day", date: T, group: null, before: null }, null, [], null] });
+		expect(step("call", job.id).value).toEqual({ method: "createInPlace", args: ["Buy milk", { kind: "day", date: T, group: null, before: null }, null, [], null] });
 		const made = { key: { section: "now", index: 0, path: [], raw: "- [ ] Buy milk" }, id: "t9" };
 		const shown = step("shown", job.id, made, { day: [{ key: made.key, id: made.id, level: 0, group: null }] });
 		expect(shown.state?.pending).toEqual([]);

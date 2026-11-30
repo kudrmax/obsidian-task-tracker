@@ -159,7 +159,7 @@ describe("Soon split: where the plugin writes", () => {
 		expect(fromNow.tasks("soonNear").map((e) => e.task.text)).toEqual(["W", "N"]);
 		const fromFar = postpone(DOC(), entry(DOC(), "soonFar"), "2026-12-01", T);
 		expect(fromFar.tasks("soonFar").map((e) => [e.task.text, e.task.dueDate])).toEqual([["F", "2026-12-01"]]);
-		const picked = placeTask(DOC(), entry(DOC(), "soonFar"), { text: "F", priority: null, placement: { kind: "date", date: "2026-12-04" } }, T);
+		const picked = placeTask(DOC(), entry(DOC(), "soonFar"), { text: "F", placement: { kind: "date", date: "2026-12-04" } }, T);
 		expect(picked.tasks("soonFar").map((e) => e.task.dueDate)).toEqual(["2026-12-04"]);
 	});
 

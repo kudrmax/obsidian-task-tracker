@@ -1,6 +1,5 @@
 import type { DayBoundary } from "../domain/DayBoundary";
 import { dayColumn } from "../domain/Days";
-import { isBlankTitle } from "../domain/Priority";
 import { normalize } from "../domain/normalize";
 import * as ops from "../domain/operations";
 import { type Column, columnGroups, columnList } from "../domain/queries";
@@ -8,7 +7,7 @@ import { isOpen, isSoon, type LocalDate, type ReminderKind, type Slot, type Task
 import { type LineIds, TaskDocument, type TaskEntry } from "../domain/TaskDocument";
 import { EntryTags } from "../domain/EntryTags";
 import { taskTitle } from "../domain/TaskTitle";
-import { type PriorityLevel, type TaskCalendarSettings, usableLevels } from "../settings";
+import type { TaskCalendarSettings } from "../settings";
 import {
 	StaleTaskError,
 	type EndList,
@@ -93,7 +92,7 @@ function columnOfPlace(place: SectionPlace, today: LocalDate): Column {
 	return { kind: place.list };
 }
 
-/** A section's name of nothing: unlike a title, a level's prefix alone names a section. */
+/** A section's name of nothing. */
 function blankName(name: string): boolean {
 	return name.trim() === "";
 }
@@ -127,13 +126,9 @@ export class TaskRules {
 		return this.moment().today;
 	}
 
-	priorityLevels(): readonly PriorityLevel[] {
-		return usableLevels(this.settings.get().priorities);
-	}
-
-	/** A title of nothing but a priority is blank too. */
+	/** A title of nothing but whitespace. */
 	isBlank(text: string): boolean {
-		return isBlankTitle(text, this.priorityLevels().map((l) => l.prefix));
+		return text.trim() === "";
 	}
 
 	read(text: string, at: Moment = this.moment()): Reading {
@@ -284,17 +279,17 @@ export class TaskRules {
 	}
 
 	/** `project`, the task's own whatever the place's (one name, or several), which then only places it; a subtask takes none. */
-	createInPlace(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null): Operation | null {
+	createInPlace(text: string, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null): Operation | null {
 		if (this.isBlank(text)) return null;
-		return this.placeNew(text, priority, place, repeat, labels, project);
+		return this.placeNew(text, place, repeat, labels, project);
 	}
 
 	/** A new task where `place` says, whatever its title: `createInPlace` without its check for a blank one. */
-	placeNew(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null): Operation {
+	placeNew(text: string, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null): Operation {
 		return (doc, today, _settings, boundary) => {
 			const named = project === undefined ? undefined : project === null ? [] : typeof project === "string" ? [project] : project;
 			const own = named?.filter((name) => !projectWrites.isFolder(doc, name));
-			return ops.createInPlace(doc, text, priority, this.resolve(doc, place, today), today, boundary, repeat, labels, own);
+			return ops.createInPlace(doc, text, this.resolve(doc, place, today), today, boundary, repeat, labels, own);
 		};
 	}
 
@@ -330,7 +325,7 @@ export class TaskRules {
 		return (doc) => ops.stepSubtask(doc, this.entryOf(doc, key), text);
 	}
 
-	/** The task sheet's edit, and where the task stands after it (null before it ran); null for a blank title, a priority alone too. */
+	/** The task sheet's edit, and where the task stands after it (null before it ran); null for a blank title. */
 	edit(key: TaskKey, draft: TaskDraft): { readonly operation: Operation; place(): TaskKey | null } | null {
 		if (this.isBlank(draft.text)) return null;
 		let place: TaskKey | null = null;
@@ -359,10 +354,6 @@ export class TaskRules {
 
 	setDueDate(key: TaskKey, date: LocalDate | null): Operation {
 		return (doc) => ops.setDueDate(doc, this.entryOf(doc, key), date);
-	}
-
-	setPriority(key: TaskKey, priority: string | null): Operation {
-		return (doc) => ops.setPriority(doc, this.entryOf(doc, key), priority);
 	}
 
 	/** Each step's labels on its task; `places` gives, after the operation ran, where each task then is (null for one gone). */
@@ -513,7 +504,7 @@ export class TaskRules {
 		return (doc) => ops.stop(doc, this.entryOf(doc, key));
 	}
 
-	/** The title as typed (`ops.rename`); null for a blank one, a priority alone too. */
+	/** The title as typed (`ops.rename`); null for a blank one. */
 	rename(key: TaskKey, text: string): Operation | null {
 		if (this.isBlank(text)) return null;
 		return (doc) => ops.rename(doc, this.entryOf(doc, key), text);
@@ -672,8 +663,6 @@ export class TaskRules {
 		switch (change.kind) {
 			case "status":
 				return ops.setStatus(doc, entry, change.status);
-			case "priority":
-				return ops.setPriority(doc, entry, change.priority);
 			case "labels":
 				return ops.setLabels(doc, entry, change.labels);
 			case "project":

@@ -117,9 +117,9 @@ export interface PendingText {
 export { ENTRY_PLACES, type PlaceChoice } from "./placeChoices";
 
 /**
- * The bar's Project button, right after the priority's flag: its page, the task menu's Project page for the field's own
+ * The bar's Project button, right after the labels' flag: its page, the task menu's Project page for the field's own
  * project (its pick: `setProject`, «New project…» through `TaskService.newProject`), and whether it shows the accent, as
- * the flag does for a chosen level: a project chosen.
+ * the flag does for a chosen label: a project chosen.
  */
 export interface EntryProject {
 	readonly page: MenuProject;
@@ -134,7 +134,7 @@ export interface EntryBarAction {
 	readonly lit: boolean;
 }
 
-/** A group of the bar, in the order drawn: the new section switch, the shifts, the flag (levels and labels), the marks, the place. */
+/** A group of the bar, in the order drawn: the new section switch, the shifts, the flag (the labels), the marks, the place. */
 export interface EntryBarGroup {
 	readonly group: FieldGroup;
 	readonly actions: readonly EntryBarAction[];
@@ -150,8 +150,6 @@ export interface EntryState {
 	readonly description: string | null;
 	readonly spot: EntrySpot;
 	readonly text: string;
-	/** A level's prefix chosen, or none. */
-	readonly priority: string | null;
 	/** The labels' names chosen. */
 	readonly labels: readonly string[];
 	/** The rule the task repeats by, or none. */
@@ -170,9 +168,9 @@ export interface EntryState {
 	readonly canOutdent: boolean;
 	/** The field writes a section's name; null where it cannot (a rename, a slot, a stack, a column without sections). */
 	readonly section: boolean | null;
-	/** The priority and labels the task is written with, and what may still be chosen: the service's answer for the field. A section's name has no tint. */
+	/** The labels the task is written with: the service's answer for the field. A section's name has no tint. */
 	readonly marks: DraftMarks;
-	/** The flag shows: there is a level or a label to choose, and the field writes a task, not a section's name. */
+	/** The flag shows: there is a label to choose, and the field writes a task, not a section's name. */
 	readonly markable: boolean;
 	/** Where the task goes, for the place button; null for a field with no place of its own (a subtask, a slot, a stack, a section's name). */
 	readonly place: Placement | null;
@@ -208,9 +206,8 @@ export interface PendingRename {
 	readonly title: string;
 }
 
-/** The task's labels a rename leaves on it: none under a priority, those of the draft's names it already has. */
+/** The task's labels a rename leaves on it: those of the draft's names it already has. */
 function keptLabels(item: TaskItem, draft: TaskDraft): readonly LabelLevel[] {
-	if (draft.priority !== null) return [];
 	const names = draft.labels;
 	return names === undefined ? item.labels : item.labels.filter((label) => names.includes(label.name));
 }
@@ -225,7 +222,7 @@ export interface PlaceMove {
 }
 
 /** What the entry reads of the service, all synchronous: the marks, the places, and the project notes its Project page offers (none without them). */
-export type EntryTasks = Pick<TaskService, "placementOf" | "placementOfDay" | "dayOfPlacement" | "parseTitle" | "isBlank" | "withPriority" | "draftMarks" | "newSlot"> & Partial<Pick<TaskService, "projects" | "funnel">>;
+export type EntryTasks = Pick<TaskService, "placementOf" | "placementOfDay" | "dayOfPlacement" | "isBlank" | "draftMarks" | "newSlot"> & Partial<Pick<TaskService, "projects" | "funnel">>;
 
 /**
  * What the entry reads of the screen, as it stands now: its lists' cards and sections, the day it shows, and which of
@@ -262,7 +259,6 @@ export interface EntryLook {
 
 /** A line entered: its text, the level it was entered at, and its marks. */
 export interface EntryLine extends PendingText {
-	readonly priority: string | null;
 	readonly labels: readonly string[];
 	readonly repeat: RepeatRule | null;
 	/** The field's projects as they were when the line was entered (their names), none for none. */
@@ -296,7 +292,6 @@ export interface EntryRename {
 export interface EntryField {
 	readonly run: string;
 	readonly text: string;
-	readonly priority: string | null;
 	readonly labels: readonly string[];
 	readonly repeat: RepeatRule | null;
 	readonly rename: EntryRename | null;
@@ -337,7 +332,7 @@ export interface EntrySession {
 
 /** The service call a job is, read once the lists show the writes before it. */
 export type EntryCall =
-	| { readonly method: "createInPlace"; readonly args: readonly [string, string | null, NewTaskPlace, RepeatRule | null, readonly string[], (string | readonly string[] | null)?, (ProjectsNodeId | null)?, (string | null)?] }
+	| { readonly method: "createInPlace"; readonly args: readonly [string, NewTaskPlace, RepeatRule | null, readonly string[], (string | readonly string[] | null)?, (ProjectsNodeId | null)?, (string | null)?] }
 	| { readonly method: "edit"; readonly args: readonly [TaskKey, TaskDraft] }
 	| { readonly method: "createSection"; readonly args: readonly [string, Extract<NewTaskPlace, { readonly kind: "list" | "day" }>] }
 	| { readonly method: "unfoldAbove"; readonly args: readonly [TaskKey] };
@@ -385,7 +380,7 @@ export class QuickEntry {
 		const field = this.session.field;
 		if (!field) return null;
 		const task = !field.section;
-		const typed = this.tasks.draftMarks(field.text, field.priority, field.labels);
+		const typed = this.tasks.draftMarks(field.labels);
 		const marks = task ? typed : { ...typed, tint: null, colors: [] };
 		const shownPlace = task ? this.shownPlace(field) : null;
 		const run = this.run(field.run);
@@ -395,7 +390,6 @@ export class QuickEntry {
 			renaming: field.rename?.item ?? null,
 			topLevel: this.topLevel(field),
 			place: shownPlace !== null,
-			levels: marks.tiles.levels.length,
 			labels: marks.tiles.labels.length,
 			indents: task && listSpot(run.spot) !== null,
 			...shifts,
@@ -409,7 +403,6 @@ export class QuickEntry {
 			description: field.description ?? null,
 			spot: run.spot,
 			text: field.text,
-			priority: field.priority,
 			labels: field.labels,
 			repeat: field.repeat,
 			pending: run.pending.map(({ text, level }) => ({ text, level })),
@@ -418,7 +411,7 @@ export class QuickEntry {
 			...shifts,
 			section: offered.has("newSection") ? field.section : null,
 			marks,
-			markable: offered.has("level") || offered.has("label"),
+			markable: offered.has("label"),
 			place,
 			places: placeChoices(place, entryPlaces(this.tasks.funnel?.().split === true)),
 			repeatable: offered.has("repeat"),
@@ -435,7 +428,6 @@ export class QuickEntry {
 			newSection: field.section,
 			outdent: false,
 			indent: false,
-			level: marks.priority !== null,
 			label: marks.labels.length > 0,
 			project: (field.projects ?? []).length > 0,
 			repeat: field.repeat !== null,
@@ -618,7 +610,7 @@ export class QuickEntry {
 		const rename = renaming ? { item: renaming, home: this.newRun(spot), moved: false, ...(face && { face }) } : null;
 		const projects = renaming ? renaming.projects.map((p) => p.name) : namesOf(this.partProject(spot));
 		const run = this.newRun(spot);
-		this.reset({ run, text: renaming?.text ?? "", priority: renaming?.priority?.prefix ?? null, labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename, section: false, projects });
+		this.reset({ run, text: renaming?.text ?? "", labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename, section: false, projects });
 		if (unfold) this.queue(run, { id: this.jobId(), kind: "unfold", run, key: unfold });
 	}
 
@@ -675,20 +667,6 @@ export class QuickEntry {
 	type(text: string): void {
 		const field = this.session.field;
 		if (field) this.reset({ ...field, text }, true);
-	}
-
-	/** A level chosen takes the place of a prefix typed: the text keeps no prefix, so the file gets one. Null takes the level off. */
-	setPriority(prefix: string | null): void {
-		const field = this.session.field;
-		if (!field) return;
-		const text = this.tasks.parseTitle(field.text).priority ? this.tasks.withPriority(field.text, null) : field.text;
-		this.reset({ ...field, text, priority: prefix }, true);
-	}
-
-	/** A level's tile tapped: the level, or none when the task is already written with it. */
-	togglePriority(prefix: string): void {
-		const state = this.state;
-		if (state) this.setPriority(state.marks.priority?.prefix === prefix ? null : prefix);
 	}
 
 	setLabels(labels: readonly string[]): void {
@@ -828,17 +806,17 @@ export class QuickEntry {
 				job.landing = null;
 				switch (spot.kind) {
 					case "slot":
-						return { method: "createInPlace", args: withDescription([line.text, line.priority, this.slotPlace(spot.slot), line.repeat, line.labels, projectArg(line.projects)], line) };
+						return { method: "createInPlace", args: withDescription([line.text, this.slotPlace(spot.slot), line.repeat, line.labels, projectArg(line.projects)], line) };
 					case "stack":
-						return { method: "createInPlace", args: withDescription([line.text, line.priority, { kind: "subtask", parent: spot.parent, before: null }, line.repeat, line.labels], line) };
+						return { method: "createInPlace", args: withDescription([line.text, { kind: "subtask", parent: spot.parent, before: null }, line.repeat, line.labels], line) };
 					case "list": {
 						const cards = this.look.cards(spot.column);
 						const place = fitLevel(cards, { ...spot.place, level: line.level });
 						job.landing = spot.column;
 						const at = this.placeOf(spot.column, placeOfGap(cards, place), line.placement);
 						const filter = this.look.filter?.()?.node ?? null;
-						if (at.kind === "subtask") return { method: "createInPlace", args: withDescription([line.text, line.priority, at, line.repeat, line.labels], line) };
-						return { method: "createInPlace", args: withDescription(filter !== null && at.kind !== "projects" ? [line.text, line.priority, at, line.repeat, line.labels, projectArg(line.projects), filter] : [line.text, line.priority, at, line.repeat, line.labels, projectArg(line.projects)], line) };
+						if (at.kind === "subtask") return { method: "createInPlace", args: withDescription([line.text, at, line.repeat, line.labels], line) };
+						return { method: "createInPlace", args: withDescription(filter !== null && at.kind !== "projects" ? [line.text, at, line.repeat, line.labels, projectArg(line.projects), filter] : [line.text, at, line.repeat, line.labels, projectArg(line.projects)], line) };
 					}
 				}
 				break;
@@ -1022,7 +1000,7 @@ export class QuickEntry {
 		else {
 			this.saveRename(field, rename);
 			const under = list && !rename.face && this.under(list, rename.item);
-			this.reset(under ? { run: this.newRun(under), text: "", priority: null, labels: [], repeat: null, rename: null, section: false, projects: namesOf(this.partProject(under)) } : null);
+			this.reset(under ? { run: this.newRun(under), text: "", labels: [], repeat: null, rename: null, section: false, projects: namesOf(this.partProject(under)) } : null);
 		}
 	}
 
@@ -1038,11 +1016,11 @@ export class QuickEntry {
 		else this.reset(null);
 	}
 
-	/** The task goes to the queue; the next field opens at once, without a priority, labels or a repeat. A slot takes one task only. */
+	/** The task goes to the queue; the next field opens at once, without labels or a repeat. A slot takes one task only. */
 	private enterTask(field: EntryField): void {
 		this.create(field);
 		const ends = this.run(field.run).spot.kind === "slot";
-		this.reset(ends ? null : { ...field, text: "", priority: null, labels: [], repeat: null, description: null });
+		this.reset(ends ? null : { ...field, text: "", labels: [], repeat: null, description: null });
 	}
 
 	/** The field becomes `field` (none: closed); the runs it stands on are held while it does. `sameShifts`: only its text or marks changed. */
@@ -1067,7 +1045,7 @@ export class QuickEntry {
 		const own = item.projects.map((p) => p.name);
 		const projects = field.projects === undefined || sameProjects(own, field.projects) ? {} : { projects: field.projects };
 		const description = field.description != null && field.description !== (item.description ?? "") ? field.description : null;
-		const draft: TaskDraft = { text: field.text, placement: this.placement(field), priority: field.priority, ...(!sameNames(field.labels, item.labels.map((l) => l.name)) && { labels: field.labels }), ...(!sameRule(field.repeat, item.repeat) && { repeat: field.repeat }), ...projects, ...(description !== null && { description }) };
+		const draft: TaskDraft = { text: field.text, placement: this.placement(field), ...(!sameNames(field.labels, item.labels.map((l) => l.name)) && { labels: field.labels }), ...(!sameRule(field.repeat, item.repeat) && { repeat: field.repeat }), ...projects, ...(description !== null && { description }) };
 		this.queue(home, { id: this.jobId(), kind: "rename", home, item, draft });
 	}
 
@@ -1091,7 +1069,7 @@ export class QuickEntry {
 	/** The field's text queued at its run, waiting under the cards until the lists show it written. */
 	private create(field: EntryField): void {
 		const run = this.run(field.run);
-		const line: EntryLine = { text: field.text, priority: field.priority, labels: field.labels, repeat: field.repeat, level: listSpot(run.spot)?.place.level ?? 0, projects: field.projects ?? [], description: typedDescription(field.description), ...(field.placement && { placement: field.placement }) };
+		const line: EntryLine = { text: field.text, labels: field.labels, repeat: field.repeat, level: listSpot(run.spot)?.place.level ?? 0, projects: field.projects ?? [], description: typedDescription(field.description), ...(field.placement && { placement: field.placement }) };
 		run.pending.push(line);
 		this.queue(field.run, { id: this.jobId(), kind: "create", run: field.run, line });
 	}
@@ -1201,9 +1179,9 @@ function projectArg(projects: readonly string[] | undefined): string | readonly 
 }
 
 /** A `createInPlace` call's arguments, with the line's description last where it has one (the filter's place kept). */
-function withDescription(args: readonly [string, string | null, NewTaskPlace, RepeatRule | null, readonly string[], (string | readonly string[] | null)?, (ProjectsNodeId | null)?], line: EntryLine): Extract<EntryCall, { readonly method: "createInPlace" }>["args"] {
+function withDescription(args: readonly [string, NewTaskPlace, RepeatRule | null, readonly string[], (string | readonly string[] | null)?, (ProjectsNodeId | null)?], line: EntryLine): Extract<EntryCall, { readonly method: "createInPlace" }>["args"] {
 	if (!line.description) return args;
-	return [args[0], args[1], args[2], args[3], args[4], args[5] ?? null, args[6] ?? null, line.description];
+	return [args[0], args[1], args[2], args[3], args[4] ?? null, args[5] ?? null, line.description];
 }
 
 /** The description to write: the line's text, none while it is closed or blank. */

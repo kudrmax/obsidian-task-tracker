@@ -2,7 +2,7 @@ import Core
 import SwiftUI
 
 /// A task's card, as the plugin draws it: a capsule 35 tall, the title fading out over its last 12 points, the due date
-/// in a column on the right, the in-progress dot in the left padding, the colour of its priority or first label.
+/// in a column on the right, the in-progress dot in the left padding, the colour of its labels.
 struct TaskCapsule: View {
     let card: BoardCard
     /// Drawn instead of the task's text: its new text while its rename is written.

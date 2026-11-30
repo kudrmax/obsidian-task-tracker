@@ -3,7 +3,7 @@
  * port's place, the end of the day's list while it shows, else of Inbox, in its last section; the plus fades away while
  * typing. Enter writes the task there and opens an empty field right under it (batch typing); Tab makes the field a
  * subtask of the task above, Shift+Tab takes it back; Enter on an empty subtask field steps it out, on an empty one at the
- * top ends typing; Escape closes it writing nothing; a tap elsewhere writes what was typed. A `p1 ` prefix sets the level.
+ * top ends typing; Escape closes it writing nothing; a tap elsewhere writes what was typed. A leading `p1 ` is the task's own text, as any word.
  * Every frame: nothing jumps or flickers as tasks come in.
  */
 export default {
@@ -71,7 +71,7 @@ export default {
 			const ideas = file.findIndex((l, i) => i > inbox && l.startsWith("#### Идеи"));
 			const at = file.findIndex((l) => l.includes("Важное дело"));
 			t.expect(at > ideas && at === end - 1 - file.slice(at + 1, end).filter((l) => !l.startsWith("- ")).length, `in Inbox's last section, last: ${file[at]}`);
-			t.expect(/- \[ \] p1 Важное дело/.test(file[at] ?? ""), `the p1 prefix sets the level: ${file[at]}`);
+			t.expect(/- \[ \] p1 Важное дело/.test(file[at] ?? ""), `a leading p1 is written as the text it is: ${file[at]}`);
 			await key("Escape", "Escape", 27);
 		}
 		if (item === "levels") {

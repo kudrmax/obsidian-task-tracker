@@ -233,54 +233,6 @@
 ${line}`;
   }
 
-  // core/domain/Priority.ts
-  var PRIORITY_COLORS = ["red", "orange", "yellow", "green", "teal", "blue"];
-  function isPresetColor(color) {
-    return PRIORITY_COLORS.includes(color);
-  }
-  function usableColor(color) {
-    return isPresetColor(color) || hexColor(color) === color;
-  }
-  var HEX_RE = /^#?([0-9a-f]{6})$/i;
-  function hexColor(text) {
-    const m = HEX_RE.exec(text.trim());
-    return m ? `#${m[1].toUpperCase()}` : null;
-  }
-  function usablePrefix(prefix) {
-    return /^\S+$/.test(prefix);
-  }
-  function usableLevels(levels) {
-    return levels.filter((level, i) => usablePrefix(level.prefix) && levels.findIndex((l) => l.prefix === level.prefix) === i);
-  }
-  var FIRST_WORD_RE = /^(\S+)\s+(.*)$/;
-  function priorityOfText(text, prefixes) {
-    const m = FIRST_WORD_RE.exec(text);
-    if (!m || !prefixes.includes(m[1])) return { priority: null, text };
-    return { priority: m[1], text: m[2] };
-  }
-  function priorityOfTitle(text, prefixes) {
-    return priorityOfText(taskTitle(text), prefixes);
-  }
-  function isBlankTitle(text, prefixes) {
-    return priorityOfText(text, prefixes).text.trim() === "";
-  }
-  function withPriority(text, prefix, prefixes) {
-    const rest = priorityOfTitle(text, prefixes).text;
-    return prefix === null ? rest : `${prefix} ${rest}`;
-  }
-
-  // core/domain/Marks.ts
-  function marksOf(priority, labels) {
-    return { priority, labels: priority === null ? labels : [] };
-  }
-  function markChoices(marks) {
-    return { priority: marks.labels.length === 0, labels: marks.priority === null };
-  }
-  function typedMarks(text, priority, labels, prefixes) {
-    const typed2 = priority === null ? priorityOfTitle(text, prefixes) : { text: taskTitle(text), priority };
-    return { text: typed2.text, ...marksOf(typed2.priority, labels) };
-  }
-
   // core/domain/Days.ts
   function dayColumn(day, today, soon = "soon") {
     if (day === today) return { list: "now", date: null, sections: true };
@@ -473,6 +425,20 @@ ${line}`;
       }
     }
   };
+
+  // core/domain/Color.ts
+  var PRIORITY_COLORS = ["red", "orange", "yellow", "green", "teal", "blue"];
+  function isPresetColor(color) {
+    return PRIORITY_COLORS.includes(color);
+  }
+  function usableColor(color) {
+    return isPresetColor(color) || hexColor(color) === color;
+  }
+  var HEX_RE = /^#?([0-9a-f]{6})$/i;
+  function hexColor(text) {
+    const m = HEX_RE.exec(text.trim());
+    return m ? `#${m[1].toUpperCase()}` : null;
+  }
 
   // core/domain/Label.ts
   var CLEAR_COLOR = "clear";
@@ -744,7 +710,7 @@ ${line}`;
     return {
       indent: m[1],
       bullet: m[2],
-      task: { status: statusOf(statusChar), statusChar, ...fields, ...priorityOfText(fields.text, markers.priorities ?? []), labels: tagged.labels, projects: named.projects, children: [] }
+      task: { status: statusOf(statusChar), statusChar, ...fields, labels: tagged.labels, projects: named.projects, children: [] }
     };
   }
   function fieldStops(markers) {
@@ -752,7 +718,7 @@ ${line}`;
   }
   function formatTaskLine(parsed, markers) {
     const { indent, bullet, task } = parsed;
-    let line = `${indent}${bullet} [${task.statusChar}] ${task.priority ? `${task.priority} ` : ""}${task.text}`;
+    let line = `${indent}${bullet} [${task.statusChar}] ${task.text}`;
     line += projectFields(task.projects);
     if (task.labels.length > 0 && markers.labelTag) line += labelTags(markers.labelTag, task.labels);
     if (task.collapsed && markers.collapsed) line += ` ${markers.collapsed}`;
@@ -1206,7 +1172,7 @@ ${line}`;
     return sameOwnLine(a, b) && sameLines(a.children, b.children);
   }
   function sameOwnLine(a, b) {
-    return a.status === b.status && a.statusChar === b.statusChar && a.text === b.text && a.dueDate === b.dueDate && a.priority === b.priority && a.labels.length === b.labels.length && a.labels.every((label, i) => label === b.labels[i]) && (a.repeat?.format() ?? null) === (b.repeat?.format() ?? null) && a.slot?.date === b.slot?.date && a.slot?.start === b.slot?.start && a.slot?.end === b.slot?.end && a.reminder === b.reminder && a.collapsed === b.collapsed && sameLines(a.projects, b.projects);
+    return a.status === b.status && a.statusChar === b.statusChar && a.text === b.text && a.dueDate === b.dueDate && a.labels.length === b.labels.length && a.labels.every((label, i) => label === b.labels[i]) && (a.repeat?.format() ?? null) === (b.repeat?.format() ?? null) && a.slot?.date === b.slot?.date && a.slot?.start === b.slot?.start && a.slot?.end === b.slot?.end && a.reminder === b.reminder && a.collapsed === b.collapsed && sameLines(a.projects, b.projects);
   }
   function tagNumber(tag) {
     return Number(tag.slice(1));
@@ -1275,10 +1241,6 @@ ${line}`;
     }
     static empty(all) {
       return _TaskDocument.parse("", { inbox: "", now: "", soon: "", done: "" }, { dueDate: "", slot: "" }).ensureSections(all).serialize();
-    }
-    /** The prefixes of the priority levels the file is read with. */
-    priorityPrefixes() {
-      return this.markers.priorities ?? [];
     }
     serialize() {
       return this.lines.join(this.eol) + (this.trailingEol ? this.eol : "");
@@ -1994,11 +1956,9 @@ ${line}`;
       tree = found ? found.node.note === null ? tree.withNote(found.node.name, note.link) : tree : tree.added(note.name, { parent: null, before: null }, note.link);
     }
     tree = tree.withMissing(taskProjects(doc));
-    const prefixes = doc.priorityPrefixes();
     const rewritten = doc.rewrittenLines(oldLines(doc, resultMark), (task) => {
       if (!startsWithMark(task.text, resultMark)) return task;
-      const rest = task.text.slice(resultMark.length).trimStart();
-      return task.priority === null ? { ...task, ...priorityOfText(rest, prefixes) } : { ...task, text: rest };
+      return { ...task, text: task.text.slice(resultMark.length).trimStart() };
     });
     return rewritten.withProjectTree(tree);
   }
@@ -2067,7 +2027,7 @@ ${line}`;
   var HOUR_MINUTES3 = 60;
   var MINUTE_MS = 6e4;
   function newTask(text, patch2 = {}) {
-    return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, priority: null, labels: [], projects: [], collapsed: false, children: [], ...patch2 };
+    return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, labels: [], projects: [], collapsed: false, children: [], ...patch2 };
   }
   function dayOf(task, boundary) {
     return task.dueDate ?? (task.slot ? boundary.dayOfSlot(task.slot) : null);
@@ -2111,7 +2071,7 @@ ${line}`;
     return doc.insert(listSection(doc, boundary.dayOfSlot(clamped), today), "end", newTask(text, { slot: clamped, ...marks }));
   }
   function createAtTime(doc, date, today, start, text, boundary = DayBoundary.MIDNIGHT) {
-    return createInSlot(doc, { date, start, end: null }, text, marksOf(null, []), today, boundary);
+    return createInSlot(doc, { date, start, end: null }, text, { labels: [] }, today, boundary);
   }
   function setStatus(doc, entry, status) {
     return patch(doc, entry, { status, statusChar: STATUS_CHARS[status] });
@@ -2142,16 +2102,7 @@ ${line}`;
   function setDueDate(doc, entry, date) {
     return patch(doc, entry, { dueDate: date });
   }
-  function marksOfTask(task) {
-    return marksOf(task.priority, task.labels);
-  }
-  function setPriority(doc, entry, priority) {
-    const marks = marksOfTask(entry.task);
-    if (priority !== null && !markChoices(marks).priority) return doc;
-    return patch(doc, entry, marksOf(priority, marks.labels));
-  }
   function setLabels(doc, entry, labels) {
-    if (labels.length > 0 && !markChoices(marksOfTask(entry.task)).labels) return doc;
     return patch(doc, entry, { labels });
   }
   function setProjects(doc, entry, projects) {
@@ -2166,7 +2117,7 @@ ${line}`;
     return patch(doc, entry, { reminder });
   }
   function rename(doc, entry, text) {
-    return patch(doc, entry, typed(doc, text, entry.task.priority, entry.task.labels));
+    return patch(doc, entry, typed(text, entry.task.labels));
   }
   function toggleDone(doc, entry) {
     return setStatus(doc, entry, isOpen(entry.task.status) ? "done" : "todo");
@@ -2213,12 +2164,12 @@ ${line}`;
   }
   function createSubtask(doc, parent, draft, today) {
     const dueDate = subtaskDueDate(draft.placement, placementOfEntry(parent, today), today);
-    const { text, ...marks } = typed(doc, draft.text, draft.priority, draft.labels ?? []);
+    const { text, ...marks } = typed(draft.text, draft.labels ?? []);
     const task = newTask(text, { dueDate, ...marks });
     return intoUnfolded(doc, parent, (d, same) => d.insertUnder(same(parent), task));
   }
   function firstStep(doc, entry, typedText) {
-    const { text, ...marks } = typed(doc, typedText, null, []);
+    const { text, ...marks } = typed(typedText, []);
     const inserted2 = doc.insertUnder(entry, newTask(text, marks), entry.subtasks[0] ?? null);
     const task = sameEntryIn(inserted2, entry);
     return patch(inserted2, task, { collapsed: true });
@@ -2226,7 +2177,7 @@ ${line}`;
   function stepSubtask(doc, entry, typedText) {
     const step = entry.task.collapsed ? nextStep(entry) : null;
     if (!step) return doc;
-    const { text, ...marks } = typed(doc, typedText, null, []);
+    const { text, ...marks } = typed(typedText, []);
     return doc.insertUnder(step, newTask(text, marks));
   }
   function placeOnTimeline(doc, entry, slot, today, boundary = DayBoundary.MIDNIGHT) {
@@ -2275,12 +2226,12 @@ ${line}`;
     const { section, dueDate } = placementTarget(doc, draft.placement, today, entry?.section ?? null);
     const unsorted = isUndated(section);
     if (entry === null) {
-      const { text, ...marks } = typed(doc, draft.text, draft.priority, draft.labels ?? []);
+      const { text, ...marks } = typed(draft.text, draft.labels ?? []);
       return doc.insert(section, "end", withDraftRepeat(newTask(text, { dueDate, slot: unsorted ? null : slot ?? null, ...marks, projects: draftProjects(doc, draft, []) ?? [] }), draft, today, boundary));
     }
     if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today, boundary);
     const same = samePlacement(placementOfEntry(entry, today), draft.placement);
-    const changed2 = { ...entry.task, ...draftMarks(doc, entry.task, draft), ...same ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
+    const changed2 = { ...entry.task, ...draftMarks(entry.task, draft), ...same ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
     const edited = doc.replace(entry, withDraftRepeat(changed2, draft, today, boundary));
     if (same || entry.section === section) return edited;
     return edited.moveEntry(sameEntryIn(edited, entry), section, "end");
@@ -2294,14 +2245,13 @@ ${line}`;
   function placeSubtask(doc, entry, draft, today, boundary) {
     const current = placementOfEntry(entry, today);
     const dueDate = samePlacement(current, draft.placement) ? entry.task.dueDate : subtaskDueDate(draft.placement, current, today);
-    return doc.replace(entry, withDraftRepeat({ ...entry.task, ...draftMarks(doc, entry.task, draft), dueDate }, draft, today, boundary));
+    return doc.replace(entry, withDraftRepeat({ ...entry.task, ...draftMarks(entry.task, draft), dueDate }, draft, today, boundary));
   }
-  function typed(doc, text, priority, labels) {
-    const marked = typedMarks(taskTitle(text), priority, labels, doc.priorityPrefixes());
-    return { ...marked, text: taskTitle(marked.text) };
+  function typed(text, labels) {
+    return { text: taskTitle(text), labels };
   }
-  function draftMarks(doc, task, draft) {
-    return typed(doc, draft.text, draft.priority, draft.labels ?? task.labels);
+  function draftMarks(task, draft) {
+    return typed(draft.text, draft.labels ?? task.labels);
   }
   function draftProjects(doc, draft, had) {
     const named = draft.projects !== void 0 ? draft.projects : draft.project === void 0 ? void 0 : draft.project === null ? [] : [draft.project];
@@ -2359,8 +2309,8 @@ ${line}`;
     if (before !== null && before.section === list) return before.index;
     return group === null ? "end" : { endOf: groupIndex(doc, list, group) };
   }
-  function createInPlace(doc, typedText, priority, place, today, boundary, repeat, labels = [], own) {
-    const { text, ...marks } = typed(doc, typedText, priority, labels);
+  function createInPlace(doc, typedText, place, today, boundary, repeat, labels = [], own) {
+    const { text, ...marks } = typed(typedText, labels);
     const projects = uniqueNames(own ?? []);
     switch (place.kind) {
       case "subtask":
@@ -2447,7 +2397,6 @@ ${line}`;
       if (!entry || !doc.hasSection(doc.datedSoon(entry.section))) return doc;
       const { task } = entry;
       const copy = newTask(task.text, {
-        priority: task.priority,
         labels: task.labels,
         projects: entry.projects,
         children: doc.freshChildren(entry),
@@ -2634,10 +2583,6 @@ ${line}`;
     scrollToHour: 9,
     dayStartHour: 5,
     staleAfterMinutes: 180,
-    priorities: [
-      { prefix: "p1", color: "red" },
-      { prefix: "p2", color: "orange" }
-    ],
     resultMark: DEFAULT_RESULT_MARK,
     labelTag: "label",
     labels: [],
@@ -2650,7 +2595,7 @@ ${line}`;
     assistant: { model: "claude", timeoutSeconds: 120, prompts: {}, models: {}, options: {} }
   };
   function settingsFrom(saved) {
-    const s = saved ?? {};
+    const { priorities: _dropped, ...s } = saved ?? {};
     return {
       ...DEFAULT_SETTINGS,
       ...s,
@@ -2710,7 +2655,6 @@ ${line}`;
 
   // core/application/documentText.ts
   function markersOf(settings) {
-    const priorities = usableLevels(settings.priorities).map((l) => l.prefix);
     return {
       dueDate: settings.dueDateMarker,
       slot: settings.slotMarker,
@@ -2719,7 +2663,6 @@ ${line}`;
       silentSlot: settings.silentSlotMarker,
       repeat: settings.repeatMarker,
       collapsed: settings.collapsedMarker,
-      priorities,
       labelTag: settings.labelTag,
       labels: usableLabels(settings.labels).map((l) => l.name)
     };
@@ -4872,7 +4815,6 @@ ${key.title}`.toLowerCase();
     const date = addDays(ctx.today, days);
     return ctx.items.some((item) => item.can.postpone && item.day !== date);
   }
-  var levelOffer = (count, holders) => count === 0 ? "hidden" : holders ? "shown" : "disabled";
   var ONE_TASK = "It is about one task: each picked task has its own.";
   var NOT_WRITTEN = "The task isn't written yet, or a rename edits only its title and marks; Escape cancels a new task.";
   var IN_THE_MENU = "In the task's menu (⋯) on the full screen.";
@@ -4918,23 +4860,13 @@ ${key.title}`.toLowerCase();
         fullScreen: { absent: IN_THE_MENU }
       }
     },
-    level: {
-      name: "Priority",
-      writes: "whole",
-      places: {
-        taskMenu: { group: "levels", order: 0, offer: (ctx) => levelOffer(ctx.levels, ctx.items.some((item) => item.can.setPriority)) },
-        bulkMenu: { group: "levels", order: 0, offer: (ctx) => levelOffer(ctx.levels, ctx.items.some((item) => item.can.setPriority)) },
-        field: { group: "flag", order: 0, offer: (ctx) => shown2(ctx.task && ctx.levels > 0) },
-        fullScreen: { absent: IN_THE_MENU }
-      }
-    },
     label: {
       name: "Labels",
       writes: "whole",
       places: {
-        taskMenu: { group: "labels", order: 0, offer: (ctx) => levelOffer(ctx.labels, ctx.items.some((item) => item.can.setLabels)) },
-        bulkMenu: { group: "labels", order: 0, offer: (ctx) => levelOffer(ctx.labels, ctx.items.some((item) => item.can.setLabels)) },
-        field: { group: "flag", order: 1, offer: (ctx) => shown2(ctx.task && ctx.labels > 0) },
+        taskMenu: { group: "labels", order: 0, offer: (ctx) => shown2(ctx.labels > 0) },
+        bulkMenu: { group: "labels", order: 0, offer: (ctx) => shown2(ctx.labels > 0) },
+        field: { group: "flag", order: 0, offer: (ctx) => shown2(ctx.task && ctx.labels > 0) },
         fullScreen: { absent: IN_THE_MENU }
       }
     },
@@ -5110,7 +5042,7 @@ ${key.title}`.toLowerCase();
     }
   };
   var TASK_ACTION_IDS = Object.keys(TASK_ACTIONS);
-  var TASK_MENU_GROUPS = ["statuses", "levels", "labels", "copy", "when", "edit", "rows", "remove"];
+  var TASK_MENU_GROUPS = ["statuses", "labels", "copy", "when", "edit", "rows", "remove"];
   var FIELD_GROUPS = ["mode", "shifts", "flag", "marks", "place"];
   function placementOf(id, surface) {
     return TASK_ACTIONS[id].places[surface];
@@ -5199,28 +5131,13 @@ ${key.title}`.toLowerCase();
   }
 
   // core/application/menus.ts
-  function priorityHolders(items) {
-    return items.filter((item) => item.can.setPriority);
-  }
-  function labelHolders(items) {
-    return items.filter((item) => item.can.setLabels);
-  }
-  function levelOn(items, prefix) {
-    const holders = priorityHolders(items);
-    return holders.length > 0 && holders.every((item) => item.priority?.prefix === prefix);
-  }
-  function toggledPriority(items, prefix) {
-    return levelOn(items, prefix) ? null : prefix;
-  }
   function labelOn(items, name) {
-    const holders = labelHolders(items);
-    return holders.length > 0 && holders.every((item) => item.labels.some((label) => label.name === name));
+    return items.length > 0 && items.every((item) => item.labels.some((label) => label.name === name));
   }
   function toggledLabels(items, name) {
     const on = labelOn(items, name);
     return items.map((item) => {
       const names = item.labels.map((label) => label.name);
-      if (!item.can.setLabels) return names;
       if (on) return names.filter((n) => n !== name);
       return names.includes(name) ? names : [...names, name];
     });
@@ -5324,7 +5241,7 @@ ${key.title}`.toLowerCase();
       newLabel: NEW_PROJECT
     };
   }
-  var MENU_GROUPS = ["statuses", "levels", "labels", "moves", "edits", "opens", "remove"];
+  var MENU_GROUPS = ["statuses", "labels", "moves", "edits", "opens", "remove"];
   function sharedRule(items) {
     const first = items[0]?.repeat ?? null;
     return items.every((item) => sameRule(item.repeat, first)) ? first : null;
@@ -5333,12 +5250,12 @@ ${key.title}`.toLowerCase();
     const holder = items.find((item) => item.repeatable) ?? items[0];
     return { repeat: sharedRule(items), repeatDay: holder?.repeatDay ?? today };
   }
-  function taskMenu(items, today, levels, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = [], places = ENTRY_PLACES) {
+  function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = [], places = ENTRY_PLACES) {
     const sections = menuSections(items, offer, of);
     const statusFor = statusTasks(items, of, froms);
     const project = menuProject(items, projects);
     const moves = sharedMoves(items, today);
-    const ctx = { items, statusTasks: statusFor, of, today, sections, project, levels: levels.length, labels: labels.length };
+    const ctx = { items, statusTasks: statusFor, of, today, sections, project, labels: labels.length };
     const layout = menuLayout(ctx, statusFor, moves);
     const offered2 = offeredIds(layout);
     const edits = OLD_EDITS.filter((id) => offered2.has(id));
@@ -5351,8 +5268,7 @@ ${key.title}`.toLowerCase();
       statuses: menuStatuses(layout),
       statusTasks: statusFor,
       peek: of.kind === "task" && of.from !== "full" && statusFor[0]?.description != null ? statusFor[0] : null,
-      levels: { tiles: levels.map((level) => ({ level, on: levelOn(items, level.prefix) })), disabled: priorityHolders(items).length === 0 },
-      labels: { tiles: labels.map((label) => ({ label, on: labelOn(items, label.name) })), disabled: labelHolders(items).length === 0 },
+      labels: { tiles: labels.map((label) => ({ label, on: labelOn(items, label.name) })) },
       moves,
       removeDue: items.some((item) => item.can.removeDue),
       dueDate: sharedDueDate(items),
@@ -5365,11 +5281,11 @@ ${key.title}`.toLowerCase();
       remove: offered2.has("delete") ? { confirm: layout.some((g) => g.actions.some((a) => a.id === "delete" && a.asks)) } : null
     };
   }
-  function oneTaskMenu(item, today, levels, labels, offer, from, projects = [], placement, places = ENTRY_PLACES) {
-    return taskMenu([item], today, levels, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places);
+  function oneTaskMenu(item, today, labels, offer, from, projects = [], placement, places = ENTRY_PLACES) {
+    return taskMenu([item], today, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places);
   }
-  function bulkMenuOf(items, today, levels, labels, offer, projects = [], froms = [], placements = [], places = ENTRY_PLACES) {
-    return taskMenu(items, today, levels, labels, offer, { kind: "bulk" }, projects, froms, placements, places);
+  function bulkMenuOf(items, today, labels, offer, projects = [], froms = [], placements = [], places = ENTRY_PLACES) {
+    return taskMenu(items, today, labels, offer, { kind: "bulk" }, projects, froms, placements, places);
   }
   function carriedWith(lifted2, picked2) {
     const id = keyId(lifted2);
@@ -5379,26 +5295,17 @@ ${key.title}`.toLowerCase();
 
   // core/application/marks.ts
   var MOST_CARD_COLORS = 4;
-  function markColors(priority, labels) {
-    const drawn = (color) => usableColor(color) ? [color] : [];
-    if (priority) return drawn(priority.color);
-    return labels.flatMap((label) => drawn(label.color)).slice(0, MOST_CARD_COLORS);
+  function markColors(labels) {
+    return labels.flatMap((label) => usableColor(label.color) ? [label.color] : []).slice(0, MOST_CARD_COLORS);
   }
-  function draftMarksOf(marks, levels, labels) {
-    const choices = markChoices(marks);
-    const priority = levels.find((l) => l.prefix === marks.priority) ?? null;
-    const chosen = labels.filter((l) => marks.labels.includes(l.name));
-    const colors = markColors(priority, chosen);
+  function draftMarksOf(names, labels) {
+    const chosen = labels.filter((l) => names.includes(l.name));
+    const colors = markColors(chosen);
     return {
-      priority,
       labels: chosen,
-      can: { setPriority: choices.priority, setLabels: choices.labels },
       tint: colors[0] ?? null,
       colors,
-      tiles: {
-        levels: levels.map((mark) => ({ mark, on: mark.prefix === priority?.prefix, enabled: choices.priority })),
-        labels: labels.map((mark) => ({ mark, on: chosen.includes(mark), enabled: choices.labels }))
-      }
+      tiles: { labels: labels.map((mark) => ({ mark, on: chosen.includes(mark) })) }
     };
   }
 
@@ -5408,11 +5315,10 @@ ${key.title}`.toLowerCase();
     const counted = entry.subtasks.filter((s) => s.task.status !== "cancelled");
     return { done: counted.filter((s) => s.task.status === "done").length, total: counted.length };
   }
-  var NO_LEVELS = { levelOf: () => null, labelsOf: () => [], projectsOf: () => [] };
-  function itemLevels(levels, labels, projectOf = (name) => ({ name, path: [name], note: null, canOpenNote: false, mark: true, folder: false }), prefixes = true) {
+  var NO_LEVELS = { labelsOf: () => [], projectsOf: () => [] };
+  function itemLevels(labels, projectOf = (name) => ({ name, path: [name], note: null, canOpenNote: false, mark: true, folder: false }), prefixes = true) {
     const shown3 = prefixes ? labels : labels.map((label) => ({ ...label, titlePrefix: "" }));
     return {
-      levelOf: (prefix) => levels.find((l) => l.prefix === prefix) ?? null,
       labelsOf: (names) => shown3.filter((l) => names.includes(l.name)),
       projectsOf: (names) => names.map(projectOf)
     };
@@ -5428,23 +5334,20 @@ ${key.title}`.toLowerCase();
   function withPrefixes(item) {
     return { text: prefixedTitle(item.labels, item.text), title: prefixedTitle(item.labels, item.title) };
   }
-  function marksOf2(item) {
+  function marksOf(item) {
     return { inProgress: item.status === "inProgress", hasDescription: item.description !== null };
   }
   function ownCard(item) {
-    return { ...withPrefixes(item), over: null, step: null, ...marksOf2(item), colors: item.colors };
+    return { ...withPrefixes(item), over: null, step: null, ...marksOf(item), colors: item.colors };
   }
   function cardOf2(item, step, colors) {
-    return step ? { ...withPrefixes(step), over: withPrefixes(item).title, step, ...marksOf2(step), colors } : ownCard(item);
+    return step ? { ...withPrefixes(step), over: withPrefixes(item).title, step, ...marksOf(step), colors } : ownCard(item);
   }
   function blockOf(item, step) {
     return { ...withPrefixes(step ?? item), step };
   }
   function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayBoundary.MIDNIGHT, drawn = null) {
-    const marks = marksOfTask(entry.task);
-    const choices = markChoices(marks);
-    const priority = marks.priority === null ? null : levels.levelOf(marks.priority);
-    const labels = levels.labelsOf(marks.labels);
+    const labels = levels.labelsOf(entry.task.labels);
     const open = isOpen(entry.task.status);
     const collapsed = entry.task.collapsed && hasOpenSubtask(entry);
     const shown3 = collapsed && open ? nextStep(entry) : null;
@@ -5452,9 +5355,9 @@ ${key.title}`.toLowerCase();
     const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
     const description = descriptionMarkdown(entry);
     const step = shown3 && itemWithId(allSubtasks, shown3.id);
-    const colors = markColors(priority, labels);
+    const colors = markColors(labels);
     const own = { text: entry.task.text, title: plainText(entry.task.text), labels, status: entry.task.status, description, colors };
-    const cardColors = step ? markColors(priority ?? step.priority, levels.labelsOf([...labels, ...step.labels].map((label) => label.name))) : colors;
+    const cardColors = step ? markColors(levels.labelsOf([...labels, ...step.labels].map((label) => label.name))) : colors;
     const projects = levels.projectsOf(entry.projects);
     return {
       id: entry.id,
@@ -5470,7 +5373,6 @@ ${key.title}`.toLowerCase();
       repeat: entry.task.repeat?.rule ?? null,
       open,
       repeatable: repeatable(entry),
-      priority,
       labels,
       colors,
       group: entry.group,
@@ -5484,8 +5386,6 @@ ${key.title}`.toLowerCase();
         postpone: canPostpone(entry.section),
         removeDue: canRemoveDue(entry.task.dueDate, today),
         remind: canRemind(entry.task.slot),
-        setPriority: choices.priority,
-        setLabels: choices.labels,
         stop: entry.task.repeat !== null && repeatable(entry),
         addDescription: description === null,
         fold: hasOpenSubtask(entry),
@@ -5495,7 +5395,7 @@ ${key.title}`.toLowerCase();
       },
       card: cardOf2(own, step, cardColors),
       block: blockOf(own, step),
-      firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf2(own), colors },
+      firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own), colors },
       drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
       subtasks: allSubtasks.filter((sub) => sub.open),
       allSubtasks,
@@ -5557,7 +5457,6 @@ ${key.title}`.toLowerCase();
     return { at: { kind: "new", index: place.index, level: place.level }, pending: state.pending.map(({ text }) => ({ text, level: place.level })) };
   }
   function keptLabels(item, draft) {
-    if (draft.priority !== null) return [];
     const names = draft.labels;
     return names === void 0 ? item.labels : item.labels.filter((label) => names.includes(label.name));
   }
@@ -5584,7 +5483,7 @@ ${key.title}`.toLowerCase();
       const field = this.session.field;
       if (!field) return null;
       const task = !field.section;
-      const typed2 = this.tasks.draftMarks(field.text, field.priority, field.labels);
+      const typed2 = this.tasks.draftMarks(field.labels);
       const marks = task ? typed2 : { ...typed2, tint: null, colors: [] };
       const shownPlace2 = task ? this.shownPlace(field) : null;
       const run = this.run(field.run);
@@ -5594,7 +5493,6 @@ ${key.title}`.toLowerCase();
         renaming: field.rename?.item ?? null,
         topLevel: this.topLevel(field),
         place: shownPlace2 !== null,
-        levels: marks.tiles.levels.length,
         labels: marks.tiles.labels.length,
         indents: task && listSpot(run.spot) !== null,
         ...shifts,
@@ -5608,7 +5506,6 @@ ${key.title}`.toLowerCase();
         description: field.description ?? null,
         spot: run.spot,
         text: field.text,
-        priority: field.priority,
         labels: field.labels,
         repeat: field.repeat,
         pending: run.pending.map(({ text, level }) => ({ text, level })),
@@ -5617,7 +5514,7 @@ ${key.title}`.toLowerCase();
         ...shifts,
         section: offered2.has("newSection") ? field.section : null,
         marks,
-        markable: offered2.has("level") || offered2.has("label"),
+        markable: offered2.has("label"),
         place,
         places: placeChoices(place, entryPlaces(this.tasks.funnel?.().split === true)),
         repeatable: offered2.has("repeat"),
@@ -5633,7 +5530,6 @@ ${key.title}`.toLowerCase();
         newSection: field.section,
         outdent: false,
         indent: false,
-        level: marks.priority !== null,
         label: marks.labels.length > 0,
         project: (field.projects ?? []).length > 0,
         repeat: field.repeat !== null,
@@ -5795,7 +5691,7 @@ ${key.title}`.toLowerCase();
       const rename2 = renaming ? { item: renaming, home: this.newRun(spot), moved: false, ...face && { face } } : null;
       const projects = renaming ? renaming.projects.map((p) => p.name) : namesOf(this.partProject(spot));
       const run = this.newRun(spot);
-      this.reset({ run, text: renaming?.text ?? "", priority: renaming?.priority?.prefix ?? null, labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename: rename2, section: false, projects });
+      this.reset({ run, text: renaming?.text ?? "", labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename: rename2, section: false, projects });
       if (unfold) this.queue(run, { id: this.jobId(), kind: "unfold", run, key: unfold });
     }
     /**
@@ -5845,18 +5741,6 @@ ${key.title}`.toLowerCase();
     type(text) {
       const field = this.session.field;
       if (field) this.reset({ ...field, text }, true);
-    }
-    /** A level chosen takes the place of a prefix typed: the text keeps no prefix, so the file gets one. Null takes the level off. */
-    setPriority(prefix) {
-      const field = this.session.field;
-      if (!field) return;
-      const text = this.tasks.parseTitle(field.text).priority ? this.tasks.withPriority(field.text, null) : field.text;
-      this.reset({ ...field, text, priority: prefix }, true);
-    }
-    /** A level's tile tapped: the level, or none when the task is already written with it. */
-    togglePriority(prefix) {
-      const state = this.state;
-      if (state) this.setPriority(state.marks.priority?.prefix === prefix ? null : prefix);
     }
     setLabels(labels) {
       const field = this.session.field;
@@ -5982,17 +5866,17 @@ ${key.title}`.toLowerCase();
           job.landing = null;
           switch (spot.kind) {
             case "slot":
-              return { method: "createInPlace", args: withDescription([line.text, line.priority, this.slotPlace(spot.slot), line.repeat, line.labels, projectArg(line.projects)], line) };
+              return { method: "createInPlace", args: withDescription([line.text, this.slotPlace(spot.slot), line.repeat, line.labels, projectArg(line.projects)], line) };
             case "stack":
-              return { method: "createInPlace", args: withDescription([line.text, line.priority, { kind: "subtask", parent: spot.parent, before: null }, line.repeat, line.labels], line) };
+              return { method: "createInPlace", args: withDescription([line.text, { kind: "subtask", parent: spot.parent, before: null }, line.repeat, line.labels], line) };
             case "list": {
               const cards = this.look.cards(spot.column);
               const place = fitLevel(cards, { ...spot.place, level: line.level });
               job.landing = spot.column;
               const at = this.placeOf(spot.column, placeOfGap(cards, place), line.placement);
               const filter = this.look.filter?.()?.node ?? null;
-              if (at.kind === "subtask") return { method: "createInPlace", args: withDescription([line.text, line.priority, at, line.repeat, line.labels], line) };
-              return { method: "createInPlace", args: withDescription(filter !== null && at.kind !== "projects" ? [line.text, line.priority, at, line.repeat, line.labels, projectArg(line.projects), filter] : [line.text, line.priority, at, line.repeat, line.labels, projectArg(line.projects)], line) };
+              if (at.kind === "subtask") return { method: "createInPlace", args: withDescription([line.text, at, line.repeat, line.labels], line) };
+              return { method: "createInPlace", args: withDescription(filter !== null && at.kind !== "projects" ? [line.text, at, line.repeat, line.labels, projectArg(line.projects), filter] : [line.text, at, line.repeat, line.labels, projectArg(line.projects)], line) };
             }
           }
           break;
@@ -6154,7 +6038,7 @@ ${key.title}`.toLowerCase();
       else {
         this.saveRename(field, rename2);
         const under = list && !rename2.face && this.under(list, rename2.item);
-        this.reset(under ? { run: this.newRun(under), text: "", priority: null, labels: [], repeat: null, rename: null, section: false, projects: namesOf(this.partProject(under)) } : null);
+        this.reset(under ? { run: this.newRun(under), text: "", labels: [], repeat: null, rename: null, section: false, projects: namesOf(this.partProject(under)) } : null);
       }
     }
     /** The section goes to the queue and the field closes; a blank name writes nothing. */
@@ -6167,11 +6051,11 @@ ${key.title}`.toLowerCase();
       if (this.shifted(-1)) this.indent(-1);
       else this.reset(null);
     }
-    /** The task goes to the queue; the next field opens at once, without a priority, labels or a repeat. A slot takes one task only. */
+    /** The task goes to the queue; the next field opens at once, without labels or a repeat. A slot takes one task only. */
     enterTask(field) {
       this.create(field);
       const ends = this.run(field.run).spot.kind === "slot";
-      this.reset(ends ? null : { ...field, text: "", priority: null, labels: [], repeat: null, description: null });
+      this.reset(ends ? null : { ...field, text: "", labels: [], repeat: null, description: null });
     }
     /** The field becomes `field` (none: closed); the runs it stands on are held while it does. `sameShifts`: only its text or marks changed. */
     reset(field, sameShifts = false) {
@@ -6193,7 +6077,7 @@ ${key.title}`.toLowerCase();
       const own = item.projects.map((p) => p.name);
       const projects = field.projects === void 0 || sameProjects(own, field.projects) ? {} : { projects: field.projects };
       const description = field.description != null && field.description !== (item.description ?? "") ? field.description : null;
-      const draft = { text: field.text, placement: this.placement(field), priority: field.priority, ...!sameNames(field.labels, item.labels.map((l) => l.name)) && { labels: field.labels }, ...!sameRule(field.repeat, item.repeat) && { repeat: field.repeat }, ...projects, ...description !== null && { description } };
+      const draft = { text: field.text, placement: this.placement(field), ...!sameNames(field.labels, item.labels.map((l) => l.name)) && { labels: field.labels }, ...!sameRule(field.repeat, item.repeat) && { repeat: field.repeat }, ...projects, ...description !== null && { description } };
       this.queue(home, { id: this.jobId(), kind: "rename", home, item, draft });
     }
     /** `#### name` queued where the field stands; always at the top level. */
@@ -6214,7 +6098,7 @@ ${key.title}`.toLowerCase();
     /** The field's text queued at its run, waiting under the cards until the lists show it written. */
     create(field) {
       const run = this.run(field.run);
-      const line = { text: field.text, priority: field.priority, labels: field.labels, repeat: field.repeat, level: listSpot(run.spot)?.place.level ?? 0, projects: field.projects ?? [], description: typedDescription(field.description), ...field.placement && { placement: field.placement } };
+      const line = { text: field.text, labels: field.labels, repeat: field.repeat, level: listSpot(run.spot)?.place.level ?? 0, projects: field.projects ?? [], description: typedDescription(field.description), ...field.placement && { placement: field.placement } };
       run.pending.push(line);
       this.queue(field.run, { id: this.jobId(), kind: "create", run: field.run, line });
     }
@@ -6307,7 +6191,7 @@ ${key.title}`.toLowerCase();
   }
   function withDescription(args, line) {
     if (!line.description) return args;
-    return [args[0], args[1], args[2], args[3], args[4], args[5] ?? null, args[6] ?? null, line.description];
+    return [args[0], args[1], args[2], args[3], args[4] ?? null, args[5] ?? null, line.description];
   }
   function typedDescription(text) {
     return text != null && text.trim() !== "" ? text : null;
@@ -6928,7 +6812,6 @@ ${key.title}`.toLowerCase();
       tasksFile: settings.tasksFile,
       sections: settings.sections,
       ungrouped: settings.groups.ungrouped,
-      priorities: settings.priorities,
       labels: settings.labels,
       labelPaint: settings.labelPaint,
       cardHeight: settings.cardHeight,
@@ -6978,10 +6861,8 @@ ${key.title}`.toLowerCase();
           repeatMarker: s.repeatMarker,
           collapsedMarker: s.collapsedMarker
         },
-        priorities: s.priorities,
         labelTag: s.labelTag,
         labels: s.labels,
-        levelSwatches: PRIORITY_COLORS,
         labelSwatches: LABEL_SWATCHES,
         labelPaint: s.labelPaint,
         labelPaints: LABEL_PAINTS,
@@ -7038,25 +6919,6 @@ ${key.title}`.toLowerCase();
     }
     setDayStartHour(dayStartHour) {
       return this.store.update({ dayStartHour });
-    }
-    renameLevel(index, prefix) {
-      return this.patchLevel(index, { prefix: prefix.trim() });
-    }
-    recolourLevel(index, color) {
-      return this.patchLevel(index, { color });
-    }
-    removeLevel(index) {
-      return this.saveLevels(this.settings.priorities.filter((_, i) => i !== index));
-    }
-    addLevel() {
-      const levels = this.settings.priorities;
-      let n = levels.length + 1;
-      while (levels.some((l) => l.prefix === `p${n}`)) n++;
-      const color = PRIORITY_COLORS.find((c) => !levels.some((l) => l.color === c)) ?? PRIORITY_COLORS[0];
-      return this.saveLevels([...levels, { prefix: `p${n}`, color }]);
-    }
-    moveLevel(from, to) {
-      return this.saveLevels(moved(this.settings.priorities, from, to));
     }
     async setLabelTag(tag) {
       const labelTag = tag.trim();
@@ -7126,9 +6988,9 @@ ${key.title}`.toLowerCase();
       if (!hex) return null;
       return PRIORITY_COLORS.find((preset) => shades[preset].toUpperCase() === hex) ?? hex;
     }
-    typedColour(of, index, text, shades) {
+    typedColour(index, text, shades) {
       const color = this.colourOf(text, shades);
-      const own = (of === "level" ? this.settings.priorities : this.settings.labels)[index]?.color;
+      const own = this.settings.labels[index]?.color;
       return color === own ? null : color;
     }
     renamePreset(index, name) {
@@ -7161,12 +7023,6 @@ ${key.title}`.toLowerCase();
     }
     get presets() {
       return this.settings.groups.presets;
-    }
-    patchLevel(index, patch2) {
-      return this.saveLevels(this.settings.priorities.map((level, i) => i === index ? { ...level, ...patch2 } : level));
-    }
-    saveLevels(priorities) {
-      return this.store.update({ priorities });
     }
     patchLabel(index, patch2) {
       return this.saveLabels(this.settings.labels.map((label, i) => i === index ? { ...label, ...patch2 } : label));
@@ -7629,26 +7485,14 @@ ${key.title}`.toLowerCase();
       const topic = topicFound(node, this.source.screen()) === null ? null : this.source.screen().topic;
       return { node, title: topic?.text ?? title, menu: topic ? null : menu, clearable, project, emptyLabel: PROJECTS_WORDS.noTasks };
     }
-    priorityLevels() {
-      return this.rules.priorityLevels();
-    }
     labelLevels() {
       return usableLabels(this.settings.get().labels);
     }
-    parseTitle(text) {
-      const levels = this.priorityLevels();
-      const parsed = priorityOfTitle(text, levels.map((l) => l.prefix));
-      return { text: parsed.text, priority: levels.find((l) => l.prefix === parsed.priority) ?? null };
-    }
-    draftMarks(text, priority, labels) {
-      const levels = this.priorityLevels();
-      return draftMarksOf(typedMarks(text, priority, labels, levels.map((l) => l.prefix)), levels, this.labelLevels());
+    draftMarks(labels) {
+      return draftMarksOf(labels, this.labelLevels());
     }
     isBlank(text) {
       return this.rules.isBlank(text);
-    }
-    withPriority(text, prefix) {
-      return withPriority(text, prefix, this.priorityLevels().map((l) => l.prefix));
     }
     /** The screen of `date`, under `filter`: the file tidied for today first; without a file, the empty screen. */
     screenRead(date, filter) {
@@ -7952,11 +7796,11 @@ ${key.title}`.toLowerCase();
     }
     menu(item, from, screen) {
       const offer = menuOffer([from], screen, (column, date) => this.columnSections(column, date));
-      return oneTaskMenu(item, screen.today, this.priorityLevels(), this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()));
+      return oneTaskMenu(item, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()));
     }
     bulkMenu(picked2, screen) {
       const offer = menuOffer(picked2.map((p) => p.from), screen, (column, date) => this.columnSections(column, date));
-      return bulkMenuOf(picked2.map((p) => p.item), screen.today, this.priorityLevels(), this.labelLevels(), offer, this.projectChoices(screen), picked2.map((p) => p.from), picked2.map((p) => this.placementOf(p.item)), entryPlaces(this.split()));
+      return bulkMenuOf(picked2.map((p) => p.item), screen.today, this.labelLevels(), offer, this.projectChoices(screen), picked2.map((p) => p.from), picked2.map((p) => this.placementOf(p.item)), entryPlaces(this.split()));
     }
     carried(lifted2, picked2) {
       return carriedWith(lifted2, picked2);
@@ -8030,7 +7874,7 @@ ${key.title}`.toLowerCase();
     }
     itemLevels(index, mark = true) {
       const settings = this.settings.get();
-      return itemLevels(usableLevels(settings.priorities), usableLabels(settings.labels), (name) => index.refOf(name, mark), this.labelPrefixes);
+      return itemLevels(usableLabels(settings.labels), (name) => index.refOf(name, mark), this.labelPrefixes);
     }
     /** The projects the Project page offers, each with its depth: the screen's when it gives them, else the tree read last. */
     projectChoices(screen) {
@@ -8135,12 +7979,9 @@ ${key.title}`.toLowerCase();
     today() {
       return this.moment().today;
     }
-    priorityLevels() {
-      return usableLevels(this.settings.get().priorities);
-    }
-    /** A title of nothing but a priority is blank too. */
+    /** A title of nothing but whitespace. */
     isBlank(text) {
-      return isBlankTitle(text, this.priorityLevels().map((l) => l.prefix));
+      return text.trim() === "";
     }
     read(text, at = this.moment()) {
       const { settings } = at;
@@ -8268,16 +8109,16 @@ ${key.title}`.toLowerCase();
       return (doc, today, _settings, boundary) => createAtTime(doc, date, today, start, text, boundary);
     }
     /** `project`, the task's own whatever the place's (one name, or several), which then only places it; a subtask takes none. */
-    createInPlace(text, priority, place, repeat, labels = [], project) {
+    createInPlace(text, place, repeat, labels = [], project) {
       if (this.isBlank(text)) return null;
-      return this.placeNew(text, priority, place, repeat, labels, project);
+      return this.placeNew(text, place, repeat, labels, project);
     }
     /** A new task where `place` says, whatever its title: `createInPlace` without its check for a blank one. */
-    placeNew(text, priority, place, repeat, labels = [], project) {
+    placeNew(text, place, repeat, labels = [], project) {
       return (doc, today, _settings, boundary) => {
         const named = project === void 0 ? void 0 : project === null ? [] : typeof project === "string" ? [project] : project;
         const own = named?.filter((name) => !isFolder(doc, name));
-        return createInPlace(doc, text, priority, this.resolve(doc, place, today), today, boundary, repeat, labels, own);
+        return createInPlace(doc, text, this.resolve(doc, place, today), today, boundary, repeat, labels, own);
       };
     }
     /** `operation`, then the task it made gets `description` (none: nothing more): one write. */
@@ -8307,7 +8148,7 @@ ${key.title}`.toLowerCase();
       if (this.isBlank(text)) return null;
       return (doc) => stepSubtask(doc, this.entryOf(doc, key), text);
     }
-    /** The task sheet's edit, and where the task stands after it (null before it ran); null for a blank title, a priority alone too. */
+    /** The task sheet's edit, and where the task stands after it (null before it ran); null for a blank title. */
     edit(key, draft) {
       if (this.isBlank(draft.text)) return null;
       let place = null;
@@ -8333,9 +8174,6 @@ ${key.title}`.toLowerCase();
     }
     setDueDate(key, date) {
       return (doc) => setDueDate(doc, this.entryOf(doc, key), date);
-    }
-    setPriority(key, priority) {
-      return (doc) => setPriority(doc, this.entryOf(doc, key), priority);
     }
     /** Each step's labels on its task; `places` gives, after the operation ran, where each task then is (null for one gone). */
     setLabelsAll(steps) {
@@ -8464,7 +8302,7 @@ ${key.title}`.toLowerCase();
     stop(key) {
       return (doc) => stop(doc, this.entryOf(doc, key));
     }
-    /** The title as typed (`ops.rename`); null for a blank one, a priority alone too. */
+    /** The title as typed (`ops.rename`); null for a blank one. */
     rename(key, text) {
       if (this.isBlank(text)) return null;
       return (doc) => rename(doc, this.entryOf(doc, key), text);
@@ -8599,8 +8437,6 @@ ${key.title}`.toLowerCase();
       switch (change.kind) {
         case "status":
           return setStatus(doc, entry, change.status);
-        case "priority":
-          return setPriority(doc, entry, change.priority);
         case "labels":
           return setLabels(doc, entry, change.labels);
         case "project":
@@ -8781,14 +8617,14 @@ ${key.title}`.toLowerCase();
     createAtTime(date, start, text) {
       return nothing(this.rules.createAtTime(date, start, text));
     }
-    createInPlace(text, priority, place, repeat, labels = [], project, filter, description) {
-      const write = this.createWithId(text, priority, place, repeat, labels, project, filter, description);
+    createInPlace(text, place, repeat, labels = [], project, filter, description) {
+      const write = this.createWithId(text, place, repeat, labels, project, filter, description);
       return { operation: write.operation, answer: (change) => write.answer(change)?.key ?? null };
     }
-    createWithId(text, priority, place, repeat, labels = [], project, filter, description) {
+    createWithId(text, place, repeat, labels = [], project, filter, description) {
       return {
         operation: this.rules.withDescription(
-          place.kind === "projects" ? this.createInProjects(text, priority, place, repeat, labels, project) : filter !== null && filter !== void 0 && !this.rules.isBlank(text) ? (doc, today, settings, boundary) => this.rules.placeNew(text, priority, shownPlace(doc, place, this.reads.shownTest(filter, doc), today), repeat, labels, project)(doc, today, settings, boundary) : this.rules.createInPlace(text, priority, place, repeat, labels, project),
+          place.kind === "projects" ? this.createInProjects(text, place, repeat, labels, project) : filter !== null && filter !== void 0 && !this.rules.isBlank(text) ? (doc, today, settings, boundary) => this.rules.placeNew(text, shownPlace(doc, place, this.reads.shownTest(filter, doc), today), repeat, labels, project)(doc, today, settings, boundary) : this.rules.createInPlace(text, place, repeat, labels, project),
           description
         ),
         answer: (change) => {
@@ -8798,12 +8634,12 @@ ${key.title}`.toLowerCase();
       };
     }
     /** A task typed in the Projects list: its place read off the screen as the file then stands (`projectsNewPlace`). */
-    createInProjects(text, priority, place, repeat, labels, project) {
+    createInProjects(text, place, repeat, labels, project) {
       if (this.rules.isBlank(text)) return null;
       return (doc, today, settings, boundary) => {
         const view = this.reads.projectsScreen({ text: "", doc, today, boundary }, place.node);
         const at = projectsNewPlace(view, doc, (key) => this.rules.entryOf(doc, key), place, today);
-        return this.rules.placeNew(text, priority, at, repeat, labels, project)(doc, today, settings, boundary);
+        return this.rules.placeNew(text, at, repeat, labels, project)(doc, today, settings, boundary);
       };
     }
     create(draft, slot) {
@@ -8838,9 +8674,6 @@ ${key.title}`.toLowerCase();
     }
     setDueDate(key, date) {
       return nothing(this.rules.setDueDate(key, date));
-    }
-    setPriority(key, priority) {
-      return nothing(this.rules.setPriority(key, priority));
     }
     setLabels(key, labels) {
       const all = this.setLabelsAll([{ key, labels }]);
@@ -8929,15 +8762,6 @@ ${key.title}`.toLowerCase();
     }
     setReminder(key, reminder) {
       return nothing(this.rules.setReminder(key, reminder));
-    }
-    /** No task picked reads and writes nothing. */
-    togglePriority(keys, prefix) {
-      return { reads: keys.length > 0, answer: (s) => s ? this.togglePriorityOf(s, keys, prefix) : nothing(null) };
-    }
-    togglePriorityOf(s, keys, prefix) {
-      const priority = toggledPriority(this.reads.itemsAt(s, keys), prefix);
-      if (keys.length === 1) return this.setPriority(keys[0], priority);
-      return this.applyAll(keys.map((key) => ({ key, change: { kind: "priority", priority } })));
     }
     /** No task picked reads and writes nothing. */
     toggleLabel(keys, name) {
@@ -9562,12 +9386,9 @@ ${key.title}`.toLowerCase();
   };
   var KEPT = (call) => call.snapshot();
   var TASKS = {
-    priorityLevels: (c) => c.reads.priorityLevels(),
     labelLevels: (c) => c.reads.labelLevels(),
-    parseTitle: (c, [text]) => c.reads.parseTitle(text),
     isBlank: (c, [text]) => c.reads.isBlank(text),
-    withPriority: (c, [text, prefix]) => c.reads.withPriority(text, prefix ?? null),
-    draftMarks: (c, [text, priority, labels]) => c.reads.draftMarks(text, priority ?? null, labels ?? []),
+    draftMarks: (c, [labels]) => c.reads.draftMarks(labels ?? []),
     screen: (c, [date, filter]) => c.ask(c.reads.screenRead(date, filter)),
     dayView: (c, [date, filter]) => c.reads.dayView(KEPT(c), date, filter),
     soonWithoutDateView: (c) => c.reads.soonWithoutDateView(KEPT(c)),
@@ -9586,8 +9407,8 @@ ${key.title}`.toLowerCase();
     createInList: (c, [date, text]) => c.run(c.writes.createInList(date, text)),
     createInSoon: (c, [text]) => c.run(c.writes.createInSoon(text)),
     createAtTime: (c, [date, start, text]) => c.run(c.writes.createAtTime(date, start, text)),
-    createInPlace: (c, [text, priority, place, repeat, labels, project, filter, description]) => c.run(c.writes.createInPlace(text, priority ?? null, place, repeat ?? null, labels ?? [], project, filter, description)),
-    createWithId: (c, [text, priority, place, repeat, labels, project, filter, description]) => c.run(c.writes.createWithId(text, priority ?? null, place, repeat ?? null, labels ?? [], project, filter, description)),
+    createInPlace: (c, [text, place, repeat, labels, project, filter, description]) => c.run(c.writes.createInPlace(text, place, repeat ?? null, labels ?? [], project, filter, description)),
+    createWithId: (c, [text, place, repeat, labels, project, filter, description]) => c.run(c.writes.createWithId(text, place, repeat ?? null, labels ?? [], project, filter, description)),
     create: (c, [draft, slot]) => c.run(c.writes.create(draft, slot ?? void 0)),
     createSubtask: (c, [parent, draft]) => c.run(c.writes.createSubtask(parent, draft)),
     firstStep: (c, [key, text]) => c.run(c.writes.firstStep(key, text)),
@@ -9615,7 +9436,6 @@ ${key.title}`.toLowerCase();
     setStatus: (c, [key, status]) => c.run(c.writes.setStatus(key, status)),
     toggleDone: (c, [key]) => c.run(c.writes.toggleDone(key)),
     setDueDate: (c, [key, date]) => c.run(c.writes.setDueDate(key, date ?? null)),
-    setPriority: (c, [key, priority]) => c.run(c.writes.setPriority(key, priority ?? null)),
     setLabels: (c, [key, labels]) => c.run(c.writes.setLabels(key, labels)),
     setLabelsAll: (c, [steps]) => c.run(c.writes.setLabelsAll(steps)),
     setProject: (c, [keys, project]) => c.run(c.writes.setProject(keys, project ?? null)),
@@ -9704,7 +9524,6 @@ ${key.title}`.toLowerCase();
     },
     isBlankProjectName: (c, [name]) => c.rules.cleanName(name) === null,
     setReminder: (c, [key, reminder]) => c.run(c.writes.setReminder(key, reminder)),
-    togglePriority: (c, [keys, prefix]) => c.run(c.ask(c.writes.togglePriority(keys, prefix))),
     toggleLabel: (c, [keys, name]) => c.run(c.ask(c.writes.toggleLabel(keys, name))),
     removeDue: (c, [keys]) => c.run(c.writes.removeDue(KEPT(c), keys)),
     menu: (c, [item, from, screen]) => c.reads.menu(item, from, screen),
@@ -9888,11 +9707,6 @@ ${key.title}`.toLowerCase();
     "setMarker",
     "setCount",
     "setDayStartHour",
-    "renameLevel",
-    "recolourLevel",
-    "removeLevel",
-    "addLevel",
-    "moveLevel",
     "setLabelTag",
     "setLabelPaint",
     "setCardHeight",
@@ -9960,7 +9774,7 @@ ${key.title}`.toLowerCase();
     add: (c, [list, typed2, recording, tag, project]) => {
       const title = captureTitle({ typed: typed2, recording: recording ?? null, tag: tag ?? "" });
       if (title === "") throw new DoorError("blank", "the task has no title");
-      c.write((text) => c.rules.change(text, c.rules.placeNew(title, null, { kind: "list", list: capturedList(list, c.settings.soonSplit), group: null, before: null }, null, [], project ?? null)).text);
+      c.write((text) => c.rules.change(text, c.rules.placeNew(title, { kind: "list", list: capturedList(list, c.settings.soonSplit), group: null, before: null }, null, [], project ?? null)).text);
     },
     /** The New Task sheet's Project row for the project chosen (null: none; at the start, the view's `ScreenView.project`): the quick entry's Project button, its page and whether it is lit. */
     project: (c, [chosen]) => {
@@ -10093,8 +9907,6 @@ ${key.title}`.toLowerCase();
     "stackEntry",
     "open",
     "type",
-    "setPriority",
-    "togglePriority",
     "setLabels",
     "toggleLabel",
     "setRepeat",

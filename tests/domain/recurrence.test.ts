@@ -4,7 +4,7 @@ import { normalize } from "../../core/domain/normalize";
 import { recurClosed } from "../../core/domain/recurrence";
 import { TaskDocument } from "../../core/domain/TaskDocument";
 
-const M = { dueDate: "📅", slot: "⏰", repeat: "🔁", priorities: ["p1", "p2"] };
+const M = { dueDate: "📅", slot: "⏰", repeat: "🔁" };
 const SECTIONS = { inbox: "Inbox", backlog: "Backlog", now: "Now", soon: "Soon", done: "Done", ungrouped: "No section" };
 const T = "2026-11-05";
 const ZAL = "🔁 every week on Mon, Wed, Fri";
@@ -65,7 +65,7 @@ describe("recurClosed: Done and Won't do leave the next copy", () => {
 		]);
 	});
 
-	it("copy keeps priority, description, subtasks reset", () => {
+	it("copy keeps the title, description, subtasks reset", () => {
 		const original = [`- [x] p1 Зал ${ZAL}`, "\tВзять полотенце", "\t- [x] A 📅 2026-11-03", "\t- [/] B ⏰ 2026-11-05 10:00"].join("\n");
 		const doc = normalize(parse(file({ now: original })), T);
 		expect(doc.serialize()).toBe(
@@ -139,7 +139,7 @@ describe("freshChildren", () => {
 });
 
 describe("the next copy keeps the task's labels", () => {
-	it("as it keeps its priority", () => {
+	it("as it keeps its title", () => {
 		const labelled = { ...M, labelTag: "label", labels: ["Важное"] };
 		const doc = TaskDocument.parse("## Now\n- [x] Зал #label/Важное 📅 2026-10-30 🔁 every day\n\n## Soon\n\n## Done\n", SECTIONS, labelled);
 		expect(recurClosed(doc, "2026-10-30", DayBoundary.MIDNIGHT).serialize()).toContain("## Soon\n- [ ] Зал #label/Важное 📅 2026-10-31 🔁 every day\n");

@@ -68,7 +68,7 @@ async function byTitle(svc: Svc): Promise<Record<string, TaskItem>> {
 /** The writes that move lines above or around the task: Done on the task above, a task added above everything. */
 const SHIFTS: readonly (readonly [string, (svc: Svc, t: Record<string, TaskItem>) => Promise<unknown>])[] = [
 	["Done on the task above", (svc, t) => svc.setStatus(t.A.key, "done")],
-	["a task added above", (svc) => svc.createInPlace("New", null, { kind: "list", list: "now", group: null, before: null })],
+	["a task added above", (svc) => svc.createInPlace("New", { kind: "list", list: "now", group: null, before: null })],
 	["the task above removed", (svc, t) => svc.remove(t.A.key)],
 ];
 
@@ -77,15 +77,14 @@ const WRITES: readonly (readonly [string, (svc: Svc, t: Record<string, TaskItem>
 	["setStatus", (svc, t) => svc.setStatus(t.B.key, "inProgress"), (t) => expect(t.B.status).toBe("inProgress")],
 	["toggleDone", (svc, t) => svc.toggleDone(t.B.key), (t) => expect(t.B.status).toBe("done")],
 	["pickStatus", (svc, t) => svc.pickStatus([t.B.key, t.Q.key], "wontDo"), (t) => expect([t.B.status, t.Q.status]).toEqual(["cancelled", "cancelled"])],
-	["setPriority", (svc, t) => svc.setPriority(t.B.key, "p1"), (t) => expect(t.B.priority?.prefix).toBe("p1")],
 	["setLabels", (svc, t) => svc.setLabels(t.B.key, ["Fast"]), (t) => expect(t.B.labels.map((l) => l.name)).toEqual(["Fast"])],
-	["togglePriority", (svc, t) => svc.togglePriority([t.B.key], "p2"), (t) => expect(t.B.priority?.prefix).toBe("p2")],
+	["toggleLabel", (svc, t) => svc.toggleLabel([t.B.key], "Fast"), (t) => expect(t.B.labels.map((l) => l.name)).toEqual(["Fast"])],
 	["setDueDate", (svc, t) => svc.setDueDate(t.B.key, LATER), (t) => expect(t.B.dueDate).toBe(LATER)],
 	["postpone", (svc, t) => svc.postpone(t.B.key, LATER), (t) => expect(t.B.dueDate).toBe(LATER)],
 	["setSlot", (svc, t) => svc.setSlot(t.B.key, { date: T, start: 960, end: null }), (t) => expect(t.B.slot?.start).toBe(960)],
 	["setRepeat", (svc, t) => svc.setRepeat(t.B.key, { kind: "schedule", every: 1, unit: "week", days: [3], dayOfMonth: null, from: null }), (t) => expect(t.B.repeat).not.toBeNull()],
 	["rename", (svc, t) => svc.rename(t.B.key, "B renamed"), (t) => expect(t["B renamed"]).toBeDefined()],
-	["edit", (svc, t) => svc.edit(t.B.key, { text: "B edited", placement: { kind: "soon" }, priority: null }), (t) => expect(t["B edited"].list).toBe("soon")],
+	["edit", (svc, t) => svc.edit(t.B.key, { text: "B edited", placement: { kind: "soon" } }), (t) => expect(t["B edited"].list).toBe("soon")],
 	["setDescription", (svc, t) => svc.setDescription(t.B.key, "A note"), (t) => expect(t.B.description).toBe("A note")],
 	["toggleCollapsed", (svc, t) => svc.toggleCollapsed(t.P.key), (t) => expect(t.P.collapsed).toBe(true)],
 	["setProject", (svc, t) => svc.setProject([t.B.key], "Proj"), (t) => expect(t.B.project?.name).toBe("Proj")],
@@ -94,11 +93,11 @@ const WRITES: readonly (readonly [string, (svc: Svc, t: Record<string, TaskItem>
 	["moveBefore", (svc, t) => svc.moveBefore(t.Q.key, t.B.key, T), (t) => expect(t.Q.key.index).toBeLessThan(t.B.key.index)],
 	["moveToGroup", (svc, t) => svc.moveToGroup(t.B.key, "now", "Errands", t.E.key), (t) => expect(t.B.group).toBe("Errands")],
 	["nest", (svc, t) => svc.nest(t.B.key, t.P.key, t.P2.key), (t) => expect(t.P.allSubtasks.map((s) => s.title)).toEqual(["P1", "B", "P2"])],
-	["createSubtask", (svc, t) => svc.createSubtask(t.P.key, { text: "P3", placement: { kind: "now" }, priority: null }), (t) => expect(t.P.allSubtasks.map((s) => s.title)).toEqual(["P1", "P2", "P3"])],
-	["createInPlace before", (svc, t) => svc.createInPlace("Typed", null, { kind: "list", list: "now", group: null, before: t.Q.key }), (t) => expect(t.Typed.key.index).toBe(t.Q.key.index - 1)],
+	["createSubtask", (svc, t) => svc.createSubtask(t.P.key, { text: "P3", placement: { kind: "now" } }), (t) => expect(t.P.allSubtasks.map((s) => s.title)).toEqual(["P1", "P2", "P3"])],
+	["createInPlace before", (svc, t) => svc.createInPlace("Typed", { kind: "list", list: "now", group: null, before: t.Q.key }), (t) => expect(t.Typed.key.index).toBe(t.Q.key.index - 1)],
 	["drop on the timeline", (svc, t) => svc.drop([{ key: t.B.key, from: "day" }], { kind: "time", start: 600 }, T), (t) => expect(t.B.slot).not.toBeNull()],
 	["drop in a list", (svc, t) => svc.drop([{ key: t.B.key, from: "day" }], { kind: "list", column: "soon", before: null }, T), (t) => expect(t.B.list).toBe("soon")],
-	["applyAll", (svc, t) => svc.applyAll([{ key: t.Q.key, change: { kind: "moveBefore", before: t.B.key, date: T } }, { key: t.B.key, change: { kind: "priority", priority: "p1" } }]), (t) => expect([t.B.priority?.prefix, t.Q.key.index < t.B.key.index]).toEqual(["p1", true])],
+	["applyAll", (svc, t) => svc.applyAll([{ key: t.Q.key, change: { kind: "moveBefore", before: t.B.key, date: T } }, { key: t.B.key, change: { kind: "labels", labels: ["Fast"] } }]), (t) => expect([t.B.labels.map((l) => l.name), t.Q.key.index < t.B.key.index]).toEqual([["Fast"], true])],
 	["remove", (svc, t) => svc.remove(t.B.key), (t) => expect(t.B).toBeUndefined()],
 ];
 
@@ -165,8 +164,8 @@ describe("a key given before another write moved the lines", () => {
 		const history = new UndoHistory(store, identity);
 		const svc = new TaskServiceImpl(store, settings, clock, history, undefined, undefined, identity, true);
 		const read = await byTitle(svc);
-		await svc.setPriority(read.B.key, "p1");
-		await svc.rename(read.B.key, "B renamed");
+		await svc.rename(read.B.key, "p1 B");
+		await svc.rename(read.B.key, "p1 B renamed");
 		await svc.setStatus(read.A.key, "done");
 		await svc.setStatus(read.B.key, "inProgress");
 		expect(store.text).toContain("- [/] p1 B renamed\n");
@@ -195,7 +194,7 @@ describe("a key given before another write moved the lines", () => {
 		await svc.remove((await svc.dayView(T)).list[0].key);
 		await svc.setStatus(second.key, "inProgress");
 		expect(store.text).toContain("- [ ] X\n- [/] X\n");
-		await svc.setPriority(first.key, "p1");
+		await svc.rename(first.key, "p1 X");
 		expect(store.text).toContain("- [ ] p1 X\n- [/] X\n");
 	});
 
@@ -235,7 +234,7 @@ describe("through the door", () => {
 		const read = app.titles();
 		expect(app.call("tasks.setStatus", read.A.key, "done").ok).toBe(true);
 		for (const [method, args] of [
-			["tasks.setPriority", [read.B.key, "p1"]],
+			["tasks.rename", [read.B.key, "p1 B"]],
 			["tasks.rename", [read.Q.key, "Q renamed"]],
 			["tasks.nest", [read.E.key, read.P.key, null]],
 			["tasks.drop", [[{ key: read.S.key, from: "soon" }], { kind: "time", start: 600 }, T]],
@@ -243,7 +242,7 @@ describe("through the door", () => {
 		] as const)
 			expect(app.call(method, ...args)).toMatchObject({ ok: true });
 		const now = app.titles();
-		expect(now.B.priority?.prefix).toBe("p1");
+		expect(now["p1 B"]).toBeDefined();
 		expect(now["Q renamed"]).toBeDefined();
 		expect(now.P.allSubtasks.map((s) => s.title)).toEqual(["P1", "P2", "E"]);
 		expect(now.S.slot?.start).toBe(600 + DEFAULT_SETTINGS.dayStartHour * 60);
@@ -265,10 +264,10 @@ describe("through the door", () => {
 	it("finds a task by a key read before this core itself rewrote its line", () => {
 		const app = new App();
 		const read = app.titles();
-		app.call("tasks.setPriority", read.B.key, "p1");
+		app.call("tasks.setDueDate", read.B.key, T);
 		app.call("tasks.setStatus", read.A.key, "done");
 		expect(app.call("tasks.setStatus", read.B.key, "inProgress")).toMatchObject({ ok: true });
-		expect(app.titles().B).toMatchObject({ status: "inProgress", priority: { prefix: "p1" } });
+		expect(app.titles().B).toMatchObject({ status: "inProgress", dueDate: T });
 	});
 
 	it("refuses a key once its line was edited elsewhere, the card keeping its id; the fresh key acts", () => {

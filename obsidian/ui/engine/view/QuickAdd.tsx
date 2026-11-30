@@ -62,7 +62,7 @@ export function keepsTyping(event: FocusEvent<HTMLElement>): boolean {
 export const EntryField = memo(function EntryField({ depth, className = "" }: { readonly depth?: number; readonly className?: string }) {
 	const api = useScreenApi();
 	const { setField } = useField();
-	/** The field takes the colour of the level set on the bar or typed as a prefix (the port's `tint`). */
+	/** The field takes the colour of the first label set on the bar (the port's `tint`). */
 	const tint = useScreen((s) => s.bar?.tint ?? null);
 	const renaming = useScreen((s) => s.entry?.renaming ?? null);
 	const inProgress = useScreen((s) => (renaming ? (s.shown.cards[renaming]?.inProgress ?? false) : false));

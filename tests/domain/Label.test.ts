@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type LabelLevel, labelNameOf, labelsOfText, labelTitle, prefixedTitle, renamedLabelTags, sameLabels, toggledLabel, usableLabels } from "../../core/domain/Label";
 import { formatTaskLine, parseTaskLine, type Markers } from "../../core/domain/TaskLine";
 
-const M: Markers = { dueDate: "📅", slot: "⏰", priorities: ["p1"], labelTag: "label", labels: ["Важное", "Срочное", "Приоритет_1"] };
+const M: Markers = { dueDate: "📅", slot: "⏰", labelTag: "label", labels: ["Важное", "Срочное", "Приоритет_1"] };
 
 describe("labelsOfText", () => {
 	it("takes the tags of known labels out of the text, anywhere in it, in its order", () => {
@@ -33,8 +33,8 @@ describe("a task line with labels", () => {
 		expect(p.task).toMatchObject({ text: "Созвон", labels: ["Важное", "Срочное"], slot: { date: "2026-11-03", start: 600, end: 645 } });
 	});
 
-	it("reads the priority and the labels of a line that has both", () => {
-		expect(parseTaskLine("- [ ] p1 A #label/Важное", M)!.task).toMatchObject({ priority: "p1", text: "A", labels: ["Важное"] });
+	it("reads a leading p1 as the title's text, beside the labels", () => {
+		expect(parseTaskLine("- [ ] p1 A #label/Важное", M)!.task).toMatchObject({ text: "p1 A", labels: ["Важное"] });
 	});
 
 	it("keeps a line without labels as it is", () => {

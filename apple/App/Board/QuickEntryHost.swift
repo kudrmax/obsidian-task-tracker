@@ -12,11 +12,9 @@ struct EntryView: Decodable, Equatable {
     struct Tile: Decodable, Equatable {
         let mark: Mark
         let on: Bool
-        let enabled: Bool
     }
 
     struct Tiles: Decodable, Equatable {
-        let levels: [Tile]
         let labels: [Tile]
     }
 
@@ -275,7 +273,6 @@ final class QuickEntryHost {
     func enter() { call("enter", []) }
     func indent(_ delta: Int) { call("indent", [.number(Double(delta))]) }
     func toggleSection() { call("toggleSection", []) }
-    func togglePriority(_ prefix: String) { call("togglePriority", [.string(prefix)]) }
     func toggleLabel(_ name: String) { call("toggleLabel", [.string(name)]) }
     func setRepeat(_ rule: JSONValue) { call("setRepeat", [rule]) }
     /// The Project button's pick: the field's own project (the link, nil for none); a list drawn by project moves the field.
@@ -997,8 +994,8 @@ extension EntryFieldBox {
     static let fade: TimeInterval = 0.2
 }
 
-/// The capsule a task is typed in, at its place: a card with no frame, the accent cursor, tinted by the priority or the
-/// label chosen. A section's name is typed where its header will stand, in the header's type; the full screen's title is
+/// The capsule a task is typed in, at its place: a card with no frame, the accent cursor, tinted by the first label
+/// chosen. A section's name is typed where its header will stand, in the header's type; the full screen's title is
 /// renamed in the title's own type, so nothing around it moves.
 struct EntryCapsule: View {
     enum Style {
@@ -1072,7 +1069,7 @@ struct PendingCapsule: View {
 }
 
 /// The bar over the keyboard (board «5 — Новая задача», `KeyBar.dc.html`): on the left the section button and the
-/// outdent–indent pair, on the right the priority flag, the repeat and the place menu in one group, iOS 26 glass over a
+/// outdent–indent pair, on the right the labels flag, the repeat and the place menu in one group, iOS 26 glass over a
 /// fade into the ground. Each shows and allows what the entry's state says.
 /// The notes a `[[` typed in the field offers, as Obsidian's suggestion list: over the bar, the best first; a tap puts
 /// the note's link in place of the `[[` typed.
@@ -1165,7 +1162,7 @@ struct KeyBar: View {
                     Spacer(minLength: 0)
                     if state.markable || state.project != nil || state.repeatable || state.place != nil {
                         HStack(spacing: 0) {
-                            if state.markable { priority(host, state) }
+                            if state.markable { labels(host, state) }
                             if let project = state.project { self.project(host, project) }
                             if state.repeatable {
                                 Button { host.ask(.repeating) } label: {
@@ -1202,28 +1199,14 @@ struct KeyBar: View {
             .contentShape(.rect)
     }
 
-    /// The flag: the levels, a pick that closes the menu; under them the labels, each tap putting one on or taking it off
-    /// while the menu stays for the next.
-    private func priority(_ host: QuickEntryHost, _ state: EntryView) -> some View {
+    /// The flag: the labels, each tap putting one on or taking it off while the menu stays for the next.
+    private func labels(_ host: QuickEntryHost, _ state: EntryView) -> some View {
         Menu {
-            Section {
-                ForEach(state.marks.tiles.levels, id: \.mark.title) { tile in
-                    Toggle(isOn: Binding(get: { tile.on }, set: { _ in host.togglePriority(tile.mark.title) })) {
-                        Label { Text(tile.mark.title) } icon: { swatch(host, "flag.fill", tile.mark.color) }
-                    }
-                    .disabled(!tile.enabled)
+            ForEach(state.marks.tiles.labels, id: \.mark.title) { tile in
+                Toggle(isOn: Binding(get: { tile.on }, set: { _ in host.toggleLabel(tile.mark.title) })) {
+                    Label { Text(host.labelTitle(tile.mark.title)) } icon: { swatch(host, host.model?.tagSymbol(tile.mark.color) ?? "tag", tile.mark.color) }
                 }
-            }
-            if !state.marks.tiles.labels.isEmpty {
-                Section("Labels") {
-                    ForEach(state.marks.tiles.labels, id: \.mark.title) { tile in
-                        Toggle(isOn: Binding(get: { tile.on }, set: { _ in host.toggleLabel(tile.mark.title) })) {
-                            Label { Text(host.labelTitle(tile.mark.title)) } icon: { swatch(host, host.model?.tagSymbol(tile.mark.color) ?? "tag", tile.mark.color) }
-                        }
-                        .disabled(!tile.enabled)
-                        .menuActionDismissBehavior(.disabled)
-                    }
-                }
+                .menuActionDismissBehavior(.disabled)
             }
         } label: {
             Image(systemName: state.marks.tint == nil ? "flag" : "flag.fill")
@@ -1232,11 +1215,11 @@ struct KeyBar: View {
                 .contentShape(.rect)
         }
         .menuOrder(.fixed)
-        .accessibilityLabel("Priority")
+        .accessibilityLabel("Labels")
     }
 
     /// The field's project (board «5 — Новая задача»'s bar, spec point 1): the Project page; a chosen project lights the
-    /// folder in the accent, as a chosen level lights the flag.
+    /// folder in the accent, as a chosen label lights the flag.
     private func project(_ host: QuickEntryHost, _ project: EntryProject) -> some View {
         Menu {
             MenuNodes(nodes: ProjectPage.nodes(project.page, pick: { host.setProject($0) }, new: { host.model?.askNewProject(.entry) }), palette: { _ in nil })

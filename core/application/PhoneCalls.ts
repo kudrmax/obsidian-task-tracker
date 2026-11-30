@@ -5,7 +5,7 @@ import { GROUPED_LISTS } from "../domain/Lists";
 import { dayRelation } from "../domain/Days";
 import { addDays, daysBetween, MINUTES_PER_DAY, minutesToHHMM } from "../domain/LocalDate";
 import { DESCRIPTION_TEMPLATE } from "../domain/description";
-import { isPresetColor, PRIORITY_COLORS, usableColor } from "../domain/Priority";
+import { isPresetColor, PRIORITY_COLORS, usableColor } from "../domain/Color";
 import { CLEAR_COLOR, labelTitle, prefixedTitle } from "../domain/Label";
 import { sameRule } from "../domain/Repeat";
 import { editRepeat, repeatDraft } from "../domain/RepeatDraft";
@@ -393,12 +393,9 @@ const KEPT = (call: Call): Snapshot => call.snapshot();
 
 /** Every TaskService method a frontend calls, by name, over the call's text. */
 const TASKS: Readonly<Record<string, Handler>> = {
-	priorityLevels: (c) => c.reads.priorityLevels(),
 	labelLevels: (c) => c.reads.labelLevels(),
-	parseTitle: (c, [text]) => c.reads.parseTitle(text as string),
 	isBlank: (c, [text]) => c.reads.isBlank(text as string),
-	withPriority: (c, [text, prefix]) => c.reads.withPriority(text as string, (prefix ?? null) as string | null),
-	draftMarks: (c, [text, priority, labels]) => c.reads.draftMarks(text as string, (priority ?? null) as string | null, (labels ?? []) as string[]),
+	draftMarks: (c, [labels]) => c.reads.draftMarks((labels ?? []) as string[]),
 	screen: (c, [date, filter]) => c.ask(c.reads.screenRead(date as string, filter as A)),
 	dayView: (c, [date, filter]) => c.reads.dayView(KEPT(c), date as string, filter as A),
 	soonWithoutDateView: (c) => c.reads.soonWithoutDateView(KEPT(c)),
@@ -417,8 +414,8 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	createInList: (c, [date, text]) => c.run(c.writes.createInList(date as string, text as string)),
 	createInSoon: (c, [text]) => c.run(c.writes.createInSoon(text as string)),
 	createAtTime: (c, [date, start, text]) => c.run(c.writes.createAtTime(date as string, start as number, text as string)),
-	createInPlace: (c, [text, priority, place, repeat, labels, project, filter, description]) => c.run(c.writes.createInPlace(text as string, (priority ?? null) as A, place as A, (repeat ?? null) as A, (labels ?? []) as A, project as A, filter as A, description as A)),
-	createWithId: (c, [text, priority, place, repeat, labels, project, filter, description]) => c.run(c.writes.createWithId(text as string, (priority ?? null) as A, place as A, (repeat ?? null) as A, (labels ?? []) as A, project as A, filter as A, description as A)),
+	createInPlace: (c, [text, place, repeat, labels, project, filter, description]) => c.run(c.writes.createInPlace(text as string, place as A, (repeat ?? null) as A, (labels ?? []) as A, project as A, filter as A, description as A)),
+	createWithId: (c, [text, place, repeat, labels, project, filter, description]) => c.run(c.writes.createWithId(text as string, place as A, (repeat ?? null) as A, (labels ?? []) as A, project as A, filter as A, description as A)),
 	create: (c, [draft, slot]) => c.run(c.writes.create(draft as A, (slot ?? undefined) as A)),
 	createSubtask: (c, [parent, draft]) => c.run(c.writes.createSubtask(parent as A, draft as A)),
 	firstStep: (c, [key, text]) => c.run(c.writes.firstStep(key as A, text as string)),
@@ -446,7 +443,6 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	setStatus: (c, [key, status]) => c.run(c.writes.setStatus(key as A, status as A)),
 	toggleDone: (c, [key]) => c.run(c.writes.toggleDone(key as A)),
 	setDueDate: (c, [key, date]) => c.run(c.writes.setDueDate(key as A, (date ?? null) as A)),
-	setPriority: (c, [key, priority]) => c.run(c.writes.setPriority(key as A, (priority ?? null) as A)),
 	setLabels: (c, [key, labels]) => c.run(c.writes.setLabels(key as A, labels as A)),
 	setLabelsAll: (c, [steps]) => c.run(c.writes.setLabelsAll(steps as A)),
 	setProject: (c, [keys, project]) => c.run(c.writes.setProject(keys as A, (project ?? null) as string | null)),
@@ -535,7 +531,6 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	},
 	isBlankProjectName: (c, [name]) => c.rules.cleanName(name as string) === null,
 	setReminder: (c, [key, reminder]) => c.run(c.writes.setReminder(key as A, reminder as A)),
-	togglePriority: (c, [keys, prefix]) => c.run(c.ask(c.writes.togglePriority(keys as A, prefix as string))),
 	toggleLabel: (c, [keys, name]) => c.run(c.ask(c.writes.toggleLabel(keys as A, name as string))),
 	removeDue: (c, [keys]) => c.run(c.writes.removeDue(KEPT(c), keys as A)),
 	menu: (c, [item, from, screen]) => c.reads.menu(item as A, from as A, screen as A),
@@ -766,11 +761,6 @@ const SETTINGS_METHODS: readonly string[] = [
 	"setMarker",
 	"setCount",
 	"setDayStartHour",
-	"renameLevel",
-	"recolourLevel",
-	"removeLevel",
-	"addLevel",
-	"moveLevel",
 	"setLabelTag",
 	"setLabelPaint",
 	"setCardHeight",
@@ -856,15 +846,14 @@ function capturedList(list: GroupedList, split: boolean): GroupedList {
 
 /**
  * A task typed or spoken on the phone, last in `list` as the plugin's quick entry puts it: the words typed, then the
- * recording's link and its tag (`captureTitle`). Nothing of either is `blank`; a title of only a priority is written,
- * unlike the plugin's `createInPlace`: the phone's capture writes what it was told. `project`, the New Task sheet's
+ * recording's link and its tag (`captureTitle`). Nothing of either is `blank`: the phone's capture writes what it was told. `project`, the New Task sheet's
  * Project (`ProjectRef.link`): the task gets it, still last in its list; none when left out or null.
  */
 const CAPTURE: Readonly<Record<string, Handler>> = {
 	add: (c, [list, typed, recording, tag, project]) => {
 		const title = captureTitle({ typed: typed as string, recording: (recording ?? null) as string | null, tag: (tag ?? "") as string });
 		if (title === "") throw new DoorError("blank", "the task has no title");
-		c.write((text) => c.rules.change(text, c.rules.placeNew(title, null, { kind: "list", list: capturedList(list as GroupedList, c.settings.soonSplit), group: null, before: null }, null, [], (project ?? null) as string | null)).text);
+		c.write((text) => c.rules.change(text, c.rules.placeNew(title, { kind: "list", list: capturedList(list as GroupedList, c.settings.soonSplit), group: null, before: null }, null, [], (project ?? null) as string | null)).text);
 	},
 	/** The New Task sheet's Project row for the project chosen (null: none; at the start, the view's `ScreenView.project`): the quick entry's Project button, its page and whether it is lit. */
 	project: (c, [chosen]) => {
@@ -1019,8 +1008,6 @@ const ENTRY_METHODS: readonly string[] = [
 	"stackEntry",
 	"open",
 	"type",
-	"setPriority",
-	"togglePriority",
 	"setLabels",
 	"toggleLabel",
 	"setRepeat",

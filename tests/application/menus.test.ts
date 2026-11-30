@@ -1,18 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { SectionOffer, TaskItem, TaskKey } from "../../core/application/contracts";
-import { canPick, carriedWith, labelOn, levelOn, menuOffer, quickMoves, taskMenu, tileStatus, toggledLabels, toggledPriority } from "../../core/application/menus";
+import { canPick, carriedWith, labelOn, menuOffer, quickMoves, taskMenu, tileStatus, toggledLabels } from "../../core/application/menus";
 import { onDay } from "../fakes/itemOnDay";
 
 const T = "2026-11-03";
 let n = 0;
 const item = (extra: Partial<TaskItem> = {}): TaskItem => {
 	const i = n++;
-	return onDay({ key: { section: "now", index: i, path: [], raw: `- [ ] T${i}` }, text: `T${i}`, status: "todo", dueDate: null, slot: null, reminder: "notification", repeat: null, open: true, repeatable: true, priority: null, subtasks: [], progress: null, parentText: null, description: null, group: null, list: extra.key?.section ?? "now", isSubtask: (extra.key?.path.length ?? 0) > 0, ...extra }, T);
+	return onDay({ key: { section: "now", index: i, path: [], raw: `- [ ] T${i}` }, text: `T${i}`, status: "todo", dueDate: null, slot: null, reminder: "notification", repeat: null, open: true, repeatable: true, subtasks: [], progress: null, parentText: null, description: null, group: null, list: extra.key?.section ?? "now", isSubtask: (extra.key?.path.length ?? 0) > 0, ...extra }, T);
 };
 const soon = (extra: Partial<TaskItem> = {}) => item({ key: { section: "soon", index: n, path: [], raw: `- [ ] S${n}` }, ...extra });
-const P1 = { prefix: "p1", color: "red" } as const;
-const P2 = { prefix: "p2", color: "orange" } as const;
-const LEVELS = [P1, P2];
 const RED = { name: "Важное", color: "red", titlePrefix: "" } as const;
 const BLUE = { name: "Срочное", color: "blue", titlePrefix: "" } as const;
 const LABELS = [RED, BLUE];
@@ -48,113 +45,92 @@ describe("the quick moves", () => {
 	});
 
 	it("of several tasks: each move any of them has, Today left out only when every one stands on today", () => {
-		expect(taskMenu([item(), item()], T, [], [], null).moves.map((m) => m.id)).toEqual(["tomorrow", "pick"]);
-		expect(taskMenu([item(), soon()], T, [], [], null).moves.map((m) => m.id)).toEqual(["today", "tomorrow", "pick"]);
-	});
-});
-
-describe("the levels", () => {
-	it("of one task: its own on, a tap on it takes it off, on another sets that one", () => {
-		const own = [item({ priority: P1 })];
-		expect(taskMenu(own, T, LEVELS, [], null).levels.tiles.map((t) => [t.level.prefix, t.on])).toEqual([["p1", true], ["p2", false]]);
-		expect(toggledPriority(own, "p1")).toBeNull();
-		expect(toggledPriority(own, "p2")).toBe("p2");
-	});
-
-	it("of several: the one they all share on, none for mixed levels, a tap on the shared one takes it off them all", () => {
-		const shared = [item({ priority: P1 }), item({ priority: P1 })];
-		expect(levelOn(shared, "p1")).toBe(true);
-		expect(levelOn([item({ priority: P1 }), item()], "p1")).toBe(false);
-		expect(toggledPriority(shared, "p1")).toBeNull();
-		expect(toggledPriority([item({ priority: P1 }), item()], "p1")).toBe("p1");
-	});
-
-	it("count only the tasks that may have a priority: a task with labels neither keeps a level off nor stops it coming off", () => {
-		const mixed = [item({ priority: P1 }), item({ labels: [RED] })];
-		expect(levelOn(mixed, "p1")).toBe(true);
-		expect(toggledPriority(mixed, "p1")).toBeNull();
-	});
-
-	it("can't be pressed while no task may have a priority", () => {
-		expect(taskMenu([item({ labels: [RED] })], T, LEVELS, [], null).levels.disabled).toBe(true);
-		expect(taskMenu([item({ labels: [RED] }), item()], T, LEVELS, [], null).levels.disabled).toBe(false);
+		expect(taskMenu([item(), item()], T, [], null).moves.map((m) => m.id)).toEqual(["tomorrow", "pick"]);
+		expect(taskMenu([item(), soon()], T, [], null).moves.map((m) => m.id)).toEqual(["today", "tomorrow", "pick"]);
 	});
 });
 
 describe("the labels", () => {
 	it("of one task: its own on; a tap puts one last beside the others and takes one it has off", () => {
 		const one = [item({ labels: [BLUE] })];
-		expect(taskMenu(one, T, [], LABELS, null).labels.tiles.map((t) => [t.label.name, t.on])).toEqual([["Важное", false], ["Срочное", true]]);
+		expect(taskMenu(one, T, LABELS, null).labels.tiles.map((t) => [t.label.name, t.on])).toEqual([["Важное", false], ["Срочное", true]]);
 		expect(toggledLabels(one, "Важное")).toEqual([["Срочное", "Важное"]]);
 		expect(toggledLabels([item({ labels: [RED, BLUE] })], "Важное")).toEqual([["Срочное"]]);
 	});
 
 	it("carry a clear label's colour as it is, for the frontends to draw untinted", () => {
 		const skip = { name: "Skip", color: "clear", titlePrefix: "" } as const;
-		expect(taskMenu([item({ labels: [skip] })], T, [], [skip, RED], null).labels.tiles).toEqual([{ label: skip, on: true }, { label: RED, on: false }]);
+		expect(taskMenu([item({ labels: [skip] })], T, [skip, RED], null).labels.tiles).toEqual([{ label: skip, on: true }, { label: RED, on: false }]);
 	});
 
-	it("of several: on when every task without a priority has it; can't be pressed when every task has a priority", () => {
-		const tasks = [item({ labels: [RED] }), item({ priority: P1 })];
-		expect(taskMenu(tasks, T, [], LABELS, null).labels).toEqual({ tiles: [{ label: RED, on: true }, { label: BLUE, on: false }], disabled: false });
-		expect(taskMenu([item({ priority: P1 })], T, [], LABELS, null).labels.disabled).toBe(true);
-		expect(labelOn([item({ priority: P1 })], "Важное")).toBe(false);
+	it("of several: on when every task has it (issue #73: every task may carry labels)", () => {
+		const tasks = [item({ labels: [RED] }), item({ text: "p1 X" })];
+		expect(taskMenu(tasks, T, LABELS, null).labels).toEqual({ tiles: [{ label: RED, on: false }, { label: BLUE, on: false }] });
+		expect(taskMenu([item({ labels: [RED] }), item({ labels: [RED, BLUE] })], T, LABELS, null).labels).toEqual({ tiles: [{ label: RED, on: true }, { label: BLUE, on: false }] });
+		expect(labelOn([], "Важное")).toBe(false);
 	});
 
-	it("go on each task without it, or off all that have it, and leave the tasks with a priority", () => {
-		expect(toggledLabels([item({ labels: [RED] }), item(), item({ priority: P1 })], "Важное")).toEqual([["Важное"], ["Важное"], []]);
+	it("go on each task without it, or off all that have it", () => {
+		expect(toggledLabels([item({ labels: [RED] }), item(), item({ text: "p1 X" })], "Важное")).toEqual([["Важное"], ["Важное"], ["Важное"]]);
 		expect(toggledLabels([item({ labels: [RED] }), item({ labels: [RED, BLUE] })], "Важное")).toEqual([[], ["Срочное"]]);
+	});
+
+	it("are the only marks the menu offers: no priority group (issue #73)", () => {
+		const menu = taskMenu([item()], T, LABELS, null);
+		expect(menu.groups).toEqual(["statuses", "labels", "moves", "edits", "opens", "remove"]);
+		expect(menu).not.toHaveProperty("levels");
+		expect(menu.layout.map((group) => group.group)).not.toContain("levels");
 	});
 });
 
 describe("the rest of the menu", () => {
 	it("offers In progress unless every task already is, then Stop progress, which takes them back to todo", () => {
-		expect(taskMenu([item({ status: "inProgress" }), item()], T, [], [], null).statuses[1].id).toBe("inProgress");
-		expect(taskMenu([item({ status: "inProgress" })], T, [], [], null).statuses[1].id).toBe("stopProgress");
+		expect(taskMenu([item({ status: "inProgress" }), item()], T, [], null).statuses[1].id).toBe("inProgress");
+		expect(taskMenu([item({ status: "inProgress" })], T, [], null).statuses[1].id).toBe("stopProgress");
 		expect(tileStatus("stopProgress")).toBe("todo");
 		expect(tileStatus("inProgress")).toBe("inProgress");
 	});
 
 	it("offers Remove due date when some task may lose its date, as the item tells", () => {
-		expect(taskMenu([soon({ dueDate: T })], T, [], [], null).removeDue).toBe(false);
-		expect(taskMenu([soon({ dueDate: T }), soon({ dueDate: "2026-11-05" })], T, [], [], null).removeDue).toBe(true);
-		expect(taskMenu([soon({ dueDate: "2026-11-05", can: { ...item().can, removeDue: false } })], T, [], [], null).removeDue).toBe(false);
+		expect(taskMenu([soon({ dueDate: T })], T, [], null).removeDue).toBe(false);
+		expect(taskMenu([soon({ dueDate: T }), soon({ dueDate: "2026-11-05" })], T, [], null).removeDue).toBe(true);
+		expect(taskMenu([soon({ dueDate: "2026-11-05", can: { ...item().can, removeDue: false } })], T, [], null).removeDue).toBe(false);
 	});
 
 	it("offers the Reminder page's kinds, Off last, the task's own checked; none without the Reminder row", () => {
 		const slot = { date: T, start: 600, end: null };
-		expect(taskMenu([item({ slot, reminder: "alarm" })], T, [], [], null, { kind: "task", from: "timeline" }).reminders).toEqual([
+		expect(taskMenu([item({ slot, reminder: "alarm" })], T, [], null, { kind: "task", from: "timeline" }).reminders).toEqual([
 			{ kind: "live", checked: false },
 			{ kind: "notification", checked: false },
 			{ kind: "alarm", checked: true },
 			{ kind: "none", checked: false },
 		]);
-		expect(taskMenu([item()], T, [], [], null, { kind: "task", from: "day" }).reminders).toEqual([]);
-		expect(taskMenu([item({ slot }), item({ slot })], T, [], [], null, { kind: "bulk" }).reminders).toEqual([]);
+		expect(taskMenu([item()], T, [], null, { kind: "task", from: "day" }).reminders).toEqual([]);
+		expect(taskMenu([item({ slot }), item({ slot })], T, [], null, { kind: "bulk" }).reminders).toEqual([]);
 	});
 
 	it("shows picked the due date every task has, none when they differ", () => {
-		expect(taskMenu([soon({ dueDate: "2026-11-05" }), soon({ dueDate: "2026-11-05" })], T, [], [], null).dueDate).toBe("2026-11-05");
-		expect(taskMenu([soon({ dueDate: "2026-11-05" }), soon()], T, [], [], null).dueDate).toBeNull();
+		expect(taskMenu([soon({ dueDate: "2026-11-05" }), soon({ dueDate: "2026-11-05" })], T, [], null).dueDate).toBe("2026-11-05");
+		expect(taskMenu([soon({ dueDate: "2026-11-05" }), soon()], T, [], null).dueDate).toBeNull();
 	});
 
 	it("offers the sections of the tasks' one list, checked only when they all stand in one, and none without an offer", () => {
 		const offer: SectionOffer = { lists: { now: ["Work", "Home"], soon: [], inbox: [], backlog: [] }, ungrouped: "No section" };
-		expect(taskMenu([item({ group: "Work" }), item({ group: "Work" })], T, [], [], offer, { kind: "bulk" }).sections).toEqual({
+		expect(taskMenu([item({ group: "Work" }), item({ group: "Work" })], T, [], offer, { kind: "bulk" }).sections).toEqual({
 			choice: { names: ["Work", "Home"], current: "Work", ungrouped: "No section" },
 			options: [{ name: "Work", checked: true }, { name: "Home", checked: false }, { name: null, checked: false }],
 			create: false,
 		});
-		expect(taskMenu([item({ group: "Work" }), item({ group: null })], T, [], [], offer, { kind: "bulk" }).sections?.options.some((o) => o.checked)).toBe(false);
-		expect(taskMenu([item({ group: null })], T, [], [], offer).sections?.options[2]).toEqual({ name: null, checked: true });
-		expect(taskMenu([item({ group: "Work" })], T, [], [], offer).sections?.create).toBe(true);
-		expect(taskMenu([item(), soon()], T, [], [], offer).sections).toBeNull();
-		expect(taskMenu([item()], T, [], [], null).sections).toBeNull();
+		expect(taskMenu([item({ group: "Work" }), item({ group: null })], T, [], offer, { kind: "bulk" }).sections?.options.some((o) => o.checked)).toBe(false);
+		expect(taskMenu([item({ group: null })], T, [], offer).sections?.options[2]).toEqual({ name: null, checked: true });
+		expect(taskMenu([item({ group: "Work" })], T, [], offer).sections?.create).toBe(true);
+		expect(taskMenu([item(), soon()], T, [], offer).sections).toBeNull();
+		expect(taskMenu([item()], T, [], null).sections).toBeNull();
 	});
 });
 
 describe("the status group", () => {
-	const statuses = (items: TaskItem[], of: Parameters<typeof taskMenu>[5] = { kind: "task", from: "day" }) => taskMenu(items, T, [], [], null, of).statuses;
+	const statuses = (items: TaskItem[], of: Parameters<typeof taskMenu>[4] = { kind: "task", from: "day" }) => taskMenu(items, T, [], null, of).statuses;
 	const EVERY_DAY = { kind: "schedule", every: 1, unit: "day", days: [], dayOfMonth: null, from: null } as const;
 
 	it("offers one task Done, In progress and Won’t do, asking before Won’t do; a task done or given up too", () => {
@@ -181,7 +157,7 @@ describe("the status group", () => {
 
 describe("the edit group", () => {
 	const offer: SectionOffer = { lists: { now: ["Work"], soon: [], inbox: [], backlog: [] }, ungrouped: "No section" };
-	const edits = (task: TaskItem, of: Parameters<typeof taskMenu>[5] = { kind: "task", from: "day" }, sections: SectionOffer | null = null) => taskMenu([task], T, [], [], sections, of).edits;
+	const edits = (task: TaskItem, of: Parameters<typeof taskMenu>[4] = { kind: "task", from: "day" }, sections: SectionOffer | null = null) => taskMenu([task], T, [], sections, of).edits;
 
 	it("offers Rename, Add description, Repeat, Project and Add subtask to a task without a time or a description", () => {
 		expect(edits(item())).toEqual(["rename", "description", "repeat", "project", "subtask", "firstStep"]);
@@ -208,10 +184,10 @@ describe("the edit group", () => {
 
 	it("words the task's rule on the Repeat row, and the picked tasks' rule only while they share it", () => {
 		const every3 = () => item({ repeat: { kind: "schedule", every: 3, unit: "day", days: [], dayOfMonth: null, from: T } });
-		expect(taskMenu([every3()], T, [], [], null, { kind: "task", from: "day" }).repeat).toEqual({ value: "Every 3 days", days: null });
-		expect(taskMenu([item()], T, [], [], null, { kind: "task", from: "day" }).repeat).toEqual({ value: "", days: null });
-		expect(taskMenu([every3(), every3()], T, [], [], null, { kind: "bulk" }).repeat).toEqual({ value: "Every 3 days", days: null });
-		expect(taskMenu([every3(), item()], T, [], [], null, { kind: "bulk" }).repeat).toEqual({ value: "", days: null });
+		expect(taskMenu([every3()], T, [], null, { kind: "task", from: "day" }).repeat).toEqual({ value: "Every 3 days", days: null });
+		expect(taskMenu([item()], T, [], null, { kind: "task", from: "day" }).repeat).toEqual({ value: "", days: null });
+		expect(taskMenu([every3(), every3()], T, [], null, { kind: "bulk" }).repeat).toEqual({ value: "Every 3 days", days: null });
+		expect(taskMenu([every3(), item()], T, [], null, { kind: "bulk" }).repeat).toEqual({ value: "", days: null });
 	});
 
 	it("gives the picked tasks Repeat while one of them may repeat, Section where it is offered, and Project", () => {
@@ -230,8 +206,8 @@ describe("Select tasks", () => {
 
 describe("Delete", () => {
 	it("asks first in one task's menu, not in the bulk menu", () => {
-		expect(taskMenu([item()], T, [], [], null).remove).toEqual({ confirm: true });
-		expect(taskMenu([item(), item()], T, [], [], null, { kind: "bulk" }).remove).toEqual({ confirm: false });
+		expect(taskMenu([item()], T, [], null).remove).toEqual({ confirm: true });
+		expect(taskMenu([item(), item()], T, [], null, { kind: "bulk" }).remove).toEqual({ confirm: false });
 	});
 });
 
@@ -268,17 +244,17 @@ describe("the picked tasks carried along", () => {
 
 describe("the order of the groups", () => {
 	it("is the same for every menu, statuses on top and Delete last, so both frontends draw one order", () => {
-		const order = ["statuses", "levels", "labels", "moves", "edits", "opens", "remove"];
-		expect(taskMenu([item()], T, [], [], null).groups).toEqual(order);
-		expect(taskMenu([item(), item()], T, [], [], null, { kind: "bulk" }).groups).toEqual(order);
+		const order = ["statuses", "labels", "moves", "edits", "opens", "remove"];
+		expect(taskMenu([item()], T, [], null).groups).toEqual(order);
+		expect(taskMenu([item(), item()], T, [], null, { kind: "bulk" }).groups).toEqual(order);
 	});
 });
 
 describe("the notes by one task's menu", () => {
 	it("stand by its copy, but not in the menu of the task the full screen shows, whose notes stand on the screen", () => {
 		const task = item({ description: "- заметка" });
-		expect(taskMenu([task], T, [], [], null, { kind: "task", from: "day" }).peek?.id).toBe(task.id);
-		expect(taskMenu([task], T, [], [], null, { kind: "task", from: "fullSubtask" }).peek?.id).toBe(task.id);
-		expect(taskMenu([task], T, [], [], null, { kind: "task", from: "full" }).peek).toBeNull();
+		expect(taskMenu([task], T, [], null, { kind: "task", from: "day" }).peek?.id).toBe(task.id);
+		expect(taskMenu([task], T, [], null, { kind: "task", from: "fullSubtask" }).peek?.id).toBe(task.id);
+		expect(taskMenu([task], T, [], null, { kind: "task", from: "full" }).peek).toBeNull();
 	});
 });

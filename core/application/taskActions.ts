@@ -11,7 +11,6 @@ export type TaskActionId =
 	| "progress"
 	| "wontDo"
 	| "stop"
-	| "level"
 	| "label"
 	| "today"
 	| "tomorrow"
@@ -34,9 +33,9 @@ export type TaskActionId =
 /** The places that offer task actions: one task's menu, the bulk menu, the field (a new task and a rename are one), the full screen's own controls. */
 export type Surface = "taskMenu" | "bulkMenu" | "field" | "fullScreen";
 
-/** A task menu's groups, top to bottom: the statuses, the levels, the labels, the task's copy, When, Edit, the rows, Delete. */
-export type TaskMenuGroup = "statuses" | "levels" | "labels" | "copy" | "when" | "edit" | "rows" | "remove";
-/** The field's bar: the new section switch, the shifts, the flag (levels and labels in its panel), the marks, the place. */
+/** A task menu's groups, top to bottom: the statuses, the labels, the task's copy, When, Edit, the rows, Delete. */
+export type TaskMenuGroup = "statuses" | "labels" | "copy" | "when" | "edit" | "rows" | "remove";
+/** The field's bar: the new section switch, the shifts, the flag (the labels in its panel), the marks, the place. */
 export type FieldGroup = "mode" | "shifts" | "flag" | "marks" | "place";
 /** The full screen's own controls: the circle by the title, the description under it, the plus of the subtasks. */
 export type FullScreenGroup = "title" | "description" | "subtasks";
@@ -54,8 +53,7 @@ export interface MenuContext {
 	/** The sections the menu offers, null where it offers none. */
 	readonly sections: MenuSections | null;
 	readonly project: MenuProject;
-	/** How many levels and labels the settings have. */
-	readonly levels: number;
+	/** How many labels the settings have. */
 	readonly labels: number;
 }
 
@@ -69,7 +67,6 @@ export interface FieldContext {
 	readonly topLevel: boolean;
 	/** It has a place of its own: a top-level task in a list. */
 	readonly place: boolean;
-	readonly levels: number;
 	readonly labels: number;
 	/** It stands in a list and may shift a level at all; then whether it can go in or out now. */
 	readonly indents: boolean;
@@ -137,8 +134,6 @@ function offersDay(ctx: MenuContext, days: number): boolean {
 	return ctx.items.some((item) => item.can.postpone && item.day !== date);
 }
 
-const levelOffer = (count: number, holders: boolean): Offer => (count === 0 ? "hidden" : holders ? "shown" : "disabled");
-
 const ONE_TASK = "It is about one task: each picked task has its own.";
 const NOT_WRITTEN = "The task isn't written yet, or a rename edits only its title and marks; Escape cancels a new task.";
 const IN_THE_MENU = "In the task's menu (⋯) on the full screen.";
@@ -189,23 +184,13 @@ export const TASK_ACTIONS = {
 			fullScreen: { absent: IN_THE_MENU },
 		},
 	},
-	level: {
-		name: "Priority",
-		writes: "whole",
-		places: {
-			taskMenu: { group: "levels", order: 0, offer: (ctx) => levelOffer(ctx.levels, ctx.items.some((item) => item.can.setPriority)) },
-			bulkMenu: { group: "levels", order: 0, offer: (ctx) => levelOffer(ctx.levels, ctx.items.some((item) => item.can.setPriority)) },
-			field: { group: "flag", order: 0, offer: (ctx) => shown(ctx.task && ctx.levels > 0) },
-			fullScreen: { absent: IN_THE_MENU },
-		},
-	},
 	label: {
 		name: "Labels",
 		writes: "whole",
 		places: {
-			taskMenu: { group: "labels", order: 0, offer: (ctx) => levelOffer(ctx.labels, ctx.items.some((item) => item.can.setLabels)) },
-			bulkMenu: { group: "labels", order: 0, offer: (ctx) => levelOffer(ctx.labels, ctx.items.some((item) => item.can.setLabels)) },
-			field: { group: "flag", order: 1, offer: (ctx) => shown(ctx.task && ctx.labels > 0) },
+			taskMenu: { group: "labels", order: 0, offer: (ctx) => shown(ctx.labels > 0) },
+			bulkMenu: { group: "labels", order: 0, offer: (ctx) => shown(ctx.labels > 0) },
+			field: { group: "flag", order: 0, offer: (ctx) => shown(ctx.task && ctx.labels > 0) },
 			fullScreen: { absent: IN_THE_MENU },
 		},
 	},
@@ -394,7 +379,7 @@ export type FullScreenActionId = ActionOn<"fullScreen">;
 export const TASK_ACTION_IDS = Object.keys(TASK_ACTIONS) as readonly TaskActionId[];
 
 /** The groups of each surface, in the order they are drawn. */
-export const TASK_MENU_GROUPS: readonly TaskMenuGroup[] = ["statuses", "levels", "labels", "copy", "when", "edit", "rows", "remove"];
+export const TASK_MENU_GROUPS: readonly TaskMenuGroup[] = ["statuses", "labels", "copy", "when", "edit", "rows", "remove"];
 export const FIELD_GROUPS: readonly FieldGroup[] = ["mode", "shifts", "flag", "marks", "place"];
 export const FULL_SCREEN_GROUPS: readonly FullScreenGroup[] = ["title", "description", "subtasks"];
 

@@ -38,7 +38,6 @@ export interface WireTask {
 	/** Soon split: the part of Soon the task lies in, by its name (This month, This week), a dated one's too. */
 	readonly part?: string;
 	readonly projects?: readonly string[];
-	readonly priority?: { readonly name: string; readonly rank: number };
 	readonly labels?: readonly string[];
 	readonly repeat?: string;
 	readonly description?: string;
@@ -162,7 +161,6 @@ export interface WireHelp {
 	readonly options: readonly { readonly option: string; readonly means: string }[];
 	readonly places: readonly { readonly place: WirePlace; readonly means: string }[];
 	readonly statuses: readonly { readonly status: WireStatus; readonly means: string }[];
-	readonly priorities: readonly { readonly name: string; readonly rank: number }[];
 	readonly labels: readonly string[];
 	/** The labels the assistant's buttons are set to use (Best task's Label and Skip label), the label chosen or null for none. */
 	readonly assistantLabels: readonly { readonly action: string; readonly option: string; readonly label: string | null; readonly means: string }[];

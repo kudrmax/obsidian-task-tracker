@@ -39,11 +39,10 @@ const ids = (model: TaskMenuModel, group: string) => model.layout.find((g) => g.
 const barOf = (bar: EntryBar) => bar.bar.map(({ group, actions }) => [group, actions.map((a) => `${a.id}${a.disabled ? " off" : ""}${a.lit ? " lit" : ""}`)]);
 
 describe("the stand's task menu, read from the core's table (task actions spec)", () => {
-	it("stands statuses, levels, the copy, When, Edit, the rows and Delete, top to bottom, as Max ordered them", async () => {
+	it("stands statuses, the copy, When, Edit, the rows and Delete, top to bottom, as Max ordered them", async () => {
 		const p = await port();
 		expect(shape(taskMenu(p, "Задача с описанием"))).toEqual([
 			["statuses", ["done", "progress", "wontDo"]],
-			["levels", ["level"]],
 			["copy", []],
 			["when", ["tomorrow", "pickDate", "repeat"]],
 			["edit", ["rename", "project", "section"]],
@@ -111,14 +110,10 @@ describe("the stand's task menu, read from the core's table (task actions spec)"
 		expect(menuOf(moving, taskMenu(moving, "Переезд", "calendar").subtasks[0], "stack").places).toEqual([]);
 	});
 
-	it("writes what was tapped: a day, a level on and off, a day picked, a list, Delete, a status", async () => {
+	it("writes what was tapped: a day, a day picked, a list, Delete, a status", async () => {
 		const p = await port(calendarFile(NOW));
 		await p.act(idOf(p, "Купить подарок"), { kind: "date", date: "2026-11-18" }, "list", 0);
 		expect(p.fileText()).toMatch(/Купить подарок 📅 2026-11-18\n(?![\s\S]*## Soon[\s\S]*Купить подарок)/);
-		await p.act(idOf(p, "Сдать отчёт"), { kind: "priority", prefix: "p1" }, "list", 0);
-		expect(p.fileText()).toContain("p1 Сдать отчёт");
-		await p.act(idOf(p, "Сдать отчёт"), { kind: "priority", prefix: "p1" }, "list", 0);
-		expect(p.fileText()).not.toContain("p1 Сдать отчёт");
 		await p.act(idOf(p, "Написать письмо"), { kind: "date", date: "2026-11-25" }, "list", 0);
 		expect(p.fileText()).toContain("Написать письмо 📅 2026-11-25");
 		const letter = Object.values(p.read(7).cards).find((c) => c.title === "Написать письмо")!.id;
@@ -204,7 +199,6 @@ describe("the menu's fields and the plus, in the store", () => {
 		const bar = s.bar!;
 		expect(barOf(bar)).toEqual([
 			["shifts", ["outdent off", "indent off"]],
-			["flag", [s.draft.level ? "level lit" : "level"]],
 			["marks", ["project", "repeat", "description"]],
 			["place", ["pickDate"]],
 		]);
@@ -221,7 +215,6 @@ describe("the menu's fields and the plus, in the store", () => {
 		let s = lists.getState();
 		expect(barOf(s.bar!)).toEqual([
 			["shifts", ["outdent off", "indent off"]],
-			["flag", ["level"]],
 			["marks", ["repeat", "description"]],
 		]);
 		const cal = await port(calendarFile(NOW));
@@ -233,7 +226,6 @@ describe("the menu's fields and the plus, in the store", () => {
 		s = store.getState();
 		expect(s.entry).toMatchObject({ renaming: moving, stack: false });
 		expect(barOf(s.bar!)).toEqual([
-			["flag", ["level"]],
 			["marks", ["project", "repeat", "description"]],
 		]);
 		store.getState().openEntry(null);
@@ -245,7 +237,6 @@ describe("the menu's fields and the plus, in the store", () => {
 		expect(layerOf(s.layers, "menu")?.id).toBe(child);
 		expect(s.entry).toMatchObject({ renaming: child, stack: true });
 		expect(barOf(s.bar!)).toEqual([
-			["flag", ["level"]],
 			["marks", ["repeat", "description"]],
 		]);
 	});
@@ -301,7 +292,7 @@ describe("the menu's fields and the plus, in the store", () => {
 		store.getState().escapeEntry();
 		expect((layerOf(store.getState().layers, "panel")?.panel ?? null)).toBeNull();
 		expect(store.getState().entry).not.toBeNull();
-		store.getState().showEntryPanel("priority");
+		store.getState().showEntryPanel("flag");
 		store.getState().openEntry(null);
 		store.getState().plusTap(["soon", "day"]);
 		expect((layerOf(store.getState().layers, "panel")?.panel ?? null)).toBeNull();

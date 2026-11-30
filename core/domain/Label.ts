@@ -1,8 +1,8 @@
-import { PRIORITY_COLORS, type PriorityColor } from "./Priority";
+import { PRIORITY_COLORS, type PriorityColor } from "./Color";
 
-/** A label's colour that paints nothing: a card carrying it looks as it would without it. Priorities never take it. */
+/** A label's colour that paints nothing: a card carrying it looks as it would without it. */
 export const CLEAR_COLOR = "clear";
-/** A label's colour: a level's, or none (`CLEAR_COLOR`). */
+/** A label's colour: a preset or a code, or none (`CLEAR_COLOR`). */
 export type LabelColor = PriorityColor | typeof CLEAR_COLOR;
 
 /** The colours the settings offer a label, in order: the presets, then no colour. */

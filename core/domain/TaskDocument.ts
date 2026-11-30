@@ -163,7 +163,6 @@ function sameOwnLine(a: Task, b: Task): boolean {
 		a.statusChar === b.statusChar &&
 		a.text === b.text &&
 		a.dueDate === b.dueDate &&
-		a.priority === b.priority &&
 		a.labels.length === b.labels.length &&
 		a.labels.every((label, i) => label === b.labels[i]) &&
 		(a.repeat?.format() ?? null) === (b.repeat?.format() ?? null) &&
@@ -265,11 +264,6 @@ export class TaskDocument {
 		return TaskDocument.parse("", { inbox: "", now: "", soon: "", done: "" }, { dueDate: "", slot: "" })
 			.ensureSections(all)
 			.serialize();
-	}
-
-	/** The prefixes of the priority levels the file is read with. */
-	priorityPrefixes(): readonly string[] {
-		return this.markers.priorities ?? [];
 	}
 
 	serialize(): string {

@@ -84,7 +84,6 @@ describe("today", () => {
 			date: T,
 			time: { start: "10:00", end: "10:30", startsAt: "2026-11-18T10:00", durationMin: 30, passed: true },
 			reminder: "notification",
-			priority: { name: "p1", rank: 1 },
 		});
 	});
 
@@ -357,16 +356,13 @@ describe("search and task", () => {
 });
 
 describe("help and failures", () => {
-	it("help: the commands, the words, Max's levels and labels in their order, and what the assistant's labels mean", async () => {
+	it("help: the commands, the words, Max's labels in their order, and what the assistant's labels mean", async () => {
 		const { answer, code } = await run(makeVault(), ["help"]);
 		expect(code).toBe(0);
 		expect(answer.commands.map((c: { command: string }) => c.command.split(" ")[0])).toEqual(["today", "day", "week", "soon", "inbox", "backlog", "all", "projects", "project", "search", "task", "conflicts", "help"]);
 		expect(answer.places.map((p: { place: string }) => p.place)).toEqual(["inbox", "backlog", "soon", "today", "day", "done"]);
 		expect(answer.places[4].means).toMatch(/never in Soon/);
-		expect(answer.priorities).toEqual([
-			{ name: "p1", rank: 1 },
-			{ name: "p2", rank: 2 },
-		]);
+		expect(answer).not.toHaveProperty("priorities");
 		expect(answer.labels).toEqual(["Focus", "Not now"]);
 		expect(answer.assistantLabels).toEqual([
 			{ action: "Best task", option: "Label", label: "Focus", means: expect.stringMatching(/Best task puts this label/) },

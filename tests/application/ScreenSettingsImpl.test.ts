@@ -13,7 +13,6 @@ describe("ScreenSettingsImpl", () => {
 			tasksFile: "TODOs Tasks.md",
 			sections: DEFAULT_SETTINGS.sections,
 			ungrouped: "No section",
-			priorities: DEFAULT_SETTINGS.priorities,
 			labels: [],
 			labelPaint: "stripes",
 			cardHeight: 35,

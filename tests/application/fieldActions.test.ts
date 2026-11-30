@@ -5,7 +5,7 @@ import { TaskServiceImpl } from "../../core/application/TaskServiceImpl";
 import { DEFAULT_SETTINGS } from "../../core/settings";
 import { FakeSettingsStore } from "../fakes/FakeSettingsStore";
 import { InMemoryTaskFileStore } from "../fakes/InMemoryTaskFileStore";
-import { priorityTitles } from "../fakes/FakePriorityTitles";
+import { entryMarks } from "../fakes/FakeEntryMarks";
 import { onDay } from "../fakes/itemOnDay";
 
 const DAY = "2026-11-20";
@@ -14,13 +14,13 @@ const card = (name: string, index: number): ListCard => ({ key: key(name, index)
 const ref = (name: string) => ({ name, path: [name], note: null, canOpenNote: false, mark: false, folder: false });
 
 function task(name: string, extra: Partial<TaskItem> = {}): TaskItem {
-	return onDay({ key: key(name), text: name, status: "todo", dueDate: null, slot: null, reminder: "notification", repeat: null, open: true, repeatable: true, priority: null, group: null, subtasks: [], progress: null, parentText: null, description: null, list: "now", isSubtask: false, ...extra }, DAY);
+	return onDay({ key: key(name), text: name, status: "todo", dueDate: null, slot: null, reminder: "notification", repeat: null, open: true, repeatable: true, group: null, subtasks: [], progress: null, parentText: null, description: null, list: "now", isSubtask: false, ...extra }, DAY);
 }
 
 function setUp(cards: readonly ListCard[] = [], sectioned = true) {
 	const jobs: EntryJob[] = [];
 	const tasks: EntryTasks = {
-		...priorityTitles([{ prefix: "p1", color: "red" }], [{ name: "Важное", color: "red", titlePrefix: "" }]),
+		...entryMarks([{ name: "Важное", color: "red", titlePrefix: "" }]),
 		placementOf: () => ({ kind: "now" }),
 		placementOfDay: () => ({ kind: "now" }),
 		dayOfPlacement: () => DAY,
@@ -42,7 +42,7 @@ describe("the field's bar, read from the table of task actions", () => {
 		expect(bar(entry.state)).toEqual([
 			["mode", ["newSection"]],
 			["shifts", ["outdent", "indent"]],
-			["flag", ["level", "label"]],
+			["flag", ["label"]],
 			["marks", ["project", "repeat", "description"]],
 			["place", ["pickDate"]],
 		]);
@@ -52,7 +52,7 @@ describe("the field's bar, read from the table of task actions", () => {
 		const { entry } = setUp();
 		entry.openSlot({ date: DAY, start: 600, end: null });
 		expect(bar(entry.state)).toEqual([
-			["flag", ["level", "label"]],
+			["flag", ["label"]],
 			["marks", ["project", "repeat", "description"]],
 		]);
 	});
@@ -91,7 +91,7 @@ describe("a slot's repeat", () => {
 		entry.setRepeat(rule);
 		entry.enter();
 		expect(call()?.method).toBe("createInPlace");
-		expect(call()?.args[3]).toEqual(rule);
+		expect(call()?.args[2]).toEqual(rule);
 	});
 });
 
@@ -106,7 +106,7 @@ describe("the field's description", () => {
 		expect(entry.state?.bar.flatMap((g) => g.actions).find((a) => a.id === "description")?.lit).toBe(true);
 		entry.typeDescription("about the trip");
 		entry.enter();
-		expect(call()?.args[7]).toBe("about the trip");
+		expect(call()?.args[6]).toBe("about the trip");
 		expect(entry.state?.description).toBeNull();
 	});
 
@@ -117,7 +117,7 @@ describe("the field's description", () => {
 		entry.openDescription();
 		entry.typeDescription("  ");
 		entry.blur();
-		expect(call()?.args[7]).toBeUndefined();
+		expect(call()?.args[6]).toBeUndefined();
 	});
 
 	it("opens in a rename holding the task's own description; Enter writes both, and an untouched one is not written", () => {
@@ -190,11 +190,11 @@ describe("the field's projects, several as on the menu's page", () => {
 		entry.toggleProject("Alpha");
 		entry.type("One");
 		entry.enter();
-		expect(call()?.args[5]).toBe("Alpha");
+		expect(call()?.args[4]).toBe("Alpha");
 		entry.toggleProject("Beta");
 		entry.type("Two");
 		entry.enter();
-		expect(call()?.args[5]).toEqual(["Alpha", "Beta"]);
+		expect(call()?.args[4]).toEqual(["Alpha", "Beta"]);
 	});
 
 	it("setProject still makes the one project alone", () => {
@@ -213,19 +213,19 @@ describe("what the service writes for the field", () => {
 
 	it("a new task with its description, in one write", async () => {
 		const { store, svc } = service("## Now\n\n- [ ] A\n");
-		await svc.createInPlace("B", null, { kind: "list", list: "now", group: null, before: null }, null, [], null, null, "why it matters");
+		await svc.createInPlace("B", { kind: "list", list: "now", group: null, before: null }, null, [], null, null, "why it matters");
 		expect(store.text).toMatch(/- \[ \] B[^\n]*\n\s+why it matters/);
 	});
 
 	it("a task on the calendar that repeats", async () => {
 		const { store, svc } = service("## Now\n\n- [ ] A\n");
-		await svc.createInPlace("Run", null, { kind: "slot", slot: { date: DAY, start: 600, end: null } }, { kind: "schedule", every: 1, unit: "day", days: [], dayOfMonth: null, from: null });
+		await svc.createInPlace("Run", { kind: "slot", slot: { date: DAY, start: 600, end: null } }, { kind: "schedule", every: 1, unit: "day", days: [], dayOfMonth: null, from: null });
 		expect(store.text?.split("\n").find((line) => line.includes("Run"))).toContain("🔁 every day");
 	});
 
 	it("a new task with several projects", async () => {
 		const { store, svc } = service("## Now\n\n- [ ] A\n");
-		await svc.createInPlace("B", null, { kind: "list", list: "now", group: null, before: null }, null, [], ["Alpha", "Beta"]);
+		await svc.createInPlace("B", { kind: "list", list: "now", group: null, before: null }, null, [], ["Alpha", "Beta"]);
 		const [, b] = (await svc.dayView(DAY)).list;
 		expect(b.projects.map((p) => p.name)).toEqual(["Alpha", "Beta"]);
 		expect(store.text).toContain("B");
@@ -234,7 +234,7 @@ describe("what the service writes for the field", () => {
 	it("a rename with a description", async () => {
 		const { store, svc } = service("## Now\n\n- [ ] A\n");
 		const [a] = (await svc.dayView(DAY)).list;
-		await svc.edit(a.key, { text: "A2", placement: { kind: "now" }, priority: null, description: "the reason" });
+		await svc.edit(a.key, { text: "A2", placement: { kind: "now" }, description: "the reason" });
 		expect(store.text).toMatch(/- \[ \] A2[^\n]*\n\s+the reason/);
 	});
 });

@@ -54,6 +54,7 @@ export default {
 
 		if (item === "list rename") {
 			await t.setStop("soon");
+			await t.cdp.eval(`(async () => { await window.__tcStand.setLabels(["Фан", "Важное"]); return 1; })()`);
 			const title = (await t.oracle.cards("day"))[2];
 			const card = await cardBy(t, title, "day");
 			await tap(card);
@@ -71,7 +72,7 @@ export default {
 			t.expect((await menuNow(t)) === null || (await t.cdp.eval(`!document.querySelector(".tc-menu-layer .tc-panel:not(.is-closing)")`)), "the menu has closed");
 			/** Max, 2026-11-20: «Rename and creating a task are literally one interface»: the same field with the same bar. */
 			const bar = await bars();
-			t.expect(bar && bar.shifts === 2 && bar.shiftsOff === 2 && bar.flag && bar.project && bar.place === "Now", `the rename has quick add's bar: the level buttons off, the flag, the project, the place: ${JSON.stringify(bar)}`);
+			t.expect(bar && bar.shifts === 2 && bar.shiftsOff === 2 && bar.flag && bar.project && bar.place === "Now", `the rename has quick add's bar: the shift buttons off, the labels' flag, the project, the place: ${JSON.stringify(bar)}`);
 			await key("Tab", "Tab", 9);
 			await t.sleep(150);
 			const tabbed = await field();
@@ -102,6 +103,7 @@ export default {
 		if (item === "calendar") {
 			await t.setClock("12:00");
 			await t.cdp.eval(`(async () => { window.__tcStand.step("step-calendar"); await new Promise((r) => setTimeout(r, 700)); return 1; })()`);
+			await t.cdp.eval(`(async () => { await window.__tcStand.setLabels(["Фан", "Важное"]); return 1; })()`);
 			/** The folded task, named on the calendar by its next step; a person scrolls the calendar to see it whole. */
 			await t.cdp.eval(`(() => { const b = [...document.querySelectorAll("[data-block]")].find((e) => e.textContent.includes("Упаковать книги")); b.scrollIntoView({ block: "center" }); return 1; })()`);
 			await t.sleep(300);

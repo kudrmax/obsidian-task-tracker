@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { usableColor } from "../core/domain/Priority";
 import { DEFAULT_SETTINGS, settingsFrom } from "../core/settings";
 import { storedSettingsFrom } from "../obsidian/settingsFile";
 
@@ -48,11 +47,10 @@ describe("settingsFrom", () => {
 		expect(storedSettingsFrom({ labelPaint: "blend" }).labelPaint).toBe("blend");
 	});
 
-	it("keep a label's clear colour; a priority's clear reads as no usable colour, as any unknown one", () => {
-		const saved = { labels: [{ name: "Skip", color: "clear" }], priorities: [{ prefix: "p1", color: "clear" }] };
+	it("keep a label's clear colour", () => {
+		const saved = { labels: [{ name: "Skip", color: "clear" }] };
 		expect(settingsFrom(saved).labels).toEqual([{ name: "Skip", color: "clear", titlePrefix: "" }]);
 		expect(storedSettingsFrom(saved).labels).toEqual([{ name: "Skip", color: "clear", titlePrefix: "" }]);
-		expect(usableColor(settingsFrom(saved).priorities[0].color)).toBe(false);
 	});
 
 	it("read a label saved before prefixes with none, and keep a saved prefix as typed", () => {
@@ -78,13 +76,15 @@ describe("groups", () => {
 	});
 });
 
-describe("priority levels", () => {
-	it("are p1 red and p2 orange unless set, and an empty list stays empty", () => {
-		expect(settingsFrom(null).priorities).toEqual([
-			{ prefix: "p1", color: "red" },
-			{ prefix: "p2", color: "orange" },
-		]);
-		expect(settingsFrom({ priorities: [] }).priorities).toEqual([]);
+describe("priority levels saved before they went (issue #73)", () => {
+	it("read fine and are dropped: the settings have no priorities, the rest as saved", () => {
+		const saved = { priorities: [{ prefix: "p1", color: "red" }], labels: [{ name: "Hot", color: "red", titlePrefix: "" }], tasksFile: "T.md" };
+		const read = settingsFrom(saved);
+		expect(read).not.toHaveProperty("priorities");
+		expect(read.labels).toEqual(saved.labels);
+		expect(read.tasksFile).toBe("T.md");
+		expect(settingsFrom({ priorities: [] })).not.toHaveProperty("priorities");
+		expect(settingsFrom(null)).not.toHaveProperty("priorities");
 	});
 });
 

@@ -37,7 +37,7 @@ call("tasks.setStatus", "[{\"section\":\"now\",\"index\":0,\"path\":[],\"raw\":\
 ```
 
 **Arguments** are the TypeScript method's, in order, as JSON. Optional trailing arguments may be left out; `null` is
-`null` (for `priority`, `before`, `repeat`, `rule`: none). Dates are `YYYY-MM-DD` strings (`LocalDate`), minutes of a day
+`null` (for `before`, `repeat`, `rule`: none). Dates are `YYYY-MM-DD` strings (`LocalDate`), minutes of a day
 are numbers, every moment is epoch milliseconds (`…Ms`).
 
 **Context** (`DoorContext`):
@@ -86,11 +86,25 @@ are numbers, every moment is epoch milliseconds (`…Ms`).
 
 ## Methods
 
+### Gone with priority (issue #73, 2026-11-30)
+
+Priority left the product; the app and the core leave master together, so these went from the door (the one exception
+to «only add»): `tasks.priorityLevels`, `tasks.parseTitle`, `tasks.withPriority`, `tasks.setPriority`,
+`tasks.togglePriority`, `entry.setPriority`, `entry.togglePriority`, `settings.renameLevel`, `settings.recolourLevel`,
+`settings.removeLevel`, `settings.addLevel`, `settings.moveLevel`. Changed: `tasks.createInPlace(text, place, …)` and
+`tasks.createWithId(text, place, …)` take no `priority` (every later argument moves one place up, as in `entry.call`'s
+jobs); `tasks.draftMarks(labels)` takes the labels alone; `settings.typedColour(index, text, shades)` is a label's.
+Answers lose `TaskItem.priority`, `TaskItem.can.setPriority`, `TaskItem.can.setLabels` (labels may go on any task),
+`TaskMenuModel.levels`, `TaskMenuModel.labels.disabled`, the `levels` menu group and the `level` action,
+`DraftMarks.priority`, `DraftMarks.can`, `DraftMarks.tiles.levels`, `MarkTile.enabled`, `EntryState.priority`,
+`SettingsForm.priorities`, `SettingsForm.levelSwatches`, `ScreenSettings.priorities`, and `applyAll`'s `priority`
+change. A leading `p1` is text, as any word. A `data.json` with `priorities` reads as before, the key left aside.
+
 ### `tasks.*`: `TaskService`
 
 Every method of `TaskService` but `onChange`, `onShownChange` and `reader` (the host watches its files and `data.json`), by its name and with its arguments: `tasks.screen(date)`,
 `tasks.search(query)`, `tasks.menu(item, from, screen)` (its `groups`: the order the menu is drawn in, the plugin's), `tasks.drop(tasks, to, day)`, `tasks.createInPlace(text,
-priority, place, repeat?, labels?)`, … (every one `methods()` lists). The answers are those of the plugin's
+place, repeat?, labels?)`, … (every one `methods()` lists). The answers are those of the plugin's
 TaskServiceImpl over the same text, as `tests/application/PhoneCalls.test.ts` checks method by method.
 
 - Reads take a `TaskItem`, a `TaskKey` and the like as the door gave them; a key names a task as read. Every key the door
@@ -105,7 +119,7 @@ TaskServiceImpl over the same text, as `tests/application/PhoneCalls.test.ts` ch
   item by its key.
 - `TaskItem.colors`: at most `MOST_CARD_COLORS` (4) colours, the first coloured labels' in the settings' order (a clear
   label, `"clear"`, counts for none: Focus and a clear label give `["blue"]`, a clear label alone `[]`); only colours
-  `usableColor` accepts, so a priority or a label saved as `"clear"` or a broken code (`#12345`) paints nothing; a host
+  `usableColor` accepts, so a label saved as `"clear"` or a broken code (`#12345`) paints nothing; a host
   paints every one it is given. `TaskItem.labels` still lists a clear label, its `color` `"clear"`.
 - `tasks.screen(date)` with no tasks file answers the empty screen with `missing: true`.
 - `tasks.createFile()` answers the new file's text in `tasks`; with a file already there it fails.
@@ -117,11 +131,11 @@ TaskServiceImpl over the same text, as `tests/application/PhoneCalls.test.ts` ch
   `"On the 5th"`, `"Every 2 months on the 5th"`, `"Every 3 weeks after done"`; for a weekly schedule `value` is empty and
   `days` the weekdays (0 Monday) the row lights among the week's letters (`REPEAT_WORDS.weekdays[i].letter`); empty and
   null for no rule and in the bulk menu.
-- `tasks.createInPlace(text, priority, place, repeat?, labels?, project?)` and `tasks.createWithId(…, project?)`:
+- `tasks.createInPlace(text, place, repeat?, labels?, project?)` and `tasks.createWithId(…, project?)`:
   `project` is the task's own project (its name, `null` for none); a subtask's place takes none. The quick entry's
-  `entry.call` hands it as the sixth argument for a task of the top level: `["Meet", null, { kind: "list", list: "soon",
+  `entry.call` hands it as the fifth argument for a task of the top level: `["Meet", { kind: "list", list: "soon",
   group: null, before: null }, null, [], "Дружба"]` writes `- [ ] Meet 🗂️ Дружба` last in Soon.
-- `tasks.createWithId(text, priority, place, repeat?, labels?)`: `tasks.createInPlace`, answering `CreatedTask`
+- `tasks.createWithId(text, place, repeat?, labels?)`: `tasks.createInPlace`, answering `CreatedTask`
   `{ key, id }` (null when nothing was created) instead of the key alone. The key names the new task as the file stands
   right after this write; the id names it whatever is written before the screen draws it. `tasks.createInPlace` answers
   the key as before. `entry.shown(session, look, job, created, coming)` takes either: with a `CreatedTask`, and the
@@ -292,7 +306,7 @@ as one tree, the first name winning, and is written back as one under the first 
   the funnel stay. `tasks.dropOnProject([{ key, from: "Где знакомиться" }], "project:Small talk")` turns `🗂️ Где
   знакомиться 🗂️ Дружба` into `🗂️ Small talk 🗂️ Дружба`: the new project takes the old one's place in the line (one
   the task has already: the old one only goes), so the first project changes only when the old one was first.
-- The plus let go on the tasks writes `tasks.createInPlace(text, priority, newTask.place, null, [], newTask.project)`
+- The plus let go on the tasks writes `tasks.createInPlace(text, newTask.place, null, [], newTask.project)`
   with the section's `newTask` (By project: Inbox with that subproject; By stage: that stage's list with the node's
   project), or the view's `newTask` outside any section.
 - A menu's `project` (`MenuProject` `{ current, options, none, noneLabel, value, disabled, newLabel }`) is the Project
@@ -329,7 +343,7 @@ adds to the calls above; the old ones answer as before.
 - `tasks.screen(date, filter?)`: `filter` the `ProjectFilter.node` (null or left out: none): every list, the timeline and
   Done only the node's tasks, a subtask with its task. Example: `tasks.screen("2026-11-12", "project:Стиль")`.
 - `tasks.drop(tasks, to, day, filter?)`, `tasks.landing(…, filter?)`, `tasks.dropPreview(…, filter?)`,
-  `tasks.createInPlace(text, priority, place, repeat, labels, project, filter?)`, `tasks.createWithId(…, filter?)`: under
+  `tasks.createInPlace(text, place, repeat, labels, project, filter?)`, `tasks.createWithId(…, filter?)`: under
   a filter a drop or a new task at a section's end (`before: null`) goes right after the last task of that section the
   filter shows; the preview reads the filtered screen. Example: `tasks.drop([{ key, from: "soon" }], { kind: "place",
   column: "inbox", place: { kind: "task", group: null, before: null } }, "2026-11-12", "project:Стиль")`.
@@ -512,7 +526,7 @@ Every task action (`TaskActionId`) has one row in `core/application/taskActions.
 absent on each surface: one task's menu, the bulk menu, the field, the full screen. Added, nothing renamed or removed:
 
 - `tasks.menu` and `tasks.bulkMenu` answer `TaskMenuModel.layout`: the menu's groups top to bottom (`statuses`,
-  `levels`, `labels`, `copy` (the task's copy; one task's menu only, no actions), `when`, `edit`, `rows`, `remove`), each
+  `labels`, `copy` (the task's copy; one task's menu only, no actions), `when`, `edit`, `rows`, `remove`), each
   `{ group, actions: [{ id, disabled, asks, status, date }] }`: `status` the tile `pickStatus` writes, `date` the day
   Today or Tomorrow writes. Example: `tasks.menu(item, "day", screen)` → `layout[4]` `{ group: "when", actions: [{ id:
   "tomorrow", date: "2026-11-21", … }, { id: "pickDate", … }, { id: "repeat", … }] }`. `groups`, `statuses`, `moves`,
@@ -531,7 +545,7 @@ absent on each surface: one task's menu, the bulk menu, the field, the full scre
 - `TaskItem.id` (every task and subtask, wherever it is shown: `tasks.screen`'s lists, the timeline, `tasks.search`'s
   hits, a found task, the items a write answers such as `tasks.rename`, `tasks.edit`, `tasks.setLabels`): the same for
   the same task across calls while the host hands `ids` back, through every write the door makes to it (status,
-  priority, labels, date, time, repeat, rename, fold, description, a move to another list, section, project or parent,
+  labels, date, time, repeat, rename, fold, description, a move to another list, section, project or parent,
   the timeline and back, several at once), through `history.undo`/`redo`, and through an edit elsewhere that leaves its
   line in place (or edits that one line in place). A task made gets a new id; a removed task's id is gone; a task added
   elsewhere gets a new one. A view keys its card by `id`; `key` stays what an action names (the task as read).
@@ -748,9 +762,8 @@ Over `context.tasks` (`tasksFileMissing` without it), at `context.nowMs`:
 `add(list, typed, recording?, tag?, project?)`: written last in `list` (`rules.constants().LISTS`), as the plugin's quick entry
 puts it, on one line; in Now with today's date. The title is the words typed, then `[[recording]]` (the recording's file
 name as the host saved it, `null` for none), then the tag (as typed in the app's settings, with or without its `#`;
-blank for none), which goes only with a recording. No words and no recording answer `blank`. A title that is only a
-priority prefix (`p1`) is written as the task's text: the phone's capture writes what it was told, unlike the plugin's
-quick entry, which writes nothing for it. `project`, the sheet's Project (its name; null or left out: none),
+blank for none), which goes only with a recording. No words and no recording answer `blank`. A title of only `p1` is
+written as the task's text, as any other word. `project`, the sheet's Project (its name; null or left out: none),
 goes on the line as `🗂️ Name`, the task still last in its list: `add("inbox", "Call Anna", null, "", "Дружба")` →
 `- [ ] Call Anna 🗂️ Дружба`.
 
@@ -769,7 +782,6 @@ Backlog (see «Soon in two»). The first is where a task told to Siri goes.
 The settings screen, every read and write but one, answered by the plugin's own SettingsServiceImpl over
 `context.settings`: `form()` (`SettingsForm`, the fields as the screen shows them), `setTasksFile(path)`,
 `setSection(key, name)`, `setSoonSplit(on)` (Split Soon, see «Soon in two»), `setMarker(marker, text)`, `setCount(field, text)`, `setDayStartHour(hour)`,
-`renameLevel(index, prefix)`, `recolourLevel(index, color)`, `removeLevel(index)`, `addLevel()`, `moveLevel(from, to)`,
 `setLabelTag(tag)`, `setLabelPaint(paint)` (how a card of several labels is painted: one of the form's `labelPaints`,
 `"stripes"` or `"blend"`; anything else writes nothing), `setCardHeight(px)` and `setCardGap(px)` (Cards: written rounded
 while within the form's `cardHeights` `{ min: 28, max: 40 }` and `cardGaps` `{ min: 0, max: 10 }`, else nothing), `setZoomLevels(text)` (Zoom
@@ -778,14 +790,13 @@ too; text that is no list of positive whole numbers writes nothing), `renameLabe
 code: `recolourLabel(0, "clear")` makes label 0 paint nothing), `setLabelPrefix(index, prefix)` (saved as typed in
 the label's `titlePrefix`: `setLabelPrefix(0, "🔥")`; the plugin's screen shows it before the title of a task with the
 label, the door's answers never do: every title, card and block the door gives is as written, and a label's `titlePrefix`
-in a task's `labels` is always `""`; a label never has a `prefix` key, which names a priority level), `removeLabel(index)`, `addLabel()` (never clear, no prefix),
+in a task's `labels` is always `""`; a label never has a `prefix` key), `removeLabel(index)`, `addLabel()` (never clear, no prefix),
 `moveLabel(from, to)`, `colourOf(text, shades)` (the preset a typed code is, by the shades the host draws presets in),
 `renamePreset(index, name)`, `removePreset(index)`, `addPreset()`, `movePreset(from, to)`, `setUngrouped(name)`,
-`setGoogleClientId(id)`, `setWorkCalendarFile(path)`, `typedColour(of, index, text, shades)` (a colour code typed for a
-level or a label and left: the colour to write, `null` for no colour, an emptied field, or the one it has; typing never
-makes a label clear). `form()` also answers `levelSwatches` (the colours a priority's row offers, in order: the six
-presets) and `labelSwatches` (a label's row: the presets, then `"clear"`, No colour: the app draws the swatches it is
-given and never decides which group has No colour),
+`setGoogleClientId(id)`, `setWorkCalendarFile(path)`, `typedColour(index, text, shades)` (a colour code typed for
+label `index` and left: the colour to write, `null` for no colour, an emptied field, or the one it has; typing never
+makes a label clear). `form()` also answers `labelSwatches` (a label's row: the presets, then `"clear"`, No colour: the
+app draws the swatches it is given),
 `dayStartHours` (what Day starts at offers), `labelPaint` and `labelPaints` (Several labels: the paint saved, and the
 paints offered in order, `["stripes", "blend"]`), `cardHeight`, `cardGap`, `cardHeights` and `cardGaps` (Cards: the
 sizes saved and the bounds the sliders move within), `zoomLevels` (Zoom levels as the field shows them, `"28, 56, 112,
@@ -802,7 +813,7 @@ client secret, which the phone does not edit.
 
 ### `screenSettings.get()`: what a screen reads of the settings
 
-`ScreenSettings`: the tasks file, the sections' names, the name over tasks outside a section, the priority levels and the
+`ScreenSettings`: the tasks file, the sections' names, the name over tasks outside a section, the
 labels, how a card of several labels is painted (`labelPaint`: `"blend"`, one colour flowing into the next, or
 `"stripes"`, the default and what any other saved value reads as), a card's height and the gap between two cards
 (`cardHeight`, `cardGap`, points on the phone: a list's cards, a stack on the timeline, a lifted card; 35 and 2 unless
@@ -891,21 +902,21 @@ Methods: `openAtEnd(column)`, `openFromPlus()`, `openIn(column, group)`, `openAt
 at a place of a list: the field of a new task there), `plusOpens()` (whether a tap on the plus opens a field: `false` on
 the Projects screen when no part is marked `plus`, as under Done; ask it before the tap and draw no field, or treat the
 tap as doing nothing, when false; `openFromPlus()` answers the same boolean as its `value` and opens nothing then), `openSlot(slot)`, `openAtDrop(column, dropTo)`, `subtaskSpot(parent)`, `renameSpot(item, inStack)`, `stackSpot(parent)`, `open(spot, renaming?)`, `type(text)`,
-`setPriority(prefix)`, `togglePriority(prefix)`, `setLabels(names)`, `toggleLabel(name)`, `setRepeat(rule)`, `setProject(link)`,
+`setLabels(names)`, `toggleLabel(name)`, `setRepeat(rule)`, `setProject(link)`,
 `indent(1 | -1)`, `toggleSection()`, `enter()`, `blur()`, `escape()`, `choosePlace(placement)`, `moveToEnd(column)`,
 `placeOf(column, listPlace, placement?)`, `state()`, `renaming()`, `listEntry(column, drawn?)`, `stackEntry(task)`.
 
 The bar from the table of task actions (2026-11-20): `state.bar` is `[{ group, actions: [{ id, disabled, lit }] }]`,
 groups `mode` (`newSection`, the new section switch, its own id beside the menu's `section`), `shifts` (`outdent`,
-`indent`), `flag` (`level`, `label`: one button, both in its panel), `marks` (`project`, `repeat`, `description`), `place`
+`indent`), `flag` (`label`: one button, the labels in its panel), `marks` (`project`, `repeat`, `description`), `place`
 (`pickDate`, the place button). Draw what it holds; `markable`, `repeatable`, `indents`, `section`, `place` and `project`
 are read from it and stay. A field on the calendar now offers Repeat, written with the task. Added methods:
 `toggleProject(name)` (the Project page's tap, several projects as the menu's page: on beside the others, or off; a
 rename keeps the task's other projects; `setProject(link)` still makes one alone, `null` none), `openDescription()`
 (Description on the bar: `state.description` turns from `null` to `""`, or to a renamed task's own description; a rename writes it only when changed) and
 `typeDescription(text)`; Enter or `blur()` writes it with the title, a blank one nothing. A created task's job then
-hands `createInPlace` an eighth argument, the description, with `null` in the slots before it; a rename's `edit` draft
-carries `description`. A line with several projects hands their names as an array in the sixth argument (one stays a
+hands `createInPlace` a seventh argument, the description, with `null` in the slots before it; a rename's `edit` draft
+carries `description`. A line with several projects hands their names as an array in the fifth argument (one stays a
 string, none `null`). Example: `entry.toggleProject(session, look, "Beta")` → `state.project.page.options` with
 Alpha and Beta checked; `entry.openDescription(session, look)` → `state.description` `""`.
 
@@ -922,11 +933,11 @@ last under `key`, `open(stackSpot(item.key), item)` renames `item` there (the pa
 `entry.stackSpot(session, look, { section: "now", index: 0, path: [1], raw: "\t- [ ] Pack" })` → `value`
 `{ kind: "stack", parent: { … } }`.
 
-**The Project button** stands on the bar right after the priority's flag: `EntryState.project`, `EntryProject`
+**The Project button** stands on the bar right after the labels' flag: `EntryState.project`, `EntryProject`
 `{ page, lit }` (`page` the task menu's Project page, `MenuProject`, its last row «New project…»; `lit`: a project is
 chosen), null where there is none (a subtask's field, new or renamed, and a section's name). The field's project is one
 name, its own choice: it starts with the renamed task's first project, else none; Enter's next field keeps it. A pick is
-`setProject(name | null)`. The project goes with the task as `createInPlace`'s sixth argument, a rename's in the
+`setProject(name | null)`. The project goes with the task as `createInPlace`'s fifth argument, a rename's in the
 `edit`'s draft (`TaskDraft.project`: the task's projects become that one; left out when the button was not touched, so
 a task of several keeps them). Example: `entry.setProject(session, look, "Дружба")` → `state.project`
 `{ lit: true, page: { value: "Дружба", newLabel: "New project…", … } }`.
@@ -992,7 +1003,7 @@ as typed, `{ kind: "note", label, target }` for `[[target]]`, `[[target|label]]`
 "url", label, target }` for `[label](https://…)` and a bare address; a link's `label` is drawn in the accent and a tap on
 it opens `target`: a url as it is, a note by `notes.open(target, notes)`, the file the link resolves to; code spans,
 escapes and embeds stay text), `labelTitle`, `prefixedTitle(labels, title)` (the labels' prefixes before a title, as the plugin shows it: the settings' preview card),
-`isPresetColor`, `usableColor` (a colour a level or a label may be drawn in: a preset or `#RRGGBB`; never `"clear"`),
+`isPresetColor`, `usableColor` (a colour a label may be drawn in: a preset or `#RRGGBB`; never `"clear"`),
 `placesInGap`, `canPick(from)` (Select tasks picks a card drawn at `from`, a `MenuFrom`: a list column's, never the
 timeline's, Done's, a stack's or the full screen's), Select tasks' picks (`Picks` `{ picking, picked, anchor }`: on or
 off, the picked ids in the order picked, the card a Shift-click runs from; `rules.constants().NO_PICKS` is none, Select
@@ -1033,7 +1044,7 @@ moves within, and the width that centres it; `listWidths(0.5, 390, 16)` → `{ w
 finger's in points or px per ms; brought within `DIVIDER_SNAP.distance` of the middle slower than
 `DIVIDER_SNAP.slowSpeed` it holds to `center`, else it stands at `wanted` rounded, within `min` and `max`; answers
 `{ width, snapped }`, and a host gives a tap of haptics as `snapped` turns on; `dividerAt(190, { width: 187, min: 110,
-max: 280, center: 187 }, 0.01)` → `{ width: 187, snapped: true }`), `keyId(key)` (a string naming the task as read, its line included); the paints every frontend draws alike: `shadesOf(color, theme)` (a level's or a label's `ink`, a card's
+max: 280, center: 187 }, 0.01)` → `{ width: 187, snapped: true }`), `keyId(key)` (a string naming the task as read, its line included); the paints every frontend draws alike: `shadesOf(color, theme)` (a label's `ink`, a card's
 `fill`, its date and dot's `meta`), `inkOf`, `eventHex(event)`, `bgAlphaFor(source)`, `eventColors(hex,
 bgAlpha, theme)` (an event's `bg`, `bar`, `text`); `dayTitle(date, relation, today)` (`Today`, `Tue, 3 Nov`) and
 `dueLabel(date)` (a card's corner: `{ day, month }`); `eventLevels(spans)` (how deep each event lies over the others); `stackTasks(tasks, events, hourPx, card, insets)` (each task card's top, height and left edge on the timeline: they never share the width), `overlayLeft(level, insets)`, `stackCorner(box, slotStart, span)` (what a stack card shows on the right: its start when stacked, its duration when shorter than one; null for neither), `timeParts`, `durationParts`; a past event's paint: `pastEventPaint(ground, text, theme)` (`{ bg, bar, text }` as

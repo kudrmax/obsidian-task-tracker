@@ -117,7 +117,6 @@ describe("every write keeps it", () => {
 	it("done: the task goes to Done", () => keeps((svc, a) => svc.setStatus(a.key, "done")));
 	it("won't do", () => keeps((svc, a) => svc.pickStatus([a.key], "wontDo")));
 	it("toggle done", () => keeps((svc, a) => svc.toggleDone(a.key)));
-	it("priority", () => keeps((svc, a) => svc.setPriority(a.key, "p1")));
 	it("labels", () => keeps((svc, a) => svc.setLabels(a.key, ["Fast"])));
 	it("due date: Now to Soon", () => keeps((svc, a) => svc.setDueDate(a.key, LATER)));
 	it("due date taken off", () => keeps((svc, a) => svc.removeDue([a.key]), "Later"));
@@ -131,7 +130,7 @@ describe("every write keeps it", () => {
 		}));
 	it("repeat", () => keeps((svc, a) => svc.setRepeat(a.key, { kind: "schedule", every: 1, unit: "week", days: [3], dayOfMonth: null, from: null })));
 	it("rename", () => keeps((svc, a) => svc.rename(a.key, "A renamed"), "A", "A renamed"));
-	it("edit", () => keeps((svc, a) => svc.edit(a.key, { text: "A edited", placement: { kind: "soon" }, priority: null }), "A", "A edited"));
+	it("edit", () => keeps((svc, a) => svc.edit(a.key, { text: "A edited", placement: { kind: "soon" } }), "A", "A edited"));
 	it("description", () => keeps((svc, p) => svc.setDescription(p.key, "A note"), "Parent"));
 	it("fold 📁", () => keeps((svc, p) => svc.toggleCollapsed(p.key), "Parent"));
 	it("to Soon", () => keeps((svc, a) => svc.moveToSoon(a.key, T)));
@@ -148,7 +147,7 @@ describe("every write keeps it", () => {
 		keeps(async (svc, a) => {
 			const shop = await item(svc, "Shop");
 			await svc.applyAll([
-				{ key: a.key, change: { kind: "priority", priority: "p1" } },
+				{ key: a.key, change: { kind: "labels", labels: ["Fast"] } },
 				{ key: shop.key, change: { kind: "moveToSoon", date: T } },
 			]);
 		}));
@@ -164,7 +163,7 @@ describe("subtasks", () => {
 		const { svc } = setup();
 		const before = await ids(svc);
 		const parent = await item(svc, "Parent");
-		await svc.setPriority(parent.key, "p1");
+		await svc.setLabels(parent.key, ["Fast"]);
 		await svc.rename((await item(svc, "Parent")).key, "Parent renamed");
 		await svc.setDescription((await item(svc, "Parent renamed")).key, "Notes\n- a point");
 		await svc.toggleCollapsed((await item(svc, "Parent renamed")).key);
@@ -196,13 +195,13 @@ describe("a task made or removed", () => {
 	it("a task made has a new id, already on the item a write answers", async () => {
 		const { svc } = setup();
 		const before = new Set(Object.values(await ids(svc)));
-		const key = await svc.createInPlace("Fresh", null, { kind: "list", list: "inbox", group: null, before: null });
+		const key = await svc.createInPlace("Fresh", { kind: "list", list: "inbox", group: null, before: null });
 		const fresh = await item(svc, "Fresh");
 		expect(fresh.key).toEqual(key);
 		expect(before.has(fresh.id)).toBe(false);
 		const renamed = await svc.rename(fresh.key, "Fresh renamed");
 		expect(renamed?.id).toBe(fresh.id);
-		await svc.createSubtask((await item(svc, "Fresh renamed")).key, { text: "Sub", placement: { kind: "inbox" }, priority: null });
+		await svc.createSubtask((await item(svc, "Fresh renamed")).key, { text: "Sub", placement: { kind: "inbox" } });
 		const sub = await item(svc, "Sub");
 		expect(before.has(sub.id) || sub.id === fresh.id).toBe(false);
 	});
@@ -253,10 +252,10 @@ describe("two identical lines", () => {
 		const { svc } = setup(TWINS);
 		const [first, second, y] = (await svc.dayView(T)).list;
 		await svc.moveBefore(second.key, first.key, T);
-		await svc.setPriority((await svc.dayView(T)).list[0].key, "p1");
+		await svc.setLabels((await svc.dayView(T)).list[0].key, ["Fast"]);
 		const after = (await svc.dayView(T)).list;
 		expect(after.map((i) => i.id)).toEqual([second.id, first.id, y.id]);
-		expect(after[0].priority?.prefix).toBe("p1");
+		expect(after[0].labels.map((l) => l.name)).toEqual(["Fast"]);
 	});
 });
 
@@ -410,12 +409,12 @@ describe("a file not yet tidied for today", () => {
 describe("createWithId", () => {
 	it("answers the new task's key and id; the id finds it after later writes moved its key", async () => {
 		const { svc } = setup();
-		const created = await svc.createWithId("Fresh", null, { kind: "list", list: "inbox", group: null, before: null });
+		const created = await svc.createWithId("Fresh", { kind: "list", list: "inbox", group: null, before: null });
 		expect(created).not.toBeNull();
 		const fresh = await item(svc, "Fresh");
 		expect(created).toEqual({ key: fresh.key, id: fresh.id });
 		const idea = await item(svc, "Idea");
-		await svc.createInPlace("Before it", null, { kind: "list", list: "inbox", group: null, before: idea.key });
+		await svc.createInPlace("Before it", { kind: "list", list: "inbox", group: null, before: idea.key });
 		const now = (await items(svc)).find((i) => i.id === created!.id)!;
 		expect(now.title).toBe("Fresh");
 		expect(now.key).not.toEqual(created!.key);
@@ -423,8 +422,8 @@ describe("createWithId", () => {
 
 	it("answers null for a blank title, and createInPlace still answers the key alone", async () => {
 		const { svc } = setup();
-		expect(await svc.createWithId("   ", null, { kind: "list", list: "inbox", group: null, before: null })).toBeNull();
-		const key = await svc.createInPlace("Plain", null, { kind: "list", list: "inbox", group: null, before: null });
+		expect(await svc.createWithId("   ", { kind: "list", list: "inbox", group: null, before: null })).toBeNull();
+		const key = await svc.createInPlace("Plain", { kind: "list", list: "inbox", group: null, before: null });
 		expect(key).toEqual((await item(svc, "Plain")).key);
 	});
 });

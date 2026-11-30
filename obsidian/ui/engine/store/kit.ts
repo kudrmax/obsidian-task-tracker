@@ -30,7 +30,7 @@ export interface Kit<P = ScreenPort> {
 
 /** Nothing came or went: one object, so a selector of it draws nothing again. */
 export const NONE: ReadonlySet<string> = new Set();
-export const NO_DRAFT: EntryDraft = { level: null, labels: [], projects: [], descriptionLine: null, section: false, repeat: null };
+export const NO_DRAFT: EntryDraft = { labels: [], projects: [], descriptionLine: null, section: false, repeat: null };
 /** No field open: what closing one leaves (its bar's panel goes with it, `set`). */
 export const NO_ENTRY = { entry: null, draft: NO_DRAFT, entryText: "" } as const;
 

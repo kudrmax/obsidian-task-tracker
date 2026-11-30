@@ -3,8 +3,6 @@ import { GROUPED_LISTS } from "../domain/Lists";
 import type { DayBoundary } from "../domain/DayBoundary";
 import { dayColumn, dayOfPlacement, dayOfTask, placementOfDay, type TaskScreen, taskScreen } from "../domain/Days";
 import { labelsPrefix } from "../domain/Label";
-import { typedMarks } from "../domain/Marks";
-import { priorityOfTitle, withPriority } from "../domain/Priority";
 import { backlogList, dayList, inboxList, slottedOn, soonWithoutDate } from "../domain/queries";
 import { FuzzyQuery, lettersApart, matchParts, plainDescription, snippetParts, type TextMatch } from "../domain/search";
 import { plainText } from "../domain/TaskText";
@@ -12,7 +10,7 @@ import type { PerList, PerSection, SoonPart } from "./contracts";
 import { isOpen, isSoon, type LocalDate, type SectionKey, type Slot } from "../domain/Task";
 import { descriptionMarkdown } from "../domain/description";
 import { flatten, type TaskDocument, type TaskEntry } from "../domain/TaskDocument";
-import { type LabelLevel, type PriorityLevel, usableLabels, usableLevels } from "../settings";
+import { type LabelLevel, usableLabels } from "../settings";
 import type {
 	StoredLine,
 	ColumnList,
@@ -305,31 +303,16 @@ export class TaskReads {
 		return { node, title: topic?.text ?? title, menu: topic ? null : menu, clearable, project, emptyLabel: PROJECTS_WORDS.noTasks };
 	}
 
-	priorityLevels(): readonly PriorityLevel[] {
-		return this.rules.priorityLevels();
-	}
-
 	labelLevels(): readonly LabelLevel[] {
 		return usableLabels(this.settings.get().labels);
 	}
 
-	parseTitle(text: string): { readonly text: string; readonly priority: PriorityLevel | null } {
-		const levels = this.priorityLevels();
-		const parsed = priorityOfTitle(text, levels.map((l) => l.prefix));
-		return { text: parsed.text, priority: levels.find((l) => l.prefix === parsed.priority) ?? null };
-	}
-
-	draftMarks(text: string, priority: string | null, labels: readonly string[]): DraftMarks {
-		const levels = this.priorityLevels();
-		return draftMarksOf(typedMarks(text, priority, labels, levels.map((l) => l.prefix)), levels, this.labelLevels());
+	draftMarks(labels: readonly string[]): DraftMarks {
+		return draftMarksOf(labels, this.labelLevels());
 	}
 
 	isBlank(text: string): boolean {
 		return this.rules.isBlank(text);
-	}
-
-	withPriority(text: string, prefix: string | null): string {
-		return withPriority(text, prefix, this.priorityLevels().map((l) => l.prefix));
 	}
 
 	/** The screen of `date`, under `filter`: the file tidied for today first; without a file, the empty screen. */
@@ -684,12 +667,12 @@ export class TaskReads {
 
 	menu(item: TaskItem, from: MenuFrom, screen: MenuScreen): TaskMenuModel<TaskMenuActionId> {
 		const offer = menuOffer([from], screen, (column, date) => this.columnSections(column, date));
-		return oneTaskMenu(item, screen.today, this.priorityLevels(), this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()));
+		return oneTaskMenu(item, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()));
 	}
 
 	bulkMenu(picked: readonly PickedTask[], screen: MenuScreen): TaskMenuModel<BulkActionId> {
 		const offer = menuOffer(picked.map((p) => p.from), screen, (column, date) => this.columnSections(column, date));
-		return bulkMenuOf(picked.map((p) => p.item), screen.today, this.priorityLevels(), this.labelLevels(), offer, this.projectChoices(screen), picked.map((p) => p.from), picked.map((p) => this.placementOf(p.item)), entryPlaces(this.split()));
+		return bulkMenuOf(picked.map((p) => p.item), screen.today, this.labelLevels(), offer, this.projectChoices(screen), picked.map((p) => p.from), picked.map((p) => this.placementOf(p.item)), entryPlaces(this.split()));
 	}
 
 	carried(lifted: TaskKey, picked: readonly TaskKey[]): readonly TaskKey[] {
@@ -780,7 +763,7 @@ export class TaskReads {
 
 	private itemLevels(index: ProjectIndex, mark = true): ItemLevels {
 		const settings = this.settings.get();
-		return itemLevels(usableLevels(settings.priorities), usableLabels(settings.labels), (name) => index.refOf(name, mark)!, this.labelPrefixes);
+		return itemLevels(usableLabels(settings.labels), (name) => index.refOf(name, mark)!, this.labelPrefixes);
 	}
 
 	/** The projects the Project page offers, each with its depth: the screen's when it gives them, else the tree read last. */

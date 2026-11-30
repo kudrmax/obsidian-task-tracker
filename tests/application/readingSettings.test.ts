@@ -40,10 +40,6 @@ describe("readsAnew", () => {
 		expect(after({ groups: { ...before.groups, presets: ["Night"] } })).toBe(true);
 	});
 
-	it("for other priority levels", () => {
-		expect(after({ priorities: [{ prefix: "p9", color: "blue" }] })).toBe(true);
-	});
-
 	it("not for the hour the day starts at, the long press or the hour a day opens at", () => {
 		for (const patch of [{ dayStartHour: 3 }, { longPressMs: 400 }, { scrollToHour: 7 }]) expect(after(patch)).toBe(false);
 	});
@@ -70,7 +66,6 @@ describe("shownChange", () => {
 		repeatMarker: [{ repeatMarker: "↻" }, { tasks: true }],
 		collapsedMarker: [{ collapsedMarker: "🗃" }, { tasks: true }],
 		labelTag: [{ labelTag: "tag" }, { tasks: true }],
-		priorities: [{ priorities: [{ prefix: "p1", color: "blue" }] }, { tasks: true, drawn: true }],
 		labels: [{ labels: [{ name: "Fast", color: "green", titlePrefix: "" }] }, { tasks: true, drawn: true }],
 		labelPaint: [{ labelPaint: "blend" }, { drawn: true }],
 		cardHeight: [{ cardHeight: before.cardHeight + 4 }, { cards: true }],

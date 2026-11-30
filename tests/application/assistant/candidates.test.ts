@@ -22,7 +22,7 @@ const PLAN = [
 	"",
 	"## Soon",
 	"",
-	"- [ ] p1 Move to Belgrade 🗂️ Life 📁",
+	"- [ ] Move to Belgrade 🗂️ Life 📁",
 	"\t- Start in January, before the lease ends",
 	"\t- [x] Ask the landlord",
 	"\t- [ ] Find a flat",
@@ -84,15 +84,14 @@ describe("what Best task chooses among: what Max can start now", () => {
 			title: "Pick districts",
 			list: "soon",
 			inProgress: false,
-			priority: null,
 			due: null,
 			time: null,
 			projects: ["Life"],
 			labels: [],
 			description: "- near the river",
 			goals: [
-				{ title: "Move to Belgrade", description: "- Start in January, before the lease ends", priority: "p1", due: null, time: null, projects: ["Life"], labels: [] },
-				{ title: "Find a flat", description: null, priority: null, due: null, time: null, projects: ["Life"], labels: [] },
+				{ title: "Move to Belgrade", description: "- Start in January, before the lease ends", due: null, time: null, projects: ["Life"], labels: [] },
+				{ title: "Find a flat", description: null, due: null, time: null, projects: ["Life"], labels: [] },
 			],
 			after: [
 				{ title: "Write to agents", description: "- two or three, by phone" },
@@ -138,7 +137,7 @@ describe("Best task's answer", () => {
 		const { result, listed } = await answered((refOf) => ({ taskRef: refOf("Pick districts"), reason: "Five minutes." }));
 		const belgrade = listed.lists.soon.find((t) => t.title === "Move to Belgrade")!;
 		expect(result.kind === "task" && result.task.id).toBe(belgrade.id);
-		expect(result.kind === "task" && { ...result.card, step: result.card.step?.title }).toEqual({ text: "Pick districts", title: "Pick districts", over: "Move to Belgrade", step: "Pick districts", inProgress: false, hasDescription: true, colors: ["red"] });
+		expect(result.kind === "task" && { ...result.card, step: result.card.step?.title }).toEqual({ text: "Pick districts", title: "Pick districts", over: "Move to Belgrade", step: "Pick districts", inProgress: false, hasDescription: true, colors: [] });
 	});
 
 	it("a step of an unfolded goal's folded subtask is drawn on that subtask's card", async () => {

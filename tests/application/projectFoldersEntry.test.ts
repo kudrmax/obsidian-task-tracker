@@ -100,10 +100,10 @@ describe("a folder in the quick entry and the New Task sheet", () => {
 		const screen = await svc.screen(T);
 		const plain = screen.inbox.find((i) => i.title === "Plain")!;
 		const hand = screen.inbox.find((i) => i.title === "Hand")!;
-		await svc.edit(plain.key, { text: "Plain", placement: { kind: "inbox" }, priority: null, project: "Работа" });
-		await svc.edit(hand.key, { text: "Hand 2", placement: { kind: "inbox" }, priority: null, projects: ["Работа", "Отчёты"] });
-		await svc.create({ text: "New", placement: { kind: "inbox" }, priority: null, projects: ["Работа", "Отчёты"] });
-		await svc.create({ text: "Newer", placement: { kind: "inbox" }, priority: null, project: "Работа" });
+		await svc.edit(plain.key, { text: "Plain", placement: { kind: "inbox" }, project: "Работа" });
+		await svc.edit(hand.key, { text: "Hand 2", placement: { kind: "inbox" }, projects: ["Работа", "Отчёты"] });
+		await svc.create({ text: "New", placement: { kind: "inbox" }, projects: ["Работа", "Отчёты"] });
+		await svc.create({ text: "Newer", placement: { kind: "inbox" }, project: "Работа" });
 		expect(store.text).toContain("## Inbox\n\n- [ ] Plain\n- [ ] Hand 2 🗂️ Работа 🗂️ Отчёты\n- [ ] New 🗂️ Отчёты\n- [ ] Newer\n");
 	});
 });

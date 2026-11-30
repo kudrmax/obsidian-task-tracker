@@ -129,7 +129,7 @@ describe("the field's bar, ready in the store (review of part 1, finding 10)", (
 		store.getState().select("t1");
 		store.getState().setZoom(80);
 		store.getState().setPlusMinute(600);
-		store.getState().showEntryPanel("priority");
+		store.getState().showEntryPanel("flag");
 		expect(asked).toBe(once);
 		store.getState().typeEntry("Новая");
 		expect(asked).toBe(once + 1);

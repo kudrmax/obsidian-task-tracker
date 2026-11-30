@@ -26,12 +26,10 @@ import Testing
     @Test func aCardKeepsItsIdThroughWritesToItsLine() throws {
         let board = TaskBoard(core: core, vault: FakeVault(Self.file))
         let before = try card(try screen(board), "Idea")
-        try board.write("tasks.togglePriority", [.array([before.item.key.json]), "p1"])
-        let prioritized = try card(try screen(board), "Idea")
-        #expect(prioritized.id == before.id)
-        #expect(prioritized.item.key.raw != before.item.key.raw)
-        try board.write("tasks.pickStatus", [.array([prioritized.item.key.json]), "inProgress"])
-        #expect(try card(try screen(board), "Idea").id == before.id)
+        try board.write("tasks.pickStatus", [.array([before.item.key.json]), "inProgress"])
+        let started = try card(try screen(board), "Idea")
+        #expect(started.id == before.id)
+        #expect(started.item.key.raw != before.item.key.raw)
         try board.write("tasks.rename", [try card(try screen(board), "Idea").item.key.json, "Better idea"])
         #expect(try card(try screen(board), "Better idea").id == before.id)
     }
@@ -77,7 +75,7 @@ import Testing
         let board = TaskBoard(core: core, vault: vault)
         let idea = try card(try screen(board), "Idea")
         let older = try board.files(now: Fixtures.date(6, 10))
-        try board.write("tasks.togglePriority", [.array([idea.item.key.json]), "p1"])
+        try board.write("tasks.pickStatus", [.array([idea.item.key.json]), "inProgress"])
         let _: ScreenView = try board.read("tasks.screen", ["2026-11-06"], over: older)
         #expect(try card(try screen(board), "Idea").id == idea.id)
     }

@@ -5,7 +5,7 @@ import { DayBoundary } from "../../core/domain/DayBoundary";
 import { TaskDocument } from "../../core/domain/TaskDocument";
 import { formatTaskLine, type Markers, parseTaskLine } from "../../core/domain/TaskLine";
 
-const M: Markers = { dueDate: "📅", slot: "⏰", repeat: "🔁", collapsed: "📁", priorities: ["p1"], labelTag: "label", labels: ["Важное"] };
+const M: Markers = { dueDate: "📅", slot: "⏰", repeat: "🔁", collapsed: "📁", labelTag: "label", labels: ["Важное"] };
 const SECTIONS = { inbox: "Inbox", backlog: "Backlog", now: "Now", soon: "Soon", done: "Done" };
 const T = "2026-10-30";
 const TRIP = "## Now\n- [ ] Trip 📁 📅 2026-10-30\n\t- [x] Compare\n\t- [ ] Seats\n\t\t- [ ] Window\n- [ ] Call\n## Soon\n- [ ] Later\n## Done\n";
@@ -83,7 +83,7 @@ describe("folding a task", () => {
 });
 
 describe("a folded task given a subtask unfolds", () => {
-	const draft = { text: "Bag", placement: { kind: "now" as const }, priority: null };
+	const draft = { text: "Bag", placement: { kind: "now" as const } };
 
 	it("on a new subtask from the task screen", () => {
 		const doc = parse("## Now\n- [ ] Trip 📁\n\t- [ ] Seats\n");
@@ -93,7 +93,7 @@ describe("a folded task given a subtask unfolds", () => {
 	it("on a new subtask typed in place, before another one", () => {
 		const doc = parse("## Now\n- [ ] Trip 📁\n\t- [ ] Seats\n");
 		const trip = doc.tasks("now")[0];
-		const out = createInPlace(doc, "Bag", null, { kind: "subtask", parent: trip, before: trip.subtasks[0] }, T, DayBoundary.MIDNIGHT);
+		const out = createInPlace(doc, "Bag", { kind: "subtask", parent: trip, before: trip.subtasks[0] }, T, DayBoundary.MIDNIGHT);
 		expect(out.serialize()).toBe("## Now\n- [ ] Trip\n\t- [ ] Bag\n\t- [ ] Seats\n");
 	});
 

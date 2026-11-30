@@ -134,7 +134,7 @@ describe("a folder takes no task", () => {
 
 	it("a new task named with a folder is made without it", async () => {
 		const { svc, store } = setup();
-		await svc.createInPlace("Новая", null, { kind: "list", list: "inbox", group: null, before: null }, null, [], "Работа");
+		await svc.createInPlace("Новая", { kind: "list", list: "inbox", group: null, before: null }, null, [], "Работа");
 		expect(store.text).toContain("- [ ] Без проекта\n- [ ] Новая\n");
 	});
 

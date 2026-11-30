@@ -1,8 +1,8 @@
 /**
  * E4, the new task's bar (F184–F189; the design's «Быстрый ввод»: «Полоса», «Панели над полосой», «Десктоп: капсула у
  * поля»): on the phone a bar on the view's bottom, on the Mac a capsule right under the field, right edges together, 8 px
- * from it. The level buttons move the field in and out, the focus staying in the field; the flag's levels colour the flag
- * and the field and are written with the task; a project picked lights its button, is written, and stays for the next
+ * from it. The shift buttons move the field in and out, the focus staying in the field; the flag's labels colour the flag
+ * and the field and are written with the task, a leading `p1` lighting nothing (issue #73); a project picked lights its button, is written, and stays for the next
  * field; the place moves the field to the end of another list (the ribbon turning to it; Backlog under Inbox, F27) or a
  * picked day; the calendar's field has the flag and the project only. While a task is typed
  * the screen is `is-entering`, which keeps Obsidian's phone toolbar away.
@@ -10,9 +10,11 @@
 export default {
 	name: "e15-quick-bar",
 	features: ["E4: the new task's bar (F184–F189)"],
-	cases: ["levels and flag", "labels", "labels alone", "project", "place", "calendar", "panels and escape", "picked day", "place out of sight"],
+	cases: ["shifts", "labels", "project", "place", "calendar", "panels and escape", "picked day", "place out of sight"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
+		/** The flag stands on the bar while the settings have labels. */
+		const labelled = () => t.cdp.eval(`(async () => { await window.__tcStand.setLabels(["Фан", "Важное"]); return 1; })()`);
 		const enter = async () => {
 			await t.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
 			await t.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
@@ -39,7 +41,7 @@ export default {
 			await t.sleep(400);
 		};
 
-		if (item === "levels and flag") {
+		if (item === "shifts") {
 			await t.setStop("soon");
 			await plus();
 			const f = await field();
@@ -58,26 +60,11 @@ export default {
 			t.expect((await box(".tc-bar-indent"))?.disabled === true && (await box(".tc-bar-outdent"))?.disabled === false, "and no deeper than one under the task above");
 			await press(".tc-bar-outdent");
 			t.expect(Math.abs((await field())?.left - f.left) <= 1, "Move out takes it back");
-			await press(".tc-bar-flag");
-			const tiles = await t.cdp.eval(`[...document.querySelectorAll(".tc-quick-panel .tc-menu-tile-label")].map((e) => e.textContent)`);
-			t.expect(JSON.stringify(tiles) === JSON.stringify(["p1", "p2"]), `the flag's panel: the levels: ${JSON.stringify(tiles)}`);
-			await t.shot("flag-panel");
-			await tile("p1");
-			t.expect((await t.cdp.eval(`!document.querySelector(".tc-quick-panel")`)) === true, "a level picked closes the panel");
-			const flag = await box(".tc-bar-flag");
-			const after = await field();
-			t.expect(flag?.set && flag.priority === "red" && after?.priority === "red", `the flag and the field take the level's colour, the focus in the field: ${JSON.stringify(flag)} ${JSON.stringify(after)}`);
-			await type("Срочное дело");
-			await enter();
-			t.expect(/- \[ \] p1 Срочное дело/.test(await line("Срочное дело")), `written with the level: ${await line("Срочное дело")}`);
-			t.expect((await box(".tc-bar-flag"))?.set === false, "the next field starts without it");
-			await type("p2 Префикс");
-			await t.sleep(200);
-			t.expect((await box(".tc-bar-flag"))?.priority === "orange", "a typed prefix lights the flag");
+			t.expect((await box(".tc-bar-flag")) === null, "no flag without labels in the settings");
 		}
 		/**
-		 * The acceptance pass (step 9): the flag's panel showed the levels alone, the labels docs/plugin/tasks.md promises
-		 * under them gone with the rebuilt bar. They come from the core through the port, as the menu's do.
+		 * The acceptance pass (step 9): the labels docs/plugin/tasks.md promises on the flag's panel come from the core through
+		 * the port, as the menu's do: one group of them, nothing over it.
 		 */
 		if (item === "labels") {
 			await t.cdp.eval(`(async () => { await window.__tcStand.setLabels(["Фан", "Важное"]); return 1; })()`);
@@ -86,14 +73,14 @@ export default {
 			await press(".tc-bar-flag");
 			const words = () => t.cdp.eval(`[...document.querySelectorAll(".tc-quick-panel .tc-menu-tile")].map((b) => ({ word: b.querySelector(".tc-menu-tile-label")?.textContent, on: b.classList.contains("is-on") || b.getAttribute("aria-pressed") === "true", off: b.disabled }))`);
 			const shown = await words();
-			t.expect(JSON.stringify(shown.map((w) => w.word)) === JSON.stringify(["p1", "p2", "Фан", "Важное"]), `the flag's panel: the levels, then the labels: ${JSON.stringify(shown)}`);
+			t.expect(JSON.stringify(shown.map((w) => w.word)) === JSON.stringify(["Фан", "Важное"]), `the flag's panel: the labels: ${JSON.stringify(shown)}`);
+			t.expect((await t.cdp.eval(`document.querySelectorAll(".tc-quick-panel .tc-menu-tiles").length`)) === 1, "one group of tiles, the labels'");
 			await t.shot("flag-labels");
 			await tile("Фан");
 			t.expect((await t.cdp.eval(`!!document.querySelector(".tc-quick-panel")`)) === true, "a label tapped keeps the panel open");
 			await tile("Важное");
 			const dimmed = await words();
-			t.expect(dimmed.filter((w) => w.word === "p1" || w.word === "p2").every((w) => w.off), `a label on dims the levels, as the core's marks say: ${JSON.stringify(dimmed)}`);
-			t.expect(dimmed.filter((w) => w.word === "Фан" || w.word === "Важное").every((w) => !w.off), `the labels stay to be chosen: ${JSON.stringify(dimmed)}`);
+			t.expect(dimmed.every((w) => w.on && !w.off), `both labels on, none dimmed: ${JSON.stringify(dimmed)}`);
 			const flag = await box(".tc-bar-flag");
 			t.expect(flag?.set === true, `the flag takes the first label's colour: ${JSON.stringify(flag)}`);
 			await press(".tc-bar-flag");
@@ -101,16 +88,11 @@ export default {
 			await enter();
 			const written = await line("Дело с метками");
 			t.expect(written.includes("#label/Фан") && written.includes("#label/Важное"), `written with both labels: ${written}`);
-		}
-		/** Max's settings have labels and no levels: the flag stood out of the bar, drawn by its level action alone. */
-		if (item === "labels alone") {
-			await t.cdp.eval(`(async () => { await window.__tcStand.setLevels([]); await window.__tcStand.setLabels(["Фан", "Важное"]); return 1; })()`);
-			await t.setStop("soon");
-			await plus();
-			await press(".tc-bar-flag");
-			const words = await t.cdp.eval(`[...document.querySelectorAll(".tc-quick-panel .tc-menu-tile-label")].map((e) => e.textContent)`);
-			t.expect(JSON.stringify(words) === JSON.stringify(["Фан", "Важное"]), `the flag stands for the labels alone, its panel holding them: ${JSON.stringify(words)}`);
-			t.expect((await t.cdp.eval(`document.querySelectorAll(".tc-quick-panel .tc-menu-tiles").length`)) === 1, "no empty group of levels over them");
+			await type("p1 Просто текст");
+			await t.sleep(200);
+			t.expect((await box(".tc-bar-flag"))?.set === false, "a leading p1 lights nothing: it is the task's text");
+			await enter();
+			t.expect(/- \[ \] p1 Просто текст(?: |$)/.test(await line("Просто текст")), `written as typed: ${await line("Просто текст")}`);
 		}
 		if (item === "project") {
 			await t.setStop("soon");
@@ -171,6 +153,7 @@ export default {
 		const text = () => t.cdp.eval(`document.activeElement?.isContentEditable ? document.activeElement.textContent : null`);
 		const panels = () => t.cdp.eval(`document.querySelectorAll(".tc-quick-panel:not(.is-closing)").length`);
 		if (item === "panels and escape") {
+			await labelled();
 			await t.setStop("soon");
 			await plus();
 			await type("Флажок");
@@ -225,6 +208,7 @@ export default {
 		if (item === "calendar") {
 			await t.setClock("12:00");
 			await t.cdp.eval(`(async () => { window.__tcStand.step("step-calendar"); await new Promise((r) => setTimeout(r, 700)); return 1; })()`);
+			await labelled();
 			await plus();
 			await t.sleep(300);
 			const day = await field();

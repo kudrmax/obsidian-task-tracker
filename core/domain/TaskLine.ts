@@ -1,7 +1,6 @@
 import { Repeat } from "./Repeat";
 import { isValidLocalDate, MINUTES_PER_DAY, minutesToHHMM, parseHHMM } from "./LocalDate";
 import { labelsOfText, labelTags } from "./Label";
-import { priorityOfText } from "./Priority";
 import { projectFields, projectsOfText } from "./Project";
 
 import { DEFAULT_REMINDER, STATUS_CHARS, type ReminderKind, type Slot, type Task, type TaskStatus } from "./Task";
@@ -19,8 +18,6 @@ export interface Markers {
 	readonly repeat?: string;
 	/** Stands alone among the fields of a task whose subtasks are folded away. */
 	readonly collapsed?: string;
-	/** Prefixes of the priority levels: a line whose text starts with one of them, then more text, has that priority. */
-	readonly priorities?: readonly string[];
 	/** The tag folder of the labels: `label` for `#label/<name>`. */
 	readonly labelTag?: string;
 	/** Names of the labels: a tag `#<labelTag>/<name>` anywhere in the text is that label. */
@@ -191,7 +188,7 @@ function readTaskLine(line: string, markers: Markers): ParsedTaskLine | null {
 	return {
 		indent: m[1],
 		bullet: m[2],
-		task: { status: statusOf(statusChar), statusChar, ...fields, ...priorityOfText(fields.text, markers.priorities ?? []), labels: tagged.labels, projects: named.projects, children: [] },
+		task: { status: statusOf(statusChar), statusChar, ...fields, labels: tagged.labels, projects: named.projects, children: [] },
 	};
 }
 
@@ -203,7 +200,7 @@ export function fieldStops(markers: Markers): readonly string[] {
 /** The line: the title, its projects, its labels, then the other fields; the projects right after the title, where the app of 0.4.189 keeps them too. */
 export function formatTaskLine(parsed: ParsedTaskLine, markers: Markers): string {
 	const { indent, bullet, task } = parsed;
-	let line = `${indent}${bullet} [${task.statusChar}] ${task.priority ? `${task.priority} ` : ""}${task.text}`;
+	let line = `${indent}${bullet} [${task.statusChar}] ${task.text}`;
 	line += projectFields(task.projects);
 	if (task.labels.length > 0 && markers.labelTag) line += labelTags(markers.labelTag, task.labels);
 	if (task.collapsed && markers.collapsed) line += ` ${markers.collapsed}`;

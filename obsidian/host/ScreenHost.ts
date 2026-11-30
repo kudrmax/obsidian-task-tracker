@@ -24,7 +24,7 @@ export interface ScreenSource {
 export interface ScreenHostOptions {
 	readonly look: LeafLook;
 	readonly source: () => Promise<ScreenSource>;
-	/** The levels, labels and card size painted on every window's body. */
+	/** The labels and card size painted on every window's body. */
 	readonly paint: ScreenSettingsStore;
 	/** Each leaf's screen once mounted: the stand stands it at its step. */
 	readonly opened?: (screen: MountedScreen) => void;
@@ -181,7 +181,7 @@ export class ScreenHost {
 		this.fingers = null;
 	}
 
-	/** The settings' levels and labels on every window's body, as they change. */
+	/** The settings' labels on every window's body, as they change. */
 	private paint(): void {
 		const show = () => showScreenPaint(this.options.paint.get());
 		show();

@@ -16,11 +16,11 @@ describe("the briefing", () => {
 		const briefing = briefingOf("candidates", tasks.today, tasksIn({ kind: "columns", columns: ["today", "soon"] }, { place: "more" }, tasks));
 		const input = JSON.parse(briefing.input);
 		expect(input.today).toBe(TODAY);
-		const offer = { title: "Write the offer", description: null, priority: "p1", due: null, time: "14:00", projects: ["Job → Offers"], labels: [] };
+		const offer = { title: "Write the offer", description: null, due: null, time: "14:00", projects: ["Job → Offers"], labels: [] };
 		expect(input.candidates).toEqual([
-			{ ref: "t1", title: "Pay rent", list: "today", inProgress: false, priority: null, due: null, time: null, projects: ["Home"], labels: [], description: null, goals: [], after: [] },
-			{ ref: "t2", title: "Find the template", list: "today", inProgress: false, priority: null, due: null, time: null, projects: ["Job → Offers"], labels: [], description: null, goals: [offer], after: [] },
-			{ ref: "t3", title: "Read a book", list: "soon", inProgress: false, priority: null, due: null, time: null, projects: [], labels: ["Good fun"], description: null, goals: [], after: [] },
+			{ ref: "t1", title: "Pay rent", list: "today", inProgress: false, due: null, time: null, projects: ["Home"], labels: [], description: null, goals: [], after: [] },
+			{ ref: "t2", title: "Find the template", list: "today", inProgress: false, due: null, time: null, projects: ["Job → Offers"], labels: [], description: null, goals: [offer], after: [] },
+			{ ref: "t3", title: "Read a book", list: "soon", inProgress: false, due: null, time: null, projects: [], labels: ["Good fun"], description: null, goals: [], after: [] },
 		]);
 	});
 
@@ -36,8 +36,8 @@ describe("the briefing", () => {
 		const sent = tasksIn({ kind: "all" }, { place: "more" }, tasks).filter((t) => t.title === "Call the bank");
 		const briefing = briefingOf("tasks", tasks.today, sent);
 		expect(JSON.parse(briefing.input).tasks).toEqual([
-			{ ref: "t1", title: "Call the bank", list: "soon", inProgress: false, priority: null, due: "2026-11-20", time: null, projects: [], labels: [], description: null, parent: null },
-			{ ref: "t2", title: "Find the contract", list: "soon", inProgress: false, priority: null, due: null, time: null, projects: [], labels: [], description: null, parent: "t1" },
+			{ ref: "t1", title: "Call the bank", list: "soon", inProgress: false, due: "2026-11-20", time: null, projects: [], labels: [], description: null, parent: null },
+			{ ref: "t2", title: "Find the contract", list: "soon", inProgress: false, due: null, time: null, projects: [], labels: [], description: null, parent: "t1" },
 		]);
 		expect(briefing.refs).toEqual({ t1: sent[0].id, t2: sent[0].subtasks[0].id });
 	});

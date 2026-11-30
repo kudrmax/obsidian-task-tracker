@@ -1,4 +1,3 @@
-import { priorityOfText } from "./Priority";
 import { projectKey, projectName, uniqueNames } from "./Project";
 import { type ProjectTree, type TreePlace } from "./ProjectTree";
 import { flatten, type TaskDocument, type TaskEntry } from "./TaskDocument";
@@ -84,11 +83,9 @@ export function movedToProjects(doc: TaskDocument, given: readonly LegacyProject
 		tree = found ? (found.node.note === null ? tree.withNote(found.node.name, note.link) : tree) : tree.added(note.name, { parent: null, before: null }, note.link);
 	}
 	tree = tree.withMissing(taskProjects(doc));
-	const prefixes = doc.priorityPrefixes();
 	const rewritten = doc.rewrittenLines(oldLines(doc, resultMark), (task) => {
 		if (!startsWithMark(task.text, resultMark)) return task;
-		const rest = task.text.slice(resultMark.length).trimStart();
-		return task.priority === null ? { ...task, ...priorityOfText(rest, prefixes) } : { ...task, text: rest };
+		return { ...task, text: task.text.slice(resultMark.length).trimStart() };
 	});
 	return rewritten.withProjectTree(tree);
 }

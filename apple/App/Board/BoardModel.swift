@@ -921,11 +921,6 @@ final class BoardModel {
         endSelection()
     }
 
-    func togglePriority(_ items: [TaskItem], _ prefix: String) async {
-        await write("tasks.togglePriority", [keys(items), .string(prefix)])
-        endSelection()
-    }
-
     /// The menu and the picks stay for the next label: the picked tasks keep their ids through the write.
     func toggleLabel(_ items: [TaskItem], _ name: String) async {
         await write("tasks.toggleLabel", [keys(items), .string(name)])
