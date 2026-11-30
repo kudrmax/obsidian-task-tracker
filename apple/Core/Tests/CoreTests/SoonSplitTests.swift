@@ -146,6 +146,21 @@ import Testing
         #expect(after.lists[.soonFar]?.cards.isEmpty == true)
     }
 
+    /// A found task: the ribbon goes where the core says its list shows, staying where it shows already.
+    @Test func aFoundTaskGoesWhereTheCoreShowsItsList() throws {
+        let board = board(split: true)
+        let showing = { (list: String, spot: String) -> String? in
+            try? board.read("days.funnelPlaceShowing", [.string(list), .string(spot)], over: board.settingsOnly()).string
+        }
+        #expect(showing("soonFar", "inbox") == "inbox")
+        #expect(showing("soonNear", "inbox") == "soonFar")
+        #expect(showing("soon", "calendar") == "soonNear")
+        #expect(showing("backlog", "soonNear") == "inbox")
+        let shown: [String]? = try? board.read("days.viewEntryLists", [.string("twoColumns"), .string("soonFar")], over: board.settingsOnly()).decode([String].self)
+        #expect(shown == ["soonFar", "soonNear"])
+        #expect(try board.read("days.funnelPlaceShowing", [.string("soon"), .string("inbox")], over: self.board(split: false).settingsOnly()).string == "inbox")
+    }
+
     @Test func theSettingsOfferTheSwitchAndThePartNames() throws {
         let board = board(split: false)
         let form: SettingsForm = try board.read("settings.form", over: board.settingsOnly())

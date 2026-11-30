@@ -772,9 +772,9 @@ final class BoardModel {
         if place.kind == "day" {
             go(to: .today)
             if let date = place.date ?? snapshot?.today { await go(toDay: date) }
-        } else if let list = place.list, let key = funnelModel?.place(leftOf: list == "backlog" ? "inbox" : list) {
-            // The place whose left column holds the list: Inbox over Backlog, Soon, or either part of Soon split.
-            if key != "inbox" { shownDay = nil }
+        } else if let list = place.list, list != "done", let key: String = dayNow("days.funnelPlaceShowing", [.string(list), .string(self.place.key)]) {
+            // The place the core says shows the list from where the ribbon stands: it stays where the list shows already.
+            if key != RibbonPlace.inbox.key { shownDay = nil }
             go(to: RibbonPlace(key: key))
         }
         await reload()
@@ -870,6 +870,11 @@ final class BoardModel {
     /// A pure rule asked in the same frame: a gap or a snap while a finger moves.
     func ruleNow<T: Decodable>(_ method: String, _ arguments: [JSONValue]) -> T? {
         try? board.rule(method, arguments)
+    }
+
+    /// A `days.*` answer read at once over the settings alone: the rules that read Split Soon themselves.
+    func dayNow<T: Decodable>(_ method: String, _ arguments: [JSONValue]) -> T? {
+        try? board.read(method, arguments, over: board.settingsOnly())
     }
 
     // MARK: Menus
