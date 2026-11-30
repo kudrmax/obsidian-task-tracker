@@ -218,3 +218,6 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
     with `split` handed in (those keep answering).
 34. backend: Soon's undated tasks (`soonWithoutDateView`) and the assistant's Soon column list This month before This
     week (Decision 9).
+35. obsidian: The two part names on the settings page are written when typed (Enter or leaving the field), not at each
+    key: since Decision 30 each write renames the part's `###` heading in the tasks file, and a heading renamed at every
+    key wrote the file once a letter. The five `##` names keep writing at each key, as before.

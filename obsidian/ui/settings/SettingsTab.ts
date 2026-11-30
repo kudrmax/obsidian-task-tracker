@@ -182,7 +182,7 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 			.setDesc("Soon as two columns side by side, each a ### heading under Soon's ##: the far part on the left, the near one on the right.")
 			.addToggle((t) => t.setValue(this.settings.soonSplit).onChange((on) => void this.service.setSoonSplit(on).then(redraw)));
 		if (this.settings.soonSplit) {
-			for (const key of this.settings.soonPartOrder) this.text(el, SECTION_LABELS[key], "Heading text after ###.", this.settings.sections[key], (name) => this.service.setSection(key, name));
+			for (const key of this.settings.soonPartOrder) this.committedText(el, SECTION_LABELS[key], "Heading text after ###. The part's heading in the file is renamed with it.", this.settings.sections[key], (name) => this.service.setSection(key, name));
 		}
 		new Setting(el).setName("Line markers").setDesc("Lines written with an old marker are no longer read: change them in the file by hand.").setHeading();
 		for (const marker of this.settings.markerOrder) {
@@ -456,6 +456,17 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 			.setName(name)
 			.setDesc(desc)
 			.addText((t) => t.setValue(value).onChange(write));
+	}
+
+	/** A name written once it is typed (Enter or leaving the field), not at each key: a Soon part's renames its heading in the tasks file. */
+	private committedText(el: HTMLElement, name: string, desc: string, value: string, write: (value: string) => Promise<void>): void {
+		new Setting(el)
+			.setName(name)
+			.setDesc(desc)
+			.addText((t) => {
+				t.setValue(value);
+				t.inputEl.addEventListener("change", () => void write(t.getValue()));
+			});
 	}
 
 	/** A count typed as text: the service writes it when it reads as one. */
