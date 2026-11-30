@@ -107,7 +107,7 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		new Setting(el).setName("More").setHeading();
 		this.pageRow(el, "Calendars", "Which calendars show, the Google account, the work calendar from the iPhone.", (page, redraw) => this.calendarsPage(page, redraw));
 		this.pageRow(el, "Day and timeline", "When a day starts, the hour a day opens at, long press, zoom levels, the trackpad.", (page) => this.dayPage(page));
-		this.pageRow(el, "Tasks file", this.settings.tasksFile, (page) => this.tasksFilePage(page));
+		this.pageRow(el, "Tasks file", this.settings.tasksFile, (page, redraw) => this.tasksFilePage(page, redraw));
 		this.pageRow(el, "Assistant", "The model the assistant asks, how long it waits, each button's prompt.", (page, redraw) => void new AssistantSettingsPage(this.deps.assistant, redraw).build(page));
 	}
 
@@ -171,11 +171,18 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		page?.close();
 	}
 
-	private tasksFilePage(el: HTMLElement): void {
+	private tasksFilePage(el: HTMLElement, redraw: () => void): void {
 		this.text(el, "File path", "Markdown file with the task sections.", this.settings.tasksFile, (path) => this.service.setTasksFile(path));
-		new Setting(el).setName("Section headings").setDesc("Heading text after ##.").setHeading();
+		new Setting(el).setName("Section headings").setDesc("Heading text after ##. Each name is the column's name on the screen too.").setHeading();
 		for (const key of this.settings.sectionOrder) {
 			this.text(el, SECTION_LABELS[key], "", this.settings.sections[key], (name) => this.service.setSection(key, name));
+		}
+		new Setting(el)
+			.setName("Split Soon")
+			.setDesc("Soon as two columns side by side, each a ### heading under Soon's ##: the far part on the left, the near one on the right.")
+			.addToggle((t) => t.setValue(this.settings.soonSplit).onChange((on) => void this.service.setSoonSplit(on).then(redraw)));
+		if (this.settings.soonSplit) {
+			for (const key of this.settings.soonPartOrder) this.text(el, SECTION_LABELS[key], "Heading text after ###.", this.settings.sections[key], (name) => this.service.setSection(key, name));
 		}
 		new Setting(el).setName("Line markers").setDesc("Lines written with an old marker are no longer read: change them in the file by hand.").setHeading();
 		for (const marker of this.settings.markerOrder) {

@@ -92,9 +92,10 @@ class StandPage {
 		this.leafScreen.store.getState().setStop(step.stop);
 	}
 
-	showStep(id: string): void {
+	async showStep(id: string): Promise<void> {
 		const step = STAND_STEPS.find((s) => s.id === id);
 		if (!step) throw new Error(`no stand step ${id}`);
+		await this.source.setSoonSplit(step.soonSplit ?? false);
 		this.source.reset(step.file?.());
 		this.showLeaf(step);
 	}

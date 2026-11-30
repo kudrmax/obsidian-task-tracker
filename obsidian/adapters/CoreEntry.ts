@@ -7,7 +7,7 @@ import { projectPageOf, repeatPageFor } from "./menuModel";
 import type { ScreenDrawing } from "./ScreenDrawing";
 
 const NO_DRAFT: EntryDraft = { level: null, labels: [], projects: [], descriptionLine: null, section: false, repeat: null };
-const ENTRY_LISTS: readonly ListId[] = ["day", "soon", "inbox", "backlog"];
+const ENTRY_LISTS: readonly ListId[] = ["day", "soon", "soonFar", "soonNear", "inbox", "backlog"];
 /** A field with no Project button of its own (a subtask's, a section's name): an empty page, never drawn. */
 const NO_PROJECT_PAGE: MenuProject = { current: null, options: [], none: true, noneLabel: "", value: "", disabled: true, newLabel: "" };
 

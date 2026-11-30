@@ -1,11 +1,11 @@
-import type { DividerStop, EntryBarGroup, FunnelPlace, FunnelSpot, PickKeys, Picks, PickTap, FieldActionId, ListWidths, MenuActionGroup, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, TaskMenuActionId, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday, Zoom } from "../../../core/application/contracts";
+import type { DividerStop, EntryBarGroup, FunnelModel, FunnelPlace, FunnelSpot, PickKeys, Picks, PickTap, FieldActionId, ListWidths, MenuActionGroup, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, StripColumn, TaskMenuActionId, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday, WheelKey, Zoom } from "../../../core/application/contracts";
 
 /**
  * The task actions are the core's (`core/application/taskActions.ts`, task actions spec): the ids, the groups and the
  * offered actions a surface lays out. The port answers with them; the engine keeps only each action's look and handler,
  * an exhaustive `Record` over the surface's ids. Types only: the engine runs no code of the core.
  */
-export type { DividerStop, EntryBarGroup, FunnelPlace, FunnelSpot, PickKeys, Picks, FieldActionId, MenuActionGroup, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, TaskMenuActionId, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday };
+export type { DividerStop, EntryBarGroup, FunnelModel, FunnelPlace, FunnelSpot, PickKeys, Picks, FieldActionId, MenuActionGroup, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, StripColumn, TaskMenuActionId, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday, WheelKey };
 
 /**
  * The screen's one port (docs/superpowers/specs/2026-11-18-ui-engine.md, «The owners», «Data and writes»): what the screen
@@ -21,7 +21,7 @@ export type FunnelList = "inbox" | "backlog" | "soon" | "soonFar" | "soonNear" |
 export type ListId = FunnelList | "projects";
 
 /** Where a card of By project stands in the funnel (F232): the stage's mark on its right; a dated Soon task shows its date instead (`due`). */
-export type StageMark = "inbox" | "backlog" | "soon" | "now" | "done";
+export type StageMark = "inbox" | "backlog" | "soon" | "soonFar" | "soonNear" | "now" | "done";
 /** Every list drawn: Done too, left of Inbox, while the search keeps it in sight (F257); its cards are tapped, never carried or typed into. */
 export type ShownList = ListId | "done";
 
@@ -691,6 +691,11 @@ export interface ScreenReads {
 	 * context: the main screen's, or a note's block's. A change fires `subscribe`.
 	 */
 	view(): ViewChoice;
+	/**
+	 * The funnel as the settings stand (`TaskService.funnel`, Soon whole or split): the ribbon's strip and stops, the
+	 * wheel's icons and their names. A change of the setting fires `subscribe`.
+	 */
+	funnel(): FunnelModel;
 	/** A mode picked in the view button's menu: kept on the device, every filter alike (F10, F15); a note's block keeps its own. */
 	setViewMode(mode: ViewMode): Promise<void>;
 	/** The menu's Subprojects row tapped: the chosen project's subprojects shown or not (F13, F14). */

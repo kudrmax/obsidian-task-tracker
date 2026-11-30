@@ -18,6 +18,9 @@ const DRAWINGS = {
 	inbox: { d: "M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5 M5.5 5h13l2 8.5V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-5.5z" },
 	backlog: { d: "M3.5 4.5h17v4.5h-17z M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9 M10 13h4" },
 	soon: { d: "M5 21.5h14 M5 2.5h14 M17 21.5v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 3.9a2 2 0 0 0-.6 1.4v4.2 M7 2.5v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-3.9a2 2 0 0 0 .6-1.4V2.5" },
+	/** Soon's two parts (Split Soon): Soon's hourglass, its sand still on top for This month, run down for This week. */
+	soonFar: { d: "M5 21.5h14 M5 2.5h14 M17 21.5v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 3.9a2 2 0 0 0-.6 1.4v4.2 M7 2.5v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-3.9a2 2 0 0 0 .6-1.4V2.5", fill: "M9 5h6v1.6a1 1 0 0 1-.34.75L12 9.7l-2.66-2.35A1 1 0 0 1 9 6.6z" },
+	soonNear: { d: "M5 21.5h14 M5 2.5h14 M17 21.5v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 3.9a2 2 0 0 0-.6 1.4v4.2 M7 2.5v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-3.9a2 2 0 0 0 .6-1.4V2.5", fill: "M12 14.3l2.66 2.35a1 1 0 0 1 .34.75V19H9v-1.6a1 1 0 0 1 .34-.75z" },
 	now: { d: "M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4" },
 	tomorrow: { d: "M4 12h13 M12 6l6 6-6 6 M20.5 5v14" },
 	/** A section: a heading mark (Lucide «heading»), apart from Notes' lines. */

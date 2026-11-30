@@ -1,4 +1,4 @@
-import { DEFAULT_LIST_SHARE, funnelPlaceShowing, SWIPE_FLICK_SPEED, type Zoom, zoomAfterPinch, DIVIDER_SNAP, dividerAt, type DividerStop, endsSelection, LIST_WIDTHS, layoutShareAt, layoutWidths, type LayoutWidths, levelsBetween, liftedPicks, subtreeEnd, listShareOf, type ListWidths, listWidths, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, screenCardFrom, screenListColumn, screenListDoes, setPicking, tapPick, treeWidths, type AssistantOutcome, type CalendarPoll, type UndoOutcome, undoNotice, type ViewChoice, type ViewLayout, type ViewMode } from "../../core/application/contracts";
+import { DEFAULT_LIST_SHARE, type FunnelModel, funnelPlaceShowing, SWIPE_FLICK_SPEED, type Zoom, zoomAfterPinch, DIVIDER_SNAP, dividerAt, type DividerStop, endsSelection, LIST_WIDTHS, layoutShareAt, layoutWidths, type LayoutWidths, levelsBetween, liftedPicks, subtreeEnd, listShareOf, type ListWidths, listWidths, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, screenCardFrom, screenListColumn, screenListDoes, setPicking, tapPick, treeWidths, type AssistantOutcome, type CalendarPoll, type UndoOutcome, undoNotice, type ViewChoice, type ViewLayout, type ViewMode } from "../../core/application/contracts";
 import type { Answer, FunnelList, FunnelPlace, FunnelSpot, AnswerField, CarryEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, FoundGroup, FullEntryAt, FullTask, LevelRange, ListAbilities, ListId, MenuAction, MenuFrom, MenuModel, MoreRow, Now, PlaceId, ProjectsData, RenameStart, RepeatChange, RepeatPage, Revealed, ScreenContext, ScreenData, ScreenPort, SectionNameEnd, ShownList, TaskMenuModel, TreeLanding } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
 import { CoreFind } from "./CoreFind";
@@ -177,8 +177,11 @@ export class CorePort implements ScreenPort {
 		return screenListDoes(list);
 	}
 
-	placeShowing(list: FunnelList, at: FunnelSpot): FunnelPlace {
-		return funnelPlaceShowing(list, at);
+	/** Bound, as the engine hands it on as a rule of its own. */
+	readonly placeShowing = (list: FunnelList, at: FunnelSpot): FunnelPlace => funnelPlaceShowing(list, at, this.funnel().split);
+
+	funnel(): FunnelModel {
+		return this.screen.core.tasks.funnel();
 	}
 
 	readonly flickSpeed = SWIPE_FLICK_SPEED;

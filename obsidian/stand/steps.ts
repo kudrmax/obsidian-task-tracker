@@ -1,5 +1,5 @@
 import type { Stop } from "../ui/engine/store";
-import { calendarFile, longListsFile, type MockFile, oneColumnFile, sectionsFile, subtasksFile, twoColumnsFile } from "./mockData";
+import { calendarFile, longListsFile, type MockFile, oneColumnFile, sectionsFile, splitSoonFile, subtasksFile, twoColumnsFile } from "./mockData";
 
 /**
  * A step of the stand (spec, «Steps on the stand»): the whole screen over a file of made-up tasks made for what the step
@@ -11,6 +11,8 @@ export interface StandStep {
 	readonly stop: Stop;
 	/** The step's tasks; none: the whole made-up file. */
 	readonly file?: () => MockFile;
+	/** Soon split in two (the settings' Split Soon); off unless said. */
+	readonly soonSplit?: boolean;
 }
 
 /** The whole screen over the whole made-up file, the ribbon at the day and its calendar, as the screen opens. */
@@ -22,6 +24,7 @@ export const STAND_STEPS: readonly StandStep[] = [
 	{ id: "step-subtasks", name: "Step 3: subtasks", stop: "inbox", file: subtasksFile },
 	{ id: "step-sections", name: "Step 4: sections", stop: "inbox", file: sectionsFile },
 	{ id: "step-long-lists", name: "Step 5: long lists", stop: "inbox", file: longListsFile },
+	{ id: "step-split-soon", name: "Soon in two: This month and This week", stop: "soonFar", file: () => splitSoonFile(new Date()), soonSplit: true },
 	{ id: "step-calendar", name: "Step 6: onto and off the calendar", stop: "calendar", file: () => calendarFile(new Date()) },
 	{ id: "step-menu", name: "Step 8: the task menu", stop: "calendar", file: () => calendarFile(new Date()) },
 	WHOLE_SCREEN,

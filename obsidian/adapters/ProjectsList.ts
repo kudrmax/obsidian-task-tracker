@@ -4,7 +4,7 @@ import { type CardGroups, ListCards } from "./ListCards";
 import type { ScreenDrawing } from "./ScreenDrawing";
 
 /** The stage's mark of the core's stage kind (Today is the sun, Now's). */
-const MARKS: Readonly<Record<Exclude<ProjectsStage["kind"], "date">, StageMark>> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soon", soonNear: "soon", today: "now", done: "done" };
+const MARKS: Readonly<Record<Exclude<ProjectsStage["kind"], "date">, StageMark>> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soonFar", soonNear: "soonNear", today: "now", done: "done" };
 
 /** A part's header as the engine draws it: its own id, apart from every card's. */
 const headerId = (key: string): string => `part:${key}`;
