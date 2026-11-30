@@ -844,7 +844,8 @@ Typing tasks in place, every rule of it (`core/application/QuickEntry.ts`). Each
   each a list of `ListCard` `{ key, level, group }` in drawing order: `tasks.columnView`'s rows), `sections` each draws,
   which are `sectioned`, the `day` the day list shows, `shown`: the lists on screen in their order
   (`rules.viewEntryLists(mode, spot)`: a task is looked for there first; the plus opens in the day list while it shows, else
-  in Inbox, and in the by project view in the part its plus writes), and `parts`: `{ projects? }`, the parts of a list
+  in the first list shown (Inbox, or This month at This month–This week with Soon split; `days.viewEntryLists` gives
+  `shown` by the setting), else in Inbox, and in the by project view in the part its plus writes), and `parts`: `{ projects? }`, the parts of a list
   that decides itself what a new task in it writes. The layout is the frontend's.
 - **The Projects screen's list is a list the field stands in** (`"projects"`, an `EntryList` like a funnel's column):
   while the Projects screen shows, `look.shown` is `["projects"]` and `cards.projects`, `sections.projects` and
