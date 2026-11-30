@@ -255,6 +255,7 @@ export function taskMenu(items: readonly TaskItem[], today: LocalDate, levels: r
 		sections,
 		project,
 		edits,
+		subtaskOnStep: of.kind === "task" && COLUMNS.has(of.from) && statusFor[0] !== items[0],
 		reminders: edits.includes("reminder") ? REMINDER_KINDS.map((kind) => ({ kind, checked: kind === items[0].reminder })) : [],
 		repeat: repeatRow(sharedRule(items)),
 		remove: offered.has("delete") ? { confirm: layout.some((g) => g.actions.some((a) => a.id === "delete" && a.asks)) } : null,

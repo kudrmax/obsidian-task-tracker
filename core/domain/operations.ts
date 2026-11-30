@@ -6,6 +6,7 @@ import type { GroupSettings } from "./Groups";
 import type { EndList, GroupedList, GroupPlace } from "./Lists";
 import type { Placement, TaskDraft } from "./Placement";
 import { type Column, columnGroups, columnList } from "./queries";
+import { nextStep } from "./NextStep";
 import { namesProject, projectKey, uniqueNames } from "./Project";
 import { isFolder } from "./ProjectWrites";
 import { Repeat, type RepeatRule } from "./Repeat";
@@ -267,6 +268,18 @@ export function firstStep(doc: TaskDocument, entry: TaskEntry, typedText: string
 	const inserted = doc.insertUnder(entry, newTask(text, marks), entry.subtasks[0] ?? null);
 	const task = sameEntryIn(inserted, entry);
 	return patch(inserted, task, { collapsed: true });
+}
+
+/**
+ * A step under the step a folded task's card shows (Max, issue #71): `text`, typed as a new task is, becomes the last
+ * subtask of `entry`'s next step, so the card stays folded and shows it. Nothing is folded or unfolded. `doc` itself
+ * when `entry` shows no step (not folded, or nothing open under it).
+ */
+export function stepSubtask(doc: TaskDocument, entry: TaskEntry, typedText: string): TaskDocument {
+	const step = entry.task.collapsed ? nextStep(entry) : null;
+	if (!step) return doc;
+	const { text, ...marks } = typed(doc, typedText, null, []);
+	return doc.insertUnder(step, newTask(text, marks));
 }
 
 function placeOnTimeline(doc: TaskDocument, entry: TaskEntry, slot: Slot, today: LocalDate, boundary = DayBoundary.MIDNIGHT): TaskDocument {

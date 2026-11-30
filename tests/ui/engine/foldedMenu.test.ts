@@ -40,4 +40,20 @@ describe("a folded task's card (Max, 2026-11-12)", () => {
 		expect(read.cards[id()].step).not.toBe("Найти грузчиков");
 		expect(Object.values(read.cards).some((card) => card.title === "Найти грузчиков")).toBe(false);
 	});
+
+	/** Max, issue #71: Subtask on a folded card is typed on its step line and goes under the shown step; the card stays folded. */
+	it("types Subtask on the card's step line and writes it under the shown step", async () => {
+		const file = subtasksFile();
+		file.soon[0].tasks.find((task) => task.title === "Переезд")!.folded = true;
+		const source = await standPort(NOW, file);
+		const store = createScreenStore(source.port.within());
+		const id = () => Object.keys(store.getState().read.cards).find((key) => store.getState().read.cards[key].title === "Переезд")!;
+		store.getState().openMenu(id(), "list");
+		store.getState().startSubtask();
+		expect(store.getState().firstStep).toBe(id());
+		store.getState().endFirstStep("enter", "Заказать коробки");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		const card = source.port.within().read(0).cards[id()];
+		expect(card.step).toBe("Заказать коробки");
+	});
 });

@@ -324,6 +324,12 @@ export class TaskRules {
 		return (doc) => ops.firstStep(doc, this.entryOf(doc, key), text);
 	}
 
+	/** Subtask on a folded card: `text` the last subtask of the step it shows, the card still folded; null for a blank text. */
+	stepSubtask(key: TaskKey, text: string): Operation | null {
+		if (this.isBlank(text)) return null;
+		return (doc) => ops.stepSubtask(doc, this.entryOf(doc, key), text);
+	}
+
 	/** The task sheet's edit, and where the task stands after it (null before it ran); null for a blank title, a priority alone too. */
 	edit(key: TaskKey, draft: TaskDraft): { readonly operation: Operation; place(): TaskKey | null } | null {
 		if (this.isBlank(draft.text)) return null;

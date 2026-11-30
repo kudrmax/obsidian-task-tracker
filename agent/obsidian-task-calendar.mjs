@@ -3460,6 +3460,7 @@ function taskMenu(items, today, levels, labels, offer, of = A_LIST_CARD, project
     sections,
     project,
     edits,
+    subtaskOnStep: of.kind === "task" && COLUMNS2.has(of.from) && statusFor[0] !== items[0],
     reminders: edits.includes("reminder") ? REMINDER_KINDS.map((kind) => ({ kind, checked: kind === items[0].reminder })) : [],
     repeat: repeatRow(sharedRule(items)),
     remove: offered2.has("delete") ? { confirm: layout.some((g) => g.actions.some((a) => a.id === "delete" && a.asks)) } : null
@@ -3534,6 +3535,16 @@ function columnGroups(doc, column, today, boundary = DayBoundary.MIDNIGHT) {
   const ungrouped = ungroupedIndex(groups);
   const others = shown3.filter((e) => e.section !== list);
   return groups.map((g) => ({ list, index: g.index, name: g.name, entries: [...g.index === ungrouped ? others : [], ...shown3.filter((e) => e.section === list && g.entries.includes(e))] })).filter((g, i) => g.entries.length > 0 || groups[i].heading && g.name !== null && groups[i].entries.length === 0);
+}
+
+// core/domain/NextStep.ts
+function nextStep(entry) {
+  let step = null;
+  for (let at = entry; ; ) {
+    const open = at.subtasks.find((sub) => isOpen(sub.task.status));
+    if (!open) return step;
+    step = at = open;
+  }
 }
 
 // core/domain/operations.ts
@@ -3695,6 +3706,12 @@ function firstStep(doc, entry, typedText) {
   const inserted2 = doc.insertUnder(entry, newTask(text, marks), entry.subtasks[0] ?? null);
   const task = sameEntryIn(inserted2, entry);
   return patch(inserted2, task, { collapsed: true });
+}
+function stepSubtask(doc, entry, typedText) {
+  const step = entry.task.collapsed ? nextStep(entry) : null;
+  if (!step) return doc;
+  const { text, ...marks } = typed(doc, typedText, null, []);
+  return doc.insertUnder(step, newTask(text, marks));
 }
 function placeOnTimeline(doc, entry, slot, today, boundary = DayBoundary.MIDNIGHT) {
   const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
@@ -4020,16 +4037,6 @@ function decoded(href) {
     return decodeURI(href);
   } catch {
     return href;
-  }
-}
-
-// core/domain/NextStep.ts
-function nextStep(entry) {
-  let step = null;
-  for (let at = entry; ; ) {
-    const open = at.subtasks.find((sub) => isOpen(sub.task.status));
-    if (!open) return step;
-    step = at = open;
   }
 }
 
@@ -8892,6 +8899,11 @@ var TaskRules = class {
     if (this.isBlank(text)) return null;
     return (doc) => firstStep(doc, this.entryOf(doc, key), text);
   }
+  /** Subtask on a folded card: `text` the last subtask of the step it shows, the card still folded; null for a blank text. */
+  stepSubtask(key, text) {
+    if (this.isBlank(text)) return null;
+    return (doc) => stepSubtask(doc, this.entryOf(doc, key), text);
+  }
   /** The task sheet's edit, and where the task stands after it (null before it ran); null for a blank title, a priority alone too. */
   edit(key, draft) {
     if (this.isBlank(draft.text)) return null;
@@ -10278,6 +10290,9 @@ var TaskWrites = class {
   firstStep(key, text) {
     return nothing(this.rules.firstStep(key, text));
   }
+  stepSubtask(key, text) {
+    return nothing(this.rules.stepSubtask(key, text));
+  }
   edit(s, key, draft) {
     const edit = this.rules.edit(key, draft);
     if (!edit || !this.rules.editChanges(s, key, draft)) return { operation: null, answer: () => null };
@@ -11135,6 +11150,9 @@ var TaskServiceImpl = class {
   firstStep(key, text) {
     return this.run(this.writes.firstStep(key, text));
   }
+  stepSubtask(key, text) {
+    return this.run(this.writes.stepSubtask(key, text));
+  }
   firstStepScreen(view, key) {
     return firstStepScreen(view, key);
   }
@@ -11817,6 +11835,7 @@ var TASKS = {
   create: (c, [draft, slot]) => c.run(c.writes.create(draft, slot ?? void 0)),
   createSubtask: (c, [parent, draft]) => c.run(c.writes.createSubtask(parent, draft)),
   firstStep: (c, [key, text]) => c.run(c.writes.firstStep(key, text)),
+  stepSubtask: (c, [key, text]) => c.run(c.writes.stepSubtask(key, text)),
   firstStepScreen: (_c, [view, key]) => firstStepScreen(view, key),
   firstStepProjects: (_c, [view, key]) => firstStepProjects(view, key),
   edit: (c, [key, draft]) => c.run(c.writes.edit(KEPT(c), key, draft)),

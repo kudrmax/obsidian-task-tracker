@@ -415,6 +415,8 @@ export interface TaskMenuModel {
 	readonly statusTitle: string;
 	/** The task Open full screen opens: a folded card's shown step, any other the task's own; null in the bulk menu. */
 	readonly shown: string | null;
+	/** Subtask types on the card's step line, in First step's field, and writes `stepSubtask`: a folded card's menu (the core's `subtaskOnStep`). */
+	readonly subtaskOnStep: boolean;
 	readonly layout: readonly MenuActionGroup<TaskMenuActionId>[];
 	/** The level tiles, in the settings' order (the `level` action's group). */
 	readonly levels: readonly LevelTile[];
@@ -860,6 +862,8 @@ export interface MenuPort {
 	firstStepView(id: string, dayOffset: number): ScreenData;
 	/** First step's text written as the task's first subtask, the task folded on it (the core's `firstStep`; a blank text writes nothing). */
 	firstStep(id: string, text: string): Promise<void>;
+	/** Subtask's text on a folded card written as the last subtask of the step it shows, the card still folded (the core's `stepSubtask`). */
+	stepSubtask(id: string, text: string): Promise<void>;
 	/** A tap on a list card's counter (F196): the task's subtasks fold away under its card, or show again (the core's `toggleCollapsed`). */
 	fold(id: string): Promise<void>;
 	/** What a section's name typed in place ends with (the core's `sectionNameEnd`): the name to write, null for none (the old name stays). */

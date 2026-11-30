@@ -137,6 +137,7 @@ const TASK_CASES: readonly Case[] = [
 	{ method: "createSubtask", args: (s) => [key(s, "Parent"), { text: "Under", placement: { kind: "now" }, priority: null }] },
 	{ method: "firstStep", args: (s) => [key(s, "Parent"), "First of all"] },
 	{ method: "firstStep", args: (s) => [key(s, "Idea"), "   "] },
+	{ method: "stepSubtask", args: (s) => [key(s, "Parent"), "Under the step"] },
 	{ method: "firstStepScreen", args: (s) => [s, key(s, "Parent")] },
 	{ method: "firstStepProjects", args: (s) => [{ sections: [{ cards: [], rows: [{ id: "p", item: named(s, "Parent"), level: 0, card: null, drop: null }, { id: "c", item: named(s, "Child one"), level: 1, card: null, drop: null }] }] }, key(s, "Parent")] },
 	{ method: "edit", args: (s) => [key(s, "Later"), { text: "Later, renamed", placement: { kind: "date", date: LATER }, priority: null }] },

@@ -95,6 +95,13 @@ export class CoreMenus implements MenuPort {
 		}, undefined);
 	}
 
+	stepSubtask(id: string, text: string): Promise<void> {
+		const item = this.screen.item(id);
+		return this.screen.written(async () => {
+			if (item) await this.screen.core.tasks.stepSubtask(item.key, text);
+		}, undefined);
+	}
+
 	fold(id: string): Promise<void> {
 		const item = this.screen.item(id);
 		if (!item) return Promise.resolve();

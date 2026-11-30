@@ -239,3 +239,31 @@ describe("the screen while First step's field is open (Max, 11-15: the task fold
 		expect(await svc.screen(T)).toEqual(view);
 	});
 });
+
+/** Max, issue #71: Subtask on a folded card goes under the step it shows, and the card stays folded, showing the new one. */
+describe("stepSubtask writes under the shown step", () => {
+	it("puts the text last under the shown step; the task stays folded and its card shows it", async () => {
+		const { store, history, svc } = setup(file("- [ ] Repair 📁\n\t- [ ] Buy paint\n\t\t- [x] Ask the shop\n\t- [ ] Paint\n"));
+		await svc.stepSubtask((await named(svc, "Repair")).key, "Pick a colour");
+		expect(store.text).toBe(file("- [ ] Repair 📁\n\t- [ ] Buy paint\n\t\t- [x] Ask the shop\n\t\t- [ ] Pick a colour\n\t- [ ] Paint\n"));
+		expect((await named(svc, "Repair")).card).toMatchObject({ over: "Repair", text: "Pick a colour" });
+		await history.undo();
+		expect(store.text).toBe(file("- [ ] Repair 📁\n\t- [ ] Buy paint\n\t\t- [x] Ask the shop\n\t- [ ] Paint\n"));
+	});
+
+	it("writes nothing for a blank text or a task that shows no step", async () => {
+		const { store, svc } = setup(file("- [ ] Open\n\t- [ ] Step\n"));
+		const before = store.text;
+		await svc.stepSubtask((await named(svc, "Open")).key, "New");
+		await svc.stepSubtask((await named(svc, "Open")).key, "  ");
+		expect(store.text).toBe(before);
+	});
+
+	it("is what a folded card's menu offers for Subtask; any other card types under the task", async () => {
+		const { svc } = setup(file("- [ ] Repair 📁\n\t- [ ] Buy paint\n- [ ] Plain\n\t- [ ] Step\n"));
+		const screen = { today: T, day: T, offer: await svc.sectionOffer(T) };
+		expect(svc.menu(await named(svc, "Repair"), "day", screen).subtaskOnStep).toBe(true);
+		expect(svc.menu(await named(svc, "Repair"), "full", screen).subtaskOnStep).toBe(false);
+		expect(svc.menu(await named(svc, "Plain"), "day", screen).subtaskOnStep).toBe(false);
+	});
+});

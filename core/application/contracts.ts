@@ -859,6 +859,12 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	 * menu's: Repeat (while one of the tasks may repeat), Section (with `sections`), then Project. Read from `layout`. The result rows (`result.rows`) stand right after Project.
 	 */
 	readonly edits: readonly MenuEditId[];
+	/**
+	 * Subtask types on the card's step line, in First step's field (`firstStepScreen`), and writes `stepSubtask`: one
+	 * task's menu of a folded card in a list (its `statusTasks` the shown step; Max, issue #71). Else Subtask types under
+	 * the task; on the timeline in the menu's stack, which shows the task's open subtasks folded or not.
+	 */
+	readonly subtaskOnStep: boolean;
 	/** The Reminder page's rows, Off last; none without the Reminder row. */
 	readonly reminders: readonly MenuReminder[];
 	/** The Repeat row's value, the first task's rule worded: empty with none. */
@@ -1497,6 +1503,12 @@ export interface TaskService {
 	 * writes nothing. One write, one undo step; a stale key rejects with `StaleTaskError`.
 	 */
 	firstStep(key: TaskKey, text: string): Promise<void>;
+	/**
+	 * Subtask on a folded card (the menu's `subtaskOnStep`; Max, issue #71): `text`, typed as First step's, becomes the
+	 * last subtask of the step the folded task `key` shows, so the card stays folded and shows it. Typed in First step's
+	 * field (`firstStepScreen`). A blank text, or a task that shows no step, writes nothing. One write, one undo step.
+	 */
+	stepSubtask(key: TaskKey, text: string): Promise<void>;
 	/**
 	 * The screen as drawn while First step's field is open on the task `key` (Max, 11-15: the task folds at the tap, not at
 	 * Enter): the same `view` with that task, in the day's list, the timeline, Soon, Inbox or Backlog, at any depth,

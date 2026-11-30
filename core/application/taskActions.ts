@@ -104,7 +104,8 @@ export type Placement<G extends string, C> = Place<G, C> | Absent;
  * Which task of a menu an action writes: `shown`, the task the card shows (a folded card's shown step, `statusTasks`);
  * `whole`, the menu's own task (a folded one with all its subtasks). Max, issue #71: a folded card is the step he looks
  * at, so what is about that one task (its status, its title, its notes, deleting it, opening it) is the step's; what is
- * about the card's place and colour (its day, repeat, reminder, labels, project, section) is the whole task's.
+ * about the card's place and colour (its day, repeat, reminder, labels, project, section) and First step are the whole
+ * task's. Subtask is the whole task's too, but a folded card's in a list types under its step (`subtaskOnStep`).
  */
 export type ActionWrites = "shown" | "whole";
 
