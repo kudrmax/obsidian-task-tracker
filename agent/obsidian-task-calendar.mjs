@@ -3762,8 +3762,12 @@ function enteringList(list, today, date) {
   if (list === "now") return { dueDate: today, slot: null };
   return { dueDate: isSoon(list) && date !== null && date > today ? date : null, slot: null };
 }
+function staysFar(doc, entry, list, today, date) {
+  return entry.path.length === 0 && entry.section === "soonFar" && list === "soonNear" && doc.soonSplit() && date !== null && date > today;
+}
 function moveToGroup(doc, entry, list, group, before, today, date = null) {
   if (before !== null && entry.path.length === 0 && before.section === entry.section && before.index === entry.index) return doc;
+  if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
   const entered = patch(doc, entry, enteringList(list, today, date));
   return entered.moveEntry(sameEntryIn(entered, entry), list, positionIn(entered, list, group, before));
 }
@@ -3803,6 +3807,7 @@ function createInPlace(doc, typedText, priority, place, today, boundary, repeat,
 function createGroup(doc, entry, list, name, groups, today, date = null) {
   const trimmed = name.trim();
   if (trimmed === "") return doc;
+  if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
   if (trimmed === groups.ungrouped) return moveToGroup(doc, entry, list, null, null, today, date);
   if (groupIndex(doc, list, trimmed) >= 0) return moveToGroup(doc, entry, list, trimmed, null, today, date);
   const presets = usablePresets(groups.presets);

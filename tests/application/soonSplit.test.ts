@@ -110,6 +110,27 @@ describe("the screen with Soon split", () => {
 		expect(tasks.soonPart(named(await tasks.screen(T), "Someday"))).toBeNull();
 	});
 
+	it("a This month task dropped on a later day's list keeps its place in This month, in its section, with that day", async () => {
+		const later = "2026-12-03";
+		for (const group of [null, "Evening"]) {
+			const { tasks, store } = service();
+			const screen = await tasks.screen(T);
+			await tasks.drop([{ key: named(screen, "Think about events").key, from: "soonFar" }], { kind: "group", list: "soonNear", date: later, group, before: null }, later);
+			expect(store.text).toContain("#### Not processed\n- [ ] Think about events 📅 2026-12-03\n");
+			const blog = named(await tasks.screen(T), "Start the blog");
+			await tasks.drop([{ key: blog.key, from: "soonFar" }], { kind: "group", list: "soonNear", date: later, group, before: null }, later);
+			expect(store.text).toContain("### This month\n- [ ] Start the blog 📅 2026-12-03\n");
+		}
+	});
+
+	it("a This week task dropped on a later day's section goes there, with that day", async () => {
+		const later = "2026-12-03";
+		const { tasks, store } = service();
+		const screen = await tasks.screen(T);
+		await tasks.drop([{ key: named(screen, "Reply to Vanya").key, from: "soonNear" }], { kind: "group", list: "soonNear", date: later, group: "Evening", before: null }, later);
+		expect(store.text).toContain("#### Evening\n- [ ] Call mom\n- [ ] Reply to Vanya 📅 2026-12-03\n");
+	});
+
 	it("drops a card on a part's title into that part, without a date", async () => {
 		const { tasks } = service();
 		const screen = await tasks.screen(T);

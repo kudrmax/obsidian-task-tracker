@@ -433,11 +433,20 @@ function enteringList(list: GroupedList, today: LocalDate, date: LocalDate | nul
 }
 
 /**
+ * A task of Soon's far part sent to a later day's column (whose list is the near part's) keeps its place and section in
+ * the far part, only taking that day (Decision 6): a drop there is a date, not a move to This week.
+ */
+function staysFar(doc: TaskDocument, entry: TaskEntry, list: GroupedList, today: LocalDate, date: LocalDate | null): date is LocalDate {
+	return entry.path.length === 0 && entry.section === "soonFar" && list === "soonNear" && doc.soonSplit() && date !== null && date > today;
+}
+
+/**
  * `before`: a task of `list` the card goes right before; one of another list (a later day's column shows Now's tasks too)
  * puts it at the end of `group`. `date`: the day of the column dropped on. A subtask taken out keeps its parent's projects.
  */
 export function moveToGroup(doc: TaskDocument, entry: TaskEntry, list: GroupedList, group: GroupName, before: TaskEntry | null, today: LocalDate, date: LocalDate | null = null): TaskDocument {
 	if (before !== null && entry.path.length === 0 && before.section === entry.section && before.index === entry.index) return doc;
+	if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
 	const entered = patch(doc, entry, enteringList(list, today, date));
 	return entered.moveEntry(sameEntryIn(entered, entry), list, positionIn(entered, list, group, before));
 }
@@ -498,6 +507,7 @@ export function createInPlace(doc: TaskDocument, typedText: string, priority: st
 export function createGroup(doc: TaskDocument, entry: TaskEntry, list: GroupedList, name: string, groups: GroupSettings, today: LocalDate, date: LocalDate | null = null): TaskDocument {
 	const trimmed = name.trim();
 	if (trimmed === "") return doc;
+	if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
 	if (trimmed === groups.ungrouped) return moveToGroup(doc, entry, list, null, null, today, date);
 	if (groupIndex(doc, list, trimmed) >= 0) return moveToGroup(doc, entry, list, trimmed, null, today, date);
 	const presets = usablePresets(groups.presets);

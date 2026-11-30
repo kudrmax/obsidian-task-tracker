@@ -247,3 +247,6 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
     (`RibbonHeading` in `apple/Core`): a touch that stops one ends it, so nothing it headed for outlives it. Before, a
     swipe that stopped a tab's glide left a SwiftUI settle animation and the tab's target alive, and the next tab tap
     did nothing or stopped a place short (QA, 3 of 5).
+42. backend: A This month task dropped on a later day's list (any of its sections, or a new section made there) keeps its
+    place and section in This month and only takes that day, as Tomorrow and Pick a date do (Decision 6); a This week
+    task, or one from elsewhere, goes into the day's section as before. Its drop preview and landing say the same.
