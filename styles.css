@@ -953,8 +953,6 @@ body.is-mobile .task-calendar > .tc-seg { left: calc(var(--tc-foot-mid) + (var(-
 @media (hover: hover) {
 	body:not(.is-mobile) .tc-list > .tc-card .tc-count:hover, body:not(.is-mobile) :is(.tc-list-item, .tc-drag-source) > .tc-card .tc-count:hover { color: var(--tc-text); }
 }
-/* A task whose subtasks are folded away: a card peeks out under it, and the next card stands below that. */
-:is(.tc-list-item, .tc-drag-source) > .tc-card[data-collapsed="true"] { margin-bottom: var(--tc-stack-step-y); box-shadow: var(--tc-shadow-fold); clip-path: inset(calc(-1 * var(--tc-branch-rise)) 0 calc(-1 * var(--tc-stack-step-y)) calc(-1 * var(--tc-level) * var(--tc-subtask-indent))); }
 /* The dot of a task in progress, level with the first line of the title; on a card with a priority it takes the level's meta tint, like the date and the time. */
 .tc-progress-dot { position: absolute; left: calc((var(--tc-card-pad-start) - var(--tc-progress-dot)) / 2); top: calc((var(--tc-card-h) - var(--tc-progress-dot)) / 2); width: var(--tc-progress-dot); height: var(--tc-progress-dot); border-radius: var(--tc-radius-circle); background: var(--tc-muted); pointer-events: none; }
 [data-priority] .tc-progress-dot, .tc-quick-row:has(> [data-priority]) > .tc-progress-dot { background: var(--tc-priority-meta); }
@@ -1014,7 +1012,6 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-block.is-renaming .tc-block-card { visibility: hidden; }
 /* First step typed on the card itself: a list's card is the folded card, its step line the field, ringed as a field is; a block's line is the field, the block growing down with it. */
 .tc-card.is-first-step, .tc-block-card.is-first-step { box-shadow: var(--tc-ring-selected); cursor: text; }
-:is(.tc-list-item, .tc-drag-source) > .tc-card.is-first-step[data-collapsed="true"] { box-shadow: var(--tc-ring-selected), var(--tc-shadow-fold); }
 .tc-card.is-first-step { height: auto; min-height: var(--tc-card-h); padding-top: calc((var(--tc-card-h) - var(--tc-leading-card-over) - var(--tc-leading-card)) / 2); padding-bottom: calc((var(--tc-card-h) - var(--tc-leading-card-over) - var(--tc-leading-card)) / 2); }
 .tc-block-card.is-first-step { bottom: auto; min-height: 100%; padding-bottom: var(--tc-block-pad-top); }
 .tc-block:has(.tc-block-card.is-first-step) { z-index: var(--tc-layer-selected); }
