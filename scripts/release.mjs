@@ -61,11 +61,17 @@ for (const asset of ASSETS) {
 }
 console.log(`\nReleased ${version}: the assets on GitHub are this build.`);
 
-// The agents' program and its skill live in the vault, so an agent that sees only the vault (Cowork) has them; Sync carries them to every Mac.
-const SKILL_DIR = path.join(homedir(), "Obsidian", ".claude", "skills", "obsidian-task-calendar");
-mkdirSync(SKILL_DIR, { recursive: true });
-for (const [from, to] of [["agent/obsidian-task-calendar.mjs", "obsidian-task-calendar.mjs"], ["skills/obsidian-task-calendar/SKILL.md", "SKILL.md"]]) {
-	copyFileSync(from, path.join(SKILL_DIR, to));
-	if (sha(path.join(SKILL_DIR, to)) !== sha(from)) fail(`${to} in the vault is not the one built here`);
+// The agents' program and its skills live in the vault, so an agent that sees only the vault (Cowork) has them; Sync carries them to every Mac.
+const SKILLS_DIR = path.join(homedir(), "Obsidian", ".claude", "skills");
+const IN_VAULT = [
+	["agent/obsidian-task-calendar.mjs", "obsidian-task-calendar/obsidian-task-calendar.mjs"],
+	["skills/obsidian-task-calendar/SKILL.md", "obsidian-task-calendar/SKILL.md"],
+	["skills/task-conflicts/SKILL.md", "task-conflicts/SKILL.md"],
+];
+for (const [from, to] of IN_VAULT) {
+	const target = path.join(SKILLS_DIR, to);
+	mkdirSync(path.dirname(target), { recursive: true });
+	copyFileSync(from, target);
+	if (sha(target) !== sha(from)) fail(`${to} in the vault is not the one built here`);
 }
-console.log(`The agents' program and skill are in ${SKILL_DIR}.`);
+console.log(`The agents' program and skills are in ${SKILLS_DIR}.`);
