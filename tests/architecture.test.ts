@@ -312,6 +312,7 @@ const CONTRACT_RUNTIME: Readonly<Record<string, string>> = {
 	textParts: "../domain/TaskText",
 	undoNotice: "./undoNotice",
 	labelTitle: "../domain/Label",
+	prefixedTitle: "../domain/Label",
 	CLEAR_COLOR: "../domain/Label",
 	isPresetColor: "../domain/Priority",
 	usableColor: "../domain/Priority",

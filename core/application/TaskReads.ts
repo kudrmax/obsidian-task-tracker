@@ -2,6 +2,7 @@ import { dayMonth } from "./dayLabels";
 import { GROUPED_LISTS } from "../domain/Lists";
 import type { DayBoundary } from "../domain/DayBoundary";
 import { dayColumn, dayOfPlacement, dayOfTask, placementOfDay, type TaskScreen, taskScreen } from "../domain/Days";
+import { labelsPrefix } from "../domain/Label";
 import { typedMarks } from "../domain/Marks";
 import { priorityOfTitle, withPriority } from "../domain/Priority";
 import { backlogList, dayList, inboxList, slottedOn, soonWithoutDate } from "../domain/queries";
@@ -36,6 +37,7 @@ import type {
 	Placement,
 	ScreenView,
 	SearchGroup,
+	FoundPart,
 	SearchHit,
 	TaskItem,
 	TaskKey,
@@ -120,6 +122,12 @@ const MOST_CANDIDATES = 5;
 const MOST_TYPOS = 2;
 const TYPO_SHARE = 4;
 
+/** A found title's pieces after its labels' prefixes, one piece the search never finds. */
+function prefixedParts(labels: readonly LabelLevel[], parts: readonly FoundPart[]): readonly FoundPart[] {
+	const prefix = labelsPrefix(labels);
+	return prefix === "" ? parts : [{ text: prefix, match: false }, ...parts];
+}
+
 /** The sections a search walks, in the order its results stand. */
 const SEARCH_ORDER: readonly SectionKey[] = ["inbox", "backlog", "soon", "soonFar", "soonNear", "now", "done"];
 
@@ -153,6 +161,8 @@ export class TaskReads {
 		private readonly source: ProjectSource = NO_PROJECT_SOURCE,
 		/** The host draws Rows (`ViewAsk.rows`, Decision 176). */
 		private readonly rows: boolean,
+		/** The titles drawn carry the labels' prefixes; the phone's door leaves them out (the app shows titles as written). */
+		private readonly labelPrefixes = true,
 	) {}
 
 	/** The projects of the tree read last, in its order: the Project page and the quick entry's Project button. */
@@ -477,7 +487,7 @@ export class TaskReads {
 			if (title || description || project) {
 				const hit: SearchHit = {
 					item: { ...found, card: ownCard(found) },
-					title: title ? matchParts(titleText, title.found) : [],
+					title: title ? prefixedParts(found.labels, matchParts(titleText, title.found)) : [],
 					project: project ? matchParts(projectText, project.found) : null,
 					projectPath: found.project?.path ?? null,
 					description: description ? snippetParts(descriptionText, description.found) : null,
@@ -770,7 +780,7 @@ export class TaskReads {
 
 	private itemLevels(index: ProjectIndex, mark = true): ItemLevels {
 		const settings = this.settings.get();
-		return itemLevels(usableLevels(settings.priorities), usableLabels(settings.labels), (name) => index.refOf(name, mark)!);
+		return itemLevels(usableLevels(settings.priorities), usableLabels(settings.labels), (name) => index.refOf(name, mark)!, this.labelPrefixes);
 	}
 
 	/** The projects the Project page offers, each with its depth: the screen's when it gives them, else the tree read last. */

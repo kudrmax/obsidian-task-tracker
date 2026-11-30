@@ -11,6 +11,7 @@ import { fitLevel, type GapPlace, gapOfPlace, type Header, type LevelCard, type 
 import { sameLine, samePlace } from "./taskKeys";
 import { fullTree } from "./fullTree";
 import { plainText } from "../domain/TaskText";
+import { type LabelLevel, prefixedTitle } from "../domain/Label";
 import { ENTRY_LISTS, type EntryList } from "./screenPlaces";
 import { type EntryPart, placementOfNewTask } from "./projectsEntry";
 import { entryPlaces, type PlaceChoice, placeChoices } from "./placeChoices";
@@ -196,14 +197,22 @@ export interface EntryState {
 }
 
 /**
- * A rename entered and not yet written: the task (`TaskItem.id`, and its key as read at the open), and the text its card
- * shows until the write is drawn, as `TaskItem.text` and `TaskItem.title` will read.
+ * A rename entered and not yet written: the task (`TaskItem.id`, and its key as read at the open), and what its card shows
+ * until the write is drawn: `text` as `TaskItem.text` will read, `title` as `TaskCard.title`, the prefixes of the labels
+ * the task keeps before it (one the rename adds shows its prefix once the write is drawn).
  */
 export interface PendingRename {
 	readonly id: string;
 	readonly key: TaskKey;
 	readonly text: string;
 	readonly title: string;
+}
+
+/** The task's labels a rename leaves on it: none under a priority, those of the draft's names it already has. */
+function keptLabels(item: TaskItem, draft: TaskDraft): readonly LabelLevel[] {
+	if (draft.priority !== null) return [];
+	const names = draft.labels;
+	return names === undefined ? item.labels : item.labels.filter((label) => names.includes(label.name));
 }
 
 /**
@@ -450,7 +459,7 @@ export class QuickEntry {
 
 	/** Every rename entered and not yet written, in the order entered, whether the field is still open or not. */
 	get renamed(): readonly PendingRename[] {
-		return this.session.jobs.flatMap((job) => (job.kind === "rename" ? [{ id: job.item.id, key: job.item.key, text: job.draft.text, title: plainText(job.draft.text) }] : []));
+		return this.session.jobs.flatMap((job) => (job.kind === "rename" ? [{ id: job.item.id, key: job.item.key, text: job.draft.text, title: prefixedTitle(keptLabels(job.item, job.draft), plainText(job.draft.text)) }] : []));
 	}
 
 	/** The renamed task, whose card every list hides while the rename is open, wherever the field stands (§4.8). */

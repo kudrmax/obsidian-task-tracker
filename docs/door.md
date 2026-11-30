@@ -775,7 +775,10 @@ The settings screen, every read and write but one, answered by the plugin's own 
 while within the form's `cardHeights` `{ min: 28, max: 40 }` and `cardGaps` `{ min: 0, max: 10 }`, else nothing), `setZoomLevels(text)` (Zoom
 levels as typed, the hour's heights: `"40, 80"` writes `[{ hourPx: 40 }, { hourPx: 80 }]`, the old `"28:60, 56:30"` reads
 too; text that is no list of positive whole numbers writes nothing), `renameLabel(index, title)`, `recolourLabel(index, color)` (any of the form's `labelSwatches`, `"clear"` included, or a
-code: `recolourLabel(0, "clear")` makes label 0 paint nothing), `removeLabel(index)`, `addLabel()` (never clear),
+code: `recolourLabel(0, "clear")` makes label 0 paint nothing), `setLabelPrefix(index, prefix)` (saved as typed in
+the label's `titlePrefix`: `setLabelPrefix(0, "🔥")`; the plugin's screen shows it before the title of a task with the
+label, the door's answers never do: every title, card and block the door gives is as written, and a label's `titlePrefix`
+in a task's `labels` is always `""`; a label never has a `prefix` key, which names a priority level), `removeLabel(index)`, `addLabel()` (never clear, no prefix),
 `moveLabel(from, to)`, `colourOf(text, shades)` (the preset a typed code is, by the shades the host draws presets in),
 `renamePreset(index, name)`, `removePreset(index)`, `addPreset()`, `movePreset(from, to)`, `setUngrouped(name)`,
 `setGoogleClientId(id)`, `setWorkCalendarFile(path)`, `typedColour(of, index, text, shades)` (a colour code typed for a
@@ -988,7 +991,7 @@ What a frontend calls itself, by the names in `contracts.ts` (a rule neither the
 as typed, `{ kind: "note", label, target }` for `[[target]]`, `[[target|label]]` and a markdown link to a note, `{ kind:
 "url", label, target }` for `[label](https://…)` and a bare address; a link's `label` is drawn in the accent and a tap on
 it opens `target`: a url as it is, a note by `notes.open(target, notes)`, the file the link resolves to; code spans,
-escapes and embeds stay text), `labelTitle`,
+escapes and embeds stay text), `labelTitle`, `prefixedTitle(labels, title)` (the labels' prefixes before a title, as the plugin shows it: the settings' preview card),
 `isPresetColor`, `usableColor` (a colour a level or a label may be drawn in: a preset or `#RRGGBB`; never `"clear"`),
 `placesInGap`, `canPick(from)` (Select tasks picks a card drawn at `from`, a `MenuFrom`: a list column's, never the
 timeline's, Done's, a stack's or the full screen's), Select tasks' picks (`Picks` `{ picking, picked, anchor }`: on or

@@ -489,6 +489,20 @@ ${line}`;
   function usableLabels(labels) {
     return labels.filter((label, i) => usableLabelName(label.name) && labels.findIndex((l) => l.name === label.name) === i);
   }
+  var EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[0-9#*]\uFE0F?\u20E3|\p{Emoji_Modifier}|[\u200D\uFE0E\uFE0F\u{E0020}-\u{E007F}])+$/u;
+  var HAS_EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
+  function emojiOnly(text) {
+    return EMOJI_ONLY.test(text) && HAS_EMOJI.test(text);
+  }
+  function labelsPrefix(labels) {
+    const prefixes = labels.map((label) => label.titlePrefix.trim()).filter((prefix) => prefix !== "");
+    if (prefixes.length === 0) return "";
+    const joined = prefixes.reduce((line, prefix, i) => line + (emojiOnly(prefixes[i - 1]) && emojiOnly(prefix) ? "" : " ") + prefix);
+    return `${joined} `;
+  }
+  function prefixedTitle(labels, title) {
+    return labelsPrefix(labels) + title;
+  }
   function usableLabelTag(tag) {
     return /^[^\s#/]+$/.test(tag);
   }
@@ -2617,6 +2631,7 @@ ${line}`;
       google: { ...DEFAULT_SETTINGS.google, ...s.google ?? {} },
       groups: { ...DEFAULT_SETTINGS.groups, ...s.groups ?? {} },
       soonSplit: s.soonSplit === true,
+      labels: labelsOf(s.labels),
       labelPaint: labelPaintOf(s.labelPaint),
       resultMark: typeof s.resultMark === "string" ? s.resultMark : DEFAULT_SETTINGS.resultMark,
       cardHeight: sizeOf(s.cardHeight, CARD_HEIGHTS, DEFAULT_SETTINGS.cardHeight),
@@ -2650,6 +2665,10 @@ ${line}`;
   function sizeOf(saved, bounds, fallback) {
     if (typeof saved !== "number" || !Number.isFinite(saved)) return fallback;
     return Math.min(bounds.max, Math.max(bounds.min, Math.round(saved)));
+  }
+  function labelsOf(saved) {
+    if (!Array.isArray(saved)) return DEFAULT_SETTINGS.labels;
+    return saved.map((label) => ({ ...label, titlePrefix: typeof label.titlePrefix === "string" ? label.titlePrefix : "" }));
   }
   function labelPaintOf(saved) {
     return LABEL_PAINTS.find((paint) => paint === saved) ?? DEFAULT_SETTINGS.labelPaint;
@@ -5346,10 +5365,11 @@ ${key.title}`.toLowerCase();
     return { done: counted.filter((s) => s.task.status === "done").length, total: counted.length };
   }
   var NO_LEVELS = { levelOf: () => null, labelsOf: () => [], projectsOf: () => [] };
-  function itemLevels(levels, labels, projectOf = (name) => ({ name, path: [name], note: null, canOpenNote: false, mark: true, folder: false })) {
+  function itemLevels(levels, labels, projectOf = (name) => ({ name, path: [name], note: null, canOpenNote: false, mark: true, folder: false }), prefixes = true) {
+    const shown3 = prefixes ? labels : labels.map((label) => ({ ...label, titlePrefix: "" }));
     return {
       levelOf: (prefix) => levels.find((l) => l.prefix === prefix) ?? null,
-      labelsOf: (names) => labels.filter((l) => names.includes(l.name)),
+      labelsOf: (names) => shown3.filter((l) => names.includes(l.name)),
       projectsOf: (names) => names.map(projectOf)
     };
   }
@@ -5361,17 +5381,20 @@ ${key.title}`.toLowerCase();
     }
     return null;
   }
+  function withPrefixes(item) {
+    return { text: prefixedTitle(item.labels, item.text), title: prefixedTitle(item.labels, item.title) };
+  }
   function marksOf2(item) {
     return { inProgress: item.status === "inProgress", hasDescription: item.description !== null };
   }
   function ownCard(item) {
-    return { text: item.text, title: item.title, over: null, step: null, ...marksOf2(item) };
+    return { ...withPrefixes(item), over: null, step: null, ...marksOf2(item) };
   }
   function cardOf2(item, step) {
-    return step ? { text: step.text, title: step.title, over: item.title, step, ...marksOf2(item) } : ownCard(item);
+    return step ? { ...withPrefixes(step), over: withPrefixes(item).title, step, ...marksOf2(item) } : ownCard(item);
   }
   function blockOf(item, step) {
-    return step ? { text: step.text, title: step.title, step } : { text: item.text, title: item.title, step: null };
+    return { ...withPrefixes(step ?? item), step };
   }
   function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayBoundary.MIDNIGHT, drawn = null) {
     const marks = marksOfTask(entry.task);
@@ -5385,13 +5408,14 @@ ${key.title}`.toLowerCase();
     const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
     const description = descriptionMarkdown(entry);
     const step = shown3 && itemWithId(allSubtasks, shown3.id);
-    const own = { text: entry.task.text, title: plainText(entry.task.text), status: entry.task.status, description };
+    const own = { text: entry.task.text, title: plainText(entry.task.text), labels, status: entry.task.status, description };
     const projects = levels.projectsOf(entry.projects);
     return {
       id: entry.id,
       key: keyOf(entry),
       text: entry.task.text,
-      title: plainText(entry.task.text),
+      title: own.title,
+      shownTitle: withPrefixes(own).title,
       status: entry.task.status,
       dueDate: entry.task.dueDate,
       slot: entry.task.slot,
@@ -5425,7 +5449,7 @@ ${key.title}`.toLowerCase();
       },
       card: cardOf2(own, step),
       block: blockOf(own, step),
-      firstStepCard: { text: "", title: "", over: own.title, step: null, ...marksOf2(own) },
+      firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf2(own) },
       drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
       subtasks: allSubtasks.filter((sub) => sub.open),
       allSubtasks,
@@ -5485,6 +5509,11 @@ ${key.title}`.toLowerCase();
     const place = samePlace2(parent, task.key) ? newSubtask : rows.find((row) => samePlace2(row.item.key, parent))?.newSubtask;
     if (!place) return null;
     return { at: { kind: "new", index: place.index, level: place.level }, pending: state.pending.map(({ text }) => ({ text, level: place.level })) };
+  }
+  function keptLabels(item, draft) {
+    if (draft.priority !== null) return [];
+    const names = draft.labels;
+    return names === void 0 ? item.labels : item.labels.filter((label) => names.includes(label.name));
   }
   function emptySession() {
     return { field: null, runs: {}, jobs: [], next: 0 };
@@ -5579,7 +5608,7 @@ ${key.title}`.toLowerCase();
     }
     /** Every rename entered and not yet written, in the order entered, whether the field is still open or not. */
     get renamed() {
-      return this.session.jobs.flatMap((job) => job.kind === "rename" ? [{ id: job.item.id, key: job.item.key, text: job.draft.text, title: plainText(job.draft.text) }] : []);
+      return this.session.jobs.flatMap((job) => job.kind === "rename" ? [{ id: job.item.id, key: job.item.key, text: job.draft.text, title: prefixedTitle(keptLabels(job.item, job.draft), plainText(job.draft.text)) }] : []);
     }
     /** The renamed task, whose card every list hides while the rename is open, wherever the field stands (§4.8). */
     get renaming() {
@@ -7009,6 +7038,9 @@ ${key.title}`.toLowerCase();
     recolourLabel(index, color) {
       return this.patchLabel(index, { color });
     }
+    setLabelPrefix(index, prefix) {
+      return this.patchLabel(index, { titlePrefix: prefix });
+    }
     removeLabel(index) {
       return this.saveLabels(this.settings.labels.filter((_, i) => i !== index));
     }
@@ -7017,7 +7049,7 @@ ${key.title}`.toLowerCase();
       let n = labels.length + 1;
       while (labels.some((l) => l.name === `Label_${n}`)) n++;
       const color = PRIORITY_COLORS.find((c) => !labels.some((l) => l.color === c)) ?? PRIORITY_COLORS[0];
-      return this.saveLabels([...labels, { name: `Label_${n}`, color }]);
+      return this.saveLabels([...labels, { name: `Label_${n}`, color, titlePrefix: "" }]);
     }
     moveLabel(from, to) {
       return this.saveLabels(moved(this.settings.labels, from, to));
@@ -7382,6 +7414,10 @@ ${key.title}`.toLowerCase();
   var MOST_CANDIDATES = 5;
   var MOST_TYPOS = 2;
   var TYPO_SHARE = 4;
+  function prefixedParts(labels, parts) {
+    const prefix = labelsPrefix(labels);
+    return prefix === "" ? parts : [{ text: prefix, match: false }, ...parts];
+  }
   var SEARCH_ORDER = ["inbox", "backlog", "soon", "soonFar", "soonNear", "now", "done"];
   function byQuality(a, b) {
     if (a.title === null !== (b.title === null)) return a.title ? -1 : 1;
@@ -7392,12 +7428,13 @@ ${key.title}`.toLowerCase();
     return { slot: item.slot, open: item.open };
   }
   var TaskReads = class {
-    constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows) {
+    constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows, labelPrefixes = true) {
       this.rules = rules;
       this.settings = settings;
       this.clock = clock;
       this.source = source;
       this.rows = rows;
+      this.labelPrefixes = labelPrefixes;
       /** A funnel list's column title: its name; the day's list draws the day's own. */
       this.columnTitle = (list) => list === "day" ? null : this.listName(list);
     }
@@ -7686,7 +7723,7 @@ ${key.title}`.toLowerCase();
         if (title || description || project) {
           const hit = {
             item: { ...found, card: ownCard(found) },
-            title: title ? matchParts(titleText, title.found) : [],
+            title: title ? prefixedParts(found.labels, matchParts(titleText, title.found)) : [],
             project: project ? matchParts(projectText, project.found) : null,
             projectPath: found.project?.path ?? null,
             description: description ? snippetParts(descriptionText, description.found) : null
@@ -7926,7 +7963,7 @@ ${key.title}`.toLowerCase();
     }
     itemLevels(index, mark = true) {
       const settings = this.settings.get();
-      return itemLevels(usableLevels(settings.priorities), usableLabels(settings.labels), (name) => index.refOf(name, mark));
+      return itemLevels(usableLevels(settings.priorities), usableLabels(settings.labels), (name) => index.refOf(name, mark), this.labelPrefixes);
     }
     /** The projects the Project page offers, each with its depth: the screen's when it gives them, else the tree read last. */
     projectChoices(screen) {
@@ -9330,7 +9367,7 @@ ${key.title}`.toLowerCase();
       this.store = store;
       this.identity = new TaskIdentity(context.ids);
       this.rules = new TaskRules(store, clock, this.identity, context.ids !== void 0, { list: () => context.projects ?? [], ready: () => true });
-      this.reads = new TaskReads(this.rules, store, clock, { tree: () => this.tree(), screen: () => this.projectsScreen }, true);
+      this.reads = new TaskReads(this.rules, store, clock, { tree: () => this.tree(), screen: () => this.projectsScreen }, true, false);
       this.writes = new TaskWrites(this.rules, this.reads);
       this.text = context.tasks ?? null;
     }
@@ -9781,6 +9818,7 @@ ${key.title}`.toLowerCase();
     "setZoomLevels",
     "renameLabel",
     "recolourLabel",
+    "setLabelPrefix",
     "removeLabel",
     "addLabel",
     "moveLabel",
@@ -9869,6 +9907,7 @@ ${key.title}`.toLowerCase();
     cardDue: (item, day) => cardDue(item, day ?? null),
     textParts,
     labelTitle,
+    prefixedTitle,
     isPresetColor,
     usableColor,
     placesInGap,

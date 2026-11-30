@@ -50,9 +50,14 @@ describe("settingsFrom", () => {
 
 	it("keep a label's clear colour; a priority's clear reads as no usable colour, as any unknown one", () => {
 		const saved = { labels: [{ name: "Skip", color: "clear" }], priorities: [{ prefix: "p1", color: "clear" }] };
-		expect(settingsFrom(saved).labels).toEqual([{ name: "Skip", color: "clear" }]);
-		expect(storedSettingsFrom(saved).labels).toEqual([{ name: "Skip", color: "clear" }]);
+		expect(settingsFrom(saved).labels).toEqual([{ name: "Skip", color: "clear", titlePrefix: "" }]);
+		expect(storedSettingsFrom(saved).labels).toEqual([{ name: "Skip", color: "clear", titlePrefix: "" }]);
 		expect(usableColor(settingsFrom(saved).priorities[0].color)).toBe(false);
+	});
+
+	it("read a label saved before prefixes with none, and keep a saved prefix as typed", () => {
+		const saved = { labels: [{ name: "Old", color: "red" }, { name: "Hot", color: "red", titlePrefix: "🔥 " }, { name: "Bad", color: "red", titlePrefix: 7 }] };
+		expect(settingsFrom(saved).labels.map((label) => label.titlePrefix)).toEqual(["", "🔥 ", ""]);
 	});
 
 	it("keeps the other nested keys when one is saved", () => {

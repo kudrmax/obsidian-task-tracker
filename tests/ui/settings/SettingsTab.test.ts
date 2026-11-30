@@ -389,7 +389,7 @@ describe("the settings tab: the priority levels", () => {
 });
 
 describe("the settings tab: the labels", () => {
-	const LABELED: FileSettings = { ...START, labels: [{ name: "focus", color: "red" }, { name: "skip", color: "clear" }] };
+	const LABELED: FileSettings = { ...START, labels: [{ name: "focus", color: "red", titlePrefix: "" }, { name: "skip", color: "clear", titlePrefix: "" }] };
 	const withLabels = (labels: FileSettings["labels"]) => JSON.stringify({ ...LABELED, labels }, null, 2);
 	const labelRows = () => levelRows().filter((row) => row.querySelector(".tc-label-name"));
 	const circles = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>(".tc-swatches > button")].map((b) => b.dataset.priority ?? b.getAttribute("aria-label"));
@@ -425,12 +425,23 @@ describe("the settings tab: the labels", () => {
 	it("takes the colour off by No colour, and gives it back by a circle", async () => {
 		labelRows()[0].querySelector<HTMLElement>("button[aria-label='No colour']")!.click();
 		await settled();
-		expect(disk.text).toBe(withLabels([{ name: "focus", color: "clear" }, LABELED.labels[1]]));
+		expect(disk.text).toBe(withLabels([{ name: "focus", color: "clear", titlePrefix: "" }, LABELED.labels[1]]));
 		expect(labelRows()[0].querySelector<HTMLElement>(".tc-level-preview")!.dataset.priority).toBeUndefined();
 		labelRows()[1].querySelector<HTMLElement>("button[data-priority='blue']")!.click();
 		await settled();
-		expect(disk.text).toBe(withLabels([{ name: "focus", color: "clear" }, { name: "skip", color: "blue" }]));
+		expect(disk.text).toBe(withLabels([{ name: "focus", color: "clear", titlePrefix: "" }, { name: "skip", color: "blue", titlePrefix: "" }]));
 		expect(labelRows()[1].querySelector<HTMLElement>(".tc-level-preview")!.dataset.priority).toBe("blue");
+	});
+
+	it("gives a label a Prefix field before its name, saved as typed, and a level none", async () => {
+		const prefix = (row: HTMLElement) => row.querySelector<HTMLInputElement>("input[aria-label='Prefix']");
+		const focus = labelRows()[0];
+		const fields = [...focus.querySelectorAll<HTMLInputElement>("input[type='text']")];
+		expect(fields.indexOf(prefix(focus)!)).toBe(fields.indexOf(focus.querySelector<HTMLInputElement>(".tc-label-name")!) - 1);
+		expect(prefix(focus)!.value).toBe("");
+		expect(prefix(focus)!.placeholder).toBe("Prefix");
+		expect(prefix(levelRows().find((row) => row.querySelector(".tc-level-prefix"))!)).toBeNull();
+		await writes(() => type(prefix(focus)!, "🔥 "), { labels: [{ ...LABELED.labels[0], titlePrefix: "🔥 " }, LABELED.labels[1]] });
 	});
 
 	it("previews a code typed for a label of no colour, and puts the plain card back when it does not read", async () => {

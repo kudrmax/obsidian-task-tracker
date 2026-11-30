@@ -3,7 +3,7 @@ import { MouseSensor, type MouseSensorOptions, type PointerActivationConstraint,
 /**
  * The drag's sensors as dnd-kit's custom sensors are made (its «Sensors» docs: a class implementing `SensorInstance` with
  * static `activators`), over dnd-kit's own mouse, touch and pointer sensors and their activation constraints, nothing of
- * theirs reached past their public constructor:
+ * theirs reached past their public constructor but the text selection's guard (`keepFieldCaret`, Decision 204):
  *
  * - nothing is lifted while a pinch, a resize or the divider holds the pointer (`busy`, the activators' filter);
  * - the mouse lifts a card once it moved, or once held still for the long press (then, let go unmoved, the card's menu
@@ -60,6 +60,24 @@ const ownPress = (event: Event, context: ActivatorContext | undefined): boolean 
 const ours = (options: unknown): PressOptions => options as PressOptions;
 const free = (options: unknown): boolean => !ours(options).busy();
 
+/** dnd-kit's guard against selecting the page's text while it carries (`removeTextSelection`, run on each `selectionchange`). */
+type SelectionGuard = { removeTextSelection: () => void };
+
+/**
+ * The guard clears the page's text only, never a field's caret (Decision 204, issue #58): dnd-kit keeps it 50 ms past the
+ * drop (its click guard), and a field the drop opened (the carried plus's) took the focus there and lost its caret.
+ */
+function keepFieldCaret(sensor: SensorInstance, doc: Document): void {
+	(sensor as unknown as SelectionGuard).removeTextSelection = () => {
+		const selection = doc.getSelection();
+		const anchor = selection?.anchorNode;
+		const at = anchor?.nodeType === Node.ELEMENT_NODE ? (anchor as Element) : (anchor?.parentElement ?? null);
+		if (selection && !at?.closest("[contenteditable]")) selection.removeAllRanges();
+	};
+}
+
+const pressedDocument = (props: SensorProps<unknown>): Document => (props.event.target as Node | null)?.ownerDocument ?? document;
+
 /** How the mouse lifts what it presses. */
 function mouseConstraint(active: UniqueIdentifier): PointerActivationConstraint {
 	if (active === PLUS) return { distance: MOVE_PX };
@@ -78,6 +96,7 @@ export class PressMouseSensor extends MouseSensor {
 			props.onStart(at);
 		};
 		super({ ...props, options: { ...props.options, activationConstraint: mouseConstraint(props.active) }, onStart });
+		keepFieldCaret(this, pressedDocument(props));
 	}
 }
 
@@ -102,7 +121,7 @@ export class PressTouchSensor implements SensorInstance {
 			props.onCancel();
 		};
 		presses.waiting = forget;
-		new TouchSensor({
+		const sensor = new TouchSensor({
 			...props,
 			options: { ...props.options, activationConstraint: activation },
 			onPending: (...args) => live && props.onPending(...args),
@@ -125,6 +144,7 @@ export class PressTouchSensor implements SensorInstance {
 				props.onCancel();
 			},
 		});
+		keepFieldCaret(sensor, pressedDocument(props));
 	}
 }
 
@@ -132,5 +152,6 @@ export class PlusTouchSensor extends PointerSensor {
 	static override activators = PointerSensor.activators.map((activator) => ({ ...activator, handler: (event: Parameters<typeof activator.handler>[0], options: Parameters<typeof activator.handler>[1]) => free(options) && event.nativeEvent.pointerType === "touch" && onPlus(event.nativeEvent) && activator.handler(event, options) }));
 	constructor(props: SensorProps<PointerSensorOptions>) {
 		super({ ...props, options: { ...props.options, activationConstraint: { distance: MOVE_PX } } });
+		keepFieldCaret(this, pressedDocument(props));
 	}
 }

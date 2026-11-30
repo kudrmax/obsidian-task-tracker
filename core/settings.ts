@@ -185,6 +185,7 @@ export function settingsFrom(saved: unknown): TaskCalendarSettings {
 		google: { ...DEFAULT_SETTINGS.google, ...(s.google ?? {}) },
 		groups: { ...DEFAULT_SETTINGS.groups, ...(s.groups ?? {}) },
 		soonSplit: s.soonSplit === true,
+		labels: labelsOf(s.labels),
 		labelPaint: labelPaintOf(s.labelPaint),
 		resultMark: typeof s.resultMark === "string" ? s.resultMark : DEFAULT_SETTINGS.resultMark,
 		cardHeight: sizeOf(s.cardHeight, CARD_HEIGHTS, DEFAULT_SETTINGS.cardHeight),
@@ -230,6 +231,12 @@ export function sizeOf(saved: unknown, bounds: { readonly min: number; readonly 
 }
 
 /** A paint as saved: one of the paints, or the default for anything else. */
+/** The labels as saved, each with its prefix, none for one saved before labels had them. */
+function labelsOf(saved: unknown): readonly LabelLevel[] {
+	if (!Array.isArray(saved)) return DEFAULT_SETTINGS.labels;
+	return saved.map((label: LabelLevel) => ({ ...label, titlePrefix: typeof label.titlePrefix === "string" ? label.titlePrefix : "" }));
+}
+
 export function labelPaintOf(saved: unknown): LabelPaint {
 	return LABEL_PAINTS.find((paint) => paint === saved) ?? DEFAULT_SETTINGS.labelPaint;
 }

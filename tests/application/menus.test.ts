@@ -13,8 +13,8 @@ const soon = (extra: Partial<TaskItem> = {}) => item({ key: { section: "soon", i
 const P1 = { prefix: "p1", color: "red" } as const;
 const P2 = { prefix: "p2", color: "orange" } as const;
 const LEVELS = [P1, P2];
-const RED = { name: "Важное", color: "red" } as const;
-const BLUE = { name: "Срочное", color: "blue" } as const;
+const RED = { name: "Важное", color: "red", titlePrefix: "" } as const;
+const BLUE = { name: "Срочное", color: "blue", titlePrefix: "" } as const;
 const LABELS = [RED, BLUE];
 const ids = (task: TaskItem) => quickMoves(task, T).map((move) => move.id);
 
@@ -90,7 +90,7 @@ describe("the labels", () => {
 	});
 
 	it("carry a clear label's colour as it is, for the frontends to draw untinted", () => {
-		const skip = { name: "Skip", color: "clear" } as const;
+		const skip = { name: "Skip", color: "clear", titlePrefix: "" } as const;
 		expect(taskMenu([item({ labels: [skip] })], T, [], [skip, RED], null).labels.tiles).toEqual([{ label: skip, on: true }, { label: RED, on: false }]);
 	});
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelNameOf, labelsOfText, labelTitle, toggledLabel, usableLabels } from "../../core/domain/Label";
+import { type LabelLevel, labelNameOf, labelsOfText, labelTitle, prefixedTitle, sameLabels, toggledLabel, usableLabels } from "../../core/domain/Label";
 import { formatTaskLine, parseTaskLine, type Markers } from "../../core/domain/TaskLine";
 
 const M: Markers = { dueDate: "📅", slot: "⏰", priorities: ["p1"], labelTag: "label", labels: ["Важное", "Срочное", "Приоритет_1"] };
@@ -51,8 +51,8 @@ describe("names", () => {
 	});
 
 	it("uses a one-word name without #, the first of two alike", () => {
-		const labels = [{ name: "A", color: "red" }, { name: "", color: "red" }, { name: "#B", color: "red" }, { name: "A", color: "blue" }] as const;
-		expect(usableLabels(labels)).toEqual([{ name: "A", color: "red" }]);
+		const labels = [{ name: "A", color: "red", titlePrefix: "" }, { name: "", color: "red", titlePrefix: "" }, { name: "#B", color: "red", titlePrefix: "" }, { name: "A", color: "blue", titlePrefix: "" }] as const;
+		expect(usableLabels(labels)).toEqual([{ name: "A", color: "red", titlePrefix: "" }]);
 	});
 
 	it("toggles a label on at the end, off where it is", () => {
@@ -61,3 +61,50 @@ describe("names", () => {
 	});
 });
 
+
+describe("a title with its labels' prefixes", () => {
+	const label = (titlePrefix: string): LabelLevel => ({ name: `L${titlePrefix}`, color: "red", titlePrefix });
+
+	it("joins two emoji with no space, then one space before the title", () => {
+		expect(prefixedTitle([label("🔥"), label("⏰")], "Задача")).toBe("🔥⏰ Задача");
+	});
+
+	it("puts one space between an emoji and a word, either way round", () => {
+		expect(prefixedTitle([label("🔥"), label("СРОЧНО")], "Задача")).toBe("🔥 СРОЧНО Задача");
+		expect(prefixedTitle([label("СРОЧНО"), label("🔥")], "Задача")).toBe("СРОЧНО 🔥 Задача");
+	});
+
+	it("puts one space between two words", () => {
+		expect(prefixedTitle([label("СРОЧНО"), label("ВАЖНО")], "Задача")).toBe("СРОЧНО ВАЖНО Задача");
+	});
+
+	it("leaves the title alone without a prefix, and never starts with a space", () => {
+		expect(prefixedTitle([], "Задача")).toBe("Задача");
+		expect(prefixedTitle([label("")], "Задача")).toBe("Задача");
+		expect(prefixedTitle([label("  "), label("🔥")], "Задача")).toBe("🔥 Задача");
+	});
+
+	it("takes each prefix trimmed, whatever spaces were typed around it", () => {
+		expect(prefixedTitle([label(" 🔥 "), label("⏰  ")], "Задача")).toBe("🔥⏰ Задача");
+		expect(prefixedTitle([label("СРОЧНО "), label(" ВАЖНО")], "Задача")).toBe("СРОЧНО ВАЖНО Задача");
+	});
+
+	it("reads emoji of joined, varied, toned, keycap and flag kinds as emoji", () => {
+		for (const emoji of ["👨‍👩‍👧", "❤️", "👍🏽", "1️⃣", "🇷🇺", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "🔥⏰"]) {
+			expect(prefixedTitle([label(emoji), label("🔥")], "A")).toBe(`${emoji}🔥 A`);
+		}
+	});
+
+	it("reads digits, signs and a word with an emoji as words", () => {
+		for (const word of ["1", "#", "!!", "🔥x"]) {
+			expect(prefixedTitle([label(word), label("🔥")], "A")).toBe(`${word} 🔥 A`);
+		}
+	});
+});
+
+describe("sameLabels", () => {
+	it("tells labels apart by their prefix", () => {
+		expect(sameLabels([{ name: "A", color: "red", titlePrefix: "🔥" }], [{ name: "A", color: "red", titlePrefix: "" }])).toBe(false);
+		expect(sameLabels([{ name: "A", color: "red", titlePrefix: "🔥" }], [{ name: "A", color: "red", titlePrefix: "🔥" }])).toBe(true);
+	});
+});
