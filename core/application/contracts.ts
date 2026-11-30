@@ -2413,7 +2413,12 @@ export interface SettingsService {
 	setCardGap(px: number): Promise<void>;
 	/** Written when the text reads as the hour's heights (`parseZoomLevels`). */
 	setZoomLevels(text: string): Promise<void>;
-	/** The name as shown, its spaces written as underscores. */
+	/** Why a label can't take the name as typed (blank, with `#`, another label's), in the settings' words; null: it can. */
+	refusedLabelName(index: number, title: string): string | null;
+	/**
+	 * The name as shown, its spaces written as underscores, and every task's tag of the label renamed with it, so the tasks
+	 * keep it. A refused name (`refusedLabelName`) writes nothing.
+	 */
 	renameLabel(index: number, title: string): Promise<void>;
 	/** Any of the form's `labelSwatches` or a code; `CLEAR_COLOR` makes the label paint nothing. */
 	recolourLabel(index: number, color: LabelColor): Promise<void>;

@@ -314,6 +314,13 @@ class Call {
 		if (text !== this.text) this.setText(text, false);
 	}
 
+	/** A label's tags renamed with its name (`LabelTagRenames`), at once and no step: its tasks keep the label. */
+	renameLabelTags(from: string, to: string): void {
+		if (this.text === null) return;
+		const text = this.rules.change(this.text, (doc) => doc.renamedLabel(from, to)).text;
+		if (text !== this.text) this.setText(text, false);
+	}
+
 	/** The file tidied for today, as the plugin's service writes it before a screen: no step. */
 	normalize(): void {
 		if (this.text === null || !this.rules.read(this.text).changed) return;
@@ -771,6 +778,7 @@ const SETTINGS_METHODS: readonly string[] = [
 	"renameLabel",
 	"recolourLabel",
 	"setLabelPrefix",
+	"refusedLabelName",
 	"removeLabel",
 	"addLabel",
 	"moveLabel",

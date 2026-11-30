@@ -519,6 +519,11 @@ export class TaskServiceImpl implements TaskService {
 		await this.mutate((doc) => doc.renamedSoonPart(from, to), false);
 	}
 
+	/** A label's tags renamed with its name in the settings (`LabelTagRenames`): its tasks keep it; no step of undo, as above. */
+	async renameLabelTags(from: string, to: string): Promise<void> {
+		await this.mutate((doc) => doc.renamedLabel(from, to), false);
+	}
+
 	placementTitle(placement: Placement): string {
 		return this.reads.placementTitle(placement);
 	}

@@ -48,6 +48,11 @@ export interface SoonPartHeadings {
 	renameSoonPart(from: string, to: string): Promise<void> | void;
 }
 
+/** The tasks file's tags of a label, renamed with the label in the settings: `#<tag>/from` becomes `#<tag>/to`, no step of undo. */
+export interface LabelTagRenames {
+	renameLabelTags(from: string, to: string): Promise<void> | void;
+}
+
 /** Google's login: the refresh token kept in the settings. Implemented by GoogleAuth. */
 export interface GoogleLogin {
 	isLoggedIn(): boolean;

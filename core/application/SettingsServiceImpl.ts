@@ -1,9 +1,9 @@
 import { googleLoggedIn } from "./googleLogin";
-import { LABEL_SWATCHES, type LabelColor, labelNameOf, usableLabelTag } from "../domain/Label";
+import { LABEL_SWATCHES, type LabelColor, labelNameOf, usableLabelName, usableLabelTag } from "../domain/Label";
 import { hexColor, type PresetColor } from "../domain/Priority";
 import { CARD_GAPS, CARD_HEIGHTS, DEFAULT_SETTINGS, type GoogleSettings, type GroupSettings, LABEL_PAINTS, type LabelLevel, PRIORITY_COLORS, type PriorityLevel, type SectionNames, type TaskCalendarSettings } from "../settings";
 import type { CountField, DayStartChoice, Marker, PriorityColor, SecretField, SectionNameRefusal, SettingsForm, SettingsService } from "./contracts";
-import type { SettingsStore, SoonPartHeadings } from "./ports";
+import type { LabelTagRenames, SettingsStore, SoonPartHeadings } from "./ports";
 import { formatZoomLevels, parseZoomLevels } from "./timelineZoom";
 import { minutesToHHMM } from "../domain/LocalDate";
 
@@ -40,10 +40,10 @@ const DAY_START_CHOICES: readonly DayStartChoice[] = DAY_START_HOURS.map((hour) 
 
 /** The settings tab's commands over the settings store; see SettingsService. */
 export class SettingsServiceImpl implements SettingsService {
-	/** `headings`: the tasks file's, so a part renamed keeps its tasks; none, the setting alone (a host that renames them itself). */
+	/** `file`: the tasks file, so a part or a label renamed keeps its tasks; none, the setting alone (a host that renames them itself). */
 	constructor(
 		private readonly store: SettingsStore,
-		private readonly headings: SoonPartHeadings | null = null,
+		private readonly file: (SoonPartHeadings & LabelTagRenames) | null = null,
 	) {}
 
 	form(): SettingsForm {
@@ -110,7 +110,7 @@ export class SettingsServiceImpl implements SettingsService {
 		const from = this.settings.sections[key];
 		const to = name.trim();
 		if (to === "" || to === from) return;
-		const renamed = this.headings?.renameSoonPart(from, to);
+		const renamed = this.file?.renameSoonPart(from, to);
 		if (renamed) await renamed;
 		await this.store.update({ sections: { ...this.settings.sections, [key]: to } });
 	}
@@ -182,8 +182,31 @@ export class SettingsServiceImpl implements SettingsService {
 		if (zoomLevels) await this.store.update({ zoomLevels });
 	}
 
-	renameLabel(index: number, title: string): Promise<void> {
-		return this.patchLabel(index, { name: labelNameOf(title) });
+	refusedLabelName(index: number, title: string): string | null {
+		const name = labelNameOf(title);
+		if (name === "") return "A label needs a name";
+		if (!usableLabelName(name)) return "A label's name can't have #";
+		const taken = this.settings.labels.find((label, i) => i !== index && label.name === name);
+		return taken ? `${title.trim()} already names a label` : null;
+	}
+
+	async renameLabel(index: number, title: string): Promise<void> {
+		const from = this.settings.labels[index]?.name;
+		const to = labelNameOf(title);
+		if (from === undefined || to === from || this.refusedLabelName(index, title)) return;
+		const renamed = this.file?.renameLabelTags(from, to);
+		if (renamed) await renamed;
+		const labels = this.settings.labels.map((label, i) => (i === index ? { ...label, name: to } : label));
+		await this.store.update({ labels, assistant: this.assistantWithLabel(from, to) });
+	}
+
+	/** The assistant's options that chose the label `from` (Best task's Label, Skip label) choosing it by its new name. */
+	private assistantWithLabel(from: string, to: string): TaskCalendarSettings["assistant"] {
+		const assistant = this.settings.assistant;
+		const options = Object.fromEntries(
+			Object.entries(assistant.options).map(([action, chosen]) => [action, Object.fromEntries(Object.entries(chosen).map(([key, value]) => [key, value === from ? to : value]))]),
+		);
+		return { ...assistant, options };
 	}
 
 	recolourLabel(index: number, color: LabelColor): Promise<void> {

@@ -6,6 +6,7 @@ import { el } from "./dom";
 import { mountSortableRows } from "../engine/drag/SortableRows";
 import { DURATION, tokenMs } from "../shared/design";
 import { SettingsPage } from "./SettingsPage";
+import { RenameModal } from "./RenameModal";
 import { AssistantSettingsPage } from "./AssistantPage";
 
 export interface SettingsTabDeps {
@@ -42,6 +43,11 @@ interface ColourRows<C extends LabelColor> {
 	readonly swatches: readonly C[];
 	readonly nameClass: string;
 	rename(index: number, name: string): Promise<void>;
+	/**
+	 * A label's name changes only in a window of its own, opened by its Rename button or a tap on the name, since it renames the tasks' tags too
+	 * (`SettingsService.renameLabel`); why a name is refused. A level's is typed in its field.
+	 */
+	readonly renamedByButton?: { refused(index: number, name: string): string | null };
 	recolour(index: number, color: C | PriorityColor): Promise<void>;
 	/** A code typed for its colour and left: the colour to write, null for none (`SettingsService.typedColour`). */
 	typed(index: number, text: string): PriorityColor | null;
@@ -236,6 +242,7 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 			move: (from, to) => this.service.moveLabel(from, to),
 			preview: (index, color) => showPriorityColors(this.settings.priorities, this.settings.labels.map((label, i) => (i === index ? { ...label, color } : label))),
 			deleteTooltip: "Delete label",
+			renamedByButton: { refused: (index, name) => this.service.refusedLabelName(index, name) },
 			prefix: {
 				value: (index) => labels[index].titlePrefix,
 				set: (index, prefix) => this.service.setLabelPrefix(index, prefix),
@@ -278,8 +285,21 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 				field.inputEl.addClass("tc-label-prefix");
 				field.inputEl.setAttribute("aria-label", "Prefix");
 			}
-			const name = new TextComponent(row).setValue(level.name).onChange((value) => void spec.rename(at(), value));
+			const name = new TextComponent(row).setValue(level.name);
 			name.inputEl.addClass(spec.nameClass);
+			const byButton = spec.renamedByButton;
+			if (byButton) {
+				const ask = () =>
+					new RenameModal(this.app, {
+						title: "Rename label",
+						name: level.name,
+						refused: (typed) => byButton.refused(at(), typed),
+						rename: (typed) => this.redrawn(spec.rename(at(), typed)),
+					}).open();
+				name.inputEl.readOnly = true;
+				name.inputEl.addEventListener("click", ask);
+				new ExtraButtonComponent(row).setIcon("pencil").setTooltip("Rename label").onClick(ask).extraSettingsEl.addClass("tc-label-rename");
+			} else name.onChange((value) => void spec.rename(at(), value));
 			const swatches = row.createDiv("tc-swatches");
 			for (const color of spec.swatches) {
 				const tint = tintOf(color);
