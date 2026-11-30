@@ -1,18 +1,13 @@
 import { type LabelColor, type LabelLevel, type LabelPaint, PRIORITY_COLORS, type PriorityColor, type PriorityLevel, shadesOf, usableColor } from "../../../core/application/contracts";
+import { LABEL_SLOTS } from "../shared/design";
 import { onWindowDocument, windowDocuments } from "./windowDocuments";
 
 export { inkOf, type PriorityShades, shadesOf } from "../../../core/application/contracts";
+export { LABEL_SLOTS } from "../shared/design";
 
 /** The properties each colour's rule sets, which the stylesheet's rules read. */
 const PROPERTY = { ink: "--tc-priority-ink", fill: "--tc-priority-fill", meta: "--tc-priority-meta" } as const;
 
-/** A card of several labels carries the n-th one's colour in `attribute`; the stylesheet reads its fill as `fill`. One slot for each of the core's `MOST_CARD_COLORS`. */
-export const LABEL_SLOTS = [
-	{ attribute: "data-label0", fill: "--tc-label-fill-0" },
-	{ attribute: "data-label1", fill: "--tc-label-fill-1" },
-	{ attribute: "data-label2", fill: "--tc-label-fill-2" },
-	{ attribute: "data-label3", fill: "--tc-label-fill-3" },
-] as const;
 
 /** The colour a level or a label paints: none for a label of no colour, or of one that can't be drawn (a code written by hand wrong). */
 export function tintOf(color: LabelColor | undefined): PriorityColor | undefined {

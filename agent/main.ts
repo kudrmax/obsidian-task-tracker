@@ -78,6 +78,8 @@ function answer(agent: AgentReads, p: Parsed): Promise<unknown> {
 			return agent.search(all(p, "the text to search"));
 		case "task":
 			return agent.task(one(p, "a task's ref"));
+		case "conflicts":
+			return none(p) ?? agent.conflicts();
 		case "help":
 			return agent.help();
 		default:

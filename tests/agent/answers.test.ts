@@ -360,7 +360,7 @@ describe("help and failures", () => {
 	it("help: the commands, the words, Max's levels and labels in their order, and what the assistant's labels mean", async () => {
 		const { answer, code } = await run(makeVault(), ["help"]);
 		expect(code).toBe(0);
-		expect(answer.commands.map((c: { command: string }) => c.command.split(" ")[0])).toEqual(["today", "day", "week", "soon", "inbox", "backlog", "all", "projects", "project", "search", "task", "help"]);
+		expect(answer.commands.map((c: { command: string }) => c.command.split(" ")[0])).toEqual(["today", "day", "week", "soon", "inbox", "backlog", "all", "projects", "project", "search", "task", "conflicts", "help"]);
 		expect(answer.places.map((p: { place: string }) => p.place)).toEqual(["inbox", "backlog", "soon", "today", "day", "done"]);
 		expect(answer.places[4].means).toMatch(/never in Soon/);
 		expect(answer.priorities).toEqual([

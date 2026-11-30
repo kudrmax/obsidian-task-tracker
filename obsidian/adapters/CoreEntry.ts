@@ -200,15 +200,15 @@ export class CoreEntry {
 		this.field = after ? this.nextOf(field, after) : null;
 		return {
 			write: written ? this.queue.idle().then(() => this.refresh()) : null,
-			face: renamed && pending && written ? this.pendingFace(this.drawing.face(renamed, null), pending.title, before.marks.tint) : null,
+			face: renamed && pending && written ? this.pendingFace(this.drawing.face(renamed, null), pending.title, before.marks.colors) : null,
 			next: this.field,
 			draft: after ? this.draftOf(after) : NO_DRAFT,
 		};
 	}
 
 	/** A renamed card as it shows until the write is drawn (F298): its new title, and its title's line with it where it shows no step. */
-	private pendingFace(face: CardFace, title: string, color: string | null): CardFace {
-		return { ...face, title, color, parts: face.step === null ? textParts(title) : face.parts };
+	private pendingFace(face: CardFace, title: string, colors: readonly string[]): CardFace {
+		return { ...face, title, colors, parts: face.step === null ? textParts(title) : face.parts };
 	}
 
 	/**

@@ -377,7 +377,7 @@ export class QuickEntry {
 		if (!field) return null;
 		const task = !field.section;
 		const typed = this.tasks.draftMarks(field.text, field.priority, field.labels);
-		const marks = task ? typed : { ...typed, tint: null };
+		const marks = task ? typed : { ...typed, tint: null, colors: [] };
 		const shownPlace = task ? this.shownPlace(field) : null;
 		const run = this.run(field.run);
 		const shifts = this.mayShift(field);
