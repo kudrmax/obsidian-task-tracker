@@ -39,7 +39,7 @@ describe("the menu's Section page (F121)", () => {
 		expect(layerOf(store.getState().layers, "menu")).toBeNull();
 		store.getState().layerGone();
 		await wait();
-		expect(source.fileText()).toMatch(new RegExp(`## Inbox[\\s\\S]*### Morning\\n- \\[ \\] (?:p\\d )?${task.title}`));
+		expect(source.fileText()).toMatch(new RegExp(`## Inbox[\\s\\S]*#### Morning\\n- \\[ \\] (?:p\\d )?${task.title}`));
 	});
 
 	it("New section: the menu closes, the task waits for the name; Escape puts it back, a name makes the section with the task in it", async () => {
@@ -59,7 +59,7 @@ describe("the menu's Section page (F121)", () => {
 		store.getState().endNewSection("Дача");
 		await wait();
 		expect(store.getState().namingSection).toBeNull();
-		expect(source.fileText()).toMatch(new RegExp(`### Дача\\n- \\[ \\] (?:p\\d )?${task.title}`));
+		expect(source.fileText()).toMatch(new RegExp(`#### Дача\\n- \\[ \\] (?:p\\d )?${task.title}`));
 	});
 
 	it("is not offered where the column shows no sections (the calendar)", async () => {

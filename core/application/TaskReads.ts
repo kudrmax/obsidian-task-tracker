@@ -7,7 +7,8 @@ import { priorityOfTitle, withPriority } from "../domain/Priority";
 import { backlogList, dayList, inboxList, slottedOn, soonWithoutDate } from "../domain/queries";
 import { FuzzyQuery, lettersApart, matchParts, plainDescription, snippetParts, type TextMatch } from "../domain/search";
 import { plainText } from "../domain/TaskText";
-import { isOpen, type LocalDate, type SectionKey, type Slot } from "../domain/Task";
+import type { PerList, PerSection, SoonPart } from "./contracts";
+import { isOpen, isSoon, type LocalDate, type SectionKey, type Slot } from "../domain/Task";
 import { descriptionMarkdown } from "../domain/description";
 import { flatten, type TaskDocument, type TaskEntry } from "../domain/TaskDocument";
 import { type LabelLevel, type PriorityLevel, usableLabels, usableLevels } from "../settings";
@@ -62,6 +63,8 @@ import { filterTest, hasSubprojects, noteProject } from "./projectFilter";
 import { firstViewOf, viewChoice } from "./viewModes";
 import { panelReason } from "./projectsCarry";
 import { funnelPlaceOf } from "./screenPlaces";
+import { entryPlaces } from "./placeChoices";
+import { type FunnelModel, funnelModel } from "./funnelModel";
 import type { ListedTasks } from "./assistant/tasks";
 import type { PlusChoice, ViewChoice, ViewMode } from "./contracts";
 
@@ -108,7 +111,7 @@ function sectionsOf(doc: TaskDocument, list: GroupedList): readonly ListSection[
 }
 
 /** The lists of open tasks, in the order the funnel walks them before it sorts them by place. */
-const OPEN_ORDER: readonly SectionKey[] = ["inbox", "backlog", "now", "soon"];
+const OPEN_ORDER: readonly SectionKey[] = ["inbox", "backlog", "now", "soon", "soonFar", "soonNear"];
 
 /** The most names an unknown project's answer offers instead. */
 const MOST_CANDIDATES = 5;
@@ -117,7 +120,7 @@ const MOST_TYPOS = 2;
 const TYPO_SHARE = 4;
 
 /** The sections a search walks, in the order its results stand. */
-const SEARCH_ORDER: readonly SectionKey[] = ["inbox", "backlog", "soon", "now", "done"];
+const SEARCH_ORDER: readonly SectionKey[] = ["inbox", "backlog", "soon", "soonFar", "soonNear", "now", "done"];
 
 interface RankedHit {
 	readonly hit: SearchHit;
@@ -189,7 +192,7 @@ export class TaskReads {
 		const node = chosenNode(state, tree);
 		const filter = node === null ? null : this.filterOf(node, tree, s?.doc ?? null, true);
 		const closed = node !== null && nodeHeader(node, tree, s?.doc ?? null).closed;
-		const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows });
+		const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows, split: this.split() });
 		const reason = panelReason(state);
 		return {
 			filter,
@@ -198,7 +201,7 @@ export class TaskReads {
 			plus: plusOf(view.mode, reason !== null),
 			topRow: node !== null || view.mode !== "twoColumns",
 			searchPaths: searchShowsPaths(node),
-			place: funnelPlaceOf(state.place),
+			place: funnelPlaceOf(state.place, this.split()),
 		};
 	}
 
@@ -210,7 +213,7 @@ export class TaskReads {
 		const view = (s: Snapshot | null, at: ProjectsNodeId | null) => {
 			const tree = s ? projectTreeOf(s.doc) : ProjectTree.EMPTY;
 			const closed = at !== null && nodeHeader(at, tree, s?.doc ?? null).closed;
-			return viewChoice(this.source.screen(), { node: at, closed, wide, note, title: this.columnTitle, branches: hasSubprojects(at, tree, s?.doc ?? null), rows: this.rows });
+			return viewChoice(this.source.screen(), { node: at, closed, wide, note, title: this.columnTitle, branches: hasSubprojects(at, tree, s?.doc ?? null), rows: this.rows, split: this.split() });
 		};
 		return { reads: true, tidies: true, missing: () => view(null, null), answer: (s) => view(s, node) };
 	}
@@ -226,14 +229,14 @@ export class TaskReads {
 		if (name === null) return null;
 		const node = projectNodeOf(name);
 		const closed = nodeHeader(node, tree, s.doc).closed;
-		const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc), rows: this.rows });
-		return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: searchShowsPaths(node), place: funnelPlaceOf(this.source.screen().place) };
+		const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc), rows: this.rows, split: this.split() });
+		return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: searchShowsPaths(node), place: funnelPlaceOf(this.source.screen().place, this.split()) };
 	}
 
 	/** The view before the first read: the device's state alone (`firstViewOf`). */
 	firstView(wide: boolean, note: boolean): ViewChoice {
 		const state = this.source.screen();
-		return firstViewOf(state, wide, note, this.columnTitle, hasSubprojects(state.selected, this.source.tree(), null), this.rows);
+		return firstViewOf(state, wide, note, this.columnTitle, hasSubprojects(state.selected, this.source.tree(), null), this.rows, this.split());
 	}
 
 	/** The device's Subprojects setting (`subprojectsOn`): what every filtered read and write goes by. */
@@ -255,7 +258,7 @@ export class TaskReads {
 		const screen = this.screenOf(s, item);
 		const tree = projectTreeOf(s.doc);
 		const closed = at.node !== null && nodeHeader(at.node, tree, s.doc).closed;
-		const view = viewChoice(this.source.screen(), { node: at.node, closed, wide: at.wide, note: at.note, title: this.columnTitle, branches: hasSubprojects(at.node, tree, s.doc), rows: this.rows });
+		const view = viewChoice(this.source.screen(), { node: at.node, closed, wide: at.wide, note: at.note, title: this.columnTitle, branches: hasSubprojects(at.node, tree, s.doc), rows: this.rows, split: this.split() });
 		if (screen.kind === "list" && screen.list === "done" && !view.ribbon) return { kind: "full" };
 		return { kind: "screen", screen, clearsFilter: this.filterHides(s, item, at.node) };
 	}
@@ -313,7 +316,8 @@ export class TaskReads {
 		const shown = (entries: readonly TaskEntry[]) => entries.filter(shows).map(item);
 		const day = { date, list: shown(dayList(doc, date, today, boundary)), slotted: shown(slottedOn(doc, date, boundary)) };
 		const sections = this.listSections(s);
-		const view = { soon: shown(soonWithoutDate(doc)), inbox: shown(inboxList(doc)), backlog: shown(backlogList(doc)) };
+		const parts = doc.soonSplit() ? { soonFar: shown(soonWithoutDate(doc, "soonFar")), soonNear: shown(soonWithoutDate(doc, "soonNear")) } : {};
+		const view = { soon: shown(soonWithoutDate(doc)), ...parts, inbox: shown(inboxList(doc)), backlog: shown(backlogList(doc)) };
 		return {
 			day,
 			...view,
@@ -327,13 +331,19 @@ export class TaskReads {
 		};
 	}
 
-	/** What a drop on each column's title means: into its list; a day without sections, its end. */
+	/**
+	 * What a drop on each column's title means: into its list; a day without sections, its end. A Soon the screen does not
+	 * draw (a part while Soon is whole, Soon while it is split) means the Soon drawn in its place: Soon, or the near part.
+	 */
 	private titleDrops(date: LocalDate): Readonly<Record<DropColumn, DropTo>> {
 		const title = (list: GroupedList, day: LocalDate | null): DropTo => ({ kind: "title", list, date: day });
 		const day = this.columnSections("day", date);
+		const split = this.split();
 		return {
 			day: day ? title(day.list, day.date) : { kind: "list", column: "day", before: null },
-			soon: title("soon", null),
+			soon: title(split ? "soonNear" : "soon", null),
+			soonFar: title(split ? "soonFar" : "soon", null),
+			soonNear: title(split ? "soonNear" : "soon", null),
 			inbox: title("inbox", null),
 			backlog: title("backlog", null),
 		};
@@ -341,10 +351,12 @@ export class TaskReads {
 
 	/** The screen without a tasks file: nothing in any list, and no calendars beside nothing. */
 	missingScreen(date: LocalDate): ScreenView {
-		const none = { inbox: [], backlog: [], soon: [], now: [] };
+		const parts = this.split() ? { soonFar: [], soonNear: [] } : {};
+		const none = { inbox: [], backlog: [], soon: [], ...parts, now: [] };
 		return {
 			day: { date, list: [], slotted: [] },
 			soon: [],
+			...parts,
 			inbox: [],
 			backlog: [],
 			done: [],
@@ -364,7 +376,7 @@ export class TaskReads {
 
 	/** Every task of each list, each with its subtasks, Today's and Soon's columns as `screen` draws them on today, and today, the file tidied first: what the assistant reads. No file: everything empty. */
 	listedRead(): Read<ListedTasks> {
-		const lists = (of: (key: SectionKey) => readonly TaskItem[]) => Object.fromEntries(SEARCH_ORDER.map((key) => [key, of(key)])) as Record<SectionKey, readonly TaskItem[]>;
+		const lists = (of: (key: SectionKey) => readonly TaskItem[]) => Object.fromEntries(this.searchOrder().map((key) => [key, of(key)])) as PerSection<readonly TaskItem[]>;
 		return {
 			reads: true,
 			tidies: true,
@@ -372,14 +384,16 @@ export class TaskReads {
 			answer: (s) => {
 				const item = this.itemOf(s!.today, s!.doc);
 				const screen = this.screen(s!, s!.today);
-				const columns = { today: [...screen.day.list, ...screen.day.slotted], soon: screen.soon };
+				const columns = { today: [...screen.day.list, ...screen.day.slotted], soon: [...screen.soon, ...(screen.soonFar ?? []), ...(screen.soonNear ?? [])] };
 				return { today: s!.today, lists: lists((key) => s!.doc.tasks(key).map(item)), columns };
 			},
 		};
 	}
 
+	/** Soon's tasks without a date; split, the far part's then the near part's. */
 	soonWithoutDateView({ doc, today }: Snapshot): readonly TaskItem[] {
-		return soonWithoutDate(doc).map(this.itemOf(today, doc));
+		const parts: readonly ("soonFar" | "soonNear")[] = doc.soonSplit() ? ["soonFar", "soonNear"] : [];
+		return [...soonWithoutDate(doc), ...parts.flatMap((part) => soonWithoutDate(doc, part).filter((e) => e.section === part))].map(this.itemOf(today, doc));
 	}
 
 	inboxView({ doc, today }: Snapshot): readonly TaskItem[] {
@@ -399,15 +413,24 @@ export class TaskReads {
 	}
 
 	/** The sections the menus offer on the screen. */
-	private offerOf({ doc, today, boundary }: Snapshot, date: LocalDate, sections: Readonly<Record<GroupedList, readonly ListSection[]>>): SectionOffer {
+	private offerOf({ doc, today, boundary }: Snapshot, date: LocalDate, sections: PerList<readonly ListSection[]>): SectionOffer {
 		const { presets, ungrouped } = this.settings.get().groups;
-		const shown = [...dayList(doc, date, today, boundary), ...soonWithoutDate(doc), ...inboxList(doc), ...backlogList(doc)];
-		const names = (list: GroupedList) => offeredNames(shownSections(shown.filter((entry) => entry.section === list).map((entry) => entry.group), sections[list]), presets, ungrouped);
-		return { lists: { now: names("now"), soon: names("soon"), inbox: names("inbox"), backlog: names("backlog") }, ungrouped };
+		const parts: readonly SoonPart[] = doc.soonSplit() ? ["soonFar", "soonNear"] : [];
+		const shown = [...dayList(doc, date, today, boundary), ...soonWithoutDate(doc), ...parts.flatMap((part) => soonWithoutDate(doc, part)), ...inboxList(doc), ...backlogList(doc)];
+		const names = (list: GroupedList) => offeredNames(shownSections(shown.filter((entry) => entry.section === list).map((entry) => entry.group), sections[list] ?? []), presets, ungrouped);
+		const partNames = Object.fromEntries(parts.map((part) => [part, names(part)]));
+		return { lists: { now: names("now"), soon: names("soon"), ...partNames, inbox: names("inbox"), backlog: names("backlog") }, ungrouped };
 	}
 
-	listSections({ doc }: Snapshot): Readonly<Record<GroupedList, readonly ListSection[]>> {
-		return Object.fromEntries(GROUPED_LISTS.map((list) => [list, sectionsOf(doc, list)])) as Record<GroupedList, readonly ListSection[]>;
+	/** Each list's sections; Soon's parts' only while it is split. */
+	listSections({ doc }: Snapshot): PerList<readonly ListSection[]> {
+		const lists = GROUPED_LISTS.filter((list) => doc.soonSplit() || (list !== "soonFar" && list !== "soonNear"));
+		return Object.fromEntries(lists.map((list) => [list, sectionsOf(doc, list)])) as PerList<readonly ListSection[]>;
+	}
+
+	/** The lists a search walks and the assistant reads: Soon's parts only while it is split. */
+	private searchOrder(): readonly SectionKey[] {
+		return this.split() ? SEARCH_ORDER : SEARCH_ORDER.filter((key) => key !== "soonFar" && key !== "soonNear");
 	}
 
 	/** A query that finds nothing reads no file. */
@@ -517,11 +540,11 @@ export class TaskReads {
 		if (item.dueDate === this.today()) return { kind: "now" };
 		if (item.dueDate !== null) return { kind: "date", date: item.dueDate };
 		if (item.key.section === "inbox" || item.key.section === "backlog") return { kind: item.key.section };
-		return item.key.section === "soon" ? { kind: "soon" } : { kind: "now" };
+		return isSoon(item.key.section) ? { kind: item.key.section } : { kind: "now" };
 	}
 
 	dayColumn(date: LocalDate): DayColumn {
-		return dayColumn(date, this.today());
+		return dayColumn(date, this.today(), this.split() ? "soonNear" : "soon");
 	}
 
 	columnSections(column: DropColumn, date: LocalDate): ColumnSections | null {
@@ -541,8 +564,8 @@ export class TaskReads {
 	/** The list `column` of `screen` draws: its tasks as the screen read them, in the sections it shows on the screen's day. */
 	columnView(screen: ColumnSource, column: DropColumn): ColumnList {
 		const sections = this.columnSections(column, screen.day.date);
-		const items = column === "day" ? screen.day.list : screen[column];
-		return { sections, ...listView(items, sections !== null, sections ? screen.sections[sections.list] : []) };
+		const items = column === "day" ? screen.day.list : (screen[column] ?? []);
+		return { sections, ...listView(items, sections !== null, sections ? (screen.sections[sections.list] ?? []) : []) };
 	}
 
 	/** Where Max sees the task, a subtask's its task's (`placeOfTask`), as the screens and By project's stage mark say it. */
@@ -602,6 +625,20 @@ export class TaskReads {
 		return projectHistory({ doc, tree, today, boundary, state: this.source.screen(), item: (entry) => toItem(entry, today, levels, null, boundary), listName: (list) => this.listName(list), node }, node);
 	}
 
+	/** Soon is split in two parts. */
+	private split(): boolean {
+		return this.settings.get().soonSplit;
+	}
+
+	soonPart(item: TaskItem): SoonPart | null {
+		return item.list === "soonFar" || item.list === "soonNear" ? item.list : null;
+	}
+
+	/** The funnel as the screens draw it under the settings (`TaskService.funnel`). */
+	funnel(): FunnelModel {
+		return funnelModel(this.settings.get());
+	}
+
 	/** A funnel list's column title: its name; the day's list draws the day's own. */
 	private readonly columnTitle = (list: DropColumn): string | null => (list === "day" ? null : this.listName(list));
 
@@ -619,12 +656,12 @@ export class TaskReads {
 
 	menu(item: TaskItem, from: MenuFrom, screen: MenuScreen): TaskMenuModel<TaskMenuActionId> {
 		const offer = menuOffer([from], screen, (column, date) => this.columnSections(column, date));
-		return oneTaskMenu(item, screen.today, this.priorityLevels(), this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item));
+		return oneTaskMenu(item, screen.today, this.priorityLevels(), this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()));
 	}
 
 	bulkMenu(picked: readonly PickedTask[], screen: MenuScreen): TaskMenuModel<BulkActionId> {
 		const offer = menuOffer(picked.map((p) => p.from), screen, (column, date) => this.columnSections(column, date));
-		return bulkMenuOf(picked.map((p) => p.item), screen.today, this.priorityLevels(), this.labelLevels(), offer, this.projectChoices(screen), picked.map((p) => p.from), picked.map((p) => this.placementOf(p.item)));
+		return bulkMenuOf(picked.map((p) => p.item), screen.today, this.priorityLevels(), this.labelLevels(), offer, this.projectChoices(screen), picked.map((p) => p.from), picked.map((p) => this.placementOf(p.item)), entryPlaces(this.split()));
 	}
 
 	carried(lifted: TaskKey, picked: readonly TaskKey[]): readonly TaskKey[] {

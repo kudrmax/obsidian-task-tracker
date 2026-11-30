@@ -25,7 +25,7 @@ export interface AssistantTarget {
 }
 
 /** The lists whose open tasks «all» sends, in the order sent. */
-export const OPEN_LISTS: readonly SectionKey[] = ["now", "soon", "inbox", "backlog"];
+export const OPEN_LISTS: readonly SectionKey[] = ["now", "soon", "soonNear", "soonFar", "inbox", "backlog"];
 
 /** What a scope reads of its target: the places that give it. */
 export const SCOPE_NEEDS: Readonly<Record<TaskScope["kind"], (target: AssistantTarget) => boolean>> = {
@@ -44,7 +44,7 @@ export function targetOfPlace(place: AssistantPlace): AssistantTarget {
 
 /** The open tasks a scope sends, each with its open subtasks below it (`TaskItem.subtasks`), in the order sent. */
 export function tasksIn(scope: TaskScope, target: AssistantTarget, listed: ListedTasks): readonly TaskItem[] {
-	const open = (lists: readonly SectionKey[]) => lists.flatMap((list) => listed.lists[list].filter((item) => item.open));
+	const open = (lists: readonly SectionKey[]) => lists.flatMap((list) => (listed.lists[list] ?? []).filter((item) => item.open));
 	switch (scope.kind) {
 		case "columns":
 			return scope.columns.flatMap((column) => listed.columns[column].filter((item) => item.open));

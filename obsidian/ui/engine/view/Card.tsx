@@ -202,8 +202,8 @@ function CardInsides({ face, block, lines, onFold, onProject, onLink }: { readon
 			) : face.due || face.repeats ? (
 				<Due due={face.due} repeats={face.repeats} />
 			) : face.stage ? (
-				<span className="tc-stage-mark">
-					<Icon name={face.stage} />
+				<span className="tc-stage-mark" role="img" aria-label={face.stage.name}>
+					<Icon name={face.stage.mark} />
 				</span>
 			) : null}
 		</>

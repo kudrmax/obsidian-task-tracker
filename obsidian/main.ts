@@ -7,7 +7,6 @@ import { trackpadSwitch } from "./infrastructure/trackpad";
 import { PluginCodeWatcher } from "./infrastructure/PluginCodeWatcher";
 import { DEVICE_STATE_KEY, PluginSettings } from "./infrastructure/PluginSettings";
 import { systemClock, type SettingsStore } from "../core/application/ports";
-import { SettingsServiceImpl } from "../core/application/SettingsServiceImpl";
 import { ScreenSettingsImpl } from "../core/application/ScreenSettingsImpl";
 import { CorePort } from "./adapters/CorePort";
 import { DeviceSettings } from "./adapters/DeviceSettings";
@@ -81,7 +80,7 @@ export default class TaskCalendarPlugin extends Plugin implements SettingsStore 
 		this.register(() => services.stopSyncForApp());
 		this.register(() => services.assistant.stopAll());
 		this.handOverPlace(services);
-		const settingsTab = new TaskCalendarSettingsTab(this.app, this, { settings: new SettingsServiceImpl(this), google: services.google, work: services.work, calendars: services.calendars, assistant: services.assistant, trackpad: Platform.isDesktopApp && Platform.isMacOS ? trackpadSwitch(this.app) : null });
+		const settingsTab = new TaskCalendarSettingsTab(this.app, this, { settings: services.settings, google: services.google, work: services.work, calendars: services.calendars, assistant: services.assistant, trackpad: Platform.isDesktopApp && Platform.isMacOS ? trackpadSwitch(this.app) : null });
 		this.addSettingTab(settingsTab);
 		this.register(() => settingsTab.closePage());
 		return services;

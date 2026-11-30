@@ -1,9 +1,10 @@
 import type { DayBoundary } from "../domain/DayBoundary";
 import { type DayRelation, dayRelation } from "../domain/Days";
 import { addDays, daysBetween } from "../domain/LocalDate";
-import { type FunnelAt, stepFunnel } from "./screenPlaces";
+import { type EntryList, type FunnelAt, type FunnelPlace, funnelPlaceShowing, type FunnelSpot, stepFunnel } from "./screenPlaces";
+import { viewEntryLists } from "./viewModes";
 import type { LocalDate } from "../domain/Task";
-import type { DayChange, DayOpening, DayService, DaySide, TaskService } from "./contracts";
+import type { DayChange, DayOpening, DayService, DaySide, DropColumn, TaskService, ViewMode } from "./contracts";
 import { clockOf, daySide, dayNamed, firstDueDay, daysFrom, hourLabels, weekdayName, weekOf } from "./dayWords";
 import { boundaryOf } from "./documentText";
 import type { Clock, SettingsStore, Ticker, Timers } from "./ports";
@@ -70,7 +71,15 @@ export class DayServiceImpl implements DayService {
 	}
 
 	stepFunnel(from: FunnelAt, shift: -1 | 1): FunnelAt | null {
-		return stepFunnel(from, shift, this.today());
+		return stepFunnel(from, shift, this.today(), this.settings.get().soonSplit);
+	}
+
+	funnelPlaceShowing(column: DropColumn, spot: FunnelSpot): FunnelPlace {
+		return funnelPlaceShowing(column, spot, this.settings.get().soonSplit);
+	}
+
+	viewEntryLists(mode: ViewMode, spot: FunnelSpot): readonly EntryList[] {
+		return viewEntryLists(mode, spot, this.settings.get().soonSplit);
 	}
 
 	openAt(date: LocalDate): DayOpening {

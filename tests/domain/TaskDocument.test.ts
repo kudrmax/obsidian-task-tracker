@@ -52,7 +52,7 @@ describe("TaskDocument.parse", () => {
 	});
 
 	it("ends a section at a first or second level heading and matches the name after trim", () => {
-		const d = parse("##  Now  \n- [ ] A\n# Top\n- [ ] not now\n## Soon\n- [ ] S\n### Sub\n- [ ] in a group of Soon\n## Done\n");
+		const d = parse("##  Now  \n- [ ] A\n# Top\n- [ ] not now\n## Soon\n- [ ] S\n#### Sub\n- [ ] in a group of Soon\n## Done\n");
 		expect(d.tasks("now").map((e) => e.task.text)).toEqual(["A"]);
 		expect(d.tasks("soon").map((e) => e.task.text)).toEqual(["S", "in a group of Soon"]);
 	});
@@ -167,8 +167,17 @@ describe("groups inside a list", () => {
 	const parseG = (text: string) => TaskDocument.parse(text, G, M);
 	const shape = (d: TaskDocument) => d.groups("now").map((g) => ({ name: g.name, heading: g.heading, tasks: g.entries.map((e) => e.task.text) }));
 
-	it("keeps reading a list past ###", () => {
-		const text = "## Now\n- [ ] A\n### Вечер\n- [ ] B\n#### note\n- [ ] C\n## Soon\n";
+	it("reads a `###` line in a list as text: its tasks are the list's, outside any section", () => {
+		const text = "## Now\n### Вечер\n- [ ] A\n#### Утро\n- [ ] B\n## Soon\n### Later\n- [ ] C\n";
+		const d = parseG(text);
+		expect(d.tasks("now").map((e) => [e.task.text, e.group])).toEqual([["A", null], ["B", "Утро"]]);
+		expect(d.tasks("soon").map((e) => [e.task.text, e.group])).toEqual([["C", null]]);
+		expect(d.groups("soon").map((g) => g.name)).toEqual([null]);
+		expect(d.serialize()).toBe(text);
+	});
+
+	it("keeps reading a list past ####", () => {
+		const text = "## Now\n- [ ] A\n#### Вечер\n- [ ] B\n##### note\n- [ ] C\n## Soon\n";
 		const d = parseG(text);
 		expect(d.tasks("now").map((e) => e.task.text)).toEqual(["A", "B", "C"]);
 		expect(d.tasks("now").map((e) => e.group)).toEqual([null, "Вечер", "Вечер"]);
@@ -177,7 +186,7 @@ describe("groups inside a list", () => {
 	});
 
 	it("reads the ungrouped heading as null", () => {
-		const d = parseG("## Now\n### Morning\n- [ ] A\n### No section\n- [ ] B\n");
+		const d = parseG("## Now\n#### Morning\n- [ ] A\n#### No section\n- [ ] B\n");
 		expect(shape(d)).toEqual([
 			{ name: null, heading: false, tasks: [] },
 			{ name: "Morning", heading: true, tasks: ["A"] },
@@ -187,56 +196,56 @@ describe("groups inside a list", () => {
 		expect(d.tasks("now").map((e) => e.group)).toEqual(["Morning", null]);
 	});
 
-	it("reads every ### as a named group without an ungrouped name", () => {
-		const d = TaskDocument.parse("## Now\n### No section\n- [ ] B\n", SECTIONS, M);
+	it("reads every #### as a named group without an ungrouped name", () => {
+		const d = TaskDocument.parse("## Now\n#### No section\n- [ ] B\n", SECTIONS, M);
 		expect(d.tasks("now")[0].group).toBe("No section");
 	});
 
 	it("trims heading names", () => {
-		expect(parseG("## Now\n### Вечер  \n- [ ] A\n").tasks("now")[0].group).toBe("Вечер");
+		expect(parseG("## Now\n#### Вечер  \n- [ ] A\n").tasks("now")[0].group).toBe("Вечер");
 	});
 
 	it("names are case-sensitive", () => {
-		const d = parseG("## Now\n### Evening\n- [ ] A\n### evening\n- [ ] B\n");
+		const d = parseG("## Now\n#### Evening\n- [ ] A\n#### evening\n- [ ] B\n");
 		expect(d.groups("now").map((g) => g.name)).toEqual([null, "Evening", "evening"]);
 	});
 
 	it("a heading ends a task's children", () => {
-		const d = parseG("## Now\n- [ ] A\n  - child\n### X\n- [ ] B\n");
+		const d = parseG("## Now\n- [ ] A\n  - child\n#### X\n- [ ] B\n");
 		expect(d.tasks("now")[0].task.children).toEqual(["  - child"]);
 		expect(d.tasks("now")[1].group).toBe("X");
 	});
 
 	it("inserts at start and end of the ungrouped group", () => {
-		expect(parseG("## Now\n- [ ] A\n### X\n- [ ] B\n").insert("now", "end", task("N")).serialize()).toBe("## Now\n- [ ] A\n- [ ] N\n### X\n- [ ] B\n");
-		expect(parseG("## Now\n- [ ] A\n### X\n- [ ] B\n").insert("now", "start", task("N")).serialize()).toBe("## Now\n- [ ] N\n- [ ] A\n### X\n- [ ] B\n");
-		expect(parseG("## Now\n### X\n- [ ] B\n").insert("now", "end", task("N")).serialize()).toBe("## Now\n- [ ] N\n### X\n- [ ] B\n");
-		expect(parseG("## Now\n### X\n- [ ] B\n### No section\n- [ ] C\n\n## Soon\n").insert("now", "end", task("N")).serialize()).toBe(
-			"## Now\n### X\n- [ ] B\n### No section\n- [ ] C\n- [ ] N\n\n## Soon\n",
+		expect(parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n").insert("now", "end", task("N")).serialize()).toBe("## Now\n- [ ] A\n- [ ] N\n#### X\n- [ ] B\n");
+		expect(parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n").insert("now", "start", task("N")).serialize()).toBe("## Now\n- [ ] N\n- [ ] A\n#### X\n- [ ] B\n");
+		expect(parseG("## Now\n#### X\n- [ ] B\n").insert("now", "end", task("N")).serialize()).toBe("## Now\n- [ ] N\n#### X\n- [ ] B\n");
+		expect(parseG("## Now\n#### X\n- [ ] B\n#### No section\n- [ ] C\n\n## Soon\n").insert("now", "end", task("N")).serialize()).toBe(
+			"## Now\n#### X\n- [ ] B\n#### No section\n- [ ] C\n- [ ] N\n\n## Soon\n",
 		);
-		expect(parseG("## Now\n### X\n- [ ] B\n### No section\n- [ ] C\n").insert("now", "start", task("N")).serialize()).toBe(
-			"## Now\n### X\n- [ ] B\n### No section\n- [ ] N\n- [ ] C\n",
+		expect(parseG("## Now\n#### X\n- [ ] B\n#### No section\n- [ ] C\n").insert("now", "start", task("N")).serialize()).toBe(
+			"## Now\n#### X\n- [ ] B\n#### No section\n- [ ] N\n- [ ] C\n",
 		);
 	});
 
 	it("moves a task to the end of the ungrouped group, out of its group", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n- [ ] C\n");
-		expect(d.moveEntry(d.tasks("now")[1], "now", "end").serialize()).toBe("## Now\n- [ ] A\n- [ ] B\n### X\n- [ ] C\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n- [ ] C\n");
+		expect(d.moveEntry(d.tasks("now")[1], "now", "end").serialize()).toBe("## Now\n- [ ] A\n- [ ] B\n#### X\n- [ ] C\n");
 	});
 
 	it("inserts at the end of a group", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n### Y\n- [ ] C\n");
-		expect(d.insert("now", { endOf: 1 }, task("N")).serialize()).toBe("## Now\n- [ ] A\n### X\n- [ ] B\n- [ ] N\n### Y\n- [ ] C\n");
-		expect(parseG("## Now\n### X\n\n### Y\n").insert("now", { endOf: 1 }, task("N")).serialize()).toBe("## Now\n### X\n- [ ] N\n\n### Y\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n#### Y\n- [ ] C\n");
+		expect(d.insert("now", { endOf: 1 }, task("N")).serialize()).toBe("## Now\n- [ ] A\n#### X\n- [ ] B\n- [ ] N\n#### Y\n- [ ] C\n");
+		expect(parseG("## Now\n#### X\n\n#### Y\n").insert("now", { endOf: 1 }, task("N")).serialize()).toBe("## Now\n#### X\n- [ ] N\n\n#### Y\n");
 	});
 
 	it("a number inserts before that task, inside its group", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n");
-		expect(d.insert("now", 1, task("N")).serialize()).toBe("## Now\n- [ ] A\n### X\n- [ ] N\n- [ ] B\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n");
+		expect(d.insert("now", 1, task("N")).serialize()).toBe("## Now\n- [ ] A\n#### X\n- [ ] N\n- [ ] B\n");
 	});
 
 	it("marks a group with only blank lines as blank", () => {
-		const d = parseG("## Now\n### X\n\n### Y\ntext\n### Z\n- [ ] A\n");
+		const d = parseG("## Now\n#### X\n\n#### Y\ntext\n#### Z\n- [ ] A\n");
 		expect(d.groups("now").map((g) => [g.name, g.blank])).toEqual([[null, true], ["X", true], ["Y", false], ["Z", false]]);
 	});
 });
@@ -246,44 +255,44 @@ describe("group blocks", () => {
 	const parseG = (text: string) => TaskDocument.parse(text, G, M);
 
 	it("adds a group before another and at the end", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n\n## Soon\n");
-		expect(d.addGroup("now", "Y", 2).serialize()).toBe("## Now\n- [ ] A\n### X\n- [ ] B\n### Y\n\n## Soon\n");
-		expect(d.addGroup("now", "Y", 1).serialize()).toBe("## Now\n- [ ] A\n### Y\n### X\n- [ ] B\n\n## Soon\n");
-		expect(parseG("## Now\n\n## Soon\n").addGroup("now", "Y", 1).serialize()).toBe("## Now\n### Y\n\n## Soon\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n\n## Soon\n");
+		expect(d.addGroup("now", "Y", 2).serialize()).toBe("## Now\n- [ ] A\n#### X\n- [ ] B\n#### Y\n\n## Soon\n");
+		expect(d.addGroup("now", "Y", 1).serialize()).toBe("## Now\n- [ ] A\n#### Y\n#### X\n- [ ] B\n\n## Soon\n");
+		expect(parseG("## Now\n\n## Soon\n").addGroup("now", "Y", 1).serialize()).toBe("## Now\n#### Y\n\n## Soon\n");
 		expect(() => d.addGroup("now", "Y", 0)).toThrow();
 	});
 
 	it("moves the headless top block down under the ungrouped heading", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n");
-		expect(d.moveGroup("now", 0, 2).serialize()).toBe("## Now\n### X\n- [ ] B\n### No section\n- [ ] A\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n");
+		expect(d.moveGroup("now", 0, 2).serialize()).toBe("## Now\n#### X\n- [ ] B\n#### No section\n- [ ] A\n");
 	});
 
 	it("moves a group up, children and text with it", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n### Y\n- [ ] C\n  - child\nnote\n\n## Soon\n");
-		expect(d.moveGroup("now", 2, 1).serialize()).toBe("## Now\n- [ ] A\n### Y\n- [ ] C\n  - child\nnote\n### X\n- [ ] B\n\n## Soon\n");
-		expect(d.moveGroup("now", 1, 3).serialize()).toBe("## Now\n- [ ] A\n### Y\n- [ ] C\n  - child\nnote\n### X\n- [ ] B\n\n## Soon\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n#### Y\n- [ ] C\n  - child\nnote\n\n## Soon\n");
+		expect(d.moveGroup("now", 2, 1).serialize()).toBe("## Now\n- [ ] A\n#### Y\n- [ ] C\n  - child\nnote\n#### X\n- [ ] B\n\n## Soon\n");
+		expect(d.moveGroup("now", 1, 3).serialize()).toBe("## Now\n- [ ] A\n#### Y\n- [ ] C\n  - child\nnote\n#### X\n- [ ] B\n\n## Soon\n");
 		expect(d.moveGroup("now", 1, 2).serialize()).toBe(d.serialize());
 	});
 
 	it("merges a group into the end of another and drops its heading", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n### Y\n- [ ] C\n- [ ] D\n\n## Soon\n");
-		expect(d.mergeGroup("now", 2, 1, "end").serialize()).toBe("## Now\n- [ ] A\n### X\n- [ ] B\n- [ ] C\n- [ ] D\n\n## Soon\n");
-		expect(d.mergeGroup("now", 1, 0, "end").serialize()).toBe("## Now\n- [ ] A\n- [ ] B\n### Y\n- [ ] C\n- [ ] D\n\n## Soon\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n#### Y\n- [ ] C\n- [ ] D\n\n## Soon\n");
+		expect(d.mergeGroup("now", 2, 1, "end").serialize()).toBe("## Now\n- [ ] A\n#### X\n- [ ] B\n- [ ] C\n- [ ] D\n\n## Soon\n");
+		expect(d.mergeGroup("now", 1, 0, "end").serialize()).toBe("## Now\n- [ ] A\n- [ ] B\n#### Y\n- [ ] C\n- [ ] D\n\n## Soon\n");
 	});
 
 	it("merges the top tasks into the start of the ungrouped heading group", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n### No section\n- [ ] C\n");
-		expect(d.mergeGroup("now", 0, 2, "start").serialize()).toBe("## Now\n### X\n- [ ] B\n### No section\n- [ ] A\n- [ ] C\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n#### No section\n- [ ] C\n");
+		expect(d.mergeGroup("now", 0, 2, "start").serialize()).toBe("## Now\n#### X\n- [ ] B\n#### No section\n- [ ] A\n- [ ] C\n");
 	});
 
 	it("renames a group's heading", () => {
-		expect(parseG("## Now\n### X\n- [ ] B\n").renameGroup("now", 1, "Вечер").serialize()).toBe("## Now\n### Вечер\n- [ ] B\n");
+		expect(parseG("## Now\n#### X\n- [ ] B\n").renameGroup("now", 1, "Вечер").serialize()).toBe("## Now\n#### Вечер\n- [ ] B\n");
 	});
 
 	it("deletes a blank group with its blank lines; refuses one with text", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n\n### Y\n- [ ] B\n### Z\n\n## Soon\n");
-		expect(d.deleteGroup("now", 1).serialize()).toBe("## Now\n- [ ] A\n### Y\n- [ ] B\n### Z\n\n## Soon\n");
-		expect(d.deleteGroup("now", 3).serialize()).toBe("## Now\n- [ ] A\n### X\n\n### Y\n- [ ] B\n\n## Soon\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n\n#### Y\n- [ ] B\n#### Z\n\n## Soon\n");
+		expect(d.deleteGroup("now", 1).serialize()).toBe("## Now\n- [ ] A\n#### Y\n- [ ] B\n#### Z\n\n## Soon\n");
+		expect(d.deleteGroup("now", 3).serialize()).toBe("## Now\n- [ ] A\n#### X\n\n#### Y\n- [ ] B\n\n## Soon\n");
 		expect(() => d.deleteGroup("now", 2)).toThrow();
 	});
 });
@@ -361,45 +370,45 @@ describe("the last task taken out of a section", () => {
 	const names = (d: TaskDocument) => d.groups("now").map((g) => g.name);
 
 	it("moveEntry to another section, another list or the end takes the section away, blank lines as deleteGroup leaves them", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n\n### Y\n- [ ] C\n\n## Soon\n- [ ] S\n");
-		expect(d.moveEntry(d.tasks("now")[1], "now", { endOf: 2 }).serialize()).toBe("## Now\n- [ ] A\n### Y\n- [ ] C\n- [ ] B\n\n## Soon\n- [ ] S\n");
-		expect(d.moveEntry(d.tasks("now")[1], "soon", "end").serialize()).toBe("## Now\n- [ ] A\n### Y\n- [ ] C\n\n## Soon\n- [ ] S\n- [ ] B\n");
-		expect(d.moveEntry(d.tasks("now")[2], "now", "end").serialize()).toBe("## Now\n- [ ] A\n- [ ] C\n### X\n- [ ] B\n\n## Soon\n- [ ] S\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n\n#### Y\n- [ ] C\n\n## Soon\n- [ ] S\n");
+		expect(d.moveEntry(d.tasks("now")[1], "now", { endOf: 2 }).serialize()).toBe("## Now\n- [ ] A\n#### Y\n- [ ] C\n- [ ] B\n\n## Soon\n- [ ] S\n");
+		expect(d.moveEntry(d.tasks("now")[1], "soon", "end").serialize()).toBe("## Now\n- [ ] A\n#### Y\n- [ ] C\n\n## Soon\n- [ ] S\n- [ ] B\n");
+		expect(d.moveEntry(d.tasks("now")[2], "now", "end").serialize()).toBe("## Now\n- [ ] A\n- [ ] C\n#### X\n- [ ] B\n\n## Soon\n- [ ] S\n");
 	});
 
 	it("moveEntry within the same section keeps it, its only task too", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n- [ ] C\n");
-		expect(d.moveEntry(d.tasks("now")[2], "now", 1).serialize()).toBe("## Now\n- [ ] A\n### X\n- [ ] C\n- [ ] B\n");
-		const only = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n- [ ] C\n");
+		expect(d.moveEntry(d.tasks("now")[2], "now", 1).serialize()).toBe("## Now\n- [ ] A\n#### X\n- [ ] C\n- [ ] B\n");
+		const only = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n");
 		expect(only.moveEntry(only.tasks("now")[1], "now", { endOf: 1 }).serialize()).toBe(only.serialize());
 	});
 
 	it("a subtask taken out of a section keeps it", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n  - [ ] b\n");
-		expect(d.moveEntry(d.find("now", 1, [0])!, "now", "end").serialize()).toBe("## Now\n- [ ] A\n- [ ] b\n### X\n- [ ] B\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n  - [ ] b\n");
+		expect(d.moveEntry(d.find("now", 1, [0])!, "now", "end").serialize()).toBe("## Now\n- [ ] A\n- [ ] b\n#### X\n- [ ] B\n");
 	});
 
 	it("removeEntry of the last task takes the section away", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n### Y\n- [ ] C\n");
-		expect(d.removeEntry(d.tasks("now")[1]).serialize()).toBe("## Now\n- [ ] A\n### Y\n- [ ] C\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n#### Y\n- [ ] C\n");
+		expect(d.removeEntry(d.tasks("now")[1]).serialize()).toBe("## Now\n- [ ] A\n#### Y\n- [ ] C\n");
 		expect(names(d.removeEntry(d.tasks("now")[0]))).toEqual([null, "X", "Y"]);
 	});
 
 	it("nestEntry of the last task under a task of another section takes it away, under one of the same keeps it", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n### Y\n- [ ] C\n");
-		expect(d.nestEntry(d.tasks("now")[1], d.tasks("now")[2], null).serialize()).toBe("## Now\n- [ ] A\n### Y\n- [ ] C\n\t- [ ] B\n");
-		const same = parseG("## Now\n### X\n- [ ] B\n- [ ] C\n");
-		expect(same.nestEntry(same.tasks("now")[1], same.tasks("now")[0], null).serialize()).toBe("## Now\n### X\n- [ ] B\n\t- [ ] C\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n#### Y\n- [ ] C\n");
+		expect(d.nestEntry(d.tasks("now")[1], d.tasks("now")[2], null).serialize()).toBe("## Now\n- [ ] A\n#### Y\n- [ ] C\n\t- [ ] B\n");
+		const same = parseG("## Now\n#### X\n- [ ] B\n- [ ] C\n");
+		expect(same.nestEntry(same.tasks("now")[1], same.tasks("now")[0], null).serialize()).toBe("## Now\n#### X\n- [ ] B\n\t- [ ] C\n");
 	});
 
 	it("a section with text stays when its last task goes", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\nnote\n- [ ] B\n");
-		expect(d.removeEntry(d.tasks("now")[1]).serialize()).toBe("## Now\n- [ ] A\n### X\nnote\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\nnote\n- [ ] B\n");
+		expect(d.removeEntry(d.tasks("now")[1]).serialize()).toBe("## Now\n- [ ] A\n#### X\nnote\n");
 	});
 
 	it("an emptied No section heading is left to rule 8", () => {
-		const d = parseG("## Now\n### X\n- [ ] A\n### No section\n- [ ] B\n");
-		expect(d.moveEntry(d.tasks("now")[1], "now", { endOf: 1 }).serialize()).toBe("## Now\n### X\n- [ ] A\n- [ ] B\n### No section\n");
+		const d = parseG("## Now\n#### X\n- [ ] A\n#### No section\n- [ ] B\n");
+		expect(d.moveEntry(d.tasks("now")[1], "now", { endOf: 1 }).serialize()).toBe("## Now\n#### X\n- [ ] A\n- [ ] B\n#### No section\n");
 	});
 });
 
@@ -408,25 +417,25 @@ describe("splitGroup", () => {
 	const parseG = (text: string) => TaskDocument.parse(text, G, M);
 
 	it("takes the given tasks with their subtasks into a new section right after the group; text and the others stay", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n- [ ] C\n  - [ ] c\nnote\n- [ ] D\n\n### Y\n- [ ] E\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n- [ ] C\n  - [ ] c\nnote\n- [ ] D\n\n#### Y\n- [ ] E\n");
 		const [, b, c, dd] = d.tasks("now");
-		expect(d.splitGroup("now", 1, "Z", [c, dd]).serialize()).toBe("## Now\n- [ ] A\n### X\n- [ ] B\nnote\n### Z\n- [ ] C\n  - [ ] c\n- [ ] D\n\n### Y\n- [ ] E\n");
-		expect(d.splitGroup("now", 1, "Z", [b, c, dd]).serialize()).toBe("## Now\n- [ ] A\n### X\nnote\n### Z\n- [ ] B\n- [ ] C\n  - [ ] c\n- [ ] D\n\n### Y\n- [ ] E\n");
+		expect(d.splitGroup("now", 1, "Z", [c, dd]).serialize()).toBe("## Now\n- [ ] A\n#### X\n- [ ] B\nnote\n#### Z\n- [ ] C\n  - [ ] c\n- [ ] D\n\n#### Y\n- [ ] E\n");
+		expect(d.splitGroup("now", 1, "Z", [b, c, dd]).serialize()).toBe("## Now\n- [ ] A\n#### X\nnote\n#### Z\n- [ ] B\n- [ ] C\n  - [ ] c\n- [ ] D\n\n#### Y\n- [ ] E\n");
 	});
 
 	it("leaves the group it emptied", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n");
-		expect(d.splitGroup("now", 1, "Z", [d.tasks("now")[1]]).serialize()).toBe("## Now\n- [ ] A\n### X\n### Z\n- [ ] B\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n");
+		expect(d.splitGroup("now", 1, "Z", [d.tasks("now")[1]]).serialize()).toBe("## Now\n- [ ] A\n#### X\n#### Z\n- [ ] B\n");
 	});
 
 	it("from the top block, the new section is the first heading", () => {
-		const d = parseG("## Now\n- [ ] A\n- [ ] B\n### X\n- [ ] C\n");
-		expect(d.splitGroup("now", 0, "Z", [d.tasks("now")[1]]).serialize()).toBe("## Now\n- [ ] A\n### Z\n- [ ] B\n### X\n- [ ] C\n");
-		expect(d.splitGroup("now", 0, "Z", d.tasks("now").slice(0, 2)).serialize()).toBe("## Now\n### Z\n- [ ] A\n- [ ] B\n### X\n- [ ] C\n");
+		const d = parseG("## Now\n- [ ] A\n- [ ] B\n#### X\n- [ ] C\n");
+		expect(d.splitGroup("now", 0, "Z", [d.tasks("now")[1]]).serialize()).toBe("## Now\n- [ ] A\n#### Z\n- [ ] B\n#### X\n- [ ] C\n");
+		expect(d.splitGroup("now", 0, "Z", d.tasks("now").slice(0, 2)).serialize()).toBe("## Now\n#### Z\n- [ ] A\n- [ ] B\n#### X\n- [ ] C\n");
 	});
 
 	it("with nothing to take is addGroup after the group", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n\n## Soon\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n\n## Soon\n");
 		expect(d.splitGroup("now", 1, "Z", []).serialize()).toBe(d.addGroup("now", "Z", 2).serialize());
 		expect(d.splitGroup("now", 0, "Z", []).serialize()).toBe(d.addGroup("now", "Z", 1).serialize());
 	});

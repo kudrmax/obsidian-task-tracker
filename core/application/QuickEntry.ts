@@ -13,7 +13,7 @@ import { fullTree } from "./fullTree";
 import { plainText } from "../domain/TaskText";
 import { ENTRY_LISTS, type EntryList } from "./screenPlaces";
 import { type EntryPart, placementOfNewTask } from "./projectsEntry";
-import { type PlaceChoice, placeChoices } from "./placeChoices";
+import { entryPlaces, type PlaceChoice, placeChoices } from "./placeChoices";
 import { type ActionGroup, type FieldActionId, type FieldContext, fieldActions, type FieldGroup } from "./taskActions";
 
 /** Where the field stands: a gap of a list, a slot on the calendar, or the end of a task's subtasks in the calendar menu. */
@@ -216,7 +216,7 @@ export interface PlaceMove {
 }
 
 /** What the entry reads of the service, all synchronous: the marks, the places, and the project notes its Project page offers (none without them). */
-export type EntryTasks = Pick<TaskService, "placementOf" | "placementOfDay" | "dayOfPlacement" | "parseTitle" | "isBlank" | "withPriority" | "draftMarks" | "newSlot"> & Partial<Pick<TaskService, "projects">>;
+export type EntryTasks = Pick<TaskService, "placementOf" | "placementOfDay" | "dayOfPlacement" | "parseTitle" | "isBlank" | "withPriority" | "draftMarks" | "newSlot"> & Partial<Pick<TaskService, "projects" | "funnel">>;
 
 /**
  * What the entry reads of the screen, as it stands now: its lists' cards and sections, the day it shows, and which of
@@ -234,7 +234,7 @@ export interface EntryLook {
 	today(): LocalDate;
 	/**
 	 * The lists the screen shows, in its order (`shownEntryLists`): a task is looked for in those first, then in the others
-	 * (`ENTRY_LISTS`); the plus opens the field in the day's list while it shows, else in Inbox, and on the Projects screen
+	 * (`ENTRY_LISTS`); the plus opens the field in the day's list while it shows, else in the first list shown, and on the Projects screen
 	 * in the part its plus writes.
 	 */
 	shown(): readonly EntryList[];
@@ -411,7 +411,7 @@ export class QuickEntry {
 			marks,
 			markable: offered.has("level") || offered.has("label"),
 			place,
-			places: placeChoices(place),
+			places: placeChoices(place, entryPlaces(this.tasks.funnel?.().split === true)),
 			repeatable: offered.has("repeat"),
 			repeatDay: repeatDay(place && this.tasks.dayOfPlacement(place), this.look.today()),
 			renamed: this.renamed,
@@ -490,7 +490,7 @@ export class QuickEntry {
 
 	/**
 	 * The plus tapped: the end of the part a shown list's plus types in (the Projects list's), else of the day column while
-	 * it shows, else of Inbox. A shown list that writes by parts with no part taking the plus (Done) opens nothing. Whether
+	 * it shows, else of the first list shown (the window's left: Inbox, or This month beside This week), else of Inbox. A shown list that writes by parts with no part taking the plus (Done) opens nothing. Whether
 	 * a field opened, as `plusOpens` said before the tap.
 	 */
 	openFromPlus(): boolean {
@@ -511,7 +511,7 @@ export class QuickEntry {
 			if (part) return this.spotIn(column, { kind: "task", group: part.group, before: null });
 		}
 		if (shown.some(keepsField)) return null;
-		return this.endOf(shown.includes("day") ? "day" : "inbox");
+		return this.endOf(shown.includes("day") ? "day" : (shown.find((column) => column !== "projects") ?? "inbox"));
 	}
 
 	/** The No tasks plate of empty section `group` tapped: the field of a new task in it. */
@@ -1062,7 +1062,7 @@ export class QuickEntry {
 		this.queue(home, { id: this.jobId(), kind: "rename", home, item, draft });
 	}
 
-	/** `### name` queued where the field stands; always at the top level. */
+	/** `#### name` queued where the field stands; always at the top level. */
 	private createSection(field: EntryField): void {
 		const name = field.text.trim();
 		const list = listSpot(this.run(field.run).spot);

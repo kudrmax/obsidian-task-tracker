@@ -1,7 +1,7 @@
 import { GROUPED_LISTS } from "./Lists";
 import { DayBoundary } from "./DayBoundary";
 import { addDays, daysBetween } from "./LocalDate";
-import { isOpen, type LocalDate, type SectionKey, type Slot, type Task } from "./Task";
+import { isOpen, isSoon, type LocalDate, type SectionKey, type Slot, type Task } from "./Task";
 import { hasOpenSubtask, presetPlace } from "./operations";
 import { recurClosed } from "./recurrence";
 import { flatten, type TaskDocument, type TaskEntry, ungroupedIndex } from "./TaskDocument";
@@ -63,11 +63,25 @@ function closedToDone(doc: TaskDocument): TaskDocument {
 
 /** An Inbox or Backlog task that got a due date or a slot has its day: it goes to Soon, and from there `dueToNow` takes today's on. */
 function datedOutOfUndated(doc: TaskDocument): TaskDocument {
-	if (!doc.hasSection("soon")) return doc;
+	const soon = doc.datedSoon();
+	if (!doc.hasSection(soon)) return doc;
 	for (;;) {
 		const entry = [...doc.tasks("inbox"), ...doc.tasks("backlog")].find((e) => isOpen(e.task.status) && (e.task.dueDate !== null || e.task.slot !== null));
 		if (!entry) return doc;
-		doc = doc.moveEntry(entry, "soon", "end");
+		doc = doc.moveEntry(entry, soon, "end");
+	}
+}
+
+/**
+ * Soon split: the tasks above both parts' headings belong to the near part and go there, each into the near part's
+ * section of its own section's name (made as `intoGroup` makes one), the others to the start of No section in their order.
+ */
+function aboveIntoNear(doc: TaskDocument, presets: readonly string[]): TaskDocument {
+	if (!doc.soonSplit() || !doc.hasSection("soonNear")) return doc;
+	for (;;) {
+		const entry = doc.tasks("soon").find((e) => e.group !== null);
+		if (!entry?.group) return gatherAtStart(doc, "soonNear", (e) => e.section === "soon");
+		doc = intoGroup(doc, entry, "soonNear", entry.group, presets);
 	}
 }
 
@@ -77,34 +91,34 @@ function datedOutOfUndated(doc: TaskDocument): TaskDocument {
  */
 function dueToNow(doc: TaskDocument, today: LocalDate, boundary: DayBoundary, presets: readonly string[]): TaskDocument {
 	const came = (e: TaskEntry): boolean => {
-		if (e.section !== "soon" || !isOpen(e.task.status)) return false;
+		if (!isSoon(e.section) || !isOpen(e.task.status)) return false;
 		const due = e.task.dueDate !== null && e.task.dueDate <= today;
 		const slotted = e.task.slot !== null && boundary.dayOfSlot(e.task.slot) <= today;
 		return due || slotted;
 	};
 	if (!doc.hasSection("now")) return doc;
 	for (;;) {
-		const entry = doc.tasks("soon").find((e) => e.group !== null && came(e));
+		const entry = doc.soonKeys().flatMap((key) => doc.tasks(key)).find((e) => e.group !== null && came(e));
 		if (!entry?.group) return gatherAtStart(doc, "now", came);
-		doc = intoGroup(doc, entry, entry.group, presets);
+		doc = intoGroup(doc, entry, "now", entry.group, presets);
 	}
 }
 
-/** The entry goes to the end of Now's section `name`, the section made first when Now has none. */
-function intoGroup(doc: TaskDocument, entry: TaskEntry, name: string, presets: readonly string[]): TaskDocument {
-	let index = doc.groups("now").findIndex((g) => g.index > 0 && g.name === name);
+/** The entry goes to the end of `list`'s section `name`, the section made first when the list has none. */
+function intoGroup(doc: TaskDocument, entry: TaskEntry, list: SectionKey, name: string, presets: readonly string[]): TaskDocument {
+	let index = doc.groups(list).findIndex((g) => g.index > 0 && g.name === name);
 	if (index < 0) {
-		const groups = doc.groups("now");
+		const groups = doc.groups(list);
 		index = presets.includes(name) ? presetPlace(groups, name, presets) : groups.length;
-		doc = doc.addGroup("now", name, index);
+		doc = doc.addGroup(list, name, index);
 	}
-	return doc.moveEntry(doc.tasks(entry.section)[entry.index], "now", { endOf: index });
+	return doc.moveEntry(doc.tasks(entry.section)[entry.index], list, { endOf: index });
 }
 
 
 /** What a section of the list may hold: what the list's column shows (sections spec §3.3). */
 function fitsGroup(section: SectionKey, task: Task, today: LocalDate): boolean {
-	if (section === "soon") return task.slot === null;
+	if (isSoon(section)) return task.slot === null;
 	if (section === "now") return task.slot === null && (task.dueDate === null || task.dueDate <= today);
 	return true;
 }
@@ -171,7 +185,7 @@ function unfoldEmpty(doc: TaskDocument): TaskDocument {
 
 /** `presets`: the section presets in their order, for a section rule 4 has to make in Now. */
 export function normalize(doc: TaskDocument, today: LocalDate, boundary = DayBoundary.MIDNIGHT, presets: readonly string[] = []): TaskDocument {
-	const listed = dueToNow(datedOutOfUndated(closedToDone(recurClosed(pastDatesToToday(erasePastSlots(doc, today, boundary), today), today, boundary))), today, boundary, presets);
+	const listed = dueToNow(aboveIntoNear(datedOutOfUndated(closedToDone(recurClosed(pastDatesToToday(erasePastSlots(doc, today, boundary), today), today, boundary))), presets), today, boundary, presets);
 	const result = unfoldEmpty(normalizeGroups(listed, today)).spacedHeadings();
 	if (result === doc) return doc;
 	return result.serialize() === doc.serialize() ? doc : result;

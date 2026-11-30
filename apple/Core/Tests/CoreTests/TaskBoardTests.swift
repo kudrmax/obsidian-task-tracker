@@ -6,7 +6,7 @@ import Testing
 @Suite struct TaskBoardTests {
     static let file = [
         "## Inbox", "", "- [ ] Idea", "",
-        "## Now", "", "- [ ] Morning run ⏰ 2026-11-06 07:00-08:00", "- [ ] Parent 📅 2026-11-06", "\t- [ ] Child", "### Errands", "- [ ] Shop", "",
+        "## Now", "", "- [ ] Morning run ⏰ 2026-11-06 07:00-08:00", "- [ ] Parent 📅 2026-11-06", "\t- [ ] Child", "#### Errands", "- [ ] Shop", "",
         "## Soon", "", "- [ ] Later 📅 2026-11-09 🔁 every day", "",
         "## Backlog", "", "## Done", "",
     ].joined(separator: "\n")
@@ -99,7 +99,7 @@ import Testing
         #expect(still == .null)
         try board.write("tasks.moveGroup", ["now", "Errands", place])
         let now = try #require(vault.text.range(of: "## Now"))
-        let errands = try #require(vault.text.range(of: "### Errands"))
+        let errands = try #require(vault.text.range(of: "#### Errands"))
         let run = try #require(vault.text.range(of: "Morning run"))
         #expect(now.upperBound < errands.lowerBound && errands.upperBound < run.lowerBound)
     }

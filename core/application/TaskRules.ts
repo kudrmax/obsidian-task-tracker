@@ -4,7 +4,7 @@ import { isBlankTitle } from "../domain/Priority";
 import { normalize } from "../domain/normalize";
 import * as ops from "../domain/operations";
 import { type Column, columnGroups, columnList } from "../domain/queries";
-import { isOpen, type LocalDate, type ReminderKind, type Slot, type TaskStatus } from "../domain/Task";
+import { isOpen, isSoon, type LocalDate, type ReminderKind, type Slot, type TaskStatus } from "../domain/Task";
 import { type LineIds, TaskDocument, type TaskEntry } from "../domain/TaskDocument";
 import { EntryTags } from "../domain/EntryTags";
 import { taskTitle } from "../domain/TaskTitle";
@@ -89,7 +89,7 @@ function sameKey(a: TaskKey, b: TaskKey): boolean {
 function columnOfPlace(place: SectionPlace, today: LocalDate): Column {
 	if (place.kind === "day") return { kind: "day", date: place.date };
 	if (place.list === "now") return { kind: "day", date: place.date ?? today };
-	if (place.list === "soon" && place.date !== undefined && place.date > today) return { kind: "day", date: place.date };
+	if (isSoon(place.list) && place.date !== undefined && place.date > today) return { kind: "day", date: place.date };
 	return { kind: place.list };
 }
 
@@ -264,7 +264,7 @@ export class TaskRules {
 		const list = entry.section;
 		const name = typed === null ? null : typed.trim();
 		if (list === "done" || name === "" || entry.group === name) return null;
-		const date = (list === "soon" ? entry.task.dueDate : null) ?? undefined;
+		const date = (isSoon(list) ? entry.task.dueDate : null) ?? undefined;
 		return name === null ? { kind: "moveToGroup", list, group: null, before: null, date } : { kind: "createGroup", list, name, date };
 	}
 
@@ -621,7 +621,7 @@ export class TaskRules {
 		const group = name.trim();
 		const today = this.today();
 		const column = columnOfPlace(place, today);
-		const list = columnList(column, today);
+		const list = columnList(column, today, this.settings.get().soonSplit ? "soonNear" : "soon");
 		if (list === null || group === "" || group === this.settings.get().groups.ungrouped || group === place.group) return null;
 		const operation: Operation = (doc, today, settings, boundary) => {
 			this.groupOf(doc, list, place.group);
@@ -716,7 +716,7 @@ export class TaskRules {
 				this.groupOf(doc, place.list, place.group);
 				return { kind: "list", list: place.list, group: place.group, before: before(place.before), date: place.date ?? null };
 			case "day": {
-				const { list, date } = dayColumn(place.date, today);
+				const { list, date } = dayColumn(place.date, today, doc.daySoon());
 				this.groupOf(doc, list, place.group);
 				return { kind: "list", list, group: place.group, before: before(place.before), date };
 			}

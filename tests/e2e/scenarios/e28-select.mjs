@@ -114,7 +114,7 @@ export default {
 			await tap(morning);
 			await t.sleep(900);
 			const text = (await t.stand("fileText()")).split("\n");
-			const head = text.findIndex((line) => line === "### Morning");
+			const head = text.findIndex((line) => line === "#### Morning");
 			const at = [fourth, fifth].map((title) => text.findIndex(lineOf(title)));
 			t.expect(head >= 0 && at.every((i) => i > head), `both stand under «Morning» in the file: ${head} ${JSON.stringify(at)}`);
 			t.expect(await t.cdp.eval(`!document.querySelector(".task-calendar.is-selecting")`), "Section ends Select tasks");

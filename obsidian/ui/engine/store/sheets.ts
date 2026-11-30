@@ -1,4 +1,3 @@
-import { stopShowing } from "../layout/columns";
 import type { FindPort, FoundGroup, MoreRow, ScreenReads, ScreenRules, ViewMode } from "../port";
 import { layerOf, shutLayer } from "./layers";
 import type { Kit } from "./kit";
@@ -104,7 +103,7 @@ export function sheetsSlice(kit: Kit<FindPort & ScreenReads & Pick<ScreenRules, 
 					if (at.full) return get().openFull(id);
 					get().setContext(at.context);
 					get().showDay(at.day ?? 0);
-					get().setStop(at.day === null ? stopShowing(get().stop, at.list, get().view.layout, (list, spot) => port.placeShowing(list, spot)) : "calendar");
+					get().setStop(at.day === null ? get().strip.stopShowing(get().stop, at.list, get().view.layout, (list, spot) => port.placeShowing(list, spot)) : "calendar");
 					set({ ringed: id, reveal: { id, seq: (get().reveal?.seq ?? 0) + 1 } });
 				}),
 			);

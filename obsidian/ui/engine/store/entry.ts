@@ -1,4 +1,3 @@
-import { stopShowing } from "../layout/columns";
 import type { Destination, EntryBar, EntryDraft, EntryField, EntryPort, FieldActionId, FullEntryAt, FullPort, ListId, MenuPort, PlaceId, RepeatChange, ScreenRules, ShownList } from "../port";
 import { type BarPanelKind, layerOf, shutLayer } from "./layers";
 import { type Kit, NO_DRAFT, type Screen, topOf } from "./kit";
@@ -176,7 +175,7 @@ export function entrySlice(kit: Kit<EntryPort & MenuPort & Pick<ScreenRules, "pl
 			if (to.at.dayOffset !== get().dayOffset) get().showDay(to.at.dayOffset);
 			const where = to.at.list;
 			/** Another day than today stands past the calendar, where the ribbon turns the days (Decision 127); a list out of sight, the stop that shows it. */
-			const next = to.at.dayOffset !== 0 || get().view.layout.swipe !== "pages" ? "calendar" : stopShowing(stop, where, get().view.layout, (list, at) => port.placeShowing(list, at));
+			const next = to.at.dayOffset !== 0 || get().view.layout.swipe !== "pages" ? "calendar" : get().strip.stopShowing(stop, where, get().view.layout, (list, at) => port.placeShowing(list, at));
 			/** The field opens again at its new place, with what was typed (a new field brought into sight, F193). */
 			set({ entry: to, entrySeq: get().entrySeq + 1, ...(next === stop ? {} : { stop: next }) });
 		},

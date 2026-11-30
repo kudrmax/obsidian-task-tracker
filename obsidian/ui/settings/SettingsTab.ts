@@ -57,6 +57,8 @@ const SECTION_LABELS: Readonly<Record<keyof SectionNames, string>> = {
 	inbox: "Inbox",
 	now: "Now",
 	soon: "Soon",
+	soonFar: "This month",
+	soonNear: "This week",
 	backlog: "Backlog",
 	done: "Done",
 };
@@ -105,7 +107,7 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		new Setting(el).setName("More").setHeading();
 		this.pageRow(el, "Calendars", "Which calendars show, the Google account, the work calendar from the iPhone.", (page, redraw) => this.calendarsPage(page, redraw));
 		this.pageRow(el, "Day and timeline", "When a day starts, the hour a day opens at, long press, zoom levels, the trackpad.", (page) => this.dayPage(page));
-		this.pageRow(el, "Tasks file", this.settings.tasksFile, (page) => this.tasksFilePage(page));
+		this.pageRow(el, "Tasks file", this.settings.tasksFile, (page, redraw) => this.tasksFilePage(page, redraw));
 		this.pageRow(el, "Assistant", "The model the assistant asks, how long it waits, each button's prompt.", (page, redraw) => void new AssistantSettingsPage(this.deps.assistant, redraw).build(page));
 	}
 
@@ -169,11 +171,16 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		page?.close();
 	}
 
-	private tasksFilePage(el: HTMLElement): void {
+	private tasksFilePage(el: HTMLElement, redraw: () => void): void {
 		this.text(el, "File path", "Markdown file with the task sections.", this.settings.tasksFile, (path) => this.service.setTasksFile(path));
-		new Setting(el).setName("Section headings").setDesc("Heading text after ##.").setHeading();
-		for (const key of this.settings.sectionOrder) {
-			this.text(el, SECTION_LABELS[key], "", this.settings.sections[key], (name) => this.service.setSection(key, name));
+		new Setting(el).setName("Section headings").setDesc("Heading text after ##. Each name is the column's name on the screen too.").setHeading();
+		for (const key of this.settings.sectionOrder) this.sectionName(el, key, "");
+		new Setting(el)
+			.setName("Split Soon")
+			.setDesc("Soon as two columns side by side, each a ### heading under Soon's ##: the far part on the left, the near one on the right.")
+			.addToggle((t) => t.setValue(this.settings.soonSplit).onChange((on) => void this.service.setSoonSplit(on).then(redraw)));
+		if (this.settings.soonSplit) {
+			for (const key of this.settings.soonPartOrder) this.sectionName(el, key, "Heading text after ###. The part's heading in the file is renamed with it.");
 		}
 		new Setting(el).setName("Line markers").setDesc("Lines written with an old marker are no longer read: change them in the file by hand.").setHeading();
 		for (const marker of this.settings.markerOrder) {
@@ -447,6 +454,36 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 			.setName(name)
 			.setDesc(desc)
 			.addText((t) => t.setValue(value).onChange(write));
+	}
+
+	/**
+	 * A list's or a Soon part's name (spec 2026-11-30, Decisions 36, 37): written once typed (Enter or leaving the field),
+	 * never at each key, so a name typed letter by letter never passes through another list's. A name the core refuses
+	 * (`refusedSectionName`: blank, or another list's) writes nothing: its words stand under the field and the old name
+	 * comes back in it.
+	 */
+	private sectionName(el: HTMLElement, key: keyof SectionNames, desc: string): void {
+		const row = new Setting(el).setName(SECTION_LABELS[key]).setDesc(desc);
+		const refusal = row.descEl.createDiv("mod-warning");
+		row.addText((t) => {
+			t.setValue(this.settings.sections[key]);
+			/** The name as last committed here: Enter commits, and leaving the field after it commits nothing again. */
+			let committed = t.getValue();
+			const commit = () => {
+				const name = t.getValue();
+				if (name === committed) return;
+				const refused = this.service.refusedSectionName(key, name);
+				refusal.textContent = refused?.words ?? "";
+				if (refused) return void t.setValue((committed = this.settings.sections[key]));
+				committed = name;
+				void this.service.setSection(key, name);
+			};
+			t.inputEl.addEventListener("input", () => (refusal.textContent = ""));
+			t.inputEl.addEventListener("change", commit);
+			t.inputEl.addEventListener("keydown", (event) => {
+				if (event.key === "Enter" && !event.isComposing) commit();
+			});
+		});
 	}
 
 	/** A count typed as text: the service writes it when it reads as one. */

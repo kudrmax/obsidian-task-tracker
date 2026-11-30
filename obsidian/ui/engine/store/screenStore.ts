@@ -1,7 +1,7 @@
 import { DESIGN } from "../../shared/design";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { EVERY_TASK } from "../port";
-import type { Stop } from "../layout/columns";
+import { type Stop, Strip } from "../layout/columns";
 import type { Now, ScreenContext, ScreenData, ScreenPort, UndoOutcome, ViewChoice } from "../port";
 import { share } from "./share";
 import { type ProjectsActions, projectsSlice, type ProjectsState } from "./projects";
@@ -106,11 +106,21 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 		 */
 		const viewed = (s: Screen): Partial<Screen> => {
 			const projects = port.projects(wide);
-			const kept = share(s.projects, projects) === s.projects ? {} : { projects };
+			const funnel = port.funnel();
+			const kept = { ...(share(s.projects, projects) === s.projects ? {} : { projects }), ...funnelled(s, funnel) };
 			const view = port.view();
 			if (share(s.view, view) === s.view) return kept;
 			if (view.context === s.view.context) return { view, ...kept };
 			return { view, ...kept, contextSeq: s.contextSeq + 1, ...(view.layout.swipe === "pages" ? {} : { stop: "calendar" as const }) };
+		};
+		/**
+		 * The funnel as the settings now stand (Split Soon turned): the strip and the wheel drawn anew, the ribbon at the
+		 * place that stands for the one it stood at (`Strip.stopFor`).
+		 */
+		const funnelled = (s: Screen, funnel: Screen["funnel"]): Partial<Screen> => {
+			if (share(s.funnel, funnel) === s.funnel) return {};
+			const strip = new Strip(funnel);
+			return { funnel, strip, stop: strip.stopFor(s.stop, port.placeShowing) };
 		};
 		/** The port's data again; held while a drag or a drop's write keeps the screen still (spec, principle 5). */
 		const refresh = () => {

@@ -39,9 +39,10 @@ export function sectionNames(settings: TaskCalendarSettings): readonly string[] 
 
 export function parseText(text: string, settings: TaskCalendarSettings): TaskDocument {
 	const s = settings.sections;
+	const parts = settings.soonSplit ? { soonFar: s.soonFar, soonNear: s.soonNear } : {};
 	return TaskDocument.parse(
 		text,
-		{ inbox: s.inbox, backlog: s.backlog, now: s.now, soon: s.soon, done: s.done, ungrouped: settings.groups.ungrouped },
+		{ inbox: s.inbox, backlog: s.backlog, now: s.now, soon: s.soon, done: s.done, ungrouped: settings.groups.ungrouped, ...parts },
 		markersOf(settings),
 	);
 }
@@ -56,5 +57,5 @@ export function readDocument(text: string, settings: TaskCalendarSettings, today
  * while this stays; the screen reads the file anew when it changes. The hour the day starts at is the day, not the reading.
  */
 export function readingKey(settings: TaskCalendarSettings): string {
-	return JSON.stringify([settings.sections, settings.groups.ungrouped, settings.groups.presets, markersOf(settings)]);
+	return JSON.stringify([settings.sections, settings.soonSplit, settings.groups.ungrouped, settings.groups.presets, markersOf(settings)]);
 }

@@ -29,8 +29,8 @@ export type DropMove =
 	| { readonly kind: "clearSlot"; readonly place?: { readonly before: TaskKey | null; readonly date: LocalDate } };
 
 /**
- * Whether `target` takes the tasks carried from `origins` (the one under the finger first): the day takes any; Soon all
- * but a task on the timeline; Inbox and Backlog only undated tasks, from Inbox, Backlog, Soon or the plus; the timeline
+ * Whether `target` takes the tasks carried from `origins` (the one under the finger first): the day takes any; Soon and its
+ * parts all but a task on the timeline; Inbox and Backlog only undated tasks, from Inbox, Backlog, Soon or the plus; the timeline
  * one task only.
  */
 export function acceptsDrop(target: DropColumn | "timeline", origins: readonly DropOrigin[]): boolean {
@@ -40,10 +40,12 @@ export function acceptsDrop(target: DropColumn | "timeline", origins: readonly D
 		case "day":
 			return true;
 		case "soon":
+		case "soonFar":
+		case "soonNear":
 			return origins.every((from) => from !== "timeline");
 		case "inbox":
 		case "backlog":
-			return origins.every((from) => from === "inbox" || from === "backlog" || from === "soon" || from === "new");
+			return origins.every((from) => from === "inbox" || from === "backlog" || from === "soon" || from === "soonFar" || from === "soonNear" || from === "new");
 	}
 }
 
@@ -95,6 +97,7 @@ export function dropMove(from: DropFrom, to: ReadDrop, day: LocalDate): DropMove
 		case "list":
 			if (from === "timeline") return { kind: "clearSlot", place: { before: to.before, date: day } };
 			if (to.column === "day") return from === "day" ? { kind: "moveBefore", before: to.before, date: day } : { kind: "moveToList", date: day };
+			if (to.column === "soonFar" || to.column === "soonNear") return { kind: "moveToGroup", list: to.column, group: null, before: to.before };
 			if (to.before) return { kind: "moveBefore", before: to.before, date: day };
 			return from === "day" ? { kind: "moveToSoon", date: day } : { kind: "moveToEnd", section: to.column };
 	}

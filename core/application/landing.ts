@@ -10,7 +10,7 @@ export function landingOf(screen: ScreenView, id: string, day: LocalDate, timeli
 		const shown = span(block);
 		return { kind: "timeline", id, item: block, span: shown, ridesNow: timeline.ridesNow({ slot: block.slot!, open: block.open }, day), slotted: screen.day.slotted.map((item) => ({ id: item.id, span: span(item) })) };
 	}
-	const columns: readonly [LandingColumn, readonly TaskItem[]][] = [["day", screen.day.list], ["soon", screen.soon], ["inbox", screen.inbox], ["backlog", screen.backlog], ["done", screen.done]];
+	const columns: readonly [LandingColumn, readonly TaskItem[]][] = [["day", screen.day.list], ["soon", screen.soon], ["soonFar", screen.soonFar ?? []], ["soonNear", screen.soonNear ?? []], ["inbox", screen.inbox], ["backlog", screen.backlog], ["done", screen.done]];
 	for (const [column, items] of columns) {
 		const card = items.find((item) => item.id === id);
 		if (card) return { kind: "list", id, item: card, column, group: card.group, index: items.filter((item) => item.group === card.group).indexOf(card) };

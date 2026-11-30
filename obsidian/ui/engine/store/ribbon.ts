@@ -1,6 +1,6 @@
 import { DESIGN } from "../../shared/design";
-import { type Stop } from "../layout/columns";
-import type { DividerStop, LayoutPort, LayoutWidths, ScreenData, ScreenReads } from "../port";
+import { type Stop, Strip } from "../layout/columns";
+import type { DividerStop, FunnelModel, LayoutPort, LayoutWidths, ScreenData, ScreenReads, ScreenRules } from "../port";
 import { share } from "./share";
 import { type Kit, NONE, type Zoom } from "./kit";
 
@@ -14,6 +14,10 @@ export interface RibbonState {
 	/** The shown day, in days from today. */
 	readonly dayOffset: number;
 	readonly stop: Stop;
+	/** The funnel as the settings stand (the port's, Soon whole or split): the wheel's icons and their names. */
+	readonly funnel: FunnelModel;
+	/** The ribbon's strip and stops, the core's funnel's: where every gesture, column and the wheel stand. */
+	readonly strip: Strip;
 	/** The calendar's zoom (spec, «Time scale»): kept on the device by the host. */
 	readonly zoom: Zoom;
 	/** The day list's share of the columns beside the calendar, as the divider set it (F51–F53): kept on the device by the host. */
@@ -27,6 +31,7 @@ export interface RibbonState {
 }
 
 export interface RibbonActions {
+	/** The ribbon to `stop`; a place of the other Soon (one kept from before the setting changed) is the one it stands for now. */
 	setStop(stop: Stop): void;
 	/**
 	 * The ribbon's place past the calendar as a finger lets it go (`offset` days from today): the day shown from now on, the
@@ -53,8 +58,9 @@ export interface RibbonActions {
 }
 
 /** The store's ribbon part, over its port and the store's one way to change and to write (`Kit`). */
-export function ribbonSlice(kit: Kit<ScreenReads & LayoutPort>, zoom: Zoom, listShare: number): RibbonState & RibbonActions {
+export function ribbonSlice(kit: Kit<ScreenReads & LayoutPort & Pick<ScreenRules, "placeShowing">>, zoom: Zoom, listShare: number): RibbonState & RibbonActions {
 	const { port, get, set } = kit;
+	const funnel = port.funnel();
 	/** Days kept beside the shown one, either way: as many as fast strokes can leave in sight at once. */
 	const LEFT_KEPT = 4;
 	/** The day `dayOffset` shown: the one turned away from kept for its page still in sight, a day already drawn in sight read again over what it drew. */
@@ -80,13 +86,15 @@ export function ribbonSlice(kit: Kit<ScreenReads & LayoutPort>, zoom: Zoom, list
 		left: {},
 		dayOffset: 0,
 		stop: "calendar",
+		funnel,
+		strip: new Strip(funnel),
 		zoom,
 		listShare,
 		listFollow: false,
 		listBounds: port.listBounds,
 		slowSpeed: port.slowSpeed,
 		setStop(stop) {
-			set({ stop });
+			set({ stop: get().strip.stopFor(stop, port.placeShowing) });
 		},
 		showDay,
 		turnDay(shift) {

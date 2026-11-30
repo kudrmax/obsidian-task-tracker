@@ -54,6 +54,9 @@ import type { ViewLayout } from "./viewLayout";
 /** Whether a carry's end ends Select Tasks (`endsSelection(end)`): one that landed does, whatever path it took. */
 export { endsSelection } from "./projectsCarry";
 export { funnelPlaceShowing, stepFunnel, type FunnelAt, type FunnelPlace, type FunnelSpot } from "./screenPlaces";
+/** The funnel Soon whole or split: the ribbon's strip and stops, the wheel's icons, every list's name (`TaskService.funnel`). */
+export type { FunnelModel, FunnelStop, StripColumn, WheelIcon, WheelKey } from "./funnelModel";
+import type { FunnelModel } from "./funnelModel";
 /** The lists a field can stand in for a mode and a place. */
 export { viewEntryLists } from "./viewModes";
 /** The Projects screen's list as the quick entry reads it: a list the field stands in, like a funnel's column. */
@@ -63,7 +66,7 @@ export { projectsEntryLook, type EntryListLook, type EntryPart } from "./project
  * its title whole and is lifted itself), `grownStart(start, size, grown, room, margin)` where it starts on one axis.
  */
 export { grownStart, type GrownWidth, type TitleFit, type WholeRoom, wholeWidth } from "./wholeCard";
-import type { FunnelAt as FunnelAtOf, FunnelPlace as FunnelPlaceOf } from "./screenPlaces";
+import type { EntryList as EntryListOf, FunnelAt as FunnelAtOf, FunnelPlace as FunnelPlaceOf, FunnelSpot as FunnelSpotOf } from "./screenPlaces";
 /** What Enter, Escape and a tap elsewhere mean for a section's name typed in place. */
 export { sectionNameEnd, type SectionNameEvent } from "./SectionNameEntry";
 /** What each list of a screen does (`ScreenList`: a funnel column, Done, By project's), and where its cards open their menu from. */
@@ -403,7 +406,7 @@ export interface ColumnList extends ListView {
 }
 
 /** The lists a column's list is read from: a screen's (`screen(date, filter)`), filtered as it was read. */
-export type ColumnSource = Pick<ScreenView, "day" | "soon" | "inbox" | "backlog" | "sections">;
+export type ColumnSource = Pick<ScreenView, "day" | "soon" | "soonFar" | "soonNear" | "inbox" | "backlog" | "sections">;
 
 /** Where Max sees a task: Inbox, Backlog, Soon (no date), today, a later or past day with its date, or Done. */
 export type { TaskPlace } from "./taskPlaces";
@@ -489,8 +492,20 @@ export interface TaskStep {
 	readonly change: TaskChange;
 }
 
-/** The lists a card is dragged from or dropped on: the day list beside the calendar, Soon, and Inbox over Backlog. */
-export type DropColumn = "day" | "soon" | "inbox" | "backlog";
+/**
+ * The lists a card is dragged from or dropped on: the day list beside the calendar, Soon, and Inbox over Backlog; with
+ * Soon split (`FunnelModel.split`), Soon's far and near parts in place of Soon.
+ */
+export type DropColumn = "day" | "soon" | "soonFar" | "soonNear" | "inbox" | "backlog";
+
+/** Soon's two parts, This month (far) and This week (near): lists only while Soon is split (`FunnelModel.split`). */
+export type SoonPart = "soonFar" | "soonNear";
+/** A value for each list that holds sections: Soon's parts' only while Soon is split, so a whole Soon's answer is as it was. */
+export type PerList<T> = Readonly<Record<Exclude<GroupedList, SoonPart>, T>> & Readonly<Partial<Record<SoonPart, T>>>;
+/** A value for each funnel column: Soon's parts' only while Soon is split. */
+export type PerColumn<T> = Readonly<Record<Exclude<DropColumn, SoonPart>, T>> & Readonly<Partial<Record<SoonPart, T>>>;
+/** A value for each list of the file: Soon's parts' only while Soon is split. */
+export type PerSection<T> = Readonly<Record<Exclude<SectionKey, SoonPart>, T>> & Readonly<Partial<Record<SoonPart, T>>>;
 /** Where a task that exists is dragged from. */
 export type DropFrom = DropColumn | "timeline";
 /** Where a drag begins: a task's place, or "new" for the plus that carries a task not yet written. */
@@ -537,7 +552,7 @@ export interface CreatedTask {
 }
 
 /** A column of the screen a task can stand in after a drop. */
-export type LandingColumn = "day" | "soon" | "inbox" | "backlog" | "done";
+export type LandingColumn = "day" | "soon" | "soonFar" | "soonNear" | "inbox" | "backlog" | "done";
 
 /** A slotted task of the day's timeline after a drop: its id and its minutes from the start of the day as shown. */
 export interface LandingSpan {
@@ -838,11 +853,16 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 /** The tasks the screen shows for a day: its column and timeline, the other lists, their sections and what the menus offer. */
 export interface ScreenView {
 	readonly day: DayView;
+	/** Soon's tasks without a date; empty while Soon is split. */
 	readonly soon: readonly TaskItem[];
+	/** Soon split: its far part's tasks without a date (This month); left out while Soon is whole. */
+	readonly soonFar?: readonly TaskItem[];
+	/** Soon split: its near part's tasks without a date (This week); left out while Soon is whole. */
+	readonly soonNear?: readonly TaskItem[];
 	readonly inbox: readonly TaskItem[];
 	readonly backlog: readonly TaskItem[];
 	readonly done: readonly TaskItem[];
-	readonly sections: Readonly<Record<GroupedList, readonly ListSection[]>>;
+	readonly sections: PerList<readonly ListSection[]>;
 	readonly offer: SectionOffer;
 	/** No tasks file: every list is empty, and the frontend offers to create the file. */
 	readonly missing: boolean;
@@ -934,7 +954,7 @@ export interface ProjectsRow {
 
 /** What the right side of a card on the Projects screen shows in By project: the stage's symbol, or the task's date. */
 export type ProjectsStage =
-	| { readonly kind: "today" | "soon" | "inbox" | "backlog" | "done" }
+	| { readonly kind: "today" | "soon" | "soonFar" | "soonNear" | "inbox" | "backlog" | "done" }
 	| { readonly kind: "date"; readonly date: LocalDate; readonly label: DueLabel };
 
 /** A card of the Projects screen's tasks: the task, and what its card shows besides the task's own card. */
@@ -1173,7 +1193,7 @@ export interface ViewChoice {
 	 * Each funnel list's No tasks plate, drawn while the list draws no card: its words (`emptyLabel`) under a filter and in
 	 * rows, null (no plate) in two and all columns without a filter.
 	 */
-	readonly plates: Readonly<Record<DropColumn, string | null>>;
+	readonly plates: PerColumn<string | null>;
 	/** How the mode stands: its columns, whether it swipes, its divider and its rows' stack (`viewLayout`). */
 	readonly layout: ViewLayout;
 	/**
@@ -1370,7 +1390,7 @@ export interface TaskService {
 	screen(date: LocalDate, filter?: ProjectsNodeId | null): Promise<ScreenView>;
 	/** The day's list and timeline as `screen(date, filter).day` reads them. */
 	dayView(date: LocalDate, filter?: ProjectsNodeId | null): Promise<DayView>;
-	/** The Soon column: Soon tasks without a due date and without a slot, in file order. */
+	/** The Soon column: Soon tasks without a due date and without a slot, in file order; Soon split, This month's then This week's. */
 	soonWithoutDateView(): Promise<readonly TaskItem[]>;
 	/** Every Inbox task, in file order: none has a due date or a slot (spec §4.4, rule 3). */
 	inboxView(): Promise<readonly TaskItem[]>;
@@ -1401,7 +1421,7 @@ export interface TaskService {
 	 * Each grouped list's groups in file order, empty sections included (empty sections spec §5). A column draws the
 	 * groups its tasks are in and the empty sections of its list, in this order; No section is never empty here.
 	 */
-	listSections(): Promise<Readonly<Record<GroupedList, readonly ListSection[]>>>;
+	listSections(): Promise<PerList<readonly ListSection[]>>;
 	/** The sections a task's menu offers in each list, the screen showing `date` (see `SectionOffer`); `sectionChoice` picks a task's. */
 	sectionOffer(date: LocalDate): Promise<SectionOffer>;
 
@@ -1513,6 +1533,13 @@ export interface TaskService {
 	projectHistory(node: ProjectsNodeId): Promise<readonly ProjectsSection[]>;
 	/** The name a list goes by wherever the screens name a place, Done too: its section's name in the settings. A day is named by its date. */
 	listName(list: SectionKey): string;
+	/**
+	 * The funnel under the settings, Soon whole or split (`soonSplit`): the ribbon's strip and stops, the wheel's icons and
+	 * every list's name, ready to draw. It changes only with the settings (`ShownChange.drawn`).
+	 */
+	funnel(): FunnelModel;
+	/** The part of Soon split a task lies in (a subtask: its task's), dated or not; null outside Soon's parts. */
+	soonPart(item: TaskItem): SoonPart | null;
 	/** A placement as the quick entry's place button names it: the list's name (`listName`), a day as `5 Nov`. */
 	placementTitle(placement: Placement): string;
 	/** The day a placement puts a task on: today for `now`, its day for `date`, none for a list. */
@@ -1849,7 +1876,7 @@ export interface TaskService {
 	/** The heading goes; its tasks, in order, join the end of No section. */
 	removeGroup(list: GroupedList, group: string): Promise<void>;
 	/**
-	 * The field switched to a section, Enter (empty sections spec §4). `### name` goes where the field stands: the tasks the
+	 * The field switched to a section, Enter (empty sections spec §4). `#### name` goes where the field stands: the tasks the
 	 * column shows below it in its group, in order, go into the new section, written right after that group; the tasks it does
 	 * not show stay. At the end of a group the section is written empty and stays. A blank name or the No section name writes
 	 * nothing; the group's own name writes nothing; a name the list has takes the tasks below to the end of that section.
@@ -1944,6 +1971,10 @@ export interface DayService {
 	step(date: LocalDate, days: number): LocalDate;
 	/** Where a swipe or a day arrow leads on the funnel from `from`, a step back (-1) or on (1); null past the row's ends (`stepFunnel`). */
 	stepFunnel(from: FunnelAtOf, shift: -1 | 1): FunnelAtOf | null;
+	/** The funnel's place that shows `column` from `spot` (`funnelPlaceShowing`), Soon whole or split as the settings say. */
+	funnelPlaceShowing(column: DropColumn, spot: FunnelSpotOf): FunnelPlaceOf;
+	/** The lists a field can stand in that the screen shows in `mode` at `spot` (`viewEntryLists`), Soon whole or split as the settings say. */
+	viewEntryLists(mode: ViewMode, spot: FunnelSpotOf): readonly EntryListOf[];
 	/** Where the timeline of `date` opens: today on the now line, another day at the hour the settings name. */
 	openAt(date: LocalDate): DayOpening;
 	/** This week's days or the next's, Monday to Sunday, by today. */
@@ -2204,7 +2235,7 @@ export interface SizeBounds {
 export interface ShownChange {
 	/** The tasks read anew: the file, the sections' names, the marks, the levels and labels (`onChange` fires too). */
 	readonly tasks: boolean;
-	/** What the screen draws straight from the settings: a list's name, No section's, the preset sections, the file's path, the levels, the labels and how a card of several is painted. */
+	/** What the screen draws straight from the settings: Soon split or whole (its columns, stops and wheel), a list's name, No section's, the preset sections, the file's path, the levels, the labels and how a card of several is painted. */
 	readonly drawn: boolean;
 	/** A card's height or the gap between two cards: the lists and the timeline's stacks lay out anew. */
 	readonly cards: boolean;
@@ -2228,12 +2259,23 @@ export interface ScreenSettingsStore {
 export type Marker = "dueDateMarker" | "slotMarker" | "alarmSlotMarker" | "liveSlotMarker" | "silentSlotMarker" | "repeatMarker" | "collapsedMarker";
 /** The settings typed as a count: milliseconds, an hour, minutes, seconds. */
 export type CountField = "longPressMs" | "scrollToHour" | "staleAfterMinutes" | "refreshSeconds";
+/** Why a list's name is refused: `blank`, or `taken` by the list `by`; `words` say it as the settings tab shows it. */
+export interface SectionNameRefusal {
+	readonly reason: "blank" | "taken";
+	readonly by: keyof SectionNames | null;
+	readonly words: string;
+}
+
 /** The settings tab's fields as it shows them: no secret of Google's among them. */
 export interface SettingsForm {
 	readonly tasksFile: string;
 	readonly sections: SectionNames;
 	/** The sections' names the tab edits, in the order it shows them. */
 	readonly sectionOrder: readonly (keyof SectionNames)[];
+	/** Split Soon: Soon is two columns, This month and This week (`setSoonSplit`); off, Soon is one, as before. */
+	readonly soonSplit: boolean;
+	/** The names of Soon's two parts the tab edits under Split Soon (`setSection`), left to right. */
+	readonly soonPartOrder: readonly ("soonFar" | "soonNear")[];
 	readonly markers: Readonly<Record<Marker, string>>;
 	/** The line markers the tab edits, in the order it shows them. */
 	readonly markerOrder: readonly Marker[];
@@ -2287,7 +2329,25 @@ export interface SecretField {
 export interface SettingsService {
 	form(): SettingsForm;
 	setTasksFile(path: string): Promise<void>;
+	/**
+	 * Why `name` can't name list `key`, or null when it can: a part's blank name, or another list's or part's name already
+	 * (trimmed, case aside), the parts' counted while Soon is whole too; a `##` list's blank name stays written as typed. `setSection` writes nothing then; the tab shows `words`.
+	 */
+	refusedSectionName(key: keyof SectionNames, name: string): SectionNameRefusal | null;
+	/**
+	 * A list's name; a refused one (`refusedSectionName`) writes nothing. A Soon part's (`soonFar`, `soonNear`) is trimmed, a blank or the same one writes nothing, and its
+	 * `###` heading under `## Soon` is renamed in the tasks file first, so its tasks stay in it (no step of undo).
+	 */
 	setSection(key: keyof SectionNames, name: string): Promise<void>;
+	/**
+	 * Split Soon on or off; the switch itself writes only the setting, the file is read anew. On: every Soon task above
+	 * both part headings reads as This week's at once, and the next write to the file (any action) writes the missing
+	 * part headings at Soon's end (This week, then This month) and moves those tasks under This week, a task in a
+	 * `####` section into This week's section of that name; a `###` line under Soon that names no part stays where it was,
+	 * as text, its tasks going with the others. A file split by hand first moves nothing. Off: nothing moves; the part
+	 * headings read as text and every task under them is Soon's.
+	 */
+	setSoonSplit(on: boolean): Promise<void>;
 	setMarker(marker: Marker, text: string): Promise<void>;
 	/** Written when the text reads as a number of zero or more. */
 	setCount(field: CountField, text: string): Promise<void>;

@@ -77,6 +77,10 @@ export const PROPERTY = {
 	wheelAt: "--tc-wheel-at",
 	/** Where the ribbon stands, in places: the column coming to the window's left edge makes the folder button its room by it, with the strip. */
 	ribbonAt: "--tc-ribbon-at",
+	/** A ribbon column's place on the strip, in columns: the column the ribbon brings to the window's left edge makes the folder button its room. */
+	stripColumn: "--tc-strip-col",
+	/** The wheel's last place, the calendar's: the track holds no neighbour past it. */
+	wheelLast: "--tc-wheel-last",
 	/** How far the ribbon stands into Done, 0 to 1: the wheel's window narrows to Inbox alone there (F257). */
 	wheelDone: "--tc-wheel-done",
 	/** A wheel icon's place on the wheel: how far from the window it stands, so how much it shrinks and fades. */

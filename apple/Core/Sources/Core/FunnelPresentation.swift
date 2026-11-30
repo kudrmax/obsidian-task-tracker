@@ -16,7 +16,7 @@ public struct ViewLayout: Decodable, Hashable, Sendable {
     }
 
     public enum ColumnID: String, Decodable, Sendable {
-        case inbox, soon, day, timeline, rows, projects
+        case inbox, soon, soonFar, soonNear, day, timeline, rows, projects
     }
 
     public struct List: Decodable, Hashable, Sendable {

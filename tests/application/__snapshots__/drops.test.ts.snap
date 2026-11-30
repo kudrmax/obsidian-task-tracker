@@ -6,7 +6,7 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → Inbox 1`] = `
 - [ ] I1
 - [ ] I2
 - [ ] B1
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -17,7 +17,7 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → Inbox 1`] = `
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -26,12 +26,12 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → Inbox 1`] = `
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -43,7 +43,7 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → No section of 
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -55,7 +55,7 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → No section of 
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -64,7 +64,7 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → No section of 
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
@@ -80,7 +80,7 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → a past day's l
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -92,7 +92,7 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → a past day's l
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -101,12 +101,12 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → a past day's l
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -118,7 +118,7 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → the timeline 1
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -130,7 +130,7 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → the timeline 1
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -139,7 +139,7 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → the timeline 1
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
@@ -155,7 +155,7 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → under a task o
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -166,7 +166,7 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → under a task o
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -176,12 +176,12 @@ exports[`what a drop writes (spec §5.1) > one task > Backlog → under a task o
 	- [ ] B1
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -202,7 +202,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → Soon 1`] = `
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -212,13 +212,13 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → Soon 1`] = `
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -229,7 +229,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → a past day's lis
 "## Inbox
 
 - [ ] I1
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -241,7 +241,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → a past day's lis
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -250,13 +250,13 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → a past day's lis
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -267,7 +267,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → a section of Bac
 "## Inbox
 
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -278,7 +278,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → a section of Bac
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -287,13 +287,13 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → a section of Bac
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] I1
 - [ ] B2
 
@@ -305,7 +305,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → before a task of
 "## Inbox
 
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -316,7 +316,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → before a task of
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -325,14 +325,14 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → before a task of
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] I1
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -344,7 +344,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → the end of Inbox
 
 - [ ] I2
 - [ ] I1
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -355,7 +355,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → the end of Inbox
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -364,13 +364,13 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → the end of Inbox
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -381,7 +381,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → the end of a sec
 "## Inbox
 
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -392,7 +392,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → the end of a sec
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 - [ ] I1 📅 2026-10-30
 
@@ -402,13 +402,13 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → the end of a sec
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -419,7 +419,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → the timeline 1`]
 "## Inbox
 
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -431,7 +431,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → the timeline 1`]
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -440,13 +440,13 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → the timeline 1`]
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -458,7 +458,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → under a task of 
 
 - [ ] I1
 	- [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -469,7 +469,7 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → under a task of 
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -478,13 +478,13 @@ exports[`what a drop writes (spec §5.1) > one task > Inbox → under a task of 
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -496,7 +496,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a later day's lis
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -507,7 +507,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a later day's lis
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -515,14 +515,14 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a later day's lis
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 - [ ] S1 📅 2026-11-03
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -534,7 +534,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a later day's lis
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -545,7 +545,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a later day's lis
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -554,13 +554,13 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a later day's lis
 - [ ] S2 📅 2026-11-03
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -572,7 +572,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a past day's list
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -584,7 +584,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a past day's list
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -592,13 +592,13 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a past day's list
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -610,7 +610,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a section of Inbo
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 - [ ] S1
 
@@ -622,7 +622,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a section of Inbo
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -630,13 +630,13 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a section of Inbo
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -648,7 +648,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a section of toda
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -659,7 +659,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a section of toda
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] S1 📅 2026-10-30
 - [ ] N3
 
@@ -668,13 +668,13 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → a section of toda
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -686,7 +686,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → the end of Backlo
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -697,7 +697,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → the end of Backlo
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -705,14 +705,14 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → the end of Backlo
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
 - [ ] S1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -725,7 +725,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → the end of Inbox 
 - [ ] I1
 - [ ] I2
 - [ ] S1
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -736,7 +736,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → the end of Inbox 
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -744,13 +744,13 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → the end of Inbox 
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -762,7 +762,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → the timeline 1`] 
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -774,7 +774,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → the timeline 1`] 
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -782,13 +782,13 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → the timeline 1`] 
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -800,7 +800,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → today's list with
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -812,7 +812,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → today's list with
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
 - [ ] S2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -820,13 +820,13 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → today's list with
 - [ ] S1
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -838,7 +838,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → under a task of t
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -850,7 +850,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → under a task of t
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -858,13 +858,13 @@ exports[`what a drop writes (spec §5.1) > one task > Soon → under a task of t
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -876,7 +876,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon's own card → before
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -887,7 +887,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon's own card → before
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -896,13 +896,13 @@ exports[`what a drop writes (spec §5.1) > one task > Soon's own card → before
 - [ ] S1
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -914,7 +914,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon's own card → the en
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -925,7 +925,7 @@ exports[`what a drop writes (spec §5.1) > one task > Soon's own card → the en
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -934,13 +934,13 @@ exports[`what a drop writes (spec §5.1) > one task > Soon's own card → the en
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
 - [ ] S1
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -952,7 +952,7 @@ exports[`what a drop writes (spec §5.1) > one task > a later day's list → a s
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -963,7 +963,7 @@ exports[`what a drop writes (spec §5.1) > one task > a later day's list → a s
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -971,14 +971,14 @@ exports[`what a drop writes (spec §5.1) > one task > a later day's list → a s
 - [ ] S1
 - [ ] S2
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] SD
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -990,7 +990,7 @@ exports[`what a drop writes (spec §5.1) > one task > a later day's list → its
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1001,7 +1001,7 @@ exports[`what a drop writes (spec §5.1) > one task > a later day's list → its
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1010,13 +1010,13 @@ exports[`what a drop writes (spec §5.1) > one task > a later day's list → its
 - [ ] S2
 - [ ] SD 📅 2026-11-03 📌 2026-11-03 12:00
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1028,7 +1028,7 @@ exports[`what a drop writes (spec §5.1) > one task > a later day's list → the
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1039,7 +1039,7 @@ exports[`what a drop writes (spec §5.1) > one task > a later day's list → the
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1048,13 +1048,13 @@ exports[`what a drop writes (spec §5.1) > one task > a later day's list → the
 - [ ] S2
 - [ ] SD
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1066,7 +1066,7 @@ exports[`what a drop writes (spec §5.1) > one task > a past day's list → befo
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1077,7 +1077,7 @@ exports[`what a drop writes (spec §5.1) > one task > a past day's list → befo
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP2 📅 2026-10-30
 - [ ] NP 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1086,13 +1086,13 @@ exports[`what a drop writes (spec §5.1) > one task > a past day's list → befo
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1104,7 +1104,7 @@ exports[`what a drop writes (spec §5.1) > one task > a past day's list → its 
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1115,7 +1115,7 @@ exports[`what a drop writes (spec §5.1) > one task > a past day's list → its 
 	- [ ] N1b
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1124,13 +1124,13 @@ exports[`what a drop writes (spec §5.1) > one task > a past day's list → its 
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1142,7 +1142,7 @@ exports[`what a drop writes (spec §5.1) > one task > a subtask → a section: i
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1152,7 +1152,7 @@ exports[`what a drop writes (spec §5.1) > one task > a subtask → a section: i
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 - [ ] N1b 📅 2026-10-30
 
@@ -1162,13 +1162,13 @@ exports[`what a drop writes (spec §5.1) > one task > a subtask → a section: i
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1180,7 +1180,7 @@ exports[`what a drop writes (spec §5.1) > one task > a subtask → before its s
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1191,7 +1191,7 @@ exports[`what a drop writes (spec §5.1) > one task > a subtask → before its s
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1200,13 +1200,13 @@ exports[`what a drop writes (spec §5.1) > one task > a subtask → before its s
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1218,7 +1218,7 @@ exports[`what a drop writes (spec §5.1) > one task > a subtask → the timeline
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1229,7 +1229,7 @@ exports[`what a drop writes (spec §5.1) > one task > a subtask → the timeline
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
 - [ ] N1a 📌 2026-10-30 13:00
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1238,13 +1238,13 @@ exports[`what a drop writes (spec §5.1) > one task > a subtask → the timeline
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1256,7 +1256,7 @@ exports[`what a drop writes (spec §5.1) > one task > a task → under a subtask
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1275,13 +1275,13 @@ exports[`what a drop writes (spec §5.1) > one task > a task → under a subtask
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1293,7 +1293,7 @@ exports[`what a drop writes (spec §5.1) > one task > clearSlot 1`] = `
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1304,7 +1304,7 @@ exports[`what a drop writes (spec §5.1) > one task > clearSlot 1`] = `
 - [ ] N2
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1313,13 +1313,13 @@ exports[`what a drop writes (spec §5.1) > one task > clearSlot 1`] = `
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1331,7 +1331,7 @@ exports[`what a drop writes (spec §5.1) > one task > the later day's timeline �
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1342,7 +1342,7 @@ exports[`what a drop writes (spec §5.1) > one task > the later day's timeline �
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1351,13 +1351,13 @@ exports[`what a drop writes (spec §5.1) > one task > the later day's timeline �
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1369,7 +1369,7 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → a section
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1379,7 +1379,7 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → a section
 	- [ ] N1b
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N2 📅 2026-10-30
 - [ ] N3
 
@@ -1389,13 +1389,13 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → a section
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1407,7 +1407,7 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → another t
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1418,7 +1418,7 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → another t
 - [ ] N2 ⏰ 2026-10-30 15:00-16:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1427,13 +1427,13 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → another t
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1445,7 +1445,7 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → the end o
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1456,7 +1456,7 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → the end o
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
 - [ ] N2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1465,13 +1465,13 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → the end o
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1483,7 +1483,7 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → today's l
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1494,7 +1494,7 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → today's l
 	- [ ] N1b
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1503,13 +1503,13 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → today's l
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1521,7 +1521,7 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → under a t
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1532,7 +1532,7 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → under a t
 	- [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1541,13 +1541,13 @@ exports[`what a drop writes (spec §5.1) > one task > the timeline → under a t
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1560,7 +1560,7 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → Inbox 1`]
 - [ ] I1
 - [ ] NP
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1570,7 +1570,7 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → Inbox 1`]
 	- [ ] N1b
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1579,13 +1579,13 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → Inbox 1`]
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1597,7 +1597,7 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → Soon 1`] 
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1616,13 +1616,13 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → Soon 1`] 
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
 - [ ] N3
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1634,7 +1634,7 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → a later d
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1642,7 +1642,7 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → a later d
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1654,13 +1654,13 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → a later d
 	- [ ] N1b
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1672,7 +1672,7 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → a later d
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1691,13 +1691,13 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → a later d
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
 - [ ] N3 📌 2026-11-03 12:00
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1709,7 +1709,7 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → before a 
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1728,13 +1728,13 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → before a 
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1746,7 +1746,7 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → its secti
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1754,7 +1754,7 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → its secti
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 - [ ] N1 📅 2026-10-30
 	- [ ] N1a
@@ -1766,13 +1766,13 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → its secti
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1784,7 +1784,7 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → the end o
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1792,7 +1792,7 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → the end o
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1804,13 +1804,13 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → the end o
 - [ ] N1
 	- [ ] N1a
 	- [ ] N1b
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1822,7 +1822,7 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → the timel
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1833,7 +1833,7 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → the timel
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1842,13 +1842,13 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → the timel
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1860,7 +1860,7 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → under a t
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1879,13 +1879,13 @@ exports[`what a drop writes (spec §5.1) > one task > today's list → under a t
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1906,7 +1906,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > Soon and Inbox → Ba
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1914,13 +1914,13 @@ exports[`what a drop writes (spec §5.1) > several tasks > Soon and Inbox → Ba
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 - [ ] I3
 - [ ] S1
@@ -1933,7 +1933,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > Soon and Inbox → a 
 "## Inbox
 
 - [ ] I1
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -1944,7 +1944,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > Soon and Inbox → a 
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1954,13 +1954,13 @@ exports[`what a drop writes (spec §5.1) > several tasks > Soon and Inbox → a 
 - [ ] S2 📅 2026-11-03
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -1983,7 +1983,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > Soon and Inbox → th
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -1991,13 +1991,13 @@ exports[`what a drop writes (spec §5.1) > several tasks > Soon and Inbox → th
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -2009,7 +2009,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > a task with its own s
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -2017,7 +2017,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > a task with its own s
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 - [ ] N1 📅 2026-10-30
 	- [ ] N1a
@@ -2029,13 +2029,13 @@ exports[`what a drop writes (spec §5.1) > several tasks > a task with its own s
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -2047,7 +2047,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > several → the timel
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -2058,7 +2058,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > several → the timel
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-28
 - [ ] NP2 📅 2026-10-28
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -2067,13 +2067,13 @@ exports[`what a drop writes (spec §5.1) > several tasks > several → the timel
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -2087,7 +2087,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day and Backlog �
 - [ ] B1
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -2105,12 +2105,12 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day and Backlog �
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -2122,7 +2122,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day and Soon → 
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -2134,7 +2134,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day and Soon → 
 	- [ ] N1b
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -2142,13 +2142,13 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day and Soon → 
 - [ ] S1
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -2160,7 +2160,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day and Soon → 
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -2179,13 +2179,13 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day and Soon → 
 - [ ] S1
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -2197,7 +2197,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day and Soon → 
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -2209,7 +2209,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day and Soon → 
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP2 📅 2026-10-30
 - [ ] NP 📅 2026-10-30
-### Work
+#### Work
 - [ ] N3
 
 ## Soon
@@ -2217,13 +2217,13 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day and Soon → 
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -2235,7 +2235,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day and Soon → 
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -2254,13 +2254,13 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day and Soon → 
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
 - [ ] N3
 - [ ] S2
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -2271,7 +2271,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day, Soon and Inb
 "## Inbox
 
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -2279,7 +2279,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day, Soon and Inb
 - [ ] N2 ⏰ 2026-10-30 10:00-11:00
 - [ ] NP 📅 2026-10-30
 - [ ] NP2 📅 2026-10-30
-### Work
+#### Work
 - [ ] I1 📅 2026-10-30
 - [ ] N1 📅 2026-10-30
 	- [ ] N1a
@@ -2292,13 +2292,13 @@ exports[`what a drop writes (spec §5.1) > several tasks > the day, Soon and Inb
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done
@@ -2310,7 +2310,7 @@ exports[`what a drop writes (spec §5.1) > several tasks > two → under a task 
 
 - [ ] I1
 - [ ] I2
-### Ideas
+#### Ideas
 - [ ] I3
 
 ## Now
@@ -2329,13 +2329,13 @@ exports[`what a drop writes (spec §5.1) > several tasks > two → under a task 
 - [ ] S2
 - [ ] SD 📅 2026-11-03
 - [ ] ST ⏰ 2026-11-03 09:00-09:30
-### Later
+#### Later
 - [ ] S3
 
 ## Backlog
 
 - [ ] B1
-### Someday
+#### Someday
 - [ ] B2
 
 ## Done

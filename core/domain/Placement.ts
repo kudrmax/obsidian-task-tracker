@@ -3,12 +3,15 @@ import type { LocalDate } from "./Task";
 
 /**
  * Where the task sheet puts a task: Inbox = section Inbox without a due date or slot, Backlog = section Backlog likewise,
- * Soon = section Soon without a due date, Now = section Now with today's due date (Now is today), Date = a due date.
+ * Soon = section Soon without a due date (split, its near part), Soon's far and near parts likewise when it is split,
+ * Now = section Now with today's due date (Now is today), Date = a due date.
  */
 export type Placement =
 	| { readonly kind: "inbox" }
 	| { readonly kind: "backlog" }
 	| { readonly kind: "soon" }
+	| { readonly kind: "soonFar" }
+	| { readonly kind: "soonNear" }
 	| { readonly kind: "now" }
 	| { readonly kind: "date"; readonly date: LocalDate };
 

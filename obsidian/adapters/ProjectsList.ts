@@ -1,10 +1,13 @@
-import { type EntryListLook, type ListCard, type ProjectsListRow, type ProjectsStage, type ProjectsView, projectsEntryLook } from "../../core/application/contracts";
+import { type EntryListLook, type ListCard, type ProjectsListRow, type ProjectsStage, type ProjectsView, projectsEntryLook, type SectionKey } from "../../core/application/contracts";
 import type { CardFace, ListData, Row, StageMark } from "../ui/engine/port";
 import { type CardGroups, ListCards } from "./ListCards";
 import type { ScreenDrawing } from "./ScreenDrawing";
 
 /** The stage's mark of the core's stage kind (Today is the sun, Now's). */
-const MARKS: Readonly<Record<Exclude<ProjectsStage["kind"], "date">, StageMark>> = { inbox: "inbox", backlog: "backlog", soon: "soon", today: "now", done: "done" };
+const MARKS: Readonly<Record<Exclude<ProjectsStage["kind"], "date">, StageMark>> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soonFar", soonNear: "soon", today: "now", done: "done" };
+
+/** The list a stage kind is named by in the settings (Today by Now's name). */
+const LISTS: Readonly<Record<Exclude<ProjectsStage["kind"], "date">, SectionKey>> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soonFar", soonNear: "soonNear", today: "now", done: "done" };
 
 /** A part's header as the engine draws it: its own id, apart from every card's. */
 const headerId = (key: string): string => `part:${key}`;
@@ -44,7 +47,7 @@ export class ProjectsList {
 				const id = this.ids[at++];
 				const face = drawing.face(row.item, null);
 				const stage = row.card?.stage ?? null;
-				cards[id] = { ...face, id, due: stage?.kind === "date" ? stage.label : null, stage: stage && stage.kind !== "date" ? MARKS[stage.kind] : null };
+				cards[id] = { ...face, id, due: stage?.kind === "date" ? stage.label : null, stage: stage && stage.kind !== "date" ? { mark: MARKS[stage.kind], name: drawing.listName(LISTS[stage.kind]) } : null };
 				rows.push({ kind: "task", id, depth: row.level });
 			}
 		}

@@ -26,7 +26,7 @@ import Testing
 @Suite struct DropPreviewTests {
     static let file = [
         "## Inbox", "", "- [ ] Idea", "- [ ] Other", "",
-        "## Now", "", "- [ ] Parent", "\t- [ ] Child", "### Evening", "- [ ] Cook", "### Errands", "",
+        "## Now", "", "- [ ] Parent", "\t- [ ] Child", "#### Evening", "- [ ] Cook", "#### Errands", "",
         "## Soon", "", "- [ ] Later", "",
         "## Backlog", "", "- [ ] Someday", "",
         "## Done", "",
@@ -101,7 +101,7 @@ import Testing
 @Suite struct SectionOrderTests {
     @Test func anEmptySectionAfterTheTasksOutsideAnySectionIsDrawnAfterThem() throws {
         let file = [
-            "## Inbox", "", "## Now", "", "- [ ] Morning run", "### Errands", "### Evening", "- [ ] Cook dinner", "### Work", "- [ ] Email Bob", "",
+            "## Inbox", "", "## Now", "", "- [ ] Morning run", "#### Errands", "#### Evening", "- [ ] Cook dinner", "#### Work", "- [ ] Email Bob", "",
             "## Soon", "", "## Backlog", "", "## Done", "",
         ].joined(separator: "\n")
         let board = TaskBoard(core: try PhoneCore(script: Fixtures.phoneScript), vault: FakeVault(file))

@@ -1,4 +1,4 @@
-import { missingFileWords, bgAlphaFor, cardDue, type CalendarEvent, type CalendarService, type ColumnList, type DayEvents, type DayService, dayTitle, type DropColumn, dueLabel, durationParts, eventColors, eventHex, type LocalDate, projectNodeOf, type ScreenView, type TaskItem, type TaskService, textParts, timeParts, type SourceStatus } from "../../core/application/contracts";
+import { missingFileWords, bgAlphaFor, cardDue, type CalendarEvent, type CalendarService, type ColumnList, type DayEvents, type DayService, dayTitle, type DropColumn, dueLabel, durationParts, eventColors, eventHex, type LocalDate, type PerColumn, projectNodeOf, type SectionKey, type ScreenView, type TaskItem, type TaskService, textParts, timeParts, type SourceStatus } from "../../core/application/contracts";
 import type { AllDayEvent, Block, CardFace, DayEvent, EventPaint, FunnelList, ListData, ListId, Row, ScreenData, DaySources, SourceRow } from "../ui/engine/port";
 
 /** What a screen of `date` is drawn from: the core's screen, its lists as `columnView` reads them, and the day's events. */
@@ -39,12 +39,24 @@ export class ScreenDrawing {
 		return this.tasks.columnView(screen, column);
 	}
 
+	/** A list's name as the settings name it (`TaskService.listName`). */
+	listName(list: SectionKey): string {
+		return this.tasks.listName(list);
+	}
+
 	listsOf(screen: ScreenView): Readonly<Record<FunnelList, ColumnList>> {
-		return { inbox: this.column(screen, "inbox"), backlog: this.column(screen, "backlog"), soon: this.column(screen, "soon"), day: this.column(screen, "day") };
+		return {
+			inbox: this.column(screen, "inbox"),
+			backlog: this.column(screen, "backlog"),
+			soon: this.column(screen, "soon"),
+			soonFar: this.column(screen, "soonFar"),
+			soonNear: this.column(screen, "soonNear"),
+			day: this.column(screen, "day"),
+		};
 	}
 
 	/** Each list's No tasks plate as the screen's view has it (`ViewChoice.plates`): its words, or null for none. */
-	draw(source: ScreenSource, plates: Readonly<Record<DropColumn, string | null>>): ScreenData {
+	draw(source: ScreenSource, plates: PerColumn<string | null>): ScreenData {
 		const { date, screen, lists } = source;
 		const cards: Record<string, CardFace> = {};
 		const title = this.dayTitle(date);
@@ -53,6 +65,8 @@ export class ScreenDrawing {
 				inbox: this.list("inbox", this.tasks.listName("inbox"), lists.inbox, screen, cards, null, plates.inbox),
 				backlog: this.list("backlog", this.tasks.listName("backlog"), lists.backlog, screen, cards, null, plates.backlog),
 				soon: this.list("soon", this.tasks.listName("soon"), lists.soon, screen, cards, null, plates.soon),
+				soonFar: this.list("soonFar", this.tasks.listName("soonFar"), lists.soonFar, screen, cards, null, plates.soonFar ?? null),
+				soonNear: this.list("soonNear", this.tasks.listName("soonNear"), lists.soonNear, screen, cards, null, plates.soonNear ?? null),
 				day: this.list("day", title, lists.day, screen, cards, date, plates.day),
 				done: { title: this.tasks.listName("done"), rows: source.done ? screen.done.map((item) => this.row(item, cards)) : [], plate: null },
 				projects: NO_LIST,

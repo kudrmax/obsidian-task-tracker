@@ -115,7 +115,7 @@ const shown = (offered: boolean): Offer => (offered ? "shown" : "hidden");
 const one = (ctx: MenuContext): boolean => ctx.of.kind === "task";
 const always = (): Offer => "shown";
 
-const COLUMNS: ReadonlySet<MenuFrom> = new Set<MenuFrom>(["day", "soon", "inbox", "backlog"]);
+const COLUMNS: ReadonlySet<MenuFrom> = new Set<MenuFrom>(["day", "soon", "soonFar", "soonNear", "inbox", "backlog"]);
 /** Where First step is offered: a card of a list column or of the timeline, the cards a folded task is drawn on. */
 const FIRST_STEP_FROM: ReadonlySet<MenuFrom> = new Set<MenuFrom>([...COLUMNS, "timeline"]);
 

@@ -18,9 +18,9 @@ import { ViewButton } from "../view/ViewButton";
 import { ProjectsChrome } from "../view/ProjectsPanel";
 import { Timeline } from "../view/Timeline";
 import { Wheel } from "../view/Wheel";
-import { COLUMN_SHARE, columnsOf, dayColumnWidth, drawnWidths, useDrawnBox, type Place, ruleShift, type Stop, STRIP_WIDTH } from "./columns";
+import { type Column, drawnWidths, useDrawnBox, type Place, type Strip } from "./columns";
 
-export { type Place, reachOf } from "./columns";
+export { type Place } from "./columns";
 
 /**
  * Where the projects put the screen (F205–F208, F54): the panel shown, docked beside the lists, the top row over the
@@ -48,8 +48,9 @@ type RibbonAt = FollowGestures["at"];
  */
 export const Layout = memo(function Layout({ place }: { readonly place: Place }) {
 	const stop = useScreen((s) => s.stop);
+	const strip = useScreen((s) => s.strip);
 	const layout = useScreen((s) => s.view.layout);
-	const shown = columnsOf(place, stop, layout);
+	const shown = strip.columnsOf(place, stop, layout);
 	return (
 		<>
 			{place === "leaf" ? <ViewColumns key={layout.mode} layout={layout} /> : <NoteBlock key={layout.mode} />}
@@ -86,26 +87,37 @@ function ViewColumns({ layout }: { readonly layout: ViewLayout }) {
 	);
 }
 
-/** Two columns' strip (F24). */
+/** Two columns' strip (F24): the core's columns left to right (`FunnelModel.strip`), a rule between two lists, the divider before the calendar. */
 function RibbonStrip({ at, ribbon, calendar }: { readonly at: RibbonAt; readonly ribbon: RefObject<HTMLDivElement | null>; readonly calendar: RefObject<HTMLElement | null> }) {
+	const strip = useScreen((s) => s.strip);
 	return (
-		<RibbonTrack at={at} className="tc-ribbon-track" width={STRIP_WIDTH} share={COLUMN_SHARE}>
-			<InboxColumn />
-			<ColumnRule at={at} stop="inbox" />
-			<ListColumn list="soon" />
-			<ColumnRule at={at} stop="soon" />
-			<DayColumnBox at={at}>
-				<TurningDay />
-			</DayColumnBox>
-			<ListDivider at={at} ribbon={ribbon} calendar={calendar} />
-			<CalendarColumn ref={calendar} nav={false} />
+		<RibbonTrack at={at} className="tc-ribbon-track" width={strip.width} share={strip.share}>
+			{strip.columns.map((column, i) => (
+				<Fragment key={column}>
+					<StripListColumn column={column} index={i} at={at} calendar={calendar} strip={strip} />
+					{i + 1 >= strip.columns.length ? null : strip.columns[i + 1] === "timeline" ? <ListDivider at={at} ribbon={ribbon} calendar={calendar} shift={strip.ruleShift(i)} /> : <ColumnRule leftAt={strip.ruleShift(i)} at={at} />}
+				</Fragment>
+			))}
 			{/* Done stands left of the strip (F257): out of the strip's flow, so the columns and their rules keep their order. */}
-			<ListColumn list="done" />
+			<ListColumn list="done" share={strip.share} />
 			<div className="tc-done-edge">
-				<ColumnRule at={at} stop="done" />
+				<ColumnRule at={at} leftAt={strip.ruleShift(strip.offsetOf("done"))} />
 			</div>
 		</RibbonTrack>
 	);
+}
+
+/** One column of the ribbon's strip by the core's id, `index` its place on the strip: the column at the window's left edge makes the folder button its room by it. */
+function StripListColumn({ column, index, at, calendar, strip }: { readonly column: Column; readonly index: number; readonly at: RibbonAt; readonly calendar: RefObject<HTMLElement | null>; readonly strip: Strip }) {
+	if (column === "timeline") return <CalendarColumn ref={calendar} nav={false} />;
+	if (column === "day")
+		return (
+			<DayColumnBox at={at} strip={strip} index={index}>
+				<TurningDay />
+			</DayColumnBox>
+		);
+	if (column === "inbox") return <InboxColumn share={strip.share} index={index} />;
+	return <ListColumn list={column} share={strip.share} index={index} />;
 }
 
 /** By project (F229–F237): the chosen node's tasks in their parts, one list scrolling by itself, beside the calendar. */
@@ -149,7 +161,7 @@ function StillColumn({ id, calendar, style, nav }: { readonly id: LayoutColumnId
 	if (id === "timeline") return <CalendarColumn ref={calendar} nav={nav} />;
 	return (
 		<section className={`tc-stage-col is-${id}`} style={style}>
-			{id === "inbox" ? <InboxLists /> : id === "soon" ? <ListLists list="soon" /> : id === "day" ? <TurningDay /> : id === "projects" ? <ByProjectList /> : null}
+			{id === "inbox" ? <InboxLists /> : id === "soon" || id === "soonFar" || id === "soonNear" ? <ListLists list={id} /> : id === "day" ? <TurningDay /> : id === "projects" ? <ByProjectList /> : null}
 		</section>
 	);
 }
@@ -200,11 +212,11 @@ function useListWidth(): { readonly style: CSSProperties; readonly follow: strin
 	return { style: { "--tc-ribbon-list-share": share, "--tc-ribbon-list-least": `${min}px`, "--tc-ribbon-list-most": `${max}px` } as CSSProperties, follow: follow ? " is-following" : "" };
 }
 
-/** The day list's column: half the ribbon at Soon, the divider's width at the calendar, going from one to the other with the strip. */
-function DayColumnBox({ at, children }: { readonly at: RibbonAt; readonly children: ReactNode }) {
+/** The day list's column: half the ribbon at the stops of lists, the divider's width at the calendar, going from one to the other with the strip. */
+function DayColumnBox({ at, strip, index, children }: { readonly at: RibbonAt; readonly strip: Strip; readonly index: number; readonly children: ReactNode }) {
 	const { style, follow } = useListWidth();
 	return (
-		<StripColumn at={at} widthAt={dayColumnWidth} className={`tc-stage-col is-day${follow}`} style={style}>
+		<StripColumn at={at} widthAt={(place) => strip.dayColumnWidth(place)} className={`tc-stage-col is-day${follow}`} style={{ ...style, ...stripIndex(index) }}>
 			{children}
 		</StripColumn>
 	);
@@ -230,9 +242,9 @@ function CalendarColumn({ ref, nav }: { readonly ref: RefObject<HTMLElement | nu
 }
 
 /** The line between two columns that split the window in half: no handle, nothing to drag (the design's «Soon и Now»). */
-function ColumnRule({ at, stop }: { readonly at: RibbonAt; readonly stop: Stop }) {
+function ColumnRule({ at, leftAt }: { readonly at: RibbonAt; readonly leftAt: (at: number) => string }) {
 	return (
-		<StripRule at={at} leftAt={ruleShift(stop)}>
+		<StripRule at={at} leftAt={leftAt}>
 			<div className="tc-rule-strip">
 				<div className="tc-divider-line" />
 			</div>
@@ -240,12 +252,10 @@ function ColumnRule({ at, stop }: { readonly at: RibbonAt; readonly stop: Stop }
 	);
 }
 
-const DIVIDER_SHIFT = ruleShift("calendar");
-
 /** The divider between the day's list and its calendar, with its handle: dragged by either, it sets the list's width (F51–F53). */
-function ListDivider({ at, ribbon, calendar }: { readonly at: RibbonAt; readonly ribbon: RefObject<HTMLDivElement | null>; readonly calendar: RefObject<HTMLElement | null> }) {
+function ListDivider({ at, ribbon, calendar, shift }: { readonly at: RibbonAt; readonly ribbon: RefObject<HTMLDivElement | null>; readonly calendar: RefObject<HTMLElement | null>; readonly shift: (at: number) => string }) {
 	return (
-		<StripRule at={at} leftAt={DIVIDER_SHIFT}>
+		<StripRule at={at} leftAt={shift}>
 			<DividerStrip ribbon={ribbon} calendar={calendar} beside={DESIGN.dividerWidth / 2} own />
 		</StripRule>
 	);
@@ -336,9 +346,9 @@ function NoteBlock() {
 	);
 }
 
-const ListColumn = memo(function ListColumn({ list, share = COLUMN_SHARE }: { readonly list: ShownList; readonly share?: number }) {
+const ListColumn = memo(function ListColumn({ list, share, index = null }: { readonly list: ShownList; readonly share: number; readonly index?: number | null }) {
 	return (
-		<ColumnBox className={`is-${list}`} share={share}>
+		<ColumnBox className={`is-${list}`} share={share} index={index}>
 			<ListLists list={list} />
 		</ColumnBox>
 	);
@@ -361,9 +371,9 @@ function ListLists({ list }: { readonly list: ShownList }) {
  * The ribbon's first column (the design's «Inbox над Backlog»): Inbox over Backlog, half and half, each list scrolling by
  * itself; Backlog's title stands in its half under a line, as a column's stands over it.
  */
-const InboxColumn = memo(function InboxColumn() {
+const InboxColumn = memo(function InboxColumn({ share, index }: { readonly share: number; readonly index: number }) {
 	return (
-		<ColumnBox className="is-inbox">
+		<ColumnBox className="is-inbox" share={share} index={index}>
 			<InboxLists />
 		</ColumnBox>
 	);
@@ -390,10 +400,13 @@ function InboxLists() {
 	);
 }
 
-/** A column of the strip, `share` percent of it. */
-function ColumnBox({ className, share = COLUMN_SHARE, children = null }: { readonly className: string; readonly share?: number; readonly children?: ReactNode }) {
+/** A strip column's place on the strip, for the stylesheet: the column at the window's left edge makes the folder button its room by it. */
+const stripIndex = (index: number | null): CSSProperties => (index === null ? {} : ({ [PROPERTY.stripColumn]: String(index) } as CSSProperties));
+
+/** A column of the strip, `share` percent of it, at `index` on the strip (Done, left of it, at none). */
+function ColumnBox({ className, share, index, children = null }: { readonly className: string; readonly share: number; readonly index: number | null; readonly children?: ReactNode }) {
 	return (
-		<section className={`tc-stage-col ${className}`} style={{ width: `${share}%` } as CSSProperties}>
+		<section className={`tc-stage-col ${className}`} style={{ width: `${share}%`, ...stripIndex(index) } as CSSProperties}>
 			{children}
 		</section>
 	);

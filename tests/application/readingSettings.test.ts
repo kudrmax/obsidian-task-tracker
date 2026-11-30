@@ -60,6 +60,7 @@ describe("shownChange", () => {
 	const SHOWN: Readonly<Record<string, readonly [Partial<TaskCalendarSettings>, Partial<ShownChange>]>> = {
 		tasksFile: [{ tasksFile: "Other.md" }, { tasks: true, drawn: true }],
 		sections: [{ sections: { ...before.sections, inbox: "In" } }, { tasks: true, drawn: true }],
+		soonSplit: [{ soonSplit: true }, { tasks: true, drawn: true }],
 		groups: [{ groups: { ...before.groups, ungrouped: "Loose" } }, { tasks: true, drawn: true }],
 		dueDateMarker: [{ dueDateMarker: "🗓" }, { tasks: true }],
 		slotMarker: [{ slotMarker: "🕐" }, { tasks: true }],

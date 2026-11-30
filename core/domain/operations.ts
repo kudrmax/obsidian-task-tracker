@@ -9,7 +9,7 @@ import { type Column, columnGroups, columnList } from "./queries";
 import { namesProject, projectKey, uniqueNames } from "./Project";
 import { isFolder } from "./ProjectWrites";
 import { Repeat, type RepeatRule } from "./Repeat";
-import { DEFAULT_REMINDER, isOpen, STATUS_CHARS, type GroupName, type LocalDate, type ReminderKind, type SectionKey, type Slot, type Task, type TaskStatus } from "./Task";
+import { DEFAULT_REMINDER, isOpen, isSoon, STATUS_CHARS, type GroupName, type LocalDate, type ReminderKind, type SectionKey, type Slot, type Task, type TaskStatus } from "./Task";
 import { taskTitle } from "./TaskTitle";
 import { type InsertPosition, type TaskDocument, type TaskEntry, type TaskGroup, ungroupedIndex } from "./TaskDocument";
 
@@ -30,8 +30,9 @@ export function isUndated(section: SectionKey): section is "inbox" | "backlog" {
 	return section === "inbox" || section === "backlog";
 }
 
-function listSection(date: LocalDate, today: LocalDate): SectionKey {
-	return date === today ? "now" : "soon";
+/** The list a task of `date` is written in: Now for today, else Soon (split, the near part). */
+function listSection(doc: TaskDocument, date: LocalDate, today: LocalDate): SectionKey {
+	return date === today ? "now" : doc.datedSoon();
 }
 
 function patch(doc: TaskDocument, entry: TaskEntry, changes: Partial<Task>): TaskDocument {
@@ -66,16 +67,17 @@ function moveInto(doc: TaskDocument, entry: TaskEntry, section: SectionKey, inde
 }
 
 export function createInList(doc: TaskDocument, date: LocalDate, today: LocalDate, text: string): TaskDocument {
-	return doc.insert(listSection(date, today), "end", newTask(text, { dueDate: date }));
+	return doc.insert(listSection(doc, date, today), "end", newTask(text, { dueDate: date }));
 }
 
+/** The end of Soon; split, of its near part. */
 export function createInSoon(doc: TaskDocument, text: string): TaskDocument {
-	return doc.insert("soon", "end", newTask(text));
+	return doc.insert(doc.datedSoon(), "end", newTask(text));
 }
 
 function createInSlot(doc: TaskDocument, slot: Slot, text: string, marks: Marks & { readonly projects?: readonly string[] }, today: LocalDate, boundary: DayBoundary): TaskDocument {
 	const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
-	return doc.insert(listSection(boundary.dayOfSlot(clamped), today), "end", newTask(text, { slot: clamped, ...marks }));
+	return doc.insert(listSection(doc, boundary.dayOfSlot(clamped), today), "end", newTask(text, { slot: clamped, ...marks }));
 }
 
 export function createAtTime(
@@ -204,7 +206,7 @@ export function moveBefore(
 	date: LocalDate,
 	today: LocalDate,
 ): TaskDocument {
-	if (before === null) return moveInto(doc, entry, listSection(date, today), "end", today);
+	if (before === null) return moveInto(doc, entry, listSection(doc, date, today), "end", today);
 	if (samePlace(before, entry)) return doc;
 	return moveInto(doc, entry, before.section, before.index, today);
 }
@@ -271,7 +273,7 @@ function placeOnTimeline(doc: TaskDocument, entry: TaskEntry, slot: Slot, today:
 	const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
 	if (boundary.dayOfSlot(clamped) === today || entry.section !== "now") return patch(doc, entry, { slot: clamped });
 	const slotted = patch(doc, entry, { slot: clamped, dueDate: entry.task.dueDate === today ? null : entry.task.dueDate });
-	return slotted.moveEntry(sameEntryIn(slotted, entry), "soon", "end");
+	return slotted.moveEntry(sameEntryIn(slotted, entry), doc.datedSoon(), "end");
 }
 
 export function clearSlot(doc: TaskDocument, entry: TaskEntry): TaskDocument {
@@ -294,7 +296,7 @@ export function placementOfEntry(entry: TaskEntry, today: LocalDate): Placement 
 	if (entry.task.dueDate === today) return { kind: "now" };
 	if (entry.task.dueDate !== null) return { kind: "date", date: entry.task.dueDate };
 	if (entry.section === "inbox" || entry.section === "backlog") return { kind: entry.section };
-	return entry.section === "soon" ? { kind: "soon" } : { kind: "now" };
+	return isSoon(entry.section) ? { kind: entry.section } : { kind: "now" };
 }
 
 /** The same place: the same kind, and for a date the same day. */
@@ -302,23 +304,30 @@ export function samePlacement(a: Placement, b: Placement): boolean {
 	return a.kind === b.kind && (a.kind !== "date" || b.kind !== "date" || a.date === b.date);
 }
 
-function placementTarget(placement: Placement, today: LocalDate): { section: SectionKey; dueDate: LocalDate | null } {
+/**
+ * The list and due date a placement writes. Soon split: Soon is its near part; a part named with Soon whole is Soon; a
+ * later date goes to the near part, unless the task (`from`) is in the far one.
+ */
+function placementTarget(doc: TaskDocument, placement: Placement, today: LocalDate, from: SectionKey | null): { section: SectionKey; dueDate: LocalDate | null } {
 	switch (placement.kind) {
 		case "inbox":
 		case "backlog":
 			return { section: placement.kind, dueDate: null };
 		case "soon":
-			return { section: "soon", dueDate: null };
+			return { section: doc.datedSoon(), dueDate: null };
+		case "soonFar":
+		case "soonNear":
+			return { section: doc.soonSplit() ? placement.kind : "soon", dueDate: null };
 		case "now":
 			return { section: "now", dueDate: today };
 		case "date":
-			return { section: placement.date <= today ? "now" : "soon", dueDate: placement.date };
+			return { section: placement.date <= today ? "now" : doc.datedSoon(from), dueDate: placement.date };
 	}
 }
 
 /** Inbox is what is not sorted yet, Backlog what waits for some day: a task placed in either loses its slot as well as its due date. */
 export function placeTask(doc: TaskDocument, entry: TaskEntry | null, draft: TaskDraft, today: LocalDate, slot?: Slot, boundary = DayBoundary.MIDNIGHT): TaskDocument {
-	const { section, dueDate } = placementTarget(draft.placement, today);
+	const { section, dueDate } = placementTarget(doc, draft.placement, today, entry?.section ?? null);
 	const unsorted = isUndated(section);
 	if (entry === null) {
 		const { text, ...marks } = typed(doc, draft.text, draft.priority, draft.labels ?? []);
@@ -338,7 +347,7 @@ export function placeTask(doc: TaskDocument, entry: TaskEntry | null, draft: Tas
  */
 export function sendTo(doc: TaskDocument, entry: TaskEntry, placement: Placement, today: LocalDate): TaskDocument {
 	if (entry.path.length > 0 || samePlacement(placementOfEntry(entry, today), placement)) return doc;
-	const { section, dueDate } = placementTarget(placement, today);
+	const { section, dueDate } = placementTarget(doc, placement, today, entry.section);
 	const edited = doc.replace(entry, { ...entry.task, dueDate, ...(isUndated(section) ? { slot: null } : {}) });
 	return entry.section === section ? edited : edited.moveEntry(sameEntryIn(edited, entry), section, "end");
 }
@@ -382,13 +391,13 @@ function toEnd(doc: TaskDocument, entry: TaskEntry, section: EndList): TaskDocum
 /** The Soon column holds tasks without a date: the task loses it, and today's one also leaves Now for the end of Soon. */
 function toSoon(doc: TaskDocument, entry: TaskEntry, date: LocalDate, today: LocalDate): TaskDocument {
 	const undated = setDueDate(doc, entry, null);
-	return date === today ? undated.moveEntry(sameEntryIn(undated, entry), "soon", "end") : undated;
+	return date === today ? undated.moveEntry(sameEntryIn(undated, entry), doc.datedSoon(), "end") : undated;
 }
 
 /** Put off to `date`: the time goes, and the task waits in Soon for a later day or comes to the end of Now for today. */
 function putOff(doc: TaskDocument, entry: TaskEntry, date: LocalDate, today: LocalDate): TaskDocument {
 	const postponed = patch(doc, entry, { dueDate: date, slot: null });
-	const section: SectionKey = date <= today ? "now" : "soon";
+	const section: SectionKey = date <= today ? "now" : doc.datedSoon(entry.section);
 	return entry.section === section ? postponed : postponed.moveEntry(sameEntryIn(postponed, entry), section, "end");
 }
 
@@ -420,7 +429,15 @@ export function presetPlace(groups: readonly TaskGroup[], name: string, presets:
  */
 function enteringList(list: GroupedList, today: LocalDate, date: LocalDate | null): Partial<Task> {
 	if (list === "now") return { dueDate: today, slot: null };
-	return { dueDate: list === "soon" && date !== null && date > today ? date : null, slot: null };
+	return { dueDate: isSoon(list) && date !== null && date > today ? date : null, slot: null };
+}
+
+/**
+ * A task of Soon's far part sent to a later day's column (whose list is the near part's) keeps its place and section in
+ * the far part, only taking that day (Decision 6): a drop there is a date, not a move to This week.
+ */
+function staysFar(doc: TaskDocument, entry: TaskEntry, list: GroupedList, today: LocalDate, date: LocalDate | null): date is LocalDate {
+	return entry.path.length === 0 && entry.section === "soonFar" && list === "soonNear" && doc.soonSplit() && date !== null && date > today;
 }
 
 /**
@@ -429,6 +446,7 @@ function enteringList(list: GroupedList, today: LocalDate, date: LocalDate | nul
  */
 export function moveToGroup(doc: TaskDocument, entry: TaskEntry, list: GroupedList, group: GroupName, before: TaskEntry | null, today: LocalDate, date: LocalDate | null = null): TaskDocument {
 	if (before !== null && entry.path.length === 0 && before.section === entry.section && before.index === entry.index) return doc;
+	if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
 	const entered = patch(doc, entry, enteringList(list, today, date));
 	return entered.moveEntry(sameEntryIn(entered, entry), list, positionIn(entered, list, group, before));
 }
@@ -489,6 +507,7 @@ export function createInPlace(doc: TaskDocument, typedText: string, priority: st
 export function createGroup(doc: TaskDocument, entry: TaskEntry, list: GroupedList, name: string, groups: GroupSettings, today: LocalDate, date: LocalDate | null = null): TaskDocument {
 	const trimmed = name.trim();
 	if (trimmed === "") return doc;
+	if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
 	if (trimmed === groups.ungrouped) return moveToGroup(doc, entry, list, null, null, today, date);
 	if (groupIndex(doc, list, trimmed) >= 0) return moveToGroup(doc, entry, list, trimmed, null, today, date);
 	const presets = usablePresets(groups.presets);
@@ -499,12 +518,12 @@ export function createGroup(doc: TaskDocument, entry: TaskEntry, list: GroupedLi
 
 /**
  * The quick-entry field switched to a section, at `before` in `group` of the column, or at its end (empty sections spec §4):
- * the tasks the column shows from `before` to the group's end go into `### name`, written right after the group; those it
+ * the tasks the column shows from `before` to the group's end go into `#### name`, written right after the group; those it
  * hides stay. A blank name, the No section name, the group's own name or a past day changes nothing; a name the list has
  * takes the tasks to the end of that section. Another list's tasks (Now's on a later day) enter it first.
  */
 export function createSection(doc: TaskDocument, column: Column, group: GroupName, before: TaskEntry | null, name: string, groups: GroupSettings, today: LocalDate, boundary = DayBoundary.MIDNIGHT): TaskDocument {
-	const list = columnList(column, today);
+	const list = columnList(column, today, doc.daySoon());
 	const trimmed = name.trim();
 	if (list === null || trimmed === "" || trimmed === groups.ungrouped || trimmed === group) return doc;
 	const shown = columnGroups(doc, column, today, boundary).find((g) => g.name === group)?.entries ?? [];

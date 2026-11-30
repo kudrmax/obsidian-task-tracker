@@ -2,8 +2,8 @@ import { googleLoggedIn } from "./googleLogin";
 import { LABEL_SWATCHES, type LabelColor, labelNameOf, usableLabelTag } from "../domain/Label";
 import { hexColor, type PresetColor } from "../domain/Priority";
 import { CARD_GAPS, CARD_HEIGHTS, DEFAULT_SETTINGS, type GoogleSettings, type GroupSettings, LABEL_PAINTS, type LabelLevel, PRIORITY_COLORS, type PriorityLevel, type SectionNames, type TaskCalendarSettings } from "../settings";
-import type { CountField, DayStartChoice, Marker, PriorityColor, SecretField, SettingsForm, SettingsService } from "./contracts";
-import type { SettingsStore } from "./ports";
+import type { CountField, DayStartChoice, Marker, PriorityColor, SecretField, SectionNameRefusal, SettingsForm, SettingsService } from "./contracts";
+import type { SettingsStore, SoonPartHeadings } from "./ports";
 import { formatZoomLevels, parseZoomLevels } from "./timelineZoom";
 import { minutesToHHMM } from "../domain/LocalDate";
 
@@ -16,6 +16,20 @@ function countOf(text: string): number | null {
 /** The sections' names the settings edit, in their order on the tab. */
 const SECTION_ORDER: readonly (keyof SectionNames)[] = ["inbox", "now", "soon", "backlog", "done"];
 
+/** Soon's parts' names, left to right, the tab shows under Split Soon. */
+const SOON_PART_ORDER: readonly ("soonFar" | "soonNear")[] = ["soonFar", "soonNear"];
+
+/** A list's name as two names are told apart: trimmed, case aside. */
+function sameName(name: string): string {
+	return name.trim().toLowerCase();
+}
+
+/** Why a list's name is refused, in the settings' words. */
+const NAME_WORDS = {
+	blank: "A list needs a name",
+	taken: (name: string) => `${name.trim()} already names a list`,
+} as const;
+
 /** The line markers the settings edit, in their order on the tab. */
 const MARKER_ORDER: readonly Marker[] = ["dueDateMarker", "slotMarker", "alarmSlotMarker", "liveSlotMarker", "silentSlotMarker", "repeatMarker", "collapsedMarker"];
 
@@ -26,7 +40,11 @@ const DAY_START_CHOICES: readonly DayStartChoice[] = DAY_START_HOURS.map((hour) 
 
 /** The settings tab's commands over the settings store; see SettingsService. */
 export class SettingsServiceImpl implements SettingsService {
-	constructor(private readonly store: SettingsStore) {}
+	/** `headings`: the tasks file's, so a part renamed keeps its tasks; none, the setting alone (a host that renames them itself). */
+	constructor(
+		private readonly store: SettingsStore,
+		private readonly headings: SoonPartHeadings | null = null,
+	) {}
 
 	form(): SettingsForm {
 		const s = this.settings;
@@ -34,6 +52,8 @@ export class SettingsServiceImpl implements SettingsService {
 			tasksFile: s.tasksFile,
 			sections: s.sections,
 			sectionOrder: SECTION_ORDER,
+			soonSplit: s.soonSplit,
+			soonPartOrder: SOON_PART_ORDER,
 			markerOrder: MARKER_ORDER,
 			markers: {
 				dueDateMarker: s.dueDateMarker,
@@ -76,8 +96,27 @@ export class SettingsServiceImpl implements SettingsService {
 		return this.store.update({ tasksFile });
 	}
 
-	setSection(key: keyof SectionNames, name: string): Promise<void> {
-		return this.store.update({ sections: { ...this.settings.sections, [key]: name } });
+	refusedSectionName(key: keyof SectionNames, name: string): SectionNameRefusal | null {
+		const wanted = sameName(name);
+		if (wanted === "") return key === "soonFar" || key === "soonNear" ? { reason: "blank", by: null, words: NAME_WORDS.blank } : null;
+		const sections = this.settings.sections;
+		const by = (Object.keys(sections) as (keyof SectionNames)[]).find((other) => other !== key && sameName(sections[other]) === wanted);
+		return by === undefined ? null : { reason: "taken", by, words: NAME_WORDS.taken(sections[by]) };
+	}
+
+	async setSection(key: keyof SectionNames, name: string): Promise<void> {
+		if (this.refusedSectionName(key, name)) return;
+		if (key !== "soonFar" && key !== "soonNear") return this.store.update({ sections: { ...this.settings.sections, [key]: name } });
+		const from = this.settings.sections[key];
+		const to = name.trim();
+		if (to === "" || to === from) return;
+		const renamed = this.headings?.renameSoonPart(from, to);
+		if (renamed) await renamed;
+		await this.store.update({ sections: { ...this.settings.sections, [key]: to } });
+	}
+
+	setSoonSplit(on: boolean): Promise<void> {
+		return this.store.update({ soonSplit: on });
 	}
 
 	setMarker(marker: Marker, text: string): Promise<void> {

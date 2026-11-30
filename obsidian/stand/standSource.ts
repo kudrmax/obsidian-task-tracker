@@ -35,6 +35,8 @@ export interface StandSource {
 	setLabels(names: readonly string[]): Promise<void>;
 	/** The levels of the settings' Priorities, none for an empty list. */
 	setLevels(prefixes: readonly string[]): Promise<void>;
+	/** The settings' Split Soon: Soon one column, or This month and This week. */
+	setSoonSplit(on: boolean): Promise<void>;
 }
 
 /** The made-up file as the core reads it: its lists, then the made-up projects' tree (`## Projects`, a folder marked 🗃️). */
@@ -78,6 +80,9 @@ export async function standSource(device: DeviceViewKeys, onError: (error: unkno
 		removeFromOutside: (title) => file.replace(withoutTask(file, title)),
 		setLabels: (names) => made.settings.update({ labels: labelsNamed(names) }),
 		setLevels: (prefixes) => made.settings.update({ priorities: levelsNamed(prefixes) }),
+		setSoonSplit: async (on) => {
+			if (made.settings.get().soonSplit !== on) await made.settings.update({ soonSplit: on });
+		},
 	};
 }
 const isTaskOf = (line: string, title: string) => new RegExp(`^\\s*- \\[.\\] (?:p\\d )?${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?: |$)`).test(line);
@@ -87,7 +92,7 @@ function listBounds(lines: readonly string[], list: ListKey): { readonly head: n
 	const head = lines.indexOf(`## ${LIST_NAMES[list]}`);
 	if (head < 0) throw new Error(`no ## ${LIST_NAMES[list]}`);
 	let end = head + 1;
-	while (end < lines.length && !lines[end].startsWith("## ") && !lines[end].startsWith("### ")) end++;
+	while (end < lines.length && !lines[end].startsWith("## ") && !lines[end].startsWith("#### ")) end++;
 	while (end > head + 1 && lines[end - 1].trim() === "") end--;
 	return { head, firstEnd: end };
 }

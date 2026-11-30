@@ -53,15 +53,15 @@ function sameNewTask(a: ProjectsNewTask, b: ProjectsNewTask): boolean {
 	return project && sameNewPlace(a.place, b.place);
 }
 
-/** The order the Projects list shows a part's cards in: Inbox, Backlog, Soon (a dated one too), Today, Done. */
-const STAGE_RANK: Readonly<Record<ProjectsStage["kind"], number>> = { inbox: 0, backlog: 1, soon: 2, date: 2, today: 3, done: 4 };
-const LIST_RANK: Readonly<Record<GroupedList, number>> = { inbox: 0, backlog: 1, soon: 2, now: 3 };
+/** The order the Projects list shows a part's cards in: Inbox, Backlog, Soon (its far part, then its near part; a dated one with the near part), Today, Done. */
+const STAGE_RANK: Readonly<Record<ProjectsStage["kind"], number>> = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 3, date: 3, today: 4, done: 5 };
+const LIST_RANK: Readonly<Record<GroupedList, number>> = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 3, now: 4 };
 
 /** The part's first card of a stage after the one its new task goes to: a field at the part's end, or anywhere in it, stands before it. */
 export function endOf(section: ProjectsSection): TaskKey | null {
 	const place = section.newTask?.place;
 	if (!place || place.kind !== "list") return null;
-	const rank = place.date !== undefined ? STAGE_RANK.soon : LIST_RANK[place.list];
+	const rank = place.date !== undefined ? STAGE_RANK.date : LIST_RANK[place.list];
 	return section.cards.find((card) => card.stage !== null && STAGE_RANK[card.stage.kind] > rank)?.item.key ?? null;
 }
 
@@ -73,10 +73,11 @@ export function placementOfNewTask(newTask: ProjectsNewTask | null): Placement |
 }
 
 /** The list a new task goes into and its day, from a place chosen in the bar or the part's own write. */
-function targetOf(section: ProjectsSection, placement: Placement | undefined, today: LocalDate): { readonly list: GroupedList; readonly date: LocalDate | null } {
+function targetOf(section: ProjectsSection, placement: Placement | undefined, today: LocalDate, doc: TaskDocument): { readonly list: GroupedList; readonly date: LocalDate | null } {
 	if (placement) {
+		if (placement.kind === "soon") return { list: doc.daySoon(), date: null };
 		if (placement.kind !== "date") return { list: placement.kind, date: null };
-		const { list, date } = dayColumn(placement.date, today);
+		const { list, date } = dayColumn(placement.date, today, doc.daySoon());
 		return { list, date };
 	}
 	const place = section.newTask?.place;
@@ -97,7 +98,7 @@ function listOf(item: TaskItem): GroupedList | null {
 export function projectsNewPlace(view: ProjectsView, doc: TaskDocument, entryOf: (key: TaskKey) => TaskEntry, place: ProjectsPlace, today: LocalDate): NewTaskPlace {
 	const section = view.sections.find((s) => s.group === place.group);
 	if (!section || (!section.newTask && !place.placement)) throw new StaleTaskError();
-	const { list, date } = targetOf(section, place.placement, today);
+	const { list, date } = targetOf(section, place.placement, today, doc);
 	const at = place.before === null ? section.cards.length : section.cards.findIndex((card) => samePlace(card.item.key, place.before!));
 	if (at < 0) throw new StaleTaskError();
 	const dated = date === null ? {} : { date };

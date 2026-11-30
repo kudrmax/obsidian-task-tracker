@@ -1,6 +1,6 @@
-import type { DropColumn, ProjectsNodeId, ProjectsScreenState, SubprojectsOption, ViewChoice, ViewMode, ViewModeOption } from "./contracts";
+import type { DropColumn, PerColumn, ProjectsNodeId, ProjectsScreenState, SubprojectsOption, ViewChoice, ViewMode, ViewModeOption } from "./contracts";
 import type { EntryList, FunnelSpot } from "./screenPlaces";
-import { SHOWN_LISTS } from "./screenPlaces";
+import { placeOfSplit, shownLists } from "./screenPlaces";
 import { PROJECTS_WORDS, subprojectsOn } from "./projectsScreen";
 import { viewLayout } from "./viewLayout";
 
@@ -21,6 +21,14 @@ const ICONS: Readonly<Record<ViewMode, string>> = { twoColumns: "columns-2", all
 /** The funnel's lists the rows mode stacks, top to bottom: Inbox, Backlog, Soon, then the day column's list. */
 export const ROW_LISTS: readonly DropColumn[] = ["inbox", "backlog", "soon", "day"];
 
+/** The same with Soon split: its far part, then its near part, in Soon's place. */
+export const SPLIT_ROW_LISTS: readonly DropColumn[] = ["inbox", "backlog", "soonFar", "soonNear", "day"];
+
+/** The rows mode's lists: Soon whole or split. */
+export function rowLists(split: boolean): readonly DropColumn[] {
+	return split ? SPLIT_ROW_LISTS : ROW_LISTS;
+}
+
 /** What a view is read for: the main screen with its filter (null: none), or a project note's block fixed to its node. */
 export interface ViewAsk {
 	readonly node: ProjectsNodeId | null;
@@ -35,6 +43,8 @@ export interface ViewAsk {
 	readonly branches: boolean;
 	/** The host draws Rows (the iPhone app, until it drops it); the plugin doesn't (Decision 176). */
 	readonly rows: boolean;
+	/** Soon is split in two parts (`soonSplit`): every mode draws them in Soon's place. */
+	readonly split?: boolean;
 }
 
 /**
@@ -72,9 +82,10 @@ export function viewContext(node: ProjectsNodeId | null, mode: ViewMode, note: b
  * Each funnel list's No tasks plate, drawn while it draws no card: its words under a filter (`node`) and in rows, none in
  * two and all columns without a filter. What `ViewChoice.plates` gives; a screen drawn under its own filter asks it alone.
  */
-export function viewPlates(node: ProjectsNodeId | null, mode: ViewMode): Readonly<Record<DropColumn, string | null>> {
+export function viewPlates(node: ProjectsNodeId | null, mode: ViewMode, split = false): PerColumn<string | null> {
 	const plate = node !== null || mode === "rows" ? PROJECTS_WORDS.noTasks : null;
-	return { inbox: plate, backlog: plate, soon: plate, day: plate };
+	const parts = split ? { soonFar: plate, soonNear: plate } : {};
+	return { inbox: plate, backlog: plate, soon: plate, ...parts, day: plate };
 }
 
 /**
@@ -89,7 +100,7 @@ export function viewChoice(state: ProjectsScreenState, ask: ViewAsk): ViewChoice
 	const mode: ViewMode = ask.closed && ask.node !== null ? "byProject" : chosen;
 	const label = (m: ViewMode) => (m === "twoColumns" && !ask.wide ? VIEW_WORDS.columns : VIEW_WORDS[m]);
 	const options: ViewModeOption[] = modes.map((m) => ({ mode: m, label: label(m), icon: ICONS[m], checked: m === chosen }));
-	const plates = viewPlates(ask.node, mode);
+	const plates = viewPlates(ask.node, mode, ask.split === true);
 	const ribbon = mode === "twoColumns" && !ask.note;
 	const subprojects: SubprojectsOption | null = ask.branches ? { label: SUBPROJECTS_WORD, checked: subprojectsOn(state) } : null;
 	return {
@@ -100,10 +111,10 @@ export function viewChoice(state: ProjectsScreenState, ask: ViewAsk): ViewChoice
 		wheel: mode === "twoColumns",
 		ribbon,
 		source: mode === "byProject" ? "projectsScreen" : "screen",
-		rows: mode === "rows" ? ROW_LISTS : [],
+		rows: mode === "rows" ? rowLists(ask.split === true) : [],
 		emptyLabel: PROJECTS_WORDS.noTasks,
 		plates,
-		layout: viewLayout(mode, ask.note, ask.title),
+		layout: viewLayout(mode, ask.note, ask.title, ask.split === true),
 		context: viewContext(ask.node, mode, ask.note, subprojects?.checked ?? true),
 		subprojects,
 	};
@@ -114,9 +125,9 @@ export function viewChoice(state: ProjectsScreenState, ask: ViewAsk): ViewChoice
  * Done as closed); `branches` whether it is a project with subprojects, as the tree read last says (a note's block:
  * unknown, none).
  */
-export function firstViewOf(state: ProjectsScreenState, wide: boolean, note: boolean, title: ViewAsk["title"], branches: boolean, rows: boolean): ViewChoice {
+export function firstViewOf(state: ProjectsScreenState, wide: boolean, note: boolean, title: ViewAsk["title"], branches: boolean, rows: boolean, split = false): ViewChoice {
 	const node = note ? "note" : state.selected === undefined || state.selected === "all" ? null : state.selected;
-	return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches, rows });
+	return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches, rows, split });
 }
 
 /** The state with the Subprojects row's check turned over. */
@@ -132,10 +143,10 @@ export function withMode(state: ProjectsScreenState, mode: ViewMode): ProjectsSc
 
 /**
  * The lists a field can stand in that the screen shows, in its order, in `mode` at `spot`: two columns the place's own
- * (`SHOWN_LISTS`; Done as Inbox), all columns and rows every funnel list, by project the Projects list.
+ * (`shownLists`; Done as Inbox), all columns and rows every funnel list, by project the Projects list; Soon whole or `split`.
  */
-export function viewEntryLists(mode: ViewMode, spot: FunnelSpot): readonly EntryList[] {
+export function viewEntryLists(mode: ViewMode, spot: FunnelSpot, split = false): readonly EntryList[] {
 	if (mode === "byProject") return ["projects"];
-	if (mode === "twoColumns") return SHOWN_LISTS[spot === "done" ? "inbox" : spot];
-	return ROW_LISTS;
+	if (mode === "twoColumns") return shownLists(spot === "done" ? "inbox" : placeOfSplit(spot, split), split);
+	return rowLists(split);
 }

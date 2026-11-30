@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { funnelPlaceShowing } from "../../../core/application/contracts";
 import { viewLayout } from "../../../core/application/viewLayout";
 import { mockFile } from "../../../obsidian/stand/mockData";
-import { columnsOf, reachOf, stopShowing } from "../../../obsidian/ui/engine/layout/columns";
+import { WHOLE } from "../../../obsidian/ui/engine/layout/columns";
+
+const columnsOf = WHOLE.columnsOf.bind(WHOLE);
+const reachOf = WHOLE.reachOf.bind(WHOLE);
+const stopShowing = WHOLE.stopShowing.bind(WHOLE);
 import { LAYER_MS } from "../../../obsidian/ui/engine/layers/motion";
 import { share } from "../../../obsidian/ui/engine/store/share";
 import { layerOf, createScreenStore, type ScreenStore } from "../../../obsidian/ui/engine/store";

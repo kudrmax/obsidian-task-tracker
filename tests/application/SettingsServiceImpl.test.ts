@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PriorityLevel, SecretField } from "../../core/application/contracts";
 import { SettingsServiceImpl } from "../../core/application/SettingsServiceImpl";
 import { CLEAR_COLOR } from "../../core/domain/Label";
-import { DEFAULT_SETTINGS, type TaskCalendarSettings } from "../../core/settings";
+import { DEFAULT_SETTINGS, settingsFrom, type TaskCalendarSettings } from "../../core/settings";
 import { FakeSettingsStore } from "../fakes/FakeSettingsStore";
 
 function service(start: Partial<TaskCalendarSettings> = {}) {
@@ -34,6 +34,99 @@ describe("the form's answers", () => {
 		expect(svc.typedColour("level", 0, "nope", shades)).toBeNull();
 		expect(svc.typedColour("label", 0, "#123456", shades)).toBeNull();
 		expect(svc.typedColour("label", 0, "#654321", shades)).toBe("#654321");
+	});
+});
+
+describe("Split Soon", () => {
+	it("is off by default, its parts This month and This week, shown left to right under the switch", () => {
+		const form = service().svc.form();
+		expect(form.soonSplit).toBe(false);
+		expect(form.soonPartOrder).toEqual(["soonFar", "soonNear"]);
+		expect([form.sections.soonFar, form.sections.soonNear]).toEqual(["This month", "This week"]);
+		expect(form.sectionOrder).toEqual(["inbox", "now", "soon", "backlog", "done"]);
+	});
+
+	it("switches on and off, and names a part as any section", async () => {
+		const { svc, now } = service();
+		await svc.setSoonSplit(true);
+		expect(now().soonSplit).toBe(true);
+		await svc.setSection("soonNear", "Next days");
+		expect(now().sections.soonNear).toBe("Next days");
+		await svc.setSoonSplit(false);
+		expect(now().soonSplit).toBe(false);
+	});
+
+	it("reads from data.json as saved, off for anything but true, the parts' names over the defaults", () => {
+		expect(settingsFrom({}).soonSplit).toBe(false);
+		expect(settingsFrom({ soonSplit: "yes" }).soonSplit).toBe(false);
+		expect(settingsFrom({ soonSplit: true }).soonSplit).toBe(true);
+		expect(settingsFrom({ sections: { soon: "Later" } }).sections).toMatchObject({ soon: "Later", soonFar: "This month", soonNear: "This week" });
+	});
+});
+
+describe("a part of Soon renamed", () => {
+	function withHeadings() {
+		const store = new FakeSettingsStore({ ...DEFAULT_SETTINGS, soonSplit: true });
+		const renames: string[] = [];
+		const svc = new SettingsServiceImpl(store, {
+			renameSoonPart: async (from, to) => {
+				renames.push(`${from} → ${to} while ${store.get().sections.soonNear}`);
+			},
+		});
+		return { svc, store, renames };
+	}
+
+	it("renames the part's heading in the file before the setting changes, its name trimmed", async () => {
+		const { svc, store, renames } = withHeadings();
+		await svc.setSection("soonNear", " Неделя ");
+		expect(renames).toEqual(["This week → Неделя while This week"]);
+		expect(store.get().sections.soonNear).toBe("Неделя");
+	});
+
+	it("writes nothing for a blank name or the same one", async () => {
+		const { svc, store, renames } = withHeadings();
+		await svc.setSection("soonFar", "  ");
+		await svc.setSection("soonFar", "This month");
+		expect(renames).toEqual([]);
+		expect(store.get().sections.soonFar).toBe("This month");
+	});
+
+	it("a list's name is saved as before, no heading touched", async () => {
+		const { svc, store, renames } = withHeadings();
+		await svc.setSection("soon", "Later");
+		expect(renames).toEqual([]);
+		expect(store.get().sections.soon).toBe("Later");
+	});
+});
+
+describe("a list's name refused", () => {
+	it("refuses a part's blank name and a name another list or part has, case and spaces aside, and says why", () => {
+		const { svc } = service({ soonSplit: true });
+		expect(svc.form().sections.soonNear).toBe("This week");
+		expect(svc.refusedSectionName("soonNear", " this MONTH ")).toEqual({ reason: "taken", by: "soonFar", words: "This month already names a list" });
+		expect(svc.refusedSectionName("soonFar", "soon")).toEqual({ reason: "taken", by: "soon", words: "Soon already names a list" });
+		expect(svc.refusedSectionName("now", "This week")).toEqual({ reason: "taken", by: "soonNear", words: "This week already names a list" });
+		expect(svc.refusedSectionName("backlog", "Inbox")).toMatchObject({ reason: "taken", by: "inbox" });
+		expect(svc.refusedSectionName("soonNear", "  ")).toEqual({ reason: "blank", by: null, words: "A list needs a name" });
+		expect(svc.refusedSectionName("inbox", "")).toBeNull();
+	});
+
+	it("takes a list's own name and any new one", () => {
+		const { svc } = service();
+		expect(svc.refusedSectionName("soonNear", "This week")).toBeNull();
+		expect(svc.refusedSectionName("soonNear", "Неделя")).toBeNull();
+		expect(svc.refusedSectionName("now", " Today ")).toBeNull();
+	});
+
+	it("writes nothing for a refused name: no setting, no heading renamed", async () => {
+		const store = new FakeSettingsStore({ ...DEFAULT_SETTINGS, soonSplit: true });
+		const renames: string[] = [];
+		const svc = new SettingsServiceImpl(store, { renameSoonPart: (from, to) => void renames.push(`${from} → ${to}`) });
+		await svc.setSection("soonNear", "This month");
+		await svc.setSection("soon", "this week");
+		await svc.setSection("soonFar", "  ");
+		expect(store.get().sections).toEqual(DEFAULT_SETTINGS.sections);
+		expect(renames).toEqual([]);
 	});
 });
 

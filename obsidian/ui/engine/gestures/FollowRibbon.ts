@@ -1,7 +1,7 @@
 import { useGesture, useWheel } from "@use-gesture/react";
 import { animate, type AnimationPlaybackControls, type MotionValue, useMotionValue, useTransform } from "motion/react";
 import { createContext, type RefObject, useEffect, useRef, useState } from "react";
-import { CALENDAR, DayLine, drawnWidths, firstPlace, landingWidth, type PlaceWidths, placesAfter, type Stop } from "../layout/columns";
+import { DayLine, drawnWidths, type PlaceWidths, type Stop } from "../layout/columns";
 import { useRules } from "../rules";
 import { useScreen, useScreenApi } from "../store";
 import { type ChangeTiming, changeLook, changeTiming, type DayChange } from "./dayChange";
@@ -53,7 +53,7 @@ const DRAG_THRESHOLD_PX = 3;
 export const DayTurnContext = createContext<DayTurn | null>(null);
 
 export interface FollowGestures {
-	/** Where the strip stands, in columns from Inbox: 0 Inbox–Soon, 1 Soon–day, 2 the day–its calendar. */
+	/** Where the strip stands, in columns from Inbox: 0 Inbox and its neighbour, one a stop on, the strip's calendar the day–its calendar. */
 	readonly at: MotionValue<number>;
 	readonly turn: DayTurn;
 	readonly bind: () => GestureHandlers;
@@ -76,12 +76,13 @@ export function useFollowRibbon(ribbon: RefObject<HTMLElement | null>, calendar:
 	const rules = useRules();
 	const stop = useScreen((s) => s.stop);
 	const dayOffset = useScreen((s) => s.dayOffset);
+	const strip = useScreen((s) => s.strip);
 	const dragging = useScreen((s) => s.gesture === "drag");
 	/** Which page each day stands on past the calendar: set in the same tick as `along` whenever it changes, so both draw the same frame. */
-	const line = useMotionValue(DayLine.plain(dayOffset));
+	const line = useMotionValue(DayLine.plain(dayOffset, strip));
 	/** Where the ribbon stands, in places: the strip's stops, then the days past the calendar. */
 	const along = useMotionValue(line.get().placeOf(stop, dayOffset));
-	const at = useTransform(along, (p) => Math.min(p, CALENDAR));
+	const at = useTransform(() => Math.min(along.get(), line.get().strip.calendar));
 	const dayAt = useTransform(() => line.get().laneAt(along.get()));
 	const [days, setDays] = useState<readonly number[]>(() => [dayOffset]);
 	const [change, setChange] = useState<DayChange | null>(null);
@@ -117,8 +118,8 @@ export function useFollowRibbon(ribbon: RefObject<HTMLElement | null>, calendar:
 	const queued = useRef<{ readonly stop: Stop; readonly day: number }[]>([]);
 	/** Done is reached only while the screen stands at it (F257): a stroke from there may land on it, any other never. */
 	useEffect(() => {
-		pager.current.first = firstPlace(stop);
-	}, [stop]);
+		pager.current.first = strip.firstPlace(stop);
+	}, [stop, strip]);
 	const wheelFingers = useRef(new WheelFollow());
 	/** Without macOS's signals: the wheel gesture has begun a stroke of the ribbon, so it scrolls nothing else until it ends. */
 	const wheelLocked = useRef(false);
@@ -141,7 +142,7 @@ export function useFollowRibbon(ribbon: RefObject<HTMLElement | null>, calendar:
 	/** The fingers' pixels as places, each place as wide as it is drawn. */
 	const scale = () => {
 		const w = widths();
-		return { after: (base: number, px: number) => placesAfter(base, px, w) };
+		return { after: (base: number, px: number) => line.get().strip.placesAfter(base, px, w) };
 	};
 
 	/**
@@ -151,12 +152,13 @@ export function useFollowRibbon(ribbon: RefObject<HTMLElement | null>, calendar:
 	 */
 	const draw = (moving: boolean) => {
 		const l = line.get();
+		const calendar = l.strip.calendar;
 		const p = l.laneAt(along.get());
 		const stop = l.laneAt(pager.current.stop);
-		const near = pager.current.stop < CALENDAR ? [stop] : [stop - 1, stop, stop + 1];
-		const pages = [...near, Math.floor(p), Math.ceil(p)].filter((page) => page >= 0).map((page) => l.dayAt(CALENDAR + page));
+		const near = pager.current.stop < calendar ? [stop] : [stop - 1, stop, stop + 1];
+		const pages = [...near, Math.floor(p), Math.ceil(p)].filter((page) => page >= 0).map((page) => l.dayAt(calendar + page));
 		const next = [...new Set([...pages, ...(moving ? drawnDays.current : [])])].sort((a, b) => a - b);
-		const shown = next.length > 0 ? next : [l.dayAt(CALENDAR)];
+		const shown = next.length > 0 ? next : [l.dayAt(calendar)];
 		api.getState().peekDays(shown);
 		if (sameDays(drawnDays.current, shown)) return;
 		drawnDays.current = shown;
@@ -169,7 +171,7 @@ export function useFollowRibbon(ribbon: RefObject<HTMLElement | null>, calendar:
 		settle();
 		const from = along.get();
 		const day = line.get().dayAt(to);
-		const velocity = landingVelocity(from, to, speed, landingWidth(from, to, widths()));
+		const velocity = landingVelocity(from, to, speed, line.get().strip.landingWidth(from, to, widths()));
 		const turn = day === shown.current ? null : { from: shown.current, to: day, way: Math.sign(day - shown.current) };
 		const spring = animate(along, to, { type: "spring", ...LANDING, velocity, restDelta: REST, restSpeed: REST });
 		glide.current = spring;
@@ -201,7 +203,7 @@ export function useFollowRibbon(ribbon: RefObject<HTMLElement | null>, calendar:
 	/** At rest, the line as it rests: a far day drawn beside for the turn goes back to its own page, today back at the calendar. */
 	const rest = () => {
 		const day = shown.current;
-		if (!line.get().isPlain(day)) reline(DayLine.plain(day));
+		if (!line.get().isPlain(day)) reline(DayLine.plain(day, line.get().strip));
 	};
 
 	/** Whether the ribbon lands (or stands) at `stop` and `day` already, read on the line a turn there would run on: a day before the line's start is not its stop. */
@@ -233,6 +235,25 @@ export function useFollowRibbon(ribbon: RefObject<HTMLElement | null>, calendar:
 		setChange(null);
 	};
 
+	/**
+	 * Split Soon turned (another strip from the core): the line runs along the new strip, the ribbon standing at once where
+	 * the store's stop and day stand on it, so no column slides in from a place it never was.
+	 */
+	useEffect(() => {
+		if (line.get().strip === strip) return;
+		glide.current?.stop();
+		landing.current = false;
+		queued.current = [];
+		settle();
+		const now = api.getState();
+		const next = DayLine.plain(now.dayOffset, strip);
+		line.set(next);
+		const to = next.placeOf(now.stop, now.dayOffset);
+		pager.current.stop = to;
+		pager.current.first = strip.firstPlace(now.stop);
+		along.jump(to);
+		draw(false);
+	}, [strip]);
 	/**
 	 * A stop or day set from outside (a key, an arrow, the day's title, a place picked for a new task, a scenario's setup): the
 	 * ribbon goes there by the same landing; while it lands, the tap waits its turn (F46). Read as the store stands once the

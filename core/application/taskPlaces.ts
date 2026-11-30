@@ -6,7 +6,7 @@ import type { LocalDate, SectionKey, Slot } from "../domain/Task";
  * Where Max sees a task: Inbox, Backlog, Soon (no date), today, a later (or past) day with its date, or Done. A task dated
  * ahead in the file's Soon is seen only on that day, never in Soon.
  */
-export type TaskPlace = { readonly kind: "inbox" | "backlog" | "soon" | "done" } | { readonly kind: "today" | "day"; readonly date: LocalDate };
+export type TaskPlace = { readonly kind: "inbox" | "backlog" | "soon" | "soonFar" | "soonNear" | "done" } | { readonly kind: "today" | "day"; readonly date: LocalDate };
 
 /** The place of a task's screen (`taskScreen`): a day is today's or another's. */
 export function placeOfScreen(screen: TaskScreen, today: LocalDate): TaskPlace {
@@ -20,8 +20,8 @@ export function placeOfTask(section: SectionKey, task: { readonly slot: Slot | n
 	return placeOfScreen(taskScreen(section, dayOfTask(section, task, today, boundary)), today);
 }
 
-/** The funnel's order of places: Inbox, Backlog, Soon, today, then the later days by date. */
+/** The funnel's order of places: Inbox, Backlog, Soon (split: This month, This week), today, then the later days by date. */
 export function funnelRank(place: TaskPlace): string {
-	const ranks: Readonly<Record<TaskPlace["kind"], string>> = { inbox: "0", backlog: "1", soon: "2", today: "3", day: "4", done: "5" };
+	const ranks: Readonly<Record<TaskPlace["kind"], string>> = { inbox: "0", backlog: "1", soon: "2", soonFar: "21", soonNear: "22", today: "3", day: "4", done: "5" };
 	return "date" in place ? `${ranks[place.kind]}${place.date}` : ranks[place.kind];
 }

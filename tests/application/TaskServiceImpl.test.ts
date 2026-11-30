@@ -101,7 +101,7 @@ describe("writing", () => {
 	it("uses the section names and markers from settings", async () => {
 		const settings = new FakeSettingsStore({
 			...DEFAULT_SETTINGS,
-			sections: { inbox: "In", now: "Today", soon: "Next", backlog: "Later", done: "Finished" },
+			sections: { ...DEFAULT_SETTINGS.sections, inbox: "In", now: "Today", soon: "Next", backlog: "Later", done: "Finished" },
 			dueDateMarker: "due:",
 			slotMarker: "at:",
 		});
@@ -370,7 +370,7 @@ describe("the day column and the day of a placement", () => {
 		expect(svc.listName("backlog")).toBe("Backlog");
 		expect(svc.listName("soon")).toBe("Soon");
 		expect(svc.listName("now")).toBe("Now");
-		const sections = { inbox: "Входящие", now: "Сейчас", soon: "Скоро", backlog: "Когда-нибудь", done: "Готово" };
+		const sections = { ...DEFAULT_SETTINGS.sections, inbox: "Входящие", now: "Сейчас", soon: "Скоро", backlog: "Когда-нибудь", done: "Готово" };
 		const renamed = setup(FULL, new FakeSettingsStore({ ...DEFAULT_SETTINGS, sections })).svc;
 		expect(renamed.listName("inbox")).toBe("Входящие");
 		expect(renamed.listName("backlog")).toBe("Когда-нибудь");
@@ -505,7 +505,7 @@ describe("Inbox", () => {
 
 describe("Backlog", () => {
 	it("backlogView lists the Backlog tasks with their keys and the Backlog placement", async () => {
-		const { svc } = setup("## Inbox\n\n- [ ] I\n\n## Now\n\n- [ ] A\n\n## Soon\n\n## Backlog\n\n- [ ] L\n### Дом\n- [ ] M\n\n## Done\n");
+		const { svc } = setup("## Inbox\n\n- [ ] I\n\n## Now\n\n- [ ] A\n\n## Soon\n\n## Backlog\n\n- [ ] L\n#### Дом\n- [ ] M\n\n## Done\n");
 		const backlog = await svc.backlogView();
 		expect(backlog.map((i) => [i.text, i.group])).toEqual([["L", null], ["M", "Дом"]]);
 		expect(backlog[1].key).toEqual({ section: "backlog", index: 1, path: [], raw: "- [ ] M", id: backlog[1].id });
@@ -519,9 +519,9 @@ describe("Backlog", () => {
 	});
 
 	it("moveToGroup puts an Inbox task into a section of Backlog", async () => {
-		const { store, svc } = setup("## Inbox\n\n- [ ] I\n\n## Now\n\n## Soon\n\n## Backlog\n\n- [ ] L\n### Дом\n- [ ] M\n\n## Done\n");
+		const { store, svc } = setup("## Inbox\n\n- [ ] I\n\n## Now\n\n## Soon\n\n## Backlog\n\n- [ ] L\n#### Дом\n- [ ] M\n\n## Done\n");
 		await svc.moveToGroup((await svc.inboxView())[0].key, "backlog", "Дом", null);
-		expect(store.text).toBe("## Inbox\n\n## Now\n\n## Soon\n\n## Backlog\n\n- [ ] L\n### Дом\n- [ ] M\n- [ ] I\n\n## Done\n");
+		expect(store.text).toBe("## Inbox\n\n## Now\n\n## Soon\n\n## Backlog\n\n- [ ] L\n#### Дом\n- [ ] M\n- [ ] I\n\n## Done\n");
 	});
 });
 
@@ -672,7 +672,7 @@ describe("postpone", () => {
 });
 
 describe("sections", () => {
-	const TEXT = "## Inbox\n\n## Now\n\n- [ ] A\n### X\n- [ ] B\n\n## Soon\n\n- [ ] C\n\n## Done\n";
+	const TEXT = "## Inbox\n\n## Now\n\n- [ ] A\n#### X\n- [ ] B\n\n## Soon\n\n- [ ] C\n\n## Done\n";
 
 	it("items carry their section", async () => {
 		const { svc } = setup(TEXT);
@@ -683,31 +683,31 @@ describe("sections", () => {
 		const { store, svc } = setup(TEXT);
 		const [c] = await svc.soonWithoutDateView();
 		await svc.createGroup(c.key, "now", "Evening");
-		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] A\n### X\n- [ ] B\n### Evening\n- [ ] C 📅 2026-10-30\n\n## Soon\n\n## Done\n\n## Backlog\n");
+		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] A\n#### X\n- [ ] B\n#### Evening\n- [ ] C 📅 2026-10-30\n\n## Soon\n\n## Done\n\n## Backlog\n");
 	});
 
 	it("reads the No section heading by the name in settings", async () => {
 		const settings = new FakeSettingsStore({ ...DEFAULT_SETTINGS, groups: { presets: [], ungrouped: "Без секции" } });
-		const { svc } = setup("## Now\n\n### X\n- [ ] B\n### Без секции\n- [ ] A\n", settings);
+		const { svc } = setup("## Now\n\n#### X\n- [ ] B\n#### Без секции\n- [ ] A\n", settings);
 		expect((await svc.dayView(T)).list.map((i) => [i.text, i.group])).toEqual([["B", "X"], ["A", null]]);
 	});
 
 	it("renameGroup takes the name as typed: trimmed, a blank one or the section's own writing nothing", async () => {
-		const { store, svc } = setup("## Now\n\n### X\n- [ ] B\n");
+		const { store, svc } = setup("## Now\n\n#### X\n- [ ] B\n");
 		await svc.renameGroup("now", "X", "  ");
 		await svc.renameGroup("now", "X", " X ");
 		expect(store.writes).toBe(0);
 		await svc.renameGroup("now", "X", " Вечер ");
-		expect(store.text).toContain("### Вечер\n");
+		expect(store.text).toContain("#### Вечер\n");
 	});
 
 	it("moveToGroup, renameGroup, removeGroup and moveGroup write once each", async () => {
 		const { store, svc } = setup(TEXT);
 		const [a] = (await svc.dayView(T)).list;
 		await svc.moveToGroup(a.key, "now", "X", null);
-		expect(store.text).toBe("## Inbox\n\n## Now\n\n### X\n- [ ] B\n- [ ] A 📅 2026-10-30\n\n## Soon\n\n- [ ] C\n\n## Done\n\n## Backlog\n");
+		expect(store.text).toBe("## Inbox\n\n## Now\n\n#### X\n- [ ] B\n- [ ] A 📅 2026-10-30\n\n## Soon\n\n- [ ] C\n\n## Done\n\n## Backlog\n");
 		await svc.renameGroup("now", "X", "Вечер");
-		expect(store.text).toContain("### Вечер\n");
+		expect(store.text).toContain("#### Вечер\n");
 		await svc.removeGroup("now", "Вечер");
 		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] B\n- [ ] A 📅 2026-10-30\n\n## Soon\n\n- [ ] C\n\n## Done\n\n## Backlog\n");
 		expect(store.writes).toBe(3);
@@ -726,13 +726,13 @@ describe("sections", () => {
 });
 
 describe("createInPlace", () => {
-	const TEXT = "## Inbox\n\n## Now\n\n- [ ] A\n### X\n- [ ] B\n\n## Soon\n\n- [ ] C\n\n## Done\n";
+	const TEXT = "## Inbox\n\n## Now\n\n- [ ] A\n#### X\n- [ ] B\n\n## Soon\n\n- [ ] C\n\n## Done\n";
 
 	it("list before a key writes once and puts the task there with the list's rules", async () => {
 		const { store, svc } = setup(TEXT);
 		const [, b] = (await svc.dayView(T)).list;
 		await svc.createInPlace("N", "p1", { kind: "list", list: "now", group: "X", before: b.key });
-		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] A\n### X\n- [ ] p1 N 📅 2026-10-30\n- [ ] B\n\n## Soon\n\n- [ ] C\n\n## Done\n\n## Backlog\n");
+		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] A\n#### X\n- [ ] p1 N 📅 2026-10-30\n- [ ] B\n\n## Soon\n\n- [ ] C\n\n## Done\n\n## Backlog\n");
 		expect(store.writes).toBe(1);
 	});
 
@@ -746,7 +746,7 @@ describe("createInPlace", () => {
 		const { store, svc } = setup(TEXT);
 		const [, b] = (await svc.dayView(T)).list;
 		await svc.createInPlace("N", null, { kind: "day", date: T, group: "X", before: b.key });
-		expect(store.text).toContain("## Now\n\n- [ ] A\n### X\n- [ ] N 📅 2026-10-30\n- [ ] B\n");
+		expect(store.text).toContain("## Now\n\n- [ ] A\n#### X\n- [ ] N 📅 2026-10-30\n- [ ] B\n");
 	});
 
 	it("day: a later day goes in Soon with that due date", async () => {
@@ -758,7 +758,7 @@ describe("createInPlace", () => {
 	it("day: a past day goes in Now, which gives it today's due date", async () => {
 		const { store, svc } = setup(TEXT);
 		await svc.createInPlace("N", null, { kind: "day", date: "2026-10-28", group: null, before: null });
-		expect(store.text).toContain("## Now\n\n- [ ] A\n- [ ] N 📅 2026-10-30\n### X\n");
+		expect(store.text).toContain("## Now\n\n- [ ] A\n- [ ] N 📅 2026-10-30\n#### X\n");
 	});
 
 	it("day in a section of its list missing from the file rejects with StaleTaskError", async () => {
@@ -911,12 +911,12 @@ describe("sections of a later day", () => {
 		const evening = setup(TEXT);
 		const [a] = (await evening.svc.dayView(T)).list;
 		await evening.svc.createGroup(a.key, "soon", "Morning", "2026-10-31");
-		expect(evening.store.text).toBe("## Inbox\n\n## Now\n\n## Soon\n\n### Morning\n- [ ] A 📅 2026-10-31\n\n## Done\n\n## Backlog\n");
+		expect(evening.store.text).toBe("## Inbox\n\n## Now\n\n## Soon\n\n#### Morning\n- [ ] A 📅 2026-10-31\n\n## Done\n\n## Backlog\n");
 		expect((await evening.svc.dayView("2026-10-31")).list.map((i) => [i.text, i.group])).toEqual([["A", "Morning"]]);
 		const morning = new TaskServiceImpl(evening.store, new FakeSettingsStore(), { now: () => new Date(2026, 9, 31, 9, 0) }, undefined, undefined, undefined, undefined, true);
 		expect((await morning.dayView("2026-10-31")).list.map((i) => [i.text, i.group])).toEqual([["A", "Morning"]]);
 		await morning.normalize();
-		expect(evening.store.text).toBe("## Inbox\n\n## Now\n\n### Morning\n- [ ] A 📅 2026-10-31\n\n## Soon\n\n## Done\n\n## Backlog\n");
+		expect(evening.store.text).toBe("## Inbox\n\n## Now\n\n#### Morning\n- [ ] A 📅 2026-10-31\n\n## Soon\n\n## Done\n\n## Backlog\n");
 	});
 });
 
@@ -1232,7 +1232,7 @@ describe("repeat", () => {
 });
 
 describe("empty sections", () => {
-	const FILE = "## Inbox\n\n## Now\n\n- [ ] A\n### X\n- [ ] B\n- [ ] C\n### E\n\n## Soon\n\n- [ ] S\n\n## Backlog\n\n## Done\n";
+	const FILE = "## Inbox\n\n## Now\n\n- [ ] A\n#### X\n- [ ] B\n- [ ] C\n#### E\n\n## Soon\n\n- [ ] S\n\n## Backlog\n\n## Done\n";
 
 	function withHistory(text: string) {
 		const store = new InMemoryTaskFileStore(text);
@@ -1241,7 +1241,7 @@ describe("empty sections", () => {
 	}
 
 	it("listSections gives each list's groups in file order, empty sections marked", async () => {
-		const { svc } = setup("## Inbox\n\n### Пусто\n\n## Now\n\n- [ ] A\n### X\n- [ ] B\n### E\n### T\nnote\n\n## Soon\n\n### Y\n- [ ] S 📅 2026-11-03\n\n## Backlog\n\n## Done\n");
+		const { svc } = setup("## Inbox\n\n#### Пусто\n\n## Now\n\n- [ ] A\n#### X\n- [ ] B\n#### E\n#### T\nnote\n\n## Soon\n\n#### Y\n- [ ] S 📅 2026-11-03\n\n## Backlog\n\n## Done\n");
 		expect(unkeyed(await svc.listSections())).toEqual({
 			inbox: [{ name: "Пусто", empty: true }],
 			backlog: [],
@@ -1256,7 +1256,7 @@ describe("empty sections", () => {
 	});
 
 	it("listSections names No section where its heading stands", async () => {
-		const { svc } = setup("## Now\n\n### X\n- [ ] B\n### No section\n- [ ] A\n");
+		const { svc } = setup("## Now\n\n#### X\n- [ ] B\n#### No section\n- [ ] A\n");
 		expect(unkeyed(await svc.listSections()).now).toEqual([
 			{ name: "X", empty: false },
 			{ name: null, empty: false },
@@ -1268,7 +1268,7 @@ describe("empty sections", () => {
 		const [, , c] = (await svc.dayView(T)).list;
 		expect(await svc.createSection(" Z ", { kind: "day", date: T, group: "X", before: c.key })).toEqual({ list: "now", group: "Z" });
 		expect(store.writes).toBe(1);
-		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] A\n### X\n- [ ] B\n### Z\n- [ ] C\n### E\n\n## Soon\n\n- [ ] S\n\n## Backlog\n\n## Done\n");
+		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] A\n#### X\n- [ ] B\n#### Z\n- [ ] C\n#### E\n\n## Soon\n\n- [ ] S\n\n## Backlog\n\n## Done\n");
 		await history.undo();
 		expect(store.text).toBe(FILE);
 		expect(history.canUndo()).toBe(false);
@@ -1277,7 +1277,7 @@ describe("empty sections", () => {
 	it("createSection at the end of a group writes an empty section in a list's column", async () => {
 		const { store, svc } = setup(FILE);
 		expect(await svc.createSection("Z", { kind: "list", list: "soon", group: null, before: null })).toEqual({ list: "soon", group: "Z" });
-		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] A\n### X\n- [ ] B\n- [ ] C\n### E\n\n## Soon\n\n- [ ] S\n### Z\n\n## Backlog\n\n## Done\n");
+		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] A\n#### X\n- [ ] B\n- [ ] C\n#### E\n\n## Soon\n\n- [ ] S\n#### Z\n\n## Backlog\n\n## Done\n");
 	});
 
 	it("createSection writes nothing for a blank name, the No section name, the group's own name or a past day", async () => {
@@ -1303,7 +1303,7 @@ describe("empty sections", () => {
 	});
 
 	it("taking the last task out of a section takes it away, and undo brings both back", async () => {
-		const text = "## Inbox\n\n## Now\n\n- [ ] A\n### X\n- [ ] B\n\n## Soon\n\n## Backlog\n\n## Done\n";
+		const text = "## Inbox\n\n## Now\n\n- [ ] A\n#### X\n- [ ] B\n\n## Soon\n\n## Backlog\n\n## Done\n";
 		const { store, history, svc } = withHistory(text);
 		const [, b] = (await svc.dayView(T)).list;
 		await svc.moveToGroup(b.key, "now", null, null);
@@ -1317,7 +1317,7 @@ describe("empty sections", () => {
 		const { store, svc } = setup(FILE);
 		const [a] = (await svc.dayView(T)).list;
 		await svc.moveToGroup(a.key, "now", "E", null);
-		expect(store.text).toContain("### E\n- [ ] A 📅 2026-10-30\n");
+		expect(store.text).toContain("#### E\n- [ ] A 📅 2026-10-30\n");
 		expect(unkeyed(await svc.listSections()).now).toEqual([
 			{ name: "X", empty: false },
 			{ name: "E", empty: false },

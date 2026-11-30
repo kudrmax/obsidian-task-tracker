@@ -25,6 +25,8 @@ const COLUMN_DOES: ScreenListDoes = { pick: true, carry: true, type: true, title
 const DOES: Readonly<Record<ScreenList, ScreenListDoes>> = {
 	day: COLUMN_DOES,
 	soon: COLUMN_DOES,
+	soonFar: COLUMN_DOES,
+	soonNear: COLUMN_DOES,
 	inbox: COLUMN_DOES,
 	backlog: COLUMN_DOES,
 	done: { pick: false, carry: false, type: false, titleDrop: false },

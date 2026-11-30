@@ -21,6 +21,7 @@ export function shownChange(before: TaskCalendarSettings, after: TaskCalendarSet
 		drawn:
 			before.tasksFile !== after.tasksFile ||
 			!same(before.sections, after.sections) ||
+			before.soonSplit !== after.soonSplit ||
 			before.groups.ungrouped !== after.groups.ungrouped ||
 			!same(before.groups.presets, after.groups.presets) ||
 			!sameLevels(before.priorities, after.priorities) ||

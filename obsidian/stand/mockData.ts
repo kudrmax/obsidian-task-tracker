@@ -60,7 +60,14 @@ export interface MockProject {
 	folder: boolean;
 }
 
-export type MockFile = Record<ListKey, MockSection[]> & { events: MockEvent[]; allDay: MockAllDay[]; projects: MockProject[] };
+/**
+ * The made-up file: each list's sections, Soon's being This week's where Soon is written in two parts (`soonFar`, This
+ * month's sections, under `### This month`; docs/plugin/file.md).
+ */
+export type MockFile = Record<ListKey, MockSection[]> & { soonFar?: MockSection[]; events: MockEvent[]; allDay: MockAllDay[]; projects: MockProject[] };
+
+/** Soon's two parts' headings as the settings name them by default (docs/plugin/file.md, «Soon в двух частях»). */
+export const SOON_PART_NAMES = { soonFar: "This month", soonNear: "This week" } as const;
 
 /** The made-up calendars' colours (the design's palette: work, Google, pink, green). */
 export const CALENDAR_COLORS = { work: "#0A84FF", google: "#FF9F0A", pink: "#FF375F", green: "#30D158" } as const;
@@ -180,11 +187,19 @@ export function fileText(file: MockFile, clock: Date): string {
 		return [own, ...description, ...t.children.flatMap((c) => line(c, depth + 1))];
 	};
 	const out: string[] = [];
+	const sections = (list: readonly MockSection[]) => {
+		for (const section of list) {
+			if (section.name !== null) out.push("", `#### ${section.name}`);
+			for (const t of section.tasks) out.push(...line(t, 0));
+		}
+	};
 	for (const key of LIST_KEYS) {
 		out.push(`## ${LIST_NAMES[key]}`);
-		for (const section of file[key]) {
-			if (section.name !== null) out.push("", `### ${section.name}`);
-			for (const t of section.tasks) out.push(...line(t, 0));
+		if (key === "soon" && file.soonFar) out.push(`### ${SOON_PART_NAMES.soonNear}`);
+		sections(file[key]);
+		if (key === "soon" && file.soonFar) {
+			out.push("", `### ${SOON_PART_NAMES.soonFar}`);
+			sections(file.soonFar);
 		}
 		out.push("");
 	}
@@ -203,6 +218,22 @@ export function twoColumnsFile(): MockFile {
 	const file = oneColumnFile();
 	const names = ["Купить подарок", "Сдать отчёт", "Написать письмо", "Забрать посылку", "Обновить резюме", "Сходить в зал", "Убрать балкон", "Записать идеи"];
 	file.soon[0].tasks = names.map((title, i) => ({ id: `d${i + 1}`, title, level: null, status: " ", due: null, slot: null, description: null, children: [] }));
+	return file;
+}
+
+/**
+ * Soon in two (spec 2026-11-30): the two columns' file with Soon written as This week (its tasks, a dated one among them,
+ * and a section) and This month (its own tasks and a section), to carry tasks between the parts and onto their titles.
+ */
+export function splitSoonFile(clock: Date): MockFile {
+	const file = twoColumnsFile();
+	const plain = (id: string, title: string, due: string | null = null): MockTask => ({ id, title, level: null, status: " ", due, slot: null, description: null, children: [] });
+	file.soon[0].tasks.push(plain("d9", "Позвонить в банк", dateOf(addDays(dayOf(clock), 2))));
+	file.soon.push({ id: "s-evening", name: "Вечер", tasks: [plain("d10", "Сходить в бассейн"), plain("d11", "Погладить рубашки")] });
+	file.soonFar = [
+		{ id: "s-far", name: null, tasks: ["Начать блог", "Разобрать шкаф", "Выбрать курс английского", "Починить кран"].map((title, i) => plain(`h${i + 1}`, title)) },
+		{ id: "s-unsorted", name: "Не разобрано", tasks: [plain("h5", "Подумать о мероприятиях"), plain("h6", "Идея для подарка")] },
+	];
 	return file;
 }
 

@@ -66,6 +66,8 @@ import {
 	type ShownChange,
 	type TaskService,
 	type TaskStep,
+	PerList,
+	SoonPart,
 } from "./contracts";
 import type { SectionOffer } from "./sections";
 import { type Clock, memoryProjectsScreen, NO_PROJECTS, type Projects, type ProjectsScreenStore, type SettingsStore, type TaskFileStore } from "./ports";
@@ -74,6 +76,7 @@ import { cleared, picked, projectOfNode, renamedIn, selected } from "./projectsS
 import { toggledSubprojects, withMode } from "./viewModes";
 import { carriedAt, carryEnded, carryStarted, gestureGone, nameEnded } from "./projectsCarry";
 import { funnelPlaceOf, type FunnelPlace } from "./screenPlaces";
+import type { FunnelModel } from "./funnelModel";
 import { ProjectTree, type TreePlace } from "../domain/ProjectTree";
 import { readsAnew, shownChange } from "./readingSettings";
 import { type Moment, type Operation, TaskRules, type TextChange } from "./TaskRules";
@@ -245,13 +248,13 @@ export class TaskServiceImpl implements TaskService {
 
 	async setFunnelPlace(place: unknown): Promise<void> {
 		const state = this.projectsScreenStore.get();
-		const at = funnelPlaceOf(place);
+		const at = funnelPlaceOf(place, this.settings.get().soonSplit);
 		if (state.place !== at) this.keepScreen({ ...state, place: at });
 	}
 
 	firstPlace(): FunnelPlace {
 		this.dropGesture();
-		return funnelPlaceOf(this.projectsScreenStore.get().place);
+		return funnelPlaceOf(this.projectsScreenStore.get().place, this.settings.get().soonSplit);
 	}
 
 	async clearProjectFilter(): Promise<void> {
@@ -368,7 +371,7 @@ export class TaskServiceImpl implements TaskService {
 		return this.reads.sectionOffer(await this.snapshot(), date);
 	}
 
-	async listSections(): Promise<Readonly<Record<GroupedList, readonly ListSection[]>>> {
+	async listSections(): Promise<PerList<readonly ListSection[]>> {
 		return this.reads.listSections(await this.snapshot());
 	}
 
@@ -488,6 +491,19 @@ export class TaskServiceImpl implements TaskService {
 
 	listName(list: SectionKey): string {
 		return this.reads.listName(list);
+	}
+
+	funnel(): FunnelModel {
+		return this.reads.funnel();
+	}
+
+	soonPart(item: TaskItem): SoonPart | null {
+		return this.reads.soonPart(item);
+	}
+
+	/** A part's heading renamed with its name in the settings (`SoonPartHeadings`): the tasks stay; no step of undo, which can't take the setting back. */
+	async renameSoonPart(from: string, to: string): Promise<void> {
+		await this.mutate((doc) => doc.renamedSoonPart(from, to), false);
 	}
 
 	placementTitle(placement: Placement): string {

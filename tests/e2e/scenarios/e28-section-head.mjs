@@ -4,7 +4,7 @@ import { menuButton, menuNow } from "../lib/menu.mjs";
 /** A header's box by the name on it. */
 const headBy = (t, name) =>
 	t.cdp.eval(`(() => { const e = [...document.querySelectorAll(".tc-group-head")].find((h) => h.querySelector(".tc-group-name")?.textContent === ${JSON.stringify(name)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, bottom: r.bottom, height: r.height }; })()`);
-/** The lines of `## list` in the file: its sections as «### name», its tasks by title. */
+/** The lines of `## list` in the file: its sections as «#### name», its tasks by title. */
 const linesOf = async (t, list) => {
 	const lines = (await t.file()).split("\n");
 	const at = lines.indexOf(`## ${list}`);
@@ -72,31 +72,31 @@ export default {
 			t.expect(focused, "the caret is in the field");
 			await t.cdp.send("Input.insertText", { text: " и планы" });
 			await key("Enter", "Enter", 13);
-			t.expect((await linesOf(t, "Inbox")).includes("### Идеи и планы"), `Enter writes the name: ${JSON.stringify(await linesOf(t, "Inbox"))}`);
+			t.expect((await linesOf(t, "Inbox")).includes("#### Идеи и планы"), `Enter writes the name: ${JSON.stringify(await linesOf(t, "Inbox"))}`);
 			t.expect((await headBy(t, "Идеи и планы")) !== null, "the header shows it");
 			await tap(await headBy(t, "Идеи и планы"));
 			await tap(await menuButton(t, "Rename"));
 			await t.sleep(400);
 			await t.cdp.send("Input.insertText", { text: " ещё" });
 			await key("Escape", "Escape", 27);
-			t.expect((await linesOf(t, "Inbox")).includes("### Идеи и планы") && (await headBy(t, "Идеи и планы")) !== null, "Escape keeps the old name");
+			t.expect((await linesOf(t, "Inbox")).includes("#### Идеи и планы") && (await headBy(t, "Идеи и планы")) !== null, "Escape keeps the old name");
 		}
 
 		if (item === "remove") {
 			const before = await linesOf(t, "Inbox");
-			const tasks = before.slice(before.indexOf("### Идеи") + 1, before.indexOf("### Пустая секция"));
+			const tasks = before.slice(before.indexOf("#### Идеи") + 1, before.indexOf("#### Пустая секция"));
 			await tap(await headBy(t, "Идеи"));
 			await tap(await menuButton(t, "Remove section"));
 			await t.sleep(700);
 			const after = await linesOf(t, "Inbox");
-			t.expect(!after.includes("### Идеи"), `the heading goes: ${JSON.stringify(after)}`);
-			t.expect(tasks.every((task) => after.indexOf(task) >= 0 && after.indexOf(task) < after.indexOf("### Пустая секция")), `its tasks join the tasks outside any section: ${JSON.stringify(after)}`);
+			t.expect(!after.includes("#### Идеи"), `the heading goes: ${JSON.stringify(after)}`);
+			t.expect(tasks.every((task) => after.indexOf(task) >= 0 && after.indexOf(task) < after.indexOf("#### Пустая секция")), `its tasks join the tasks outside any section: ${JSON.stringify(after)}`);
 			t.expect((await headBy(t, "Идеи")) === null, "its header is gone from the screen");
 		}
 
 		if (item === "lift") {
 			const before = await linesOf(t, "Inbox");
-			const ideas = before.slice(before.indexOf("### Идеи") + 1, before.indexOf("### Пустая секция"));
+			const ideas = before.slice(before.indexOf("#### Идеи") + 1, before.indexOf("#### Пустая секция"));
 			const from = await headBy(t, "Идеи");
 			const ticked = await t.stand("ticks()");
 			let during = null;
@@ -122,8 +122,8 @@ export default {
 			t.expect(during?.folded === true, "its tasks fold under it while it is carried");
 			t.expect((await t.stand("ticks()")) - ticked === 2, `a section ticks as it lifts and as it lands (F171): ${(await t.stand("ticks()")) - ticked}`);
 			const after = await linesOf(t, "Inbox");
-			t.expect(after.indexOf("### Пустая секция") < after.indexOf("### Идеи"), `let go under the next section: written after it: ${JSON.stringify(after)}`);
-			t.expect(JSON.stringify(after.slice(after.indexOf("### Идеи") + 1, after.indexOf("### Идеи") + 1 + ideas.length)) === JSON.stringify(ideas), "its tasks with it, in their order");
+			t.expect(after.indexOf("#### Пустая секция") < after.indexOf("#### Идеи"), `let go under the next section: written after it: ${JSON.stringify(after)}`);
+			t.expect(JSON.stringify(after.slice(after.indexOf("#### Идеи") + 1, after.indexOf("#### Идеи") + 1 + ideas.length)) === JSON.stringify(ideas), "its tasks with it, in their order");
 			const shown = await t.cdp.eval(`[...document.querySelectorAll('[data-list="inbox"] .tc-group-name')].map((e) => e.textContent)`);
 			t.expect(shown.indexOf("Пустая секция") < shown.indexOf("Идеи"), `the screen shows it there: ${JSON.stringify(shown)}`);
 			t.expect(faults.length === 0, `frames: ${JSON.stringify(faults.slice(0, 4))}`);

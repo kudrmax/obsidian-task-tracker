@@ -31,7 +31,7 @@ const FILE = [
 	"- [ ] Other parent",
 	"\t- [ ] Other child",
 	"- [ ] Run 📅 2026-10-30 🔁 every day",
-	"### Errands",
+	"#### Errands",
 	"- [ ] Shop",
 	"",
 	"## Soon",
@@ -366,7 +366,7 @@ describe("a section's id", () => {
 	it("a section made gets a new one; renamed elsewhere in place, it keeps its own", async () => {
 		const { store, svc } = setup();
 		const before = await sectionIds(svc);
-		store.text = store.text!.replace("### Errands", "### Errands and more");
+		store.text = store.text!.replace("#### Errands", "#### Errands and more");
 		store.emitChange();
 		expect((await sectionIds(svc))["Errands and more"]).toBe(before.Errands);
 		await svc.createSection("Fresh", { kind: "list", list: "now", group: null, before: null });

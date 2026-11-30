@@ -62,7 +62,7 @@ export function StripWheel({ ref, at, last, held, landing, onLanded, className, 
 	useMotionValueEvent(lands, "change", () => arrived() && onLanded());
 	useMotionValueEvent(turned, "change", () => arrived() && onLanded());
 	return (
-		<motion.div ref={ref} className={className} style={{ [PROPERTY.wheelAt]: held === null ? (landing ? landed : turned) : Math.max(0, held), [PROPERTY.wheelDone]: done } as unknown as CSSProperties} {...(rest as object)}>
+		<motion.div ref={ref} className={className} style={{ [PROPERTY.wheelAt]: held === null ? (landing ? landed : turned) : Math.max(0, held), [PROPERTY.wheelDone]: done, [PROPERTY.wheelLast]: last } as unknown as CSSProperties} {...(rest as object)}>
 			{children}
 		</motion.div>
 	);

@@ -114,7 +114,7 @@ describe("the menu's model", () => {
 	});
 
 	it("offers a list card the sections of its list where its column shows them, a timeline card none", async () => {
-		const { svc } = setup("## Now\n\n### Work\n- [ ] A\n\n## Soon\n\n- [ ] S 📅 2026-10-31\n");
+		const { svc } = setup("## Now\n\n#### Work\n- [ ] A\n\n## Soon\n\n- [ ] S 📅 2026-10-31\n");
 		const [a] = (await svc.dayView(T)).list;
 		const screen = await screenOf(svc);
 		expect(svc.menu(a, "day", screen).sections?.choice.current).toBe("Work");
@@ -124,13 +124,13 @@ describe("the menu's model", () => {
 	});
 
 	it("offers no sections in the column of a past day, which shows none", async () => {
-		const { svc } = setup("## Now\n\n### Work\n- [ ] A\n");
+		const { svc } = setup("## Now\n\n#### Work\n- [ ] A\n");
 		const [a] = (await svc.dayView(T)).list;
 		expect(svc.menu(a, "day", await screenOf(svc, "2026-10-29")).sections).toBeNull();
 	});
 
 	it("offers the picked tasks sections only when every card stands where its list's show", async () => {
-		const { svc } = setup("## Now\n\n### Work\n- [ ] A\n- [ ] B\n");
+		const { svc } = setup("## Now\n\n#### Work\n- [ ] A\n- [ ] B\n");
 		const [a, b] = (await svc.dayView(T)).list;
 		const screen = await screenOf(svc);
 		expect(svc.bulkMenu([{ item: a, from: "day" }, { item: b, from: "day" }], screen).sections?.options[0]).toEqual({ name: "Work", checked: true });
@@ -193,12 +193,12 @@ describe("a bulk menu's moves and Delete", () => {
 
 describe("renaming a section", () => {
 	it("answers whether it wrote: a blank or the same name writes nothing", async () => {
-		const { store, svc } = setup("## Now\n\n### X\n- [ ] A\n");
+		const { store, svc } = setup("## Now\n\n#### X\n- [ ] A\n");
 		expect(await svc.renameGroup("now", "X", "  ")).toBe(false);
 		expect(await svc.renameGroup("now", "X", "X")).toBe(false);
 		expect(store.writes).toBe(0);
 		expect(await svc.renameGroup("now", "X", "Y")).toBe(true);
-		expect(store.text).toContain("### Y\n");
+		expect(store.text).toContain("#### Y\n");
 	});
 });
 

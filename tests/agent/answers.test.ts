@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeVault, NOW, run, T } from "./vault";
+import { makeVault, NOW, run, SETTINGS, T } from "./vault";
 
 /**
  * Every command of obsidian-task-calendar over one fixture of Max's kind, at a fixed moment (agent CLI spec, «What an
@@ -158,6 +158,51 @@ describe("day and week", () => {
 		expect(week[0]).toMatchObject({ past: true });
 		expect(week[2]).toMatchObject({ relation: "today" });
 		expect(week[3]).toMatchObject({ relation: "tomorrow" });
+	});
+});
+
+describe("Soon split in two", () => {
+	const SPLIT_TASKS = [
+		"## Now",
+		"",
+		"## Soon",
+		"",
+		"### This week",
+		"- [ ] Reply to Vanya",
+		"- [ ] Gym 📅 2026-11-21",
+		"#### Evening",
+		"- [ ] Call mom",
+		"### This month",
+		"- [ ] Start the blog",
+		"",
+		"## Done",
+		"",
+	].join("\n");
+	const settings = JSON.stringify({ ...JSON.parse(SETTINGS), soonSplit: true, sections: { inbox: "Inbox", now: "Now", soon: "Soon", backlog: "Backlog", done: "Done", soonFar: "This month", soonNear: "This week" } });
+
+	it("soon answers both parts in their names, the far one first, each in its sections", async () => {
+		const soon = (await run(makeVault({ tasks: SPLIT_TASKS, settings }), ["soon"])).answer;
+		expect(soon.list).toBe("soon");
+		expect(soon.sections).toBeUndefined();
+		expect(soon.parts.map((p: { name: string; sections: never }) => [p.name, sectionsOf(p.sections)])).toEqual([
+			["This month", [[null, ["Start the blog"]]]],
+			["This week", [[null, ["Reply to Vanya"]], ["Evening", ["Call mom"]]]],
+		]);
+		expect(words(soon.parts[0].sections[0].tasks[0])).toEqual({ title: "Start the blog", status: "open", place: "soon", part: "This month" });
+	});
+
+	it("gives a dated task of a part its part, on its day", async () => {
+		const day = (await run(makeVault({ tasks: SPLIT_TASKS, settings }), ["day", "2026-11-21"])).answer;
+		expect(words(day.list.sections[0].tasks[0])).toMatchObject({ title: "Gym", place: "day", date: "2026-11-21", part: "This week" });
+	});
+
+	it("Soon whole answers as before: sections, no part", async () => {
+		const soon = (await run(makeVault({ tasks: SPLIT_TASKS }), ["soon"])).answer;
+		expect(soon.parts).toBeUndefined();
+		expect(sectionsOf(soon.sections)).toEqual([
+			[null, ["Reply to Vanya"]],
+			["Evening", ["Call mom", "Start the blog"]],
+		]);
 	});
 });
 

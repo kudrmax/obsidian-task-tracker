@@ -35,6 +35,8 @@ export interface WireTask {
 	readonly time?: WireTime;
 	readonly reminder?: WireReminder;
 	readonly section?: string;
+	/** Soon split: the part of Soon the task lies in, by its name (This month, This week), a dated one's too. */
+	readonly part?: string;
 	readonly projects?: readonly string[];
 	readonly priority?: { readonly name: string; readonly rank: number };
 	readonly labels?: readonly string[];
@@ -57,10 +59,17 @@ export interface WireSection {
 	readonly tasks: readonly WireTask[];
 }
 
-/** Soon, Inbox or Backlog in its sections. */
+/** A part of Soon split, as `soon` answers it: its name and its sections. */
+export interface WireSoonPart {
+	readonly name: string;
+	readonly sections: readonly WireSection[];
+}
+
+/** Soon, Inbox or Backlog in its sections; Soon split in its parts instead, the far one first, each in its sections. */
 export interface WireList {
 	readonly list: "soon" | "inbox" | "backlog";
-	readonly sections: readonly WireSection[];
+	readonly sections?: readonly WireSection[];
+	readonly parts?: readonly WireSoonPart[];
 }
 
 export interface WireEvents {

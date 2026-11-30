@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type DropColumn, type EntrySpot, type EntryState, type ListCard, type NewTaskPlace, QuickEntrySession, type RepeatRule, StaleTaskError, type TaskDraft, type TaskItem, type TaskKey, type WriteLine } from "../../core/application/contracts";
 import { priorityTitles } from "../fakes/FakePriorityTitles";
-import { SHOWN_LISTS as SHOWN } from "../../core/application/screenPlaces";
+import { type EntryList, FUNNEL_PLACES, type FunnelPlace, SHOWN_LISTS as SHOWN, shownLists, SPLIT_FUNNEL_PLACES } from "../../core/application/screenPlaces";
 import { onDay } from "../fakes/itemOnDay";
 import { toItem } from "../../core/application/taskItems";
 import { TaskDocument } from "../../core/domain/TaskDocument";
@@ -108,6 +108,8 @@ class FakeTasks {
 	/** The sections the lists draw, the last one where a field at the end of a column stands. */
 	sections: string[] = [];
 	mode: "calendar" | "soon" | "inbox" = "calendar";
+	/** The lists the screen shows, in place of `mode`'s: a stop of Soon split. */
+	shownLists: readonly EntryList[] | null = null;
 	/** The day the day column shows. */
 	day = DAY;
 	/** Columns that show other cards than `cards`. */
@@ -157,7 +159,7 @@ class FakeTasks {
 				sectioned: () => this.sectioned,
 				day: () => this.day,
 				today: () => DAY,
-				shown: () => SHOWN[this.mode],
+				shown: () => this.shownLists ?? SHOWN[this.mode],
 				fresh: async (beforeShow) => {
 					await this.gate;
 					if (this.failingReads.has(++this.reads)) throw new Error("no read");
@@ -933,7 +935,7 @@ describe("QuickEntrySession", () => {
 		expect(tasks.names).toEqual(["X:0", "A:0", "B:0"]);
 		expect(tasks.edits).toEqual([{ key: tasks.cards[2].key, draft: { text: "B2", placement: { kind: "now" }, priority: "!" } }]);
 	});
-	it("the field switched to a section writes `### name` where it stands and closes", async () => {
+	it("the field switched to a section writes `#### name` where it stands and closes", async () => {
 		const tasks = new FakeTasks(["A", "B"]);
 		const entry = tasks.entry();
 		entry.open(at(1));
@@ -1124,6 +1126,18 @@ describe("QuickEntrySession", () => {
 			tasks.mode = "inbox";
 			entry.openFromPlus();
 			expect(entry.state?.spot).toMatchObject({ kind: "list", column: "inbox" });
+		});
+
+		it("the plus at every stop: the day's list while it shows, else the window's left list; Soon whole as before", () => {
+			const at = (split: boolean, place: FunnelPlace) => {
+				const tasks = new FakeTasks([]);
+				tasks.shownLists = shownLists(place, split);
+				const entry = tasks.entry();
+				entry.openFromPlus();
+				return (entry.state?.spot as { column: EntryList }).column;
+			};
+			expect(SPLIT_FUNNEL_PLACES.map((place) => at(true, place))).toEqual(["inbox", "soonFar", "day", "day"]);
+			expect(FUNNEL_PLACES.map((place) => at(false, place))).toEqual(["inbox", "day", "day"]);
 		});
 
 		it("an empty section's plate: the gap of that section", () => {

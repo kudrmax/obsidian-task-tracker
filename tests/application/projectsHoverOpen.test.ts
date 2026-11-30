@@ -36,7 +36,7 @@ const FILE = [
 	"- [ ] Soon B 🗂️ Sub 🗂️ Q",
 	"- [ ] Dated Q 📅 2026-11-20 🗂️ Q",
 	"",
-	"### Evening",
+	"#### Evening",
 	"",
 	"- [ ] Soon E 🗂️ P",
 	"",
@@ -155,7 +155,7 @@ describe("a card lifted on another project, let go in the list a held card opene
 		const place = { kind: "task", group: null, before: cardOf(view, "Now A").item.key } as const;
 		expect(projectsTakes(view, drops, place)).toBe(true);
 		await svc.dropInProjects(drops, place);
-		expect(lines(store.text!, "Soon")).toContain("### Evening\n\n- [ ] Soon E 🗂️ P\n- [ ] Back Q 🗂️ P\n\t- [ ] Q step\n");
+		expect(lines(store.text!, "Soon")).toContain("#### Evening\n\n- [ ] Soon E 🗂️ P\n- [ ] Back Q 🗂️ P\n\t- [ ] Q step\n");
 		expect(lines(store.text!, "Backlog")).toBe("- [ ] Back A 🗂️ P\n");
 	});
 

@@ -12,7 +12,11 @@ export interface SectionNamesOf {
 	readonly now: string;
 	readonly soon: string;
 	readonly done: string;
-	/** The heading of the tasks outside any section, when it is lower down; without it every `###` is a section. */
+	/** The `###` heading of Soon's far part; with `soonNear`, Soon is read in its two parts. */
+	readonly soonFar?: string;
+	/** The `###` heading of Soon's near part, where the tasks above both parts' headings belong too. */
+	readonly soonNear?: string;
+	/** The heading of the tasks outside any section, when it is lower down; without it every `####` is a section. */
 	readonly ungrouped?: string;
 }
 
@@ -39,7 +43,7 @@ export interface TaskEntry {
 	readonly subtasks: readonly TaskEntry[];
 }
 
-/** A block of a list: the tasks above its first `###`, or a `###` heading and what is under it, up to the next. */
+/** A block of a list: the tasks above its first `####`, or a `####` heading and what is under it, up to the next. */
 export interface TaskGroup {
 	/** Its place among the list's groups; 0 is always the block above the first heading. */
 	readonly index: number;
@@ -126,17 +130,20 @@ interface Section {
 
 interface Block {
 	readonly name: GroupName;
-	/** The `###` line; null for the top block. */
+	/** The `####` line; null for the top block. */
 	readonly headingLine: number | null;
 	/** The first line under the heading. */
 	readonly start: number;
 	readonly end: number;
 }
 
-const SECTION_KEYS: readonly SectionKey[] = ["inbox", "backlog", "now", "soon", "done"];
+const SECTION_KEYS: readonly SectionKey[] = ["inbox", "backlog", "now", "soon", "soonNear", "soonFar", "done"];
+const LIST_KEYS: readonly SectionKey[] = ["inbox", "backlog", "now", "soon", "done"];
+const PART_KEYS = ["soonNear", "soonFar"] as const;
 const LIST_END_RE = /^#{1,2}(\s|$)/;
-const GROUP_HEADING_RE = /^###\s+(.*?)\s*$/;
+const GROUP_HEADING_RE = /^####\s+(.*?)\s*$/;
 const SECTION_HEADING_RE = /^##\s+(.*?)\s*$/;
+const PART_HEADING_RE = /^###\s+(.*?)\s*$/;
 const INDENT_RE = /^[ \t]*/;
 const DEFAULT_INDENT_UNIT = "\t";
 
@@ -249,7 +256,7 @@ export class TaskDocument {
 	outline(): readonly OutlineLine[] {
 		return this.rows.flatMap((row, line): OutlineLine[] => {
 			const task = isTaskLine(row.line);
-			return task || SECTION_HEADING_RE.test(row.line) || GROUP_HEADING_RE.test(row.line) ? [{ line, raw: row.line, task, tag: tagNumber(row.tag) }] : [];
+			return task || SECTION_HEADING_RE.test(row.line) || PART_HEADING_RE.test(row.line) || GROUP_HEADING_RE.test(row.line) ? [{ line, raw: row.line, task, tag: tagNumber(row.tag) }] : [];
 		});
 	}
 
@@ -333,6 +340,44 @@ export class TaskDocument {
 			changed = true;
 		}
 		return changed ? this.withRows(rows) : this;
+	}
+
+	/**
+	 * The first `### from` under `## Soon` (Soon split or whole) written `### to`, keeping who the line is: a part renamed in
+	 * the settings, its tasks staying under it. This very document without such a heading or for the same name.
+	 */
+	renamedSoonPart(from: string, to: string): TaskDocument {
+		const soon = this.sections.get("soon");
+		if (!soon || from === to) return this;
+		const end = this.sectionEnd(soon.firstLine);
+		for (let i = soon.firstLine; i < end; i++) {
+			if (PART_HEADING_RE.exec(this.lines[i])?.[1] !== from) continue;
+			return this.withRows(this.splice(i, 1, [{ line: `### ${to}`, tag: this.rows[i].tag }]));
+		}
+		return this;
+	}
+
+	/** Soon is read in its two parts: the names give both. */
+	soonSplit(): boolean {
+		return this.names.soonFar !== undefined && this.names.soonNear !== undefined;
+	}
+
+	/**
+	 * The lists Soon's tasks lie in: Soon, or with Soon split the tasks above both parts' headings (which belong to the near
+	 * part, and which the rules move there) and the two parts.
+	 */
+	soonKeys(): readonly SectionKey[] {
+		return this.soonSplit() ? ["soon", "soonNear", "soonFar"] : ["soon"];
+	}
+
+	/** Where a task the rules date into Soon goes from `from`: Soon; split, the near part, unless it is in the far one. */
+	datedSoon(from: SectionKey | null = null): SectionKey {
+		return from === "soonFar" && this.soonSplit() ? "soonFar" : this.daySoon();
+	}
+
+	/** Where a later day's new tasks lie, and whose sections its column shows: Soon; split, the near part. */
+	daySoon(): "soon" | "soonNear" {
+		return this.soonSplit() ? "soonNear" : "soon";
 	}
 
 	hasSection(section: SectionKey): boolean {
@@ -457,15 +502,15 @@ export class TaskDocument {
 		return this.leftBy(entry, without.withRows(without.splice(target, 0, moved)));
 	}
 
-	/** An empty `### name` before group `before`; `before` equal to the number of groups puts it last. */
+	/** An empty `#### name` before group `before`; `before` equal to the number of groups puts it last. */
 	addGroup(section: SectionKey, name: string, before: number): TaskDocument {
 		if (before < 1) throw new Error("No group goes above the tasks outside any section");
 		const mint = this.mint();
-		return this.withRows(this.splice(this.groupStartLine(section, before), 0, mint.rows([`### ${name}`])), mint);
+		return this.withRows(this.splice(this.groupStartLine(section, before), 0, mint.rows([`#### ${name}`])), mint);
 	}
 
 	/**
-	 * The `moved` tasks of group `index`, with their subtasks and in their order, go under a new `### name` right after the
+	 * The `moved` tasks of group `index`, with their subtasks and in their order, go under a new `#### name` right after the
 	 * group's last line that stays; the rest of the group stays as it is, even when nothing is left in it. Nothing to move is `addGroup` after the group.
 	 */
 	splitGroup(section: SectionKey, index: number, name: string, moved: readonly TaskEntry[]): TaskDocument {
@@ -479,7 +524,7 @@ export class TaskDocument {
 		const rows = moved.flatMap((entry, i) => reindented(this.rows.slice(spans[i].line, spans[i].line + spans[i].lineCount), entry.indent, ""));
 		const kept = this.rows.filter((_, line) => !inMoved(line));
 		const mint = this.mint();
-		kept.splice(at - spans.filter((span) => span.line < at).reduce((sum, span) => sum + span.lineCount, 0), 0, ...mint.rows([`### ${name}`]), ...rows);
+		kept.splice(at - spans.filter((span) => span.line < at).reduce((sum, span) => sum + span.lineCount, 0), 0, ...mint.rows([`#### ${name}`]), ...rows);
 		return this.withRows(kept, mint);
 	}
 
@@ -491,7 +536,7 @@ export class TaskDocument {
 		const content = this.contentOf(block);
 		const mint = this.mint();
 		const core = this.rows.slice(block.headingLine ?? content.first, content.last);
-		if (block.headingLine === null) core.unshift(...mint.rows([`### ${this.ungroupedName()}`]));
+		if (block.headingLine === null) core.unshift(...mint.rows([`#### ${this.ungroupedName()}`]));
 		const cut = this.cutOf(section, from);
 		const apart = mint.rows(Array<string>(cut.to - cut.from - (content.last - (block.headingLine ?? content.first))).fill(""));
 		const last = before === this.blockLists.get(section)!.length;
@@ -502,7 +547,7 @@ export class TaskDocument {
 	renameGroup(section: SectionKey, index: number, name: string): TaskDocument {
 		const line = this.blockOf(section, index).headingLine;
 		if (line === null) throw new Error("The tasks outside any section have no heading");
-		return this.withRows(this.splice(line, 1, [{ line: `### ${name}`, tag: this.rows[line].tag }]));
+		return this.withRows(this.splice(line, 1, [{ line: `#### ${name}`, tag: this.rows[line].tag }]));
 	}
 
 	/** What group `from` holds goes to the start or the end of the tasks of group `into`; the heading of `from` goes. */
@@ -571,19 +616,31 @@ export class TaskDocument {
 	ensureSections(all: readonly string[]): TaskDocument {
 		const present = new Set(this.headingNames());
 		const missing = all.filter((name) => !present.has(name));
-		if (missing.length === 0) return this;
+		if (missing.length === 0) return this.withSoonParts();
 		const rows = [...this.rows];
 		const mint = this.mint();
 		for (const name of missing) {
 			if (rows.length > 0 && rows[rows.length - 1].line !== "") rows.push(...mint.rows([""]));
 			rows.push(...mint.rows([`## ${name}`]));
 		}
-		return new TaskDocument(rows, this.eol, true, this.names, this.markers, mint.next);
+		return new TaskDocument(rows, this.eol, true, this.names, this.markers, mint.next).withSoonParts();
+	}
+
+	/** Split, the part headings Soon lacks written at its end, after its last line that is not blank: the near part first. */
+	private withSoonParts(): TaskDocument {
+		const soon = this.sections.get("soon");
+		if (!this.soonSplit() || !soon) return this;
+		const missing = PART_KEYS.filter((key) => !this.sections.has(key)).map((key) => `### ${this.names[key]!}`);
+		if (missing.length === 0) return this;
+		let at = this.sectionEnd(soon.firstLine);
+		while (at > soon.firstLine && this.lines[at - 1].trim() === "") at--;
+		const mint = this.mint();
+		return this.withRows(this.splice(at, 0, mint.rows(missing)), mint);
 	}
 
 	/** Under each list's heading one blank line, then what is under it; a heading with nothing below it stays as it is. */
 	spacedHeadings(): TaskDocument {
-		const headings = [...this.sections.values()].map((s) => s.headingLine).sort((a, b) => b - a);
+		const headings = LIST_KEYS.flatMap((key) => this.sections.get(key)?.headingLine ?? []).sort((a, b) => b - a);
 		let rows: Row[] | null = null;
 		const mint = this.mint();
 		for (const heading of headings) {
@@ -715,7 +772,7 @@ export class TaskDocument {
 
 	/**
 	 * Where a task goes in a block without tasks: right under its heading. The top block's blank lines stay under the
-	 * list's heading when a `###` follows, and part the list from the next one when it is the last.
+	 * list's heading when a `####` follows, and part the list from the next one when it is the last.
 	 */
 	private emptyBlockLine(section: SectionKey, index: number): number {
 		const block = this.blockOf(section, index);
@@ -809,10 +866,28 @@ export class TaskDocument {
 		this.lines.forEach((line, i) => {
 			const m = SECTION_HEADING_RE.exec(line);
 			if (!m) return;
-			const key = SECTION_KEYS.find((k) => this.names[k] === m[1] && !found.has(k));
+			const key = LIST_KEYS.find((k) => this.names[k] === m[1] && !found.has(k));
 			if (key) found.set(key, { headingLine: i, firstLine: i + 1, endLine: this.sectionEnd(i + 1) });
 		});
+		const soon = found.get("soon");
+		if (soon && this.soonSplit()) this.findParts(soon, found);
 		return found;
+	}
+
+	/**
+	 * Soon's parts: the first `###` of each part's name under Soon, up to the other one's or Soon's end. Soon itself keeps
+	 * the lines above both. Any other `###` is a line of text in the part above it.
+	 */
+	private findParts(soon: Section, found: Map<SectionKey, Section>): void {
+		const parts: { key: SectionKey; line: number }[] = [];
+		for (let i = soon.firstLine; i < soon.endLine; i++) {
+			const m = PART_HEADING_RE.exec(this.lines[i]);
+			const key = m && PART_KEYS.find((k) => this.names[k] === m[1] && !parts.some((p) => p.key === k));
+			if (key) parts.push({ key, line: i });
+		}
+		if (parts.length === 0) return;
+		parts.forEach((part, i) => found.set(part.key, { headingLine: part.line, firstLine: part.line + 1, endLine: parts[i + 1]?.line ?? soon.endLine }));
+		found.set("soon", { ...soon, endLine: parts[0].line });
 	}
 
 	private sectionEnd(from: number): number {

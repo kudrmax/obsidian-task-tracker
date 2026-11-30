@@ -3,59 +3,55 @@ import SwiftUI
 import UIKit
 import os
 
-/// The places of the ribbon the tab bar switches: three of two half-screen columns each. The Projects page that stood left
-/// of Inbox until 11-12 is a panel now (`ProjectsPanelView`). Where the ribbon stands is kept by the core
+/// A place of the ribbon the tab bar switches, two columns of it on the screen: the core's places (`tasks.funnel`), Inbox,
+/// Soon and Today, or Inbox, This month, This week and Today while Soon is split. The Projects page that stood left of
+/// Inbox until 11-12 is a panel now (`ProjectsPanelView`). Where the ribbon stands is kept by the core
 /// (`tasks.setFunnelPlace`, `tasks.firstPlace`), which reads a place kept before too.
-enum RibbonPlace: Int, Hashable, CaseIterable {
-    case inbox = 0, soon, today
+struct RibbonPlace: Hashable {
+    /// The core's name of the place (`FunnelPlace`): Today is the calendar's.
+    let key: String
 
-    var title: LocalizedStringKey {
-        switch self {
-        case .inbox: "Inbox"
-        case .soon: "Soon"
-        case .today: "Today"
-        }
+    init(key: String) {
+        self.key = key
     }
 
-    /// The words the tab bar shows.
-    var name: String {
-        switch self {
-        case .inbox: String(localized: "Inbox")
-        case .soon: String(localized: "Soon")
-        case .today: String(localized: "Today")
-        }
-    }
+    static let inbox = RibbonPlace(key: "inbox")
+    static let today = RibbonPlace(key: "calendar")
 
-    /// The core's name of the place (`FUNNEL_PLACES`): Today is the calendar's.
-    var key: String {
-        switch self {
-        case .inbox: "inbox"
-        case .soon: "soon"
-        case .today: "calendar"
-        }
-    }
-
-    init?(key: String) {
-        guard let place = Self.allCases.first(where: { $0.key == key }) else { return nil }
-        self = place
-    }
-
-    /// Where the ribbon stood when the app last showed it, as the core keeps it (`tasks.firstPlace`). The number the app
-    /// kept itself before 11-12 (`ribbonPlace`) is handed to the core once, which reads it, and forgotten.
+    /// Where the ribbon stood when the app last showed it, as the core keeps it (`tasks.firstPlace`), a place of the other
+    /// Soon read as the one it stands for. The number the app kept itself before 11-12 (`ribbonPlace`) is handed to the
+    /// core once, which reads it, and forgotten.
     static func first(_ board: TaskBoard) -> RibbonPlace {
         let defaults = UserDefaults.standard
         if let old = defaults.object(forKey: "ribbonPlace") as? Int {
             try? board.setFunnelPlace(.number(Double(old)))
             defaults.removeObject(forKey: "ribbonPlace")
         }
-        return (try? board.firstPlace()).flatMap(RibbonPlace.init(key:)) ?? .today
+        return (try? board.firstPlace()).map(RibbonPlace.init(key:)) ?? .today
     }
 
-    var symbol: String {
-        switch self {
-        case .inbox: "tray"
-        case .soon: "hourglass"
-        case .today: "sun.max"
+    /// The words the tab bar shows: the list's name as the settings give it; the calendar's place is Today, the day it
+    /// opens on.
+    func name(in funnel: FunnelModel) -> String {
+        self == .today ? String(localized: "Today") : funnel.names[key] ?? key
+    }
+
+    /// The tab's glyph: its list's (`ListGlyph`), the sun for the calendar's place.
+    var symbol: String { ListGlyph.symbol(key) }
+}
+
+/// Every list's glyph wherever the app names a list by a symbol (the tab bar, the place tiles, By project's stage marks):
+/// the tray, the archive box, the hourglass for Soon and for This week (the Soon close at hand), the month's calendar
+/// for This month, the sun for the day, the check for Done.
+enum ListGlyph {
+    static func symbol(_ key: String) -> String {
+        switch key {
+        case "inbox": "tray"
+        case "backlog": "archivebox"
+        case "soon", "soonNear": "hourglass"
+        case "soonFar": "calendar"
+        case "done": "checkmark.circle"
+        default: "sun.max"
         }
     }
 }
@@ -167,6 +163,18 @@ final class BoardModel {
     @ObservationIgnored private(set) lazy var firstView: ViewChoice? = try? board.firstView()
     /// The node every list is filtered by.
     var filter: ProjectFilter? { funnel?.filter }
+    /// The funnel's places, columns and names (`tasks.funnel`): Soon whole or split, as the screen was read; before the
+    /// first read, as the settings say now.
+    var funnelModel: FunnelModel? { snapshot?.model ?? firstModel }
+    @ObservationIgnored private lazy var firstModel: FunnelModel? = try? board.funnel()
+    /// The tab bar's tabs: the funnel's places with their names and glyphs.
+    var tabs: [PlaceTab] {
+        guard let funnel = funnelModel else { return [] }
+        return funnel.places.map { key in
+            let place = RibbonPlace(key: key)
+            return PlaceTab(place: place, name: place.name(in: funnel), symbol: place.symbol)
+        }
+    }
 
     /// The projects' panel shows, for whatever reason the core gives (the button, a carry, a new project's name).
     var panelShown: Bool { presentation?.panelShown == true }
@@ -292,6 +300,11 @@ final class BoardModel {
                 metrics.measure(snapshot)
             }
             projects.follow()
+            // Split Soon switched: a place of the other Soon is the one it stands for, as the core reads it.
+            if let places = snapshot?.model.places, !places.contains(place.key) {
+                place = RibbonPlace.first(board)
+                asked = PlaceAsk(place: place)
+            }
             if let timeline = snapshot?.timeline, timeline != oldValue?.timeline {
                 // A drop's calendar was laid out as it was let go: that stack, not another ask of the core.
                 if let laid = comingLaid, laid.timeline == timeline {
@@ -767,11 +780,10 @@ final class BoardModel {
         if place.kind == "day" {
             go(to: .today)
             if let date = place.date ?? snapshot?.today { await go(toDay: date) }
-        } else if place.list == "soon" {
-            shownDay = nil
-            go(to: .soon)
-        } else if place.list == "inbox" || place.list == "backlog" {
-            go(to: .inbox)
+        } else if let list = place.list, list != "done", let key: String = dayNow("days.funnelPlaceShowing", [.string(list), .string(self.place.key)]) {
+            // The place the core says shows the list from where the ribbon stands: it stays where the list shows already.
+            if key != RibbonPlace.inbox.key { shownDay = nil }
+            go(to: RibbonPlace(key: key))
         }
         await reload()
         // A task the filter hides is shown with every task again, as the core says (`tasks.filterHides`).
@@ -868,6 +880,11 @@ final class BoardModel {
         try? board.rule(method, arguments)
     }
 
+    /// A `days.*` answer read at once over the settings alone: the rules that read Split Soon themselves.
+    func dayNow<T: Decodable>(_ method: String, _ arguments: [JSONValue]) -> T? {
+        try? board.read(method, arguments, over: board.settingsOnly())
+    }
+
     // MARK: Menus
 
     var menuScreen: JSONValue {
@@ -915,6 +932,12 @@ final class BoardModel {
 
     func postpone(_ items: [TaskItem], to date: String) async {
         await write("tasks.postponeAll", [keys(items), .string(date)])
+        endSelection()
+    }
+
+    /// A place tile of Pick a Date: the tasks go to that list as they are (`tasks.sendTo`).
+    func send(_ items: [TaskItem], to kind: String) async {
+        await write("tasks.sendTo", [keys(items), ["kind": .string(kind)]])
         endSelection()
     }
 

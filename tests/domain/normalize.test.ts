@@ -140,7 +140,7 @@ describe("rule 3 for Backlog: a Backlog task that got its day leaves Backlog", (
 	});
 
 	it("keeps its sections, an empty one too", () => {
-		const text = "## Backlog\n\n- [ ] A\n### Дом\n- [ ] B\n### Пусто\n\n## Done\n";
+		const text = "## Backlog\n\n- [ ] A\n#### Дом\n- [ ] B\n#### Пусто\n\n## Done\n";
 		expect(normalize(parse(text), T).serialize()).toBe(text);
 	});
 });
@@ -173,83 +173,83 @@ describe("sections: rules 5-8", () => {
 	const run = (text: string) => normalize(TaskDocument.parse(text, G, M), T).serialize();
 
 	it("rule 5: a slotted task leaves its group, and the empty group goes (rule 8)", () => {
-		expect(run("## Now\n\n- [ ] A\n### Вечер\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n### X\n- [ ] C\n")).toBe("## Now\n\n- [ ] A\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n### X\n- [ ] C\n");
+		expect(run("## Now\n\n- [ ] A\n#### Вечер\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n#### X\n- [ ] C\n")).toBe("## Now\n\n- [ ] A\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n#### X\n- [ ] C\n");
 	});
 
 	it("rule 5: a Now task due tomorrow leaves its group", () => {
-		expect(run("## Now\n\n- [ ] A\n### X\n- [ ] B 📅 2026-10-31\n- [ ] C\n")).toBe("## Now\n\n- [ ] A\n- [ ] B 📅 2026-10-31\n### X\n- [ ] C\n");
+		expect(run("## Now\n\n- [ ] A\n#### X\n- [ ] B 📅 2026-10-31\n- [ ] C\n")).toBe("## Now\n\n- [ ] A\n- [ ] B 📅 2026-10-31\n#### X\n- [ ] C\n");
 	});
 
 	it("rule 5: a Soon task with a due date keeps its group, a slotted one leaves it", () => {
-		const dated = "## Soon\n\n### X\n- [ ] B 📅 2026-11-03\n- [ ] C\n";
+		const dated = "## Soon\n\n#### X\n- [ ] B 📅 2026-11-03\n- [ ] C\n";
 		expect(run(dated)).toBe(dated);
-		expect(run("## Soon\n\n### X\n- [ ] B ⏰ 2026-11-03 10:00-11:00\n- [ ] C\n")).toBe("## Soon\n\n- [ ] B ⏰ 2026-11-03 10:00-11:00\n### X\n- [ ] C\n");
+		expect(run("## Soon\n\n#### X\n- [ ] B ⏰ 2026-11-03 10:00-11:00\n- [ ] C\n")).toBe("## Soon\n\n- [ ] B ⏰ 2026-11-03 10:00-11:00\n#### X\n- [ ] C\n");
 	});
 
 	it("rule 4 takes a Soon task whose day came into Now's section of the same name", () => {
-		expect(run("## Now\n\n- [ ] N\n### Morning\n- [ ] M\n\n## Soon\n\n### Morning\n- [ ] A 📅 2026-10-30\n- [ ] Later 📅 2026-11-03\n")).toBe(
-			"## Now\n\n- [ ] N\n### Morning\n- [ ] M\n- [ ] A 📅 2026-10-30\n\n## Soon\n\n### Morning\n- [ ] Later 📅 2026-11-03\n",
+		expect(run("## Now\n\n- [ ] N\n#### Morning\n- [ ] M\n\n## Soon\n\n#### Morning\n- [ ] A 📅 2026-10-30\n- [ ] Later 📅 2026-11-03\n")).toBe(
+			"## Now\n\n- [ ] N\n#### Morning\n- [ ] M\n- [ ] A 📅 2026-10-30\n\n## Soon\n\n#### Morning\n- [ ] Later 📅 2026-11-03\n",
 		);
 	});
 
 	it("rule 4 makes the section in Now when it is missing, a preset in the presets' order", () => {
-		const doc = TaskDocument.parse("## Now\n\n- [ ] N\n### Evening\n- [ ] E\n\n## Soon\n\n### Morning\n- [ ] A 📅 2026-10-30\n### Trip\n- [ ] B 📅 2026-10-30\n", G, M);
+		const doc = TaskDocument.parse("## Now\n\n- [ ] N\n#### Evening\n- [ ] E\n\n## Soon\n\n#### Morning\n- [ ] A 📅 2026-10-30\n#### Trip\n- [ ] B 📅 2026-10-30\n", G, M);
 		expect(normalize(doc, T, undefined, ["Morning", "Afternoon", "Evening"]).serialize()).toBe(
-			"## Now\n\n- [ ] N\n### Morning\n- [ ] A 📅 2026-10-30\n### Evening\n- [ ] E\n### Trip\n- [ ] B 📅 2026-10-30\n\n## Soon\n",
+			"## Now\n\n- [ ] N\n#### Morning\n- [ ] A 📅 2026-10-30\n#### Evening\n- [ ] E\n#### Trip\n- [ ] B 📅 2026-10-30\n\n## Soon\n",
 		);
 	});
 
 	it("rule 5: an Inbox group keeps any task", () => {
-		const text = "## Inbox\n\n### X\n- [ ] B\n";
+		const text = "## Inbox\n\n#### X\n- [ ] B\n";
 		expect(run(text)).toBe(text);
 	});
 
 	it("rule 6: duplicates merge into the first, in order", () => {
-		expect(run("## Now\n\n### X\n- [ ] A\n### Y\n- [ ] B\n### X\n- [ ] C\n- [ ] D\n")).toBe("## Now\n\n### X\n- [ ] A\n- [ ] C\n- [ ] D\n### Y\n- [ ] B\n");
+		expect(run("## Now\n\n#### X\n- [ ] A\n#### Y\n- [ ] B\n#### X\n- [ ] C\n- [ ] D\n")).toBe("## Now\n\n#### X\n- [ ] A\n- [ ] C\n- [ ] D\n#### Y\n- [ ] B\n");
 	});
 
 	it("rule 7: top tasks join the ungrouped heading group at its start", () => {
-		expect(run("## Now\n\n- [ ] A\n### X\n- [ ] B\n### No section\n- [ ] C\n")).toBe("## Now\n\n### X\n- [ ] B\n### No section\n- [ ] A\n- [ ] C\n");
+		expect(run("## Now\n\n- [ ] A\n#### X\n- [ ] B\n#### No section\n- [ ] C\n")).toBe("## Now\n\n#### X\n- [ ] B\n#### No section\n- [ ] A\n- [ ] C\n");
 	});
 
-	it("rule 7: the ungrouped heading as the first ### goes", () => {
-		expect(run("## Now\n\n### No section\n- [ ] A\n### X\n- [ ] B\n")).toBe("## Now\n\n- [ ] A\n### X\n- [ ] B\n");
+	it("rule 7: the ungrouped heading as the first #### goes", () => {
+		expect(run("## Now\n\n#### No section\n- [ ] A\n#### X\n- [ ] B\n")).toBe("## Now\n\n- [ ] A\n#### X\n- [ ] B\n");
 	});
 
 	it("rule 7 after rule 8: an emptied group above the ungrouped heading leaves it first, and it goes", () => {
-		expect(run("## Now\n\n### X\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n### No section\n- [ ] C\n### Y\n- [ ] D\n")).toBe("## Now\n\n- [ ] C\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n### Y\n- [ ] D\n");
+		expect(run("## Now\n\n#### X\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n#### No section\n- [ ] C\n#### Y\n- [ ] D\n")).toBe("## Now\n\n- [ ] C\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n#### Y\n- [ ] D\n");
 	});
 
 	it("rule 8 keeps a group with text and no tasks", () => {
-		const text = "## Now\n\n- [ ] A\n### X\nsome text\n";
+		const text = "## Now\n\n- [ ] A\n#### X\nsome text\n";
 		expect(run(text)).toBe(text);
 	});
 
 	it("rule 8 deletes an empty ungrouped heading and keeps an empty section", () => {
-		expect(run("## Now\n\n- [ ] A\n### X\n\n### Y\n- [ ] B\n### No section\n\n## Soon\n")).toBe("## Now\n\n- [ ] A\n### X\n\n### Y\n- [ ] B\n\n## Soon\n");
-		expect(run("## Now\n\n### X\n- [ ] A\n### No section\n")).toBe("## Now\n\n### X\n- [ ] A\n");
+		expect(run("## Now\n\n- [ ] A\n#### X\n\n#### Y\n- [ ] B\n#### No section\n\n## Soon\n")).toBe("## Now\n\n- [ ] A\n#### X\n\n#### Y\n- [ ] B\n\n## Soon\n");
+		expect(run("## Now\n\n#### X\n- [ ] A\n#### No section\n")).toBe("## Now\n\n#### X\n- [ ] A\n");
 	});
 
 	it("rule 4 puts today's Soon tasks at the start of No section, in order", () => {
-		expect(run("## Now\n\n### X\n- [ ] A\n\n## Soon\n\n- [ ] S1 📅 2026-10-30\n- [ ] S2 📅 2026-10-30\n")).toBe("## Now\n\n- [ ] S1 📅 2026-10-30\n- [ ] S2 📅 2026-10-30\n### X\n- [ ] A\n\n## Soon\n\n");
+		expect(run("## Now\n\n#### X\n- [ ] A\n\n## Soon\n\n- [ ] S1 📅 2026-10-30\n- [ ] S2 📅 2026-10-30\n")).toBe("## Now\n\n- [ ] S1 📅 2026-10-30\n- [ ] S2 📅 2026-10-30\n#### X\n- [ ] A\n\n## Soon\n\n");
 	});
 
-	it("leaves ### in Done alone", () => {
-		const text = "## Done\n\n- [x] A\n### Old\n- [x] B\n\n### Empty\n";
+	it("leaves #### in Done alone", () => {
+		const text = "## Done\n\n- [x] A\n#### Old\n- [x] B\n\n#### Empty\n";
 		expect(run(text)).toBe(text);
 	});
 
 	it("is idempotent", () => {
 		for (const text of [
-			"## Now\n\n- [ ] A\n### Вечер\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n",
+			"## Now\n\n- [ ] A\n#### Вечер\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n",
 			"",
-			"## Now\n\n### X\n- [ ] A\n### Y\n- [ ] B\n### X\n- [ ] C\n",
+			"## Now\n\n#### X\n- [ ] A\n#### Y\n- [ ] B\n#### X\n- [ ] C\n",
 			"",
-			"## Now\n\n- [ ] A\n### X\n- [ ] B\n### No section\n- [ ] C\n",
+			"## Now\n\n- [ ] A\n#### X\n- [ ] B\n#### No section\n- [ ] C\n",
 			"",
-			"## Now\n\n### X\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n### No section\n- [ ] C\n### Y\n- [ ] D\n",
+			"## Now\n\n#### X\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n#### No section\n- [ ] C\n#### Y\n- [ ] D\n",
 			"",
-			"## Now\n\n- [ ] A\n### X\n\n### Y\n- [ ] B\n### No section\n\n## Soon\n",
+			"## Now\n\n- [ ] A\n#### X\n\n#### Y\n- [ ] B\n#### No section\n\n## Soon\n",
 		]) {
 			const once = normalize(TaskDocument.parse(text, G, M), T);
 			expect(normalize(once, T).serialize()).toBe(once.serialize());
@@ -263,38 +263,38 @@ describe("empty sections", () => {
 
 	it("an empty section is a fixed point in Inbox, Backlog, Now and Soon", () => {
 		for (const list of ["Inbox", "Backlog", "Now", "Soon"]) {
-			const text = `## ${list}\n\n- [ ] A\n### X\n\n### Y\n- [ ] B\n### Z\n\n## Done\n`;
+			const text = `## ${list}\n\n- [ ] A\n#### X\n\n#### Y\n- [ ] B\n#### Z\n\n## Done\n`;
 			expect(run(text)).toBe(text);
-			const alone = `## ${list}\n\n### X\n\n## Done\n`;
+			const alone = `## ${list}\n\n#### X\n\n## Done\n`;
 			expect(run(alone)).toBe(alone);
 		}
 	});
 
 	it("rule 5 takes the only slotted task out, and the section goes with it", () => {
-		expect(run("## Now\n\n- [ ] A\n### Вечер\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n")).toBe("## Now\n\n- [ ] A\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n");
+		expect(run("## Now\n\n- [ ] A\n#### Вечер\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n")).toBe("## Now\n\n- [ ] A\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n");
 	});
 
 	it("rule 4: the only task of a Soon section came due, the section goes; one for another day keeps it", () => {
-		expect(run("## Now\n\n- [ ] N\n\n## Soon\n\n- [ ] S\n### X\n- [ ] A 📅 2026-10-30\n")).toBe("## Now\n\n- [ ] N\n### X\n- [ ] A 📅 2026-10-30\n\n## Soon\n\n- [ ] S\n");
-		expect(run("## Now\n\n- [ ] A 📅 2026-10-30\n\n## Soon\n\n- [ ] S\n### X\n- [ ] B 📅 2026-10-30\n- [ ] C 📅 2026-11-03\n")).toBe(
-			"## Now\n\n- [ ] A 📅 2026-10-30\n### X\n- [ ] B 📅 2026-10-30\n\n## Soon\n\n- [ ] S\n### X\n- [ ] C 📅 2026-11-03\n",
+		expect(run("## Now\n\n- [ ] N\n\n## Soon\n\n- [ ] S\n#### X\n- [ ] A 📅 2026-10-30\n")).toBe("## Now\n\n- [ ] N\n#### X\n- [ ] A 📅 2026-10-30\n\n## Soon\n\n- [ ] S\n");
+		expect(run("## Now\n\n- [ ] A 📅 2026-10-30\n\n## Soon\n\n- [ ] S\n#### X\n- [ ] B 📅 2026-10-30\n- [ ] C 📅 2026-11-03\n")).toBe(
+			"## Now\n\n- [ ] A 📅 2026-10-30\n#### X\n- [ ] B 📅 2026-10-30\n\n## Soon\n\n- [ ] S\n#### X\n- [ ] C 📅 2026-11-03\n",
 		);
 	});
 
 	it("rules 2 and 3: the last task of a section done, or dated in Inbox, takes the section away", () => {
-		expect(run("## Now\n\n- [ ] N\n### X\n- [x] A\n\n## Done\n")).toBe("## Now\n\n- [ ] N\n\n## Done\n\n- [x] A\n");
-		expect(run("## Inbox\n\n- [ ] I\n### X\n- [ ] A 📅 2026-11-03\n\n## Soon\n")).toBe("## Inbox\n\n- [ ] I\n\n## Soon\n\n- [ ] A 📅 2026-11-03\n");
+		expect(run("## Now\n\n- [ ] N\n#### X\n- [x] A\n\n## Done\n")).toBe("## Now\n\n- [ ] N\n\n## Done\n\n- [x] A\n");
+		expect(run("## Inbox\n\n- [ ] I\n#### X\n- [ ] A 📅 2026-11-03\n\n## Soon\n")).toBe("## Inbox\n\n- [ ] I\n\n## Soon\n\n- [ ] A 📅 2026-11-03\n");
 	});
 
 	it("an empty No section heading goes", () => {
-		expect(run("## Now\n\n### X\n- [ ] A\n### No section\n\n### Y\n\n## Soon\n")).toBe("## Now\n\n### X\n- [ ] A\n### Y\n\n## Soon\n");
+		expect(run("## Now\n\n#### X\n- [ ] A\n#### No section\n\n#### Y\n\n## Soon\n")).toBe("## Now\n\n#### X\n- [ ] A\n#### Y\n\n## Soon\n");
 	});
 });
 
 describe("one blank line under a list's heading", () => {
 	it("puts one where there is none and makes one of several", () => {
-		expect(normalize(parse("## Now\n- [ ] A\n\n## Soon\n\n\n\n- [ ] B\n\n## Done\n### X\n- [x] C\n"), T).serialize()).toBe(
-			"## Now\n\n- [ ] A\n\n## Soon\n\n- [ ] B\n\n## Done\n\n### X\n- [x] C\n",
+		expect(normalize(parse("## Now\n- [ ] A\n\n## Soon\n\n\n\n- [ ] B\n\n## Done\n#### X\n- [x] C\n"), T).serialize()).toBe(
+			"## Now\n\n- [ ] A\n\n## Soon\n\n- [ ] B\n\n## Done\n\n#### X\n- [x] C\n",
 		);
 	});
 
@@ -308,8 +308,8 @@ describe("one blank line under a list's heading", () => {
 	});
 
 	it("a task that comes to an empty list stands under the blank line", () => {
-		expect(normalize(parse("## Now\n\n### X\n- [ ] A\n\n## Soon\n\n- [ ] S 📅 2026-10-30\n"), T).serialize()).toBe(
-			"## Now\n\n- [ ] S 📅 2026-10-30\n### X\n- [ ] A\n\n## Soon\n\n",
+		expect(normalize(parse("## Now\n\n#### X\n- [ ] A\n\n## Soon\n\n- [ ] S 📅 2026-10-30\n"), T).serialize()).toBe(
+			"## Now\n\n- [ ] S 📅 2026-10-30\n#### X\n- [ ] A\n\n## Soon\n\n",
 		);
 	});
 });
@@ -323,11 +323,11 @@ describe("one pass per rule", () => {
 		lines.push("", "## Now");
 		for (let i = 0; i < 40; i++) lines.push(`- [${i % 3 === 0 ? "/" : " "}] Now slot ${i} ⏰ 2026-10-29 1${i % 10}:00${i % 2 ? "" : "-23:00"}${i % 4 === 0 ? " " : ""}`.trimEnd() + (i % 5 === 0 ? " 📅 2026-11-02" : ""));
 		for (let i = 0; i < 80; i++) lines.push(`- [ ] Now due ${i} 📅 2026-10-${String(1 + (i % 29)).padStart(2, "0")}`, ...(i % 7 === 0 ? [`\t- note ${i}`, `\t- [ ] sub ${i} 📅 2026-10-01`] : []));
-		lines.push("### Work");
+		lines.push("#### Work");
 		for (let i = 0; i < 20; i++) lines.push(`- [ ] Work due ${i} 📅 2026-09-${String(1 + i).padStart(2, "0")}`);
 		lines.push("", "## Soon");
 		for (let i = 0; i < 80; i++) lines.push(`- [ ] Soon due ${i} 📅 2026-10-${String(1 + (i % 29)).padStart(2, "0")}`, ...(i % 9 === 0 ? [`  - [x] done sub ${i}`] : []));
-		lines.push("### Errands");
+		lines.push("#### Errands");
 		for (let i = 0; i < 20; i++) lines.push(`- [/] Errand due ${i} 📅 2026-10-0${1 + (i % 9)}`);
 		lines.push("- [ ] Later 📅 2026-12-01", "- [x] Closed 📅 2026-10-01", "", "## Done", "- [x] Old");
 		return lines.join("\n") + "\n";
@@ -600,7 +600,7 @@ const OVERDUE_NORMALIZED = [
 	"\t- [ ] sub 77 📅 2026-10-01",
 	"- [ ] Now due 78 📅 2026-10-30",
 	"- [ ] Now due 79 📅 2026-10-30",
-	"### Work",
+	"#### Work",
 	"- [ ] Work due 0 📅 2026-10-30",
 	"- [ ] Work due 1 📅 2026-10-30",
 	"- [ ] Work due 2 📅 2026-10-30",
@@ -621,7 +621,7 @@ const OVERDUE_NORMALIZED = [
 	"- [ ] Work due 17 📅 2026-10-30",
 	"- [ ] Work due 18 📅 2026-10-30",
 	"- [ ] Work due 19 📅 2026-10-30",
-	"### Errands",
+	"#### Errands",
 	"- [/] Errand due 0 📅 2026-10-30",
 	"- [/] Errand due 1 📅 2026-10-30",
 	"- [/] Errand due 2 📅 2026-10-30",
@@ -645,7 +645,7 @@ const OVERDUE_NORMALIZED = [
 	"",
 	"## Soon",
 	"",
-	"### Errands",
+	"#### Errands",
 	"- [ ] Later 📅 2026-12-01",
 	"",
 	"## Done",

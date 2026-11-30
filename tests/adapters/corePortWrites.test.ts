@@ -7,7 +7,7 @@ const NOW = new Date(2026, 10, 21, 14, 20);
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 const DAILY = { kind: "schedule", every: 1, unit: "day", days: [], dayOfMonth: null, from: null } as const;
 
-const FILE = ["## Inbox", "- [ ] Alpha", "- [ ] Beta", "- [ ] Gamma", "- [ ] Delta", "  - [ ] Delta's step", "## Now", "## Soon", "### Work", "- [ ] Report", "### Home", "- [ ] Clean", "## Backlog", "## Done", "## Projects", "- Дом", ""].join("\n");
+const FILE = ["## Inbox", "- [ ] Alpha", "- [ ] Beta", "- [ ] Gamma", "- [ ] Delta", "  - [ ] Delta's step", "## Now", "## Soon", "#### Work", "- [ ] Report", "#### Home", "- [ ] Clean", "## Backlog", "## Done", "## Projects", "- Дом", ""].join("\n");
 
 async function screen(text: string | null = FILE) {
 	const made = memoryCore(text, { now: () => NOW });

@@ -24,7 +24,7 @@ const STATUS_LOOKS: Readonly<Record<MenuStatusId, { readonly label: string; read
 };
 
 /** A list's icon, as the place tiles of the bar and of Pick a date show it. */
-export const PLACE_ICONS: Readonly<Record<ListPlaceId | "date", IconName>> = { inbox: "inbox", backlog: "backlog", soon: "soon", now: "now", date: "calendar" };
+export const PLACE_ICONS: Readonly<Record<ListPlaceId | "date", IconName>> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soonFar", soonNear: "soon", now: "now", date: "calendar" };
 
 /** An action as the menu offers it now (the core's `MenuAction`). */
 type Offered = MenuActionGroup<TaskMenuActionId>["actions"][number];
@@ -106,6 +106,18 @@ function lookOf(action: Offered): ActionLook | null {
 const REMINDER_NAMES: Readonly<Record<ReminderKind, string>> = { live: "Live Activity", notification: "Notification", alarm: "Alarm", none: "Off" };
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 const TILES_PER_ROW = 3;
+
+/** The lists one row of place tiles holds: Soon whole's four; Soon split's five go in rows (`placeRows`). */
+const PLACES_IN_ONE_ROW = 4;
+
+/**
+ * The place tiles (the menu's Pick a date, the quick entry's place): one row while the lists are Soon whole's four (and
+ * the day's tile beside them), in rows of three as the levels go once Soon split makes them five, so no list's name is
+ * drawn too small to read.
+ */
+export function placeRows<T extends { readonly list: boolean }>(tiles: readonly T[]): readonly (readonly T[])[] {
+	return tiles.filter((tile) => tile.list).length > PLACES_IN_ONE_ROW ? tileRows(tiles) : [tiles];
+}
 
 /** Tiles in rows of at most three, as even as they go: four make two and two, five three and two (the design's levels). */
 export function tileRows<T>(tiles: readonly T[]): readonly (readonly T[])[] {
@@ -191,7 +203,7 @@ export function taskGroups(layer: Menu, typing: boolean, model: TaskMenuModel, s
 	if (layer.page === "picker")
 		return [
 			<div key="picker" className="tc-picker-page">
-				{model.places.length > 0 ? <TileGroup kind="is-place" rows={[model.places.map((list) => ({ label: list.title, icon: PLACE_ICONS[list.id], on: list.on, onPick: () => pick({ kind: "sendTo", list: list.id }) }))]} /> : null}
+				{model.places.length > 0 ? <TileGroup kind="is-place" words rows={placeRows(model.places.map((list) => ({ label: list.title, icon: PLACE_ICONS[list.id], on: list.on, list: true, onPick: () => pick({ kind: "sendTo", list: list.id }) })))} /> : null}
 				<MonthPage key={`month-${layer.id}`} model={model} pick={pick} />
 				{model.date.removable ? <Row label="Remove due date" icon="removeDue" className="tc-picker-remove" onPick={() => pick({ kind: "date", date: null })} /> : null}
 			</div>,
@@ -276,13 +288,14 @@ export function taskGroups(layer: Menu, typing: boolean, model: TaskMenuModel, s
  * border): a label too long for its tile is drawn smaller until it fits, never cut. The stylesheet measures it (`tc-tile-fit`,
  * a hidden copy at a known fraction of the size and container units), so no size is read from the page.
  */
-function TileLabel({ text }: { readonly text: string }) {
+function TileLabel({ text, words }: { readonly text: string; readonly words: boolean }) {
+	const measured = words ? text.split(" ").reduce((long, word) => (word.length > long.length ? word : long), "") : text;
 	return (
 		<span className="tc-tile-fit">
 			<span className="tc-tile-room">
 				<span className="tc-menu-tile-label">{text}</span>
 			</span>
-			<span className="tc-tile-probe" aria-hidden="true" data-text={text} />
+			<span className="tc-tile-probe" aria-hidden="true" data-text={measured} />
 		</span>
 	);
 }
@@ -300,15 +313,19 @@ export interface TileSpec {
 }
 
 /** A group of tiles row by row: the icon over the label; the level the task has carries a badge with a cross, a tap taking it off. */
-export function TileGroup({ kind, rows }: { readonly kind: string; readonly rows: readonly (readonly TileSpec[])[] }) {
+/**
+ * Tiles in rows. `words` (the place tiles, the lists' names): a name breaks between its words before it would be drawn
+ * smaller, so every tile's name stands at the tile's own size where its longest word fits; the row grows to the tallest.
+ */
+export function TileGroup({ kind, rows, words = false }: { readonly kind: string; readonly rows: readonly (readonly TileSpec[])[]; readonly words?: boolean }) {
 	return (
-		<div className={`tc-menu-tiles ${kind}`}>
+		<div className={`tc-menu-tiles ${kind}${words ? " is-words" : ""}`}>
 			{rows.map((row, i) => (
 				<div key={i} className="tc-menu-tile-row">
 					{row.map((tile) => (
 						<button key={tile.label} type="button" role="menuitem" className={`tc-btn tc-menu-tile${tile.on ? " is-on" : ""}`} data-priority={tile.color} disabled={tile.disabled} autoFocus={tile.focus} onClick={tile.onPick}>
 							<Icon name={tile.icon} />
-							<TileLabel text={tile.label} />
+							<TileLabel text={tile.label} words={words} />
 							{tile.on && tile.color ? (
 								<span className="tc-menu-badge">
 									<Icon name="cross" />

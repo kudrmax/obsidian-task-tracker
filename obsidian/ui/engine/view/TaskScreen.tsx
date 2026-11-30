@@ -4,7 +4,7 @@ import { Drag, type Grab, type Landing, useTouchPresses } from "../drag/Drag";
 import { useScreenRoom } from "../drag/targets";
 import { Layers } from "../layers/Layers";
 import { pressMark, useScreenPresses } from "../layers/press";
-import { Layout, type Place, reachOf, useProjectsPlace } from "../layout/Layout";
+import { Layout, type Place, useProjectsPlace } from "../layout/Layout";
 import type { ScreenRules } from "../port";
 import { RulesContext } from "../rules";
 import { StoreContext, type ScreenStore, useScreen } from "../store";
@@ -116,6 +116,7 @@ function Root({ place, store }: { readonly place: Place; readonly store: ScreenS
 	/** A task typed: a new one, one renamed in place (both the plugin's quick entry), a first step on its card, or a new section's name. */
 	const entering = useScreen((s) => s.entry !== null || s.firstStep !== null || s.namingSection !== null);
 	const layout = useScreen((s) => s.view.layout);
+	const strip = useScreen((s) => s.strip);
 	const picking = useScreen((s) => s.picking);
 	const [view, setView] = useState<HTMLDivElement | null>(null);
 	/** The screen's element: the room a carried card is over (dnd-kit's), and what the search hangs from. */
@@ -135,7 +136,7 @@ function Root({ place, store }: { readonly place: Place; readonly store: ScreenS
 		<div ref={holdView} className={`task-calendar is-${place}${entering ? " is-entering" : ""}${picking ? " is-selecting" : ""}${projects.className}`} style={projects.style} {...presses} {...touches} onTouchStart={keepTouch} onTouchMove={keepTouch} onTouchEnd={keepTouch}>
 			<Layout place={place} />
 			<FullScreen />
-			<QuickBar reach={reachOf(place, layout)} />
+			<QuickBar reach={strip.reachOf(place, layout)} />
 			<MissingFile />
 			<Search view={view} />
 		</div>

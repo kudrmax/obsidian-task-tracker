@@ -192,10 +192,30 @@ public final class TaskBoard: @unchecked Sendable {
         try write(method, arguments).decode(T.self)
     }
 
-    /// The settings' new `data.json`, as an answer of `settings.*` gives it; none for a value the core refused.
+    /// The settings' new `data.json`, as an answer of `settings.*` gives it; none for a value the core refused. An answer
+    /// that changes the tasks file too (a Soon part renamed renames its `###` heading) writes the file first, over the text
+    /// it was made from, then the settings: the heading and the name never part, and a file changed in between is asked
+    /// again under the old settings. No undo step is kept: an undo of the heading alone would part it from its name.
     public func writeSettings(_ method: String, _ arguments: [JSONValue] = []) throws {
-        let reply = try answer(method, arguments, try files())
-        if let settings = reply.settings { try vault.write(path: try core.settingsFile(), text: settings) }
+        writing.lock()
+        defer { writing.unlock() }
+        for _ in 0..<2 {
+            let files = try files()
+            let reply = try answer(method, arguments, files)
+            if let tasks = reply.tasks, let old = files.tasks {
+                fileLock.lock()
+                let written: Bool
+                do {
+                    defer { fileLock.unlock() }
+                    written = try vault.write(tasks: tasks, expecting: old)
+                    if written { keepWritten(reply.ids) }
+                }
+                guard written else { continue }
+            }
+            if let settings = reply.settings { try vault.write(path: try core.settingsFile(), text: settings) }
+            return
+        }
+        throw BoardError.busy
     }
 
     public var canUndo: Bool {

@@ -217,6 +217,9 @@ public struct DayView: Decodable, Sendable {
 public struct ScreenView: Decodable, Sendable {
     public let day: DayView
     public let soon: [TaskItem]
+    /// Soon's parts while split (`settings.soonSplit`): This month's and This week's tasks without a date; empty whole.
+    public let soonFar: [TaskItem]
+    public let soonNear: [TaskItem]
     public let inbox: [TaskItem]
     public let backlog: [TaskItem]
     public let done: [TaskItem]
@@ -231,12 +234,14 @@ public struct ScreenView: Decodable, Sendable {
     /// The screen as read, handed back to `tasks.columnView`, which groups a column's tasks in the screen's sections.
     public let json: JSONValue
 
-    enum CodingKeys: String, CodingKey { case day, soon, inbox, backlog, done, offer, missing, calendars, projectTree, titleDrops }
+    enum CodingKeys: String, CodingKey { case day, soon, soonFar, soonNear, inbox, backlog, done, offer, missing, calendars, projectTree, titleDrops }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         day = try c.decode(DayView.self, forKey: .day)
         soon = try c.decode([TaskItem].self, forKey: .soon)
+        soonFar = try c.decodeIfPresent([TaskItem].self, forKey: .soonFar) ?? []
+        soonNear = try c.decodeIfPresent([TaskItem].self, forKey: .soonNear) ?? []
         inbox = try c.decode([TaskItem].self, forKey: .inbox)
         backlog = try c.decode([TaskItem].self, forKey: .backlog)
         done = try c.decode([TaskItem].self, forKey: .done)
@@ -555,6 +560,15 @@ public struct TaskMenuModel: Decodable, Hashable, Sendable {
     public let project: MenuProject
     /// The Repeat row's value.
     public let `repeat`: RepeatRow
+    /// Pick a Date's list tiles (Inbox, Backlog, Soon or its two parts, Now), each on while every task goes there; none
+    /// for subtasks. A tap is `tasks.sendTo(keys, { kind })`.
+    public let places: [MenuPlace]
+}
+
+/// `TaskMenuModel.places`: a list a task may be sent to, on while every task of the menu goes there.
+public struct MenuPlace: Decodable, Hashable, Sendable {
+    public let kind: String
+    public let on: Bool
 }
 
 // MARK: Repeat
@@ -692,6 +706,9 @@ public struct SettingsForm: Decodable, Sendable {
     public let googleClientReady: Bool
     /// Google is logged in (in Obsidian: the shared settings keep its token).
     public let googleLoggedIn: Bool
+    /// Split Soon (`settings.setSoonSplit`), and its two parts' keys in the order their names are edited under it.
+    public let soonSplit: Bool
+    public let soonPartOrder: [String]
 }
 
 public struct SizeBounds: Decodable, Hashable, Sendable {

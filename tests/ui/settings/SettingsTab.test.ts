@@ -230,15 +230,50 @@ describe("the settings tab: the tasks file", () => {
 		await writes(() => type(input("File path"), ""), { tasksFile: "" });
 	});
 
-	it("writes a section's name as typed, empty too, keeping the other names", async () => {
+	it("writes a section's name once typed (Enter or leaving the field), empty too, keeping the other names", async () => {
 		page("Tasks file");
-		await writes(() => type(input("Now"), " Today "), { sections: { ...START.sections, now: " Today " } });
-		await writes(() => type(input("Done"), ""), { sections: { ...START.sections, now: " Today ", done: "" } });
+		await rejects(() => type(input("Now"), " Today "));
+		await writes(() => type(input("Now"), " Today ", "change"), { sections: { ...START.sections, now: " Today " } });
+		await writes(() => type(input("Done"), "", "change"), { sections: { ...START.sections, now: " Today ", done: "" } });
 		for (const [label, key] of [["Inbox", "inbox"], ["Soon", "soon"], ["Backlog", "backlog"]] as const) {
 			await open();
 			page("Tasks file");
-			await writes(() => type(input(label), "X"), { sections: { ...START.sections, [key]: "X" } });
+			await writes(() => type(input(label), "X", "change"), { sections: { ...START.sections, [key]: "X" } });
 		}
+	});
+
+	it("writes a section's name on Enter, and leaving the field after it writes nothing more", async () => {
+		page("Tasks file");
+		const enter = (field: HTMLInputElement, value: string) => {
+			field.value = value;
+			field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+		};
+		await writes(() => enter(input("Now"), "Today"), { sections: { ...START.sections, now: "Today" } });
+		const saves = disk.saves;
+		type(input("Now"), "Today", "change");
+		await settled();
+		expect(disk.saves).toBe(saves);
+	});
+
+	it("refuses a name on Enter as on leaving the field: says why, keeps the old name", async () => {
+		page("Tasks file");
+		await rejects(() => {
+			input("Backlog").value = "inbox";
+			input("Backlog").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+		});
+		expect(input("Backlog").closest(".setting-item")?.querySelector(".mod-warning")?.textContent).toContain("Inbox");
+		expect(input("Backlog").value).toBe(START.sections.backlog);
+	});
+
+	/** Spec 2026-11-30, Decisions 36, 37: another list's name is refused, its words under the field, the old name back in it. */
+	it("refuses another list's name: writes nothing, says why under the field, keeps the old name", async () => {
+		page("Tasks file");
+		await rejects(() => type(input("Now"), "inbox", "change"));
+		expect(input("Now").value).toBe(START.sections.now);
+		const words = () => input("Now").closest(".setting-item")?.querySelector(".mod-warning")?.textContent ?? "";
+		expect(words()).toContain("Inbox");
+		type(input("Now"), "Tod");
+		expect(words()).toBe("");
 	});
 
 	it("writes each marker as typed", async () => {

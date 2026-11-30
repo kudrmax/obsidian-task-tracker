@@ -68,7 +68,7 @@ export default {
 			const file = await lines();
 			const inbox = file.indexOf("## Inbox");
 			const end = file.findIndex((l, i) => i > inbox && l.startsWith("## "));
-			const ideas = file.findIndex((l, i) => i > inbox && l.startsWith("### Идеи"));
+			const ideas = file.findIndex((l, i) => i > inbox && l.startsWith("#### Идеи"));
 			const at = file.findIndex((l) => l.includes("Важное дело"));
 			t.expect(at > ideas && at === end - 1 - file.slice(at + 1, end).filter((l) => !l.startsWith("- ")).length, `in Inbox's last section, last: ${file[at]}`);
 			t.expect(/- \[ \] p1 Важное дело/.test(file[at] ?? ""), `the p1 prefix sets the level: ${file[at]}`);

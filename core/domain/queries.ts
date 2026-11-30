@@ -1,5 +1,5 @@
 import { DayBoundary } from "./DayBoundary";
-import { dayColumn } from "./Days";
+import { type DatedSoon, dayColumn } from "./Days";
 import type { GroupedList } from "./Lists";
 import { isOpen, type GroupName, type LocalDate } from "./Task";
 import { type TaskDocument, type TaskEntry, ungroupedIndex } from "./TaskDocument";
@@ -9,7 +9,7 @@ function slottedOnDate(entry: TaskEntry, date: LocalDate, boundary: DayBoundary)
 }
 
 function listed(doc: TaskDocument): readonly TaskEntry[] {
-	return [...doc.tasks("now"), ...doc.tasks("soon")];
+	return [...doc.tasks("now"), ...doc.soonKeys().flatMap((key) => doc.tasks(key))];
 }
 
 /** The Day column: today it is Now, another day D the tasks of Now and Soon due on D. Slotted ones are on the timeline. */
@@ -32,9 +32,11 @@ export function openSlotted(doc: TaskDocument): readonly TaskEntry[] {
 	return listed(doc).filter((e) => e.task.slot !== null && isOpen(e.task.status));
 }
 
-/** The Soon column: Soon is everything not for today, and the column shows the part of it without a date. */
-export function soonWithoutDate(doc: TaskDocument): readonly TaskEntry[] {
-	return doc.tasks("soon").filter((e) => e.task.dueDate === null && e.task.slot === null);
+/** The Soon column (`list`, or a part's column): Soon is everything not for today, and the column shows the part of it without a date. */
+export function soonWithoutDate(doc: TaskDocument, list: "soon" | "soonFar" | "soonNear" = "soon"): readonly TaskEntry[] {
+	const own = doc.tasks(list);
+	const above = list === "soonNear" ? doc.tasks("soon") : [];
+	return [...above, ...own].filter((e) => e.task.dueDate === null && e.task.slot === null);
 }
 
 export function inboxList(doc: TaskDocument): readonly TaskEntry[] {
@@ -51,7 +53,7 @@ export function repeatable(entry: TaskEntry): boolean {
 }
 
 /** A column that shows a list's sections: Inbox, Backlog, Soon without a date, or the day column on `date`. */
-export type Column = { readonly kind: "inbox" | "backlog" | "soon" } | { readonly kind: "day"; readonly date: LocalDate };
+export type Column = { readonly kind: "inbox" | "backlog" | "soon" | "soonFar" | "soonNear" } | { readonly kind: "day"; readonly date: LocalDate };
 
 /** A group of a list as a column shows it: the tasks of its own it shows, in screen order. */
 export interface ColumnGroup {
@@ -62,10 +64,10 @@ export interface ColumnGroup {
 	readonly entries: readonly TaskEntry[];
 }
 
-/** The list whose sections the column shows; null for a past day, which shows none. */
-export function columnList(column: Column, today: LocalDate): GroupedList | null {
+/** The list whose sections the column shows (`soon`, where a later day's tasks lie); null for a past day, which shows none. */
+export function columnList(column: Column, today: LocalDate, soon: DatedSoon = "soon"): GroupedList | null {
 	if (column.kind !== "day") return column.kind;
-	const day = dayColumn(column.date, today);
+	const day = dayColumn(column.date, today, soon);
 	return day.sections ? day.list : null;
 }
 
@@ -74,9 +76,9 @@ export function columnList(column: Column, today: LocalDate): GroupedList | null
  * sections of its list, with no task in the file. The tasks of another list (Now's on a later day) lead No section.
  */
 export function columnGroups(doc: TaskDocument, column: Column, today: LocalDate, boundary = DayBoundary.MIDNIGHT): readonly ColumnGroup[] {
-	const list = columnList(column, today);
+	const list = columnList(column, today, doc.daySoon());
 	if (list === null) return [];
-	const shown = column.kind === "day" ? dayList(doc, column.date, today, boundary) : column.kind === "soon" ? soonWithoutDate(doc) : doc.tasks(list);
+	const shown = column.kind === "day" ? dayList(doc, column.date, today, boundary) : column.kind === "soon" || column.kind === "soonFar" || column.kind === "soonNear" ? soonWithoutDate(doc, column.kind) : doc.tasks(list);
 	const groups = doc.groups(list);
 	const ungrouped = ungroupedIndex(groups);
 	const others = shown.filter((e) => e.section !== list);

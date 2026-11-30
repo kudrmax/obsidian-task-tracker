@@ -174,7 +174,7 @@ describe("Select tasks and ⌘-click (F135–F139, F145)", () => {
 describe("the search (F252–F257)", () => {
 	it("finds by the words typed, an older answer never over a newer, and a pick of Done's task brings Done in sight", async () => {
 		const { port, source, store, stop } = await screen(mockFile(NOW));
-		const done = /## Done\n\n(?:### .*\n)?- \[x\] (.+)/.exec(source.fileText())![1].split(" ").slice(0, 2).join(" ");
+		const done = /## Done\n\n(?:#### .*\n)?- \[x\] (.+)/.exec(source.fileText())![1].split(" ").slice(0, 2).join(" ");
 		store.getState().openSheet("search");
 		store.getState().searchFor("щщщ");
 		store.getState().searchFor(done);

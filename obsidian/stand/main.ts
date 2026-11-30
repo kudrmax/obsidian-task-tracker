@@ -59,6 +59,7 @@ export default class TaskCalendarStand extends Plugin {
 		this.addCommand({ id: "new-tasks", name: "New made-up tasks", callback: () => source.reset() });
 		for (const step of STAND_STEPS) this.addCommand({ id: step.id, name: step.name, callback: () => void this.showStep(step, source, host) });
 		for (const project of MOCK_PROJECTS.filter((p) => !p.folder)) this.addCommand({ id: `project-${project.name}`, name: `Choose the project «${project.name}»`, callback: () => api.setProject(project.name) });
+		for (const on of [true, false]) this.addCommand({ id: `split-soon-${on ? "on" : "off"}`, name: `Split Soon ${on ? "on" : "off"}`, callback: () => void source.setSoonSplit(on) });
 		this.addCommand({ id: "project-none", name: "Choose no project", callback: () => api.setProject(null) });
 		for (const delay of WRITE_DELAYS) this.addCommand({ id: `delay-${delay}`, name: `Write delay ${delay} ms`, callback: () => source.setDelay(delay) });
 	}
@@ -66,6 +67,7 @@ export default class TaskCalendarStand extends Plugin {
 	/** Shows `step` in every open leaf, with its tasks. */
 	private async showStep(step: StandStep, source: StandSource, host: ScreenHost): Promise<void> {
 		this.step = step;
+		await source.setSoonSplit(step.soonSplit ?? false);
 		source.reset(step.file?.());
 		await host.redrawLeaves();
 	}
