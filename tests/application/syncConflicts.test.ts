@@ -221,3 +221,74 @@ describe("a copy's changes", () => {
 		expect(conflicts().changes(BASE, copy, edit(NOW_FILE, "## Done\n\n", "## Done\n\n- [x] Сайт маме\n"))).toMatchObject([{ verdict: "ask", kinds: ["added"], now: { status: "done" } }]);
 	});
 });
+
+describe("when the tasks file changed a task the copy asks about", () => {
+	const copy = edit(BASE, "- [ ] Позвонить бабушке\n", "").replace("## Done\n\n", "## Done\n\n- [x] Позвонить бабушке\n");
+	const base = { at: new Date(2026, 10, 30, 5, 3), text: BASE };
+	const asked = () => {
+		const rules = conflicts();
+		const [change] = rules.changes(base.text, copy, NOW_FILE);
+		expect(change.verdict).toBe("ask");
+		return { rules, change };
+	};
+
+	it("is the first saved version of the last run where the task is as the file has it now, after the last one where it isn't", () => {
+		const { rules, change } = asked();
+		const elsewhere = edit(NOW_FILE, "Позвонить бабушке 📅 2026-12-01", "Позвонить бабушке 📅 2026-12-05");
+		const later = [
+			{ at: new Date(2026, 10, 30, 9, 0), text: edit(BASE, "- [ ] Idea\n", "") },
+			{ at: new Date(2026, 10, 30, 11, 0), text: NOW_FILE },
+			{ at: new Date(2026, 10, 30, 13, 0), text: elsewhere },
+			{ at: new Date(2026, 10, 30, 14, 0), text: NOW_FILE },
+			{ at: new Date(2026, 10, 30, 14, 48), text: NOW_FILE },
+		];
+		expect(rules.fileChange(change, base, later)).toEqual({ before: new Date(2026, 10, 30, 13, 0), changedAt: new Date(2026, 10, 30, 14, 0) });
+		expect(rules.fileChange(change, base, later.slice(0, 2))).toEqual({ before: new Date(2026, 10, 30, 9, 0), changedAt: new Date(2026, 10, 30, 11, 0) });
+	});
+
+	it("is after every saved version when none has the task as now yet: only the file has it", () => {
+		const { rules, change } = asked();
+		expect(rules.fileChange(change, base, [{ at: new Date(2026, 10, 30, 9, 0), text: BASE }])).toEqual({ before: new Date(2026, 10, 30, 9, 0), changedAt: null });
+		expect(rules.fileChange(change, base, [])).toEqual({ before: base.at, changedAt: null });
+	});
+
+	it("for a task the copy added, is the first version that has a task of its title", () => {
+		const added = edit(BASE, "- [ ] Idea\n", "- [ ] Idea\n- [ ] Сайт маме 📅 2026-12-03\n");
+		const now = edit(NOW_FILE, "## Done\n\n", "## Done\n\n- [x] Сайт маме\n");
+		const rules = conflicts();
+		const [change] = rules.changes(base.text, added, now);
+		expect(change).toMatchObject({ verdict: "ask", kinds: ["added"] });
+		const later = [
+			{ at: new Date(2026, 10, 30, 9, 0), text: BASE },
+			{ at: new Date(2026, 10, 30, 13, 0), text: now },
+		];
+		expect(rules.fileChange(change, base, later)).toEqual({ before: new Date(2026, 10, 30, 9, 0), changedAt: new Date(2026, 10, 30, 13, 0) });
+	});
+});
+
+describe("a side's stored line", () => {
+	it("is the task's line in its own text as stored, whatever today's reading made of it", () => {
+		const copy = edit(BASE, "- [ ] Fix bike\n\t- [ ] Buy tube\n", "").replace("## Done\n\n", "## Done\n\n- [x] Fix bike\n\t- [ ] Buy tube\n");
+		const [change] = conflicts().changes(BASE, copy, NOW_FILE);
+		expect(copy.split("\n")[change.copy!.line!]).toBe("- [x] Fix bike");
+		expect(BASE.split("\n")[change.base!.line!]).toBe("- [ ] Fix bike");
+	});
+});
+
+describe("a repeating task", () => {
+	it("is never one of the copies it left in Done: gone from the file, it is removed there, when its open line went", () => {
+		const repeat = "- [ ] Выключить свет 📌 2026-11-30 22:30 🔁 every day";
+		const base = { at: new Date(2026, 10, 30, 5, 3), text: edit(BASE, "- [ ] Read book", repeat) };
+		const copy = edit(base.text, repeat, "- [ ] Выключить свет 📌 2026-11-30 23:15 🔁 every day");
+		const now = edit(edit(NOW_FILE, "- [ ] Read book\n", ""), "## Done\n\n", "## Done\n\n- [x] Выключить свет 📅 2026-11-29 📌 2026-11-29 22:30\n");
+		const rules = conflicts();
+		const [change] = rules.changes(base.text, copy, now);
+		expect(change).toMatchObject({ verdict: "ask", kinds: ["moved"], now: null });
+		const later = [
+			{ at: new Date(2026, 10, 30, 12, 0), text: base.text },
+			{ at: new Date(2026, 10, 30, 16, 0), text: now },
+		];
+		expect(rules.fileChange(change, base, later)).toEqual({ before: new Date(2026, 10, 30, 12, 0), changedAt: new Date(2026, 10, 30, 16, 0) });
+	});
+});
+
