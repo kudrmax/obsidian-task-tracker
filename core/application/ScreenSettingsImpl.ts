@@ -10,7 +10,6 @@ export function screenSettingsOf(settings: TaskCalendarSettings): ScreenSettings
 		tasksFile: settings.tasksFile,
 		sections: settings.sections,
 		ungrouped: settings.groups.ungrouped,
-		priorities: settings.priorities,
 		labels: settings.labels,
 		labelPaint: settings.labelPaint,
 		cardHeight: settings.cardHeight,

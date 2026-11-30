@@ -1,10 +1,9 @@
 import type { GroupSettings } from "./domain/Groups";
 import type { LabelLevel } from "./domain/Label";
-import type { PriorityLevel } from "./domain/Priority";
 
 export type { GroupSettings } from "./domain/Groups";
 export { type LabelLevel, sameLabels, usableLabels } from "./domain/Label";
-export { PRIORITY_COLORS, type PriorityColor, type PriorityLevel, sameLevels, usableLevels, usablePrefix } from "./domain/Priority";
+export { PRIORITY_COLORS, type PriorityColor } from "./domain/Color";
 /** The mark a result's line started with before results went: what the one move to projects takes off the lines. */
 export const DEFAULT_RESULT_MARK = "🎯";
 
@@ -29,7 +28,7 @@ export interface GoogleSettings {
 	readonly refreshSeconds: number;
 }
 
-/** How the tasks file is written: where it is, its sections and the marks of its lines, the levels and the day's start. */
+/** How the tasks file is written: where it is, its sections and the marks of its lines, the labels and the day's start. */
 export interface FileFormatSettings {
 	readonly tasksFile: string;
 	readonly sections: SectionNames;
@@ -46,8 +45,6 @@ export interface FileFormatSettings {
 	readonly repeatMarker: string;
 	/** Stands among the fields of a task whose subtasks are folded away. */
 	readonly collapsedMarker: string;
-	/** Priority levels in the order the menu and the task screen offer them. */
-	readonly priorities: readonly PriorityLevel[];
 	/** The word a result's line started with before results went (`🎯`): read only by the one move to projects, which takes it off the lines. */
 	readonly resultMark: string;
 	/** The tag folder of the labels: a task tagged `#<labelTag>/<name>` has the label of that name. */
@@ -159,10 +156,6 @@ export const DEFAULT_SETTINGS: TaskCalendarSettings = {
 	scrollToHour: 9,
 	dayStartHour: 5,
 	staleAfterMinutes: 180,
-	priorities: [
-		{ prefix: "p1", color: "red" },
-		{ prefix: "p2", color: "orange" },
-	],
 	resultMark: DEFAULT_RESULT_MARK,
 	labelTag: "label",
 	labels: [],
@@ -175,9 +168,9 @@ export const DEFAULT_SETTINGS: TaskCalendarSettings = {
 	assistant: { model: "claude", timeoutSeconds: 120, prompts: {}, models: {}, options: {} },
 };
 
-/** Merges saved data over the defaults, one level deep for the nested objects. */
+/** Merges saved data over the defaults, one level deep for the nested objects; a key no setting has any more (`priorities`) is dropped. */
 export function settingsFrom(saved: unknown): TaskCalendarSettings {
-	const s = (saved ?? {}) as Partial<TaskCalendarSettings>;
+	const { priorities: _dropped, ...s } = (saved ?? {}) as Partial<TaskCalendarSettings> & { readonly priorities?: unknown };
 	return {
 		...DEFAULT_SETTINGS,
 		...s,

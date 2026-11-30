@@ -1,7 +1,7 @@
 import { googleLoggedIn } from "./googleLogin";
 import { LABEL_SWATCHES, type LabelColor, labelNameOf, usableLabelName, usableLabelTag } from "../domain/Label";
-import { hexColor, type PresetColor } from "../domain/Priority";
-import { CARD_GAPS, CARD_HEIGHTS, DEFAULT_SETTINGS, type GoogleSettings, type GroupSettings, LABEL_PAINTS, type LabelLevel, PRIORITY_COLORS, type PriorityLevel, type SectionNames, type TaskCalendarSettings } from "../settings";
+import { hexColor, type PresetColor } from "../domain/Color";
+import { CARD_GAPS, CARD_HEIGHTS, DEFAULT_SETTINGS, type GoogleSettings, type GroupSettings, LABEL_PAINTS, type LabelLevel, PRIORITY_COLORS, type SectionNames, type TaskCalendarSettings } from "../settings";
 import type { CountField, DayStartChoice, Marker, PriorityColor, SecretField, SectionNameRefusal, SettingsForm, SettingsService } from "./contracts";
 import type { LabelTagRenames, SettingsStore, SoonPartHeadings } from "./ports";
 import { formatZoomLevels, parseZoomLevels } from "./timelineZoom";
@@ -64,10 +64,8 @@ export class SettingsServiceImpl implements SettingsService {
 				repeatMarker: s.repeatMarker,
 				collapsedMarker: s.collapsedMarker,
 			},
-			priorities: s.priorities,
 			labelTag: s.labelTag,
 			labels: s.labels,
-			levelSwatches: PRIORITY_COLORS,
 			labelSwatches: LABEL_SWATCHES,
 			labelPaint: s.labelPaint,
 			labelPaints: LABEL_PAINTS,
@@ -131,30 +129,6 @@ export class SettingsServiceImpl implements SettingsService {
 
 	setDayStartHour(dayStartHour: number): Promise<void> {
 		return this.store.update({ dayStartHour });
-	}
-
-	renameLevel(index: number, prefix: string): Promise<void> {
-		return this.patchLevel(index, { prefix: prefix.trim() });
-	}
-
-	recolourLevel(index: number, color: PriorityColor): Promise<void> {
-		return this.patchLevel(index, { color });
-	}
-
-	removeLevel(index: number): Promise<void> {
-		return this.saveLevels(this.settings.priorities.filter((_, i) => i !== index));
-	}
-
-	addLevel(): Promise<void> {
-		const levels = this.settings.priorities;
-		let n = levels.length + 1;
-		while (levels.some((l) => l.prefix === `p${n}`)) n++;
-		const color = PRIORITY_COLORS.find((c) => !levels.some((l) => l.color === c)) ?? PRIORITY_COLORS[0];
-		return this.saveLevels([...levels, { prefix: `p${n}`, color }]);
-	}
-
-	moveLevel(from: number, to: number): Promise<void> {
-		return this.saveLevels(moved(this.settings.priorities, from, to));
 	}
 
 	async setLabelTag(tag: string): Promise<void> {
@@ -239,9 +213,9 @@ export class SettingsServiceImpl implements SettingsService {
 		return PRIORITY_COLORS.find((preset) => shades[preset].toUpperCase() === hex) ?? hex;
 	}
 
-	typedColour(of: "level" | "label", index: number, text: string, shades: Readonly<Record<PresetColor, string>>): PriorityColor | null {
+	typedColour(index: number, text: string, shades: Readonly<Record<PresetColor, string>>): PriorityColor | null {
 		const color = this.colourOf(text, shades);
-		const own = (of === "level" ? this.settings.priorities : this.settings.labels)[index]?.color;
+		const own = this.settings.labels[index]?.color;
 		return color === own ? null : color;
 	}
 
@@ -284,14 +258,6 @@ export class SettingsServiceImpl implements SettingsService {
 
 	private get presets(): readonly string[] {
 		return this.settings.groups.presets;
-	}
-
-	private patchLevel(index: number, patch: Partial<PriorityLevel>): Promise<void> {
-		return this.saveLevels(this.settings.priorities.map((level, i) => (i === index ? { ...level, ...patch } : level)));
-	}
-
-	private saveLevels(priorities: readonly PriorityLevel[]): Promise<void> {
-		return this.store.update({ priorities });
 	}
 
 	private patchLabel(index: number, patch: Partial<LabelLevel>): Promise<void> {

@@ -151,14 +151,14 @@ describe("the topic filter", () => {
 		const { svc } = setup();
 		await svc.setTopicFilter("дружба", await idsOf(svc, "Позвонить Саше"));
 		const filter = (await svc.funnelView(true)).filter!.node;
-		await svc.createInPlace("Написать Лене", null, { kind: "list", list: "inbox", group: null, before: null }, null, [], null, filter);
-		await svc.createInPlace("Кино с Лёшей", null, { kind: "slot", slot: { date: T, start: 20 * 60, end: 21 * 60 } });
+		await svc.createInPlace("Написать Лене", { kind: "list", list: "inbox", group: null, before: null }, null, [], null, filter);
+		await svc.createInPlace("Кино с Лёшей", { kind: "slot", slot: { date: T, start: 20 * 60, end: 21 * 60 } });
 		const screen = await topicScreen(svc);
 		expect(titles(screen.inbox)).toEqual(["Позвонить Саше", "Написать Лене"]);
 		expect(titles(screen.day.slotted)).toContain("Кино с Лёшей");
 		await svc.clearFilter();
 		await svc.setTopicFilter("дружба", await idsOf(svc, "Позвонить Саше"));
-		await svc.createInPlace("Не по теме", null, { kind: "list", list: "backlog", group: null, before: null });
+		await svc.createInPlace("Не по теме", { kind: "list", list: "backlog", group: null, before: null });
 		expect(titles((await topicScreen(svc)).backlog)).toEqual(["Не по теме"]);
 	});
 

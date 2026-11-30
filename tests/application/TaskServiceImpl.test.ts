@@ -233,42 +233,42 @@ describe("writing", () => {
 describe("the task sheet", () => {
 	it("create places by the tile and keeps a slot", async () => {
 		const { store, svc } = setup(FULL);
-		await svc.create({ text: "S", placement: { kind: "soon" }, priority: null });
-		await svc.create({ text: "N", placement: { kind: "now" }, priority: null });
-		await svc.create({ text: "D", placement: { kind: "date", date: D }, priority: null }, { date: D, start: 600, end: 660 });
-		await svc.create({ text: "P", placement: { kind: "date", date: "2026-10-01" }, priority: null });
+		await svc.create({ text: "S", placement: { kind: "soon" } });
+		await svc.create({ text: "N", placement: { kind: "now" } });
+		await svc.create({ text: "D", placement: { kind: "date", date: D } }, { date: D, start: 600, end: 660 });
+		await svc.create({ text: "P", placement: { kind: "date", date: "2026-10-01" } });
 		expect(store.writes).toBe(4);
 		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] A\n- [ ] B\n- [ ] N 📅 2026-10-30\n- [ ] P 📅 2026-10-30\n\n## Soon\n\n- [ ] C\n- [ ] S\n- [ ] D 📅 2026-11-03 📌 2026-11-03 10:00-11:00\n\n## Backlog\n\n## Done\n");
 	});
 
 	it("create with blank text writes nothing", async () => {
 		const { store, svc } = setup(FULL);
-		await svc.create({ text: " ", placement: { kind: "now" }, priority: null });
+		await svc.create({ text: " ", placement: { kind: "now" } });
 		expect(store.writes).toBe(0);
 	});
 
 	it("edit with the same placement only renames in place", async () => {
 		const { store, svc } = setup(FULL);
 		const view = await svc.dayView(T);
-		await svc.edit(view.list[0].key, { text: "A2", placement: { kind: "now" }, priority: null });
+		await svc.edit(view.list[0].key, { text: "A2", placement: { kind: "now" } });
 		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] A2\n- [ ] B\n\n## Soon\n\n- [ ] C\n\n## Backlog\n\n## Done\n");
 	});
 
 	it("edit with another placement moves the task", async () => {
 		const { store, svc } = setup(FULL);
 		const view = await svc.dayView(T);
-		await svc.edit(view.list[0].key, { text: "A", placement: { kind: "soon" }, priority: null });
+		await svc.edit(view.list[0].key, { text: "A", placement: { kind: "soon" } });
 		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] B\n\n## Soon\n\n- [ ] C\n- [ ] A\n\n## Backlog\n\n## Done\n");
 	});
 
 	it("edit answers with the task as it now stands, its key fresh, where it went; null when nothing was written", async () => {
 		const { svc } = setup(FULL);
 		const view = await svc.dayView(T);
-		const renamed = await svc.edit(view.list[0].key, { text: "  A2 ", placement: { kind: "now" }, priority: null });
+		const renamed = await svc.edit(view.list[0].key, { text: "  A2 ", placement: { kind: "now" } });
 		expect([renamed?.text, renamed?.key]).toEqual(["A2", { section: "now", index: 0, path: [], raw: "- [ ] A2", id: renamed?.id }]);
-		const moved = await svc.edit(renamed!.key, { text: "A3", placement: { kind: "soon" }, priority: null });
+		const moved = await svc.edit(renamed!.key, { text: "A3", placement: { kind: "soon" } });
 		expect([moved?.text, moved?.key]).toEqual(["A3", { section: "soon", index: 1, path: [], raw: "- [ ] A3", id: renamed?.id }]);
-		expect(await svc.edit(moved!.key, { text: "A3", placement: { kind: "soon" }, priority: null })).toBeNull();
+		expect(await svc.edit(moved!.key, { text: "A3", placement: { kind: "soon" } })).toBeNull();
 	});
 
 	it("tells once what another setting changes on the screen, and nothing for a setting it does not show", async () => {
@@ -293,7 +293,7 @@ describe("the task sheet", () => {
 			const text = `## Inbox\n\n## Projects\n\n- Work\n\n## Now\n\n${line}\n- [ ] B\n\n## Soon\n\n## Backlog\n\n## Done\n`;
 			const { store, svc } = setup(text, withHomeLabel());
 			const view = await svc.dayView(T);
-			expect(await svc.edit(view.list[0].key, { text: "A", placement: { kind: "now" }, priority: null })).toBeNull();
+			expect(await svc.edit(view.list[0].key, { text: "A", placement: { kind: "now" } })).toBeNull();
 			expect(await svc.rename(view.list[0].key, "A")).toBeNull();
 			expect(store.text).toBe(text);
 			expect(store.writes).toBe(0);
@@ -304,26 +304,26 @@ describe("the task sheet", () => {
 		const text = "## Inbox\n\n- [ ] A #label/home 🗂️ Work\n\n## Projects\n\n- Work\n\n## Now\n\n## Soon\n\n## Backlog\n\n## Done\n";
 		const { store, svc } = setup(text, withHomeLabel());
 		const [a] = await svc.inboxView();
-		await svc.edit(a.key, { text: "A", placement: { kind: "backlog" }, priority: null });
+		await svc.edit(a.key, { text: "A", placement: { kind: "backlog" } });
 		expect(store.text).toBe("## Inbox\n\n## Projects\n\n- Work\n\n## Now\n\n## Soon\n\n## Backlog\n\n- [ ] A #label/home 🗂️ Work\n\n## Done\n");
 	});
 
-	it("edit of a title that is only a priority's prefix writes nothing, as create and rename", async () => {
+	it("edit of a title of whitespace only writes nothing, as create and rename", async () => {
 		const { store, svc } = setup(FULL);
 		const view = await svc.dayView(T);
-		expect(await svc.edit(view.list[0].key, { text: "p1 ", placement: { kind: "now" }, priority: null })).toBeNull();
-		expect(await svc.rename(view.list[0].key, "p1 ")).toBeNull();
-		expect(await svc.createInPlace("p1 ", null, { kind: "list", list: "now", group: null, before: null })).toBeNull();
+		expect(await svc.edit(view.list[0].key, { text: " \t", placement: { kind: "now" } })).toBeNull();
+		expect(await svc.rename(view.list[0].key, "\n ")).toBeNull();
+		expect(await svc.createInPlace("  ", { kind: "list", list: "now", group: null, before: null })).toBeNull();
 		expect(store.writes).toBe(0);
 	});
 
 	it("edit with blank text writes nothing and a stale key is rejected", async () => {
 		const { store, svc } = setup(FULL);
 		const view = await svc.dayView(T);
-		await svc.edit(view.list[0].key, { text: "", placement: { kind: "soon" }, priority: null });
+		await svc.edit(view.list[0].key, { text: "", placement: { kind: "soon" } });
 		expect(store.writes).toBe(0);
 		store.text = "## Now\n\n- [ ] Changed\n";
-		await expect(svc.edit(view.list[0].key, { text: "X", placement: { kind: "soon" }, priority: null })).rejects.toBeInstanceOf(StaleTaskError);
+		await expect(svc.edit(view.list[0].key, { text: "X", placement: { kind: "soon" } })).rejects.toBeInstanceOf(StaleTaskError);
 		expect(store.text).toBe("## Now\n\n- [ ] Changed\n");
 	});
 
@@ -476,7 +476,7 @@ describe("Inbox", () => {
 
 	it("the Inbox tile creates at the end of Inbox", async () => {
 		const { store, svc } = setup(FULL);
-		await svc.create({ text: "New", placement: { kind: "inbox" }, priority: null });
+		await svc.create({ text: "New", placement: { kind: "inbox" } });
 		expect(store.text).toBe("## Inbox\n\n- [ ] New\n\n## Now\n\n- [ ] A\n- [ ] B\n\n## Soon\n\n- [ ] C\n\n## Backlog\n\n## Done\n");
 	});
 
@@ -525,15 +525,7 @@ describe("Backlog", () => {
 	});
 });
 
-describe("priority", () => {
-	const withLevels = (priorities: typeof DEFAULT_SETTINGS.priorities) => new FakeSettingsStore({ ...DEFAULT_SETTINGS, priorities });
-
-	it("gives an item its level and the text without the prefix", async () => {
-		const { svc } = setup("## Now\n\n- [ ] p1 A\n- [ ] B\n");
-		const view = await svc.dayView(T);
-		expect(view.list[0]).toMatchObject({ text: "A", priority: { prefix: "p1", color: "red" } });
-		expect(view.list[1].priority).toBeNull();
-	});
+describe("a task's line", () => {
 
 	it("setReminder writes the kind's marker before the time, and the item carries the kind", async () => {
 		const { store, svc } = setup("## Inbox\n\n## Now\n\n- [ ] A ⏰ 2026-10-30 10:00\n\n## Soon\n\n## Done\n");
@@ -579,86 +571,32 @@ describe("priority", () => {
 		expect(store.text).toContain("- [ ] A\n\t- [ ] B\n\t\t- [ ] C\n");
 	});
 
-	it("setPriority writes the prefix, null takes it off", async () => {
-		const { store, svc } = setup("## Inbox\n\n## Now\n\n- [ ] p1 A\n\n## Soon\n\n## Done\n");
-		await svc.setPriority((await svc.dayView(T)).list[0].key, "p2");
-		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] p2 A\n\n## Soon\n\n## Done\n\n## Backlog\n");
-		await svc.setPriority((await svc.dayView(T)).list[0].key, null);
-		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] A\n\n## Soon\n\n## Done\n\n## Backlog\n");
-	});
-
-	it("reads a prefix no level has as text, and leaves the line alone", async () => {
-		const { store, svc } = setup("## Inbox\n\n## Now\n\n- [ ] p1 A\n- [ ] B\n\n## Soon\n\n## Done\n", withLevels([]));
+	it("reads a leading p1 as text, and leaves the line alone", async () => {
+		const { store, svc } = setup("## Inbox\n\n## Now\n\n- [ ] p1 A\n- [ ] B\n\n## Soon\n\n## Done\n");
 		const view = await svc.dayView(T);
-		expect(view.list[0]).toMatchObject({ text: "p1 A", priority: null });
+		expect(view.list[0]).toMatchObject({ text: "p1 A" });
 		await svc.rename(view.list[1].key, "C");
 		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] p1 A\n- [ ] C\n\n## Soon\n\n## Done\n\n## Backlog\n");
 	});
-
-	it("takes the first of two levels with one prefix, and ignores a prefix with a space", async () => {
-		const { svc } = setup("## Now\n\n- [ ] p1 A\n- [ ] x y B\n", withLevels([
-			{ prefix: "p1", color: "blue" },
-			{ prefix: "p1", color: "red" },
-			{ prefix: "x y", color: "green" },
-		]));
-		const view = await svc.dayView(T);
-		expect(view.list[0].priority).toEqual({ prefix: "p1", color: "blue" });
-		expect(view.list[1]).toMatchObject({ text: "x y B", priority: null });
-	});
 });
 
-describe("priority in a typed title", () => {
-	const LEVELS = [
-		{ prefix: "p1", color: "red" },
-		{ prefix: "", color: "green" },
-		{ prefix: "x y", color: "teal" },
-		{ prefix: "p1", color: "blue" },
-		{ prefix: "p2", color: "orange" },
-	] as const;
-	const withLevels = () => new FakeSettingsStore({ ...DEFAULT_SETTINGS, priorities: LEVELS });
+describe("a typed title starting with p1 (issue #73: priorities are gone)", () => {
 	const EMPTY = "## Inbox\n\n## Now\n\n## Soon\n\n## Backlog\n\n## Done\n";
 	const NOW = { kind: "list", list: "now", group: null, before: null } as const;
 
-	it("offers the levels that mark tasks, in the settings' order: one-word prefixes, the first of two alike", () => {
-		const { svc } = setup(EMPTY, withLevels());
-		expect(svc.priorityLevels()).toEqual([
-			{ prefix: "p1", color: "red" },
-			{ prefix: "p2", color: "orange" },
-		]);
+	it("is written as typed, p1 and all, and only whitespace is blank", async () => {
+		const { svc } = setup(EMPTY);
+		expect(svc.isBlank("p1 ")).toBe(false);
+		expect(svc.isBlank(" \t")).toBe(true);
+		await svc.createInPlace("p1 Call", NOW);
+		await svc.createInPlace("p1 ", NOW);
+		expect((await svc.dayView(T)).list.map((i) => i.text)).toEqual(["p1 Call", "p1"]);
 	});
 
-	it("reads a typed title's level with its colour, and the title without the prefix", () => {
-		const { svc } = setup(EMPTY, withLevels());
-		expect(svc.parseTitle("p2 Call")).toEqual({ priority: { prefix: "p2", color: "orange" }, text: "Call" });
-		expect(svc.parseTitle("x y Call")).toEqual({ priority: null, text: "x y Call" });
-	});
-
-	it("puts a level first in place of the typed one, or takes it off", () => {
-		const { svc } = setup(EMPTY, withLevels());
-		expect(svc.withPriority("p1 Call", "p2")).toBe("p2 Call");
-		expect(svc.withPriority("p1 Call", null)).toBe("Call");
-	});
-
-	it("creates nothing from a level's prefix alone, but a prefix without its space is a task", async () => {
-		const { store, svc } = setup(EMPTY, withLevels());
-		expect(await svc.createInPlace("p1 ", null, NOW)).toBeNull();
-		await svc.create({ text: "p2 ", placement: { kind: "now" }, priority: null });
-		await svc.createInSoon("p1\t");
-		expect(store.writes).toBe(0);
-		await svc.createInPlace("p1", null, NOW);
-		expect((await svc.dayView(T)).list.map((i) => [i.text, i.priority])).toEqual([["p1", null]]);
-	});
-
-	it("answers for the field as the file reads what it writes", async () => {
-		for (const typed of ["p1 x", "p1\tx", "p1  x", "p1 ", "p1", "p1x", "x"]) {
-			const { store, svc } = setup(EMPTY, withLevels());
-			const field = { ...svc.parseTitle(typed), blank: svc.isBlank(typed) };
-			await svc.createInPlace(typed, null, NOW);
-			const written = (await svc.dayView(T)).list[0];
-			const file = written ? { priority: written.priority, text: written.text, blank: false } : { blank: store.writes === 0 };
-			expect(field.blank, typed).toBe(file.blank);
-			if (!field.blank) expect({ priority: field.priority, text: field.text }, typed).toEqual({ priority: file.priority, text: file.text });
-		}
+	it("keeps the labels chosen for it", async () => {
+		const { store, svc } = setup(EMPTY, new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "Fast", color: "green", titlePrefix: "" }] }));
+		await svc.createInPlace("p1 Call", NOW, null, ["Fast"]);
+		expect(store.text).toContain("- [ ] p1 Call #label/Fast 📅 2026-10-30\n");
 	});
 });
 
@@ -731,39 +669,39 @@ describe("createInPlace", () => {
 	it("list before a key writes once and puts the task there with the list's rules", async () => {
 		const { store, svc } = setup(TEXT);
 		const [, b] = (await svc.dayView(T)).list;
-		await svc.createInPlace("N", "p1", { kind: "list", list: "now", group: "X", before: b.key });
+		await svc.createInPlace("p1 N", { kind: "list", list: "now", group: "X", before: b.key });
 		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] A\n#### X\n- [ ] p1 N 📅 2026-10-30\n- [ ] B\n\n## Soon\n\n- [ ] C\n\n## Done\n\n## Backlog\n");
 		expect(store.writes).toBe(1);
 	});
 
 	it("list with a date puts a later day in Soon with that due date", async () => {
 		const { store, svc } = setup(TEXT);
-		await svc.createInPlace("N", null, { kind: "list", list: "soon", group: null, before: null, date: D });
+		await svc.createInPlace("N", { kind: "list", list: "soon", group: null, before: null, date: D });
 		expect(store.text).toContain("## Soon\n\n- [ ] C\n- [ ] N 📅 2026-11-03\n");
 	});
 
 	it("day: today goes in Now with today's due date, before the key, in its section", async () => {
 		const { store, svc } = setup(TEXT);
 		const [, b] = (await svc.dayView(T)).list;
-		await svc.createInPlace("N", null, { kind: "day", date: T, group: "X", before: b.key });
+		await svc.createInPlace("N", { kind: "day", date: T, group: "X", before: b.key });
 		expect(store.text).toContain("## Now\n\n- [ ] A\n#### X\n- [ ] N 📅 2026-10-30\n- [ ] B\n");
 	});
 
 	it("day: a later day goes in Soon with that due date", async () => {
 		const { store, svc } = setup(TEXT);
-		await svc.createInPlace("N", null, { kind: "day", date: D, group: null, before: null });
+		await svc.createInPlace("N", { kind: "day", date: D, group: null, before: null });
 		expect(store.text).toContain("## Soon\n\n- [ ] C\n- [ ] N 📅 2026-11-03\n");
 	});
 
 	it("day: a past day goes in Now, which gives it today's due date", async () => {
 		const { store, svc } = setup(TEXT);
-		await svc.createInPlace("N", null, { kind: "day", date: "2026-10-28", group: null, before: null });
+		await svc.createInPlace("N", { kind: "day", date: "2026-10-28", group: null, before: null });
 		expect(store.text).toContain("## Now\n\n- [ ] A\n- [ ] N 📅 2026-10-30\n#### X\n");
 	});
 
 	it("day in a section of its list missing from the file rejects with StaleTaskError", async () => {
 		const { store, svc } = setup(TEXT);
-		await expect(svc.createInPlace("N", null, { kind: "day", date: D, group: "X", before: null })).rejects.toBeInstanceOf(StaleTaskError);
+		await expect(svc.createInPlace("N", { kind: "day", date: D, group: "X", before: null })).rejects.toBeInstanceOf(StaleTaskError);
 		expect(store.text).toBe(TEXT);
 	});
 
@@ -772,19 +710,19 @@ describe("createInPlace", () => {
 		const [a] = (await svc.dayView(T)).list;
 		store.text = TEXT.replace("- [ ] A\n", "");
 		const changed = store.text;
-		await expect(svc.createInPlace("N", null, { kind: "list", list: "now", group: null, before: a.key })).rejects.toBeInstanceOf(StaleTaskError);
+		await expect(svc.createInPlace("N", { kind: "list", list: "now", group: null, before: a.key })).rejects.toBeInstanceOf(StaleTaskError);
 		expect(store.text).toBe(changed);
 	});
 
 	it("list in a section missing from the file rejects with StaleTaskError", async () => {
 		const { store, svc } = setup(TEXT);
-		await expect(svc.createInPlace("N", null, { kind: "list", list: "now", group: "Y", before: null })).rejects.toBeInstanceOf(StaleTaskError);
+		await expect(svc.createInPlace("N", { kind: "list", list: "now", group: "Y", before: null })).rejects.toBeInstanceOf(StaleTaskError);
 		expect(store.text).toBe(TEXT);
 	});
 
 	it("blank text writes nothing", async () => {
 		const { store, svc } = setup(TEXT);
-		await svc.createInPlace("  \t", null, { kind: "list", list: "now", group: null, before: null });
+		await svc.createInPlace("  \t", { kind: "list", list: "now", group: null, before: null });
 		expect(store.writes).toBe(0);
 		expect(store.text).toBe(TEXT);
 	});
@@ -794,9 +732,9 @@ describe("createInPlace", () => {
 		const { store, svc } = setup(TRIP);
 		const [trip] = (await svc.dayView(T)).list;
 		const pay = trip.subtasks[1];
-		await svc.createInPlace("Bag", null, { kind: "subtask", parent: trip.key, before: pay.key });
+		await svc.createInPlace("Bag", { kind: "subtask", parent: trip.key, before: pay.key });
 		expect(store.text).toContain("\t- [ ] Compare\n\t- [ ] Bag\n\t- [ ] Pay\n");
-		await svc.createInPlace("Last", "p2", { kind: "subtask", parent: trip.key, before: null });
+		await svc.createInPlace("p2 Last", { kind: "subtask", parent: trip.key, before: null });
 		expect(store.text).toContain("\t- [ ] Pay\n\t- [ ] p2 Last\n");
 		expect(store.writes).toBe(2);
 	});
@@ -804,13 +742,13 @@ describe("createInPlace", () => {
 	it("gives the key of the task it created, as the file stands after the write", async () => {
 		const { svc } = setup(TEXT);
 		const [, b] = (await svc.dayView(T)).list;
-		const key = await svc.createInPlace("N", "p1", { kind: "list", list: "now", group: "X", before: b.key });
+		const key = await svc.createInPlace("N", { kind: "list", list: "now", group: "X", before: b.key });
 		expect(key).toEqual((await svc.dayView(T)).list.find((i) => i.text === "N")!.key);
 	});
 
 	it("gives the key where normalizing moved the task: a schedule typed in Inbox lands in Soon", async () => {
 		const { svc } = setup(TEXT);
-		const key = await svc.createInPlace("Run", null, { kind: "list", list: "inbox", group: null, before: null }, { kind: "schedule", every: 1, unit: "week", days: [3], dayOfMonth: null, from: null });
+		const key = await svc.createInPlace("Run", { kind: "list", list: "inbox", group: null, before: null }, { kind: "schedule", every: 1, unit: "week", days: [3], dayOfMonth: null, from: null });
 		const run = (await svc.dayView("2026-11-05")).list.find((i) => i.text === "Run")!;
 		expect([key, (await svc.inboxView()).length]).toEqual([run.key, 0]);
 		expect(key!.section).toBe("soon");
@@ -820,27 +758,27 @@ describe("createInPlace", () => {
 		const TRIP = "## Inbox\n\n## Now\n\n- [ ] Trip\n\t- [ ] Bag\n\n## Soon\n\n## Done\n";
 		const { svc } = setup(TRIP);
 		const [trip] = (await svc.dayView(T)).list;
-		const key = await svc.createInPlace("Pay", null, { kind: "subtask", parent: trip.key, before: null });
+		const key = await svc.createInPlace("Pay", { kind: "subtask", parent: trip.key, before: null });
 		expect(key).toEqual((await svc.dayView(T)).list[0].subtasks[1].key);
 	});
 
 	it("gives the new task, not its twin in another section: the headings keep them apart", async () => {
 		const { svc } = setup("## Inbox\n\n## Now\n\n## Soon\n\n## Done\n\n## Backlog\n\n- [ ] Call mom\n");
-		const key = await svc.createInPlace("Call mom", null, { kind: "list", list: "inbox", group: null, before: null });
+		const key = await svc.createInPlace("Call mom", { kind: "list", list: "inbox", group: null, before: null });
 		expect(key).toEqual((await svc.inboxView())[0].key);
 	});
 
 	it("gives the new task typed above its twin in the same section", async () => {
 		const { svc } = setup("## Inbox\n\n- [ ] X\n\n## Now\n\n## Soon\n\n## Done\n\n## Backlog\n");
 		const [x] = await svc.inboxView();
-		const key = await svc.createInPlace("X", null, { kind: "list", list: "inbox", group: null, before: x.key });
+		const key = await svc.createInPlace("X", { kind: "list", list: "inbox", group: null, before: x.key });
 		expect(key).toEqual((await svc.inboxView())[0].key);
 	});
 
 	it("gives the very twin typed, side by side with the other: the write knows which line it made", async () => {
 		const { svc } = setup("## Inbox\n\n- [ ] X\n- [ ] Y\n\n## Now\n\n## Soon\n\n## Done\n\n## Backlog\n");
 		const [x, y] = await svc.inboxView();
-		const key = await svc.createInPlace("X", null, { kind: "list", list: "inbox", group: null, before: y.key });
+		const key = await svc.createInPlace("X", { kind: "list", list: "inbox", group: null, before: y.key });
 		const inbox = await svc.inboxView();
 		expect(inbox.map((i) => i.text)).toEqual(["X", "X", "Y"]);
 		expect(key).toEqual(inbox[1].key);
@@ -850,20 +788,20 @@ describe("createInPlace", () => {
 
 	it("gives the twin a schedule moved out of Inbox, with an identical task left behind", async () => {
 		const { svc } = setup("## Inbox\n\n- [ ] Run\n\n## Now\n\n## Soon\n\n## Done\n\n## Backlog\n");
-		const key = await svc.createInPlace("Run", null, { kind: "list", list: "inbox", group: null, before: null }, { kind: "schedule", every: 1, unit: "week", days: [3], dayOfMonth: null, from: null });
+		const key = await svc.createInPlace("Run", { kind: "list", list: "inbox", group: null, before: null }, { kind: "schedule", every: 1, unit: "week", days: [3], dayOfMonth: null, from: null });
 		const run = (await svc.dayView("2026-11-05")).list.find((i) => i.text === "Run")!;
 		expect(key).toEqual(run.key);
 	});
 
 	it("gives null when it creates nothing", async () => {
 		const { svc } = setup(TEXT);
-		expect(await svc.createInPlace("  ", null, { kind: "list", list: "now", group: null, before: null })).toBeNull();
+		expect(await svc.createInPlace("  ", { kind: "list", list: "now", group: null, before: null })).toBeNull();
 	});
 
 	it("slot is created as createAtTime does", async () => {
 		const a = setup(FULL);
 		const b = setup(FULL);
-		await a.svc.createInPlace("Call", null, { kind: "slot", slot: { date: T, start: 600, end: null } });
+		await a.svc.createInPlace("Call", { kind: "slot", slot: { date: T, start: 600, end: null } });
 		await b.svc.createAtTime(T, 600, "Call");
 		expect(a.store.text).toBe(b.store.text);
 		expect(a.store.writes).toBe(1);
@@ -895,7 +833,7 @@ describe("subtasks", () => {
 	it("adds a subtask last under its task and nests a task under another", async () => {
 		const { store, svc } = setup(TRIP);
 		const [trip, call] = (await svc.dayView(T)).list;
-		await svc.createSubtask(trip.key, { text: "Bag", placement: svc.placementOf(trip), priority: null });
+		await svc.createSubtask(trip.key, { text: "Bag", placement: svc.placementOf(trip) });
 		expect(store.text).toContain("\t- [ ] Pay\n\t- [ ] Bag\n- [ ] Call\n");
 		const fresh = (await svc.dayView(T)).list;
 		await svc.nest(fresh[1].key, fresh[0].key, fresh[0].subtasks[0].key);
@@ -960,8 +898,8 @@ describe("find", () => {
 	it("keeps the task at its place whose text is the one asked for, its other fields changed", async () => {
 		const { svc } = setup(TREE);
 		const b = (await svc.dayView(T)).list[1];
-		await svc.setPriority(b.key, "p1");
-		expect((await svc.find(b.key, "B"))?.priority?.prefix).toBe("p1");
+		await svc.setDueDate(b.key, "2026-11-02");
+		expect((await svc.find(b.key, "B"))?.dueDate).toBe("2026-11-02");
 		await svc.rename((await svc.find(b.key, "B"))!.key, "Bee");
 		expect((await svc.find(b.key, "Bee"))?.text).toBe("Bee");
 	});
@@ -981,9 +919,9 @@ describe("applyAll", () => {
 	it("changes several tasks in one write", async () => {
 		const { store, svc } = setup("## Inbox\n\n## Now\n\n- [ ] A\n- [ ] B\n- [ ] C\n\n## Soon\n\n## Done\n");
 		const [a, , c] = (await svc.dayView(T)).list;
-		await svc.applyAll([a, c].map((item) => ({ key: item.key, change: { kind: "priority", priority: "p1" } as const })));
+		await svc.applyAll([a, c].map((item) => ({ key: item.key, change: { kind: "status", status: "inProgress" } as const })));
 		expect(store.writes).toBe(1);
-		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] p1 A\n- [ ] B\n- [ ] p1 C\n\n## Soon\n\n## Done\n\n## Backlog\n");
+		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [/] A\n- [ ] B\n- [/] C\n\n## Soon\n\n## Done\n\n## Backlog\n");
 	});
 
 	it("moves tasks to one place in the order they stood, whatever order the steps came in", async () => {
@@ -1205,7 +1143,7 @@ describe("repeat", () => {
 
 	it("createInPlace with a schedule gives the first day", async () => {
 		const { store, svc } = setup(FULL);
-		await svc.createInPlace("Run", null, { kind: "list", list: "inbox", group: null, before: null }, WEEKLY_THU);
+		await svc.createInPlace("Run", { kind: "list", list: "inbox", group: null, before: null }, WEEKLY_THU);
 		const view = await svc.dayView("2026-11-05");
 		expect(view.list.map((i) => i.text)).toContain("Run");
 		expect(store.text).toContain("- [ ] Run 📅 2026-11-05 🔁 every week on Thu");
@@ -1213,13 +1151,13 @@ describe("repeat", () => {
 
 	it("create and edit take the draft's rule; undefined leaves it", async () => {
 		const { store, svc } = withHistory(GYM);
-		await svc.create({ text: "Run", placement: { kind: "inbox" }, priority: null, repeat: WEEKLY_THU });
+		await svc.create({ text: "Run", placement: { kind: "inbox" }, repeat: WEEKLY_THU });
 		expect(store.text).toContain("Run 📅 2026-11-05 🔁 every week on Thu");
 		const view = await svc.dayView(T);
-		await svc.edit(view.list[0].key, { text: "Gym2", placement: { kind: "now" }, priority: null });
+		await svc.edit(view.list[0].key, { text: "Gym2", placement: { kind: "now" } });
 		expect(store.text).toContain("Gym2 📅 2026-10-30 🔁 every week on Fri");
 		const again = await svc.dayView(T);
-		await svc.edit(again.list[0].key, { text: "Gym2", placement: { kind: "now" }, priority: null, repeat: null });
+		await svc.edit(again.list[0].key, { text: "Gym2", placement: { kind: "now" }, repeat: null });
 		expect(store.text).not.toContain("Gym2 📅 2026-10-30 🔁");
 	});
 
@@ -1485,47 +1423,37 @@ describe("labels", () => {
 			{ key: now[1].key, labels: ["Срочное"] },
 			{ key: now[2].key, labels: ["Важное", "Срочное"] },
 		]);
-		expect(await store.read()).toContain("- [ ] A #label/Срочное\n- [ ] p1 B\n- [ ] C #label/Важное #label/Срочное");
+		expect(await store.read()).toContain("- [ ] A #label/Срочное\n- [ ] p1 B #label/Срочное\n- [ ] C #label/Важное #label/Срочное");
 		expect(items.map((item) => [item?.text, item?.labels.map((l) => l.name), item?.key.raw])).toEqual([
 			["A", ["Срочное"], "- [ ] A #label/Срочное"],
-			["B", [], "- [ ] p1 B"],
+			["p1 B", ["Срочное"], "- [ ] p1 B #label/Срочное"],
 			["C", ["Важное", "Срочное"], "- [ ] C #label/Важное #label/Срочное"],
 		]);
 		const again = await svc.setLabels(items[0]!.key, []);
 		expect(again?.labels).toEqual([]);
 	});
 
-	it("tells what each task may be given: a priority while it has no labels, labels while it has no priority", async () => {
-		const { svc } = setup("## Now\n\n- [ ] A\n- [ ] p1 B\n- [ ] C #label/Важное\n- [ ] p1 D #label/Важное\n", labelled());
-		const can = (await svc.dayView(T)).list.map((item) => [item.can.setPriority, item.can.setLabels]);
-		expect(can).toEqual([[true, true], [true, false], [false, true], [true, false]]);
-	});
-
-	it("answers for the bar with the marks the file then has: the priority chosen or typed, else the labels", async () => {
+	it("answers for the bar with the labels the file then has", async () => {
 		const NOW = { kind: "list", list: "now", group: null, before: null } as const;
-		const drafts: [string, string | null, string[]][] = [["p1 Buy milk", null, ["Важное"]], ["Buy milk", null, ["Важное", "Срочное"]], ["Buy milk", "p2", ["Срочное"]], ["p2 Buy milk", "p1", []], ["Buy milk", null, []], ["  p1 Buy milk", null, []], ["\tp1 Buy milk", null, ["Важное"]]];
-		for (const [text, priority, labels] of drafts) {
+		const drafts: [string, string[]][] = [["p1 Buy milk", ["Важное"]], ["Buy milk", ["Важное", "Срочное"]], ["Buy milk", ["Срочное"]], ["Buy milk", []]];
+		for (const [text, labels] of drafts) {
 			const { svc } = setup("## Inbox\n\n## Now\n\n## Soon\n\n## Backlog\n\n## Done\n", labelled());
-			const shown = svc.draftMarks(text, priority, labels);
-			await svc.createInPlace(text, priority, NOW, null, labels);
+			const shown = svc.draftMarks(labels);
+			await svc.createInPlace(text, NOW, null, labels);
 			const written = (await svc.dayView(T)).list[0];
-			expect({ priority: shown.priority, labels: shown.labels }, text).toEqual({ priority: written.priority, labels: written.labels });
-			expect(shown.can, text).toEqual({ setPriority: written.can.setPriority, setLabels: written.can.setLabels });
+			expect(shown.labels, text).toEqual(written.labels);
+			expect(shown.colors, text).toEqual(written.colors);
 			expect(shown.tint, text).toBe(written.colors[0] ?? null);
 		}
-		expect(setup("## Now\n", labelled()).svc.draftMarks("p1 Buy milk", null, ["Важное"])).toMatchObject({ priority: { prefix: "p1", color: "red" }, labels: [], can: { setPriority: true, setLabels: false }, tint: "red" });
 	});
 
-	it("offers every level and label as a tile: on when the task is written with it, enabled while it may be chosen", () => {
+	it("offers every label as a tile: on when the task is written with it", () => {
 		const { svc } = setup("## Now\n", labelled());
-		const labelledDraft = svc.draftMarks("Buy milk", null, ["Срочное"]);
-		expect(labelledDraft.tint).toBe("orange");
-		expect(labelledDraft.tiles.labels.map((t) => [t.mark.name, t.on, t.enabled])).toEqual([["Важное", false, true], ["Срочное", true, true]]);
-		expect(labelledDraft.tiles.levels.every((t) => !t.on && !t.enabled)).toBe(true);
-		const prioritized = svc.draftMarks("p2 Buy milk", null, []);
-		expect(prioritized.tiles.levels.filter((t) => t.on).map((t) => t.mark.prefix)).toEqual(["p2"]);
-		expect(prioritized.tiles.labels.every((t) => !t.on && !t.enabled)).toBe(true);
-		expect(svc.draftMarks("Buy milk", null, []).tint).toBeNull();
+		const draft = svc.draftMarks(["Срочное"]);
+		expect(draft.tint).toBe("orange");
+		expect(draft.tiles.labels.map((t) => [t.mark.name, t.on])).toEqual([["Важное", false], ["Срочное", true]]);
+		expect(draft).not.toHaveProperty("can");
+		expect(svc.draftMarks([]).tint).toBeNull();
 	});
 });
 
@@ -1636,7 +1564,7 @@ describe("the full screen's task", () => {
 		expect(await svc.rename(pack.key, "   ")).toBeNull();
 		expect(store.writes).toBe(0);
 		const renamed = await svc.rename(pack.key, " p1 Pack the bag ");
-		expect(renamed).toMatchObject({ text: "Pack the bag", priority: { prefix: "p1" }, parentText: "Trip" });
+		expect(renamed).toMatchObject({ text: "p1 Pack the bag", parentText: "Trip" });
 		expect(store.text).toContain("\t- [ ] p1 Pack the bag\n");
 		expect(renamed?.key.raw).toBe("\t- [ ] p1 Pack the bag");
 	});

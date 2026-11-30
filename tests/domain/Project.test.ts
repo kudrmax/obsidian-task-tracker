@@ -4,7 +4,7 @@ import { cleanProjectName, projectsOfText } from "../../core/domain/Project";
 import { TaskDocument } from "../../core/domain/TaskDocument";
 import { formatTaskLine, parseTaskLine, type Markers } from "../../core/domain/TaskLine";
 
-const M: Markers = { dueDate: "📅", slot: "⏰", alarmSlot: "🚨", repeat: "🔁", collapsed: "📁", labelTag: "label", labels: ["Важное"], priorities: ["p1"] };
+const M: Markers = { dueDate: "📅", slot: "⏰", alarmSlot: "🚨", repeat: "🔁", collapsed: "📁", labelTag: "label", labels: ["Важное"] };
 const SECTIONS = { inbox: "Inbox", backlog: "Backlog", now: "Now", soon: "Soon", done: "Done", ungrouped: "No section" };
 
 describe("a task's projects on its line", () => {

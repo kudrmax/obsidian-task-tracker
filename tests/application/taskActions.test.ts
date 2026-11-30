@@ -9,9 +9,8 @@ const TOMORROW = "2026-11-04";
 let n = 0;
 const item = (extra: Partial<TaskItem> = {}): TaskItem => {
 	const i = n++;
-	return onDay({ key: { section: "now", index: i, path: [], raw: `- [ ] T${i}` }, text: `T${i}`, status: "todo", dueDate: null, slot: null, reminder: "notification", repeat: null, open: true, repeatable: true, priority: null, subtasks: [], progress: null, parentText: null, description: null, group: null, list: extra.key?.section ?? "now", isSubtask: (extra.key?.path.length ?? 0) > 0, ...extra }, T);
+	return onDay({ key: { section: "now", index: i, path: [], raw: `- [ ] T${i}` }, text: `T${i}`, status: "todo", dueDate: null, slot: null, reminder: "notification", repeat: null, open: true, repeatable: true, subtasks: [], progress: null, parentText: null, description: null, group: null, list: extra.key?.section ?? "now", isSubtask: (extra.key?.path.length ?? 0) > 0, ...extra }, T);
 };
-const LEVELS = [{ prefix: "p1", color: "red" }] as const;
 const LABELS = [{ name: "Важное", color: "red", titlePrefix: "" }] as const;
 const SURFACES: readonly Surface[] = ["taskMenu", "bulkMenu", "field", "fullScreen"];
 
@@ -50,11 +49,10 @@ describe("the table of task actions", () => {
 });
 
 describe("one task's menu, as Max ordered it (2026-11-20)", () => {
-	it("stands statuses, levels, labels, the copy, When, Edit, the rows and Delete, top to bottom", () => {
-		const model = taskMenu([item()], T, LEVELS, LABELS, null, { kind: "task", from: "day" });
+	it("stands statuses, labels, the copy, When, Edit, the rows and Delete, top to bottom", () => {
+		const model = taskMenu([item()], T, LABELS, null, { kind: "task", from: "day" });
 		expect(shape(model)).toEqual([
 			["statuses", ["done", "progress", "wontDo"]],
-			["levels", ["level"]],
 			["labels", ["label"]],
 			["copy", []],
 			["when", ["tomorrow", "pickDate", "repeat"]],
@@ -67,7 +65,7 @@ describe("one task's menu, as Max ordered it (2026-11-20)", () => {
 	it("puts Reminder last in When and Section after Project in Edit, where the task has them", () => {
 		const offer: SectionOffer = { lists: { now: ["Work"], soon: [], inbox: [], backlog: [] }, ungrouped: "No section" };
 		const timed = item({ can: { ...item().can, remind: true } });
-		const model = taskMenu([timed], T, [], [], offer, { kind: "task", from: "day" });
+		const model = taskMenu([timed], T, [], offer, { kind: "task", from: "day" });
 		expect(shape(model).filter(([g]) => g === "when" || g === "edit")).toEqual([
 			["when", ["tomorrow", "pickDate", "repeat", "reminder"]],
 			["edit", ["rename", "description", "project", "section"]],
@@ -75,7 +73,7 @@ describe("one task's menu, as Max ordered it (2026-11-20)", () => {
 	});
 
 	it("offers Today and Tomorrow, each with the day it writes, without the day the task stands on", () => {
-		const when = (task: TaskItem) => taskMenu([task], T, [], [], null, { kind: "task", from: "day" }).layout.find((g) => g.group === "when")!.actions.map((a) => [a.id, a.date]);
+		const when = (task: TaskItem) => taskMenu([task], T, [], null, { kind: "task", from: "day" }).layout.find((g) => g.group === "when")!.actions.map((a) => [a.id, a.date]);
 		expect(when(item({ key: { section: "inbox", index: 0, path: [], raw: "- [ ] I" }, day: null }))).toEqual([
 			["today", T],
 			["tomorrow", TOMORROW],
@@ -90,7 +88,7 @@ describe("one task's menu, as Max ordered it (2026-11-20)", () => {
 	});
 
 	it("says which status each tile writes and which ask first", () => {
-		const model = taskMenu([item({ status: "inProgress" })], T, [], [], null, { kind: "task", from: "day" });
+		const model = taskMenu([item({ status: "inProgress" })], T, [], null, { kind: "task", from: "day" });
 		expect(model.layout[0].actions.map((a) => [a.id, a.status, a.asks])).toEqual([
 			["done", "done", false],
 			["progress", "stopProgress", false],
@@ -100,7 +98,7 @@ describe("one task's menu, as Max ordered it (2026-11-20)", () => {
 	});
 
 	it("stands Subtask beside First step, both making a subtask (Max, 2026-11-20)", () => {
-		const rows = (from: Parameters<typeof taskMenu>[5]) => taskMenu([item()], T, [], [], null, from).layout.find((g) => g.group === "rows")!.actions.map((a) => a.id);
+		const rows = (from: Parameters<typeof taskMenu>[4]) => taskMenu([item()], T, [], null, from).layout.find((g) => g.group === "rows")!.actions.map((a) => a.id);
 		expect(rows({ kind: "task", from: "day" })).toEqual(["firstStep", "subtask", "openFull", "openInObsidian"]);
 		expect(rows({ kind: "task", from: "stack" })).not.toContain("subtask");
 	});
@@ -110,7 +108,7 @@ describe("one task's menu, as Max ordered it (2026-11-20)", () => {
 	});
 
 	it("offers Open full screen everywhere but on the task the full screen shows", () => {
-		const opens = (from: Parameters<typeof taskMenu>[5]) => taskMenu([item()], T, [], [], null, from).opens;
+		const opens = (from: Parameters<typeof taskMenu>[4]) => taskMenu([item()], T, [], null, from).opens;
 		expect(opens({ kind: "task", from: "day" })).toEqual(["openFull", "openInObsidian"]);
 		expect(opens({ kind: "task", from: "full" })).toEqual(["openInObsidian"]);
 		expect(opens({ kind: "task", from: "fullSubtask" })).toEqual(["openFull", "openInObsidian"]);
@@ -120,7 +118,7 @@ describe("one task's menu, as Max ordered it (2026-11-20)", () => {
 
 describe("the bulk menu", () => {
 	it("adds Repeat, and leaves out what concerns one task", () => {
-		const model = taskMenu([item(), item()], T, [], [], null, { kind: "bulk" });
+		const model = taskMenu([item(), item()], T, [], null, { kind: "bulk" });
 		expect(shape(model)).toEqual([
 			["statuses", ["done", "progress", "wontDo"]],
 			["when", ["tomorrow", "pickDate", "repeat"]],
@@ -132,14 +130,14 @@ describe("the bulk menu", () => {
 
 	it("starts its Repeat page from the rule the tasks share, none when they differ", () => {
 		const rule = { kind: "schedule", every: 1, unit: "day", days: [], dayOfMonth: null, from: null } as const;
-		expect(taskMenu([item({ repeat: rule }), item({ repeat: rule })], T, [], [], null, { kind: "bulk" }).repeatOf.repeat).toEqual(rule);
-		expect(taskMenu([item({ repeat: rule }), item()], T, [], [], null, { kind: "bulk" }).repeatOf.repeat).toBeNull();
+		expect(taskMenu([item({ repeat: rule }), item({ repeat: rule })], T, [], null, { kind: "bulk" }).repeatOf.repeat).toEqual(rule);
+		expect(taskMenu([item({ repeat: rule }), item()], T, [], null, { kind: "bulk" }).repeatOf.repeat).toBeNull();
 	});
 });
 
 describe("Pick a date's places", () => {
 	it("are the field's lists, the one every task goes to on", () => {
-		const model = taskMenu([item()], T, [], [], null, { kind: "task", from: "day" }, [], [], [{ kind: "now" }]);
+		const model = taskMenu([item()], T, [], null, { kind: "task", from: "day" }, [], [], [{ kind: "now" }]);
 		expect(model.places).toEqual([
 			{ kind: "inbox", on: false },
 			{ kind: "backlog", on: false },
@@ -150,8 +148,8 @@ describe("Pick a date's places", () => {
 
 	it("are none for a subtask, which stands under its task, or a task that may not be put off", () => {
 		const sub = item({ key: { section: "now", index: 0, path: [0], raw: "  - [ ] S" } });
-		expect(taskMenu([sub], T, [], [], null, { kind: "task", from: "day" }, [], [], [{ kind: "now" }]).places).toEqual([]);
+		expect(taskMenu([sub], T, [], null, { kind: "task", from: "day" }, [], [], [{ kind: "now" }]).places).toEqual([]);
 		const done = item({ can: { ...item().can, postpone: false } });
-		expect(taskMenu([done], T, [], [], null, { kind: "task", from: "day" }, [], [], [{ kind: "now" }]).places).toEqual([]);
+		expect(taskMenu([done], T, [], null, { kind: "task", from: "day" }, [], [], [{ kind: "now" }]).places).toEqual([]);
 	});
 });

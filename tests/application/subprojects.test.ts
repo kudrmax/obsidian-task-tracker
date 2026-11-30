@@ -206,7 +206,7 @@ describe("Subprojects off", () => {
 	it("off: a task typed at a list's end goes after the last task the screen shows", async () => {
 		const { svc, store } = setup();
 		await svc.toggleSubprojects();
-		await svc.createInPlace("Новая", null, { kind: "list", list: "inbox", group: null, before: null }, null, [], "Люди", PEOPLE);
+		await svc.createInPlace("Новая", { kind: "list", list: "inbox", group: null, before: null }, null, [], "Люди", PEOPLE);
 		expect(store.text).toContain("- [ ] Подарок маме 🗂️ Семья 🗂️ Люди\n- [ ] Новая 🗂️ Люди\n- [ ] Купить билеты");
 	});
 });

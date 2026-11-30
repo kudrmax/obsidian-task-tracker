@@ -1,7 +1,6 @@
 import { DayBoundary, MIN_SLOT_MINUTES } from "./DayBoundary";
 import { descriptionMarkdown, withContext } from "./description";
 import { localDateOf } from "./LocalDate";
-import { markChoices, type Marks, marksOf, typedMarks } from "./Marks";
 import type { GroupSettings } from "./Groups";
 import type { EndList, GroupedList, GroupPlace } from "./Lists";
 import type { Placement, TaskDraft } from "./Placement";
@@ -18,7 +17,7 @@ const HOUR_MINUTES = 60;
 const MINUTE_MS = 60_000;
 
 export function newTask(text: string, patch: Partial<Task> = {}): Task {
-	return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, priority: null, labels: [], projects: [], collapsed: false, children: [], ...patch };
+	return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, labels: [], projects: [], collapsed: false, children: [], ...patch };
 }
 
 /** The day a task is set for: its due date, else its slot's day. */
@@ -76,7 +75,7 @@ export function createInSoon(doc: TaskDocument, text: string): TaskDocument {
 	return doc.insert(doc.datedSoon(), "end", newTask(text));
 }
 
-function createInSlot(doc: TaskDocument, slot: Slot, text: string, marks: Marks & { readonly projects?: readonly string[] }, today: LocalDate, boundary: DayBoundary): TaskDocument {
+function createInSlot(doc: TaskDocument, slot: Slot, text: string, marks: { readonly labels: readonly string[]; readonly projects?: readonly string[] }, today: LocalDate, boundary: DayBoundary): TaskDocument {
 	const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
 	return doc.insert(listSection(doc, boundary.dayOfSlot(clamped), today), "end", newTask(text, { slot: clamped, ...marks }));
 }
@@ -89,7 +88,7 @@ export function createAtTime(
 	text: string,
 	boundary = DayBoundary.MIDNIGHT,
 ): TaskDocument {
-	return createInSlot(doc, { date, start, end: null }, text, marksOf(null, []), today, boundary);
+	return createInSlot(doc, { date, start, end: null }, text, { labels: [] }, today, boundary);
 }
 
 export function setStatus(doc: TaskDocument, entry: TaskEntry, status: TaskStatus): TaskDocument {
@@ -138,21 +137,8 @@ export function setDueDate(doc: TaskDocument, entry: TaskEntry, date: LocalDate 
 	return patch(doc, entry, { dueDate: date });
 }
 
-/** The marks a task has: its priority, else its labels; a line written with both has the priority only. */
-export function marksOfTask(task: Task): Marks {
-	return marksOf(task.priority, task.labels);
-}
-
-/** A priority for a task with labels is not set; one set, or taken off, leaves no labels beside it. */
-export function setPriority(doc: TaskDocument, entry: TaskEntry, priority: string | null): TaskDocument {
-	const marks = marksOfTask(entry.task);
-	if (priority !== null && !markChoices(marks).priority) return doc;
-	return patch(doc, entry, marksOf(priority, marks.labels));
-}
-
-/** The task's labels become `labels`; a task with a priority gets none. */
+/** The task's labels become `labels`. */
 export function setLabels(doc: TaskDocument, entry: TaskEntry, labels: readonly string[]): TaskDocument {
-	if (labels.length > 0 && !markChoices(marksOfTask(entry.task)).labels) return doc;
 	return patch(doc, entry, { labels });
 }
 
@@ -173,11 +159,10 @@ export function setReminder(doc: TaskDocument, entry: TaskEntry, reminder: Remin
 }
 
 /**
- * The title as typed: on one line, trimmed, its priority and labels as an edit writes them with the task's own chosen (a
- * typed prefix is the priority of a task without one). The same title and marks give this very document: nothing to write.
+ * The title as typed: on one line, trimmed, the task's labels kept. The same title gives this very document: nothing to write.
  */
 export function rename(doc: TaskDocument, entry: TaskEntry, text: string): TaskDocument {
-	return patch(doc, entry, typed(doc, text, entry.task.priority, entry.task.labels));
+	return patch(doc, entry, typed(text, entry.task.labels));
 }
 
 /** The circle of a task: an open one is ticked done, a done or given-up one is open again. */
@@ -254,7 +239,7 @@ function subtaskDueDate(placement: Placement, inherited: Placement, today: Local
 
 export function createSubtask(doc: TaskDocument, parent: TaskEntry, draft: TaskDraft, today: LocalDate): TaskDocument {
 	const dueDate = subtaskDueDate(draft.placement, placementOfEntry(parent, today), today);
-	const { text, ...marks } = typed(doc, draft.text, draft.priority, draft.labels ?? []);
+	const { text, ...marks } = typed(draft.text, draft.labels ?? []);
 	const task = newTask(text, { dueDate, ...marks });
 	return intoUnfolded(doc, parent, (d, same) => d.insertUnder(same(parent), task));
 }
@@ -264,7 +249,7 @@ export function createSubtask(doc: TaskDocument, parent: TaskEntry, draft: TaskD
  * too, and the task folds so its card shows that step. A subtask's projects are its parent's: the step takes none.
  */
 export function firstStep(doc: TaskDocument, entry: TaskEntry, typedText: string): TaskDocument {
-	const { text, ...marks } = typed(doc, typedText, null, []);
+	const { text, ...marks } = typed(typedText, []);
 	const inserted = doc.insertUnder(entry, newTask(text, marks), entry.subtasks[0] ?? null);
 	const task = sameEntryIn(inserted, entry);
 	return patch(inserted, task, { collapsed: true });
@@ -278,7 +263,7 @@ export function firstStep(doc: TaskDocument, entry: TaskEntry, typedText: string
 export function stepSubtask(doc: TaskDocument, entry: TaskEntry, typedText: string): TaskDocument {
 	const step = entry.task.collapsed ? nextStep(entry) : null;
 	if (!step) return doc;
-	const { text, ...marks } = typed(doc, typedText, null, []);
+	const { text, ...marks } = typed(typedText, []);
 	return doc.insertUnder(step, newTask(text, marks));
 }
 
@@ -343,12 +328,12 @@ export function placeTask(doc: TaskDocument, entry: TaskEntry | null, draft: Tas
 	const { section, dueDate } = placementTarget(doc, draft.placement, today, entry?.section ?? null);
 	const unsorted = isUndated(section);
 	if (entry === null) {
-		const { text, ...marks } = typed(doc, draft.text, draft.priority, draft.labels ?? []);
+		const { text, ...marks } = typed(draft.text, draft.labels ?? []);
 		return doc.insert(section, "end", withDraftRepeat(newTask(text, { dueDate, slot: unsorted ? null : (slot ?? null), ...marks, projects: draftProjects(doc, draft, []) ?? [] }), draft, today, boundary));
 	}
 	if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today, boundary);
 	const same = samePlacement(placementOfEntry(entry, today), draft.placement);
-	const changed = { ...entry.task, ...draftMarks(doc, entry.task, draft), ...(same ? {} : { dueDate }), ...(unsorted ? { slot: null } : {}), ...(draftProjects(doc, draft, entry.task.projects) !== undefined && { projects: draftProjects(doc, draft, entry.task.projects)! }) };
+	const changed = { ...entry.task, ...draftMarks(entry.task, draft), ...(same ? {} : { dueDate }), ...(unsorted ? { slot: null } : {}), ...(draftProjects(doc, draft, entry.task.projects) !== undefined && { projects: draftProjects(doc, draft, entry.task.projects)! }) };
 	const edited = doc.replace(entry, withDraftRepeat(changed, draft, today, boundary));
 	if (same || entry.section === section) return edited;
 	return edited.moveEntry(sameEntryIn(edited, entry), section, "end");
@@ -369,21 +354,20 @@ export function sendTo(doc: TaskDocument, entry: TaskEntry, placement: Placement
 function placeSubtask(doc: TaskDocument, entry: TaskEntry, draft: TaskDraft, today: LocalDate, boundary: DayBoundary): TaskDocument {
 	const current = placementOfEntry(entry, today);
 	const dueDate = samePlacement(current, draft.placement) ? entry.task.dueDate : subtaskDueDate(draft.placement, current, today);
-	return doc.replace(entry, withDraftRepeat({ ...entry.task, ...draftMarks(doc, entry.task, draft), dueDate }, draft, today, boundary));
+	return doc.replace(entry, withDraftRepeat({ ...entry.task, ...draftMarks(entry.task, draft), dueDate }, draft, today, boundary));
 }
 
-/** What a title typed is written with: its marks. */
-type Typed = Marks & { readonly text: string };
+/** What a title typed is written with: its labels. */
+type Typed = { readonly text: string; readonly labels: readonly string[] };
 
-/** A title as typed, with the priority and labels chosen for it, as the file is to get it. */
-function typed(doc: TaskDocument, text: string, priority: string | null, labels: readonly string[]): Typed {
-	const marked = typedMarks(taskTitle(text), priority, labels, doc.priorityPrefixes());
-	return { ...marked, text: taskTitle(marked.text) };
+/** A title as typed, with the labels chosen for it, as the file is to get it. */
+function typed(text: string, labels: readonly string[]): Typed {
+	return { text: taskTitle(text), labels };
 }
 
-/** What an edit writes: the draft's text, its priority or the one typed, and its labels, else the task's own, while there is none. */
-function draftMarks(doc: TaskDocument, task: Task, draft: TaskDraft): Typed {
-	return typed(doc, draft.text, draft.priority, draft.labels ?? task.labels);
+/** What an edit writes: the draft's text and its labels, else the task's own. */
+function draftMarks(task: Task, draft: TaskDraft): Typed {
+	return typed(draft.text, draft.labels ?? task.labels);
 }
 
 /**
@@ -492,11 +476,10 @@ export type CreatePlace =
 	| { kind: "slot"; slot: Slot };
 
 /**
- * A new task at `place`; `repeat` is set as `setRepeat` sets it, on a task or a subtask; a slot takes none. A priority,
- * chosen or typed, or `labels`: not both. `own`, the task's projects whatever the place's; a subtask takes none.
+ * A new task at `place`; `repeat` is set as `setRepeat` sets it, on a task or a subtask; a slot takes none. `own`, the task's projects whatever the place's; a subtask takes none.
  */
-export function createInPlace(doc: TaskDocument, typedText: string, priority: string | null, place: CreatePlace, today: LocalDate, boundary: DayBoundary, repeat?: RepeatRule | null, labels: readonly string[] = [], own?: readonly string[]): TaskDocument {
-	const { text, ...marks } = typed(doc, typedText, priority, labels);
+export function createInPlace(doc: TaskDocument, typedText: string, place: CreatePlace, today: LocalDate, boundary: DayBoundary, repeat?: RepeatRule | null, labels: readonly string[] = [], own?: readonly string[]): TaskDocument {
+	const { text, ...marks } = typed(typedText, labels);
 	const projects = uniqueNames(own ?? []);
 	switch (place.kind) {
 		case "subtask":

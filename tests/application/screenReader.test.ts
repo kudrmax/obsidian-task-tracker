@@ -79,7 +79,7 @@ describe("TaskService.reader: one read of the file, answered at once", () => {
 	it("within another filter: at once, over the same read, as a reader made under that filter", async () => {
 		const { store, svc } = service();
 		const reader = await svc.reader();
-		await svc.create({ text: "Written after the read", placement: { kind: "inbox" }, priority: null });
+		await svc.create({ text: "Written after the read", placement: { kind: "inbox" } });
 		const reads = store.reads;
 		const filtered = reader.within("project:Отчёты");
 		const back = filtered.within(null);

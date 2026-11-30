@@ -201,17 +201,11 @@ describe("Best task marks its answer with the label set", () => {
 		expect(result.kind === "task" && result.task.title).toBe("Pay rent");
 	});
 
-	it("is refused where the menu would refuse it (a task with a priority): nothing changes, the popup says so", async () => {
+	it("marks a task whose title starts with p1 like any other (issue #73: no priority keeps labels off)", async () => {
 		const r = rig({ text: FILE, settings: settingsWith("Focus") });
-		const result = await answered(r, "Sign the lease");
-		expect(r.store.text).toBe(FILE);
-		expect(result).toMatchObject({ kind: "task", notice: "Couldn't add the label Focus to this task." });
-	});
-
-	it("names the label as the screen shows it in the refusal", async () => {
-		const r = rig({ text: FILE, settings: settingsWith("Good_fun") });
-		const result = await answered(r, "Sign the lease");
-		expect(result).toMatchObject({ kind: "task", notice: "Couldn't add the label Good fun to this task." });
+		const result = await answered(r, "p1 Sign the lease");
+		expect(r.store.text).toContain("- [ ] p1 Sign the lease #label/Focus\n");
+		expect(result).toMatchObject({ kind: "task", notice: null });
 	});
 
 	it("leaves it on a chosen task that has it already and takes it off the others", async () => {

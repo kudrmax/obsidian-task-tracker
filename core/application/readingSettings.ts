@@ -1,13 +1,12 @@
-import { sameLabels, sameLevels, type TaskCalendarSettings } from "../settings";
+import { sameLabels, type TaskCalendarSettings } from "../settings";
 import type { ShownChange } from "./contracts";
 import { readingKey } from "./documentText";
 
-/** The tasks are read anew: the file, its names or its marks changed, or the colours its levels and labels paint the cards with. */
+/** The tasks are read anew: the file, its names or its marks changed, or the colours its labels paint the cards with. */
 export function readsAnew(before: TaskCalendarSettings, after: TaskCalendarSettings): boolean {
 	return (
 		before.tasksFile !== after.tasksFile ||
 		readingKey(before) !== readingKey(after) ||
-		!sameLevels(before.priorities, after.priorities) ||
 		!sameLabels(before.labels, after.labels)
 	);
 }
@@ -24,7 +23,6 @@ export function shownChange(before: TaskCalendarSettings, after: TaskCalendarSet
 			before.soonSplit !== after.soonSplit ||
 			before.groups.ungrouped !== after.groups.ungrouped ||
 			!same(before.groups.presets, after.groups.presets) ||
-			!sameLevels(before.priorities, after.priorities) ||
 			!sameLabels(before.labels, after.labels) ||
 			before.labelPaint !== after.labelPaint,
 		cards: before.cardHeight !== after.cardHeight || before.cardGap !== after.cardGap,

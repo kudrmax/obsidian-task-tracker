@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PriorityLevel, SecretField } from "../../core/application/contracts";
+import type { LabelLevel, SecretField } from "../../core/application/contracts";
 import { SettingsServiceImpl } from "../../core/application/SettingsServiceImpl";
 import { CLEAR_COLOR } from "../../core/domain/Label";
 import { DEFAULT_SETTINGS, settingsFrom, type TaskCalendarSettings } from "../../core/settings";
@@ -26,14 +26,14 @@ describe("the form's answers", () => {
 		expect(service({ google: { ...DEFAULT_SETTINGS.google, refreshToken: "token" } }).svc.form().googleLoggedIn).toBe(true);
 	});
 
-	it("reads a colour code typed and left: none for no colour or the one the level or label has", () => {
+	it("reads a colour code typed and left: none for no colour or the one the label has", () => {
 		const shades = { red: "#FF453A", orange: "#FF9F0A", yellow: "#FFD60A", green: "#30D158", teal: "#40C8E0", blue: "#0A84FF" } as const;
-		const { svc } = service({ priorities: [{ prefix: "p1", color: "red" }], labels: [{ name: "A", color: "#123456", titlePrefix: "" }] });
-		expect(svc.typedColour("level", 0, "#ff453a", shades)).toBeNull();
-		expect(svc.typedColour("level", 0, "0a84ff", shades)).toBe("blue");
-		expect(svc.typedColour("level", 0, "nope", shades)).toBeNull();
-		expect(svc.typedColour("label", 0, "#123456", shades)).toBeNull();
-		expect(svc.typedColour("label", 0, "#654321", shades)).toBe("#654321");
+		const { svc } = service({ labels: [{ name: "A", color: "#123456", titlePrefix: "" }, { name: "B", color: "red", titlePrefix: "" }] });
+		expect(svc.typedColour(1, "#ff453a", shades)).toBeNull();
+		expect(svc.typedColour(1, "0a84ff", shades)).toBe("blue");
+		expect(svc.typedColour(1, "nope", shades)).toBeNull();
+		expect(svc.typedColour(0, "#123456", shades)).toBeNull();
+		expect(svc.typedColour(0, "#654321", shades)).toBe("#654321");
 	});
 });
 
@@ -134,9 +134,10 @@ describe("a list's name refused", () => {
 describe("a label with no colour", () => {
 	const shades = { red: "#FF453A", orange: "#FF9F0A", yellow: "#FFD60A", green: "#30D158", teal: "#40C8E0", blue: "#0A84FF" } as const;
 
-	it("offers each colour group its swatches: labels the presets and clear, priorities the presets alone", () => {
+	it("offers the labels the presets and clear, and no priorities (issue #73)", () => {
 		const form = service().svc.form();
-		expect(form.levelSwatches).toEqual(["red", "orange", "yellow", "green", "teal", "blue"]);
+		expect(form).not.toHaveProperty("levelSwatches");
+		expect(form).not.toHaveProperty("priorities");
 		expect(form.labelSwatches).toEqual(["red", "orange", "yellow", "green", "teal", "blue", CLEAR_COLOR]);
 	});
 
@@ -156,7 +157,7 @@ describe("a label with no colour", () => {
 	});
 
 	it("is never the colour Add label picks, even when every preset is taken", async () => {
-		const taken = ["red", "orange", "yellow", "green", "teal", "blue"].map((color, i) => ({ name: `L${i}`, color: color as PriorityLevel["color"], titlePrefix: "" }));
+		const taken = ["red", "orange", "yellow", "green", "teal", "blue"].map((color, i) => ({ name: `L${i}`, color: color as LabelLevel["color"], titlePrefix: "" }));
 		const { svc, now } = service({ labels: [{ name: "Skip", color: CLEAR_COLOR, titlePrefix: "" }, ...taken] });
 		await svc.addLabel();
 		expect(now().labels[now().labels.length - 1].color).toBe("red");
@@ -167,9 +168,9 @@ describe("a label with no colour", () => {
 
 	it("an emptied code field writes nothing: the label keeps its colour, clear or not", () => {
 		const { svc } = service({ labels: [{ name: "Skip", color: CLEAR_COLOR, titlePrefix: "" }, { name: "Focus", color: "blue", titlePrefix: "" }] });
-		expect(svc.typedColour("label", 0, "", shades)).toBeNull();
-		expect(svc.typedColour("label", 1, "  ", shades)).toBeNull();
-		expect(svc.typedColour("label", 0, "#123456", shades)).toBe("#123456");
+		expect(svc.typedColour(0, "", shades)).toBeNull();
+		expect(svc.typedColour(1, "  ", shades)).toBeNull();
+		expect(svc.typedColour(0, "#123456", shades)).toBe("#123456");
 	});
 });
 
@@ -237,56 +238,6 @@ describe("the timeline's zoom levels", () => {
 		for (const text of ["", "28, x", "0", "28:"]) await svc.setZoomLevels(text);
 		expect(now().zoomLevels).toEqual([{ hourPx: 28 }, { hourPx: 56 }]);
 		expect(writes()).toBe(2);
-	});
-});
-
-describe("editing the priority levels", () => {
-	const DEFAULT: readonly PriorityLevel[] = [
-		{ prefix: "p1", color: "red" },
-		{ prefix: "p2", color: "orange" },
-	];
-
-	it("keeps a prefix just typed when a level is added or removed right after", async () => {
-		const added = service({ priorities: DEFAULT });
-		await added.svc.renameLevel(0, " high ");
-		await added.svc.addLevel();
-		expect(added.now().priorities.map((l) => l.prefix)).toEqual(["high", "p2", "p3"]);
-		const removed = service({ priorities: DEFAULT });
-		await removed.svc.renameLevel(0, "high");
-		await removed.svc.removeLevel(1);
-		expect(removed.now().priorities).toEqual([{ prefix: "high", color: "red" }]);
-	});
-
-	it("adds the next free prefix in the first unused colour, and recolours a level", async () => {
-		const { svc, now } = service({ priorities: [{ prefix: "p3", color: "red" }] });
-		await svc.addLevel();
-		expect(now().priorities[1]).toEqual({ prefix: "p2", color: "orange" });
-		await svc.recolourLevel(1, "blue");
-		expect(now().priorities[1].color).toBe("blue");
-		await svc.recolourLevel(1, "#123456");
-		expect(now().priorities[1].color).toBe("#123456");
-	});
-
-	it("adds in the first colour when every colour is taken", async () => {
-		const all = (["red", "orange", "yellow", "green", "teal", "blue"] as const).map((color, i) => ({ prefix: `p${i + 1}`, color }));
-		const { svc, now } = service({ priorities: all });
-		await svc.addLevel();
-		expect(now().priorities[6]).toEqual({ prefix: "p7", color: "red" });
-	});
-});
-
-describe("moving a priority level", () => {
-	it("puts the level at its new place, the others keeping their order", async () => {
-		const levels = [
-			{ prefix: "p1", color: "red" },
-			{ prefix: "p2", color: "orange" },
-			{ prefix: "p3", color: "blue" },
-		] as const;
-		const { svc, now } = service({ priorities: [...levels] });
-		await svc.moveLevel(2, 0);
-		expect(now().priorities).toEqual([levels[2], levels[0], levels[1]]);
-		await svc.moveLevel(0, 2);
-		expect(now().priorities).toEqual([...levels]);
 	});
 });
 

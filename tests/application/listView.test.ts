@@ -16,7 +16,6 @@ const item = (text: string, group: GroupName, subtasks: readonly TaskItem[] = []
 			repeat: null,
 			open: true,
 			repeatable: true,
-			priority: null,
 			group,
 			subtasks,
 			progress: null,

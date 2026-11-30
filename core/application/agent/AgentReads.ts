@@ -8,7 +8,6 @@ import {
 	type DayService,
 	labelTitle,
 	NO_DAY_EVENTS,
-	type PriorityLevel,
 	type ProjectsNodeId,
 	type ProjectsSection,
 	repeatSentence,
@@ -300,7 +299,7 @@ export class AgentReads {
 		return { section: this.s.tasks.listName(item.key.section), line: item.key.raw, pending: true, note: PENDING_NOTE };
 	}
 
-	/** The commands, the words, and Max's priority levels and labels in their order. */
+	/** The commands, the words, and Max's labels in their order. */
 	async help(): Promise<WireHelp> {
 		const page = await this.s.assistant.page();
 		const assistantLabels = page.prompts.flatMap((prompt) =>
@@ -316,7 +315,6 @@ export class AgentReads {
 			options: HELP_OPTIONS,
 			places: HELP_PLACES,
 			statuses: HELP_STATUSES,
-			priorities: this.s.tasks.priorityLevels().map((level, i) => ({ name: level.prefix, rank: i + 1 })),
 			labels: this.s.tasks.labelLevels().map((label) => labelTitle(label.name)),
 			assistantLabels,
 			notes: HELP_NOTES,
@@ -404,7 +402,6 @@ export class AgentReads {
 	 * `top`, a task, whose section it names (a subtask stands in its task's).
 	 */
 	private subtask(item: TaskItem, step: TaskItem | null, all: boolean, ridesOn?: LocalDate, top = false): WireTask {
-		const levels = this.s.tasks.priorityLevels();
 		const subs = all ? item.allSubtasks : item.subtasks;
 		return present({
 			ref: this.book.refOf(item.key),
@@ -421,7 +418,6 @@ export class AgentReads {
 			),
 			reminder: mapNull(item.slot, () => REMINDER[item.reminder]),
 			section: top ? item.group : null,
-			priority: mapNull(item.priority, (level) => ({ name: level.prefix, rank: rankOf(levels, level) })),
 			labels: item.labels.map((label) => labelTitle(label.name)),
 			repeat: mapNull(item.repeat, repeatSentence),
 			description: item.description,
@@ -494,11 +490,6 @@ function withoutRefs(task: WireTask): WireTask {
 /** Every task and subtask of these, at every depth, closed ones too. */
 function everyTask(items: readonly TaskItem[]): TaskItem[] {
 	return items.flatMap((item) => [item, ...everyTask(item.allSubtasks)]);
-}
-
-/** A level's place in the settings' order, 1 the highest. */
-function rankOf(levels: readonly PriorityLevel[], level: PriorityLevel): number {
-	return levels.findIndex((l) => l.prefix === level.prefix) + 1;
 }
 
 /** The titles from below a task down to its subtask `id`, that one last; none when it is not among them. */

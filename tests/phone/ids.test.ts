@@ -61,7 +61,7 @@ describe("a task's id through the door", () => {
 	it("stays through writes of every kind, made in separate calls", () => {
 		const app = new App();
 		const before = Object.fromEntries(app.items().map((i) => [i.title, i.id]));
-		app.call("tasks.setPriority", app.item("A").key, "p1");
+		app.call("tasks.setStatus", app.item("A").key, "inProgress");
 		app.call("tasks.moveToEnd", app.item("A").key, "backlog");
 		app.call("tasks.nest", app.item("Idea").key, app.item("Parent").key, null);
 		app.call("tasks.setStatus", app.item("Child").key, "done");
@@ -83,7 +83,7 @@ describe("a task's id through the door", () => {
 	it("gives a task made a new id and takes a removed one's away", () => {
 		const app = new App();
 		const before = new Set(app.items().map((i) => i.id));
-		app.call("tasks.createInPlace", "Fresh", null, { kind: "list", list: "inbox", group: null, before: null });
+		app.call("tasks.createInPlace", "Fresh", { kind: "list", list: "inbox", group: null, before: null });
 		expect(before.has(app.item("Fresh").id)).toBe(false);
 		const a = app.item("A");
 		app.call("tasks.remove", a.key);
@@ -137,9 +137,9 @@ describe("a task's id through the door", () => {
 
 	it("answers a task made by tasks.createWithId with its key and id; tasks.createInPlace still answers the key", () => {
 		const app = new App();
-		const made = app.call("tasks.createWithId", "Fresh", null, { kind: "list", list: "inbox", group: null, before: null }).result as { key: unknown; id: string };
+		const made = app.call("tasks.createWithId", "Fresh", { kind: "list", list: "inbox", group: null, before: null }).result as { key: unknown; id: string };
 		expect(made).toEqual({ key: app.item("Fresh").key, id: app.item("Fresh").id });
-		const key = app.call("tasks.createInPlace", "Plain", null, { kind: "list", list: "inbox", group: null, before: null }).result;
+		const key = app.call("tasks.createInPlace", "Plain", { kind: "list", list: "inbox", group: null, before: null }).result;
 		expect(key).toEqual(app.item("Plain").key);
 		expect(app.item("Fresh").id).toBe(made.id);
 	});

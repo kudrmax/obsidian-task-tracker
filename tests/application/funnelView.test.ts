@@ -124,9 +124,9 @@ describe("writes under a filter", () => {
 
 	it("a task typed at a list's end goes after the last shown one, with the project given", async () => {
 		const { svc, store } = setup();
-		await svc.createInPlace("Новая стрижка", null, { kind: "list", list: "inbox", group: null, before: null }, null, [], "Стиль, внешность", STYLE);
+		await svc.createInPlace("Новая стрижка", { kind: "list", list: "inbox", group: null, before: null }, null, [], "Стиль, внешность", STYLE);
 		expect(store.text).toContain("- [ ] Купить кроссовки 🗂️ Гардероб\n- [ ] Новая стрижка 🗂️ Стиль, внешность\n- [ ] Позвонить другу");
-		await svc.createInPlace("Пусто", null, { kind: "day", date: T, group: null, before: null }, null, [], null, STYLE);
+		await svc.createInPlace("Пусто", { kind: "day", date: T, group: null, before: null }, null, [], null, STYLE);
 		expect(store.text).toContain("- [ ] Утренняя зарядка\n- [ ] Пусто 📅");
 	});
 
@@ -475,7 +475,7 @@ describe("by project", () => {
 		const keys = await svc.dropInProjects([shoes.drop], { kind: "task", group: null, before: null }, STYLE);
 		expect(keys).toHaveLength(1);
 		expect(store.text).toContain("- [ ] Купить кроссовки 🗂️ Стиль, внешность\n");
-		await svc.createInPlace("Шляпа", null, { kind: "projects", group: "project:Гардероб", before: null, node: STYLE }, null, [], "Гардероб");
+		await svc.createInPlace("Шляпа", { kind: "projects", group: "project:Гардероб", before: null, node: STYLE }, null, [], "Гардероб");
 		expect(store.text).toContain("- [ ] Шляпа 🗂️ Гардероб\n");
 		expect((await svc.projectsScreen()).selected).toBe("all");
 	});

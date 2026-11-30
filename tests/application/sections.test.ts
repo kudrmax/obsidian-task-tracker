@@ -1020,7 +1020,6 @@ const item = (text: string, group: GroupName): TaskItem => onDay({
 	repeat: null,
 	open: true,
 	repeatable: true,
-	priority: null,
 	group,
 	subtasks: [],
 	progress: null,

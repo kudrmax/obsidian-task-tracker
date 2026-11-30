@@ -57,7 +57,7 @@ describe("changing a subtask", () => {
 });
 
 describe("adding a subtask", () => {
-	const draft = (placement: Parameters<typeof placeTask>[2]["placement"]) => ({ text: " Bag ", placement, priority: null });
+	const draft = (placement: Parameters<typeof placeTask>[2]["placement"]) => ({ text: " Bag ", placement });
 
 	it("puts it last under the task, at its subtasks' indent", () => {
 		const doc = parse(TRIP);
@@ -85,9 +85,9 @@ describe("adding a subtask", () => {
 	it("edited on the sheet, a subtask keeps its place and only its due date follows the placement", () => {
 		const doc = parse("## Soon\n- [ ] S\n\t- [ ] Bag 📅 2026-11-03\n");
 		const bag = doc.find("soon", 0, [0])!;
-		expect(placeTask(doc, bag, { text: "Bag2", placement: { kind: "date", date: D }, priority: null }, T).serialize()).toBe("## Soon\n- [ ] S\n\t- [ ] Bag2 📅 2026-11-03\n");
-		expect(placeTask(doc, bag, { text: "Bag", placement: { kind: "now" }, priority: null }, T).serialize()).toBe("## Soon\n- [ ] S\n\t- [ ] Bag 📅 2026-10-30\n");
-		expect(placeTask(doc, bag, { text: "Bag", placement: { kind: "inbox" }, priority: null }, T).serialize()).toBe("## Soon\n- [ ] S\n\t- [ ] Bag\n");
+		expect(placeTask(doc, bag, { text: "Bag2", placement: { kind: "date", date: D } }, T).serialize()).toBe("## Soon\n- [ ] S\n\t- [ ] Bag2 📅 2026-11-03\n");
+		expect(placeTask(doc, bag, { text: "Bag", placement: { kind: "now" } }, T).serialize()).toBe("## Soon\n- [ ] S\n\t- [ ] Bag 📅 2026-10-30\n");
+		expect(placeTask(doc, bag, { text: "Bag", placement: { kind: "inbox" } }, T).serialize()).toBe("## Soon\n- [ ] S\n\t- [ ] Bag\n");
 	});
 });
 

@@ -27,7 +27,7 @@ import type {
 	TaskStep,
 } from "./contracts";
 import { dropMoves, type DropMove, readDrop } from "./drops";
-import { tileStatus, toggledLabels, toggledPriority } from "./menus";
+import { tileStatus, toggledLabels } from "./menus";
 import type { Read, Snapshot, TaskReads } from "./TaskReads";
 import type { Operation, TaskRules } from "./TaskRules";
 import { droppedSpan } from "./TimelineSpans";
@@ -86,19 +86,19 @@ export class TaskWrites {
 		return nothing(this.rules.createAtTime(date, start, text));
 	}
 
-	createInPlace(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Write<TaskKey | null> {
-		const write = this.createWithId(text, priority, place, repeat, labels, project, filter, description);
+	createInPlace(text: string, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Write<TaskKey | null> {
+		const write = this.createWithId(text, place, repeat, labels, project, filter, description);
 		return { operation: write.operation, answer: (change) => write.answer(change)?.key ?? null };
 	}
 
-	createWithId(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Write<CreatedTask | null> {
+	createWithId(text: string, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Write<CreatedTask | null> {
 		return {
 			operation: this.rules.withDescription(
 				place.kind === "projects"
-					? this.createInProjects(text, priority, place, repeat, labels, project)
+					? this.createInProjects(text, place, repeat, labels, project)
 					: filter !== null && filter !== undefined && !this.rules.isBlank(text)
-						? (doc, today, settings, boundary) => this.rules.placeNew(text, priority, shownPlace(doc, place, this.reads.shownTest(filter, doc), today), repeat, labels, project)(doc, today, settings, boundary)
-						: this.rules.createInPlace(text, priority, place, repeat, labels, project),
+						? (doc, today, settings, boundary) => this.rules.placeNew(text, shownPlace(doc, place, this.reads.shownTest(filter, doc), today), repeat, labels, project)(doc, today, settings, boundary)
+						: this.rules.createInPlace(text, place, repeat, labels, project),
 				description,
 			),
 			answer: (change) => {
@@ -109,12 +109,12 @@ export class TaskWrites {
 	}
 
 	/** A task typed in the Projects list: its place read off the screen as the file then stands (`projectsNewPlace`). */
-	private createInProjects(text: string, priority: string | null, place: ProjectsPlace, repeat: RepeatRule | null | undefined, labels: readonly string[], project: string | readonly string[] | null | undefined): Operation | null {
+	private createInProjects(text: string, place: ProjectsPlace, repeat: RepeatRule | null | undefined, labels: readonly string[], project: string | readonly string[] | null | undefined): Operation | null {
 		if (this.rules.isBlank(text)) return null;
 		return (doc, today, settings, boundary) => {
 			const view = this.reads.projectsScreen({ text: "", doc, today, boundary }, place.node);
 			const at = projectsNewPlace(view, doc, (key) => this.rules.entryOf(doc, key), place, today);
-			return this.rules.placeNew(text, priority, at, repeat, labels, project)(doc, today, settings, boundary);
+			return this.rules.placeNew(text, at, repeat, labels, project)(doc, today, settings, boundary);
 		};
 	}
 
@@ -157,10 +157,6 @@ export class TaskWrites {
 
 	setDueDate(key: TaskKey, date: LocalDate | null): Write<void> {
 		return nothing(this.rules.setDueDate(key, date));
-	}
-
-	setPriority(key: TaskKey, priority: string | null): Write<void> {
-		return nothing(this.rules.setPriority(key, priority));
 	}
 
 	setLabels(key: TaskKey, labels: readonly string[]): Write<TaskItem | null> {
@@ -263,17 +259,6 @@ export class TaskWrites {
 
 	setReminder(key: TaskKey, reminder: ReminderKind): Write<void> {
 		return nothing(this.rules.setReminder(key, reminder));
-	}
-
-	/** No task picked reads and writes nothing. */
-	togglePriority(keys: readonly TaskKey[], prefix: string): Read<Write<void>> {
-		return { reads: keys.length > 0, answer: (s) => (s ? this.togglePriorityOf(s, keys, prefix) : nothing(null)) };
-	}
-
-	private togglePriorityOf(s: Snapshot, keys: readonly TaskKey[], prefix: string): Write<void> {
-		const priority = toggledPriority(this.reads.itemsAt(s, keys), prefix);
-		if (keys.length === 1) return this.setPriority(keys[0], priority);
-		return this.applyAll(keys.map((key) => ({ key, change: { kind: "priority", priority } })));
 	}
 
 	/** No task picked reads and writes nothing. */

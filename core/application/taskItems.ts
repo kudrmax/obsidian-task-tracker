@@ -1,10 +1,8 @@
 import { canPostpone, canRemoveDue, dayOfTask } from "../domain/Days";
 import { descriptionMarkdown } from "../domain/description";
 import { type LabelLevel, prefixedTitle } from "../domain/Label";
-import type { PriorityLevel } from "../domain/Priority";
-import { markChoices } from "../domain/Marks";
 import { DayBoundary } from "../domain/DayBoundary";
-import { dayOf, hasOpenSubtask, marksOfTask } from "../domain/operations";
+import { dayOf, hasOpenSubtask } from "../domain/operations";
 import { repeatDay } from "../domain/RepeatDraft";
 import { repeatable } from "../domain/queries";
 import { canRemind, isOpen, type LocalDate } from "../domain/Task";
@@ -23,24 +21,22 @@ function progressOf(entry: TaskEntry): SubtaskProgress | null {
 }
 
 
-/** How the items read the settings: the level of a prefix, the labels of names in the settings' order. */
+/** How the items read the settings: the labels of names in the settings' order. */
 export interface ItemLevels {
-	levelOf(prefix: string): PriorityLevel | null;
 	labelsOf(names: readonly string[]): readonly LabelLevel[];
 	/** A task's projects as the screen shows them, by their names. */
 	projectsOf(names: readonly string[]): readonly ProjectRef[];
 }
 
-const NO_LEVELS: ItemLevels = { levelOf: () => null, labelsOf: () => [], projectsOf: () => [] };
+const NO_LEVELS: ItemLevels = { labelsOf: () => [], projectsOf: () => [] };
 
 /**
- * The levels and labels in the settings' order, a level only by a usable prefix, a label by a usable name; `prefixes`
+ * The labels in the settings' order, a label by a usable name; `prefixes`
  * false: the labels show no prefix before a title (the phone's door: the app shows titles as written).
  */
-export function itemLevels(levels: readonly PriorityLevel[], labels: readonly LabelLevel[], projectOf: (name: string) => ProjectRef = (name) => ({ name, path: [name], note: null, canOpenNote: false, mark: true, folder: false }), prefixes = true): ItemLevels {
+export function itemLevels(labels: readonly LabelLevel[], projectOf: (name: string) => ProjectRef = (name) => ({ name, path: [name], note: null, canOpenNote: false, mark: true, folder: false }), prefixes = true): ItemLevels {
 	const shown = prefixes ? labels : labels.map((label) => ({ ...label, titlePrefix: "" }));
 	return {
-		levelOf: (prefix) => levels.find((l) => l.prefix === prefix) ?? null,
 		labelsOf: (names) => shown.filter((l) => names.includes(l.name)),
 		projectsOf: (names) => names.map(projectOf),
 	};
@@ -95,10 +91,7 @@ interface DrawnStep {
 
 /** The task as the UI sees it on `today`; `parent`, the task a subtask sits under; `boundary`, where the day begins; `drawn`, the step of a folded task above it. */
 export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = NO_LEVELS, parent: TaskEntry | null = null, boundary: DayBoundary = DayBoundary.MIDNIGHT, drawn: DrawnStep | null = null): TaskItem {
-	const marks = marksOfTask(entry.task);
-	const choices = markChoices(marks);
-	const priority = marks.priority === null ? null : levels.levelOf(marks.priority);
-	const labels = levels.labelsOf(marks.labels);
+	const labels = levels.labelsOf(entry.task.labels);
 	const open = isOpen(entry.task.status);
 	const collapsed = entry.task.collapsed && hasOpenSubtask(entry);
 	const shown = collapsed && open ? nextStep(entry) : null;
@@ -106,9 +99,9 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 	const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
 	const description = descriptionMarkdown(entry);
 	const step = shown && itemWithId(allSubtasks, shown.id);
-	const colors = markColors(priority, labels);
+	const colors = markColors(labels);
 	const own = { text: entry.task.text, title: plainText(entry.task.text), labels, status: entry.task.status, description, colors };
-	const cardColors = step ? markColors(priority ?? step.priority, levels.labelsOf([...labels, ...step.labels].map((label) => label.name))) : colors;
+	const cardColors = step ? markColors(levels.labelsOf([...labels, ...step.labels].map((label) => label.name))) : colors;
 	const projects = levels.projectsOf(entry.projects);
 	return {
 		id: entry.id,
@@ -124,7 +117,6 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 		repeat: entry.task.repeat?.rule ?? null,
 		open,
 		repeatable: repeatable(entry),
-		priority,
 		labels,
 		colors,
 		group: entry.group,
@@ -138,8 +130,6 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 			postpone: canPostpone(entry.section),
 			removeDue: canRemoveDue(entry.task.dueDate, today),
 			remind: canRemind(entry.task.slot),
-			setPriority: choices.priority,
-			setLabels: choices.labels,
 			stop: entry.task.repeat !== null && repeatable(entry),
 			addDescription: description === null,
 			fold: hasOpenSubtask(entry),

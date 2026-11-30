@@ -1,7 +1,6 @@
 import { repeatRow } from "./repeatWords";
 import { addDays } from "../domain/LocalDate";
 import type { LabelLevel } from "../domain/Label";
-import type { PriorityLevel } from "../domain/Priority";
 import { type LocalDate, nextProgress, REMINDER_KINDS, type SectionKey, type TaskStatus } from "../domain/Task";
 import { projectKey } from "../domain/Project";
 import { NO_PROJECT } from "./projects";
@@ -14,39 +13,16 @@ import { type BulkActionId, type MenuContext, type MenuOf, menuActions, statusOf
 import { type SectionOffer, sectionChoice } from "./sections";
 import { isUnder, keyId } from "./taskKeys";
 
-/** The tasks a priority may be set on: those without labels. */
-function priorityHolders(items: readonly TaskItem[]): readonly TaskItem[] {
-	return items.filter((item) => item.can.setPriority);
-}
-
-/** The tasks labels may be put on: those without a priority. */
-function labelHolders(items: readonly TaskItem[]): readonly TaskItem[] {
-	return items.filter((item) => item.can.setLabels);
-}
-
-/** The level is on: every task that may have a priority has this one. */
-export function levelOn(items: readonly TaskItem[], prefix: string): boolean {
-	const holders = priorityHolders(items);
-	return holders.length > 0 && holders.every((item) => item.priority?.prefix === prefix);
-}
-
-/** A tap on a level: off for them all when it is on, else it goes on them all. */
-export function toggledPriority(items: readonly TaskItem[], prefix: string): string | null {
-	return levelOn(items, prefix) ? null : prefix;
-}
-
-/** The label is on: every task that may carry labels has it. */
+/** The label is on: every task has it. */
 export function labelOn(items: readonly TaskItem[], name: string): boolean {
-	const holders = labelHolders(items);
-	return holders.length > 0 && holders.every((item) => item.labels.some((label) => label.name === name));
+	return items.length > 0 && items.every((item) => item.labels.some((label) => label.name === name));
 }
 
-/** A tap on a label: each task's labels after it, in the order given. On, it goes off them all; else it goes last on each that lacks it. A task that may carry none keeps its own. */
+/** A tap on a label: each task's labels after it, in the order given. On, it goes off them all; else it goes last on each that lacks it. */
 export function toggledLabels(items: readonly TaskItem[], name: string): readonly (readonly string[])[] {
 	const on = labelOn(items, name);
 	return items.map((item) => {
 		const names = item.labels.map((label) => label.name);
-		if (!item.can.setLabels) return names;
 		if (on) return names.filter((n) => n !== name);
 		return names.includes(name) ? names : [...names, name];
 	});
@@ -210,7 +186,7 @@ export function projectPage(chosen: readonly (readonly ProjectRef[])[], known: r
 }
 
 /** The menu's groups top to bottom, the same in every frontend. */
-export const MENU_GROUPS: readonly MenuGroupId[] = ["statuses", "levels", "labels", "moves", "edits", "opens", "remove"];
+export const MENU_GROUPS: readonly MenuGroupId[] = ["statuses", "labels", "moves", "edits", "opens", "remove"];
 
 /** The rule every task shares, none when they differ. */
 function sharedRule(items: readonly TaskItem[]): RepeatRule | null {
@@ -229,12 +205,12 @@ function repeatOf(items: readonly TaskItem[], today: LocalDate): MenuRepeatOf {
  * asks first. Which actions stand where is the table's (`TASK_ACTIONS`); `placements`, each task's place, light Pick a
  * date's list tiles.
  */
-export function taskMenu(items: readonly TaskItem[], today: LocalDate, levels: readonly PriorityLevel[], labels: readonly LabelLevel[], offer: SectionOffer | null, of: MenuOf = A_LIST_CARD, projects: readonly ProjectChoice[] = [], froms: readonly MenuFrom[] = [], placements: readonly Placement[] = [], places: readonly GroupedList[] = ENTRY_PLACES): TaskMenuModel {
+export function taskMenu(items: readonly TaskItem[], today: LocalDate, labels: readonly LabelLevel[], offer: SectionOffer | null, of: MenuOf = A_LIST_CARD, projects: readonly ProjectChoice[] = [], froms: readonly MenuFrom[] = [], placements: readonly Placement[] = [], places: readonly GroupedList[] = ENTRY_PLACES): TaskMenuModel {
 	const sections = menuSections(items, offer, of);
 	const statusFor = statusTasks(items, of, froms);
 	const project = menuProject(items, projects);
 	const moves = sharedMoves(items, today);
-	const ctx: MenuContext = { items, statusTasks: statusFor, of, today, sections, project, levels: levels.length, labels: labels.length };
+	const ctx: MenuContext = { items, statusTasks: statusFor, of, today, sections, project, labels: labels.length };
 	const layout = menuLayout(ctx, statusFor, moves);
 	const offered = offeredIds(layout);
 	const edits = OLD_EDITS.filter((id) => offered.has(id));
@@ -247,8 +223,7 @@ export function taskMenu(items: readonly TaskItem[], today: LocalDate, levels: r
 		statuses: menuStatuses(layout),
 		statusTasks: statusFor,
 		peek: of.kind === "task" && of.from !== "full" && statusFor[0]?.description != null ? statusFor[0] : null,
-		levels: { tiles: levels.map((level) => ({ level, on: levelOn(items, level.prefix) })), disabled: priorityHolders(items).length === 0 },
-		labels: { tiles: labels.map((label) => ({ label, on: labelOn(items, label.name) })), disabled: labelHolders(items).length === 0 },
+		labels: { tiles: labels.map((label) => ({ label, on: labelOn(items, label.name) })) },
 		moves,
 		removeDue: items.some((item) => item.can.removeDue),
 		dueDate: sharedDueDate(items),
@@ -263,13 +238,13 @@ export function taskMenu(items: readonly TaskItem[], today: LocalDate, levels: r
 }
 
 /** One task's menu: the table offers it only its own actions (`TaskMenuActionId`). */
-export function oneTaskMenu(item: TaskItem, today: LocalDate, levels: readonly PriorityLevel[], labels: readonly LabelLevel[], offer: SectionOffer | null, from: MenuFrom, projects: readonly ProjectChoice[] = [], placement?: Placement, places: readonly GroupedList[] = ENTRY_PLACES): TaskMenuModel<TaskMenuActionId> {
-	return taskMenu([item], today, levels, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places) as TaskMenuModel<TaskMenuActionId>;
+export function oneTaskMenu(item: TaskItem, today: LocalDate, labels: readonly LabelLevel[], offer: SectionOffer | null, from: MenuFrom, projects: readonly ProjectChoice[] = [], placement?: Placement, places: readonly GroupedList[] = ENTRY_PLACES): TaskMenuModel<TaskMenuActionId> {
+	return taskMenu([item], today, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places) as TaskMenuModel<TaskMenuActionId>;
 }
 
 /** The bulk menu: the table offers it only its own actions (`BulkActionId`). */
-export function bulkMenuOf(items: readonly TaskItem[], today: LocalDate, levels: readonly PriorityLevel[], labels: readonly LabelLevel[], offer: SectionOffer | null, projects: readonly ProjectChoice[] = [], froms: readonly MenuFrom[] = [], placements: readonly Placement[] = [], places: readonly GroupedList[] = ENTRY_PLACES): TaskMenuModel<BulkActionId> {
-	return taskMenu(items, today, levels, labels, offer, { kind: "bulk" }, projects, froms, placements, places) as TaskMenuModel<BulkActionId>;
+export function bulkMenuOf(items: readonly TaskItem[], today: LocalDate, labels: readonly LabelLevel[], offer: SectionOffer | null, projects: readonly ProjectChoice[] = [], froms: readonly MenuFrom[] = [], placements: readonly Placement[] = [], places: readonly GroupedList[] = ENTRY_PLACES): TaskMenuModel<BulkActionId> {
+	return taskMenu(items, today, labels, offer, { kind: "bulk" }, projects, froms, placements, places) as TaskMenuModel<BulkActionId>;
 }
 
 /** The picked tasks a lifted one carries along: all but itself and those under another picked one, which go with it. */

@@ -25,7 +25,6 @@ import {
 	rename,
 	setDueDate,
 	setLabels,
-	setPriority,
 	setReminder,
 	setSlot,
 	setRepeat,
@@ -49,7 +48,7 @@ function parse(text: string): TaskDocument {
 
 describe("newTask", () => {
 	it("builds a todo task and applies the patch", () => {
-		expect(newTask("A")).toEqual({ status: "todo", statusChar: " ", text: "A", dueDate: null, slot: null, reminder: "live", repeat: null, priority: null, labels: [], projects: [], collapsed: false, children: [] });
+		expect(newTask("A")).toEqual({ status: "todo", statusChar: " ", text: "A", dueDate: null, slot: null, reminder: "live", repeat: null, labels: [], projects: [], collapsed: false, children: [] });
 		expect(newTask("A", { dueDate: D }).dueDate).toBe(D);
 	});
 });
@@ -89,7 +88,7 @@ describe("createInPlace", () => {
 	it("list now, before a task, puts it right above that task, due today", () => {
 		const d = parseG(BASE);
 		const place = { kind: "list", list: "now", group: "Evening", before: d.tasks("now")[2], date: null } as const;
-		expect(createInPlace(d, "X", null, place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
+		expect(createInPlace(d, "X", place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
 			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n#### Evening\n- [ ] B\n- [ ] X 📅 2026-10-30\n- [ ] C\n\n## Soon\n- [ ] S\n\n## Done\n",
 		);
 	});
@@ -97,7 +96,7 @@ describe("createInPlace", () => {
 	it("list now, before null, goes last in the group", () => {
 		const d = parseG(BASE);
 		const place = { kind: "list", list: "now", group: "Evening", before: null, date: null } as const;
-		expect(createInPlace(d, "X", null, place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
+		expect(createInPlace(d, "X", place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
 			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n#### Evening\n- [ ] B\n- [ ] C\n- [ ] X 📅 2026-10-30\n\n## Soon\n- [ ] S\n\n## Done\n",
 		);
 	});
@@ -105,38 +104,38 @@ describe("createInPlace", () => {
 	it("list now, no group, before null, goes to the end of the list", () => {
 		const d = parseG("## Now\n- [ ] A\n#### Evening\n- [ ] B\n\n## Soon\n");
 		const place = { kind: "list", list: "now", group: null, before: null, date: null } as const;
-		expect(createInPlace(d, "X", null, place, T, DayBoundary.MIDNIGHT).serialize()).toBe("## Now\n- [ ] A\n- [ ] X 📅 2026-10-30\n#### Evening\n- [ ] B\n\n## Soon\n");
+		expect(createInPlace(d, "X", place, T, DayBoundary.MIDNIGHT).serialize()).toBe("## Now\n- [ ] A\n- [ ] X 📅 2026-10-30\n#### Evening\n- [ ] B\n\n## Soon\n");
 	});
 
 	it("list now with a task of another list as before goes to the end of the group", () => {
 		const d = parseG(BASE);
 		const place = { kind: "list", list: "now", group: "Evening", before: d.tasks("soon")[0], date: null } as const;
-		expect(createInPlace(d, "X", null, place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
+		expect(createInPlace(d, "X", place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
 			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n#### Evening\n- [ ] B\n- [ ] C\n- [ ] X 📅 2026-10-30\n\n## Soon\n- [ ] S\n\n## Done\n",
 		);
 	});
 
 	it("list now on a past day's column is due that day", () => {
 		const place = { kind: "list", list: "now", group: null, before: null, date: YESTERDAY } as const;
-		expect(createInPlace(parseG(BASE), "X", null, place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
+		expect(createInPlace(parseG(BASE), "X", place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
 			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n- [ ] X 📅 2026-10-29\n#### Evening\n- [ ] B\n- [ ] C\n\n## Soon\n- [ ] S\n\n## Done\n",
 		);
 	});
 
 	it("list soon on a later day's column is due that day; without a date it has none", () => {
 		const dated = { kind: "list", list: "soon", group: null, before: null, date: "2026-11-02" } as const;
-		expect(createInPlace(parseG(BASE), "X", null, dated, T, DayBoundary.MIDNIGHT).serialize()).toBe(
+		expect(createInPlace(parseG(BASE), "X", dated, T, DayBoundary.MIDNIGHT).serialize()).toBe(
 			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n#### Evening\n- [ ] B\n- [ ] C\n\n## Soon\n- [ ] S\n- [ ] X 📅 2026-11-02\n\n## Done\n",
 		);
 		const undated = { kind: "list", list: "soon", group: null, before: null, date: null } as const;
-		expect(createInPlace(parseG(BASE), "X", null, undated, T, DayBoundary.MIDNIGHT).serialize()).toBe(
+		expect(createInPlace(parseG(BASE), "X", undated, T, DayBoundary.MIDNIGHT).serialize()).toBe(
 			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n#### Evening\n- [ ] B\n- [ ] C\n\n## Soon\n- [ ] S\n- [ ] X\n\n## Done\n",
 		);
 	});
 
 	it("list inbox goes to the end of Inbox, without a due date or a slot", () => {
 		const place = { kind: "list", list: "inbox", group: null, before: null, date: D } as const;
-		expect(createInPlace(parseG(BASE), "X", null, place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
+		expect(createInPlace(parseG(BASE), "X", place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
 			"## Inbox\n- [ ] I\n- [ ] X\n\n## Now\n- [ ] A\n#### Evening\n- [ ] B\n- [ ] C\n\n## Soon\n- [ ] S\n\n## Done\n",
 		);
 	});
@@ -145,16 +144,16 @@ describe("createInPlace", () => {
 		const d = parseG("## Now\n- [ ] P\n  - [ ] S1\n  - [ ] S2\n- [ ] Q\n");
 		const parent = d.tasks("now")[0];
 		const before = { kind: "subtask", parent, before: parent.subtasks[1] } as const;
-		expect(createInPlace(d, "X", null, before, T, DayBoundary.MIDNIGHT).serialize()).toBe("## Now\n- [ ] P\n  - [ ] S1\n  - [ ] X\n  - [ ] S2\n- [ ] Q\n");
+		expect(createInPlace(d, "X", before, T, DayBoundary.MIDNIGHT).serialize()).toBe("## Now\n- [ ] P\n  - [ ] S1\n  - [ ] X\n  - [ ] S2\n- [ ] Q\n");
 		const last = { kind: "subtask", parent, before: null } as const;
-		expect(createInPlace(d, "X", null, last, T, DayBoundary.MIDNIGHT).serialize()).toBe("## Now\n- [ ] P\n  - [ ] S1\n  - [ ] S2\n  - [ ] X\n- [ ] Q\n");
+		expect(createInPlace(d, "X", last, T, DayBoundary.MIDNIGHT).serialize()).toBe("## Now\n- [ ] P\n  - [ ] S1\n  - [ ] S2\n  - [ ] X\n- [ ] Q\n");
 	});
 
 	it("a slot gives the same result as createAtTime", () => {
 		const slot = { date: T, start: 990, end: null };
 		const place = { kind: "slot", slot } as const;
 		for (const boundary of [DayBoundary.MIDNIGHT, new DayBoundary(4)]) {
-			expect(createInPlace(parseG(BASE), "X", null, place, T, boundary).serialize()).toBe(createAtTime(parseG(BASE), T, T, 990, "X", boundary).serialize());
+			expect(createInPlace(parseG(BASE), "X", place, T, boundary).serialize()).toBe(createAtTime(parseG(BASE), T, T, 990, "X", boundary).serialize());
 		}
 	});
 
@@ -162,16 +161,9 @@ describe("createInPlace", () => {
 		const rule = { kind: "afterDone", every: 1, unit: "week", days: [], dayOfMonth: null, from: null } as const;
 		const parseR = (text: string) => TaskDocument.parse(text, G, { ...M, repeat: "🔁" });
 		const d = parseR("## Now\n- [ ] P\n\n## Soon\n");
-		const sub = createInPlace(d, "X", null, { kind: "subtask", parent: d.tasks("now")[0], before: null }, T, DayBoundary.MIDNIGHT, rule);
-		const slot = createInPlace(parseR("## Now\n"), "X", null, { kind: "slot", slot: { date: T, start: 600, end: null } }, T, DayBoundary.MIDNIGHT, rule);
+		const sub = createInPlace(d, "X", { kind: "subtask", parent: d.tasks("now")[0], before: null }, T, DayBoundary.MIDNIGHT, rule);
+		const slot = createInPlace(parseR("## Now\n"), "X", { kind: "slot", slot: { date: T, start: 600, end: null } }, T, DayBoundary.MIDNIGHT, rule);
 		expect([sub.serialize(), slot.serialize()]).toEqual(["## Now\n- [ ] P\n\t- [ ] X 🔁 every week when done\n\n## Soon\n", "## Now\n- [ ] X ⏰ 2026-10-30 10:00 🔁 every week when done\n"]);
-	});
-
-	it("writes the priority before the text", () => {
-		const place = { kind: "list", list: "inbox", group: null, before: null, date: null } as const;
-		expect(createInPlace(parseG(BASE), "X", "p1", place, T, DayBoundary.MIDNIGHT).serialize()).toContain("- [ ] I\n- [ ] p1 X\n");
-		const slot = { kind: "slot", slot: { date: T, start: 600, end: null } } as const;
-		expect(createInPlace(parseG("## Now\n"), "X", "p2", slot, T, DayBoundary.MIDNIGHT).serialize()).toBe("## Now\n- [ ] p2 X ⏰ 2026-10-30 10:00\n");
 	});
 });
 
@@ -300,56 +292,56 @@ describe("placeTask", () => {
 	const BASE = "## Now\n- [ ] A\n\n## Soon\n- [ ] S\n\n## Done\n";
 
 	it("creates at the end of Soon without a due date", () => {
-		expect(placeTask(parse(BASE), null, { text: " New ", placement: { kind: "soon" }, priority: null }, T).serialize()).toBe("## Now\n- [ ] A\n\n## Soon\n- [ ] S\n- [ ] New\n\n## Done\n");
+		expect(placeTask(parse(BASE), null, { text: " New ", placement: { kind: "soon" } }, T).serialize()).toBe("## Now\n- [ ] A\n\n## Soon\n- [ ] S\n- [ ] New\n\n## Done\n");
 	});
 
 	it("creates at the end of Now, due today", () => {
-		expect(placeTask(parse(BASE), null, { text: "New", placement: { kind: "now" }, priority: null }, T).serialize()).toBe("## Now\n- [ ] A\n- [ ] New 📅 2026-10-30\n\n## Soon\n- [ ] S\n\n## Done\n");
+		expect(placeTask(parse(BASE), null, { text: "New", placement: { kind: "now" } }, T).serialize()).toBe("## Now\n- [ ] A\n- [ ] New 📅 2026-10-30\n\n## Soon\n- [ ] S\n\n## Done\n");
 	});
 
 	it("creates with a date today or earlier at the end of Now with the due date", () => {
-		expect(placeTask(parse(BASE), null, { text: "New", placement: { kind: "date", date: T }, priority: null }, T).serialize()).toBe("## Now\n- [ ] A\n- [ ] New 📅 2026-10-30\n\n## Soon\n- [ ] S\n\n## Done\n");
-		expect(placeTask(parse(BASE), null, { text: "New", placement: { kind: "date", date: "2026-10-01" }, priority: null }, T).serialize()).toBe("## Now\n- [ ] A\n- [ ] New 📅 2026-10-01\n\n## Soon\n- [ ] S\n\n## Done\n");
+		expect(placeTask(parse(BASE), null, { text: "New", placement: { kind: "date", date: T } }, T).serialize()).toBe("## Now\n- [ ] A\n- [ ] New 📅 2026-10-30\n\n## Soon\n- [ ] S\n\n## Done\n");
+		expect(placeTask(parse(BASE), null, { text: "New", placement: { kind: "date", date: "2026-10-01" } }, T).serialize()).toBe("## Now\n- [ ] A\n- [ ] New 📅 2026-10-01\n\n## Soon\n- [ ] S\n\n## Done\n");
 	});
 
 	it("creates with a date after today at the end of Soon with the due date", () => {
-		expect(placeTask(parse(BASE), null, { text: "New", placement: { kind: "date", date: D }, priority: null }, T).serialize()).toBe("## Now\n- [ ] A\n\n## Soon\n- [ ] S\n- [ ] New 📅 2026-11-03\n\n## Done\n");
+		expect(placeTask(parse(BASE), null, { text: "New", placement: { kind: "date", date: D } }, T).serialize()).toBe("## Now\n- [ ] A\n\n## Soon\n- [ ] S\n- [ ] New 📅 2026-11-03\n\n## Done\n");
 	});
 
 	it("creates with a slot and keeps it", () => {
-		expect(placeTask(parse(BASE), null, { text: "New", placement: { kind: "now" }, priority: null }, T, { date: T, start: 990, end: 1050 }).serialize()).toBe(
+		expect(placeTask(parse(BASE), null, { text: "New", placement: { kind: "now" } }, T, { date: T, start: 990, end: 1050 }).serialize()).toBe(
 			"## Now\n- [ ] A\n- [ ] New 📅 2026-10-30 ⏰ 2026-10-30 16:30-17:30\n\n## Soon\n- [ ] S\n\n## Done\n",
 		);
 	});
 
 	it("edits with the same placement in place, text only", () => {
 		const d = parse("## Now\n- [ ] A ⏰ 2026-10-30 10:00-11:00\n- [ ] B 📅 2026-11-03\n  - note\n- [ ] C\n\n## Soon\n- [ ] S\n");
-		expect(placeTask(d, d.tasks("now")[0], { text: "A2", placement: { kind: "now" }, priority: null }, T).serialize()).toBe("## Now\n- [ ] A2 ⏰ 2026-10-30 10:00-11:00\n- [ ] B 📅 2026-11-03\n  - note\n- [ ] C\n\n## Soon\n- [ ] S\n");
-		expect(placeTask(d, d.tasks("now")[1], { text: "B2", placement: { kind: "date", date: D }, priority: null }, T).serialize()).toBe("## Now\n- [ ] A ⏰ 2026-10-30 10:00-11:00\n- [ ] B2 📅 2026-11-03\n  - note\n- [ ] C\n\n## Soon\n- [ ] S\n");
-		expect(placeTask(d, d.tasks("soon")[0], { text: "S2", placement: { kind: "soon" }, priority: null }, T).serialize()).toBe("## Now\n- [ ] A ⏰ 2026-10-30 10:00-11:00\n- [ ] B 📅 2026-11-03\n  - note\n- [ ] C\n\n## Soon\n- [ ] S2\n");
+		expect(placeTask(d, d.tasks("now")[0], { text: "A2", placement: { kind: "now" } }, T).serialize()).toBe("## Now\n- [ ] A2 ⏰ 2026-10-30 10:00-11:00\n- [ ] B 📅 2026-11-03\n  - note\n- [ ] C\n\n## Soon\n- [ ] S\n");
+		expect(placeTask(d, d.tasks("now")[1], { text: "B2", placement: { kind: "date", date: D } }, T).serialize()).toBe("## Now\n- [ ] A ⏰ 2026-10-30 10:00-11:00\n- [ ] B2 📅 2026-11-03\n  - note\n- [ ] C\n\n## Soon\n- [ ] S\n");
+		expect(placeTask(d, d.tasks("soon")[0], { text: "S2", placement: { kind: "soon" } }, T).serialize()).toBe("## Now\n- [ ] A ⏰ 2026-10-30 10:00-11:00\n- [ ] B 📅 2026-11-03\n  - note\n- [ ] C\n\n## Soon\n- [ ] S2\n");
 	});
 
 	it("edits from now to soon: end of Soon, due date dropped, slot and children kept", () => {
 		const d = parse("## Now\n- [ ] A 📅 2026-11-03 ⏰ 2026-10-30 10:00-11:00\n  - note\n- [ ] B\n\n## Soon\n- [ ] S\n");
-		expect(placeTask(d, d.tasks("now")[0], { text: "A2", placement: { kind: "soon" }, priority: null }, T).serialize()).toBe(
+		expect(placeTask(d, d.tasks("now")[0], { text: "A2", placement: { kind: "soon" } }, T).serialize()).toBe(
 			"## Now\n- [ ] B\n\n## Soon\n- [ ] S\n- [ ] A2 ⏰ 2026-10-30 10:00-11:00\n  - note\n",
 		);
 	});
 
 	it("edits from soon to a date: due date set, section by the date", () => {
 		const d = parse("## Now\n- [ ] A\n\n## Soon\n- [ ] S\n- [ ] R\n");
-		expect(placeTask(d, d.tasks("soon")[0], { text: "S", placement: { kind: "date", date: D }, priority: null }, T).serialize()).toBe("## Now\n- [ ] A\n\n## Soon\n- [ ] S 📅 2026-11-03\n- [ ] R\n");
-		expect(placeTask(d, d.tasks("soon")[0], { text: "S", placement: { kind: "date", date: T }, priority: null }, T).serialize()).toBe("## Now\n- [ ] A\n- [ ] S 📅 2026-10-30\n\n## Soon\n- [ ] R\n");
+		expect(placeTask(d, d.tasks("soon")[0], { text: "S", placement: { kind: "date", date: D } }, T).serialize()).toBe("## Now\n- [ ] A\n\n## Soon\n- [ ] S 📅 2026-11-03\n- [ ] R\n");
+		expect(placeTask(d, d.tasks("soon")[0], { text: "S", placement: { kind: "date", date: T } }, T).serialize()).toBe("## Now\n- [ ] A\n- [ ] S 📅 2026-10-30\n\n## Soon\n- [ ] R\n");
 	});
 
 	it("edits from another date to now: due today, at the end of Now", () => {
 		const d = parse("## Now\n- [ ] B\n\n## Soon\n- [ ] A 📅 2026-11-03\n");
-		expect(placeTask(d, d.tasks("soon")[0], { text: "A", placement: { kind: "now" }, priority: null }, T).serialize()).toBe("## Now\n- [ ] B\n- [ ] A 📅 2026-10-30\n\n## Soon\n");
+		expect(placeTask(d, d.tasks("soon")[0], { text: "A", placement: { kind: "now" } }, T).serialize()).toBe("## Now\n- [ ] B\n- [ ] A 📅 2026-10-30\n\n## Soon\n");
 	});
 
 	it("a changed date within the same section keeps the position", () => {
 		const d = parse("## Now\n- [ ] A 📅 2026-10-29\n- [ ] B\n");
-		expect(placeTask(d, d.tasks("now")[0], { text: "A", placement: { kind: "date", date: T }, priority: null }, T).serialize()).toBe("## Now\n- [ ] A 📅 2026-10-30\n- [ ] B\n");
+		expect(placeTask(d, d.tasks("now")[0], { text: "A", placement: { kind: "date", date: T } }, T).serialize()).toBe("## Now\n- [ ] A 📅 2026-10-30\n- [ ] B\n");
 	});
 });
 
@@ -367,7 +359,7 @@ describe("placementOf", () => {
 describe("placeTask keeps the position when only the date changes within a section", () => {
 	it("stays in place in Soon", () => {
 		const d = parse("## Now\n\n## Soon\n- [ ] A 📅 2026-11-05\n- [ ] B\n");
-		const out = placeTask(d, d.tasks("soon")[0], { text: "A", placement: { kind: "date", date: "2026-11-06" }, priority: null }, "2026-10-30");
+		const out = placeTask(d, d.tasks("soon")[0], { text: "A", placement: { kind: "date", date: "2026-11-06" } }, "2026-10-30");
 		expect(out.serialize()).toBe("## Now\n\n## Soon\n- [ ] A 📅 2026-11-06\n- [ ] B\n");
 	});
 });
@@ -377,14 +369,14 @@ describe("Inbox", () => {
 
 	it("the Inbox tile creates at the end of Inbox and drops a slot", () => {
 		const slot = { date: T, start: 600, end: null };
-		expect(placeTask(parse(text), null, { text: "New", placement: { kind: "inbox" }, priority: null }, T, slot).serialize()).toBe(
+		expect(placeTask(parse(text), null, { text: "New", placement: { kind: "inbox" } }, T, slot).serialize()).toBe(
 			"## Inbox\n- [ ] I\n- [ ] New\n\n## Now\n- [ ] A 📅 2026-11-03 ⏰ 2026-10-30 10:00-11:00\n\n## Soon\n- [ ] S\n\n## Done\n",
 		);
 	});
 
 	it("an edit to Inbox takes the due date and the slot away", () => {
 		const d = parse(text);
-		expect(placeTask(d, d.tasks("now")[0], { text: "A", placement: { kind: "inbox" }, priority: null }, T).serialize()).toBe("## Inbox\n- [ ] I\n- [ ] A\n\n## Now\n\n## Soon\n- [ ] S\n\n## Done\n");
+		expect(placeTask(d, d.tasks("now")[0], { text: "A", placement: { kind: "inbox" } }, T).serialize()).toBe("## Inbox\n- [ ] I\n- [ ] A\n\n## Now\n\n## Soon\n- [ ] S\n\n## Done\n");
 	});
 
 	it("an Inbox task shows the Inbox tile", () => {
@@ -409,14 +401,14 @@ describe("Backlog", () => {
 
 	it("the Backlog tile creates at the end of Backlog and drops a slot", () => {
 		const slot = { date: T, start: 600, end: null };
-		expect(placeTask(parse(text), null, { text: "New", placement: { kind: "backlog" }, priority: null }, T, slot).serialize()).toBe(
+		expect(placeTask(parse(text), null, { text: "New", placement: { kind: "backlog" } }, T, slot).serialize()).toBe(
 			"## Inbox\n- [ ] I\n\n## Backlog\n- [ ] L\n- [ ] New\n\n## Now\n- [ ] A 📅 2026-11-03 ⏰ 2026-10-30 10:00-11:00\n\n## Soon\n- [ ] S\n",
 		);
 	});
 
 	it("an edit to Backlog takes the due date and the slot away", () => {
 		const d = parse(text);
-		expect(placeTask(d, d.tasks("now")[0], { text: "A", placement: { kind: "backlog" }, priority: null }, T).serialize()).toBe("## Inbox\n- [ ] I\n\n## Backlog\n- [ ] L\n- [ ] A\n\n## Now\n\n## Soon\n- [ ] S\n");
+		expect(placeTask(d, d.tasks("now")[0], { text: "A", placement: { kind: "backlog" } }, T).serialize()).toBe("## Inbox\n- [ ] I\n\n## Backlog\n- [ ] L\n- [ ] A\n\n## Now\n\n## Soon\n- [ ] S\n");
 	});
 
 	it("a Backlog task shows the Backlog tile", () => {
@@ -438,7 +430,7 @@ describe("Backlog", () => {
 });
 
 describe("labels", () => {
-	const L = { ...M, priorities: ["p1"], labelTag: "label", labels: ["Важное", "Срочное"] };
+	const L = { ...M, labelTag: "label", labels: ["Важное", "Срочное"] };
 	const doc = (text: string) => TaskDocument.parse(text, SECTIONS, L);
 
 	it("setLabels writes the labels as tags, and none takes them off", () => {
@@ -448,78 +440,48 @@ describe("labels", () => {
 		expect(setLabels(tagged, tagged.tasks("now")[0], []).serialize()).toBe("## Now\n- [ ] X 📅 2026-10-30\n");
 	});
 
-	it("gives a task a priority or labels, never both", () => {
-		const prioritized = doc("## Now\n- [ ] p1 X\n");
-		expect(setLabels(prioritized, prioritized.tasks("now")[0], ["Важное"]).serialize()).toBe("## Now\n- [ ] p1 X\n");
-		const labelled = doc("## Now\n- [ ] X #label/Важное\n");
-		expect(setPriority(labelled, labelled.tasks("now")[0], "p1").serialize()).toBe("## Now\n- [ ] X #label/Важное\n");
-		expect(placeTask(labelled, labelled.tasks("now")[0], { text: "Y", placement: { kind: "now" }, priority: "p1" }, T).serialize()).toBe("## Now\n- [ ] p1 Y\n");
+	it("gives labels to any task, a title starting with p1 too (issue #73: no priority to keep them off)", () => {
+		const plain = doc("## Now\n- [ ] p1 X\n");
+		expect(setLabels(plain, plain.tasks("now")[0], ["Важное"]).serialize()).toBe("## Now\n- [ ] p1 X #label/Важное\n");
 	});
 
-	it("lets the priority win on a line written with both: a new priority or none takes the labels off, labels are not set", () => {
-		const both = doc("## Now\n- [ ] p1 X #label/Важное\n");
-		expect(setPriority(both, both.tasks("now")[0], "p1").serialize()).toBe("## Now\n- [ ] p1 X\n");
-		expect(setPriority(both, both.tasks("now")[0], null).serialize()).toBe("## Now\n- [ ] X\n");
-		expect(setLabels(both, both.tasks("now")[0], ["Срочное"]).serialize()).toBe("## Now\n- [ ] p1 X #label/Важное\n");
-	});
-
-	it("reads a typed prefix as the priority of a new or edited task, which then keeps no labels", () => {
+	it("reads a typed p1 as text: a new or edited task keeps the labels chosen", () => {
 		const d = doc("## Now\n- [ ] X #label/Важное\n");
 		const list = { kind: "list", list: "now", group: null, before: null, date: null } as const;
-		expect(createInPlace(d, "p1 Y", null, list, T, DayBoundary.MIDNIGHT, undefined, ["Срочное"]).serialize()).toBe("## Now\n- [ ] X #label/Важное\n- [ ] p1 Y 📅 2026-10-30\n");
-		expect(placeTask(d, d.tasks("now")[0], { text: "p1 X", placement: { kind: "now" }, priority: null }, T).serialize()).toBe("## Now\n- [ ] p1 X\n");
-		expect(placeTask(d, null, { text: "p1 Z", placement: { kind: "now" }, priority: null, labels: ["Срочное"] }, T).serialize()).toBe("## Now\n- [ ] X #label/Важное\n- [ ] p1 Z 📅 2026-10-30\n");
+		expect(createInPlace(d, "p1 Y", list, T, DayBoundary.MIDNIGHT, undefined, ["Срочное"]).serialize()).toBe("## Now\n- [ ] X #label/Важное\n- [ ] p1 Y #label/Срочное 📅 2026-10-30\n");
+		expect(placeTask(d, d.tasks("now")[0], { text: "p1 X", placement: { kind: "now" } }, T).serialize()).toBe("## Now\n- [ ] p1 X #label/Важное\n");
+		expect(placeTask(d, null, { text: "p1 Z", placement: { kind: "now" }, labels: ["Срочное"] }, T).serialize()).toBe("## Now\n- [ ] X #label/Важное\n- [ ] p1 Z #label/Срочное 📅 2026-10-30\n");
 	});
 
-	it("writes a new task's labels, and an edit's labels in place of the task's own, none beside a priority", () => {
+	it("writes a new task's labels, and an edit's labels in place of the task's own", () => {
 		const d = doc("## Now\n- [ ] X #label/Важное\n");
-		expect(createInPlace(d, "Y", "p1", { kind: "list", list: "now", group: null, before: null, date: null }, T, DayBoundary.MIDNIGHT, undefined, ["Срочное"]).serialize()).toBe("## Now\n- [ ] X #label/Важное\n- [ ] p1 Y 📅 2026-10-30\n");
-		expect(placeTask(d, d.tasks("now")[0], { text: "X", placement: { kind: "now" }, priority: null, labels: ["Срочное", "Важное"] }, T).serialize()).toBe("## Now\n- [ ] X #label/Срочное #label/Важное\n");
-		expect(placeTask(d, d.tasks("now")[0], { text: "X", placement: { kind: "now" }, priority: "p1", labels: [] }, T).serialize()).toBe("## Now\n- [ ] p1 X\n");
+		expect(createInPlace(d, "Y", { kind: "list", list: "now", group: null, before: null, date: null }, T, DayBoundary.MIDNIGHT, undefined, ["Срочное"]).serialize()).toBe("## Now\n- [ ] X #label/Важное\n- [ ] Y #label/Срочное 📅 2026-10-30\n");
+		expect(placeTask(d, d.tasks("now")[0], { text: "X", placement: { kind: "now" }, labels: ["Срочное", "Важное"] }, T).serialize()).toBe("## Now\n- [ ] X #label/Срочное #label/Важное\n");
+		expect(placeTask(d, d.tasks("now")[0], { text: "X", placement: { kind: "now" }, labels: [] }, T).serialize()).toBe("## Now\n- [ ] X\n");
 	});
 
-	it("a priority typed in a rename takes the labels off: a task has one or the other", () => {
+	it("keeps the labels when a task is renamed to a title starting with p1", () => {
 		const d = doc("## Now\n- [ ] X #label/Важное\n");
-		expect(rename(d, d.tasks("now")[0], "p1 Y").serialize()).toBe("## Now\n- [ ] p1 Y\n");
+		expect(rename(d, d.tasks("now")[0], "p1 Y").serialize()).toBe("## Now\n- [ ] p1 Y #label/Важное\n");
 	});
-
 	it("keeps the labels when a task is renamed", () => {
 		const d = doc("## Now\n- [ ] X #label/Важное\n");
 		expect(rename(d, d.tasks("now")[0], "Y").serialize()).toBe("## Now\n- [ ] Y #label/Важное\n");
 	});
 });
 
-describe("priority", () => {
-	const P = { ...M, priorities: ["p1", "p2"] };
-	const doc = (text: string) => TaskDocument.parse(text, SECTIONS, P);
+describe("rename", () => {
+	const doc = (text: string) => TaskDocument.parse(text, SECTIONS, M);
 
-	it("setPriority replaces the prefix, and null takes it off", () => {
-		const d = doc("## Now\n- [ ] p1 X\n");
-		expect(setPriority(d, d.tasks("now")[0], "p2").serialize()).toBe("## Now\n- [ ] p2 X\n");
-		expect(setPriority(d, d.tasks("now")[0], null).serialize()).toBe("## Now\n- [ ] X\n");
-	});
-
-	it("placeTask writes the draft's priority on a new task and keeps one prefix on an edited one", () => {
-		const d = doc("## Now\n- [ ] p1 A\n\n## Soon\n");
-		expect(placeTask(d, null, { text: "New", placement: { kind: "now" }, priority: "p1" }, T).serialize()).toBe("## Now\n- [ ] p1 A\n- [ ] p1 New 📅 2026-10-30\n\n## Soon\n");
-		expect(placeTask(d, d.tasks("now")[0], { text: "A2", placement: { kind: "now" }, priority: "p1" }, T).serialize()).toBe("## Now\n- [ ] p1 A2\n\n## Soon\n");
-		expect(placeTask(d, d.tasks("now")[0], { text: "A", placement: { kind: "now" }, priority: null }, T).serialize()).toBe("## Now\n- [ ] A\n\n## Soon\n");
-	});
-
-	it("rename keeps the priority", () => {
-		const d = doc("## Now\n- [ ] p2 A\n");
-		expect(rename(d, d.tasks("now")[0], "B").serialize()).toBe("## Now\n- [ ] p2 B\n");
-	});
-
-	it("rename reads the text as typed: a typed prefix is the priority of a task without one, the task's own one stays", () => {
+	it("reads the text as typed, a leading p1 as text", () => {
 		const d = doc("## Now\n- [ ] A\n- [ ] p1 B\n");
 		expect(rename(d, d.tasks("now")[0], "  p2 A2 ").serialize()).toBe("## Now\n- [ ] p2 A2\n- [ ] p1 B\n");
-		expect(rename(d, d.tasks("now")[1], "p2 B").serialize()).toBe("## Now\n- [ ] A\n- [ ] p1 p2 B\n");
+		expect(rename(d, d.tasks("now")[1], "B").serialize()).toBe("## Now\n- [ ] A\n- [ ] B\n");
 	});
 
-	it("rename to the same title and marks gives the same document: nothing to write", () => {
+	it("to the same title gives the same document: nothing to write", () => {
 		const d = doc("## Now\n- [ ] p1 A\n- [ ] B\n");
-		expect(rename(d, d.tasks("now")[0], " A ")).toBe(d);
+		expect(rename(d, d.tasks("now")[0], " p1 A ")).toBe(d);
 		expect(rename(d, d.tasks("now")[1], "B")).toBe(d);
 		expect(rename(d, d.tasks("now")[1], "B\n")).toBe(d);
 	});

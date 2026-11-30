@@ -2,7 +2,7 @@ import { firstStepProjects, firstStepScreen } from "./firstStepTyping";
 import type { TaskScreen } from "../domain/Days";
 import type { LocalDate, ReminderKind, SectionKey, Slot, TaskStatus } from "../domain/Task";
 import type { TaskDocument } from "../domain/TaskDocument";
-import type { LabelLevel, PriorityLevel } from "../settings";
+import type { LabelLevel } from "../settings";
 import {
 	TasksFileMissingError,
 	type ColumnSections,
@@ -141,28 +141,16 @@ export class TaskServiceImpl implements TaskService {
 		if (loaded !== state) this.projectsScreenStore.set(loaded);
 	}
 
-	priorityLevels(): readonly PriorityLevel[] {
-		return this.reads.priorityLevels();
-	}
-
 	labelLevels(): readonly LabelLevel[] {
 		return this.reads.labelLevels();
 	}
 
-	parseTitle(text: string): { readonly text: string; readonly priority: PriorityLevel | null } {
-		return this.reads.parseTitle(text);
-	}
-
-	draftMarks(text: string, priority: string | null, labels: readonly string[]): DraftMarks {
-		return this.reads.draftMarks(text, priority, labels);
+	draftMarks(labels: readonly string[]): DraftMarks {
+		return this.reads.draftMarks(labels);
 	}
 
 	isBlank(text: string): boolean {
 		return this.reads.isBlank(text);
-	}
-
-	withPriority(text: string, prefix: string | null): string {
-		return this.reads.withPriority(text, prefix);
 	}
 
 	/** Every task of each list, each with its subtasks, and today: what the assistant reads (`AssistantTasks`). */
@@ -421,12 +409,12 @@ export class TaskServiceImpl implements TaskService {
 		return this.run(this.writes.createAtTime(date, start, text));
 	}
 
-	createInPlace(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Promise<TaskKey | null> {
-		return this.run(this.writes.createInPlace(text, priority, place, repeat, labels, project, filter, description));
+	createInPlace(text: string, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Promise<TaskKey | null> {
+		return this.run(this.writes.createInPlace(text, place, repeat, labels, project, filter, description));
 	}
 
-	createWithId(text: string, priority: string | null, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Promise<CreatedTask | null> {
-		return this.run(this.writes.createWithId(text, priority, place, repeat, labels, project, filter, description));
+	createWithId(text: string, place: NewTaskPlace, repeat?: RepeatRule | null, labels: readonly string[] = [], project?: string | readonly string[] | null, filter?: ProjectsNodeId | null, description?: string | null): Promise<CreatedTask | null> {
+		return this.run(this.writes.createWithId(text, place, repeat, labels, project, filter, description));
 	}
 
 	create(draft: TaskDraft, slot?: Slot): Promise<void> {
@@ -544,20 +532,12 @@ export class TaskServiceImpl implements TaskService {
 		return this.run(this.writes.setDueDate(key, date));
 	}
 
-	setPriority(key: TaskKey, priority: string | null): Promise<void> {
-		return this.run(this.writes.setPriority(key, priority));
-	}
-
 	setLabels(key: TaskKey, labels: readonly string[]): Promise<TaskItem | null> {
 		return this.run(this.writes.setLabels(key, labels));
 	}
 
 	setLabelsAll(steps: readonly { readonly key: TaskKey; readonly labels: readonly string[] }[]): Promise<readonly (TaskItem | null)[]> {
 		return this.run(this.writes.setLabelsAll(steps));
-	}
-
-	async togglePriority(keys: readonly TaskKey[], prefix: string): Promise<void> {
-		return this.run(await this.ask(this.writes.togglePriority(keys, prefix)));
 	}
 
 	async toggleLabel(keys: readonly TaskKey[], name: string): Promise<readonly (TaskItem | null)[]> {

@@ -48,7 +48,7 @@ describe("reminders.*", () => {
 });
 
 describe("capture.add", () => {
-	it("answers blank for a blank title, and writes a title of only a priority", () => {
+	it("answers blank for a blank title, and writes a title of only p1", () => {
 		expect(callDoor("capture.add", ["inbox", "  "], context())).toMatchObject({ ok: false, error: { code: "blank" } });
 		expect(ok(callDoor("capture.add", ["inbox", "p1"], context())).tasks).toContain("- [ ] Idea\n- [ ] p1\n");
 	});

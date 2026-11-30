@@ -38,8 +38,6 @@ export interface BriefedStep {
 
 /** What a goal tells the model: what it is for, not something to choose. */
 export interface BriefedGoal extends BriefedStep {
-	/** Its priority's prefix. */
-	readonly priority: string | null;
 	/** Its due date, ISO. */
 	readonly due: string | null;
 	/** The time it is put on: HH:MM today, else ISO, `2026-11-20T10:00`. */
@@ -168,7 +166,6 @@ function briefedGoal(item: TaskItem, today: string): BriefedGoal {
 	return {
 		title: item.title,
 		description: item.description,
-		priority: item.priority?.prefix ?? null,
 		due: item.dueDate,
 		time: item.slot ? `${item.slot.date === today ? "" : `${item.slot.date}T`}${minutesToHHMM(item.slot.start)}` : null,
 		projects: item.projects.map((project) => project.path.join(" → ")),

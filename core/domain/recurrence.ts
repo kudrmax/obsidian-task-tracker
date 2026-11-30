@@ -19,7 +19,6 @@ export function recurClosed(doc: TaskDocument, today: LocalDate, boundary: DayBo
 		if (!entry || !doc.hasSection(doc.datedSoon(entry.section))) return doc;
 		const { task } = entry;
 		const copy = newTask(task.text, {
-			priority: task.priority,
 			labels: task.labels,
 			projects: entry.projects,
 			children: doc.freshChildren(entry),

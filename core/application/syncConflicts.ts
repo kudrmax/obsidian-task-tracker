@@ -22,7 +22,7 @@ interface Unit {
 
 type Pairs = ReadonlyMap<Unit, Unit>;
 
-const ASPECTS = ["status", "place", "text", "priority", "labels", "projects", "repeat", "reminder", "collapsed", "nested"] as const;
+const ASPECTS = ["status", "place", "text", "labels", "projects", "repeat", "reminder", "collapsed", "nested"] as const;
 
 type Aspects = Readonly<Record<(typeof ASPECTS)[number], string>>;
 
@@ -149,7 +149,6 @@ function unitOf(entry: TaskEntry, today: LocalDate): Unit {
 		status: task.statusChar,
 		place: JSON.stringify([entry.section, entry.group, ...when(task, today)]),
 		text: task.text,
-		priority: task.priority ?? "",
 		labels: JSON.stringify(task.labels),
 		projects: JSON.stringify(task.projects),
 		repeat: task.repeat?.format() ?? "",
@@ -285,7 +284,6 @@ function edited(a: Task, b: Task): boolean {
 	return (
 		status ||
 		a.text !== b.text ||
-		a.priority !== b.priority ||
 		!same(a.labels, b.labels) ||
 		!same(a.projects, b.projects) ||
 		(a.repeat?.format() ?? null) !== (b.repeat?.format() ?? null) ||

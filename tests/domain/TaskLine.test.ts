@@ -103,7 +103,6 @@ describe("formatTaskLine", () => {
 					task: {
 						status: "todo",
 						statusChar: " ",
-						priority: null,
 						labels: [],
 						projects: [],
 						text: "A",
@@ -123,7 +122,7 @@ describe("formatTaskLine", () => {
 	it("formats a slot ending at midnight", () => {
 		expect(
 			formatTaskLine(
-				{ indent: "", bullet: "-", task: { status: "done", statusChar: "x", text: "A", dueDate: null, slot: { date: "2026-11-02", start: 1380, end: 1440 }, reminder: "notification", repeat: null, priority: null, labels: [], projects: [], collapsed: false, children: [] } },
+				{ indent: "", bullet: "-", task: { status: "done", statusChar: "x", text: "A", dueDate: null, slot: { date: "2026-11-02", start: 1380, end: 1440 }, reminder: "notification", repeat: null, labels: [], projects: [], collapsed: false, children: [] } },
 				M,
 			),
 		).toBe("- [x] A ⏰ 2026-11-02 23:00-24:00");
@@ -140,34 +139,24 @@ describe("statusOf", () => {
 	});
 });
 
-describe("priority prefix", () => {
-	const P: Markers = { ...M, priorities: ["p1", "p2"] };
-
-	it("reads the first word as the priority when it is a level's prefix, and writes it back first", () => {
-		const p = parseTaskLine("- [ ] p1 Позвонить 📅 2026-11-03", P)!;
-		expect(p.task).toMatchObject({ priority: "p1", text: "Позвонить", dueDate: "2026-11-03" });
-		expect(formatTaskLine(p, P)).toBe("- [ ] p1 Позвонить 📅 2026-11-03");
+describe("a leading p1 (issue #73: priorities are gone)", () => {
+	it("is plain text of the title, written back as it was", () => {
+		const p = parseTaskLine("- [ ] p1 Позвонить 📅 2026-11-03", M)!;
+		expect(p.task).toMatchObject({ text: "p1 Позвонить", dueDate: "2026-11-03" });
+		expect(p.task).not.toHaveProperty("priority");
+		expect(formatTaskLine(p, M)).toBe("- [ ] p1 Позвонить 📅 2026-11-03");
 	});
 
-	it("leaves a word that is no level's prefix in the text", () => {
-		expect(parseTaskLine("- [ ] p3 X", P)!.task).toMatchObject({ priority: null, text: "p3 X" });
-		expect(parseTaskLine("- [ ] p1X", P)!.task).toMatchObject({ priority: null, text: "p1X" });
-	});
-
-	it("reads a line that is only the prefix as plain text", () => {
-		expect(parseTaskLine("- [ ] p1", P)!.task).toMatchObject({ priority: null, text: "p1" });
-		expect(parseTaskLine("- [ ] p1 📅 2026-11-03", P)!.task).toMatchObject({ priority: null, text: "p1" });
-	});
-
-	it("reads no priority without levels", () => {
-		expect(parseTaskLine("- [ ] p1 X", M)!.task).toMatchObject({ priority: null, text: "p1 X" });
+	it("is text alone on a line too", () => {
+		expect(parseTaskLine("- [ ] p1", M)!.task).toMatchObject({ text: "p1" });
+		expect(parseTaskLine("- [ ] p1 📅 2026-11-03", M)!.task).toMatchObject({ text: "p1" });
 	});
 });
 
 describe("fieldSlicerFor", () => {
 	it("compiles the markers' patterns once for the same markers", () => {
 		const a = fieldSlicerFor({ dueDate: "📅", slot: "⏰" });
-		const b = fieldSlicerFor({ dueDate: "📅", slot: "⏰", priorities: ["!"] });
+		const b = fieldSlicerFor({ dueDate: "📅", slot: "⏰" });
 		expect(a).toBe(b);
 	});
 

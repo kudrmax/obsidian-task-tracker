@@ -43,7 +43,7 @@ describe("the phone door's capture", () => {
 		expect(phone.capture(file, "inbox", "  ", at).changed).toBe(false);
 	});
 
-	it("a title of only a priority is written, as the phone always did", () => {
+	it("a title of only p1 is written, as the phone always did", () => {
 		expect(written(phone.capture(file, "inbox", "p1", at))).toContain("- [ ] Old\n- [ ] p1\n");
 	});
 });

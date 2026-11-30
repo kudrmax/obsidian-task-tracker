@@ -77,7 +77,7 @@ describe("firstStep writes the step and the fold", () => {
 		const key = (await named(svc, "Taxes")).key;
 		await svc.firstStep(key, "");
 		await svc.firstStep(key, "   ");
-		await svc.firstStep(key, "p1 ");
+		await svc.firstStep(key, "\n\t");
 		expect(store.writes).toBe(0);
 		expect(store.text).toBe(file("- [ ] Taxes\n"));
 	});
@@ -102,7 +102,7 @@ describe("firstStep writes the step and the fold", () => {
 });
 
 describe("the First step row", () => {
-	const edits = (item: TaskItem, from: Parameters<typeof taskMenu>[5]) => taskMenu([item], T, [], [], null, from).edits;
+	const edits = (item: TaskItem, from: Parameters<typeof taskMenu>[4]) => taskMenu([item], T, [], null, from).edits;
 
 	it("stands right after Add subtask on an open task and subtask, in the lists and on the timeline", async () => {
 		const { svc } = setup(file("- [ ] Move\n\t- [ ] Kitchen\n\t\t- [ ] Boxes\n"));

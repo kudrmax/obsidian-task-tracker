@@ -35,27 +35,27 @@ describe("a title written into the file stays on one line", () => {
 		hasOneLine(createInList(parse(BASE), T, T, BROKEN));
 		hasOneLine(createInSoon(parse(BASE), BROKEN));
 		hasOneLine(createAtTime(parse(BASE), T, T, 600, BROKEN));
-		hasOneLine(createInPlace(parse(BASE), BROKEN, null, { kind: "list", list: "inbox", group: null, before: null, date: null }, T, DayBoundary.MIDNIGHT));
+		hasOneLine(createInPlace(parse(BASE), BROKEN, { kind: "list", list: "inbox", group: null, before: null, date: null }, T, DayBoundary.MIDNIGHT));
 		expect(createInSoon(parse(BASE), BROKEN).serialize()).toBe(`## Inbox\n\n## Now\n- [ ] A\n\n## Soon\n- [ ] ${ONE_LINE}\n\n## Done\n`);
 	});
 
 	it("when created as a subtask", () => {
 		const doc = parse(BASE);
-		hasOneLine(createSubtask(doc, doc.tasks("now")[0], { text: BROKEN, placement: { kind: "now" }, priority: null }, T));
-		hasOneLine(createInPlace(doc, BROKEN, null, { kind: "subtask", parent: doc.tasks("now")[0], before: null }, T, DayBoundary.MIDNIGHT));
+		hasOneLine(createSubtask(doc, doc.tasks("now")[0], { text: BROKEN, placement: { kind: "now" } }, T));
+		hasOneLine(createInPlace(doc, BROKEN, { kind: "subtask", parent: doc.tasks("now")[0], before: null }, T, DayBoundary.MIDNIGHT));
 	});
 
 	it("when renamed or edited", () => {
 		const doc = parse(BASE);
 		expect(rename(doc, doc.tasks("now")[0], BROKEN).serialize()).toBe(`## Inbox\n\n## Now\n- [ ] ${ONE_LINE}\n\n## Soon\n\n## Done\n`);
-		hasOneLine(placeTask(doc, doc.tasks("now")[0], { text: BROKEN, placement: { kind: "now" }, priority: null }, T));
-		hasOneLine(placeTask(doc, null, { text: BROKEN, placement: { kind: "soon" }, priority: null }, T));
+		hasOneLine(placeTask(doc, doc.tasks("now")[0], { text: BROKEN, placement: { kind: "now" } }, T));
+		hasOneLine(placeTask(doc, null, { text: BROKEN, placement: { kind: "soon" } }, T));
 	});
 
 	it("when an edited subtask keeps its place", () => {
 		const doc = parse("## Now\n- [ ] A\n    - [ ] B\n\n## Soon\n");
 		const sub = doc.find("now", 0, [0])!;
-		expect(placeTask(doc, sub, { text: BROKEN, placement: { kind: "now" }, priority: null }, T).serialize()).toContain(`    - [ ] ${ONE_LINE}`);
+		expect(placeTask(doc, sub, { text: BROKEN, placement: { kind: "now" } }, T).serialize()).toContain(`    - [ ] ${ONE_LINE}`);
 	});
 });
 

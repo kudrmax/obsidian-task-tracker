@@ -29,37 +29,6 @@ describe("what a task may be given in its menu", () => {
 	});
 });
 
-describe("a tap on a level", () => {
-	it("sets it on one task, and on the task's own level takes it off", async () => {
-		const { store, svc } = setup("## Now\n\n- [ ] A\n");
-		let [a] = (await svc.dayView(T)).list;
-		await svc.togglePriority([a.key], "p1");
-		expect(store.text).toContain("- [ ] p1 A");
-		[a] = (await svc.dayView(T)).list;
-		await svc.togglePriority([a.key], "p1");
-		expect(store.text).toContain("- [ ] A");
-		expect(store.text).not.toContain("p1");
-	});
-
-	it("on several tasks: off them all when they all have it, the tasks with labels aside; else on them all; one write", async () => {
-		const { store, svc } = setup("## Now\n\n- [ ] p1 A\n- [ ] B #label/Важное\n- [ ] C\n");
-		let now = (await svc.dayView(T)).list;
-		const writes = store.writes;
-		await svc.togglePriority(now.map((i) => i.key), "p1");
-		expect(store.writes).toBe(writes + 1);
-		expect(store.text).toContain("- [ ] p1 A\n- [ ] B #label/Важное\n- [ ] p1 C");
-		now = (await svc.dayView(T)).list;
-		await svc.togglePriority(now.map((i) => i.key), "p1");
-		expect(store.text).toContain("- [ ] A\n- [ ] B #label/Важное\n- [ ] C");
-	});
-
-	it("rejects with StaleTaskError, writing nothing, when a task is gone", async () => {
-		const { store, svc } = setup("## Now\n\n- [ ] A\n");
-		await expect(svc.togglePriority([{ section: "now", index: 0, path: [], raw: "- [ ] X" }], "p1")).rejects.toBeInstanceOf(StaleTaskError);
-		expect(store.writes).toBe(0);
-	});
-});
-
 describe("a tap on a label", () => {
 	it("puts it last on one task, takes it off again, and answers with the task as it then stands", async () => {
 		const { store, svc } = setup("## Now\n\n- [ ] A #label/Срочное\n");
@@ -71,13 +40,19 @@ describe("a tap on a label", () => {
 		expect(off?.labels.map((l) => l.name)).toEqual(["Срочное"]);
 	});
 
-	it("on several: on each without it, the tasks with a priority aside; off them all once they all have it", async () => {
+	it("on several: on each without it, a title starting with p1 too; off them all once they all have it", async () => {
 		const { store, svc } = setup("## Now\n\n- [ ] A #label/Важное\n- [ ] B\n- [ ] p1 C\n");
 		const now = (await svc.dayView(T)).list;
 		const items = await svc.toggleLabel(now.map((i) => i.key), "Важное");
-		expect(store.text).toContain("- [ ] A #label/Важное\n- [ ] B #label/Важное\n- [ ] p1 C");
+		expect(store.text).toContain("- [ ] A #label/Важное\n- [ ] B #label/Важное\n- [ ] p1 C #label/Важное");
 		await svc.toggleLabel(items.map((i) => i!.key), "Важное");
-		expect(store.text).toContain("- [ ] A\n- [ ] B\n- [ ] p1 C");
+		expect(store.text).toContain("- [ ] A\n- [ ] B\n- [ ] p1 C\n");
+	});
+
+	it("rejects with StaleTaskError, writing nothing, when a task is gone", async () => {
+		const { store, svc } = setup("## Now\n\n- [ ] A\n");
+		await expect(svc.toggleLabel([{ section: "now", index: 0, path: [], raw: "- [ ] X" }], "Важное")).rejects.toBeInstanceOf(StaleTaskError);
+		expect(store.writes).toBe(0);
 	});
 });
 
@@ -105,11 +80,11 @@ describe("Remove due date", () => {
 describe("the menu's model", () => {
 	const screenOf = async (svc: TaskServiceImpl, day = T) => ({ today: T, day, offer: await svc.sectionOffer(day) });
 
-	it("reads the levels and labels of the settings", async () => {
+	it("reads the labels of the settings, for a title starting with p1 too", async () => {
 		const { svc } = setup("## Now\n\n- [ ] p1 A\n");
 		const menu = svc.menu((await svc.dayView(T)).list[0], "day", await screenOf(svc));
-		expect(menu.levels.tiles.map((t) => [t.level.prefix, t.on])).toEqual(DEFAULT_SETTINGS.priorities.map((l) => [l.prefix, l.prefix === "p1"]));
-		expect(menu.labels).toEqual({ tiles: [{ label: { name: "Важное", color: "red", titlePrefix: "" }, on: false }, { label: { name: "Срочное", color: "orange", titlePrefix: "" }, on: false }], disabled: true });
+		expect(menu).not.toHaveProperty("levels");
+		expect(menu.labels).toEqual({ tiles: [{ label: { name: "Важное", color: "red", titlePrefix: "" }, on: false }, { label: { name: "Срочное", color: "orange", titlePrefix: "" }, on: false }] });
 		expect(menu.moves.map((m) => m.id)).toEqual(["tomorrow", "pick"]);
 	});
 

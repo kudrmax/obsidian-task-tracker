@@ -13,7 +13,7 @@ export const clockAt = (at: Date): Clock => ({ now: () => at });
 
 /**
  * Max's kind of file: tasks in every place, a task dated three days ahead in `## Soon`, an empty section, a folded task
- * with a deep step, subtasks, a repeat, labels and a priority, a task of two projects, projects with a subproject, a folder
+ * with a deep step, subtasks, a repeat, labels, a task of two projects, projects with a subproject, a folder
  * and a done project, a slot that has started, a slot at 00:30 after midnight, a slot on a day other than its due date.
  */
 export const TASKS = [
@@ -32,7 +32,7 @@ export const TASKS = [
 	"",
 	"## Now",
 	"",
-	"- [ ] p1 Standup ⏰ 2026-11-18 10:00-10:30",
+	"- [ ] Standup ⏰ 2026-11-18 10:00-10:30",
 	"- [ ] Late call ⏰ 2026-11-19 00:30-01:00",
 	"- [/] Write report 🗂️ Отчёты 🗂️ Ремонт #label/Focus",
 	"\tKeep it short.",
