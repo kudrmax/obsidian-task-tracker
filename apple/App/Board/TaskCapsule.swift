@@ -453,8 +453,7 @@ enum StageWords {
         switch symbol {
         case "sun.max": "Today"
         case "hourglass": "Soon"
-        case "hourglass.tophalf.filled": "This month"
-        case "hourglass.bottomhalf.filled": "This week"
+        case "calendar": "This month"
         case "tray": "Inbox"
         case "archivebox": "Backlog"
         default: "Done"

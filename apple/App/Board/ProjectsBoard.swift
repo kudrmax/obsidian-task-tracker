@@ -269,8 +269,8 @@ final class ProjectsBoard {
         switch stage {
         case "today": "sun.max"
         case "soon": "hourglass"
-        case "soonFar": "hourglass.tophalf.filled"
-        case "soonNear": "hourglass.bottomhalf.filled"
+        case "soonFar": "calendar"
+        case "soonNear": "hourglass"
         case "inbox": "tray"
         case "backlog": "archivebox"
         default: "checkmark.circle"

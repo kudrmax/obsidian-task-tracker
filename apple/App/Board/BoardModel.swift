@@ -36,14 +36,13 @@ struct RibbonPlace: Hashable {
         self == .today ? String(localized: "Today") : funnel.names[key] ?? key
     }
 
-    /// The tab's glyph by the place's key: the tray, the hourglass, the hourglass running out for This month and run down
-    /// for This week, the sun.
+    /// The tab's glyph by the place's key: the tray; the hourglass for Soon, and for This week, the Soon close at hand,
+    /// the month's calendar for This month; the sun.
     var symbol: String {
         switch key {
         case "inbox": "tray"
-        case "soon": "hourglass"
-        case "soonFar": "hourglass.tophalf.filled"
-        case "soonNear": "hourglass.bottomhalf.filled"
+        case "soon", "soonNear": "hourglass"
+        case "soonFar": "calendar"
         default: "sun.max"
         }
     }

@@ -14,6 +14,8 @@ struct PlaceTab: Hashable {
 /// search slot never becomes the selected tab.
 struct PlaceTabs: UIViewControllerRepresentable {
     let tabs: [PlaceTab]
+    /// The bar's width on the screen, the view button's room left out: whether the titles fit is read from it.
+    let width: CGFloat
     let place: RibbonPlace
     /// Room the bar leaves at its left for the view button.
     var leading: CGFloat = 0
@@ -25,6 +27,7 @@ struct PlaceTabs: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> TabsHost {
         let host = TabsHost()
+        host.tabs.width = width
         update(host.tabs)
         return host
     }
@@ -73,6 +76,8 @@ final class TabsHost: UIViewController {
 final class TabsController: UITabBarController, UITabBarControllerDelegate {
     var choose: (RibbonPlace) -> Void = { _ in }
     var slot: (CGRect) -> Void = { _ in }
+    /// The bar's width on the screen, the view button's room left out.
+    var width: CGFloat = 0
     private let search = UISearchTab { _ in TabsController.empty() }
     private var reported: CGRect?
 
@@ -107,16 +112,31 @@ final class TabsController: UITabBarController, UITabBarControllerDelegate {
     func use(_ places: [PlaceTab]) {
         guard places != shown else { return }
         shown = places
-        if isViewLoaded { build() }
+        build()
     }
 
     private func build() {
         let kept = selectedTab?.identifier
+        let titled = titlesFit
         setTabs(shown.map { tab in
-            UITab(title: tab.name, image: UIImage(systemName: tab.symbol), identifier: tab.place.key) { _ in Self.empty() }
+            let made = UITab(title: titled ? tab.name : "", image: UIImage(systemName: tab.symbol), identifier: tab.place.key) { _ in Self.empty() }
+            made.viewController?.tabBarItem.accessibilityLabel = tab.name
+            return made
         } + [search], animated: false)
         if let kept, let tab = tabs.first(where: { $0.identifier == kept }) { selectedTab = tab }
     }
+
+    /// Every title fits its tab (the bar gives every tab the same width): else, as with Soon split into two names of two
+    /// words, the tabs show their glyphs alone, each named to VoiceOver, rather than run a title under the next tab.
+    private var titlesFit: Bool {
+        let font = UIFont.systemFont(ofSize: 10, weight: .semibold)
+        let room = (width - Self.searchRoom) / CGFloat(max(1, shown.count)) - Self.titleGap
+        return width <= 0 || shown.allSatisfy { ($0.name as NSString).size(withAttributes: [.font: font]).width <= room }
+    }
+
+    /// The bar's width the search slot and the glass's insets take, and the least room between two titles.
+    private static let searchRoom: CGFloat = 115
+    private static let titleGap: CGFloat = 12
 
     func show(_ place: RibbonPlace) {
         guard let tab = tabs.first(where: { $0.identifier == place.key }), selectedTab !== tab else { return }

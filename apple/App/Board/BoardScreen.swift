@@ -89,12 +89,15 @@ struct BoardScreen: View {
         let view = model.funnel?.view ?? model.firstView
         let wheel = model.presentation?.wheel ?? view?.wheel ?? true
         return GeometryReader { screen in ZStack(alignment: .topLeading) {
-            PlaceTabs(tabs: model.tabs, place: model.place, leading: wheel && view != nil ? Self.viewRoom : 0, hidden: !wheel, choose: { model.go(to: $0) }, slot: {
+            let leading = wheel && view != nil ? Self.viewRoom : 0
+            PlaceTabs(tabs: model.tabs, width: screen.size.width - leading, place: model.place, leading: leading, hidden: !wheel, choose: { model.go(to: $0) }, slot: {
                 plusSlot = $0
                 model.route.floor = $0.minY
                 // Where the bar rests, never where it passes while it slides away under a field or a page.
                 if model.barRests, model.barTop != $0.minY { model.barTop = $0.minY }
             })
+            // Another set of places, or other names, is a new bar: the bar reads its titles' size as it first shows.
+            .id(model.tabs)
             if let slot = plusSlot {
                 if let view {
                     let size = slot.height
