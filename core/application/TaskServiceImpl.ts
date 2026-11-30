@@ -441,6 +441,10 @@ export class TaskServiceImpl implements TaskService {
 		return this.run(this.writes.firstStep(key, text));
 	}
 
+	stepSubtask(key: TaskKey, text: string): Promise<void> {
+		return this.run(this.writes.stepSubtask(key, text));
+	}
+
 	firstStepScreen(view: ScreenView, key: TaskKey): ScreenView {
 		return firstStepScreen(view, key);
 	}

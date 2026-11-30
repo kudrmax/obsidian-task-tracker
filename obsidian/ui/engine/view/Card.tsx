@@ -63,11 +63,13 @@ export const Card = memo(function Card({ id, depth = 0, copy = false, block, onF
  */
 function FirstStepCard({ face, block, depth }: { readonly face: Face; readonly block?: BlockLook; readonly depth: number }) {
 	const api = useScreenApi();
+	/** Subtask on a folded card types in the same field, under the step it shows (issue #71). */
+	const under = useScreen((s) => s.firstStepUnder);
 	/** A press in the field is the field's: the card under it neither opens its menu nor lifts. */
 	const own = (event: { stopPropagation(): void }) => event.stopPropagation();
 	const field = (
 		<div className="tc-first-step-line" onClick={own} onPointerDown={own} onMouseDown={own} onTouchStart={own}>
-			<ObsidianEditor text="" className="tc-quick-field tc-title-field tc-first-step-field" placeholder="First step" onEnter={(text) => api.getState().endFirstStep("enter", text)} onEscape={() => api.getState().endFirstStep("escape", "")} onLeave={(_, text) => api.getState().endFirstStep("blur", text())} />
+			<ObsidianEditor text="" className="tc-quick-field tc-title-field tc-first-step-field" placeholder={under ? "Subtask" : "First step"} onEnter={(text) => api.getState().endFirstStep("enter", text)} onEscape={() => api.getState().endFirstStep("escape", "")} onLeave={(_, text) => api.getState().endFirstStep("blur", text())} />
 		</div>
 	);
 	if (block)

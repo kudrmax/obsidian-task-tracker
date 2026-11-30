@@ -321,6 +321,10 @@ export class CorePort implements ScreenPort {
 	firstStep(id: string, text: string): Promise<void> {
 		return this.menus.firstStep(id, text);
 	}
+
+	stepSubtask(id: string, text: string): Promise<void> {
+		return this.menus.stepSubtask(id, text);
+	}
 	fold(id: string): Promise<void> {
 		return this.menus.fold(id);
 	}

@@ -251,6 +251,16 @@ describe("the status tiles of a folded card's menu", () => {
 		expect(svc.bulkMenu([{ item: folded, from: "day" }], screen).statusTasks.map((task) => task.text)).toEqual(["Проверить"]);
 	});
 
+	/** Max, issue #71: a folded card is the step he looks at; only its place, its repeat and its colour are the whole task's. */
+	it("say which actions write the shown step and which the whole task", async () => {
+		const { svc } = setup("## Now\n\n- [ ] Порядок 📁\n  - [ ] Проверить\n  - [ ] Раскидать\n");
+		const [folded] = (await svc.dayView(T)).list;
+		const actions = svc.menu(folded, "day", await screenOf(svc)).layout.flatMap((group) => group.actions);
+		const writing = (writes: string) => actions.filter((action) => action.writes === writes).map((action) => action.id);
+		expect(writing("shown")).toEqual(expect.arrayContaining(["done", "progress", "wontDo", "rename", "description", "openFull", "openInObsidian", "delete"]));
+		expect(writing("whole")).toEqual(expect.arrayContaining(["label", "tomorrow", "pickDate", "repeat", "project"]));
+	});
+
 	it("an unfolded card's menu writes its own task", async () => {
 		const { svc } = setup("## Now\n\n- [ ] Порядок\n  - [ ] Проверить\n");
 		const [open] = (await svc.dayView(T)).list;

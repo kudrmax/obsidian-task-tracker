@@ -130,6 +130,10 @@ export class TaskWrites {
 		return nothing(this.rules.firstStep(key, text));
 	}
 
+	stepSubtask(key: TaskKey, text: string): Write<void> {
+		return nothing(this.rules.stepSubtask(key, text));
+	}
+
 	edit(s: Snapshot, key: TaskKey, draft: TaskDraft): Write<TaskItem | null> {
 		const edit = this.rules.edit(key, draft);
 		if (!edit || !this.rules.editChanges(s, key, draft)) return { operation: null, answer: () => null };

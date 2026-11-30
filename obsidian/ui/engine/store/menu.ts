@@ -46,6 +46,8 @@ export interface MenuState {
 	readonly menuLifted: boolean;
 	/** The task whose First step is typed on its own card (F199–F201): the screen drawn as the port folds it meanwhile. */
 	readonly firstStep: string | null;
+	/** The First step field types a subtask of the card's shown step instead (Subtask on a folded card, the port's `subtaskOnStep`). */
+	readonly firstStepUnder: boolean;
 	/** A section's header renamed in place (F62): its row, its list and the section while its name is typed. */
 	readonly sectionField: { readonly row: string; readonly list: ListId; readonly section: string } | null;
 	/**
@@ -102,7 +104,7 @@ export interface MenuActions {
 	 * First step from the menu (F199): the menu closes and in the same tap the task folds, its card's second line the field,
 	 * the screen drawn as the port draws it while the field is open.
 	 */
-	startFirstStep(): void;
+	startFirstStep(under?: boolean): void;
 	/** First step's field ended (F200): Enter or a tap elsewhere write its text as the first subtask (a blank one writes nothing); Escape writes nothing; the card returns as the file has it. */
 	endFirstStep(how: "enter" | "blur" | "escape", text: string): void;
 	/** A tap on a list card's counter (F196): the task's subtasks fold away or show again, written through the port. */
@@ -142,6 +144,7 @@ export function menuSlice(kit: Kit<MenuPort & EntryPort & ScreenReads>, repeat: 
 	return {
 		menuLifted: false,
 		firstStep: null,
+		firstStepUnder: false,
 		sectionField: null,
 		namingSection: null,
 		openMenu(id, from = "list", reveal = false, at = NO_ANCHOR) {
@@ -178,6 +181,7 @@ export function menuSlice(kit: Kit<MenuPort & EntryPort & ScreenReads>, repeat: 
 		},
 		startSubtask() {
 			const layer = menuNow();
+			if (layer?.model.kind === "task" && layer.model.subtaskOnStep) return get().startFirstStep(true);
 			if (!layer) return;
 			const entry = port.subtaskPlace(layer.id, get().dayOffset, layer.from);
 			set({ entry, draft: port.entryDraft(entry), entryText: "", entrySeq: get().entrySeq + 1, ...(entry.stack ? restating({ ...layer, asking: null }) : shutting("menu")) });
@@ -235,19 +239,19 @@ export function menuSlice(kit: Kit<MenuPort & EntryPort & ScreenReads>, repeat: 
 			if (port.blankProjectName(name)) get().menuPage("projects");
 			else get().pick({ kind: "newProject", name });
 		},
-		startFirstStep() {
+		startFirstStep(under = false) {
 			const layer = menuNow();
 			if (layer?.model.kind !== "task") return;
 			const { dayOffset } = get();
 			const view = share(get().read, port.firstStepView(layer.id, dayOffset));
-			set({ ...closed(get()), firstStep: layer.id, read: view, shown: share(get().shown, view), selected: null });
+			set({ ...closed(get()), firstStep: layer.id, firstStepUnder: under, read: view, shown: share(get().shown, view), selected: null });
 		},
 		endFirstStep(how, text) {
-			const id = get().firstStep;
+			const { firstStep: id, firstStepUnder: under } = get();
 			if (id === null) return;
-			set({ firstStep: null });
+			set({ firstStep: null, firstStepUnder: false });
 			if (how === "escape") refresh();
-			else write(port.firstStep(id, text));
+			else write(under ? port.stepSubtask(id, text) : port.firstStep(id, text));
 		},
 		fold(id) {
 			write(port.fold(id));
@@ -292,7 +296,7 @@ export function menuSlice(kit: Kit<MenuPort & EntryPort & ScreenReads>, repeat: 
 			const layer = menuNow();
 			if (!layer) return;
 			set(closed(get()));
-			get().openFull(layer.id);
+			get().openFull(layer.model.kind === "task" ? (layer.model.shown ?? layer.id) : layer.id);
 		},
 	};
 }

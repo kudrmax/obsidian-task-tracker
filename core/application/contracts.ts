@@ -325,10 +325,15 @@ export interface TaskCard {
 	readonly over: string | null;
 	/** The step the menu's status tiles write; null: the task's own. */
 	readonly step: TaskItem | null;
-	/** The card's dot of a task in progress: its own task's status, a folded card's too. */
+	/** The card's dot of a task in progress: the status of the task drawn, a folded card's shown step's (Max, issue #71). */
 	readonly inProgress: boolean;
-	/** The card's description mark: its own task has a description. */
+	/** The card's description mark: the task drawn has a description, a folded card's shown step (Max, issue #71). */
 	readonly hasDescription: boolean;
+	/**
+	 * The card's colours: its own task's (`TaskItem.colors`); a folded card's are its task's labels and its shown step's
+	 * together, in the settings' order (Max, issue #71).
+	 */
+	readonly colors: readonly PriorityColor[];
 }
 
 /**
@@ -770,14 +775,16 @@ export interface MenuProject {
  * each a place or the reason it is absent. A frontend keeps only the look and the handler of each action, as an exhaustive
  * `Record` over the ids its surface offers (`TaskMenuActionId`, `BulkActionId`, `FieldActionId`).
  */
-export type { ActionOn, BulkActionId, FieldActionId, FieldGroup, FullScreenActionId, FullScreenGroup, OfferedAction, Surface, TaskActionId, TaskMenuActionId, TaskMenuGroup } from "./taskActions";
-import type { BulkActionId, OfferedAction, TaskActionId, TaskMenuActionId, TaskMenuGroup } from "./taskActions";
+export type { ActionOn, ActionWrites, BulkActionId, FieldActionId, FieldGroup, FullScreenActionId, FullScreenGroup, OfferedAction, Surface, TaskActionId, TaskMenuActionId, TaskMenuGroup } from "./taskActions";
+import type { ActionWrites, BulkActionId, OfferedAction, TaskActionId, TaskMenuActionId, TaskMenuGroup } from "./taskActions";
 import type { PlaceChoice } from "./placeChoices";
 
 /** An action of a menu as it is offered now: a status tile with the status it writes (`pickStatus`), Today or Tomorrow with its day (`postpone`). */
 export interface MenuAction<Id extends TaskActionId = TaskActionId> extends OfferedAction<Id> {
 	readonly status: MenuStatusId | null;
 	readonly date: LocalDate | null;
+	/** The tasks it writes: `shown`, the menu's `statusTasks` (a folded card's shown step); `whole`, the menu's own tasks. */
+	readonly writes: ActionWrites;
 }
 
 /**
@@ -815,9 +822,10 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	/** Done, the progress tile, Won't do, in this order; Stop last on one task that may be stopped. A task done or given up has them all too. */
 	readonly statuses: readonly MenuStatus[];
 	/**
-	 * The tasks a status tile writes (`pickStatus` with their keys) and a status question names, one per task of the menu:
-	 * a folded card's shown step (`card.step` in a list, `block.step` on the timeline), else the task itself. Every other
-	 * row is for the menu's own tasks, a folded one with all its subtasks.
+	 * The tasks every action of `writes: "shown"` writes and its question names (a status tile `pickStatus` with their
+	 * keys, Rename, Notes, Delete, the opens), one per task of the menu: a folded card's shown step (`card.step` in a list,
+	 * `block.step` on the timeline), else the task itself. An action of `writes: "whole"` is for the menu's own tasks, a
+	 * folded one with all its subtasks (Max, issue #71).
 	 */
 	readonly statusTasks: readonly TaskItem[];
 	/**
@@ -851,6 +859,12 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	 * menu's: Repeat (while one of the tasks may repeat), Section (with `sections`), then Project. Read from `layout`. The result rows (`result.rows`) stand right after Project.
 	 */
 	readonly edits: readonly MenuEditId[];
+	/**
+	 * Subtask types on the card's step line, in First step's field (`firstStepScreen`), and writes `stepSubtask`: one
+	 * task's menu of a folded card in a list (its `statusTasks` the shown step; Max, issue #71). Else Subtask types under
+	 * the task; on the timeline in the menu's stack, which shows the task's open subtasks folded or not.
+	 */
+	readonly subtaskOnStep: boolean;
 	/** The Reminder page's rows, Off last; none without the Reminder row. */
 	readonly reminders: readonly MenuReminder[];
 	/** The Repeat row's value, the first task's rule worded: empty with none. */
@@ -1513,6 +1527,12 @@ export interface TaskService {
 	 * writes nothing. One write, one undo step; a stale key rejects with `StaleTaskError`.
 	 */
 	firstStep(key: TaskKey, text: string): Promise<void>;
+	/**
+	 * Subtask on a folded card (the menu's `subtaskOnStep`; Max, issue #71): `text`, typed as First step's, becomes the
+	 * last subtask of the step the folded task `key` shows, so the card stays folded and shows it. Typed in First step's
+	 * field (`firstStepScreen`). A blank text, or a task that shows no step, writes nothing. One write, one undo step.
+	 */
+	stepSubtask(key: TaskKey, text: string): Promise<void>;
 	/**
 	 * The screen as drawn while First step's field is open on the task `key` (Max, 11-15: the task folds at the tap, not at
 	 * Enter): the same `view` with that task, in the day's list, the timeline, Soon, Inbox or Backlog, at any depth,

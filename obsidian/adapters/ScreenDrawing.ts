@@ -98,7 +98,7 @@ export class ScreenDrawing {
 		return {
 			id: item.id,
 			title: item.card.over ?? item.card.title,
-			colors: item.colors,
+			colors: item.card.colors,
 			inProgress: item.card.inProgress,
 			count: item.progress,
 			description: item.card.hasDescription,

@@ -31,6 +31,7 @@ import Testing
         let milk = try #require(snapshot.screen.inbox.first)
         let menu = try #require(snapshot.menus[milk.id])
         #expect(menu.edits.suffix(3) == ["project", "subtask", "firstStep"])
+        #expect(!menu.subtaskOnStep)
         #expect(menu.project.noneLabel == "No project")
         #expect(menu.project.value == "No project")
     }

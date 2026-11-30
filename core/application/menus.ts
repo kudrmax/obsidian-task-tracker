@@ -10,7 +10,7 @@ import type { Placement } from "../domain/Placement";
 import { type RepeatRule, sameRule } from "../domain/Repeat";
 import type { GroupedList } from "../domain/Lists";
 import { ENTRY_PLACES, listChoices, placeable } from "./placeChoices";
-import { type BulkActionId, type MenuContext, type MenuOf, menuActions, statusOf, TASK_MENU_GROUPS, type TaskActionId, type TaskMenuActionId } from "./taskActions";
+import { type BulkActionId, type MenuContext, type MenuOf, menuActions, statusOf, TASK_MENU_GROUPS, writesOf, type TaskActionId, type TaskMenuActionId } from "./taskActions";
 import { type SectionOffer, sectionChoice } from "./sections";
 import { isUnder, keyId } from "./taskKeys";
 
@@ -139,7 +139,7 @@ function progressOf(items: readonly TaskItem[]): Extract<MenuStatusId, "inProgre
 function menuLayout(ctx: MenuContext, statusFor: readonly TaskItem[], moves: readonly QuickMove[]): readonly MenuActionGroup[] {
 	const progress = progressOf(statusFor);
 	const dayOf = (id: TaskActionId): LocalDate | null => moves.find((move) => move.id === id)?.date ?? (id === "today" ? ctx.today : id === "tomorrow" ? addDays(ctx.today, 1) : null);
-	const groups = menuActions(ctx).map(({ group, actions }) => ({ group, actions: actions.map((action): MenuAction => ({ ...action, status: statusOf(action.id, progress), date: dayOf(action.id) })) }));
+	const groups = menuActions(ctx).map(({ group, actions }) => ({ group, actions: actions.map((action): MenuAction => ({ ...action, status: statusOf(action.id, progress), date: dayOf(action.id), writes: writesOf(action.id) })) }));
 	if (ctx.of.kind === "bulk") return groups;
 	const copyAt = TASK_MENU_GROUPS.indexOf("copy");
 	const before = groups.filter((g) => TASK_MENU_GROUPS.indexOf(g.group) < copyAt);
@@ -255,6 +255,7 @@ export function taskMenu(items: readonly TaskItem[], today: LocalDate, levels: r
 		sections,
 		project,
 		edits,
+		subtaskOnStep: of.kind === "task" && COLUMNS.has(of.from) && statusFor[0] !== items[0],
 		reminders: edits.includes("reminder") ? REMINDER_KINDS.map((kind) => ({ kind, checked: kind === items[0].reminder })) : [],
 		repeat: repeatRow(sharedRule(items)),
 		remove: offered.has("delete") ? { confirm: layout.some((g) => g.actions.some((a) => a.id === "delete" && a.asks)) } : null,

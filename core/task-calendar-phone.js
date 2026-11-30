@@ -1946,6 +1946,16 @@ ${line}`;
     return groups.map((g) => ({ list, index: g.index, name: g.name, entries: [...g.index === ungrouped ? others : [], ...shown3.filter((e) => e.section === list && g.entries.includes(e))] })).filter((g, i) => g.entries.length > 0 || groups[i].heading && g.name !== null && groups[i].entries.length === 0);
   }
 
+  // core/domain/NextStep.ts
+  function nextStep(entry) {
+    let step = null;
+    for (let at = entry; ; ) {
+      const open = at.subtasks.find((sub) => isOpen(sub.task.status));
+      if (!open) return step;
+      step = at = open;
+    }
+  }
+
   // core/domain/ProjectWrites.ts
   var LEGACY_RESULT_MARK = "🎯";
   function taskProjects(doc) {
@@ -2212,6 +2222,12 @@ ${line}`;
     const inserted2 = doc.insertUnder(entry, newTask(text, marks), entry.subtasks[0] ?? null);
     const task = sameEntryIn(inserted2, entry);
     return patch(inserted2, task, { collapsed: true });
+  }
+  function stepSubtask(doc, entry, typedText) {
+    const step = entry.task.collapsed ? nextStep(entry) : null;
+    if (!step) return doc;
+    const { text, ...marks } = typed(doc, typedText, null, []);
+    return doc.insertUnder(step, newTask(text, marks));
   }
   function placeOnTimeline(doc, entry, slot, today, boundary = DayBoundary.MIDNIGHT) {
     const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
@@ -4864,6 +4880,7 @@ ${key.title}`.toLowerCase();
   var TASK_ACTIONS = {
     done: {
       name: "Done",
+      writes: "shown",
       places: {
         taskMenu: { group: "statuses", order: 0, offer: always },
         bulkMenu: { group: "statuses", order: 0, offer: always },
@@ -4873,6 +4890,7 @@ ${key.title}`.toLowerCase();
     },
     progress: {
       name: "In progress",
+      writes: "shown",
       places: {
         taskMenu: { group: "statuses", order: 1, offer: always },
         bulkMenu: { group: "statuses", order: 1, offer: always },
@@ -4882,6 +4900,7 @@ ${key.title}`.toLowerCase();
     },
     wontDo: {
       name: "Won't do",
+      writes: "shown",
       places: {
         taskMenu: { group: "statuses", order: 2, offer: always, asks: one },
         bulkMenu: { group: "statuses", order: 2, offer: always },
@@ -4891,6 +4910,7 @@ ${key.title}`.toLowerCase();
     },
     stop: {
       name: "Stop",
+      writes: "shown",
       places: {
         taskMenu: { group: "statuses", order: 3, offer: (ctx) => shown2(ctx.statusTasks.every((item) => item.can.stop)), asks: one },
         bulkMenu: { absent: "Stopping a repeat ends one task's series; it is asked for one task at a time." },
@@ -4900,6 +4920,7 @@ ${key.title}`.toLowerCase();
     },
     level: {
       name: "Priority",
+      writes: "whole",
       places: {
         taskMenu: { group: "levels", order: 0, offer: (ctx) => levelOffer(ctx.levels, ctx.items.some((item) => item.can.setPriority)) },
         bulkMenu: { group: "levels", order: 0, offer: (ctx) => levelOffer(ctx.levels, ctx.items.some((item) => item.can.setPriority)) },
@@ -4909,6 +4930,7 @@ ${key.title}`.toLowerCase();
     },
     label: {
       name: "Labels",
+      writes: "whole",
       places: {
         taskMenu: { group: "labels", order: 0, offer: (ctx) => levelOffer(ctx.labels, ctx.items.some((item) => item.can.setLabels)) },
         bulkMenu: { group: "labels", order: 0, offer: (ctx) => levelOffer(ctx.labels, ctx.items.some((item) => item.can.setLabels)) },
@@ -4918,6 +4940,7 @@ ${key.title}`.toLowerCase();
     },
     today: {
       name: "Today",
+      writes: "whole",
       places: {
         taskMenu: { group: "when", order: 0, offer: (ctx) => shown2(offersDay(ctx, 0)) },
         bulkMenu: { group: "when", order: 0, offer: (ctx) => shown2(offersDay(ctx, 0)) },
@@ -4927,6 +4950,7 @@ ${key.title}`.toLowerCase();
     },
     tomorrow: {
       name: "Tomorrow",
+      writes: "whole",
       places: {
         taskMenu: { group: "when", order: 1, offer: (ctx) => shown2(offersDay(ctx, 1)) },
         bulkMenu: { group: "when", order: 1, offer: (ctx) => shown2(offersDay(ctx, 1)) },
@@ -4936,6 +4960,7 @@ ${key.title}`.toLowerCase();
     },
     pickDate: {
       name: "Pick a date",
+      writes: "whole",
       places: {
         taskMenu: { group: "when", order: 2, offer: (ctx) => shown2(ctx.items.some((item) => item.can.postpone)) },
         bulkMenu: { group: "when", order: 2, offer: (ctx) => shown2(ctx.items.some((item) => item.can.postpone)) },
@@ -4945,6 +4970,7 @@ ${key.title}`.toLowerCase();
     },
     repeat: {
       name: "Repeat",
+      writes: "whole",
       places: {
         taskMenu: { group: "when", order: 3, offer: (ctx) => shown2(ctx.items.every((item) => item.repeatable)) },
         bulkMenu: { group: "when", order: 3, offer: (ctx) => shown2(ctx.items.some((item) => item.repeatable)) },
@@ -4954,6 +4980,7 @@ ${key.title}`.toLowerCase();
     },
     reminder: {
       name: "Reminder",
+      writes: "whole",
       places: {
         taskMenu: { group: "when", order: 4, offer: (ctx) => shown2(ctx.items.every((item) => item.can.remind)) },
         bulkMenu: { absent: "A reminder belongs to one task on a time; each is set in its own menu." },
@@ -4963,6 +4990,7 @@ ${key.title}`.toLowerCase();
     },
     rename: {
       name: "Rename",
+      writes: "shown",
       places: {
         taskMenu: { group: "edit", order: 0, offer: always },
         bulkMenu: { absent: ONE_TASK },
@@ -4972,8 +5000,9 @@ ${key.title}`.toLowerCase();
     },
     description: {
       name: "Notes",
+      writes: "shown",
       places: {
-        taskMenu: { group: "edit", order: 1, offer: (ctx) => shown2(ctx.items.every((item) => item.can.addDescription)) },
+        taskMenu: { group: "edit", order: 1, offer: (ctx) => shown2(ctx.statusTasks.every((item) => item.can.addDescription)) },
         bulkMenu: { absent: ONE_TASK },
         field: { group: "marks", order: 2, offer: (ctx) => shown2(ctx.task) },
         fullScreen: { group: "description", order: 0, offer: always }
@@ -4981,6 +5010,7 @@ ${key.title}`.toLowerCase();
     },
     project: {
       name: "Project",
+      writes: "whole",
       places: {
         taskMenu: { group: "edit", order: 2, offer: (ctx) => ctx.project.disabled ? "disabled" : "shown" },
         bulkMenu: { group: "edit", order: 2, offer: (ctx) => ctx.project.disabled ? "disabled" : "shown" },
@@ -4990,6 +5020,7 @@ ${key.title}`.toLowerCase();
     },
     section: {
       name: "Section",
+      writes: "whole",
       places: {
         taskMenu: { group: "edit", order: 3, offer: (ctx) => shown2(ctx.sections !== null) },
         bulkMenu: { group: "edit", order: 3, offer: (ctx) => shown2(ctx.sections !== null) },
@@ -4999,6 +5030,7 @@ ${key.title}`.toLowerCase();
     },
     subtask: {
       name: "Subtask",
+      writes: "whole",
       places: {
         taskMenu: { group: "rows", order: 1, offer: (ctx) => shown2(fromOf(ctx) !== "stack") },
         bulkMenu: { absent: ONE_TASK },
@@ -5008,6 +5040,7 @@ ${key.title}`.toLowerCase();
     },
     newSection: {
       name: "New section",
+      writes: "whole",
       places: {
         taskMenu: { absent: "The Section page offers «New section…» for the task." },
         bulkMenu: { absent: "A new section is named for one task, from its Section page or the field." },
@@ -5017,6 +5050,7 @@ ${key.title}`.toLowerCase();
     },
     indent: {
       name: "Move in",
+      writes: "whole",
       places: {
         taskMenu: { absent: "A written task is moved in by dragging it onto another." },
         bulkMenu: { absent: "Picked tasks are moved by dragging them." },
@@ -5026,6 +5060,7 @@ ${key.title}`.toLowerCase();
     },
     outdent: {
       name: "Move out",
+      writes: "whole",
       places: {
         taskMenu: { absent: "A written task is moved out by dragging it." },
         bulkMenu: { absent: "Picked tasks are moved by dragging them." },
@@ -5035,6 +5070,7 @@ ${key.title}`.toLowerCase();
     },
     firstStep: {
       name: "First step",
+      writes: "whole",
       places: {
         taskMenu: { group: "rows", order: 0, offer: (ctx) => shown2(ctx.items.every((item) => item.can.firstStep) && FIRST_STEP_FROM.has(fromOf(ctx) ?? "full")) },
         bulkMenu: { absent: ONE_TASK },
@@ -5044,6 +5080,7 @@ ${key.title}`.toLowerCase();
     },
     openFull: {
       name: "Open full screen",
+      writes: "shown",
       places: {
         taskMenu: { group: "rows", order: 2, offer: (ctx) => shown2(fromOf(ctx) !== "full") },
         bulkMenu: { absent: ONE_TASK },
@@ -5053,6 +5090,7 @@ ${key.title}`.toLowerCase();
     },
     openInObsidian: {
       name: "Open in Obsidian",
+      writes: "shown",
       places: {
         taskMenu: { group: "rows", order: 3, offer: always },
         bulkMenu: { absent: ONE_TASK },
@@ -5062,6 +5100,7 @@ ${key.title}`.toLowerCase();
     },
     delete: {
       name: "Delete",
+      writes: "shown",
       places: {
         taskMenu: { group: "remove", order: 0, offer: always, asks: one },
         bulkMenu: { group: "remove", order: 0, offer: always },
@@ -5075,6 +5114,9 @@ ${key.title}`.toLowerCase();
   var FIELD_GROUPS = ["mode", "shifts", "flag", "marks", "place"];
   function placementOf(id, surface) {
     return TASK_ACTIONS[id].places[surface];
+  }
+  function writesOf(id) {
+    return TASK_ACTIONS[id].writes;
   }
   function arrange(surface, order, ctx) {
     const offered2 = TASK_ACTION_IDS.flatMap((id) => {
@@ -5233,7 +5275,7 @@ ${key.title}`.toLowerCase();
   function menuLayout(ctx, statusFor, moves) {
     const progress = progressOf(statusFor);
     const dayOf2 = (id) => moves.find((move) => move.id === id)?.date ?? (id === "today" ? ctx.today : id === "tomorrow" ? addDays(ctx.today, 1) : null);
-    const groups = menuActions(ctx).map(({ group, actions }) => ({ group, actions: actions.map((action) => ({ ...action, status: statusOf2(action.id, progress), date: dayOf2(action.id) })) }));
+    const groups = menuActions(ctx).map(({ group, actions }) => ({ group, actions: actions.map((action) => ({ ...action, status: statusOf2(action.id, progress), date: dayOf2(action.id), writes: writesOf(action.id) })) }));
     if (ctx.of.kind === "bulk") return groups;
     const copyAt = TASK_MENU_GROUPS.indexOf("copy");
     const before = groups.filter((g) => TASK_MENU_GROUPS.indexOf(g.group) < copyAt);
@@ -5317,6 +5359,7 @@ ${key.title}`.toLowerCase();
       sections,
       project,
       edits,
+      subtaskOnStep: of.kind === "task" && COLUMNS2.has(of.from) && statusFor[0] !== items[0],
       reminders: edits.includes("reminder") ? REMINDER_KINDS.map((kind) => ({ kind, checked: kind === items[0].reminder })) : [],
       repeat: repeatRow(sharedRule(items)),
       remove: offered2.has("delete") ? { confirm: layout.some((g) => g.actions.some((a) => a.id === "delete" && a.asks)) } : null
@@ -5332,16 +5375,6 @@ ${key.title}`.toLowerCase();
     const id = keyId(lifted2);
     if (!picked2.some((key) => keyId(key) === id)) return [];
     return picked2.filter((key) => keyId(key) !== id && !picked2.some((other) => other !== key && isUnder(key, other)));
-  }
-
-  // core/domain/NextStep.ts
-  function nextStep(entry) {
-    let step = null;
-    for (let at = entry; ; ) {
-      const open = at.subtasks.find((sub) => isOpen(sub.task.status));
-      if (!open) return step;
-      step = at = open;
-    }
   }
 
   // core/application/marks.ts
@@ -5399,10 +5432,10 @@ ${key.title}`.toLowerCase();
     return { inProgress: item.status === "inProgress", hasDescription: item.description !== null };
   }
   function ownCard(item) {
-    return { ...withPrefixes(item), over: null, step: null, ...marksOf2(item) };
+    return { ...withPrefixes(item), over: null, step: null, ...marksOf2(item), colors: item.colors };
   }
-  function cardOf2(item, step) {
-    return step ? { ...withPrefixes(step), over: withPrefixes(item).title, step, ...marksOf2(item) } : ownCard(item);
+  function cardOf2(item, step, colors) {
+    return step ? { ...withPrefixes(step), over: withPrefixes(item).title, step, ...marksOf2(step), colors } : ownCard(item);
   }
   function blockOf(item, step) {
     return { ...withPrefixes(step ?? item), step };
@@ -5419,7 +5452,9 @@ ${key.title}`.toLowerCase();
     const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
     const description = descriptionMarkdown(entry);
     const step = shown3 && itemWithId(allSubtasks, shown3.id);
-    const own = { text: entry.task.text, title: plainText(entry.task.text), labels, status: entry.task.status, description };
+    const colors = markColors(priority, labels);
+    const own = { text: entry.task.text, title: plainText(entry.task.text), labels, status: entry.task.status, description, colors };
+    const cardColors = step ? markColors(priority ?? step.priority, levels.labelsOf([...labels, ...step.labels].map((label) => label.name))) : colors;
     const projects = levels.projectsOf(entry.projects);
     return {
       id: entry.id,
@@ -5437,7 +5472,7 @@ ${key.title}`.toLowerCase();
       repeatable: repeatable(entry),
       priority,
       labels,
-      colors: markColors(priority, labels),
+      colors,
       group: entry.group,
       project: projects[0] ?? null,
       projects,
@@ -5458,9 +5493,9 @@ ${key.title}`.toLowerCase();
         setProject: entry.path.length === 0,
         firstStep: open
       },
-      card: cardOf2(own, step),
+      card: cardOf2(own, step, cardColors),
       block: blockOf(own, step),
-      firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf2(own) },
+      firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf2(own), colors },
       drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
       subtasks: allSubtasks.filter((sub) => sub.open),
       allSubtasks,
@@ -8267,6 +8302,11 @@ ${key.title}`.toLowerCase();
       if (this.isBlank(text)) return null;
       return (doc) => firstStep(doc, this.entryOf(doc, key), text);
     }
+    /** Subtask on a folded card: `text` the last subtask of the step it shows, the card still folded; null for a blank text. */
+    stepSubtask(key, text) {
+      if (this.isBlank(text)) return null;
+      return (doc) => stepSubtask(doc, this.entryOf(doc, key), text);
+    }
     /** The task sheet's edit, and where the task stands after it (null before it ran); null for a blank title, a priority alone too. */
     edit(key, draft) {
       if (this.isBlank(draft.text)) return null;
@@ -8774,6 +8814,9 @@ ${key.title}`.toLowerCase();
     }
     firstStep(key, text) {
       return nothing(this.rules.firstStep(key, text));
+    }
+    stepSubtask(key, text) {
+      return nothing(this.rules.stepSubtask(key, text));
     }
     edit(s, key, draft) {
       const edit = this.rules.edit(key, draft);
@@ -9548,6 +9591,7 @@ ${key.title}`.toLowerCase();
     create: (c, [draft, slot]) => c.run(c.writes.create(draft, slot ?? void 0)),
     createSubtask: (c, [parent, draft]) => c.run(c.writes.createSubtask(parent, draft)),
     firstStep: (c, [key, text]) => c.run(c.writes.firstStep(key, text)),
+    stepSubtask: (c, [key, text]) => c.run(c.writes.stepSubtask(key, text)),
     firstStepScreen: (_c, [view, key]) => firstStepScreen(view, key),
     firstStepProjects: (_c, [view, key]) => firstStepProjects(view, key),
     edit: (c, [key, draft]) => c.run(c.writes.edit(KEPT(c), key, draft)),

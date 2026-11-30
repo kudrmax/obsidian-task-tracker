@@ -79,7 +79,7 @@ struct TaskCapsule: View {
                 }
             }
             if card.item.project?.mark == true { projectMark }
-            if card.item.progress != nil || card.item.description != nil { meta }
+            if card.item.progress != nil || card.face.hasDescription { meta }
             if let corner = card.corner { stackCorner(corner) }
             if let stage = card.stage {
                 stageMark(stage)
@@ -96,7 +96,7 @@ struct TaskCapsule: View {
         .frame(maxWidth: .infinity, minHeight: max(height, base), maxHeight: onTimeline || whole || snippet != nil ? .infinity : base, alignment: onTimeline || whole ? .top : .center)
         .frame(height: whole || snippet != nil ? nil : max(height, base), alignment: .top)
         .background(alignment: .topLeading) {
-            if card.item.inProgress, !selecting {
+            if card.face.inProgress, !selecting {
                 Circle().fill(metaInk(shades)).frame(width: 4, height: 4)
                     .offset(x: 5, y: (base - 4) / 2)
                     .accessibilityLabel("In progress")
@@ -226,7 +226,7 @@ struct TaskCapsule: View {
 
     /// The subtask counter over the description's mark, as the plugin stacks them; either alone when the task has only it.
     private var meta: some View {
-        let pair = card.item.progress != nil && card.item.description != nil
+        let pair = card.item.progress != nil && card.face.hasDescription
         return VStack(spacing: 2) {
             if let progress = card.item.progress {
                 Text(verbatim: "\(progress.done)/\(progress.total)")
@@ -238,7 +238,7 @@ struct TaskCapsule: View {
                     .foregroundStyle(metaColor)
                     .accessibilityLabel("\(progress.done) of \(progress.total) subtasks done")
             }
-            if card.item.description != nil {
+            if card.face.hasDescription {
                 Image(systemName: "text.alignleft")
                     .font(.system(size: pair ? 9 : 11, weight: .semibold))
                     .frame(height: pair ? 11 : 13)
