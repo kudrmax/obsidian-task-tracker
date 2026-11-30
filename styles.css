@@ -1296,7 +1296,7 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 /* A level keeps its parts in one row, where Obsidian stacks a setting's parts on the phone. */
 /* The gap is the circles' own: with the grip the row still leaves the card room for its title. */
 .setting-item.tc-level-row, .is-phone .modal .setting-item.tc-level-row { flex-direction: row; align-items: center; gap: var(--tc-space-8); }
-.tc-level-row input[type="text"].tc-level-prefix { width: var(--tc-level-prefix-w); flex-shrink: 0; margin: 0; }
+.tc-level-row input[type="text"]:is(.tc-level-prefix, .tc-label-prefix) { width: var(--tc-level-prefix-w); flex-shrink: 0; margin: 0; }
 .tc-preset-row input[type="text"].tc-preset-name { flex: 1; min-width: 0; }
 .tc-level-row input[type="text"].tc-label-name { flex: 1 1 var(--tc-label-name-w); width: auto; min-width: var(--tc-label-name-w); margin: 0; }
 .tc-row-grip { touch-action: none; cursor: grab; }

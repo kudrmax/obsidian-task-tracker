@@ -50,6 +50,11 @@ interface ColourRows<C extends LabelColor> {
 	/** The colour being picked, on the screen and in the menus, before it is saved. */
 	preview(index: number, color: C | PriorityColor): void;
 	readonly deleteTooltip: string;
+	/** A label's prefix, its own field before the name, saved as typed (`SettingsService.setLabelPrefix`); a level has none. */
+	readonly prefix?: {
+		value(index: number): string;
+		set(index: number, prefix: string): Promise<void>;
+	};
 }
 
 /** Each section's name on the tab; which sections and in what order is the form's. */
@@ -226,9 +231,13 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 			move: (from, to) => this.service.moveLabel(from, to),
 			preview: (index, color) => showPriorityColors(this.settings.priorities, this.settings.labels.map((label, i) => (i === index ? { ...label, color } : label))),
 			deleteTooltip: "Delete label",
+			prefix: {
+				value: (index) => labels[index].titlePrefix,
+				set: (index, prefix) => this.service.setLabelPrefix(index, prefix),
+			},
 		});
 		new Setting(group)
-			.setDesc(`A task tagged #${this.settings.labelTag}/<name> gets the label: the tag's underscores show as spaces. A task may have several labels, or a priority, not both. Labels show in this order in the task menu and on a card. A label of No colour leaves the card as it is.`)
+			.setDesc(`A task tagged #${this.settings.labelTag}/<name> gets the label: the tag's underscores show as spaces. A task may have several labels, or a priority, not both. Labels show in this order in the task menu and on a card. A label of No colour leaves the card as it is. A prefix, such as 🔥, shows before the title of a task with the label, as if typed there; it is not written to the file.`)
 			.addButton((b) => b.setButtonText("Add label").onClick(() => void this.redrawn(this.service.addLabel())));
 		new Setting(group)
 			.setName("Several labels")
@@ -250,6 +259,12 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		wrapWhenNarrow(rows);
 		this.sortableRows(rows, spec.rows.length, "setting-item tc-level-row", (row, at) => {
 			const level = spec.rows[at()];
+			if (spec.prefix) {
+				const prefix = spec.prefix;
+				const field = new TextComponent(row).setPlaceholder("Prefix").setValue(prefix.value(at())).onChange((value) => void prefix.set(at(), value));
+				field.inputEl.addClass("tc-label-prefix");
+				field.inputEl.setAttribute("aria-label", "Prefix");
+			}
 			const name = new TextComponent(row).setValue(level.name).onChange((value) => void spec.rename(at(), value));
 			name.inputEl.addClass(spec.nameClass);
 			const swatches = row.createDiv("tc-swatches");

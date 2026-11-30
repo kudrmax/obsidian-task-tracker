@@ -433,6 +433,17 @@ describe("the settings tab: the labels", () => {
 		expect(labelRows()[1].querySelector<HTMLElement>(".tc-level-preview")!.dataset.priority).toBe("blue");
 	});
 
+	it("gives a label a Prefix field before its name, saved as typed, and a level none", async () => {
+		const prefix = (row: HTMLElement) => row.querySelector<HTMLInputElement>("input[aria-label='Prefix']");
+		const focus = labelRows()[0];
+		const fields = [...focus.querySelectorAll<HTMLInputElement>("input[type='text']")];
+		expect(fields.indexOf(prefix(focus)!)).toBe(fields.indexOf(focus.querySelector<HTMLInputElement>(".tc-label-name")!) - 1);
+		expect(prefix(focus)!.value).toBe("");
+		expect(prefix(focus)!.placeholder).toBe("Prefix");
+		expect(prefix(levelRows().find((row) => row.querySelector(".tc-level-prefix"))!)).toBeNull();
+		await writes(() => type(prefix(focus)!, "🔥 "), { labels: [{ ...LABELED.labels[0], titlePrefix: "🔥 " }, LABELED.labels[1]] });
+	});
+
 	it("previews a code typed for a label of no colour, and puts the plain card back when it does not read", async () => {
 		const skip = labelRows()[1];
 		const code = skip.querySelector<HTMLInputElement>(".tc-level-hex-input")!;
