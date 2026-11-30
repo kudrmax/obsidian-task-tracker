@@ -234,7 +234,7 @@ export interface EntryLook {
 	today(): LocalDate;
 	/**
 	 * The lists the screen shows, in its order (`shownEntryLists`): a task is looked for in those first, then in the others
-	 * (`ENTRY_LISTS`); the plus opens the field in the day's list while it shows, else in Inbox, and on the Projects screen
+	 * (`ENTRY_LISTS`); the plus opens the field in the day's list while it shows, else in the first list shown, and on the Projects screen
 	 * in the part its plus writes.
 	 */
 	shown(): readonly EntryList[];
@@ -490,7 +490,7 @@ export class QuickEntry {
 
 	/**
 	 * The plus tapped: the end of the part a shown list's plus types in (the Projects list's), else of the day column while
-	 * it shows, else of Inbox. A shown list that writes by parts with no part taking the plus (Done) opens nothing. Whether
+	 * it shows, else of the first list shown (the window's left: Inbox, or This month beside This week), else of Inbox. A shown list that writes by parts with no part taking the plus (Done) opens nothing. Whether
 	 * a field opened, as `plusOpens` said before the tap.
 	 */
 	openFromPlus(): boolean {
@@ -511,7 +511,7 @@ export class QuickEntry {
 			if (part) return this.spotIn(column, { kind: "task", group: part.group, before: null });
 		}
 		if (shown.some(keepsField)) return null;
-		return this.endOf(shown.includes("day") ? "day" : "inbox");
+		return this.endOf(shown.includes("day") ? "day" : (shown.find((column) => column !== "projects") ?? "inbox"));
 	}
 
 	/** The No tasks plate of empty section `group` tapped: the field of a new task in it. */

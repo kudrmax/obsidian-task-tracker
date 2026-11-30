@@ -6463,7 +6463,7 @@ var QuickEntry = class {
   }
   /**
    * The plus tapped: the end of the part a shown list's plus types in (the Projects list's), else of the day column while
-   * it shows, else of Inbox. A shown list that writes by parts with no part taking the plus (Done) opens nothing. Whether
+   * it shows, else of the first list shown (the window's left: Inbox, or This month beside This week), else of Inbox. A shown list that writes by parts with no part taking the plus (Done) opens nothing. Whether
    * a field opened, as `plusOpens` said before the tap.
    */
   openFromPlus() {
@@ -6482,7 +6482,7 @@ var QuickEntry = class {
       if (part2) return this.spotIn(column, { kind: "task", group: part2.group, before: null });
     }
     if (shown3.some(keepsField)) return null;
-    return this.endOf(shown3.includes("day") ? "day" : "inbox");
+    return this.endOf(shown3.includes("day") ? "day" : shown3.find((column) => column !== "projects") ?? "inbox");
   }
   /** The No tasks plate of empty section `group` tapped: the field of a new task in it. */
   openIn(column, group) {
