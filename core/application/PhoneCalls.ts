@@ -306,6 +306,13 @@ class Call {
 		return read.answer(this.snapshot());
 	}
 
+	/** A Soon part's heading renamed with its name (`SoonPartHeadings`), at once and no step: its tasks stay under it. */
+	renameSoonPart(from: string, to: string): void {
+		if (this.text === null) return;
+		const text = this.rules.change(this.text, (doc) => doc.renamedSoonPart(from, to)).text;
+		if (text !== this.text) this.setText(text, false);
+	}
+
 	/** The file tidied for today, as the plugin's service writes it before a screen: no step. */
 	normalize(): void {
 		if (this.text === null || !this.rules.read(this.text).changed) return;
@@ -775,7 +782,7 @@ const SETTINGS: Readonly<Record<string, Handler>> = Object.fromEntries(
 	SETTINGS_METHODS.map((name) => [
 		name,
 		(c: Call, args: unknown[]) => {
-			const answer = (new SettingsServiceImpl(c.store) as unknown as Record<string, (...a: unknown[]) => unknown>)[name](...args);
+			const answer = (new SettingsServiceImpl(c.store, c) as unknown as Record<string, (...a: unknown[]) => unknown>)[name](...args);
 			return answer instanceof Promise ? null : answer;
 		},
 	]),

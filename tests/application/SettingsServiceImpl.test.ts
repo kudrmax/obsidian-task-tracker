@@ -64,6 +64,41 @@ describe("Split Soon", () => {
 	});
 });
 
+describe("a part of Soon renamed", () => {
+	function withHeadings() {
+		const store = new FakeSettingsStore({ ...DEFAULT_SETTINGS, soonSplit: true });
+		const renames: string[] = [];
+		const svc = new SettingsServiceImpl(store, {
+			renameSoonPart: async (from, to) => {
+				renames.push(`${from} → ${to} while ${store.get().sections.soonNear}`);
+			},
+		});
+		return { svc, store, renames };
+	}
+
+	it("renames the part's heading in the file before the setting changes, its name trimmed", async () => {
+		const { svc, store, renames } = withHeadings();
+		await svc.setSection("soonNear", " Неделя ");
+		expect(renames).toEqual(["This week → Неделя while This week"]);
+		expect(store.get().sections.soonNear).toBe("Неделя");
+	});
+
+	it("writes nothing for a blank name or the same one", async () => {
+		const { svc, store, renames } = withHeadings();
+		await svc.setSection("soonFar", "  ");
+		await svc.setSection("soonFar", "This month");
+		expect(renames).toEqual([]);
+		expect(store.get().sections.soonFar).toBe("This month");
+	});
+
+	it("a list's name is saved as before, no heading touched", async () => {
+		const { svc, store, renames } = withHeadings();
+		await svc.setSection("soon", "Later");
+		expect(renames).toEqual([]);
+		expect(store.get().sections.soon).toBe("Later");
+	});
+});
+
 describe("a label with no colour", () => {
 	const shades = { red: "#FF453A", orange: "#FF9F0A", yellow: "#FFD60A", green: "#30D158", teal: "#40C8E0", blue: "#0A84FF" } as const;
 

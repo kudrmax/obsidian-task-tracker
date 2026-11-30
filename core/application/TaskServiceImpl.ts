@@ -501,6 +501,11 @@ export class TaskServiceImpl implements TaskService {
 		return this.reads.soonPart(item);
 	}
 
+	/** A part's heading renamed with its name in the settings (`SoonPartHeadings`): the tasks stay; no step of undo, which can't take the setting back. */
+	async renameSoonPart(from: string, to: string): Promise<void> {
+		await this.mutate((doc) => doc.renamedSoonPart(from, to), false);
+	}
+
 	placementTitle(placement: Placement): string {
 		return this.reads.placementTitle(placement);
 	}

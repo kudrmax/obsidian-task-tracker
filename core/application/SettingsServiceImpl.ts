@@ -3,7 +3,7 @@ import { LABEL_SWATCHES, type LabelColor, labelNameOf, usableLabelTag } from "..
 import { hexColor, type PresetColor } from "../domain/Priority";
 import { CARD_GAPS, CARD_HEIGHTS, DEFAULT_SETTINGS, type GoogleSettings, type GroupSettings, LABEL_PAINTS, type LabelLevel, PRIORITY_COLORS, type PriorityLevel, type SectionNames, type TaskCalendarSettings } from "../settings";
 import type { CountField, DayStartChoice, Marker, PriorityColor, SecretField, SettingsForm, SettingsService } from "./contracts";
-import type { SettingsStore } from "./ports";
+import type { SettingsStore, SoonPartHeadings } from "./ports";
 import { formatZoomLevels, parseZoomLevels } from "./timelineZoom";
 import { minutesToHHMM } from "../domain/LocalDate";
 
@@ -29,7 +29,11 @@ const DAY_START_CHOICES: readonly DayStartChoice[] = DAY_START_HOURS.map((hour) 
 
 /** The settings tab's commands over the settings store; see SettingsService. */
 export class SettingsServiceImpl implements SettingsService {
-	constructor(private readonly store: SettingsStore) {}
+	/** `headings`: the tasks file's, so a part renamed keeps its tasks; none, the setting alone (a host that renames them itself). */
+	constructor(
+		private readonly store: SettingsStore,
+		private readonly headings: SoonPartHeadings | null = null,
+	) {}
 
 	form(): SettingsForm {
 		const s = this.settings;
@@ -81,8 +85,14 @@ export class SettingsServiceImpl implements SettingsService {
 		return this.store.update({ tasksFile });
 	}
 
-	setSection(key: keyof SectionNames, name: string): Promise<void> {
-		return this.store.update({ sections: { ...this.settings.sections, [key]: name } });
+	async setSection(key: keyof SectionNames, name: string): Promise<void> {
+		if (key !== "soonFar" && key !== "soonNear") return this.store.update({ sections: { ...this.settings.sections, [key]: name } });
+		const from = this.settings.sections[key];
+		const to = name.trim();
+		if (to === "" || to === from) return;
+		const renamed = this.headings?.renameSoonPart(from, to);
+		if (renamed) await renamed;
+		await this.store.update({ sections: { ...this.settings.sections, [key]: to } });
 	}
 
 	setSoonSplit(on: boolean): Promise<void> {

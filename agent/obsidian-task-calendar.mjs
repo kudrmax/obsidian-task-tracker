@@ -2190,6 +2190,20 @@ var TaskDocument = class _TaskDocument {
     }
     return changed3 ? this.withRows(rows) : this;
   }
+  /**
+   * The first `### from` under `## Soon` (Soon split or whole) written `### to`, keeping who the line is: a part renamed in
+   * the settings, its tasks staying under it. This very document without such a heading or for the same name.
+   */
+  renamedSoonPart(from, to) {
+    const soon = this.sections.get("soon");
+    if (!soon || from === to) return this;
+    const end = this.sectionEnd(soon.firstLine);
+    for (let i = soon.firstLine; i < end; i++) {
+      if (PART_HEADING_RE.exec(this.lines[i])?.[1] !== from) continue;
+      return this.withRows(this.splice(i, 1, [{ line: `### ${to}`, tag: this.rows[i].tag }]));
+    }
+    return this;
+  }
   /** Soon is read in its two parts: the names give both. */
   soonSplit() {
     return this.names.soonFar !== void 0 && this.names.soonNear !== void 0;
@@ -4757,6 +4771,279 @@ function withKey(map, key, value) {
   return value === null || value.trim() === "" ? rest : { ...rest, [key]: value };
 }
 
+// core/application/timelineZoom.ts
+var DEFAULT_ZOOM_HOUR = 56;
+function parseZoomLevels(text) {
+  const levels = [];
+  for (const part2 of text.split(",")) {
+    const m = /^\s*(\d+)\s*(?::\s*\d+\s*)?$/.exec(part2);
+    if (!m) return null;
+    const hourPx = Number(m[1]);
+    if (hourPx <= 0) return null;
+    levels.push({ hourPx });
+  }
+  return levels.length > 0 ? levels : null;
+}
+function formatZoomLevels(levels) {
+  return levels.map((l) => String(l.hourPx)).join(", ");
+}
+function levelsFor(wholeDayPx, levels) {
+  const closer = [...levels].sort((a, b) => a.hourPx - b.hourPx).slice(1).filter((level) => level.hourPx > wholeDayPx);
+  return [{ hourPx: wholeDayPx }, ...closer];
+}
+var MINUTES_PER_HOUR = 60;
+function gridAt(hourPx, measures) {
+  const px = (minutes) => minutes / MINUTES_PER_HOUR * hourPx;
+  const labels = measures.divisions.find((minutes) => px(minutes) >= measures.labelGap) ?? MINUTES_PER_HOUR;
+  const ticks = px(measures.tickMinutes) >= measures.tickGap;
+  return { labels, lines: ticks ? measures.tickMinutes : labels };
+}
+function gridMarks(grid, dayHours) {
+  const marks = [];
+  for (let minutes = grid.lines; minutes < dayHours * MINUTES_PER_HOUR; minutes += grid.lines) {
+    const minute = minutes % MINUTES_PER_HOUR;
+    if (minute === 0) continue;
+    marks.push({ minute: minutes, label: minute % grid.labels === 0 ? `:${String(minute).padStart(2, "0")}` : null });
+  }
+  return marks;
+}
+function wholeDayOr(wholeDayPx, levels) {
+  return wholeDayPx ?? Math.min(...levels.map((level) => level.hourPx));
+}
+function zoomAfterPinch(hourPx, wholeDayPx, levels) {
+  return hourPx <= levelsFor(wholeDayOr(wholeDayPx, levels), levels)[0].hourPx ? "wholeDay" : hourPx;
+}
+function zoomShown(saved, wholeDayPx, levels) {
+  const ends = levelsFor(wholeDayOr(wholeDayPx, levels), levels);
+  const [min, max] = [ends[0].hourPx, ends[ends.length - 1].hourPx];
+  if (saved === "wholeDay") return min;
+  const hourPx = typeof saved === "number" && Number.isFinite(saved) && saved > 0 ? saved : DEFAULT_ZOOM_HOUR;
+  return Math.min(max, Math.max(min, hourPx));
+}
+function labelHidesNearNow(y, nowY, lift, pillHeight) {
+  return nowY !== null && Math.abs(y - nowY) < lift + pillHeight / 2;
+}
+
+// core/application/SettingsServiceImpl.ts
+function countOf(text) {
+  const n = Number(text);
+  return text.trim() !== "" && Number.isFinite(n) && n >= 0 ? n : null;
+}
+var SECTION_ORDER = ["inbox", "now", "soon", "backlog", "done"];
+var SOON_PART_ORDER = ["soonFar", "soonNear"];
+var MARKER_ORDER = ["dueDateMarker", "slotMarker", "alarmSlotMarker", "liveSlotMarker", "silentSlotMarker", "repeatMarker", "collapsedMarker"];
+var DAY_START_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+var DAY_START_CHOICES = DAY_START_HOURS.map((hour) => ({ hour, label: minutesToHHMM(hour * 60) }));
+var SettingsServiceImpl = class {
+  /** `headings`: the tasks file's, so a part renamed keeps its tasks; none, the setting alone (a host that renames them itself). */
+  constructor(store, headings = null) {
+    this.store = store;
+    this.headings = headings;
+  }
+  form() {
+    const s = this.settings;
+    return {
+      tasksFile: s.tasksFile,
+      sections: s.sections,
+      sectionOrder: SECTION_ORDER,
+      soonSplit: s.soonSplit,
+      soonPartOrder: SOON_PART_ORDER,
+      markerOrder: MARKER_ORDER,
+      markers: {
+        dueDateMarker: s.dueDateMarker,
+        slotMarker: s.slotMarker,
+        alarmSlotMarker: s.alarmSlotMarker,
+        liveSlotMarker: s.liveSlotMarker,
+        silentSlotMarker: s.silentSlotMarker,
+        repeatMarker: s.repeatMarker,
+        collapsedMarker: s.collapsedMarker
+      },
+      priorities: s.priorities,
+      labelTag: s.labelTag,
+      labels: s.labels,
+      levelSwatches: PRIORITY_COLORS,
+      labelSwatches: LABEL_SWATCHES,
+      labelPaint: s.labelPaint,
+      labelPaints: LABEL_PAINTS,
+      cardHeight: s.cardHeight,
+      cardGap: s.cardGap,
+      cardHeights: CARD_HEIGHTS,
+      cardGaps: CARD_GAPS,
+      zoomLevels: formatZoomLevels(s.zoomLevels),
+      presets: s.groups.presets,
+      ungrouped: s.groups.ungrouped,
+      longPressMs: s.longPressMs,
+      dayStartHour: s.dayStartHour,
+      scrollToHour: s.scrollToHour,
+      staleAfterMinutes: s.staleAfterMinutes,
+      googleClientId: s.google.clientId,
+      refreshSeconds: s.google.refreshSeconds,
+      workCalendarFile: s.workCalendarFile,
+      dayStartHours: DAY_START_HOURS,
+      dayStartChoices: DAY_START_CHOICES,
+      googleClientReady: s.google.clientId !== "",
+      googleLoggedIn: googleLoggedIn(s)
+    };
+  }
+  setTasksFile(tasksFile) {
+    return this.store.update({ tasksFile });
+  }
+  async setSection(key, name) {
+    if (key !== "soonFar" && key !== "soonNear") return this.store.update({ sections: { ...this.settings.sections, [key]: name } });
+    const from = this.settings.sections[key];
+    const to = name.trim();
+    if (to === "" || to === from) return;
+    const renamed = this.headings?.renameSoonPart(from, to);
+    if (renamed) await renamed;
+    await this.store.update({ sections: { ...this.settings.sections, [key]: to } });
+  }
+  setSoonSplit(on) {
+    return this.store.update({ soonSplit: on });
+  }
+  setMarker(marker, text) {
+    return this.store.update({ [marker]: text });
+  }
+  async setCount(field, text) {
+    const n = countOf(text);
+    if (n === null) return;
+    await this.store.update(field === "refreshSeconds" ? this.google({ refreshSeconds: n }) : { [field]: n });
+  }
+  setDayStartHour(dayStartHour) {
+    return this.store.update({ dayStartHour });
+  }
+  renameLevel(index, prefix) {
+    return this.patchLevel(index, { prefix: prefix.trim() });
+  }
+  recolourLevel(index, color) {
+    return this.patchLevel(index, { color });
+  }
+  removeLevel(index) {
+    return this.saveLevels(this.settings.priorities.filter((_, i) => i !== index));
+  }
+  addLevel() {
+    const levels = this.settings.priorities;
+    let n = levels.length + 1;
+    while (levels.some((l) => l.prefix === `p${n}`)) n++;
+    const color = PRIORITY_COLORS.find((c) => !levels.some((l) => l.color === c)) ?? PRIORITY_COLORS[0];
+    return this.saveLevels([...levels, { prefix: `p${n}`, color }]);
+  }
+  moveLevel(from, to) {
+    return this.saveLevels(moved(this.settings.priorities, from, to));
+  }
+  async setLabelTag(tag) {
+    const labelTag = tag.trim();
+    if (usableLabelTag(labelTag)) await this.store.update({ labelTag });
+  }
+  async setLabelPaint(paint) {
+    const labelPaint = LABEL_PAINTS.find((offered2) => offered2 === paint);
+    if (labelPaint) await this.store.update({ labelPaint });
+  }
+  async setCardHeight(px) {
+    const cardHeight = withinBounds(px, CARD_HEIGHTS);
+    if (cardHeight !== null) await this.store.update({ cardHeight });
+  }
+  async setCardGap(px) {
+    const cardGap = withinBounds(px, CARD_GAPS);
+    if (cardGap !== null) await this.store.update({ cardGap });
+  }
+  async setZoomLevels(text) {
+    const zoomLevels = parseZoomLevels(text);
+    if (zoomLevels) await this.store.update({ zoomLevels });
+  }
+  renameLabel(index, title) {
+    return this.patchLabel(index, { name: labelNameOf(title) });
+  }
+  recolourLabel(index, color) {
+    return this.patchLabel(index, { color });
+  }
+  removeLabel(index) {
+    return this.saveLabels(this.settings.labels.filter((_, i) => i !== index));
+  }
+  addLabel() {
+    const labels = this.settings.labels;
+    let n = labels.length + 1;
+    while (labels.some((l) => l.name === `Label_${n}`)) n++;
+    const color = PRIORITY_COLORS.find((c) => !labels.some((l) => l.color === c)) ?? PRIORITY_COLORS[0];
+    return this.saveLabels([...labels, { name: `Label_${n}`, color }]);
+  }
+  moveLabel(from, to) {
+    return this.saveLabels(moved(this.settings.labels, from, to));
+  }
+  colourOf(text, shades) {
+    const hex = hexColor(text);
+    if (!hex) return null;
+    return PRIORITY_COLORS.find((preset) => shades[preset].toUpperCase() === hex) ?? hex;
+  }
+  typedColour(of, index, text, shades) {
+    const color = this.colourOf(text, shades);
+    const own = (of === "level" ? this.settings.priorities : this.settings.labels)[index]?.color;
+    return color === own ? null : color;
+  }
+  renamePreset(index, name) {
+    return this.savePresets(this.presets.map((preset, i) => i === index ? name.trim() : preset));
+  }
+  removePreset(index) {
+    return this.savePresets(this.presets.filter((_, i) => i !== index));
+  }
+  addPreset() {
+    return this.savePresets([...this.presets, ""]);
+  }
+  movePreset(from, to) {
+    return this.savePresets(moved(this.presets, from, to));
+  }
+  setUngrouped(name) {
+    return this.store.update(this.groups({ ungrouped: name.trim() || DEFAULT_SETTINGS.groups.ungrouped }));
+  }
+  setGoogleClientId(clientId) {
+    return this.store.update(this.google({ clientId }));
+  }
+  bindClientSecret(field) {
+    field.setValue(this.settings.google.clientSecret);
+    field.onChange((clientSecret) => void this.store.update(this.google({ clientSecret })));
+  }
+  setWorkCalendarFile(workCalendarFile) {
+    return this.store.update({ workCalendarFile });
+  }
+  get settings() {
+    return this.store.get();
+  }
+  get presets() {
+    return this.settings.groups.presets;
+  }
+  patchLevel(index, patch2) {
+    return this.saveLevels(this.settings.priorities.map((level, i) => i === index ? { ...level, ...patch2 } : level));
+  }
+  saveLevels(priorities) {
+    return this.store.update({ priorities });
+  }
+  patchLabel(index, patch2) {
+    return this.saveLabels(this.settings.labels.map((label, i) => i === index ? { ...label, ...patch2 } : label));
+  }
+  saveLabels(labels) {
+    return this.store.update({ labels });
+  }
+  savePresets(presets) {
+    return this.store.update(this.groups({ presets }));
+  }
+  groups(patch2) {
+    return { groups: { ...this.settings.groups, ...patch2 } };
+  }
+  google(patch2) {
+    return { google: { ...this.settings.google, ...patch2 } };
+  }
+};
+function moved(list, from, to) {
+  const items = [...list];
+  const [item] = items.splice(from, 1);
+  items.splice(to, 0, item);
+  return items;
+}
+function withinBounds(value, bounds) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const whole = Math.round(value);
+  return whole >= bounds.min && whole <= bounds.max ? whole : null;
+}
+
 // core/application/screenPlaces.ts
 var LIST_SET = { day: true, soon: true, inbox: true, backlog: true, projects: true, soonFar: true, soonNear: true };
 var ENTRY_LISTS = Object.keys(LIST_SET);
@@ -7133,59 +7420,6 @@ function eventLevels(spans) {
     placed.push({ ...span, level });
   }
   return levels;
-}
-
-// core/application/timelineZoom.ts
-var DEFAULT_ZOOM_HOUR = 56;
-function parseZoomLevels(text) {
-  const levels = [];
-  for (const part2 of text.split(",")) {
-    const m = /^\s*(\d+)\s*(?::\s*\d+\s*)?$/.exec(part2);
-    if (!m) return null;
-    const hourPx = Number(m[1]);
-    if (hourPx <= 0) return null;
-    levels.push({ hourPx });
-  }
-  return levels.length > 0 ? levels : null;
-}
-function formatZoomLevels(levels) {
-  return levels.map((l) => String(l.hourPx)).join(", ");
-}
-function levelsFor(wholeDayPx, levels) {
-  const closer = [...levels].sort((a, b) => a.hourPx - b.hourPx).slice(1).filter((level) => level.hourPx > wholeDayPx);
-  return [{ hourPx: wholeDayPx }, ...closer];
-}
-var MINUTES_PER_HOUR = 60;
-function gridAt(hourPx, measures) {
-  const px = (minutes) => minutes / MINUTES_PER_HOUR * hourPx;
-  const labels = measures.divisions.find((minutes) => px(minutes) >= measures.labelGap) ?? MINUTES_PER_HOUR;
-  const ticks = px(measures.tickMinutes) >= measures.tickGap;
-  return { labels, lines: ticks ? measures.tickMinutes : labels };
-}
-function gridMarks(grid, dayHours) {
-  const marks = [];
-  for (let minutes = grid.lines; minutes < dayHours * MINUTES_PER_HOUR; minutes += grid.lines) {
-    const minute = minutes % MINUTES_PER_HOUR;
-    if (minute === 0) continue;
-    marks.push({ minute: minutes, label: minute % grid.labels === 0 ? `:${String(minute).padStart(2, "0")}` : null });
-  }
-  return marks;
-}
-function wholeDayOr(wholeDayPx, levels) {
-  return wholeDayPx ?? Math.min(...levels.map((level) => level.hourPx));
-}
-function zoomAfterPinch(hourPx, wholeDayPx, levels) {
-  return hourPx <= levelsFor(wholeDayOr(wholeDayPx, levels), levels)[0].hourPx ? "wholeDay" : hourPx;
-}
-function zoomShown(saved, wholeDayPx, levels) {
-  const ends = levelsFor(wholeDayOr(wholeDayPx, levels), levels);
-  const [min, max] = [ends[0].hourPx, ends[ends.length - 1].hourPx];
-  if (saved === "wholeDay") return min;
-  const hourPx = typeof saved === "number" && Number.isFinite(saved) && saved > 0 ? saved : DEFAULT_ZOOM_HOUR;
-  return Math.min(max, Math.max(min, hourPx));
-}
-function labelHidesNearNow(y, nowY, lift, pillHeight) {
-  return nowY !== null && Math.abs(y - nowY) < lift + pillHeight / 2;
 }
 
 // core/application/listDrop.ts
@@ -10527,6 +10761,10 @@ var TaskServiceImpl = class {
   soonPart(item) {
     return this.reads.soonPart(item);
   }
+  /** A part's heading renamed with its name in the settings (`SoonPartHeadings`): the tasks stay; no step of undo, which can't take the setting back. */
+  async renameSoonPart(from, to) {
+    await this.mutate((doc) => doc.renamedSoonPart(from, to), false);
+  }
   placementTitle(placement) {
     return this.reads.placementTitle(placement);
   }
@@ -10968,7 +11206,8 @@ function composeCore(ports) {
   const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });
   const assistant = new AssistantServiceImpl({ tasks, steps: undo, settings: ports.settings, timers: ports.timers, models: ports.models });
   const agent = new AgentReads({ tasks, days, calendars, assistant, screenSettings: new ScreenSettingsImpl(ports.settings), clock: ports.clock, storedTasks: ports.storedTasks ?? (() => ports.tasksFile.read()) });
-  return { tasks, days, undo, calendars, assistant, agent };
+  const settings = new SettingsServiceImpl(ports.settings, tasks);
+  return { tasks, days, undo, calendars, assistant, settings, agent };
 }
 
 // core/application/captureTitle.ts
@@ -11046,218 +11285,6 @@ function noteOfLink(target, notes) {
   const linked = linkedNotes(notes);
   const found = linked.find((note) => projectKey(withoutMd(note.path)) === wanted) ?? linked.find((note) => projectKey(withoutMd(note.path)).endsWith(`/${wanted}`)) ?? linked.find((note) => projectKey(note.name) === wanted);
   return found ? { name: found.name, path: found.path, link: found.link } : null;
-}
-
-// core/application/SettingsServiceImpl.ts
-function countOf(text) {
-  const n = Number(text);
-  return text.trim() !== "" && Number.isFinite(n) && n >= 0 ? n : null;
-}
-var SECTION_ORDER = ["inbox", "now", "soon", "backlog", "done"];
-var SOON_PART_ORDER = ["soonFar", "soonNear"];
-var MARKER_ORDER = ["dueDateMarker", "slotMarker", "alarmSlotMarker", "liveSlotMarker", "silentSlotMarker", "repeatMarker", "collapsedMarker"];
-var DAY_START_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
-var DAY_START_CHOICES = DAY_START_HOURS.map((hour) => ({ hour, label: minutesToHHMM(hour * 60) }));
-var SettingsServiceImpl = class {
-  constructor(store) {
-    this.store = store;
-  }
-  form() {
-    const s = this.settings;
-    return {
-      tasksFile: s.tasksFile,
-      sections: s.sections,
-      sectionOrder: SECTION_ORDER,
-      soonSplit: s.soonSplit,
-      soonPartOrder: SOON_PART_ORDER,
-      markerOrder: MARKER_ORDER,
-      markers: {
-        dueDateMarker: s.dueDateMarker,
-        slotMarker: s.slotMarker,
-        alarmSlotMarker: s.alarmSlotMarker,
-        liveSlotMarker: s.liveSlotMarker,
-        silentSlotMarker: s.silentSlotMarker,
-        repeatMarker: s.repeatMarker,
-        collapsedMarker: s.collapsedMarker
-      },
-      priorities: s.priorities,
-      labelTag: s.labelTag,
-      labels: s.labels,
-      levelSwatches: PRIORITY_COLORS,
-      labelSwatches: LABEL_SWATCHES,
-      labelPaint: s.labelPaint,
-      labelPaints: LABEL_PAINTS,
-      cardHeight: s.cardHeight,
-      cardGap: s.cardGap,
-      cardHeights: CARD_HEIGHTS,
-      cardGaps: CARD_GAPS,
-      zoomLevels: formatZoomLevels(s.zoomLevels),
-      presets: s.groups.presets,
-      ungrouped: s.groups.ungrouped,
-      longPressMs: s.longPressMs,
-      dayStartHour: s.dayStartHour,
-      scrollToHour: s.scrollToHour,
-      staleAfterMinutes: s.staleAfterMinutes,
-      googleClientId: s.google.clientId,
-      refreshSeconds: s.google.refreshSeconds,
-      workCalendarFile: s.workCalendarFile,
-      dayStartHours: DAY_START_HOURS,
-      dayStartChoices: DAY_START_CHOICES,
-      googleClientReady: s.google.clientId !== "",
-      googleLoggedIn: googleLoggedIn(s)
-    };
-  }
-  setTasksFile(tasksFile) {
-    return this.store.update({ tasksFile });
-  }
-  setSection(key, name) {
-    return this.store.update({ sections: { ...this.settings.sections, [key]: name } });
-  }
-  setSoonSplit(on) {
-    return this.store.update({ soonSplit: on });
-  }
-  setMarker(marker, text) {
-    return this.store.update({ [marker]: text });
-  }
-  async setCount(field, text) {
-    const n = countOf(text);
-    if (n === null) return;
-    await this.store.update(field === "refreshSeconds" ? this.google({ refreshSeconds: n }) : { [field]: n });
-  }
-  setDayStartHour(dayStartHour) {
-    return this.store.update({ dayStartHour });
-  }
-  renameLevel(index, prefix) {
-    return this.patchLevel(index, { prefix: prefix.trim() });
-  }
-  recolourLevel(index, color) {
-    return this.patchLevel(index, { color });
-  }
-  removeLevel(index) {
-    return this.saveLevels(this.settings.priorities.filter((_, i) => i !== index));
-  }
-  addLevel() {
-    const levels = this.settings.priorities;
-    let n = levels.length + 1;
-    while (levels.some((l) => l.prefix === `p${n}`)) n++;
-    const color = PRIORITY_COLORS.find((c) => !levels.some((l) => l.color === c)) ?? PRIORITY_COLORS[0];
-    return this.saveLevels([...levels, { prefix: `p${n}`, color }]);
-  }
-  moveLevel(from, to) {
-    return this.saveLevels(moved(this.settings.priorities, from, to));
-  }
-  async setLabelTag(tag) {
-    const labelTag = tag.trim();
-    if (usableLabelTag(labelTag)) await this.store.update({ labelTag });
-  }
-  async setLabelPaint(paint) {
-    const labelPaint = LABEL_PAINTS.find((offered2) => offered2 === paint);
-    if (labelPaint) await this.store.update({ labelPaint });
-  }
-  async setCardHeight(px) {
-    const cardHeight = withinBounds(px, CARD_HEIGHTS);
-    if (cardHeight !== null) await this.store.update({ cardHeight });
-  }
-  async setCardGap(px) {
-    const cardGap = withinBounds(px, CARD_GAPS);
-    if (cardGap !== null) await this.store.update({ cardGap });
-  }
-  async setZoomLevels(text) {
-    const zoomLevels = parseZoomLevels(text);
-    if (zoomLevels) await this.store.update({ zoomLevels });
-  }
-  renameLabel(index, title) {
-    return this.patchLabel(index, { name: labelNameOf(title) });
-  }
-  recolourLabel(index, color) {
-    return this.patchLabel(index, { color });
-  }
-  removeLabel(index) {
-    return this.saveLabels(this.settings.labels.filter((_, i) => i !== index));
-  }
-  addLabel() {
-    const labels = this.settings.labels;
-    let n = labels.length + 1;
-    while (labels.some((l) => l.name === `Label_${n}`)) n++;
-    const color = PRIORITY_COLORS.find((c) => !labels.some((l) => l.color === c)) ?? PRIORITY_COLORS[0];
-    return this.saveLabels([...labels, { name: `Label_${n}`, color }]);
-  }
-  moveLabel(from, to) {
-    return this.saveLabels(moved(this.settings.labels, from, to));
-  }
-  colourOf(text, shades) {
-    const hex = hexColor(text);
-    if (!hex) return null;
-    return PRIORITY_COLORS.find((preset) => shades[preset].toUpperCase() === hex) ?? hex;
-  }
-  typedColour(of, index, text, shades) {
-    const color = this.colourOf(text, shades);
-    const own = (of === "level" ? this.settings.priorities : this.settings.labels)[index]?.color;
-    return color === own ? null : color;
-  }
-  renamePreset(index, name) {
-    return this.savePresets(this.presets.map((preset, i) => i === index ? name.trim() : preset));
-  }
-  removePreset(index) {
-    return this.savePresets(this.presets.filter((_, i) => i !== index));
-  }
-  addPreset() {
-    return this.savePresets([...this.presets, ""]);
-  }
-  movePreset(from, to) {
-    return this.savePresets(moved(this.presets, from, to));
-  }
-  setUngrouped(name) {
-    return this.store.update(this.groups({ ungrouped: name.trim() || DEFAULT_SETTINGS.groups.ungrouped }));
-  }
-  setGoogleClientId(clientId) {
-    return this.store.update(this.google({ clientId }));
-  }
-  bindClientSecret(field) {
-    field.setValue(this.settings.google.clientSecret);
-    field.onChange((clientSecret) => void this.store.update(this.google({ clientSecret })));
-  }
-  setWorkCalendarFile(workCalendarFile) {
-    return this.store.update({ workCalendarFile });
-  }
-  get settings() {
-    return this.store.get();
-  }
-  get presets() {
-    return this.settings.groups.presets;
-  }
-  patchLevel(index, patch2) {
-    return this.saveLevels(this.settings.priorities.map((level, i) => i === index ? { ...level, ...patch2 } : level));
-  }
-  saveLevels(priorities) {
-    return this.store.update({ priorities });
-  }
-  patchLabel(index, patch2) {
-    return this.saveLabels(this.settings.labels.map((label, i) => i === index ? { ...label, ...patch2 } : label));
-  }
-  saveLabels(labels) {
-    return this.store.update({ labels });
-  }
-  savePresets(presets) {
-    return this.store.update(this.groups({ presets }));
-  }
-  groups(patch2) {
-    return { groups: { ...this.settings.groups, ...patch2 } };
-  }
-  google(patch2) {
-    return { google: { ...this.settings.google, ...patch2 } };
-  }
-};
-function moved(list, from, to) {
-  const items = [...list];
-  const [item] = items.splice(from, 1);
-  items.splice(to, 0, item);
-  return items;
-}
-function withinBounds(value, bounds) {
-  if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  const whole = Math.round(value);
-  return whole >= bounds.min && whole <= bounds.max ? whole : null;
 }
 
 // core/application/TaskReminders.ts
@@ -11667,7 +11694,7 @@ var SETTINGS = Object.fromEntries(
   SETTINGS_METHODS.map((name) => [
     name,
     (c, args) => {
-      const answer2 = new SettingsServiceImpl(c.store)[name](...args);
+      const answer2 = new SettingsServiceImpl(c.store, c)[name](...args);
       return answer2 instanceof Promise ? null : answer2;
     }
   ])

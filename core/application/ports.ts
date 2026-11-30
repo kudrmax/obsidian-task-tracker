@@ -40,6 +40,14 @@ export interface SettingsStore {
 	onChange(listener: () => void): () => void;
 }
 
+/**
+ * The tasks file's Soon part headings, renamed with the part's name in the settings: `### from` under `## Soon` becomes
+ * `### to`, its tasks staying, no step of undo. A host that writes at once answers nothing; one that writes later, a promise.
+ */
+export interface SoonPartHeadings {
+	renameSoonPart(from: string, to: string): Promise<void> | void;
+}
+
 /** Google's login: the refresh token kept in the settings. Implemented by GoogleAuth. */
 export interface GoogleLogin {
 	isLoggedIn(): boolean;

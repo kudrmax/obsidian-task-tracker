@@ -641,7 +641,9 @@ Added, nothing renamed or removed:
   `capture.add("soon", …)` into the near part.
 - `settings.form()` adds `soonSplit` and `soonPartOrder` (`["soonFar", "soonNear"]`, the names under the switch);
   `settings.setSoonSplit(on)` writes the switch (the file is read anew, nothing in it moves);
-  `settings.setSection("soonNear", "Next days")` names a part.
+  `settings.setSection("soonNear", "Next days")` names a part: the name trimmed (a blank or the same one writes
+  nothing), and in the same call the part's `###` heading under `## Soon` is renamed in `tasks` (no step of undo), so its
+  tasks stay in it. The answer carries both `settings` and `tasks`.
 - The file: sections are `####` in every list (they were `###`); split, the parts are `###` under `## Soon`, a missing one
   written at Soon's end, the near part first; the tasks above both parts' headings belong to the near part and the rules
   move them there (into its section of their section's name).

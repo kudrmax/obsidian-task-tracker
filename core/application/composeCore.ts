@@ -2,7 +2,8 @@ import { CalendarServiceImpl } from "./CalendarServiceImpl";
 import { CALENDAR_SOURCES } from "./calendarFile";
 import { AssistantServiceImpl } from "./assistant/AssistantServiceImpl";
 import type { HostModels } from "./assistant/model";
-import type { AssistantService, CalendarService, CalendarSource, DayService, TaskService, UndoService, WorkCalendarSetup } from "./contracts";
+import type { AssistantService, CalendarService, CalendarSource, DayService, SettingsService, TaskService, UndoService, WorkCalendarSetup } from "./contracts";
+import { SettingsServiceImpl } from "./SettingsServiceImpl";
 import { DayServiceImpl } from "./DayServiceImpl";
 import { AgentReads } from "./agent/AgentReads";
 import { ScreenSettingsImpl } from "./ScreenSettingsImpl";
@@ -46,6 +47,8 @@ export interface Core {
 	readonly undo: UndoService;
 	readonly calendars: CalendarService;
 	readonly assistant: AssistantService;
+	/** The settings tab's service: a Soon part renamed renames its heading in the tasks file too. */
+	readonly settings: SettingsService;
 	/** The agents' program's answers, over these very services. */
 	readonly agent: AgentReads;
 }
@@ -60,5 +63,6 @@ export function composeCore(ports: CorePorts): Core {
 	const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });
 	const assistant = new AssistantServiceImpl({ tasks, steps: undo, settings: ports.settings, timers: ports.timers, models: ports.models });
 	const agent = new AgentReads({ tasks, days, calendars, assistant, screenSettings: new ScreenSettingsImpl(ports.settings), clock: ports.clock, storedTasks: ports.storedTasks ?? (() => ports.tasksFile.read()) });
-	return { tasks, days, undo, calendars, assistant, agent };
+	const settings = new SettingsServiceImpl(ports.settings, tasks);
+	return { tasks, days, undo, calendars, assistant, settings, agent };
 }

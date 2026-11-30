@@ -342,6 +342,21 @@ export class TaskDocument {
 		return changed ? this.withRows(rows) : this;
 	}
 
+	/**
+	 * The first `### from` under `## Soon` (Soon split or whole) written `### to`, keeping who the line is: a part renamed in
+	 * the settings, its tasks staying under it. This very document without such a heading or for the same name.
+	 */
+	renamedSoonPart(from: string, to: string): TaskDocument {
+		const soon = this.sections.get("soon");
+		if (!soon || from === to) return this;
+		const end = this.sectionEnd(soon.firstLine);
+		for (let i = soon.firstLine; i < end; i++) {
+			if (PART_HEADING_RE.exec(this.lines[i])?.[1] !== from) continue;
+			return this.withRows(this.splice(i, 1, [{ line: `### ${to}`, tag: this.rows[i].tag }]));
+		}
+		return this;
+	}
+
 	/** Soon is read in its two parts: the names give both. */
 	soonSplit(): boolean {
 		return this.names.soonFar !== undefined && this.names.soonNear !== undefined;

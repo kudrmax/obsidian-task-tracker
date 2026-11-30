@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ScreenView, TaskItem } from "../../core/application/contracts";
 import { DayServiceImpl } from "../../core/application/DayServiceImpl";
 import { memoryProjectsScreen, type Clock, type Ticker } from "../../core/application/ports";
+import { SettingsServiceImpl } from "../../core/application/SettingsServiceImpl";
 import { TaskServiceImpl } from "../../core/application/TaskServiceImpl";
 import { DEFAULT_SETTINGS, type TaskCalendarSettings } from "../../core/settings";
 import { FakeSettingsStore } from "../fakes/FakeSettingsStore";
@@ -134,6 +135,20 @@ describe("the screen with Soon split", () => {
 	it("searches the parts in their own groups, after Soon's place", async () => {
 		const groups = await service().tasks.search("o");
 		expect(groups.map((g) => g.list)).toEqual(["backlog", "soonFar", "soonNear", "now"]);
+	});
+});
+
+describe("a part renamed in the settings", () => {
+	it("keeps every task in its part: the heading is renamed in the file, no step of undo", async () => {
+		const { tasks, store, settings } = service();
+		const svc = new SettingsServiceImpl(settings, tasks);
+		await svc.setSection("soonNear", "Неделя");
+		expect(store.text).toContain("### Неделя\n- [ ] Reply to Vanya");
+		expect(titles((await tasks.screen(T)).soonNear)).toEqual(["Reply to Vanya", "Call mom"]);
+		await svc.setSection("soonNear", "This week");
+		const back = await tasks.screen(T);
+		expect(titles(back.soonNear)).toEqual(["Reply to Vanya", "Call mom"]);
+		expect(titles(back.soonFar)).toEqual(["Start the blog", "Think about events"]);
 	});
 });
 

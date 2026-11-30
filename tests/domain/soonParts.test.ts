@@ -84,6 +84,24 @@ describe("Soon split: the file", () => {
 	});
 });
 
+describe("Soon split: a part renamed", () => {
+	it("rewrites the part's heading line under Soon, keeping its tasks under it", () => {
+		const doc = split(FILE).renamedSoonPart("This week", "Неделя");
+		expect(doc.serialize()).toBe(FILE.replace("### This week", "### Неделя"));
+	});
+
+	it("renames the heading while Soon is whole too, a heading of that name under another list never", () => {
+		const text = "## Now\n### This week\n## Soon\n### This week\n- [ ] A\n";
+		expect(whole(text).renamedSoonPart("This week", "Неделя").serialize()).toBe("## Now\n### This week\n## Soon\n### Неделя\n- [ ] A\n");
+	});
+
+	it("changes nothing without such a heading, or for the same name", () => {
+		const doc = split(FILE);
+		expect(doc.renamedSoonPart("Missing", "X")).toBe(doc);
+		expect(doc.renamedSoonPart("This week", "This week")).toBe(doc);
+	});
+});
+
 describe("Soon split: the rules", () => {
 	const read = (text: string) => normalize(split(text).ensureSections(ALL), T, undefined, ["Morning", "Evening"]);
 

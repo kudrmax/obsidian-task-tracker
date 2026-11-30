@@ -2318,6 +2318,10 @@ export interface SecretField {
 export interface SettingsService {
 	form(): SettingsForm;
 	setTasksFile(path: string): Promise<void>;
+	/**
+	 * A list's name. A Soon part's (`soonFar`, `soonNear`) is trimmed, a blank or the same one writes nothing, and its
+	 * `###` heading under `## Soon` is renamed in the tasks file first, so its tasks stay in it (no step of undo).
+	 */
 	setSection(key: keyof SectionNames, name: string): Promise<void>;
 	/** Split Soon on or off: the file is read anew; nothing in it is moved by the switch. */
 	setSoonSplit(on: boolean): Promise<void>;

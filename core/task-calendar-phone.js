@@ -1327,6 +1327,20 @@ ${line}`;
       }
       return changed2 ? this.withRows(rows) : this;
     }
+    /**
+     * The first `### from` under `## Soon` (Soon split or whole) written `### to`, keeping who the line is: a part renamed in
+     * the settings, its tasks staying under it. This very document without such a heading or for the same name.
+     */
+    renamedSoonPart(from, to) {
+      const soon = this.sections.get("soon");
+      if (!soon || from === to) return this;
+      const end = this.sectionEnd(soon.firstLine);
+      for (let i = soon.firstLine; i < end; i++) {
+        if (PART_HEADING_RE.exec(this.lines[i])?.[1] !== from) continue;
+        return this.withRows(this.splice(i, 1, [{ line: `### ${to}`, tag: this.rows[i].tag }]));
+      }
+      return this;
+    }
     /** Soon is read in its two parts: the names give both. */
     soonSplit() {
       return this.names.soonFar !== void 0 && this.names.soonNear !== void 0;
@@ -6794,8 +6808,10 @@ ${key.title}`.toLowerCase();
   var DAY_START_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
   var DAY_START_CHOICES = DAY_START_HOURS.map((hour) => ({ hour, label: minutesToHHMM(hour * 60) }));
   var SettingsServiceImpl = class {
-    constructor(store) {
+    /** `headings`: the tasks file's, so a part renamed keeps its tasks; none, the setting alone (a host that renames them itself). */
+    constructor(store, headings = null) {
       this.store = store;
+      this.headings = headings;
     }
     form() {
       const s = this.settings;
@@ -6845,8 +6861,14 @@ ${key.title}`.toLowerCase();
     setTasksFile(tasksFile) {
       return this.store.update({ tasksFile });
     }
-    setSection(key, name) {
-      return this.store.update({ sections: { ...this.settings.sections, [key]: name } });
+    async setSection(key, name) {
+      if (key !== "soonFar" && key !== "soonNear") return this.store.update({ sections: { ...this.settings.sections, [key]: name } });
+      const from = this.settings.sections[key];
+      const to = name.trim();
+      if (to === "" || to === from) return;
+      const renamed = this.headings?.renameSoonPart(from, to);
+      if (renamed) await renamed;
+      await this.store.update({ sections: { ...this.settings.sections, [key]: to } });
     }
     setSoonSplit(on) {
       return this.store.update({ soonSplit: on });
@@ -9264,6 +9286,12 @@ ${key.title}`.toLowerCase();
       if (!this.hasTasks() && read.missing) return read.missing();
       return read.answer(this.snapshot());
     }
+    /** A Soon part's heading renamed with its name (`SoonPartHeadings`), at once and no step: its tasks stay under it. */
+    renameSoonPart(from, to) {
+      if (this.text === null) return;
+      const text = this.rules.change(this.text, (doc) => doc.renamedSoonPart(from, to)).text;
+      if (text !== this.text) this.setText(text, false);
+    }
     /** The file tidied for today, as the plugin's service writes it before a screen: no step. */
     normalize() {
       if (this.text === null || !this.rules.read(this.text).changed) return;
@@ -9674,7 +9702,7 @@ ${key.title}`.toLowerCase();
     SETTINGS_METHODS.map((name) => [
       name,
       (c, args) => {
-        const answer = new SettingsServiceImpl(c.store)[name](...args);
+        const answer = new SettingsServiceImpl(c.store, c)[name](...args);
         return answer instanceof Promise ? null : answer;
       }
     ])

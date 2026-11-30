@@ -47,6 +47,12 @@ describe("the door with Soon split", () => {
 		expect(result(callDoor("settings.form", [], context(SPLIT)))).toMatchObject({ soonSplit: true, soonPartOrder: ["soonFar", "soonNear"] });
 	});
 
+	it("settings.setSection renames a part's heading in the file in the same call, its tasks staying", () => {
+		const answer = callDoor("settings.setSection", ["soonNear", "Неделя"], context(SPLIT));
+		expect(answer.ok && answer.tasks).toContain("### Неделя\n- [ ] Reply\n");
+		expect(answer.ok && JSON.parse(answer.settings!).sections.soonNear).toBe("Неделя");
+	});
+
 	it("Soon whole: capture's lists as before, and a part named writes into Soon", () => {
 		expect((result(callDoor("capture.lists", [], context(WHOLE))) as { list: string }[]).map((l) => l.list)).toEqual(["inbox", "now", "soon", "backlog"]);
 		const add = callDoor("capture.add", ["soonFar", "Idea"], context(WHOLE));
