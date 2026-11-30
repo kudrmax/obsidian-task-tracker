@@ -70,6 +70,14 @@ export const DESIGN_TOKENS: Readonly<Record<DesignMeasure, string>> = {
 };
 
 /** The custom properties the code sets on elements; styles.css does the arithmetic with them. */
+/** A card of several labels carries the n-th one's colour in `attribute`; the stylesheet reads its fill as `fill`. One slot for each of the core's `MOST_CARD_COLORS` (checked by `tests/ui/paint/priorityColors.test.ts`). */
+export const LABEL_SLOTS = [
+	{ attribute: "data-label0", fill: "--tc-label-fill-0" },
+	{ attribute: "data-label1", fill: "--tc-label-fill-1" },
+	{ attribute: "data-label2", fill: "--tc-label-fill-2" },
+	{ attribute: "data-label3", fill: "--tc-label-fill-3" },
+] as const;
+
 export const PROPERTY = {
 	/** The docked tree's width as its divider set it (F54): the stylesheet builds the dock and the lists' room from it. */
 	treeKept: "--tc-tree-kept",

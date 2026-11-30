@@ -1,5 +1,5 @@
 import { type CSSProperties, type HTMLAttributes, memo, type ReactNode, type Ref, useRef } from "react";
-import { PROPERTY } from "../../shared/design";
+import { LABEL_SLOTS, PROPERTY } from "../../shared/design";
 import { pressMark } from "../layers/press";
 import type { BlockLook } from "../store";
 import type { CardFace as Face, TextPart } from "../port";
@@ -72,12 +72,12 @@ function FirstStepCard({ face, block, depth }: { readonly face: Face; readonly b
 	);
 	if (block)
 		return (
-			<div className="tc-block-card is-first-step" data-block={face.id} data-own-press="" data-priority={face.color ?? undefined}>
+			<div className="tc-block-card is-first-step" data-block={face.id} data-own-press="" {...colorMarks(face.colors)}>
 				{field}
 			</div>
 		);
 	return (
-		<div className="tc-card is-two-line is-first-step" data-id={face.id} {...pressMark("task")} data-collapsed="true" data-priority={face.color ?? undefined} style={{ [PROPERTY.level]: String(depth) } as CSSProperties}>
+		<div className="tc-card is-two-line is-first-step" data-id={face.id} {...pressMark("task")} data-collapsed="true" {...colorMarks(face.colors)} style={{ [PROPERTY.level]: String(depth) } as CSSProperties}>
 			<div className="tc-card-lines">
 				<div className="tc-card-over">
 					<span className="tc-card-over-text">{face.title}</span>
@@ -95,6 +95,14 @@ const PICK_CIRCLE = (
 	</span>
 );
 
+/** A card's colours as the stylesheet reads them: the first tints it as a level does; several also carry each, painted as stripes or a blend. */
+function colorMarks(colors: readonly string[]): Readonly<Record<`data-${string}`, string | undefined>> {
+	const several = colors.length > 1;
+	const marks: Record<`data-${string}`, string | undefined> = { "data-priority": colors[0], "data-labels": several ? String(colors.length) : undefined };
+	LABEL_SLOTS.forEach((slot, i) => (marks[slot.attribute] = several ? colors[i] : undefined));
+	return marks;
+}
+
 /** The element's own attributes besides the face: its marks (`data-…`), its handlers and its style. */
 type FaceAttributes = Omit<HTMLAttributes<HTMLDivElement>, "className" | "children"> & { readonly [mark: `data-${string}`]: string | undefined };
 
@@ -106,7 +114,7 @@ type FaceAttributes = Omit<HTMLAttributes<HTMLDivElement>, "className" | "childr
 export function CardFace({ face, block, lines, onFold, onProject, onLink, className, children, ref, ...attributes }: { readonly face: Face; readonly block?: BlockLook; readonly lines?: FoundLines; readonly onFold?: () => void; readonly onProject?: (node: string) => void; readonly onLink?: OnLink; readonly className: string; readonly children?: ReactNode; readonly ref?: Ref<HTMLDivElement> } & FaceAttributes) {
 	const twoLine = !block && (lines ? lines.over !== null : face.step !== null);
 	return (
-		<div ref={ref} className={`${className}${twoLine ? " is-two-line" : ""}`} data-status={face.inProgress ? "inProgress" : "open"} data-priority={face.color ?? undefined} {...attributes}>
+		<div ref={ref} className={`${className}${twoLine ? " is-two-line" : ""}`} data-status={face.inProgress ? "inProgress" : "open"} {...colorMarks(face.colors)} {...attributes}>
 			<CardInsides face={face} block={block} lines={lines} onFold={onFold} onProject={onProject} onLink={onLink} />
 			{children}
 		</div>

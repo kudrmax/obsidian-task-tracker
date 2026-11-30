@@ -29,8 +29,8 @@ export type ShownList = ListId | "done";
 export interface CardFace {
 	readonly id: string;
 	readonly title: string;
-	/** The colour its level paints (a preset's name or `#RRGGBB`); null for none. */
-	readonly color: string | null;
+	/** The colours it is drawn in (a preset's name or `#RRGGBB`): its level's alone, or its labels', the first tinting it; none without either. */
+	readonly colors: readonly string[];
 	readonly inProgress: boolean;
 	/** Of its subtasks, done out of all; null without any. */
 	readonly count: { readonly done: number; readonly total: number } | null;
