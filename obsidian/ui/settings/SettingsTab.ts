@@ -464,14 +464,14 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 	 */
 	private sectionName(el: HTMLElement, key: keyof SectionNames, desc: string): void {
 		const row = new Setting(el).setName(SECTION_LABELS[key]).setDesc(desc);
-		const refusal = row.infoEl.createDiv({ cls: "setting-item-description mod-warning" });
+		const refusal = row.descEl.createDiv("mod-warning");
 		row.addText((t) => {
 			t.setValue(this.settings.sections[key]);
-			t.inputEl.addEventListener("input", () => refusal.setText(""));
+			t.inputEl.addEventListener("input", () => (refusal.textContent = ""));
 			t.inputEl.addEventListener("change", () => {
 				const name = t.getValue();
 				const refused = this.service.refusedSectionName(key, name);
-				refusal.setText(refused?.words ?? "");
+				refusal.textContent = refused?.words ?? "";
 				if (refused) return void t.setValue(this.settings.sections[key]);
 				void this.service.setSection(key, name);
 			});
