@@ -59,6 +59,13 @@ describe("the door with Soon split", () => {
 		expect(answer.ok && JSON.parse(answer.settings!).sections.soonNear).toBe("Неделя");
 	});
 
+	it("settings.refusedSectionName says why a name is refused; settings.setSection writes nothing then", () => {
+		expect(result(callDoor("settings.refusedSectionName", ["soonNear", "This month"], context(SPLIT)))).toEqual({ reason: "taken", by: "soonFar", words: "This month already names a list" });
+		const refused = callDoor("settings.setSection", ["soonNear", "This month"], context(SPLIT));
+		expect(refused.ok && refused.tasks).toBeFalsy();
+		expect(refused.ok && refused.settings).toBeFalsy();
+	});
+
 	it("Soon whole: capture's lists as before, and a part named writes into Soon", () => {
 		expect((result(callDoor("capture.lists", [], context(WHOLE))) as { list: string }[]).map((l) => l.list)).toEqual(["inbox", "now", "soon", "backlog"]);
 		const add = callDoor("capture.add", ["soonFar", "Idea"], context(WHOLE));
