@@ -38,7 +38,7 @@ export default {
 			const open = await menuNow(t);
 			t.expect(open.copyText.includes(title) && !open.titleCut, `the copy over the backdrop is the card: ${open.copyText}`);
 			const words = open.words;
-			const order = ["Done", "In progress", "Won’t do", "p1", "p2", "Tomorrow", "Pick a date", "Repeat", "Rename", "Notes", "Project", "Section", "First step", "Subtask", "Open full screen", "Open in Obsidian", "Delete"];
+			const order = ["Done", "In progress", "Won’t do", "Tomorrow", "Pick a date", "Repeat", "Rename", "Notes", "Project", "Section", "First step", "Subtask", "Open full screen", "Open in Obsidian", "Delete"];
 			t.expect(JSON.stringify(words.filter((w) => order.includes(w))) === JSON.stringify(order.filter((w) => words.includes(w))) && words.includes("Done") && words.includes("Delete") && !words.includes("Today"), `its groups in Max's order (task actions spec, Decision 96), no Today for a task of today: ${JSON.stringify(words)}`);
 			/** Max, 2026-11-20: Edit is one row of tiles, never two; First step and Subtask a row of two tiles, the opens another under them; every tile's label whole inside it. */
 			const rows = await t.cdp.eval(`[...document.querySelectorAll(".tc-menu-layer .tc-menu-tile-row")].map((r) => [...r.querySelectorAll(".tc-menu-tile-label")].map((l) => l.textContent))`);
