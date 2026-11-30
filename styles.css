@@ -447,9 +447,8 @@ body {
 	--tc-stroke-badge: var(--tc-stroke-3-6);
 	/* The settings' priority rows: the prefix field and the colour swatches, the chosen one ringed off the page's ground. */
 	--tc-level-prefix-w: 48px;
-	/* A label's prefix field: «Prefix» or a short word whole, in the field's own type (larger on the phone). */
-	--tc-label-prefix-w: 76px;
-	--tc-label-prefix-w-phone: 96px;
+	/* A label's prefix field, in its own type with its padding: «Prefix», an emoji or a word such as «СРОЧНО» shows whole at any font size, on the phone's roomier field too. */
+	--tc-label-prefix-w: 6.5em;
 	--tc-label-name-w: 88px;
 	/* The row's card shows its title and its time: a row with less room for it lays out as on the phone. */
 	--tc-level-preview-min: 140px;
@@ -1304,7 +1303,6 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .setting-item.tc-level-row, .is-phone .modal .setting-item.tc-level-row { flex-direction: row; align-items: center; gap: var(--tc-space-8); }
 .tc-level-row input[type="text"].tc-level-prefix { width: var(--tc-level-prefix-w); flex-shrink: 0; margin: 0; }
 .tc-level-row input[type="text"].tc-label-prefix { width: var(--tc-label-prefix-w); flex-shrink: 0; margin: 0; }
-.is-phone .tc-level-row input[type="text"].tc-label-prefix { width: var(--tc-label-prefix-w-phone); }
 .tc-preset-row input[type="text"].tc-preset-name { flex: 1; min-width: 0; }
 .tc-level-row input[type="text"].tc-label-name { flex: 1 1 var(--tc-label-name-w); width: auto; min-width: var(--tc-label-name-w); margin: 0; }
 .tc-row-grip { touch-action: none; cursor: grab; }
@@ -1330,6 +1328,10 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 :is(.is-phone, .tc-level-rows.is-wrapped) .tc-level-row :is(.tc-level-preview, .extra-setting-button:not(.tc-row-grip)) { order: 1; }
 :is(.is-phone, .tc-level-rows.is-wrapped) .tc-level-row .tc-swatches { order: 2; flex-basis: 100%; justify-content: space-between; }
 :is(.is-phone, .tc-level-rows.is-wrapped) .tc-level-row .tc-level-hex { order: 2; }
+/* A label's row, on every width, in three lines: what it is (the grip, then the prefix and the name as a card shows them, the name taking the rest of the line); its colour (the circles across); the colour's code, the card it makes and the bin, as under a priority on the phone. */
+.tc-label-rows .setting-item.tc-level-row { flex-wrap: wrap; column-gap: var(--tc-space-8); row-gap: var(--tc-space-12); }
+.tc-level-rows.tc-label-rows .tc-level-row.setting-item .tc-swatches { order: 1; flex-basis: 100%; justify-content: space-between; }
+.tc-level-rows.tc-label-rows .tc-level-row.setting-item :is(.tc-level-hex, .tc-level-preview, .extra-setting-button:not(.tc-row-grip)) { order: 2; }
 
 .tc-card.has-snippet { height: auto; min-height: var(--tc-card-h); padding-top: var(--tc-space-6); padding-bottom: var(--tc-space-6); }
 .tc-card.is-found, .tc-block-card.is-found { box-shadow: var(--tc-ring-selected); }

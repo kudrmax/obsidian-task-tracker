@@ -261,7 +261,7 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 	 * one and the code is empty.
 	 */
 	private colourRows<C extends LabelColor>(group: HTMLElement, spec: ColourRows<C>): void {
-		const rows = group.createDiv("tc-level-rows");
+		const rows = group.createDiv(spec.prefix ? "tc-level-rows tc-label-rows" : "tc-level-rows");
 		wrapWhenNarrow(rows);
 		this.sortableRows(rows, spec.rows.length, "setting-item tc-level-row", (row, at) => {
 			const level = spec.rows[at()];
