@@ -12,13 +12,26 @@ This repository holds the whole product, one core and its frontends:
 
 The core is one code, never a copy or a port. A rule a Swift frontend needs is added to the core and asked for through the door (`docs/door.md`), never written again in Swift. The apps are installed from Xcode, never as GitHub releases of this repository: BRAT takes the highest release as the plugin's. `kudrmax/task-calendar-ios` is the apps' old repository: emptied, its README points here.
 
+## Size the task first
+
+Before anything else, decide which of two kinds the task is. Max counts time and tokens: the full cycle on a small change is a defect.
+
+- **Simple** (the default): a small UI fix, a bug whose cause is known, a rename or a removal, a behaviour Max has already decided. One session does it all in one branch: no subagents, no spec, no separate review, no full e2e run. Run only the unit tests of what changed, and at most one short look in the test Obsidian at the changed thing (one platform and theme unless the change is platform- or theme-specific). Then merge, release, install.
+- **Full cycle**: a new feature with design decisions still open. Only then the spec, the agents («Agents» below), the reviewer, the full e2e run and the by-eye pass on both platforms and themes.
+
+When unsure, it is simple. Max's «баг» / «заведи баг» means file an issue (below) and stop: no code until he says to take it.
+
+## Questions to Max
+
+Only product questions, as a short numbered list or table he answers by number («1а 2б»).
+
 ## The screen is decided
 
 `docs/design/README.md` and the boards in `docs/design/canvas/` are the approved design; `docs/superpowers/specs/2026-10-30-task-calendar-design.md` is the spec behind them. Where they disagree, the design wins. The main screen is transferred **pixel for pixel** (every size, colour, radius, font, mask and shadow from `canvas/Screen.dc.html`), except Obsidian's own chrome. A screen the design doesn't show is built only as `docs/design/README.md`'s last section says, and gets designed before it is polished.
 
 ## Both platforms
 
-The plugin is used every day on the phone (iOS) and on the desktop (macOS). Every screen, gesture and control must work and look designed on both: a board for each platform where they differ, and a visual check of both in the test Obsidian (phone view and a desktop window, light and dark) before a release. A feature checked on one platform only is not done.
+The plugin is used every day on the phone (iOS) and on the desktop (macOS). Every screen, gesture and control must work and look designed on both: a board for each platform where they differ, and, for a full-cycle feature, a visual check of both in the test Obsidian (phone view and a desktop window, light and dark) before its release. A simple task gets only the short check of «Size the task first».
 
 ## Documentation
 
@@ -57,11 +70,13 @@ Per `~/.claude/CLAUDE.md`, «Свои плагины Obsidian». Version in `man
 
 **A release is made only by `npm run release -- "<notes>"`, in the main clone on master.** Never `gh release create` or `gh release upload` by hand, never a `main.js` built anywhere else. A release's `main.js` is not in git: `gh` uploads whatever file lies in the folder, so a failed build silently ships an old one (0.4.133 and 0.4.137 went out with a `main.js` from before the 📌 marker, and it spoiled task lines in Max's file). The script stops on anything wrong: not master, uncommitted changes, master behind origin, versions that disagree, a failing test or build, a `main.js` whose first line isn't `// task-calendar <version>` or that is older than the last commit, and assets on GitHub that differ from the local build. Never filter the output of a build or a test (`| grep error` hid «tsc: command not found»), and check a build by a mark of the new code, never by comparing two copies of the same file. A stopped release is fixed at its cause, never walked around.
 
-Installing the release through BRAT is a must, not a try. With the `obsidian` CLI: `betaPlugins.updatePlugin`. When the CLI can't reach Max's Obsidian (no socket, «Command line interface is not enabled», another session's test Obsidian holds it), Advanced URI runs BRAT inside his running Obsidian, in the background: `open -g "obsidian://adv-uri?vault=Obsidian&commandid=obsidian42-brat%3AcheckForUpdatesAndUpdate"`. BRAT loads the updated plugin again itself. Only one Obsidian may be running for that, so quit your own test instance first. Then check `~/Obsidian/.obsidian/plugins/task-calendar/manifest.json` shows the version and that its `main.js` starts with `// task-calendar <version>`. Never restart Max's Obsidian and never close another session's test Obsidian.
+Installing the release on the Mac is a must, not a try, and touches this plugin only. With the `obsidian` CLI: `betaPlugins.updatePlugin` for `kudrmax/obsidian-task-tracker`, then reload the plugin. When the CLI can't reach Max's Obsidian, copy the release's `main.js`, `manifest.json`, `styles.css` into `~/Obsidian/.obsidian/plugins/task-calendar/` and reload the plugin. Never BRAT's update-all (`checkForUpdatesAndUpdate`): it updates every plugin of Max's. Then check `~/Obsidian/.obsidian/plugins/task-calendar/manifest.json` shows the version and that its `main.js` starts with `// task-calendar <version>`. Never restart Max's Obsidian and never close another session's test Obsidian.
 
 ## Issues
 
-An issue filed from Max's message carries every screenshot and video he sent with it: an issue without them counts as not filed. They go, as they are, into the private repository `kudrmax/obsidian-task-tracker-media`, one folder per issue (`issue-<N>/`), and the issue gets a comment linking each file (an image as `![name](https://github.com/kudrmax/obsidian-task-tracker-media/blob/main/issue-<N>/<file>?raw=true)`, a video as a link). Never into this public repository, its `issue-attachments` branch or the issue itself: they show Max's own tasks and events. Claude Code's guard refuses the push of such files; then Max runs the `git push` himself and the comments follow.
+An issue filed from Max's message carries every screenshot and video he sent with it: an issue without them counts as not filed. They go, as they are, into the private repository `kudrmax/obsidian-task-tracker-media`, one folder per issue (`issue-<N>/`), and the issue gets a comment linking each file (an image as `![name](https://github.com/kudrmax/obsidian-task-tracker-media/blob/main/issue-<N>/<file>?raw=true)`, a video as a link). Never into this public repository, its `issue-attachments` branch or the issue itself: they show Max's own tasks and events. Nor Max's task or event text: the issue describes the bug in general words. Claude Code's guard refuses the push of such files; then Max runs the `git push` himself and the comments follow.
+
+A bug issue gets its priority by the `bug-priority` skill (`[pN]` in the title). The agent closes an issue itself once its fix is on master (`gh issue close <N> --comment "<what, merge commit>"`); never ask Max to close one.
 
 ## Files
 
@@ -73,14 +88,14 @@ Delete only with `trash`, never `rm`.
 
 ## Agents
 
-A feature that touches more than one layer is built by the project's agents in `.claude/agents/`, the session Max talks to leads them:
+Only a full-cycle task («Size the task first») uses them; a simple task never does. A full-cycle feature that touches more than one layer is built by the project's agents in `.claude/agents/`, the session Max talks to leads them:
 
 - `backend`: `core/`, the contracts and the door, and the `agent/` program.
 - `frontend-obsidian`: `obsidian/`, `styles.css`, `docs/plugin/`.
-- `frontend-swift`: `apple/`.
+- `frontend-swift`: `apple/`, only when Max asked for the app.
 - `reviewer`: reads all the diffs against the spec, changes nothing.
 
-The lead writes the feature's spec in `docs/superpowers/specs/` (what Max sees, what the contract gives), then runs `backend` in its own worktree; once its contract is in, `frontend-obsidian` and `frontend-swift` run at the same time, each in its own worktree from the backend's branch; then `reviewer`. A gap either frontend finds (in the design, the spec or the contract) is decided by that agent, written into the spec's «Decisions» list and named in its report. The spec only records it; carrying it to the other frontend is the lead's job, because the other may be mid-work or already finished:
+The lead writes the feature's spec in `docs/superpowers/specs/` (what Max sees, what the contract gives), then runs `backend` in its own worktree; once its contract is in, `frontend-obsidian` (and `frontend-swift`, if Max asked for the app) run at the same time, each in its own worktree from the backend's branch; then `reviewer`. A gap either frontend finds (in the design, the spec or the contract) is decided by that agent, written into the spec's «Decisions» list and named in its report. The spec only records it; carrying it to the other frontend is the lead's job, because the other may be mid-work or already finished:
 
 - The other frontend still running: the lead sends it the decision (`SendMessage`) at once.
 - The other frontend finished: the lead continues it (`SendMessage` to the same agent, its context intact) to apply the decision.
@@ -89,6 +104,8 @@ The lead writes the feature's spec in `docs/superpowers/specs/` (what Max sees, 
 The feature is done only when every entry of «Decisions» is in both frontends' last reports and the reviewer found none missing. Technical and small design decisions stay with the agents; only a product question reaches Max, from the lead, in product words. The lead checks every report against the diff, sends the review's findings back to the side that should fix them, and shows Max the result for approval before the merge.
 
 ## The Apple apps
+
+Don't touch `apple/` or install the app unless Max asks for it.
 
 `apple/` is an XcodeGen project (`project.yml`; the `.xcodeproj`, the Info.plists and the signing team `App/Config/Team.xcconfig` are not in git). `apple/Core` is a Swift package with the bridge to the core and what only Swift can do (files by bookmark, the repeat plan, the reminder sync); `swift test --package-path apple/Core` (`npm run test:apple`) runs its tests on the Mac against the committed `core/task-calendar-phone.js`, and the release runs them too. Everything the app shows is English, controls are stock iOS 26; Apple's guides and UI kits to design from are in `docs/design/apple.md`. Simulator builds take Xcode 26.3 (`DEVELOPER_DIR=/Applications/Xcode-26.3.0.app/Contents/Developer`) and one of the four simulators from `~/.claude/CLAUDE.md`, taken with `~/.claude/bin/ios-sim take` and given back with `ios-sim release` (one simulator, one agent; all busy — `ios-sim wait`, never a new one).
 
