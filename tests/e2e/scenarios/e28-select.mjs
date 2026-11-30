@@ -12,7 +12,7 @@ const lineOf = (title) => (line) => line.startsWith("- [") && ` ${line} `.includ
 export default {
 	name: "e28-select",
 	features: ["Select tasks and bulk actions (F135–F145)"],
-	cases: ["select", "exit", "mod-click", "repeat and section"],
+	cases: ["select", "exit", "mod-click", "shift-run", "repeat and section"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const key = async (k, code, vk, modifiers = 0) => {
@@ -54,6 +54,22 @@ export default {
 			return;
 		}
 
+		const shiftClick = async (title) => {
+			const p = await card(title);
+			await t.input.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: p.x, y: p.y, button: "left", clickCount: 1, modifiers: 8 });
+			await t.input.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: p.x, y: p.y, button: "left", clickCount: 1, modifiers: 8 });
+			await t.sleep(300);
+		};
+		const pickedOf = () => Promise.all([first, second, third].map(async (title) => (await card(title)).picked));
+		if (item === "shift-run") {
+			if (t.platform === "phone") return;
+			await shiftClick(first);
+			t.expect((await bulk()) === null && (await card(first)).picked, "Shift-click with nothing picked picks the card, no menu opens");
+			await shiftClick(third);
+			t.expect((await pickedOf()).every(Boolean), `the next Shift-click picks the run: ${JSON.stringify(await pickedOf())}`);
+			await key("Escape", "Escape", 27);
+		}
+
 		await tap(await t.oracle.rect(".task-calendar > .tc-capsule:not(.tc-select-capsule) .tc-more-open"));
 		await t.sleep(400);
 		const select = await t.cdp.eval(`(() => { const b = [...document.querySelectorAll(".tc-panel.is-more button")].find((e) => e.textContent.trim() === "Select tasks"); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
@@ -62,6 +78,13 @@ export default {
 		t.expect((await card(first)).circle > 10, `Select tasks puts a circle on every list card: ${(await card(first)).circle}`);
 		t.expect((await count()) === "0" && (await t.cdp.eval(`document.querySelector(".tc-select-menu").classList.contains("is-off")`)), "the count is 0 and the circle in the plus's place dim");
 		t.expect(await t.cdp.eval(`getComputedStyle(document.querySelector(".task-calendar > button.tc-plus")).visibility === "hidden"`), "the plus gives its place to the circle");
+		if (item === "shift-run") {
+			await t.input.click((await card(first)).x, (await card(first)).y);
+			await t.sleep(300);
+			await shiftClick(third);
+			t.expect((await count()) === "3" && (await pickedOf()).every(Boolean), `in Select tasks a click then a Shift-click picks the run: ${await count()}`);
+			return;
+		}
 		await tap(await card(first));
 		await tap(await card(second));
 		await t.sleep(300);
