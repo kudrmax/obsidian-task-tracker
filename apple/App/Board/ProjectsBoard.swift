@@ -259,7 +259,7 @@ final class ProjectsBoard {
         var due = painted.due
         var stage: String?
         if let mark = card.stage {
-            if let label = mark.label { due = label } else { due = nil; stage = symbol(mark.kind) }
+            if let label = mark.label { due = label } else { due = nil; stage = mark.kind }
         }
         return BoardCard(item: painted.item, level: 0, branch: nil, due: due, repeats: painted.repeats, paint: painted.paint, parts: painted.parts, face: painted.face, stage: stage, id: card.id)
     }

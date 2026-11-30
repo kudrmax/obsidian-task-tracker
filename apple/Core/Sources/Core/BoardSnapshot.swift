@@ -93,7 +93,8 @@ public struct BoardCard: Sendable, Hashable, Identifiable {
     public let parts: [TextPart]
     /// What its face shows: the task's own title, or a folded task's next step under the task's title.
     public let face: CardFace
-    /// The Projects screen's mark of where the task stands in the funnel, in the date's place (`ProjectsStage`): a symbol.
+    /// The Projects screen's mark of where the task stands in the funnel, in the date's place: the stage's kind
+    /// (`ProjectsStage.kind`), drawn as its symbol.
     public let stage: String?
 
     /// The card shows the task `id`.

@@ -34,6 +34,7 @@ struct TaskCapsule: View {
     var path: [String]?
 
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.listNames) private var listNames
 
     private static let space = "capsule"
     /// On the timeline the card's content stands at its top, the corner beside the title's first line.
@@ -274,13 +275,13 @@ struct TaskCapsule: View {
     }
 
     /// On the Projects page By project, where the task stands in the funnel, in the date's place and of its width: the
-    /// list's symbol in the caption colour.
-    private func stageMark(_ symbol: String) -> some View {
-        Image(systemName: symbol)
+    /// list's symbol in the caption colour, read out with the list's name as the settings give it.
+    private func stageMark(_ kind: String) -> some View {
+        Image(systemName: ProjectsBoard.symbol(kind))
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(metaColor)
             .frame(minWidth: 24)
-            .accessibilityLabel(StageWords.name(symbol))
+            .accessibilityLabel(kind == "today" ? String(localized: "Today") : listNames[kind] ?? kind)
     }
 
     /// A list card's corner: the due day over its month, the repeat mark beside the day; it grows with what it holds.
@@ -447,16 +448,7 @@ struct BranchLine: View {
     }
 }
 
-/// The words a stage's symbol is read out with.
-enum StageWords {
-    static func name(_ symbol: String) -> String {
-        switch symbol {
-        case "sun.max": "Today"
-        case "hourglass": "Soon"
-        case "calendar": "This month"
-        case "tray": "Inbox"
-        case "archivebox": "Backlog"
-        default: "Done"
-        }
-    }
+extension EnvironmentValues {
+    /// Every list's name as the settings give it (`FunnelModel.names`): what a stage mark is read out with.
+    @Entry var listNames: [String: String] = [:]
 }

@@ -60,6 +60,7 @@ struct BoardScreen: View {
             }
         }
         .boardSheets(model: model)
+        .environment(\.listNames, model.funnelModel?.names ?? [:])
         .task { await model.reload() }
         .onChange(of: scene, initial: true) {
             // The tasks file changes outside the app too: back in front, the screen reads it again if it did or the clock
