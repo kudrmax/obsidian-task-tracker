@@ -731,6 +731,7 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 		plain("rules.cardDue", named(screen, "Dated"), T),
 		plain("rules.textParts", "See [[Note|it]] and https://x.org"),
 		plain("rules.labelTitle", "Very_Fast"),
+		plain("rules.prefixedTitle", [{ name: "Fire", color: "red", titlePrefix: "🔥" }], "Call mom"),
 		plain("rules.isPresetColor", "red"),
 		plain("rules.usableColor", "#12AB34"),
 		plain("rules.placesInGap", "soon", "day", false),
