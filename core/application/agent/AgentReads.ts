@@ -18,7 +18,18 @@ import {
 	type TaskService,
 	type TaskStatus,
 } from "../contracts";
-import type { LocalDate, ReminderKind, TaskPlace } from "../contracts";
+import type { LocalDate, ReminderKind, TaskKey, TaskPlace } from "../contracts";
+import {
+	BASE_WINDOW_DAYS,
+	type ConflictChange,
+	type ConflictCopyName,
+	type ConflictFiles,
+	type ConflictRules,
+	type ConflictSide,
+	type WireConflictChange,
+	type WireConflictCopy,
+	type WireConflicts,
+} from "./conflictWire";
 import {
 	AgentError,
 	clockTime,
@@ -60,6 +71,10 @@ export interface AgentServices {
 	readonly clock: Clock;
 	/** The tasks file as it stands, before the tidy the reads make in memory (null: none). */
 	readonly storedTasks: () => Promise<string | null>;
+	readonly conflictFiles: ConflictFiles;
+	readonly conflictRules: ConflictRules;
+	/** The same answers over a text instead of the tasks file: a conflict copy or a saved version. */
+	readonly readerOf: (text: string) => AgentReads;
 }
 
 /** The screen's project filter as the program is asked for it: a project by name (`--project`), or No project (`--no-project`). */
@@ -80,6 +95,7 @@ const REMINDER: Readonly<Record<ReminderKind, WireReminder>> = { live: "lockScre
 const WIRE_PLACE: Readonly<Record<TaskPlace["kind"], WirePlace>> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soon", soonNear: "soon", today: "today", day: "day", done: "done" };
 const SEARCH_LIST: Readonly<Record<SectionKey, "inbox" | "backlog" | "soon" | "today" | "done">> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soon", soonNear: "soon", now: "today", done: "done" };
 const DAYS_IN_WEEK = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const MOST_DAYS = 62;
 
 const PENDING_NOTE = "This line is not in the file yet: Obsidian writes it when it opens the file today (the day's tidy). Read again after that before editing.";
@@ -186,9 +202,66 @@ export class AgentReads {
 		const key = this.book.keyOf(text);
 		const item = key === null ? null : await this.s.tasks.find(key, "");
 		if (item === null) throw new AgentError("staleTask", "the task is no longer where the ref says: the file or the day changed, read again");
-		const place = await this.s.tasks.placeOf(item);
-		const whole = { ...this.wire(item, place), subtasks: this.subtask(item, item.card.step, true, "date" in place ? place.date : undefined).subtasks };
-		return { task: present(whole), stored: await this.stored(item) };
+		return { task: this.whole(item, await this.s.tasks.placeOf(item)), stored: await this.stored(item) };
+	}
+
+	/**
+	 * The conflict copies Sync left beside the tasks file, oldest first: each with the saved version it started from, and
+	 * its own changes, to apply where the file left the task alone, to ask about where the file changed it too.
+	 */
+	async conflicts(): Promise<WireConflicts> {
+		await this.needFile();
+		const tasksFile = this.s.screenSettings.get().tasksFile;
+		const now = (await this.s.storedTasks()) ?? "";
+		const named = (await this.s.conflictFiles.names()).flatMap((file) => this.s.conflictRules.copyNamed(file, tasksFile) ?? []);
+		const copies: WireConflictCopy[] = [];
+		for (const copy of [...named].sort((a, b) => a.at.getTime() - b.at.getTime() || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))) {
+			const text = await this.s.conflictFiles.read(copy.file);
+			if (text !== null) copies.push(await this.conflictCopy(copy, text, now));
+		}
+		return { tasksFile, copies };
+	}
+
+	/** The task the key names, whole, as `task` answers it; null when there is none. */
+	async taskAt(key: TaskKey): Promise<WireTask | null> {
+		await this.needFile();
+		const item = await this.s.tasks.find(key, "");
+		if (item === null) return null;
+		return this.whole(item, await this.s.tasks.placeOf(item));
+	}
+
+	private async conflictCopy(copy: ConflictCopyName, text: string, now: string): Promise<WireConflictCopy> {
+		const versions = await this.s.conflictFiles.versions(new Date(copy.at.getTime() - BASE_WINDOW_DAYS * DAY_MS), copy.at);
+		const base = this.s.conflictRules.baseOf(text, versions);
+		const changes = this.s.conflictRules.changes(base?.text ?? null, text, now);
+		const readers = { base: base === null ? null : this.s.readerOf(base.text), copy: this.s.readerOf(text) };
+		const wired: WireConflictChange[] = [];
+		for (const change of changes) wired.push(await this.conflictChange(change, readers));
+		return {
+			file: copy.file,
+			device: copy.device,
+			at: localMoment(copy.at),
+			base: base === null ? null : localMoment(base.at),
+			stale: base !== null && this.s.conflictRules.apart(base.text, text) === 0,
+			apply: wired.filter((_, i) => changes[i].verdict === "apply"),
+			ask: wired.filter((_, i) => changes[i].verdict === "ask"),
+		};
+	}
+
+	private async conflictChange(change: ConflictChange, readers: { readonly base: AgentReads | null; readonly copy: AgentReads }): Promise<WireConflictChange> {
+		const side = async (reader: AgentReads | null, task: ConflictSide | null, own: boolean): Promise<WireTask | null> => {
+			if (reader === null || task === null) return null;
+			const wire = (await reader.taskAt(task.key)) ?? (present({ ref: "", title: task.title, status: STATUS[task.status] }) as WireTask);
+			return own ? wire : withoutRefs(wire);
+		};
+		return {
+			title: (change.copy ?? change.now ?? change.base)!.title,
+			change: change.kinds.length === 1 ? change.kinds[0] : change.kinds,
+			base: await side(readers.base, change.base, false),
+			copy: await side(readers.copy, change.copy, false),
+			now: await side(this, change.now, true),
+			...(change.lines !== null && { lines: change.lines }),
+		};
 	}
 
 	/** Where the task is on disk now: its line before the tidy the reads make in memory. */
@@ -265,6 +338,11 @@ export class AgentReads {
 			parts.push(defined({ kind, title: section.title, path: section.path, tasks: await this.placed(section.cards.map((card) => card.item)) }) as WirePart);
 		}
 		return parts;
+	}
+
+	/** A task at its place with every subtask at every depth, closed ones too. */
+	private whole(item: TaskItem, place: TaskPlace): WireTask {
+		return present({ ...this.wire(item, place), subtasks: this.subtask(item, item.card.step, true, "date" in place ? place.date : undefined).subtasks });
 	}
 
 	/** Tasks with where Max sees each (`placeOf`); `ridesOn`, the day whose timeline they are drawn on. */
@@ -375,6 +453,16 @@ export class AgentReads {
 	}
 }
 
+/** A task read from another text than the tasks file: its refs would name nothing there, so it has none. */
+function withoutRefs(task: WireTask): WireTask {
+	const { ref: _ref, nextStep, subtasks, ...rest } = task;
+	return present({
+		...rest,
+		nextStep: mapNull(nextStep, ({ ref: _step, ...step }) => step as WireStep),
+		subtasks: subtasks?.map(withoutRefs),
+	}) as WireTask;
+}
+
 /** Every task and subtask of these, at every depth, closed ones too. */
 function everyTask(items: readonly TaskItem[]): TaskItem[] {
 	return items.flatMap((item) => [item, ...everyTask(item.allSubtasks)]);
@@ -407,6 +495,11 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{ command: "project <name> [--no-subprojects] [--done]", answers: "the project By project, exactly as the Projects screen orders it: its own tasks, then a part per subproject; in a part Inbox, Backlog, Soon (dated ones among them), Now, file order inside; each task with its place; --done: also its history, the closed tasks" },
 	{ command: "search <text>", answers: "the plugin's search, Done included, best first" },
 	{ command: "task <ref>", answers: "one task whole: description, every subtask at every depth (closed ones too), where it is stored" },
+	{
+		command: "conflicts",
+		answers:
+			"the conflict copies Obsidian Sync left beside the tasks file, oldest first: each with its device and time (at), the saved version it started from (base, null without a history), stale when it changed nothing since; apply: its changes to tasks the file left alone since the base, ask: its changes to tasks the file changed too, or every difference when base is null; each change with the task's title, what changed (added, removed, done, reopened, moved, edited, subtasks), the task in base, copy and now (the tasks file) as task answers it or null, and the copy's lines",
+	},
 	{ command: "help", answers: "this" },
 ];
 

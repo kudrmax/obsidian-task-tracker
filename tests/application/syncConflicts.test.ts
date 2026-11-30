@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+import { SyncConflicts } from "../../core/application/syncConflicts";
+import { TaskRules } from "../../core/application/TaskRules";
+import { FakeSettingsStore } from "../fakes/FakeSettingsStore";
+
+const NOW = new Date(2026, 10, 30, 15, 0);
+
+const file = (...lines: string[]) => `${lines.join("\n")}\n`;
+
+const BASE = file(
+	"## Inbox",
+	"",
+	"- [ ] Idea",
+	"",
+	"## Now",
+	"",
+	"- [ ] Позвонить бабушке",
+	"- [ ] Купить молоко 📅 2026-11-30",
+	"#### Evening",
+	"- [ ] Read book",
+	"",
+	"## Soon",
+	"",
+	"- [ ] Plan trip",
+	"- [ ] Fix bike",
+	"\t- [ ] Buy tube",
+	"",
+	"## Backlog",
+	"",
+	"## Done",
+	"",
+	"- [x] Old",
+);
+
+const NOW_FILE = file(
+	"## Inbox",
+	"",
+	"- [ ] Idea",
+	"- [ ] New on the Mac",
+	"",
+	"## Now",
+	"",
+	"- [ ] Купить молоко 📅 2026-11-30",
+	"- [ ] Plan trip 📅 2026-11-30",
+	"#### Evening",
+	"- [ ] Read book",
+	"",
+	"## Soon",
+	"",
+	"- [ ] Позвонить бабушке 📅 2026-12-01",
+	"- [ ] Fix bike",
+	"\t- [ ] Buy tube",
+	"",
+	"## Backlog",
+	"",
+	"## Done",
+	"",
+	"- [x] Old",
+);
+
+const edit = (text: string, from: string, to: string) => {
+	expect(text).toContain(from);
+	return text.replace(from, to);
+};
+
+function conflicts() {
+	return new SyncConflicts(new TaskRules(new FakeSettingsStore(), { now: () => NOW }));
+}
+
+describe("a conflict copy's name", () => {
+	it("names the device, two spaces after it or one, and the minute", () => {
+		const rules = conflicts();
+		expect(rules.copyNamed("TODOs Tasks (Conflicted copy iphone  202611301401).md", "TODOs Tasks.md")).toEqual({
+			file: "TODOs Tasks (Conflicted copy iphone  202611301401).md",
+			device: "iphone",
+			at: new Date(2026, 10, 30, 14, 1),
+		});
+		expect(rules.copyNamed("TODOs Tasks (Conflicted copy work's macbook 202611231641).md", "TODOs Tasks.md")?.device).toBe("work's macbook");
+	});
+
+	it("is the tasks file's own, in its folder", () => {
+		const rules = conflicts();
+		expect(rules.copyNamed("Plan (Conflicted copy iphone  202611301401).md", "Tasks/Plan.md")?.device).toBe("iphone");
+		expect(rules.copyNamed("Other (Conflicted copy iphone  202611301401).md", "TODOs Tasks.md")).toBeNull();
+		expect(rules.copyNamed("TODOs Tasks.md", "TODOs Tasks.md")).toBeNull();
+		expect(rules.copyNamed("TODOs Tasks (Conflicted copy iphone 2026113014).md", "TODOs Tasks.md")).toBeNull();
+	});
+});
+
+describe("the base of a copy", () => {
+	it("is the version with the fewest tasks apart from the copy, the latest of equals", () => {
+		const rules = conflicts();
+		const older = { at: new Date(2026, 10, 30, 1, 1), text: edit(BASE, "- [ ] Idea\n", "") };
+		const base = { at: new Date(2026, 10, 30, 5, 3), text: BASE };
+		const same = { at: new Date(2026, 10, 30, 5, 53), text: BASE };
+		const copy = edit(BASE, "- [ ] Fix bike", "- [x] Fix bike");
+		expect(rules.baseOf(copy, [older, base])).toBe(base);
+		expect(rules.baseOf(copy, [older, base, same])).toBe(same);
+		expect(rules.baseOf(copy, [])).toBeNull();
+	});
+
+	it("counts the tasks apart, a task whose label or date changed counting once", () => {
+		const rules = conflicts();
+		expect(rules.apart(BASE, BASE)).toBe(0);
+		expect(rules.apart(BASE, edit(BASE, "- [ ] Plan trip", "- [ ] Plan trip 📅 2026-12-05"))).toBe(1);
+		expect(rules.apart(BASE, NOW_FILE)).toBe(3);
+	});
+});
+
+describe("a copy's changes", () => {
+	it("none for a copy equal to an hours-old version: Max did everything after it on the Mac", () => {
+		expect(conflicts().changes(BASE, BASE, NOW_FILE)).toEqual([]);
+	});
+
+	it("applies a task the phone marked done while the Mac moved other tasks", () => {
+		const copy = edit(BASE, "- [ ] Fix bike\n\t- [ ] Buy tube\n", "").replace("## Done\n\n", "## Done\n\n- [x] Fix bike\n\t- [ ] Buy tube\n");
+		const changes = conflicts().changes(BASE, copy, NOW_FILE);
+		expect(changes).toHaveLength(1);
+		expect(changes[0]).toMatchObject({
+			verdict: "apply",
+			kinds: ["done"],
+			base: { title: "Fix bike", status: "todo", key: { section: "soon" } },
+			copy: { title: "Fix bike", status: "done", key: { section: "done" } },
+			now: { title: "Fix bike", status: "todo" },
+			lines: ["- [x] Fix bike", "\t- [ ] Buy tube"],
+		});
+	});
+
+	it("asks about a task changed on both sides, otherwise", () => {
+		const copy = edit(BASE, "- [ ] Позвонить бабушке\n", "").replace("## Done\n\n", "## Done\n\n- [x] Позвонить бабушке\n");
+		const [change] = conflicts().changes(BASE, copy, NOW_FILE);
+		expect(change).toMatchObject({ verdict: "ask", kinds: ["done"], base: { title: "Позвонить бабушке" }, copy: { status: "done" }, now: { title: "Позвонить бабушке", key: { section: "soon" } } });
+	});
+
+	it("leaves out a change the tasks file already has", () => {
+		const copy = edit(BASE, "- [ ] Plan trip\n", "").replace("- [ ] Купить молоко 📅 2026-11-30\n", "- [ ] Купить молоко 📅 2026-11-30\n- [ ] Plan trip 📅 2026-11-30\n");
+		expect(conflicts().changes(BASE, copy, NOW_FILE)).toEqual([]);
+	});
+
+	it("applies a task added on the phone and one removed there that the Mac left alone", () => {
+		const copy = edit(edit(BASE, "- [ ] Idea\n", "- [ ] Idea\n- [ ] Buy bread\n"), "#### Evening\n- [ ] Read book\n", "#### Evening\n");
+		const changes = conflicts().changes(BASE, copy, NOW_FILE);
+		expect(changes.map((c) => [c.verdict, c.kinds, (c.copy ?? c.base)?.title])).toEqual([
+			["apply", ["removed"], "Read book"],
+			["apply", ["added"], "Buy bread"],
+		]);
+		expect(changes[1]).toMatchObject({ base: null, now: null, lines: ["- [ ] Buy bread"] });
+		expect(changes[0]).toMatchObject({ copy: null, lines: null, now: { title: "Read book" } });
+	});
+
+	it("knows a task by who it is: a label, a date, a repeat or a rename in place keeps it the same", () => {
+		const copy = edit(edit(BASE, "- [ ] Idea", "- [ ] Idea for the trip"), "- [ ] Read book", "- [ ] Read book 📅 2026-12-04 🔁 every 3 days");
+		const changes = conflicts().changes(BASE, copy, NOW_FILE);
+		expect(changes.map((c) => [c.verdict, c.kinds, c.base?.title, c.copy?.title])).toEqual([
+			["apply", ["edited"], "Idea", "Idea for the trip"],
+			["apply", ["moved", "edited"], "Read book", "Read book"],
+		]);
+	});
+
+	it("sees no change between two days gone by: the screen shows both as today", () => {
+		const base = edit(BASE, "- [ ] Read book", "- [ ] Read book 📅 2026-11-16 📌 2026-11-16 23:00");
+		const copy = edit(BASE, "- [ ] Read book", "- [ ] Read book 📅 2026-11-17 📌 2026-11-17 00:40");
+		expect(conflicts().apart(base, copy)).toBe(0);
+		expect(conflicts().changes(base, copy, NOW_FILE)).toEqual([]);
+		const tomorrow = edit(BASE, "- [ ] Read book", "- [ ] Read book 📅 2026-12-01");
+		expect(conflicts().changes(base, tomorrow, NOW_FILE)).toMatchObject([{ verdict: "ask", kinds: ["moved"] }]);
+	});
+
+	it("names every kind a change has: moved, edited and subtasks together", () => {
+		const copy = edit(BASE, "- [ ] Fix bike\n\t- [ ] Buy tube", "- [ ] p1 Fix bike 📅 2026-12-03\n\t- [x] Buy tube");
+		const [change] = conflicts().changes(BASE, copy, NOW_FILE);
+		expect(change).toMatchObject({ verdict: "apply", kinds: ["moved", "edited", "subtasks"] });
+	});
+
+	it("without a base, asks about every difference from the tasks file", () => {
+		const copy = edit(BASE, "- [ ] Fix bike", "- [x] Fix bike");
+		const changes = conflicts().changes(null, copy, NOW_FILE);
+		expect(changes.every((c) => c.verdict === "ask" && c.base === null)).toBe(true);
+		expect(changes.map((c) => [c.kinds, (c.copy ?? c.now)?.title])).toEqual([
+			[["moved"], "Позвонить бабушке"],
+			[["moved"], "Plan trip"],
+			[["done"], "Fix bike"],
+			[["removed"], "New on the Mac"],
+		]);
+	});
+});

@@ -6,9 +6,13 @@ import type { AssistantService, CalendarService, CalendarSource, DayService, Set
 import { SettingsServiceImpl } from "./SettingsServiceImpl";
 import { DayServiceImpl } from "./DayServiceImpl";
 import { AgentReads } from "./agent/AgentReads";
+import { type ConflictFiles, NO_CONFLICT_FILES } from "./agent/conflictWire";
 import { ScreenSettingsImpl } from "./ScreenSettingsImpl";
 import type { EventFeed, EventFile } from "./EventSource";
-import type { Clock, Projects, ProjectsScreenStore, SettingsStore, TaskFileStore, Ticker, Timers } from "./ports";
+import { type Clock, NO_PROJECTS, type Projects, type ProjectsScreenStore, type SettingsStore, type TaskFileStore, type Ticker, type Timers } from "./ports";
+import { SyncConflicts } from "./syncConflicts";
+import { TaskRules } from "./TaskRules";
+import { TextTaskFile } from "./TextTaskFile";
 import { TaskServiceImpl } from "./TaskServiceImpl";
 import { UndoHistory } from "./UndoHistory";
 import { TaskIdentity } from "./TaskIdentity";
@@ -38,6 +42,8 @@ export interface CorePorts {
 	readonly models?: HostModels;
 	/** The host draws the Rows view mode: offered and kept only where it does (Decision 176): the iPhone app, not the plugin. */
 	readonly drawsRows: boolean;
+	/** The conflict copies Sync left beside the tasks file and the file's saved history; none when left out. */
+	readonly conflictFiles?: ConflictFiles;
 }
 
 /** The services every frontend talks to. */
@@ -62,7 +68,21 @@ export function composeCore(ports: CorePorts): Core {
 	const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker, ports.timers);
 	const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });
 	const assistant = new AssistantServiceImpl({ tasks, steps: undo, settings: ports.settings, timers: ports.timers, models: ports.models });
-	const agent = new AgentReads({ tasks, days, calendars, assistant, screenSettings: new ScreenSettingsImpl(ports.settings), clock: ports.clock, storedTasks: ports.storedTasks ?? (() => ports.tasksFile.read()) });
+	const legacy = ports.projects ?? NO_PROJECTS;
+	const conflictRules = new SyncConflicts(new TaskRules(ports.settings, ports.clock, null, false, { list: () => legacy.list(), ready: () => legacy.ready?.() ?? true }));
+	const readerOf = (text: string) => composeCore({ ...ports, tasksFile: new TextTaskFile(text), storedTasks: async () => text, conflictFiles: undefined }).agent;
+	const agent = new AgentReads({
+		tasks,
+		days,
+		calendars,
+		assistant,
+		screenSettings: new ScreenSettingsImpl(ports.settings),
+		clock: ports.clock,
+		storedTasks: ports.storedTasks ?? (() => ports.tasksFile.read()),
+		conflictFiles: ports.conflictFiles ?? NO_CONFLICT_FILES,
+		conflictRules,
+		readerOf,
+	});
 	const settings = new SettingsServiceImpl(ports.settings, tasks);
 	return { tasks, days, undo, calendars, assistant, settings, agent };
 }

@@ -40,6 +40,7 @@ const COMMANDS: readonly (readonly string[])[] = [
 	["search", "slot"],
 	["help"],
 	["today", "--no-project"],
+	["conflicts"],
 ];
 
 /** Every command of the program, each reading the vault afresh: far past vitest's 5 s on a busy machine. */

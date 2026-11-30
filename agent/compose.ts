@@ -7,7 +7,7 @@ import { tasksFilePath } from "../core/application/documentText";
 import { SETTINGS_FILE } from "../core/application/PhoneDoor";
 import { type Clock, systemClock } from "../core/application/ports";
 import { type ProgramOptions, runProgram } from "./main";
-import { calendarFileAt, NO_NOTES, NO_TICKS, nodeTimers, ReadOnlyTaskFile, runProjectsScreen, settingsAt } from "./nodePorts";
+import { calendarFileAt, GitConflictFiles, NO_NOTES, NO_TICKS, nodeTimers, ReadOnlyTaskFile, runProjectsScreen, settingsAt } from "./nodePorts";
 
 /** Where the program reads: the vault, the Subprojects tick, and the clock (the system's; a test's fixed one). */
 export interface AgentHost {
@@ -48,6 +48,7 @@ export async function composeAgent(host: AgentHost): Promise<AgentReads> {
 		projectsScreen: runProjectsScreen(host.subprojects),
 		/** The program answers as the plugin's screen reads, which has no Rows (Decision 176). */
 		drawsRows: false,
+		conflictFiles: new GitConflictFiles(host.vault, tasksPath),
 	});
 	return core.agent;
 }
