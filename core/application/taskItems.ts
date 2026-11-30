@@ -1,6 +1,6 @@
 import { canPostpone, canRemoveDue, dayOfTask } from "../domain/Days";
 import { descriptionMarkdown } from "../domain/description";
-import type { LabelLevel } from "../domain/Label";
+import { type LabelLevel, prefixedTitle } from "../domain/Label";
 import type { PriorityLevel } from "../domain/Priority";
 import { markChoices } from "../domain/Marks";
 import { DayBoundary } from "../domain/DayBoundary";
@@ -33,11 +33,15 @@ export interface ItemLevels {
 
 const NO_LEVELS: ItemLevels = { levelOf: () => null, labelsOf: () => [], projectsOf: () => [] };
 
-/** The levels and labels in the settings' order, a level only by a usable prefix, a label by a usable name. */
-export function itemLevels(levels: readonly PriorityLevel[], labels: readonly LabelLevel[], projectOf: (name: string) => ProjectRef = (name) => ({ name, path: [name], note: null, canOpenNote: false, mark: true, folder: false })): ItemLevels {
+/**
+ * The levels and labels in the settings' order, a level only by a usable prefix, a label by a usable name; `prefixes`
+ * false: the labels show no prefix before a title (the phone's door: the app shows titles as written).
+ */
+export function itemLevels(levels: readonly PriorityLevel[], labels: readonly LabelLevel[], projectOf: (name: string) => ProjectRef = (name) => ({ name, path: [name], note: null, canOpenNote: false, mark: true, folder: false }), prefixes = true): ItemLevels {
+	const shown = prefixes ? labels : labels.map((label) => ({ ...label, titlePrefix: "" }));
 	return {
 		levelOf: (prefix) => levels.find((l) => l.prefix === prefix) ?? null,
-		labelsOf: (names) => labels.filter((l) => names.includes(l.name)),
+		labelsOf: (names) => shown.filter((l) => names.includes(l.name)),
 		projectsOf: (names) => names.map(projectOf),
 	};
 }
@@ -52,8 +56,13 @@ function itemWithId(items: readonly TaskItem[], id: string): TaskItem | null {
 	return null;
 }
 
-/** What a card shows of its own task, whatever line it draws: the title and its marks. */
-type OwnTask = Pick<TaskItem, "text" | "title" | "status" | "description">;
+/** What a card shows of its own task, whatever line it draws: the title, the labels whose prefixes go before it, and its marks. */
+type OwnTask = Pick<TaskItem, "text" | "title" | "labels" | "status" | "description">;
+
+/** The task's text and title as the screen draws them: its labels' prefixes before them. */
+function withPrefixes(item: Pick<TaskItem, "text" | "title" | "labels">): { readonly text: string; readonly title: string } {
+	return { text: prefixedTitle(item.labels, item.text), title: prefixedTitle(item.labels, item.title) };
+}
 
 /** The marks a card of `item` draws: the dot of a task in progress, the description mark. */
 function marksOf(item: OwnTask): Pick<TaskCard, "inProgress" | "hasDescription"> {
@@ -62,17 +71,17 @@ function marksOf(item: OwnTask): Pick<TaskCard, "inProgress" | "hasDescription">
 
 /** A card of one line: the task's own title. */
 export function ownCard(item: OwnTask): TaskCard {
-	return { text: item.text, title: item.title, over: null, step: null, ...marksOf(item) };
+	return { ...withPrefixes(item), over: null, step: null, ...marksOf(item) };
 }
 
 /** The card of a task: a folded task's next step under its own title, small; any other task's own title. */
 function cardOf(item: OwnTask, step: TaskItem | null): TaskCard {
-	return step ? { text: step.text, title: step.title, over: item.title, step, ...marksOf(item) } : ownCard(item);
+	return step ? { ...withPrefixes(step), over: withPrefixes(item).title, step, ...marksOf(item) } : ownCard(item);
 }
 
 /** The timeline's block of a task: a folded task's next step, else its own title. */
-function blockOf(item: Pick<TaskItem, "text" | "title">, step: TaskItem | null): TaskBlock {
-	return step ? { text: step.text, title: step.title, step } : { text: item.text, title: item.title, step: null };
+function blockOf(item: Pick<TaskItem, "text" | "title" | "labels">, step: TaskItem | null): TaskBlock {
+	return { ...withPrefixes(step ?? item), step };
 }
 
 /** The step a folded task shows, by its id, and the task it is drawn on. */
@@ -94,13 +103,14 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 	const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
 	const description = descriptionMarkdown(entry);
 	const step = shown && itemWithId(allSubtasks, shown.id);
-	const own = { text: entry.task.text, title: plainText(entry.task.text), status: entry.task.status, description };
+	const own = { text: entry.task.text, title: plainText(entry.task.text), labels, status: entry.task.status, description };
 	const projects = levels.projectsOf(entry.projects);
 	return {
 		id: entry.id,
 		key: keyOf(entry),
 		text: entry.task.text,
-		title: plainText(entry.task.text),
+		title: own.title,
+		shownTitle: withPrefixes(own).title,
 		status: entry.task.status,
 		dueDate: entry.task.dueDate,
 		slot: entry.task.slot,
@@ -134,7 +144,7 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 		},
 		card: cardOf(own, step),
 		block: blockOf(own, step),
-		firstStepCard: { text: "", title: "", over: own.title, step: null, ...marksOf(own) },
+		firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own) },
 		drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
 		subtasks: allSubtasks.filter((sub) => sub.open),
 		allSubtasks,

@@ -447,6 +447,9 @@ body {
 	--tc-stroke-badge: var(--tc-stroke-3-6);
 	/* The settings' priority rows: the prefix field and the colour swatches, the chosen one ringed off the page's ground. */
 	--tc-level-prefix-w: 48px;
+	/* A label's prefix field: «Prefix» or a short word whole, in the field's own type (larger on the phone). */
+	--tc-label-prefix-w: 76px;
+	--tc-label-prefix-w-phone: 96px;
 	--tc-label-name-w: 88px;
 	/* The row's card shows its title and its time: a row with less room for it lays out as on the phone. */
 	--tc-level-preview-min: 140px;
@@ -1160,7 +1163,7 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-panel button.tc-menu-tile { position: relative; flex: 1; min-width: 0; padding: 0; height: var(--tc-menu-tile-h); border-radius: var(--tc-radius-menu-tile); background: var(--tc-menu-tile-bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--tc-space-6); }
 .tc-panel .tc-menu-tile.is-on { background: var(--tc-priority-fill); box-shadow: inset 0 0 0 var(--tc-select-ring) var(--tc-priority-ink); }
 .tc-menu-tile > svg { width: var(--tc-menu-tile-icon); height: var(--tc-menu-tile-icon); flex-shrink: 0; stroke-width: var(--tc-stroke-menu); }
-.tc-menu-tile[data-priority] > svg { color: var(--tc-priority-ink); fill: var(--tc-priority-ink); }
+.tc-menu-tile[data-priority]:not([data-priority="clear"]) > svg { color: var(--tc-priority-ink); fill: var(--tc-priority-ink); }
 .tc-panel button.tc-menu-tile:disabled { opacity: var(--tc-tile-off-opacity); }
 .tc-panel button.tc-menu-row:disabled { cursor: default; }
 .tc-panel button.tc-menu-row:not(.is-switch):disabled { opacity: var(--tc-tile-off-opacity); }
@@ -1170,6 +1173,9 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 /* Four in a row: a label as wide as the tile and its gap shows whole (In progress); a longer one (Stop progress) fades as in any tile. */
 .tc-menu-tiles.is-four .tc-menu-tile-label { width: calc(100% + var(--tc-space-6)); padding: 0; }
 .tc-menu-badge { position: absolute; top: var(--tc-menu-badge-inset); right: var(--tc-menu-badge-inset); width: var(--tc-menu-badge); height: var(--tc-menu-badge); border-radius: var(--tc-radius-circle); background: var(--tc-priority-ink); color: var(--tc-menu-badge-ink); display: flex; align-items: center; justify-content: center; }
+/* A label of No colour: its tile untinted, on as the neutral tiles are. */
+.tc-panel .tc-menu-tile.is-on[data-priority="clear"] { background: var(--tc-place-on-bg); box-shadow: inset 0 0 0 var(--tc-select-ring) var(--tc-ink-strong); }
+.tc-menu-tile[data-priority="clear"] > .tc-menu-badge { background: var(--tc-ink-strong); color: var(--tc-bg); }
 .tc-menu-badge svg { width: var(--tc-menu-badge-icon); height: var(--tc-menu-badge-icon); stroke-width: var(--tc-stroke-badge); }
 .tc-menu-row svg { width: var(--tc-menu-icon); height: var(--tc-menu-icon); flex-shrink: 0; stroke-width: var(--tc-stroke-menu); }
 /* The sections to choose from: a long name fades out; the task's own is checked, the tasks outside any are quieter. */
@@ -1297,6 +1303,8 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 /* The gap is the circles' own: with the grip the row still leaves the card room for its title. */
 .setting-item.tc-level-row, .is-phone .modal .setting-item.tc-level-row { flex-direction: row; align-items: center; gap: var(--tc-space-8); }
 .tc-level-row input[type="text"].tc-level-prefix { width: var(--tc-level-prefix-w); flex-shrink: 0; margin: 0; }
+.tc-level-row input[type="text"].tc-label-prefix { width: var(--tc-label-prefix-w); flex-shrink: 0; margin: 0; }
+.is-phone .tc-level-row input[type="text"].tc-label-prefix { width: var(--tc-label-prefix-w-phone); }
 .tc-preset-row input[type="text"].tc-preset-name { flex: 1; min-width: 0; }
 .tc-level-row input[type="text"].tc-label-name { flex: 1 1 var(--tc-label-name-w); width: auto; min-width: var(--tc-label-name-w); margin: 0; }
 .tc-row-grip { touch-action: none; cursor: grab; }

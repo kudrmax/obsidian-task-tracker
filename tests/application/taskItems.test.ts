@@ -36,6 +36,7 @@ describe("toItem", () => {
 			key: { section: "now", index: 1, path: [], raw: "- [/] Slotted today ⏰ 2026-10-30 10:00-11:00", id: queried.tasks("now")[1].id },
 			text: "Slotted today",
 			title: "Slotted today",
+			shownTitle: "Slotted today",
 			status: "inProgress",
 			dueDate: null,
 			slot: { date: T, start: 600, end: 660 },
@@ -172,8 +173,8 @@ describe("toItem with priority levels", () => {
 
 describe("toItem with labels", () => {
 	const RED = { prefix: "p1", color: "red" } as const;
-	const URGENT = { name: "Срочное", color: "orange" } as const;
-	const IMPORTANT = { name: "Важное", color: "red" } as const;
+	const URGENT = { name: "Срочное", color: "orange", titlePrefix: "" } as const;
+	const IMPORTANT = { name: "Важное", color: "red", titlePrefix: "" } as const;
 	const levels = itemLevels([RED], [IMPORTANT, URGENT]);
 	const markers = { ...M, priorities: ["p1"], labelTag: "label", labels: ["Важное", "Срочное"] };
 
@@ -185,5 +186,47 @@ describe("toItem with labels", () => {
 	it("gives a task with a priority no labels, though its line has both", () => {
 		const d = TaskDocument.parse("## Now\n- [ ] p1 A #label/Срочное\n", SECTIONS, markers);
 		expect(toItem(d.tasks("now")[0], T, levels)).toMatchObject({ priority: RED, labels: [], colors: [RED.color] });
+	});
+});
+
+describe("toItem with labels' prefixes", () => {
+	const FIRE = { name: "Fire", color: "red", titlePrefix: "🔥" } as const;
+	const CLOCK = { name: "Clock", color: "orange", titlePrefix: " ⏰ " } as const;
+	const URGENT = { name: "Urgent", color: "blue", titlePrefix: "СРОЧНО" } as const;
+	const P1 = { prefix: "p1", color: "red" } as const;
+	const levels = itemLevels([P1], [FIRE, CLOCK, URGENT]);
+	const markers = { ...M, collapsed: "📁", priorities: ["p1"], labelTag: "label", labels: ["Fire", "Clock", "Urgent"] };
+	const parsed = (text: string) => TaskDocument.parse(text, SECTIONS, markers);
+
+	it("shows the title with the prefixes in the settings' order, and keeps the task's own text and title as written", () => {
+		const d = parsed("## Now\n- [ ] Call [[Bank]] #label/Urgent #label/Clock #label/Fire\n");
+		const item = toItem(d.tasks("now")[0], T, levels);
+		expect(item).toMatchObject({ text: "Call [[Bank]]", title: "Call Bank", shownTitle: "🔥⏰ СРОЧНО Call Bank" });
+		expect(item.card).toMatchObject({ text: "🔥⏰ СРОЧНО Call [[Bank]]", title: "🔥⏰ СРОЧНО Call Bank", over: null });
+		expect(item.block).toMatchObject({ text: "🔥⏰ СРОЧНО Call [[Bank]]", title: "🔥⏰ СРОЧНО Call Bank" });
+	});
+
+	it("puts a folded task's own prefixes on its small line and its step's on the step's title", () => {
+		const d = parsed("## Now\n- [ ] Trip #label/Fire 📁\n\t- [ ] Pay #label/Urgent\n");
+		const item = toItem(d.tasks("now")[0], T, levels);
+		expect(item.card).toMatchObject({ over: "🔥 Trip", title: "СРОЧНО Pay", text: "СРОЧНО Pay" });
+		expect(item.block).toMatchObject({ title: "СРОЧНО Pay", text: "СРОЧНО Pay" });
+		expect(item.firstStepCard.over).toBe("🔥 Trip");
+		expect(item.shownTitle).toBe("🔥 Trip");
+	});
+
+	it("shows no prefix on a task with a priority, though its line has a label too", () => {
+		const d = parsed("## Now\n- [ ] p1 A #label/Fire\n");
+		const item = toItem(d.tasks("now")[0], T, levels);
+		expect(item).toMatchObject({ title: "A", shownTitle: "A" });
+		expect(item.card).toMatchObject({ text: "A", title: "A" });
+	});
+
+	it("shows no prefix where the levels leave prefixes out: the phone's door", () => {
+		const d = parsed("## Now\n- [ ] A #label/Fire\n");
+		const item = toItem(d.tasks("now")[0], T, itemLevels([P1], [FIRE], undefined, false));
+		expect(item).toMatchObject({ shownTitle: "A" });
+		expect(item.card).toMatchObject({ text: "A", title: "A" });
+		expect(item.block).toMatchObject({ text: "A", title: "A" });
 	});
 });

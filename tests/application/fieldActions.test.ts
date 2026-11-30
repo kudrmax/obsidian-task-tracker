@@ -20,7 +20,7 @@ function task(name: string, extra: Partial<TaskItem> = {}): TaskItem {
 function setUp(cards: readonly ListCard[] = [], sectioned = true) {
 	const jobs: EntryJob[] = [];
 	const tasks: EntryTasks = {
-		...priorityTitles([{ prefix: "p1", color: "red" }], [{ name: "Важное", color: "red" }]),
+		...priorityTitles([{ prefix: "p1", color: "red" }], [{ name: "Важное", color: "red", titlePrefix: "" }]),
 		placementOf: () => ({ kind: "now" }),
 		placementOfDay: () => ({ kind: "now" }),
 		dayOfPlacement: () => DAY,
