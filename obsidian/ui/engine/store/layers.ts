@@ -31,8 +31,8 @@ export type MenuPage = "menu" | "picker" | "reminders" | "projects" | "projectNa
 /** What a menu asks before it acts (Won't do, Stop, Delete), in place of what was pressed. */
 export type Asking = MenuStatusId | "delete";
 
-/** A panel of the field's bar: the flag's levels, the projects (and «New project…»'s name in their place), the places, the month of Date. */
-export type BarPanelKind = "priority" | "project" | "projectName" | "where" | "date" | "repeat";
+/** A panel of the field's bar: the flag's labels, the projects (and «New project…»'s name in their place), the places, the month of Date. */
+export type BarPanelKind = "flag" | "project" | "projectName" | "where" | "date" | "repeat";
 
 /**
  * The menu of a task or an event (or of a section's header, or of every picked task), with what the port offers in it,

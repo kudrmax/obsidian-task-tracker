@@ -8,7 +8,7 @@ export interface SwatchSpec {
 	readonly onPress: (e: MouseEvent) => void;
 }
 
-/** A colour's round button on the settings' priority and label rows: on while it is the row's colour. */
+/** A colour's round button on the settings' label rows: on while it is the row's colour. */
 export class Swatch {
 	readonly el: HTMLButtonElement;
 

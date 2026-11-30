@@ -22,7 +22,7 @@ export interface ObsidianEditorProps {
 	readonly className: string;
 	/** What shows while the field is empty («New task»). */
 	readonly placeholder?: string;
-	/** The colour its task's level paints the field in (`data-priority`). */
+	/** The colour its task's first label paints the field in (`data-priority`). */
 	readonly priority?: string | null;
 	/** Enter: the text as typed. Without it (notes), Enter is the editor's own: a new line, a list's next item. */
 	readonly onEnter?: (text: string) => void;

@@ -29,7 +29,7 @@ export type ShownList = ListId | "done";
 export interface CardFace {
 	readonly id: string;
 	readonly title: string;
-	/** The colours it is drawn in (a preset's name or `#RRGGBB`): its level's alone, or its labels', the first tinting it; none without either. */
+	/** The colours it is drawn in (a preset's name or `#RRGGBB`): its labels', the first tinting it; none without labels. */
 	readonly colors: readonly string[];
 	readonly inProgress: boolean;
 	/** Of its subtasks, done out of all; null without any. */
@@ -243,12 +243,11 @@ export interface Destination {
 export type PlaceId = "inbox" | "backlog" | "soon" | "soonFar" | "soonNear" | "now" | "date";
 
 /**
- * What the bar has set for the task being typed: its level, its projects (several, as the menu's), the description's
+ * What the bar has set for the task being typed: its labels, its projects (several, as the menu's), the description's
  * line under the title (null while it is closed), and whether the field writes a new section's name instead of a task.
  */
 export interface EntryDraft {
-	readonly level: string | null;
-	/** The labels chosen on the flag's panel, kept while a level hides them (the core writes a level or labels, never both). */
+	/** The labels chosen on the flag's panel. */
 	readonly labels: readonly string[];
 	readonly projects: readonly string[];
 	/** The description's line under the title: what is typed in it while it is open, null while it is closed. */
@@ -305,7 +304,7 @@ export interface FullTask {
 	readonly notes: { readonly text: string; readonly seq: number };
 }
 
-/** A rename's field as it opens: where it stands, what its bar starts with (the task's level and project), its text. */
+/** A rename's field as it opens: where it stands, what its bar starts with (the task's labels and project), its text. */
 export interface RenameStart {
 	readonly field: EntryField;
 	readonly draft: EntryDraft;
@@ -351,10 +350,8 @@ export interface RepeatPage {
  */
 export interface EntryBar {
 	readonly bar: readonly EntryBarGroup[];
-	/** The flag's levels, the one set (or typed as a prefix) on, off while it can't be chosen (a label set); `tint` the colour of the flag and the field. */
-	readonly levels: readonly (LevelTile & { readonly enabled: boolean })[];
-	/** The flag's labels under the levels: each on while the task is written with it, off while it can't be chosen (a level set). */
-	readonly labels: readonly { readonly name: string; readonly color: string; readonly on: boolean; readonly enabled: boolean }[];
+	/** The flag's labels: each on while the task is written with it; `tint` the colour of the flag and the field. */
+	readonly labels: readonly { readonly name: string; readonly color: string; readonly on: boolean }[];
 	readonly tint: string | null;
 	/** The Project page: the tree, each project checked while the field has it, folders not to be chosen. */
 	readonly project: ProjectPage;
@@ -392,16 +389,9 @@ export type ReminderKind = "live" | "notification" | "alarm" | "none";
 /** A list tile of Pick a date's page: where a tap sends the task (the core's `sendTo`). */
 export type ListPlaceId = Exclude<PlaceId, "date">;
 
-/** A priority level's tile: its prefix, its colour (a preset's name or `#RRGGBB`) and whether the task has it. */
-interface LevelTile {
-	readonly prefix: string;
-	readonly color: string;
-	readonly on: boolean;
-}
-
 /**
  * A task's menu as the port offers it (the core's `TaskMenuModel`): `layout`, the task actions group by group as the table
- * places them (statuses, levels, labels, the copy, When, Edit, the rows, Delete), and what its pages show. The screen
+ * places them (statuses, labels, the copy, When, Edit, the rows, Delete), and what its pages show. The screen
  * draws it and sends back what was tapped (`MenuAction`).
  */
 export interface TaskMenuModel {
@@ -418,8 +408,6 @@ export interface TaskMenuModel {
 	/** Subtask types on the card's step line, in First step's field, and writes `stepSubtask`: a folded card's menu (the core's `subtaskOnStep`). */
 	readonly subtaskOnStep: boolean;
 	readonly layout: readonly MenuActionGroup<TaskMenuActionId>[];
-	/** The level tiles, in the settings' order (the `level` action's group). */
-	readonly levels: readonly LevelTile[];
 	/** The label tiles (the `label` action's group): a label's name, its colour, whether the task has it. */
 	/** The labels' tiles: `name` the tag's own (what a tap writes), `title` as the screen shows it (the core's `labelTitle`). */
 	readonly labels: readonly { readonly name: string; readonly title: string; readonly color: string; readonly on: boolean }[];
@@ -477,7 +465,6 @@ export type SectionNameEnd = "enter" | "escape" | "blur";
 /** What a tap in a menu writes; the port says what it means for the task. */
 export type MenuAction =
 	| { readonly kind: "status"; readonly id: MenuStatusId }
-	| { readonly kind: "priority"; readonly prefix: string }
 	| { readonly kind: "label"; readonly name: string }
 	/** A day: Today's or Tomorrow's tile (the day the layout gives it), or one picked on the month (`YYYY-MM-DD`); null: Remove due date. */
 	| { readonly kind: "date"; readonly date: string | null }
@@ -818,8 +805,6 @@ export interface EntryPort {
 	entryBar(field: EntryField, draft: EntryDraft, text: string): EntryBar;
 	/** What is set once the flag's label `name` is tapped: on when the task is not written with it, else off (the core's quick entry). */
 	entryLabel(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft;
-	/** What is set once the flag's level `prefix` is tapped: that level, or none when the task has it already (the core's quick entry). */
-	entryLevel(field: EntryField, draft: EntryDraft, text: string, prefix: string): EntryDraft;
 	/** What is set once the bar's Project page's `name` is tapped: on beside the others, or off (the core's quick entry). */
 	entryProject(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft;
 	/**

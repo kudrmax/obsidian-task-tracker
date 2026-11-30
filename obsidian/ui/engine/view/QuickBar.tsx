@@ -26,8 +26,8 @@ interface BarSteps {
 
 /**
  * Each button of the field's bar (task actions spec, Decision 100): how it is drawn and what a tap does. Exhaustive over
- * the ids the core's table places on the bar: a new action does not compile here until it gets its look. The level and
- * label actions are the flag group's, drawn as one flag button (`FlagButton`), its panel holding both.
+ * the ids the core's table places on the bar: a new action does not compile here until it gets its look. The label action
+ * is the flag group's, drawn as the flag button (`FlagButton`), its panel holding the labels.
  */
 const BAR_BUTTONS: Readonly<Record<FieldActionId, (action: BarAction, steps: BarSteps) => ReactNode>> = {
 	newSection: (action, { api }) => (
@@ -35,7 +35,6 @@ const BAR_BUTTONS: Readonly<Record<FieldActionId, (action: BarAction, steps: Bar
 	),
 	outdent: (action, { api }) => <BarButton key="outdent" action={action} cls="tc-bar-shift tc-bar-outdent" label="Move out" title="Move out (Shift+Tab)" icon="outdent" onPress={() => api.getState().indentEntry(-1)} />,
 	indent: (action, { api }) => <BarButton key="indent" action={action} cls="tc-bar-shift tc-bar-indent" label="Move in" title="Move in (Tab)" icon="indent" onPress={() => api.getState().indentEntry(1)} />,
-	level: () => null,
 	label: () => null,
 	project: (action, { toggle, hold }) => <BarButton key="project" action={action} cls="tc-bar-project" label="Project" title="Project" icon="project" hold={hold("project")} onPress={() => toggle("project")} />,
 	repeat: (action, { toggle, hold }) => <BarButton key="repeat" action={action} cls="tc-bar-repeat" label="Repeat" title="Repeat" icon="repeat" hold={hold("repeat")} onPress={() => toggle("repeat")} />,
@@ -49,11 +48,11 @@ const BAR_BUTTONS: Readonly<Record<FieldActionId, (action: BarAction, steps: Bar
 		) : null,
 };
 
-/** The flag group (the core's levels and labels, either or both): one button, its panel holding the levels and then the labels. */
+/** The flag group (the core's labels): one button, its panel holding the labels. */
 function FlagButton({ actions, steps: { bar, toggle, hold } }: { readonly actions: readonly BarAction[]; readonly steps: BarSteps }) {
 	return (
-		<button ref={hold("priority")} type="button" className={`tc-btn is-bar is-plain tc-bar-flag${bar.tint ? " is-set" : ""}`} data-priority={bar.tint ?? undefined} aria-label="Priority" title="Priority" disabled={actions.every((action) => action.disabled)} onClick={() => toggle("priority")}>
-			<Icon name="priority" />
+		<button ref={hold("flag")} type="button" className={`tc-btn is-bar is-plain tc-bar-flag${bar.tint ? " is-set" : ""}`} data-priority={bar.tint ?? undefined} aria-label="Labels" title="Labels" disabled={actions.every((action) => action.disabled)} onClick={() => toggle("flag")}>
+			<Icon name="flag" />
 		</button>
 	);
 }
@@ -69,7 +68,7 @@ function BarButton({ action, cls, label, title, icon, hold, onPress }: { readonl
 /**
  * The bar of a task being typed (F184–F189; the design's «Быстрый ввод»: «Полоса», «Панели над полосой», «Десктоп: капсула
  * у поля»): its buttons group by group as the port answers from the core's table (`EntryBar.bar`). On the phone it lies
- * over the keyboard, the new section switch and the level buttons on the left, the rest on the right, its panels opening
+ * over the keyboard, the new section switch and the shift buttons on the left, the rest on the right, its panels opening
  * over it; on the Mac the same buttons are a capsule by the field. One panel at a time. The bar decides nothing: it shows
  * the port's answer and sends back what was tapped.
  */
@@ -107,9 +106,8 @@ export const QuickBar = memo(function QuickBar({ reach }: { readonly reach: read
 						</span>
 						<span className="tc-bar-spacer" />
 						{drawn(right)}
-						<BarPanel open={panel === "priority"} onClose={close} reference={anchors.priority ?? null} capsule={desk ? capsule : null} away={away} className="is-flag">
-							{offers(bar, "level") ? <TileGroup kind="is-priority" rows={tileRows(bar.levels.map((level) => ({ label: level.prefix, icon: "priority" as const, color: level.color, on: level.on, disabled: !level.enabled, onPick: () => (api.getState().draftLevel(level.prefix), close()) })))} /> : null}
-							{offers(bar, "label") ? <TileGroup kind="is-priority is-label" rows={tileRows(bar.labels.map((label) => ({ label: label.name, icon: "label" as const, color: label.color, on: label.on, disabled: !label.enabled, onPick: () => api.getState().draftLabel(label.name) })))} /> : null}
+						<BarPanel open={panel === "flag"} onClose={close} reference={anchors.flag ?? null} capsule={desk ? capsule : null} away={away} className="is-flag">
+							{offers(bar, "label") ? <TileGroup kind="is-label" rows={tileRows(bar.labels.map((label) => ({ label: label.name, icon: "label" as const, color: label.color, on: label.on, onPick: () => api.getState().draftLabel(label.name) })))} /> : null}
 						</BarPanel>
 						<BarPanel open={panel === "project" || panel === "projectName"} onClose={close} reference={anchors.project ?? null} capsule={desk ? capsule : null} away={away} className="is-project">
 							{panel === "projectName" ? (
@@ -137,7 +135,7 @@ export const QuickBar = memo(function QuickBar({ reach }: { readonly reach: read
 	);
 });
 
-/** The bar offers the core's `level` or `label` action: the flag's panel holds that one's tiles (the levels, then the labels). */
+/** The bar offers the core's `label` action: the flag's panel holds the labels' tiles. */
 function offers(bar: EntryBar, id: FieldActionId): boolean {
 	return bar.bar.some((group) => group.actions.some((action) => action.id === id));
 }

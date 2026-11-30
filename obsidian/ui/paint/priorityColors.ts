@@ -1,4 +1,4 @@
-import { type LabelColor, type LabelLevel, type LabelPaint, PRIORITY_COLORS, type PriorityColor, type PriorityLevel, shadesOf, usableColor } from "../../../core/application/contracts";
+import { type LabelColor, type LabelLevel, type LabelPaint, PRIORITY_COLORS, type PriorityColor, shadesOf, usableColor } from "../../../core/application/contracts";
 import { LABEL_SLOTS } from "../shared/design";
 import { onWindowDocument, windowDocuments } from "./windowDocuments";
 
@@ -9,7 +9,7 @@ export { LABEL_SLOTS } from "../shared/design";
 const PROPERTY = { ink: "--tc-priority-ink", fill: "--tc-priority-fill", meta: "--tc-priority-meta" } as const;
 
 
-/** The colour a level or a label paints: none for a label of no colour, or of one that can't be drawn (a code written by hand wrong). */
+/** The colour a label paints: none for a label of no colour, or of one that can't be drawn (a code written by hand wrong). */
 export function tintOf(color: LabelColor | undefined): PriorityColor | undefined {
 	return color !== undefined && usableColor(color) ? color : undefined;
 }
@@ -18,12 +18,11 @@ const themed = (marked: string, theme: "dark" | "light"): string => (theme === "
 
 /**
  * The rules that give every element marked with a colour (`data-priority`) that colour's shades, in both themes, and a
- * card of several labels each label's fill: the presets always (the settings offer them), and each other colour a level
- * or a label has.
+ * card of several labels each label's fill: the presets always (the settings offer them), and each other colour a label has.
  */
-export function priorityRules(levels: readonly (PriorityLevel | LabelLevel)[]): string {
+export function priorityRules(labels: readonly LabelLevel[]): string {
 	const colors = new Set<PriorityColor>(PRIORITY_COLORS);
-	for (const level of levels) if (usableColor(level.color)) colors.add(level.color);
+	for (const label of labels) if (usableColor(label.color)) colors.add(label.color);
 	const rules: string[] = [];
 	for (const color of colors) {
 		const marked = `[data-priority="${color}"], .tc-quick-row:has(> [data-priority="${color}"])`;
@@ -53,11 +52,11 @@ function paintDocument(doc: Document): void {
 onWindowDocument(paintDocument);
 
 /**
- * The levels' colours as a stylesheet in every window's document: cards, menus and the settings read the same shades from
+ * The labels' colours as a stylesheet in every window's document: cards, menus and the settings read the same shades from
  * it. The settings show a colour still being picked the same way, before it is saved.
  */
-export function showPriorityColors(levels: readonly PriorityLevel[], labels: readonly LabelLevel[] = []): void {
-	rules = priorityRules([...levels, ...labels]);
+export function showPriorityColors(labels: readonly LabelLevel[]): void {
+	rules = priorityRules(labels);
 	windowDocuments().forEach(paintDocument);
 }
 

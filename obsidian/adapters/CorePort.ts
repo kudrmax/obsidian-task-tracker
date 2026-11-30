@@ -272,9 +272,6 @@ export class CorePort implements ScreenPort {
 	entryLabel(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft {
 		return this.entry.label(field, draft, text, name);
 	}
-	entryLevel(field: EntryField, draft: EntryDraft, text: string, prefix: string): EntryDraft {
-		return this.entry.level(field, draft, text, prefix);
-	}
 	entryProject(field: EntryField, draft: EntryDraft, text: string, name: string): EntryDraft {
 		return this.entry.project(field, draft, text, name);
 	}

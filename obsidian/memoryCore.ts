@@ -4,7 +4,7 @@ import { ScreenSettingsImpl } from "../core/application/ScreenSettingsImpl";
 import type { CalendarFile } from "../core/application/calendarFile";
 import type { EventFile } from "../core/application/EventSource";
 import type { Clock, ProjectsScreenStore, SettingsStore, TaskFileStore } from "../core/application/ports";
-import { DEFAULT_SETTINGS, type LabelLevel, PRIORITY_COLORS, type PriorityLevel, type TaskCalendarSettings } from "../core/settings";
+import { DEFAULT_SETTINGS, type LabelLevel, PRIORITY_COLORS, type TaskCalendarSettings } from "../core/settings";
 import type { DeviceViewKeys } from "./adapters/DeviceSettings";
 import { type ViewSettings, viewSettingsFrom } from "./settingsFile";
 
@@ -108,7 +108,7 @@ export interface MemoryCore {
 	readonly file: MemoryTasksFile;
 	readonly events: MemoryEvents;
 	readonly settings: SettingsStore;
-	/** The settings as a screen reads them: the levels, labels and card size the host paints. */
+	/** The settings as a screen reads them: the labels and card size the host paints. */
 	readonly screenSettings: ScreenSettingsStore;
 	readonly clock: Clock;
 }
@@ -215,11 +215,6 @@ export function keptDevice(load: () => unknown, save: (value: ViewSettings) => v
 		get: () => viewSettingsFrom(load()),
 		update: async (patch) => save({ ...viewSettingsFrom(load()), ...patch }),
 	};
-}
-
-/** Levels of these prefixes, each in the next preset colour: the stand's checks set them. */
-export function levelsNamed(prefixes: readonly string[]): PriorityLevel[] {
-	return prefixes.map((prefix, i) => ({ prefix, color: PRIORITY_COLORS[i % PRIORITY_COLORS.length] }));
 }
 
 /** Labels of these names, each in the next preset colour: the stand's checks set them (F114). */

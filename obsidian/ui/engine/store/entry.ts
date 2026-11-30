@@ -27,7 +27,7 @@ export interface EntryState {
 	 * stands; in a list, on the calendar, or in an open menu's stack.
 	 */
 	readonly entry: EntryField | null;
-	/** What the bar has set for the task being typed, and the text typed so far (a level's prefix lights the flag). */
+	/** What the bar has set for the task being typed, and the text typed so far. */
 	readonly draft: EntryDraft;
 	readonly entryText: string;
 	/** The bar of the field open (the port's answer), worked out again only when the field, what the bar set, the text typed or the read changes; null without a field. */
@@ -49,8 +49,6 @@ export interface EntryActions {
 	escapeEntry(): void;
 	/** The field's text as typed. */
 	typeEntry(text: string): void;
-	/** A level's tile on the bar: set, or taken off when it was the one set. */
-	draftLevel(prefix: string): void;
 	/** A label's tile on the flag's panel tapped: the port says what is set then; the panel stays open. */
 	draftLabel(name: string): void;
 	/** A project's check on the bar's Project page: on beside the others, or off (the core's `toggleProject`). */
@@ -125,10 +123,6 @@ export function entrySlice(kit: Kit<EntryPort & MenuPort & Pick<ScreenRules, "pl
 		},
 		typeEntry(entryText) {
 			if (get().entryText !== entryText) set({ entryText });
-		},
-		draftLevel(prefix) {
-			const { entry, draft, entryText } = get();
-			if (entry) set({ draft: port.entryLevel(entry, draft, entryText, prefix) });
 		},
 		draftLabel(name) {
 			const { entry, draft, entryText } = get();

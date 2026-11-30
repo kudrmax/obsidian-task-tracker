@@ -97,7 +97,7 @@ const PICK_CIRCLE = (
 	</span>
 );
 
-/** A card's colours as the stylesheet reads them: the first tints it as a level does; several also carry each, painted as stripes or a blend. */
+/** A card's colours as the stylesheet reads them: the first tints it; several also carry each, painted as stripes or a blend. */
 function colorMarks(colors: readonly string[]): Readonly<Record<`data-${string}`, string | undefined>> {
 	const several = colors.length > 1;
 	const marks: Record<`data-${string}`, string | undefined> = { "data-priority": colors[0], "data-labels": several ? String(colors.length) : undefined };

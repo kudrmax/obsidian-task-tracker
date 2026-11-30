@@ -33,31 +33,27 @@ const MARKERS: Readonly<Record<Marker, readonly [string, string]>> = {
 
 const PAINT_NAMES: Readonly<Record<LabelPaint, string>> = { stripes: "Stripes", blend: "Blend" };
 
-/**
- * What a group of colour rows edits: the priorities or the labels, each by its index in the settings. `C` is the colours
- * the group has: a level's always paints, a label's may be none.
- */
-interface ColourRows<C extends LabelColor> {
-	readonly rows: readonly { readonly name: string; readonly color: C }[];
+/** What the labels' colour rows edit, each label by its index in the settings; a label's colour may be none. */
+interface ColourRows {
+	readonly rows: readonly { readonly name: string; readonly color: LabelColor }[];
 	/** The circles the row offers, in order, as the form gives them. */
-	readonly swatches: readonly C[];
-	readonly nameClass: string;
+	readonly swatches: readonly LabelColor[];
 	rename(index: number, name: string): Promise<void>;
 	/**
 	 * A label's name changes only in a window of its own, opened by its Rename button or a tap on the name, since it renames the tasks' tags too
-	 * (`SettingsService.renameLabel`); why a name is refused. A level's is typed in its field.
+	 * (`SettingsService.renameLabel`); why a name is refused.
 	 */
-	readonly renamedByButton?: { refused(index: number, name: string): string | null };
-	recolour(index: number, color: C | PriorityColor): Promise<void>;
+	readonly renamedByButton: { refused(index: number, name: string): string | null };
+	recolour(index: number, color: LabelColor): Promise<void>;
 	/** A code typed for its colour and left: the colour to write, null for none (`SettingsService.typedColour`). */
 	typed(index: number, text: string): PriorityColor | null;
 	remove(index: number): Promise<void>;
 	move(from: number, to: number): Promise<void>;
 	/** The colour being picked, on the screen and in the menus, before it is saved. */
-	preview(index: number, color: C | PriorityColor): void;
+	preview(index: number, color: LabelColor): void;
 	readonly deleteTooltip: string;
-	/** A label's prefix, its own field before the name, saved as typed (`SettingsService.setLabelPrefix`); a level has none. */
-	readonly prefix?: {
+	/** A label's prefix, its own field before the name, saved as typed (`SettingsService.setLabelPrefix`). */
+	readonly prefix: {
 		value(index: number): string;
 		set(index: number, prefix: string): Promise<void>;
 		/** The preview card's title with `prefix` before it, as a card shows it. */
@@ -104,7 +100,6 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		this.themeWatch ??= this.app.workspace.on("css-change", () => {
 			if (this.drawnTheme !== null && this.drawnTheme !== this.theme) this.display();
 		});
-		this.prioritiesGroup(containerEl);
 		this.labelsGroup(containerEl);
 		this.sectionsGroup(containerEl);
 		this.moreGroup(containerEl);
@@ -206,41 +201,19 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		this.text(el, "Label tag", "The tag's part before the slash: a task tagged #label/<name> has the label of that name. One word.", this.settings.labelTag, (tag) => this.service.setLabelTag(tag));
 	}
 
-	/** The priorities' rows; see `colourRows`. */
-	private prioritiesGroup(group: HTMLElement): void {
-		new Setting(group).setName("Priorities").setHeading();
-		const levels = this.settings.priorities;
-		this.colourRows(group, {
-			rows: levels.map((level) => ({ name: level.prefix, color: level.color })),
-			swatches: this.settings.levelSwatches,
-			nameClass: "tc-level-prefix",
-			rename: (index, name) => this.service.renameLevel(index, name),
-			recolour: (index, color) => this.service.recolourLevel(index, color),
-			typed: (index, text) => this.service.typedColour("level", index, text, this.shades),
-			remove: (index) => this.service.removeLevel(index),
-			move: (from, to) => this.service.moveLevel(from, to),
-			preview: (index, color) => showPriorityColors(this.settings.priorities.map((level, i) => (i === index ? { ...level, color } : level)), this.settings.labels),
-			deleteTooltip: "Delete level",
-		});
-		new Setting(group)
-			.setDesc("A task whose text starts with the prefix gets its colour. Pick one of the six, open the last circle to choose any colour, or type its code. Drag a level by its grip: levels show in this order in the task menu and in the bar shown while a task is typed.")
-			.addButton((b) => b.setButtonText("Add priority").onClick(() => void this.redrawn(this.service.addLevel())));
-	}
-
-	/** The labels' rows, as the priorities', the name shown with spaces; how a card of several is painted. */
+	/** The labels' rows (see `colourRows`), the name shown with spaces; how a card of several is painted. */
 	private labelsGroup(group: HTMLElement): void {
 		new Setting(group).setName("Labels").setHeading();
 		const labels = this.settings.labels;
 		this.colourRows(group, {
 			rows: labels.map((label) => ({ name: labelTitle(label.name), color: label.color })),
 			swatches: this.settings.labelSwatches,
-			nameClass: "tc-label-name",
 			rename: (index, name) => this.service.renameLabel(index, name),
 			recolour: (index, color) => this.service.recolourLabel(index, color),
-			typed: (index, text) => this.service.typedColour("label", index, text, this.shades),
+			typed: (index, text) => this.service.typedColour(index, text, this.shades),
 			remove: (index) => this.service.removeLabel(index),
 			move: (from, to) => this.service.moveLabel(from, to),
-			preview: (index, color) => showPriorityColors(this.settings.priorities, this.settings.labels.map((label, i) => (i === index ? { ...label, color } : label))),
+			preview: (index, color) => showPriorityColors(this.settings.labels.map((label, i) => (i === index ? { ...label, color } : label))),
 			deleteTooltip: "Delete label",
 			renamedByButton: { refused: (index, name) => this.service.refusedLabelName(index, name) },
 			prefix: {
@@ -250,7 +223,7 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 			},
 		});
 		new Setting(group)
-			.setDesc(`A task tagged #${this.settings.labelTag}/<name> gets the label: the tag's underscores show as spaces. A task may have several labels, or a priority, not both. Labels show in this order in the task menu and on a card. A label of No colour leaves the card as it is. A prefix, such as 🔥, shows before the title of a task with the label, as if typed there; it is not written to the file.`)
+			.setDesc(`A task tagged #${this.settings.labelTag}/<name> gets the label: the tag's underscores show as spaces. A task may have several labels. Labels show in this order in the task menu and on a card. A label of No colour leaves the card as it is. A prefix, such as 🔥, shows before the title of a task with the label, as if typed there; it is not written to the file.`)
 			.addButton((b) => b.setButtonText("Add label").onClick(() => void this.redrawn(this.service.addLabel())));
 		new Setting(group)
 			.setName("Several labels")
@@ -262,44 +235,37 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 	}
 
 	/**
-	 * A row per level or label: its name, the colours the form offers and the circle that picks any other, the chosen one
+	 * A row per label: its prefix and name, the colours the form offers and the circle that picks any other, the chosen one
 	 * ringed, the colour's code, a card in that colour, a bin. The circles are drawn in the shade a card takes, so the colour
 	 * here is the colour on the screen. A label's No colour is an empty circle struck through; chosen, the card is a plain
 	 * one and the code is empty.
 	 */
-	private colourRows<C extends LabelColor>(group: HTMLElement, spec: ColourRows<C>): void {
-		const rows = group.createDiv(spec.prefix ? "tc-level-rows tc-label-rows" : "tc-level-rows");
-		wrapWhenNarrow(rows);
+	private colourRows(group: HTMLElement, spec: ColourRows): void {
+		const rows = group.createDiv("tc-level-rows tc-label-rows");
 		this.sortableRows(rows, spec.rows.length, "setting-item tc-level-row", (row, at) => {
-			const level = spec.rows[at()];
+			const label = spec.rows[at()];
 			let previewTitle: HTMLElement | null = null;
 			const showTitle = (prefix: string) => {
-				if (previewTitle) previewTitle.textContent = spec.prefix ? spec.prefix.shown(at(), prefix, PREVIEW_TITLE) : PREVIEW_TITLE;
+				if (previewTitle) previewTitle.textContent = spec.prefix.shown(at(), prefix, PREVIEW_TITLE);
 			};
-			if (spec.prefix) {
-				const prefix = spec.prefix;
-				const field = new TextComponent(row).setPlaceholder("Prefix").setValue(prefix.value(at())).onChange((value) => {
-					showTitle(value);
-					void prefix.set(at(), value);
-				});
-				field.inputEl.addClass("tc-label-prefix");
-				field.inputEl.setAttribute("aria-label", "Prefix");
-			}
-			const name = new TextComponent(row).setValue(level.name);
-			name.inputEl.addClass(spec.nameClass);
-			const byButton = spec.renamedByButton;
-			if (byButton) {
-				const ask = () =>
-					new RenameModal(this.app, {
-						title: "Rename label",
-						name: level.name,
-						refused: (typed) => byButton.refused(at(), typed),
-						rename: (typed) => this.redrawn(spec.rename(at(), typed)),
-					}).open();
-				name.inputEl.readOnly = true;
-				name.inputEl.addEventListener("click", ask);
-				new ExtraButtonComponent(row).setIcon("pencil").setTooltip("Rename label").onClick(ask).extraSettingsEl.addClass("tc-label-rename");
-			} else name.onChange((value) => void spec.rename(at(), value));
+			const field = new TextComponent(row).setPlaceholder("Prefix").setValue(spec.prefix.value(at())).onChange((value) => {
+				showTitle(value);
+				void spec.prefix.set(at(), value);
+			});
+			field.inputEl.addClass("tc-label-prefix");
+			field.inputEl.setAttribute("aria-label", "Prefix");
+			const name = new TextComponent(row).setValue(label.name);
+			name.inputEl.addClass("tc-label-name");
+			const ask = () =>
+				new RenameModal(this.app, {
+					title: "Rename label",
+					name: label.name,
+					refused: (typed) => spec.renamedByButton.refused(at(), typed),
+					rename: (typed) => this.redrawn(spec.rename(at(), typed)),
+				}).open();
+			name.inputEl.readOnly = true;
+			name.inputEl.addEventListener("click", ask);
+			new ExtraButtonComponent(row).setIcon("pencil").setTooltip("Rename label").onClick(ask).extraSettingsEl.addClass("tc-label-rename");
 			const swatches = row.createDiv("tc-swatches");
 			for (const color of spec.swatches) {
 				const tint = tintOf(color);
@@ -309,9 +275,9 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 					onPress: () => void this.redrawn(spec.recolour(at(), color)),
 				});
 				if (tint) swatch.el.dataset.priority = tint;
-				swatch.setOn(color === level.color);
+				swatch.setOn(color === label.color);
 			}
-			const chosen = tintOf(level.color);
+			const chosen = tintOf(label.color);
 			const custom = chosen !== undefined && !isPresetColor(chosen);
 			const well = el(swatches, "div", "tc-swatch-well");
 			if (custom) well.dataset.priority = chosen;
@@ -327,21 +293,21 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 			const preview = el(row, "div", "tc-level-preview");
 			el(preview, "span", "tc-progress-dot");
 			previewTitle = el(preview, "span", "tc-level-preview-title", PREVIEW_TITLE);
-			showTitle(spec.prefix ? spec.prefix.value(at()) : "");
+			showTitle(spec.prefix.value(at()));
 			el(preview, "span", "tc-level-preview-time", "10:00");
 			new ExtraButtonComponent(row).setIcon("trash-2").setTooltip(spec.deleteTooltip).onClick(() => void this.redrawn(spec.remove(at())));
-			const paint = (color: C | PriorityColor) => {
+			const paint = (color: LabelColor) => {
 				const tint = tintOf(color);
 				if (tint) preview.dataset.priority = tint;
 				else delete preview.dataset.priority;
 			};
-			const codeOf = (color: C | PriorityColor) => {
+			const codeOf = (color: LabelColor) => {
 				const tint = tintOf(color);
 				return tint ? inkOf(tint, this.theme).slice(1) : "";
 			};
-			paint(level.color);
-			code.setValue(codeOf(level.color));
-			const show = (color: C | PriorityColor, withCode?: TextComponent) => {
+			paint(label.color);
+			code.setValue(codeOf(label.color));
+			const show = (color: LabelColor, withCode?: TextComponent) => {
 				spec.preview(at(), color);
 				paint(color);
 				withCode?.setValue(codeOf(color));
@@ -361,7 +327,7 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 			code.inputEl.addEventListener("blur", () => {
 				const color = spec.typed(at(), code.getValue());
 				if (color) void this.redrawn(spec.recolour(at(), color));
-				else show(level.color, code);
+				else show(label.color, code);
 			});
 			code.inputEl.addEventListener("keydown", (e) => {
 				if (e.key === "Enter") code.inputEl.blur();
@@ -373,7 +339,7 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		return document.body.hasClass("theme-light") ? "light" : "dark";
 	}
 
-	/** A code read as a level's colour by the shades the presets take in this theme. */
+	/** A code read as a label's colour by the shades the presets take in this theme. */
 	private colorOf(text: string): PriorityColor | null {
 		return this.service.colourOf(text, this.shades);
 	}
@@ -544,22 +510,3 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 	}
 }
 
-/**
- * The rows lay out as on the phone while one line can't hold them: tried in one line at every change of the width, and
- * wrapped again before a frame is drawn when a row runs over. The settings may open in a window of their own: the rows
- * are watched by that window.
- */
-function wrapWhenNarrow(rows: HTMLElement): void {
-	const fit = () => {
-		rows.classList.remove("is-wrapped");
-		const over = [...rows.children].some((row) => row.scrollWidth > row.clientWidth);
-		rows.classList.toggle("is-wrapped", over);
-	};
-	let width = -1;
-	const Observer = rows.ownerDocument.defaultView?.ResizeObserver ?? ResizeObserver;
-	new Observer(() => {
-		if (rows.clientWidth === width) return;
-		width = rows.clientWidth;
-		fit();
-	}).observe(rows);
-}

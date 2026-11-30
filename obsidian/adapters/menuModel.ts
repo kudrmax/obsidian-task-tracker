@@ -30,7 +30,6 @@ function sharedOf(model: CoreMenuModel<TaskMenuActionId> | CoreMenuModel<BulkAct
 	return {
 		kind: "task" as const,
 		layout: model.layout,
-		levels: model.levels.tiles.map((tile) => ({ prefix: tile.level.prefix, color: tile.level.color, on: tile.on })),
 		labels: model.labels.tiles.map(labelTileOf),
 		date: { today, picked: model.dueDate, first, removable: model.removeDue },
 		places: model.places.flatMap((choice) => (choice.kind === "date" ? [] : [{ id: choice.kind as ListPlaceId, title: names(choice.kind), on: choice.on }])),

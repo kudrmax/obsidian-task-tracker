@@ -1,6 +1,6 @@
 /**
  * The stand's made-up tasks (spec 2026-11-18, «Mock data»): about 300 tasks in memory with every case the screen draws:
- * sections and an empty one, nested subtasks, a description, tasks in progress, levels, due dates, timed tasks later today
+ * sections and an empty one, nested subtasks, a description, tasks in progress, due dates, timed tasks later today
  * (a long one, two that overlap, one already past), Backlog, Done. The same titles every time, so a scenario names the
  * tasks it means by their titles. Not the core: written for the stand only.
  */
@@ -12,8 +12,6 @@ export const LIST_NAMES: Readonly<Record<ListKey, string>> = { inbox: "Inbox", n
 export interface MockTask {
 	id: string;
 	title: string;
-	/** A level: p1 paints red, p2 orange. */
-	level: "p1" | "p2" | null;
 	/** Open, in progress, done, won't do. */
 	status: " " | "/" | "x" | "-";
 	/** `YYYY-MM-DD`. */
@@ -107,19 +105,19 @@ export function mockFile(clock: Date): MockFile {
 		n++;
 		return `${VERBS[n % VERBS.length]} ${THINGS[(n * 7) % THINGS.length]} ${n}`;
 	};
-	const task = (name: string, more: Partial<MockTask> = {}): MockTask => ({ id: `t${++k}`, title: name, level: null, status: " ", due: null, slot: null, description: null, children: [], ...more });
+	const task = (name: string, more: Partial<MockTask> = {}): MockTask => ({ id: `t${++k}`, title: name, status: " ", due: null, slot: null, description: null, children: [], ...more });
 	const section = (name: string | null, tasks: MockTask[]): MockSection => ({ id: `s${++s}`, name, tasks });
 
 	/** Every few tasks belong to a project, so the stand can choose one (a change of context, F23). */
 	const home = (i: number, every: number): Partial<MockTask> => (i % every === every - 1 ? { projects: ["Дом"] } : {});
-	const inbox = [section(null, Array.from({ length: 40 }, (_, i) => task(title(), { level: i % 11 === 0 ? "p1" : null, ...home(i, 5) }))), section("Идеи", Array.from({ length: 30 }, () => task(title())))];
+	const inbox = [section(null, Array.from({ length: 40 }, (_, i) => task(title(), home(i, 5)))), section("Идеи", Array.from({ length: 30 }, () => task(title())))];
 
 	const nowTasks: MockTask[] = [
 		task("Длинная задача, у которой название не помещается в колонку и уходит за правый край карточки", { status: "/", due: today }),
 		task("Задача с описанием", { due: today, description: "первая строка описания" }),
 	];
 	for (let i = 0; i < 28; i++) {
-		const t = task(title(), { status: i % 9 === 0 ? "/" : " ", level: i % 7 === 0 ? "p2" : null, due: today, ...home(i, 4) });
+		const t = task(title(), { status: i % 9 === 0 ? "/" : " ", due: today, ...home(i, 4) });
 		if (i % 10 === 3) t.children = [task(`шаг ${title()}`, { children: [task(`подшаг ${title()}`)] }), task(`шаг ${title()}`, { status: "x" }), task(`шаг ${title()}`)];
 		nowTasks.push(t);
 	}
@@ -181,7 +179,7 @@ export function fileText(file: MockFile, clock: Date): string {
 		/** The date a slot's start falls on by the clock: past midnight the calendar's next date (docs/plugin/file.md). */
 		const slotDate = (due: string, start: number) => (DAY_START_HOUR * 60 + start >= 24 * 60 ? dateOf(addDays(new Date(`${due}T00:00`), 1)) : due);
 		const slot = (due: string, s: NonNullable<MockTask["slot"]>) => ` 📌 ${slotDate(due, s.start)} ${time(s.start)}${s.end === null ? "" : `-${time(s.end)}`}`;
-		const fields = [t.level ? `${t.level} ` : "", t.title, t.due ? ` 📅 ${t.due}` : "", t.slot ? slot(t.due ?? dateOf(day), t.slot) : "", (t.projects ?? []).map((name) => ` 🗂️ ${name}`).join(""), t.folded ? " 📁" : ""].join("");
+		const fields = [t.title, t.due ? ` 📅 ${t.due}` : "", t.slot ? slot(t.due ?? dateOf(day), t.slot) : "", (t.projects ?? []).map((name) => ` 🗂️ ${name}`).join(""), t.folded ? " 📁" : ""].join("");
 		const own = `${"\t".repeat(depth)}- [${t.status}] ${fields}`;
 		const description = t.description ? t.description.split("\n").map((line) => `${"\t".repeat(depth + 1)}- ${line}`) : [];
 		return [own, ...description, ...t.children.flatMap((c) => line(c, depth + 1))];
@@ -209,7 +207,7 @@ export function fileText(file: MockFile, clock: Date): string {
 /** The stand's first step (spec 2026-11-18, «Part 1, step by step»): one column of a dozen plain tasks, nothing else. */
 export function oneColumnFile(): MockFile {
 	const names = ["Купить молоко", "Позвонить маме", "Оплатить свет", "Записаться к врачу", "Прочитать книгу", "Починить велосипед", "Ответить Косте", "Собрать документы", "Заказать билеты", "Разобрать почту", "Полить цветы", "Спланировать неделю"];
-	const tasks: MockTask[] = names.map((title, i) => ({ id: `c${i + 1}`, title, level: null, status: " ", due: null, slot: null, description: null, children: [] }));
+	const tasks: MockTask[] = names.map((title, i) => ({ id: `c${i + 1}`, title, status: " ", due: null, slot: null, description: null, children: [] }));
 	return { inbox: [{ id: "c-s1", name: null, tasks }], now: [{ id: "c-s2", name: null, tasks: [] }], soon: [{ id: "c-s3", name: null, tasks: [] }], backlog: [{ id: "c-s4", name: null, tasks: [] }], done: [{ id: "c-s5", name: null, tasks: [] }], ...noEventsAndTheTree() };
 }
 
@@ -217,7 +215,7 @@ export function oneColumnFile(): MockFile {
 export function twoColumnsFile(): MockFile {
 	const file = oneColumnFile();
 	const names = ["Купить подарок", "Сдать отчёт", "Написать письмо", "Забрать посылку", "Обновить резюме", "Сходить в зал", "Убрать балкон", "Записать идеи"];
-	file.soon[0].tasks = names.map((title, i) => ({ id: `d${i + 1}`, title, level: null, status: " ", due: null, slot: null, description: null, children: [] }));
+	file.soon[0].tasks = names.map((title, i) => ({ id: `d${i + 1}`, title, status: " ", due: null, slot: null, description: null, children: [] }));
 	return file;
 }
 
@@ -227,7 +225,7 @@ export function twoColumnsFile(): MockFile {
  */
 export function splitSoonFile(clock: Date): MockFile {
 	const file = twoColumnsFile();
-	const plain = (id: string, title: string, due: string | null = null): MockTask => ({ id, title, level: null, status: " ", due, slot: null, description: null, children: [] });
+	const plain = (id: string, title: string, due: string | null = null): MockTask => ({ id, title, status: " ", due, slot: null, description: null, children: [] });
 	file.soon[0].tasks.push(plain("d9", "Позвонить в банк", dateOf(addDays(dayOf(clock), 2))));
 	file.soon.push({ id: "s-evening", name: "Вечер", tasks: [plain("d10", "Сходить в бассейн"), plain("d11", "Погладить рубашки")] });
 	file.soonFar = [
@@ -240,7 +238,7 @@ export function splitSoonFile(clock: Date): MockFile {
 /** The stand's subtasks step: the two columns, with tasks that have subtasks (one level and two) in both. */
 export function subtasksFile(): MockFile {
 	const file = twoColumnsFile();
-	const plain = (id: string, title: string, children: MockTask[] = []): MockTask => ({ id, title, level: null, status: " ", due: null, slot: null, description: null, children });
+	const plain = (id: string, title: string, children: MockTask[] = []): MockTask => ({ id, title, status: " ", due: null, slot: null, description: null, children });
 	file.inbox[0].tasks.splice(3, 0, plain("e1", "Спланировать отпуск", [plain("e2", "Выбрать даты"), plain("e3", "Купить билеты", [plain("e4", "Сравнить цены")]), plain("e5", "Забронировать отель")]));
 	file.soon[0].tasks.splice(2, 0, plain("f1", "Переезд", [plain("f2", "Найти грузчиков"), plain("f3", "Упаковать книги")]));
 	return file;
@@ -265,7 +263,7 @@ export function sectionsFile(): MockFile {
 export function calendarFile(clock: Date): MockFile {
 	const file = oneColumnFile();
 	const today = dateOf(dayOf(clock));
-	const plain = (id: string, title: string, due: string | null, slot: MockTask["slot"] = null, children: MockTask[] = []): MockTask => ({ id, title, level: null, status: " ", due, slot, description: null, children });
+	const plain = (id: string, title: string, due: string | null, slot: MockTask["slot"] = null, children: MockTask[] = []): MockTask => ({ id, title, status: " ", due, slot, description: null, children });
 	file.soon[0].tasks = ["Купить подарок", "Сдать отчёт", "Написать письмо", "Забрать посылку", "Обновить резюме", "Сходить в зал"].map((title, i) => plain(`g${i + 1}`, title, null));
 	file.inbox[0].tasks = [];
 	/**
@@ -309,7 +307,7 @@ export function calendarFile(clock: Date): MockFile {
 /** The stand's long lists step: the two columns with a hundred plain tasks in Inbox and sixty in Soon, so lists scroll under a carried card. */
 export function longListsFile(): MockFile {
 	const file = oneColumnFile();
-	const plain = (id: string, title: string): MockTask => ({ id, title, level: null, status: " ", due: null, slot: null, description: null, children: [] });
+	const plain = (id: string, title: string): MockTask => ({ id, title, status: " ", due: null, slot: null, description: null, children: [] });
 	file.inbox[0].tasks = Array.from({ length: 100 }, (_, i) => plain(`l${i + 1}`, `Задача ${i + 1}`));
 	file.soon[0].tasks = Array.from({ length: 60 }, (_, i) => plain(`m${i + 1}`, `Скоро ${i + 1}`));
 	return file;
