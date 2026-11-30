@@ -13,7 +13,7 @@ import { fullTree } from "./fullTree";
 import { plainText } from "../domain/TaskText";
 import { ENTRY_LISTS, type EntryList } from "./screenPlaces";
 import { type EntryPart, placementOfNewTask } from "./projectsEntry";
-import { type PlaceChoice, placeChoices } from "./placeChoices";
+import { entryPlaces, type PlaceChoice, placeChoices } from "./placeChoices";
 import { type ActionGroup, type FieldActionId, type FieldContext, fieldActions, type FieldGroup } from "./taskActions";
 
 /** Where the field stands: a gap of a list, a slot on the calendar, or the end of a task's subtasks in the calendar menu. */
@@ -216,7 +216,7 @@ export interface PlaceMove {
 }
 
 /** What the entry reads of the service, all synchronous: the marks, the places, and the project notes its Project page offers (none without them). */
-export type EntryTasks = Pick<TaskService, "placementOf" | "placementOfDay" | "dayOfPlacement" | "parseTitle" | "isBlank" | "withPriority" | "draftMarks" | "newSlot"> & Partial<Pick<TaskService, "projects">>;
+export type EntryTasks = Pick<TaskService, "placementOf" | "placementOfDay" | "dayOfPlacement" | "parseTitle" | "isBlank" | "withPriority" | "draftMarks" | "newSlot"> & Partial<Pick<TaskService, "projects" | "funnel">>;
 
 /**
  * What the entry reads of the screen, as it stands now: its lists' cards and sections, the day it shows, and which of
@@ -411,7 +411,7 @@ export class QuickEntry {
 			marks,
 			markable: offered.has("level") || offered.has("label"),
 			place,
-			places: placeChoices(place),
+			places: placeChoices(place, entryPlaces(this.tasks.funnel?.().split === true)),
 			repeatable: offered.has("repeat"),
 			repeatDay: repeatDay(place && this.tasks.dayOfPlacement(place), this.look.today()),
 			renamed: this.renamed,

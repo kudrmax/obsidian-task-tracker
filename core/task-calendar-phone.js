@@ -4723,12 +4723,16 @@ ${key.title}`.toLowerCase();
 
   // core/application/placeChoices.ts
   var ENTRY_PLACES = ["inbox", "backlog", "soon", "now"];
-  function listChoices(places) {
-    return ENTRY_PLACES.map((kind) => ({ kind, on: places.length > 0 && places.every((place) => place.kind === kind) }));
+  var SPLIT_ENTRY_PLACES = ["inbox", "backlog", "soonFar", "soonNear", "now"];
+  function entryPlaces(split2) {
+    return split2 ? SPLIT_ENTRY_PLACES : ENTRY_PLACES;
   }
-  function placeChoices(place) {
+  function listChoices(places, lists = ENTRY_PLACES) {
+    return lists.map((kind) => ({ kind, on: places.length > 0 && places.every((place) => place.kind === kind) }));
+  }
+  function placeChoices(place, lists = ENTRY_PLACES) {
     const date = place?.kind === "date" ? place.date : null;
-    return [...listChoices(place ? [place] : []), { kind: "date", on: date !== null, date }];
+    return [...listChoices(place ? [place] : [], lists), { kind: "date", on: date !== null, date }];
   }
   function placeable(tasks) {
     return tasks.length > 0 && tasks.every((task) => !task.isSubtask);
@@ -5180,7 +5184,7 @@ ${key.title}`.toLowerCase();
     const holder = items.find((item) => item.repeatable) ?? items[0];
     return { repeat: sharedRule(items), repeatDay: holder?.repeatDay ?? today };
   }
-  function taskMenu(items, today, levels, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = []) {
+  function taskMenu(items, today, levels, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = [], places = ENTRY_PLACES) {
     const sections = menuSections(items, offer, of);
     const statusFor = statusTasks(items, of, froms);
     const project = menuProject(items, projects);
@@ -5193,7 +5197,7 @@ ${key.title}`.toLowerCase();
       layout,
       groups: MENU_GROUPS,
       opens: OLD_OPENS.filter((id) => offered2.has(id)),
-      places: placeable(items) && offered2.has("pickDate") ? listChoices(placements) : [],
+      places: placeable(items) && offered2.has("pickDate") ? listChoices(placements, places) : [],
       repeatOf: repeatOf(items, today),
       statuses: menuStatuses(layout),
       statusTasks: statusFor,
@@ -5211,11 +5215,11 @@ ${key.title}`.toLowerCase();
       remove: offered2.has("delete") ? { confirm: layout.some((g) => g.actions.some((a) => a.id === "delete" && a.asks)) } : null
     };
   }
-  function oneTaskMenu(item, today, levels, labels, offer, from, projects = [], placement) {
-    return taskMenu([item], today, levels, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : []);
+  function oneTaskMenu(item, today, levels, labels, offer, from, projects = [], placement, places = ENTRY_PLACES) {
+    return taskMenu([item], today, levels, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places);
   }
-  function bulkMenuOf(items, today, levels, labels, offer, projects = [], froms = [], placements = []) {
-    return taskMenu(items, today, levels, labels, offer, { kind: "bulk" }, projects, froms, placements);
+  function bulkMenuOf(items, today, levels, labels, offer, projects = [], froms = [], placements = [], places = ENTRY_PLACES) {
+    return taskMenu(items, today, levels, labels, offer, { kind: "bulk" }, projects, froms, placements, places);
   }
   function carriedWith(lifted2, picked2) {
     const id = keyId(lifted2);
@@ -5461,7 +5465,7 @@ ${key.title}`.toLowerCase();
         marks,
         markable: offered2.has("level") || offered2.has("label"),
         place,
-        places: placeChoices(place),
+        places: placeChoices(place, entryPlaces(this.tasks.funnel?.().split === true)),
         repeatable: offered2.has("repeat"),
         repeatDay: repeatDay(place && this.tasks.dayOfPlacement(place), this.look.today()),
         renamed: this.renamed,
@@ -6427,6 +6431,7 @@ ${key.title}`.toLowerCase();
       case "list":
         if (from === "timeline") return { kind: "clearSlot", place: { before: to.before, date: day } };
         if (to.column === "day") return from === "day" ? { kind: "moveBefore", before: to.before, date: day } : { kind: "moveToList", date: day };
+        if (to.column === "soonFar" || to.column === "soonNear") return { kind: "moveToGroup", list: to.column, group: null, before: to.before };
         if (to.before) return { kind: "moveBefore", before: to.before, date: day };
         return from === "day" ? { kind: "moveToSoon", date: day } : { kind: "moveToEnd", section: to.column };
     }
@@ -6660,10 +6665,11 @@ ${key.title}`.toLowerCase();
     if (!place || place.kind !== "list") return null;
     return place.date ? { kind: "date", date: place.date } : { kind: place.list };
   }
-  function targetOf(section, placement, today) {
+  function targetOf(section, placement, today, doc) {
     if (placement) {
+      if (placement.kind === "soon") return { list: doc.daySoon(), date: null };
       if (placement.kind !== "date") return { list: placement.kind, date: null };
-      const { list, date } = dayColumn(placement.date, today);
+      const { list, date } = dayColumn(placement.date, today, doc.daySoon());
       return { list, date };
     }
     const place = section.newTask?.place;
@@ -6676,7 +6682,7 @@ ${key.title}`.toLowerCase();
   function projectsNewPlace(view, doc, entryOf, place, today) {
     const section = view.sections.find((s) => s.group === place.group);
     if (!section || !section.newTask && !place.placement) throw new StaleTaskError();
-    const { list, date } = targetOf(section, place.placement, today);
+    const { list, date } = targetOf(section, place.placement, today, doc);
     const at = place.before === null ? section.cards.length : section.cards.findIndex((card) => samePlace2(card.item.key, place.before));
     if (at < 0) throw new StaleTaskError();
     const dated = date === null ? {} : { date };
@@ -7637,7 +7643,7 @@ ${key.title}`.toLowerCase();
       return isSoon(item.key.section) ? { kind: item.key.section } : { kind: "now" };
     }
     dayColumn(date) {
-      return dayColumn(date, this.today(), this.settings.get().soonSplit ? "soonNear" : "soon");
+      return dayColumn(date, this.today(), this.split() ? "soonNear" : "soon");
     }
     columnSections(column, date) {
       if (column !== "day") return { list: column, date: null };
@@ -7721,11 +7727,11 @@ ${key.title}`.toLowerCase();
     }
     menu(item, from, screen) {
       const offer = menuOffer([from], screen, (column, date) => this.columnSections(column, date));
-      return oneTaskMenu(item, screen.today, this.priorityLevels(), this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item));
+      return oneTaskMenu(item, screen.today, this.priorityLevels(), this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()));
     }
     bulkMenu(picked2, screen) {
       const offer = menuOffer(picked2.map((p) => p.from), screen, (column, date) => this.columnSections(column, date));
-      return bulkMenuOf(picked2.map((p) => p.item), screen.today, this.priorityLevels(), this.labelLevels(), offer, this.projectChoices(screen), picked2.map((p) => p.from), picked2.map((p) => this.placementOf(p.item)));
+      return bulkMenuOf(picked2.map((p) => p.item), screen.today, this.priorityLevels(), this.labelLevels(), offer, this.projectChoices(screen), picked2.map((p) => p.from), picked2.map((p) => this.placementOf(p.item)), entryPlaces(this.split()));
     }
     carried(lifted2, picked2) {
       return carriedWith(lifted2, picked2);
@@ -7878,7 +7884,7 @@ ${key.title}`.toLowerCase();
   function columnOfPlace(place, today) {
     if (place.kind === "day") return { kind: "day", date: place.date };
     if (place.list === "now") return { kind: "day", date: place.date ?? today };
-    if (place.list === "soon" && place.date !== void 0 && place.date > today) return { kind: "day", date: place.date };
+    if (isSoon(place.list) && place.date !== void 0 && place.date > today) return { kind: "day", date: place.date };
     return { kind: place.list };
   }
   function blankName(name) {
@@ -8022,7 +8028,7 @@ ${key.title}`.toLowerCase();
       const list = entry.section;
       const name = typed2 === null ? null : typed2.trim();
       if (list === "done" || name === "" || entry.group === name) return null;
-      const date = (list === "soon" ? entry.task.dueDate : null) ?? void 0;
+      const date = (isSoon(list) ? entry.task.dueDate : null) ?? void 0;
       return name === null ? { kind: "moveToGroup", list, group: null, before: null, date } : { kind: "createGroup", list, name, date };
     }
     createInList(date, text) {
@@ -8324,7 +8330,7 @@ ${key.title}`.toLowerCase();
       const group = name.trim();
       const today = this.today();
       const column = columnOfPlace(place, today);
-      const list = columnList(column, today);
+      const list = columnList(column, today, this.settings.get().soonSplit ? "soonNear" : "soon");
       if (list === null || group === "" || group === this.settings.get().groups.ungrouped || group === place.group) return null;
       const operation = (doc, today2, settings, boundary) => {
         this.groupOf(doc, list, place.group);
@@ -8413,7 +8419,7 @@ ${key.title}`.toLowerCase();
           this.groupOf(doc, place.list, place.group);
           return { kind: "list", list: place.list, group: place.group, before: before(place.before), date: place.date ?? null };
         case "day": {
-          const { list, date } = dayColumn(place.date, today);
+          const { list, date } = dayColumn(place.date, today, doc.daySoon());
           this.groupOf(doc, list, place.group);
           return { kind: "list", list, group: place.group, before: before(place.before), date };
         }
@@ -8506,7 +8512,7 @@ ${key.title}`.toLowerCase();
       const shown3 = span(block);
       return { kind: "timeline", id, item: block, span: shown3, ridesNow: timeline.ridesNow({ slot: block.slot, open: block.open }, day), slotted: screen.day.slotted.map((item) => ({ id: item.id, span: span(item) })) };
     }
-    const columns = [["day", screen.day.list], ["soon", screen.soon], ["inbox", screen.inbox], ["backlog", screen.backlog], ["done", screen.done]];
+    const columns = [["day", screen.day.list], ["soon", screen.soon], ["soonFar", screen.soonFar ?? []], ["soonNear", screen.soonNear ?? []], ["inbox", screen.inbox], ["backlog", screen.backlog], ["done", screen.done]];
     for (const [column, items] of columns) {
       const card = items.find((item) => item.id === id);
       if (card) return { kind: "list", id, item: card, column, group: card.group, index: items.filter((item) => item.group === card.group).indexOf(card) };
@@ -9004,7 +9010,7 @@ ${key.title}`.toLowerCase();
     const tree = projectTreeOf(doc);
     const node = filterNode(filter, tree);
     if (node === null) return place;
-    const list = place.kind === "list" ? place.list : dayColumn(place.date, today).list;
+    const list = place.kind === "list" ? place.list : dayColumn(place.date, today, doc.daySoon()).list;
     return { ...place, before: afterShown(doc, list, place.group, filterTest(node, tree, doc, subprojects)) };
   }
 

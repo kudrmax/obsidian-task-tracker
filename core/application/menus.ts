@@ -8,7 +8,8 @@ import { NO_PROJECT } from "./projects";
 import type { ColumnSections, DropColumn, MenuAction, MenuActionGroup, MenuEditId, MenuGroupId, MenuFrom, MenuOpenId, MenuProject, MenuRepeatOf, ProjectRef, MenuScreen, MenuSections, MenuStatus, MenuStatusId, QuickMove, QuickMoveId, TaskItem, TaskKey, TaskMenuModel } from "./contracts";
 import type { Placement } from "../domain/Placement";
 import { type RepeatRule, sameRule } from "../domain/Repeat";
-import { listChoices, placeable } from "./placeChoices";
+import type { GroupedList } from "../domain/Lists";
+import { ENTRY_PLACES, listChoices, placeable } from "./placeChoices";
 import { type BulkActionId, type MenuContext, type MenuOf, menuActions, statusOf, TASK_MENU_GROUPS, type TaskActionId, type TaskMenuActionId } from "./taskActions";
 import { type SectionOffer, sectionChoice } from "./sections";
 import { isUnder, keyId } from "./taskKeys";
@@ -228,7 +229,7 @@ function repeatOf(items: readonly TaskItem[], today: LocalDate): MenuRepeatOf {
  * asks first. Which actions stand where is the table's (`TASK_ACTIONS`); `placements`, each task's place, light Pick a
  * date's list tiles.
  */
-export function taskMenu(items: readonly TaskItem[], today: LocalDate, levels: readonly PriorityLevel[], labels: readonly LabelLevel[], offer: SectionOffer | null, of: MenuOf = A_LIST_CARD, projects: readonly ProjectChoice[] = [], froms: readonly MenuFrom[] = [], placements: readonly Placement[] = []): TaskMenuModel {
+export function taskMenu(items: readonly TaskItem[], today: LocalDate, levels: readonly PriorityLevel[], labels: readonly LabelLevel[], offer: SectionOffer | null, of: MenuOf = A_LIST_CARD, projects: readonly ProjectChoice[] = [], froms: readonly MenuFrom[] = [], placements: readonly Placement[] = [], places: readonly GroupedList[] = ENTRY_PLACES): TaskMenuModel {
 	const sections = menuSections(items, offer, of);
 	const statusFor = statusTasks(items, of, froms);
 	const project = menuProject(items, projects);
@@ -241,7 +242,7 @@ export function taskMenu(items: readonly TaskItem[], today: LocalDate, levels: r
 		layout,
 		groups: MENU_GROUPS,
 		opens: OLD_OPENS.filter((id) => offered.has(id)),
-		places: placeable(items) && offered.has("pickDate") ? listChoices(placements) : [],
+		places: placeable(items) && offered.has("pickDate") ? listChoices(placements, places) : [],
 		repeatOf: repeatOf(items, today),
 		statuses: menuStatuses(layout),
 		statusTasks: statusFor,
@@ -261,13 +262,13 @@ export function taskMenu(items: readonly TaskItem[], today: LocalDate, levels: r
 }
 
 /** One task's menu: the table offers it only its own actions (`TaskMenuActionId`). */
-export function oneTaskMenu(item: TaskItem, today: LocalDate, levels: readonly PriorityLevel[], labels: readonly LabelLevel[], offer: SectionOffer | null, from: MenuFrom, projects: readonly ProjectChoice[] = [], placement?: Placement): TaskMenuModel<TaskMenuActionId> {
-	return taskMenu([item], today, levels, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : []) as TaskMenuModel<TaskMenuActionId>;
+export function oneTaskMenu(item: TaskItem, today: LocalDate, levels: readonly PriorityLevel[], labels: readonly LabelLevel[], offer: SectionOffer | null, from: MenuFrom, projects: readonly ProjectChoice[] = [], placement?: Placement, places: readonly GroupedList[] = ENTRY_PLACES): TaskMenuModel<TaskMenuActionId> {
+	return taskMenu([item], today, levels, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places) as TaskMenuModel<TaskMenuActionId>;
 }
 
 /** The bulk menu: the table offers it only its own actions (`BulkActionId`). */
-export function bulkMenuOf(items: readonly TaskItem[], today: LocalDate, levels: readonly PriorityLevel[], labels: readonly LabelLevel[], offer: SectionOffer | null, projects: readonly ProjectChoice[] = [], froms: readonly MenuFrom[] = [], placements: readonly Placement[] = []): TaskMenuModel<BulkActionId> {
-	return taskMenu(items, today, levels, labels, offer, { kind: "bulk" }, projects, froms, placements) as TaskMenuModel<BulkActionId>;
+export function bulkMenuOf(items: readonly TaskItem[], today: LocalDate, levels: readonly PriorityLevel[], labels: readonly LabelLevel[], offer: SectionOffer | null, projects: readonly ProjectChoice[] = [], froms: readonly MenuFrom[] = [], placements: readonly Placement[] = [], places: readonly GroupedList[] = ENTRY_PLACES): TaskMenuModel<BulkActionId> {
+	return taskMenu(items, today, levels, labels, offer, { kind: "bulk" }, projects, froms, placements, places) as TaskMenuModel<BulkActionId>;
 }
 
 /** The picked tasks a lifted one carries along: all but itself and those under another picked one, which go with it. */

@@ -25,7 +25,7 @@ export interface AssistantTarget {
 }
 
 /** The lists whose open tasks «all» sends, in the order sent. */
-export const OPEN_LISTS: readonly SectionKey[] = ["now", "soon", "inbox", "backlog"];
+export const OPEN_LISTS: readonly SectionKey[] = ["now", "soon", "soonNear", "soonFar", "inbox", "backlog"];
 
 /** What a scope reads of its target: the places that give it. */
 export const SCOPE_NEEDS: Readonly<Record<TaskScope["kind"], (target: AssistantTarget) => boolean>> = {

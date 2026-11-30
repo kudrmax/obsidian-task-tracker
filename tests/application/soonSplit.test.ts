@@ -1,0 +1,168 @@
+import { describe, expect, it } from "vitest";
+import type { ScreenView, TaskItem } from "../../core/application/contracts";
+import { DayServiceImpl } from "../../core/application/DayServiceImpl";
+import { memoryProjectsScreen, type Clock, type Ticker } from "../../core/application/ports";
+import { TaskServiceImpl } from "../../core/application/TaskServiceImpl";
+import { DEFAULT_SETTINGS, type TaskCalendarSettings } from "../../core/settings";
+import { FakeSettingsStore } from "../fakes/FakeSettingsStore";
+import { InMemoryTaskFileStore } from "../fakes/InMemoryTaskFileStore";
+
+/** Soon in two (spec 2026-11-30): what the screens read and write while Split Soon is on, and that off reads as before. */
+
+const T = "2026-11-30";
+const clock: Clock = { now: () => new Date(2026, 10, 30, 13, 0) };
+const noTicks: Ticker = { every: () => () => undefined };
+
+const FILE = [
+	"## Inbox",
+	"",
+	"- [ ] Idea",
+	"",
+	"## Now",
+	"",
+	"- [ ] Today's",
+	"",
+	"## Soon",
+	"",
+	"### This week",
+	"- [ ] Reply to Vanya",
+	"- [ ] Gym 📅 2026-12-02",
+	"#### Evening",
+	"- [ ] Call mom",
+	"### This month",
+	"- [ ] Start the blog",
+	"- [ ] Dentist 📅 2026-12-02",
+	"#### Not processed",
+	"- [ ] Think about events",
+	"",
+	"## Backlog",
+	"",
+	"- [ ] Someday",
+	"",
+	"## Done",
+	"",
+].join("\n");
+
+function service(patch: Partial<TaskCalendarSettings> = { soonSplit: true }, text = FILE) {
+	const store = new InMemoryTaskFileStore(text);
+	const settings = new FakeSettingsStore({ ...DEFAULT_SETTINGS, ...patch });
+	const tasks = new TaskServiceImpl(store, settings, clock, null, undefined, memoryProjectsScreen({ subprojects: true }), undefined, true);
+	const days = new DayServiceImpl(clock, settings, tasks, noTicks, { set: () => 0, clear: () => undefined });
+	return { tasks, days, store, settings };
+}
+
+const titles = (items: readonly TaskItem[] | undefined) => (items ?? []).map((i) => i.title);
+const named = (s: ScreenView, title: string) => [...s.inbox, ...(s.soonFar ?? []), ...(s.soonNear ?? []), ...s.day.list, ...s.backlog].find((i) => i.title === title)!;
+
+describe("the screen with Soon split", () => {
+	it("draws each part's tasks without a date in its own column, Soon's own empty", async () => {
+		const screen = await service().tasks.screen(T);
+		expect(titles(screen.soonFar)).toEqual(["Start the blog", "Think about events"]);
+		expect(titles(screen.soonNear)).toEqual(["Reply to Vanya", "Call mom"]);
+		expect(screen.soon).toEqual([]);
+		expect(screen.sections.soonFar?.map((s) => s.name)).toEqual([null, "Not processed"]);
+		expect(screen.sections.soonNear?.map((s) => s.name)).toEqual([null, "Evening"]);
+	});
+
+	it("shows a dated task of either part on its day only", async () => {
+		const screen = await service().tasks.screen("2026-12-02");
+		expect(titles(screen.day.list)).toEqual(["Gym", "Dentist"]);
+		expect(titles(screen.soonFar)).not.toContain("Dentist");
+	});
+
+	it("reads a part's column as columnView does any list, its sections in", async () => {
+		const { tasks } = service();
+		const screen = await tasks.screen(T);
+		const far = tasks.columnView(screen, "soonFar");
+		expect(far.sections).toEqual({ list: "soonFar", date: null });
+		expect(far.groups.map((g) => g.name)).toEqual([null, "Not processed"]);
+	});
+
+	it("a later day's column is the near part's, with that day", async () => {
+		const { tasks } = service();
+		expect(tasks.dayColumn("2026-12-02")).toEqual({ list: "soonNear", date: "2026-12-02", sections: true });
+		expect(tasks.columnSections("day", "2026-12-02")).toEqual({ list: "soonNear", date: "2026-12-02" });
+	});
+
+	it("names each part from the settings, and says where a task stands", async () => {
+		const { tasks } = service({ soonSplit: true, sections: { ...DEFAULT_SETTINGS.sections, soonNear: "Next days" } });
+		expect(tasks.listName("soonFar")).toBe("This month");
+		expect(tasks.listName("soonNear")).toBe("Next days");
+		const screen = await tasks.screen(T);
+		const blog = named(screen, "Start the blog");
+		expect(await tasks.placeOf(blog)).toEqual({ kind: "soonFar" });
+		expect(await tasks.screenOf(blog)).toEqual({ kind: "list", list: "soonFar" });
+		expect(tasks.placementOf(blog)).toEqual({ kind: "soonFar" });
+		expect(tasks.placementTitle({ kind: "soonFar" })).toBe("This month");
+	});
+
+	it("drops a card on a part's title into that part, without a date", async () => {
+		const { tasks } = service();
+		const screen = await tasks.screen(T);
+		expect(screen.titleDrops.soonFar).toEqual({ kind: "title", list: "soonFar", date: null });
+		expect(screen.titleDrops.soon).toEqual({ kind: "title", list: "soonNear", date: null });
+		const vanya = named(screen, "Reply to Vanya");
+		await tasks.drop([{ key: vanya.key, from: "soonNear" }], screen.titleDrops.soonFar, T);
+		const after = await tasks.screen(T);
+		expect(titles(after.soonFar)).toEqual(["Start the blog", "Reply to Vanya", "Think about events"]);
+	});
+
+	it("offers both parts among the places a task is sent to, and sends it there", async () => {
+		const { tasks } = service();
+		const screen = await tasks.screen(T);
+		const someday = named(screen, "Someday");
+		const menu = tasks.menu(someday, "backlog", { today: T, day: T, offer: screen.offer });
+		expect(menu.places.map((p) => p.kind)).toEqual(["inbox", "backlog", "soonFar", "soonNear", "now"]);
+		await tasks.sendTo([someday.key], { kind: "soonNear" });
+		expect(titles((await tasks.screen(T)).soonNear)).toEqual(["Reply to Vanya", "Someday", "Call mom"]);
+	});
+
+	it("moves «to Soon» from today into the near part", async () => {
+		const { tasks } = service();
+		const screen = await tasks.screen(T);
+		await tasks.moveToSoon(named(screen, "Today's").key, T);
+		expect(titles((await tasks.screen(T)).soonNear)).toEqual(["Reply to Vanya", "Today's", "Call mom"]);
+	});
+
+	it("searches the parts in their own groups, after Soon's place", async () => {
+		const groups = await service().tasks.search("o");
+		expect(groups.map((g) => g.list)).toEqual(["backlog", "soonFar", "soonNear", "now"]);
+	});
+});
+
+describe("the funnel with Soon split", () => {
+	it("walks Inbox, This month, This week, the day: one stop at a time", () => {
+		const { days } = service();
+		expect(days.stepFunnel({ mode: "inbox", date: T }, 1)).toEqual({ mode: "soonFar", date: T });
+		expect(days.stepFunnel({ mode: "soonFar", date: T }, 1)).toEqual({ mode: "soonNear", date: T });
+		expect(days.stepFunnel({ mode: "soonNear", date: T }, 1)).toEqual({ mode: "calendar", date: T });
+		expect(days.stepFunnel({ mode: "soonFar", date: T }, -1)).toEqual({ mode: "inbox", date: T });
+	});
+
+	it("keeps a place the device saved under the other Soon as the one it stands for", async () => {
+		const { tasks } = service();
+		await tasks.setFunnelPlace("soon");
+		expect(tasks.firstPlace()).toBe("soonNear");
+		const whole = service({ soonSplit: false }).tasks;
+		await whole.setFunnelPlace("soonFar");
+		expect(whole.firstPlace()).toBe("soon");
+	});
+
+	it("lays out the view's columns with both parts in Soon's place", async () => {
+		const { tasks } = service();
+		const { view } = await tasks.funnelView(true);
+		expect(view.layout.columns.map((c) => c.id)).toEqual(["inbox", "soonFar", "soonNear", "day", "timeline"]);
+		expect(view.layout.columns.map((c) => c.lists.map((l) => l.title))).toEqual([["Inbox", "Backlog"], ["This month"], ["This week"], [null], []]);
+	});
+});
+
+describe("Soon whole, as before", () => {
+	it("reads no part: Soon's tasks in Soon, the part headings as text, no part in any answer", async () => {
+		const { tasks } = service({ soonSplit: false });
+		const screen = await tasks.screen(T);
+		expect(titles(screen.soon)).toEqual(["Reply to Vanya", "Call mom", "Start the blog", "Think about events"]);
+		expect("soonFar" in screen).toBe(false);
+		expect(Object.keys(screen.sections)).toEqual(["inbox", "backlog", "now", "soon"]);
+		expect(tasks.funnel().split).toBe(false);
+	});
+});

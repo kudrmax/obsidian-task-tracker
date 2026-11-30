@@ -73,10 +73,11 @@ export function placementOfNewTask(newTask: ProjectsNewTask | null): Placement |
 }
 
 /** The list a new task goes into and its day, from a place chosen in the bar or the part's own write. */
-function targetOf(section: ProjectsSection, placement: Placement | undefined, today: LocalDate): { readonly list: GroupedList; readonly date: LocalDate | null } {
+function targetOf(section: ProjectsSection, placement: Placement | undefined, today: LocalDate, doc: TaskDocument): { readonly list: GroupedList; readonly date: LocalDate | null } {
 	if (placement) {
+		if (placement.kind === "soon") return { list: doc.daySoon(), date: null };
 		if (placement.kind !== "date") return { list: placement.kind, date: null };
-		const { list, date } = dayColumn(placement.date, today);
+		const { list, date } = dayColumn(placement.date, today, doc.daySoon());
 		return { list, date };
 	}
 	const place = section.newTask?.place;
@@ -97,7 +98,7 @@ function listOf(item: TaskItem): GroupedList | null {
 export function projectsNewPlace(view: ProjectsView, doc: TaskDocument, entryOf: (key: TaskKey) => TaskEntry, place: ProjectsPlace, today: LocalDate): NewTaskPlace {
 	const section = view.sections.find((s) => s.group === place.group);
 	if (!section || (!section.newTask && !place.placement)) throw new StaleTaskError();
-	const { list, date } = targetOf(section, place.placement, today);
+	const { list, date } = targetOf(section, place.placement, today, doc);
 	const at = place.before === null ? section.cards.length : section.cards.findIndex((card) => samePlace(card.item.key, place.before!));
 	if (at < 0) throw new StaleTaskError();
 	const dated = date === null ? {} : { date };

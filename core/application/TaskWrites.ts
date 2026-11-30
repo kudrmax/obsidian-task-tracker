@@ -621,6 +621,6 @@ function shownPlace(doc: TaskDocument, place: NewTaskPlace, filter: ProjectsNode
 	const tree = projectTreeOf(doc);
 	const node = filterNode(filter, tree);
 	if (node === null) return place;
-	const list = place.kind === "list" ? place.list : dayColumn(place.date, today).list;
+	const list = place.kind === "list" ? place.list : dayColumn(place.date, today, doc.daySoon()).list;
 	return { ...place, before: afterShown(doc, list, place.group, filterTest(node, tree, doc, subprojects)) };
 }

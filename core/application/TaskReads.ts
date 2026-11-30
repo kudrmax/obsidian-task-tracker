@@ -63,6 +63,7 @@ import { filterTest, hasSubprojects, noteProject } from "./projectFilter";
 import { firstViewOf, viewChoice } from "./viewModes";
 import { panelReason } from "./projectsCarry";
 import { funnelPlaceOf } from "./screenPlaces";
+import { entryPlaces } from "./placeChoices";
 import { type FunnelModel, funnelModel } from "./funnelModel";
 import type { ListedTasks } from "./assistant/tasks";
 import type { PlusChoice, ViewChoice, ViewMode } from "./contracts";
@@ -543,7 +544,7 @@ export class TaskReads {
 	}
 
 	dayColumn(date: LocalDate): DayColumn {
-		return dayColumn(date, this.today(), this.settings.get().soonSplit ? "soonNear" : "soon");
+		return dayColumn(date, this.today(), this.split() ? "soonNear" : "soon");
 	}
 
 	columnSections(column: DropColumn, date: LocalDate): ColumnSections | null {
@@ -651,12 +652,12 @@ export class TaskReads {
 
 	menu(item: TaskItem, from: MenuFrom, screen: MenuScreen): TaskMenuModel<TaskMenuActionId> {
 		const offer = menuOffer([from], screen, (column, date) => this.columnSections(column, date));
-		return oneTaskMenu(item, screen.today, this.priorityLevels(), this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item));
+		return oneTaskMenu(item, screen.today, this.priorityLevels(), this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()));
 	}
 
 	bulkMenu(picked: readonly PickedTask[], screen: MenuScreen): TaskMenuModel<BulkActionId> {
 		const offer = menuOffer(picked.map((p) => p.from), screen, (column, date) => this.columnSections(column, date));
-		return bulkMenuOf(picked.map((p) => p.item), screen.today, this.priorityLevels(), this.labelLevels(), offer, this.projectChoices(screen), picked.map((p) => p.from), picked.map((p) => this.placementOf(p.item)));
+		return bulkMenuOf(picked.map((p) => p.item), screen.today, this.priorityLevels(), this.labelLevels(), offer, this.projectChoices(screen), picked.map((p) => p.from), picked.map((p) => this.placementOf(p.item)), entryPlaces(this.split()));
 	}
 
 	carried(lifted: TaskKey, picked: readonly TaskKey[]): readonly TaskKey[] {

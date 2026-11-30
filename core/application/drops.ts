@@ -97,6 +97,7 @@ export function dropMove(from: DropFrom, to: ReadDrop, day: LocalDate): DropMove
 		case "list":
 			if (from === "timeline") return { kind: "clearSlot", place: { before: to.before, date: day } };
 			if (to.column === "day") return from === "day" ? { kind: "moveBefore", before: to.before, date: day } : { kind: "moveToList", date: day };
+			if (to.column === "soonFar" || to.column === "soonNear") return { kind: "moveToGroup", list: to.column, group: null, before: to.before };
 			if (to.before) return { kind: "moveBefore", before: to.before, date: day };
 			return from === "day" ? { kind: "moveToSoon", date: day } : { kind: "moveToEnd", section: to.column };
 	}
