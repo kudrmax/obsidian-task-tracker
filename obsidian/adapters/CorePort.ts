@@ -45,7 +45,7 @@ export class CorePort implements ScreenPort {
 		this.entry = new CoreEntry(shared.core, shared.drawing, () => screen.reader, () => screen.refresh(), shared.queue, () => screen.filter(), () => screen.projectsList(), (id) => screen.item(id));
 		this.fulls = new FullScreens(shared.core.tasks, shared.drawing, () => screen.reader, (job) => screen.written(job, undefined), (ms, run) => shared.core.days.wait(ms, run));
 		this.projectsPart = new CoreProjects(screen);
-		this.find = new CoreFind(screen, () => this.clearFilter());
+		this.find = new CoreFind(screen, () => this.chooseProject(null));
 	}
 
 	/** The port over `core`, once the file is read, in every task's context. */
@@ -385,8 +385,11 @@ export class CorePort implements ScreenPort {
 	busy(): boolean {
 		return this.find.busy();
 	}
-	pressMore(id: string): void {
-		this.find.pressMore(id);
+	pressMore(id: string, input?: string): void {
+		this.find.pressMore(id, input);
+	}
+	acceptsInput(id: string, text: string): boolean {
+		return this.find.acceptsInput(id, text);
 	}
 
 	projects(wide: boolean): ProjectsData | null {

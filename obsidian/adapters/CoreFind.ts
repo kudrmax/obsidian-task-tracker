@@ -13,7 +13,7 @@ const NO_FILTER = { node: null, project: null } as const;
 export class CoreFind implements FindPort {
 	constructor(
 		private readonly screen: CoreScreen,
-		/** The device's filter taken off: a found task it hides is shown (Decision 162). */
+		/** Every filter of the device taken off, the topic's and the node's: a found task they hide is shown (Decision 162). */
 		private readonly clearFilter: () => Promise<void>,
 	) {}
 
@@ -53,15 +53,19 @@ export class CoreFind implements FindPort {
 	}
 
 	moreRows(): readonly MoreRow[] {
-		return (this.screen.core.more?.offers() ?? []).map((offer) => ({ id: offer.actionId, label: offer.label, icon: offer.icon, running: offer.running }));
+		return (this.screen.core.more?.offers() ?? []).map((offer) => ({ id: offer.actionId, label: offer.label, icon: offer.icon, running: offer.running, asks: offer.input?.placeholder ?? null }));
 	}
 
 	busy(): boolean {
 		return this.screen.core.more?.busy ?? false;
 	}
 
-	pressMore(id: string): void {
-		this.screen.core.more?.tap(id);
+	pressMore(id: string, input?: string): void {
+		this.screen.core.more?.tap(id, input);
+	}
+
+	acceptsInput(id: string, text: string): boolean {
+		return this.screen.core.more?.acceptsInput(id, text) ?? false;
 	}
 
 	/** What an assistant's run came to in the engine's words (F264, F265): the chosen task's card as the list draws it; `field`, the answer's field for what the model missed. */

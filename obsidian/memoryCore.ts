@@ -141,7 +141,11 @@ export function memoryCore(text: string | null, clock: Clock, settings: Partial<
 	return { core, file, events: calendar, settings: store, screenSettings: new ScreenSettingsImpl(store), clock };
 }
 
-const candidatesOf = (question: ModelQuestion): readonly { readonly ref: string; readonly title: string }[] => (JSON.parse(question.input) as { candidates: { ref: string; title: string }[] }).candidates;
+/** What a question offers to choose from: Best task's candidates, Find by topic's tasks. */
+const candidatesOf = (question: ModelQuestion): readonly { readonly ref: string; readonly title: string }[] => {
+	const input = JSON.parse(question.input) as { candidates?: { ref: string; title: string }[]; tasks?: { ref: string; title: string }[] };
+	return input.candidates ?? input.tasks ?? [];
+};
 
 /**
  * A model in memory, the stand's (the plan: the assistant calls an LLM, never run against Max's data in tests — faked): «claude» served
@@ -181,6 +185,12 @@ export class MemoryModel implements ModelTransport {
 		const chosen = candidates.find((candidate) => candidate.title === title);
 		if (!chosen) throw new Error(`no candidate «${title}» among ${candidates.map((c) => c.title).join(", ")}`);
 		waiting.reply({ ok: true, answer: { taskRef: chosen.ref, reason } });
+	}
+
+	/** The waiting question of Find by topic answered with the tasks titled `titles` (none: nothing matches). */
+	answerTopic(titles: readonly string[]): void {
+		const waiting = this.take();
+		waiting.reply({ ok: true, answer: { taskRefs: candidatesOf(waiting.question).filter((task) => titles.includes(task.title)).map((task) => task.ref) } });
 	}
 
 	/** The waiting question failed as an offline Claude fails. */

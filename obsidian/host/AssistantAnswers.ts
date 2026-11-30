@@ -13,7 +13,7 @@ export interface AnswerPlace {
 /**
  * The plugin's side of the assistant's runs (F261–F266, F312): «⋯»'s rows as the core offers them, and each run's outcome
  * shown when it comes, wherever Max is by then: it outlives the view, so an answer that comes after the view was closed
- * still shows. A press that joins a run under way gets that run's outcome once; Stop shows nothing; an outcome's detail
+ * still shows. A press that joins a run under way gets that run's outcome once; Stop shows nothing, nor does an answer already on the screen (Find by topic's filter); an outcome's detail
  * (a failure's, a write that failed while an answer was marked) goes to the console once.
  */
 export class AssistantAnswers implements MoreAssistant {
@@ -37,9 +37,13 @@ export class AssistantAnswers implements MoreAssistant {
 		return this.service.onChange(listener);
 	}
 
-	tap(actionId: string): void {
-		const run = this.service.tap(actionId);
+	tap(actionId: string, input?: string): void {
+		const run = this.service.tap(actionId, undefined, input);
 		if (run) this.follow(run, actionId);
+	}
+
+	acceptsInput(actionId: string, text: string): boolean {
+		return this.service.acceptsInput(actionId, text);
 	}
 
 	private press(actionId: string): void {

@@ -37,8 +37,10 @@ export interface MoreAssistant {
 	offers(): readonly AssistantOffer[];
 	readonly busy: boolean;
 	onChange(listener: () => void): () => void;
-	/** A tap on a row of «⋯»: its run, or Stop while it runs (the core's `AssistantService.tap`). */
-	tap(actionId: string): void;
+	/** A tap on a row of «⋯»: its run, with the text its field took (`input`), or Stop while it runs (the core's `AssistantService.tap`). */
+	tap(actionId: string, input?: string): void;
+	/** Whether Enter in a row's field runs it with `text` (the core's `AssistantService.acceptsInput`). */
+	acceptsInput(actionId: string, text: string): boolean;
 }
 
 /** Where a screen stands, for its view: on a wide screen or not, and the note whose block it is (null: the main screen). */
