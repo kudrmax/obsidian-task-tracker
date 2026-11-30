@@ -4228,7 +4228,7 @@ function failed(action, words, detail) {
 // core/application/assistant/actions/bestTask.ts
 var bestTask = {
   id: "bestTask",
-  places: ["more"],
+  places: ["more", "note"],
   labels: { idle: "Best task", running: "Stop" },
   icon: "sparkles",
   title: "Best task",

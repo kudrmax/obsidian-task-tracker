@@ -35,6 +35,18 @@ describe("Find by topic", () => {
 		]);
 	});
 
+	/** Decision 8: the topic filter lives on the main screen, so a note's block's «⋯» offers Best task alone. */
+	it("is not offered in a project note's block, whose «⋯» keeps Best task", async () => {
+		const r = rig();
+		expect(r.assistant.offers("note").map((offer) => offer.actionId)).toEqual(["bestTask"]);
+		const outcome = r.assistant.tap("bestTask", { place: "note" });
+		expect(r.assistant.offers("note")[0]).toMatchObject({ label: "Stop", running: true });
+		await settle();
+		expect(r.transport.asked).toHaveLength(1);
+		r.assistant.stop("bestTask", { place: "note" });
+		expect(await outcome).toEqual({ kind: "stopped" });
+	});
+
 	it("takes a topic only with words in it", () => {
 		const { assistant } = rig();
 		expect(assistant.acceptsInput("findByTopic", "  \n ")).toBe(false);
