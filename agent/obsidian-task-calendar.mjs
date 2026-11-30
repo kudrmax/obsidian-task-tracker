@@ -2964,6 +2964,7 @@ var IN_THE_PLACE = "The field's place button sends the task to a list or a day."
 var TASK_ACTIONS = {
   done: {
     name: "Done",
+    writes: "shown",
     places: {
       taskMenu: { group: "statuses", order: 0, offer: always },
       bulkMenu: { group: "statuses", order: 0, offer: always },
@@ -2973,6 +2974,7 @@ var TASK_ACTIONS = {
   },
   progress: {
     name: "In progress",
+    writes: "shown",
     places: {
       taskMenu: { group: "statuses", order: 1, offer: always },
       bulkMenu: { group: "statuses", order: 1, offer: always },
@@ -2982,6 +2984,7 @@ var TASK_ACTIONS = {
   },
   wontDo: {
     name: "Won't do",
+    writes: "shown",
     places: {
       taskMenu: { group: "statuses", order: 2, offer: always, asks: one },
       bulkMenu: { group: "statuses", order: 2, offer: always },
@@ -2991,6 +2994,7 @@ var TASK_ACTIONS = {
   },
   stop: {
     name: "Stop",
+    writes: "shown",
     places: {
       taskMenu: { group: "statuses", order: 3, offer: (ctx) => shown(ctx.statusTasks.every((item) => item.can.stop)), asks: one },
       bulkMenu: { absent: "Stopping a repeat ends one task's series; it is asked for one task at a time." },
@@ -3000,6 +3004,7 @@ var TASK_ACTIONS = {
   },
   level: {
     name: "Priority",
+    writes: "whole",
     places: {
       taskMenu: { group: "levels", order: 0, offer: (ctx) => levelOffer(ctx.levels, ctx.items.some((item) => item.can.setPriority)) },
       bulkMenu: { group: "levels", order: 0, offer: (ctx) => levelOffer(ctx.levels, ctx.items.some((item) => item.can.setPriority)) },
@@ -3009,6 +3014,7 @@ var TASK_ACTIONS = {
   },
   label: {
     name: "Labels",
+    writes: "whole",
     places: {
       taskMenu: { group: "labels", order: 0, offer: (ctx) => levelOffer(ctx.labels, ctx.items.some((item) => item.can.setLabels)) },
       bulkMenu: { group: "labels", order: 0, offer: (ctx) => levelOffer(ctx.labels, ctx.items.some((item) => item.can.setLabels)) },
@@ -3018,6 +3024,7 @@ var TASK_ACTIONS = {
   },
   today: {
     name: "Today",
+    writes: "whole",
     places: {
       taskMenu: { group: "when", order: 0, offer: (ctx) => shown(offersDay(ctx, 0)) },
       bulkMenu: { group: "when", order: 0, offer: (ctx) => shown(offersDay(ctx, 0)) },
@@ -3027,6 +3034,7 @@ var TASK_ACTIONS = {
   },
   tomorrow: {
     name: "Tomorrow",
+    writes: "whole",
     places: {
       taskMenu: { group: "when", order: 1, offer: (ctx) => shown(offersDay(ctx, 1)) },
       bulkMenu: { group: "when", order: 1, offer: (ctx) => shown(offersDay(ctx, 1)) },
@@ -3036,6 +3044,7 @@ var TASK_ACTIONS = {
   },
   pickDate: {
     name: "Pick a date",
+    writes: "whole",
     places: {
       taskMenu: { group: "when", order: 2, offer: (ctx) => shown(ctx.items.some((item) => item.can.postpone)) },
       bulkMenu: { group: "when", order: 2, offer: (ctx) => shown(ctx.items.some((item) => item.can.postpone)) },
@@ -3045,6 +3054,7 @@ var TASK_ACTIONS = {
   },
   repeat: {
     name: "Repeat",
+    writes: "whole",
     places: {
       taskMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.every((item) => item.repeatable)) },
       bulkMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.some((item) => item.repeatable)) },
@@ -3054,6 +3064,7 @@ var TASK_ACTIONS = {
   },
   reminder: {
     name: "Reminder",
+    writes: "whole",
     places: {
       taskMenu: { group: "when", order: 4, offer: (ctx) => shown(ctx.items.every((item) => item.can.remind)) },
       bulkMenu: { absent: "A reminder belongs to one task on a time; each is set in its own menu." },
@@ -3063,6 +3074,7 @@ var TASK_ACTIONS = {
   },
   rename: {
     name: "Rename",
+    writes: "shown",
     places: {
       taskMenu: { group: "edit", order: 0, offer: always },
       bulkMenu: { absent: ONE_TASK },
@@ -3072,8 +3084,9 @@ var TASK_ACTIONS = {
   },
   description: {
     name: "Notes",
+    writes: "shown",
     places: {
-      taskMenu: { group: "edit", order: 1, offer: (ctx) => shown(ctx.items.every((item) => item.can.addDescription)) },
+      taskMenu: { group: "edit", order: 1, offer: (ctx) => shown(ctx.statusTasks.every((item) => item.can.addDescription)) },
       bulkMenu: { absent: ONE_TASK },
       field: { group: "marks", order: 2, offer: (ctx) => shown(ctx.task) },
       fullScreen: { group: "description", order: 0, offer: always }
@@ -3081,6 +3094,7 @@ var TASK_ACTIONS = {
   },
   project: {
     name: "Project",
+    writes: "whole",
     places: {
       taskMenu: { group: "edit", order: 2, offer: (ctx) => ctx.project.disabled ? "disabled" : "shown" },
       bulkMenu: { group: "edit", order: 2, offer: (ctx) => ctx.project.disabled ? "disabled" : "shown" },
@@ -3090,6 +3104,7 @@ var TASK_ACTIONS = {
   },
   section: {
     name: "Section",
+    writes: "whole",
     places: {
       taskMenu: { group: "edit", order: 3, offer: (ctx) => shown(ctx.sections !== null) },
       bulkMenu: { group: "edit", order: 3, offer: (ctx) => shown(ctx.sections !== null) },
@@ -3099,6 +3114,7 @@ var TASK_ACTIONS = {
   },
   subtask: {
     name: "Subtask",
+    writes: "whole",
     places: {
       taskMenu: { group: "rows", order: 1, offer: (ctx) => shown(fromOf(ctx) !== "stack") },
       bulkMenu: { absent: ONE_TASK },
@@ -3108,6 +3124,7 @@ var TASK_ACTIONS = {
   },
   newSection: {
     name: "New section",
+    writes: "whole",
     places: {
       taskMenu: { absent: "The Section page offers «New section…» for the task." },
       bulkMenu: { absent: "A new section is named for one task, from its Section page or the field." },
@@ -3117,6 +3134,7 @@ var TASK_ACTIONS = {
   },
   indent: {
     name: "Move in",
+    writes: "whole",
     places: {
       taskMenu: { absent: "A written task is moved in by dragging it onto another." },
       bulkMenu: { absent: "Picked tasks are moved by dragging them." },
@@ -3126,6 +3144,7 @@ var TASK_ACTIONS = {
   },
   outdent: {
     name: "Move out",
+    writes: "whole",
     places: {
       taskMenu: { absent: "A written task is moved out by dragging it." },
       bulkMenu: { absent: "Picked tasks are moved by dragging them." },
@@ -3135,6 +3154,7 @@ var TASK_ACTIONS = {
   },
   firstStep: {
     name: "First step",
+    writes: "whole",
     places: {
       taskMenu: { group: "rows", order: 0, offer: (ctx) => shown(ctx.items.every((item) => item.can.firstStep) && FIRST_STEP_FROM.has(fromOf(ctx) ?? "full")) },
       bulkMenu: { absent: ONE_TASK },
@@ -3144,6 +3164,7 @@ var TASK_ACTIONS = {
   },
   openFull: {
     name: "Open full screen",
+    writes: "shown",
     places: {
       taskMenu: { group: "rows", order: 2, offer: (ctx) => shown(fromOf(ctx) !== "full") },
       bulkMenu: { absent: ONE_TASK },
@@ -3153,6 +3174,7 @@ var TASK_ACTIONS = {
   },
   openInObsidian: {
     name: "Open in Obsidian",
+    writes: "shown",
     places: {
       taskMenu: { group: "rows", order: 3, offer: always },
       bulkMenu: { absent: ONE_TASK },
@@ -3162,6 +3184,7 @@ var TASK_ACTIONS = {
   },
   delete: {
     name: "Delete",
+    writes: "shown",
     places: {
       taskMenu: { group: "remove", order: 0, offer: always, asks: one },
       bulkMenu: { group: "remove", order: 0, offer: always },
@@ -3175,6 +3198,9 @@ var TASK_MENU_GROUPS = ["statuses", "levels", "labels", "copy", "when", "edit", 
 var FIELD_GROUPS = ["mode", "shifts", "flag", "marks", "place"];
 function placementOf(id, surface) {
   return TASK_ACTIONS[id].places[surface];
+}
+function writesOf(id) {
+  return TASK_ACTIONS[id].writes;
 }
 function arrange(surface, order, ctx) {
   const offered2 = TASK_ACTION_IDS.flatMap((id) => {
@@ -3350,7 +3376,7 @@ function progressOf(items) {
 function menuLayout(ctx, statusFor, moves) {
   const progress = progressOf(statusFor);
   const dayOf2 = (id) => moves.find((move) => move.id === id)?.date ?? (id === "today" ? ctx.today : id === "tomorrow" ? addDays(ctx.today, 1) : null);
-  const groups = menuActions(ctx).map(({ group, actions }) => ({ group, actions: actions.map((action) => ({ ...action, status: statusOf2(action.id, progress), date: dayOf2(action.id) })) }));
+  const groups = menuActions(ctx).map(({ group, actions }) => ({ group, actions: actions.map((action) => ({ ...action, status: statusOf2(action.id, progress), date: dayOf2(action.id), writes: writesOf(action.id) })) }));
   if (ctx.of.kind === "bulk") return groups;
   const copyAt = TASK_MENU_GROUPS.indexOf("copy");
   const before = groups.filter((g) => TASK_MENU_GROUPS.indexOf(g.group) < copyAt);
@@ -4062,10 +4088,10 @@ function marksOf2(item) {
   return { inProgress: item.status === "inProgress", hasDescription: item.description !== null };
 }
 function ownCard(item) {
-  return { ...withPrefixes(item), over: null, step: null, ...marksOf2(item) };
+  return { ...withPrefixes(item), over: null, step: null, ...marksOf2(item), colors: item.colors };
 }
-function cardOf(item, step) {
-  return step ? { ...withPrefixes(step), over: withPrefixes(item).title, step, ...marksOf2(item) } : ownCard(item);
+function cardOf(item, step, colors) {
+  return step ? { ...withPrefixes(step), over: withPrefixes(item).title, step, ...marksOf2(step), colors } : ownCard(item);
 }
 function blockOf(item, step) {
   return { ...withPrefixes(step ?? item), step };
@@ -4082,7 +4108,9 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
   const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
   const description = descriptionMarkdown(entry);
   const step = shown3 && itemWithId(allSubtasks, shown3.id);
-  const own = { text: entry.task.text, title: plainText(entry.task.text), labels, status: entry.task.status, description };
+  const colors = markColors(priority, labels);
+  const own = { text: entry.task.text, title: plainText(entry.task.text), labels, status: entry.task.status, description, colors };
+  const cardColors = step ? markColors(priority ?? step.priority, levels.labelsOf([...labels, ...step.labels].map((label) => label.name))) : colors;
   const projects = levels.projectsOf(entry.projects);
   return {
     id: entry.id,
@@ -4100,7 +4128,7 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
     repeatable: repeatable(entry),
     priority,
     labels,
-    colors: markColors(priority, labels),
+    colors,
     group: entry.group,
     project: projects[0] ?? null,
     projects,
@@ -4121,9 +4149,9 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
       setProject: entry.path.length === 0,
       firstStep: open
     },
-    card: cardOf(own, step),
+    card: cardOf(own, step, cardColors),
     block: blockOf(own, step),
-    firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf2(own) },
+    firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf2(own), colors },
     drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
     subtasks: allSubtasks.filter((sub) => sub.open),
     allSubtasks,
