@@ -59,6 +59,10 @@ Per `~/.claude/CLAUDE.md`, «Свои плагины Obsidian». Version in `man
 
 Installing the release through BRAT is a must, not a try. With the `obsidian` CLI: `betaPlugins.updatePlugin`. When the CLI can't reach Max's Obsidian (no socket, «Command line interface is not enabled», another session's test Obsidian holds it), Advanced URI runs BRAT inside his running Obsidian, in the background: `open -g "obsidian://adv-uri?vault=Obsidian&commandid=obsidian42-brat%3AcheckForUpdatesAndUpdate"`. BRAT loads the updated plugin again itself. Only one Obsidian may be running for that, so quit your own test instance first. Then check `~/Obsidian/.obsidian/plugins/task-calendar/manifest.json` shows the version and that its `main.js` starts with `// task-calendar <version>`. Never restart Max's Obsidian and never close another session's test Obsidian.
 
+## Issues
+
+An issue filed from Max's message carries every screenshot and video he sent with it: an issue without them counts as not filed. They go, as they are, into the private repository `kudrmax/obsidian-task-tracker-media`, one folder per issue (`issue-<N>/`), and the issue gets a comment linking each file (an image as `![name](https://github.com/kudrmax/obsidian-task-tracker-media/blob/main/issue-<N>/<file>?raw=true)`, a video as a link). Never into this public repository, its `issue-attachments` branch or the issue itself: they show Max's own tasks and events. Claude Code's guard refuses the push of such files; then Max runs the `git push` himself and the comments follow.
+
 ## Files
 
 Delete only with `trash`, never `rm`.
