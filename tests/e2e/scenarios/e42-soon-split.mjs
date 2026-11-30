@@ -50,7 +50,7 @@ const wheelNow = (t) =>
 export default {
 	name: "e42-soon-split",
 	features: ["Soon in two: the ribbon, the wheel, drops and All columns with Split Soon on"],
-	cases: ["ribbon", "wheel", "drop between parts", "title drops", "all columns", "off again"],
+	cases: ["ribbon", "wheel", "drop between parts", "title drops", "all columns", "off again", "plus at every place"],
 	async run(t, item) {
 		await t.cdp.eval(`(async () => { await window.__tcStand.step("step-split-soon"); await new Promise((r) => setTimeout(r, 700)); return 1; })()`);
 		const view = await t.oracle.rect(".task-calendar");
@@ -200,6 +200,45 @@ export default {
 			await press(".tc-view-btn");
 			const again = await t.cdp.eval(`[...document.querySelectorAll(".tc-panel.is-view .tc-menu-row")].map((el) => el.textContent.trim())`);
 			await press(`.tc-panel.is-view .tc-menu-row:nth-child(${again.indexOf("Two columns") + 1})`);
+		}
+
+		if (item === "plus at every place") {
+			const plus = await t.cdp.eval(`(() => { const r = document.querySelector(".task-calendar button.tc-plus").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+			const tap = async () => {
+				if (t.platform === "phone") await t.input.tap(plus.x, plus.y);
+				else await t.input.click(plus.x, plus.y);
+				await t.sleep(700);
+			};
+			/** Where the field opened: its list and whether a person sees it, inside the screen. */
+			const field = () =>
+				t.cdp.eval(`(() => {
+					const el = document.querySelector(".task-calendar .tc-entry");
+					if (!el) return null;
+					const r = el.getBoundingClientRect();
+					const box = document.querySelector(".task-calendar").getBoundingClientRect();
+					return { list: el.closest("[data-list]")?.getAttribute("data-list") ?? null, seen: r.left >= box.left - 1 && r.right <= box.right + 1 && r.width > 0 };
+				})()`);
+			const escape = async () => {
+				await t.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+				await t.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+				await t.sleep(500);
+			};
+			const places = {
+				true: [["inbox", "inbox"], ["soonFar", "soonFar"], ["soonNear", "day"], ["calendar", "day"]],
+				false: [["inbox", "inbox"], ["soon", "day"], ["calendar", "day"]],
+			};
+			for (const on of [true, false]) {
+				await t.stand(`setSoonSplit(${on})`);
+				await t.sleep(500);
+				for (const [stop, list] of places[on]) {
+					await t.setStop(stop);
+					await t.sleep(400);
+					await tap();
+					const at = await field();
+					t.expect(at && at.list === list && at.seen, `split ${on ? "on" : "off"}, at ${stop}: the plus opens the field in ${list}, on the screen: ${JSON.stringify(at)}`);
+					await escape();
+				}
+			}
 		}
 
 		if (item === "off again") {
