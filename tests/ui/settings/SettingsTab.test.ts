@@ -389,7 +389,7 @@ describe("the settings tab: the priority levels", () => {
 });
 
 describe("the settings tab: the labels", () => {
-	const LABELED: FileSettings = { ...START, labels: [{ name: "focus", color: "red", prefix: "" }, { name: "skip", color: "clear", prefix: "" }] };
+	const LABELED: FileSettings = { ...START, labels: [{ name: "focus", color: "red", titlePrefix: "" }, { name: "skip", color: "clear", titlePrefix: "" }] };
 	const withLabels = (labels: FileSettings["labels"]) => JSON.stringify({ ...LABELED, labels }, null, 2);
 	const labelRows = () => levelRows().filter((row) => row.querySelector(".tc-label-name"));
 	const circles = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>(".tc-swatches > button")].map((b) => b.dataset.priority ?? b.getAttribute("aria-label"));
@@ -425,11 +425,11 @@ describe("the settings tab: the labels", () => {
 	it("takes the colour off by No colour, and gives it back by a circle", async () => {
 		labelRows()[0].querySelector<HTMLElement>("button[aria-label='No colour']")!.click();
 		await settled();
-		expect(disk.text).toBe(withLabels([{ name: "focus", color: "clear", prefix: "" }, LABELED.labels[1]]));
+		expect(disk.text).toBe(withLabels([{ name: "focus", color: "clear", titlePrefix: "" }, LABELED.labels[1]]));
 		expect(labelRows()[0].querySelector<HTMLElement>(".tc-level-preview")!.dataset.priority).toBeUndefined();
 		labelRows()[1].querySelector<HTMLElement>("button[data-priority='blue']")!.click();
 		await settled();
-		expect(disk.text).toBe(withLabels([{ name: "focus", color: "clear", prefix: "" }, { name: "skip", color: "blue", prefix: "" }]));
+		expect(disk.text).toBe(withLabels([{ name: "focus", color: "clear", titlePrefix: "" }, { name: "skip", color: "blue", titlePrefix: "" }]));
 		expect(labelRows()[1].querySelector<HTMLElement>(".tc-level-preview")!.dataset.priority).toBe("blue");
 	});
 

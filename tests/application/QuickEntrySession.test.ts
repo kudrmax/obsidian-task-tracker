@@ -115,7 +115,7 @@ class FakeTasks {
 	/** Columns that show other cards than `cards`. */
 	columns: Partial<Record<DropColumn, ListCard[]>> = {};
 	/** Labels the settings hold. */
-	labels: { name: string; color: "red" | "orange"; prefix: string }[] = [];
+	labels: { name: string; color: "red" | "orange"; titlePrefix: string }[] = [];
 	/** What an edit answers with: the task as the file then has it. */
 	editAnswer: TaskItem | null = null;
 	/** The renames the view was told of: the text the task had, the text it has now. */
@@ -541,6 +541,23 @@ describe("QuickEntrySession", () => {
 		expect(entry.renamed).toEqual([]);
 	});
 
+	it("a rename not yet written shows the task's labels' prefixes before its new title, never in the text it writes", async () => {
+		const tasks = new FakeTasks(["A"]);
+		const hot = { name: "Hot", color: "red" as const, titlePrefix: "🔥" };
+		tasks.labels = [hot];
+		const entry = tasks.entry();
+		const gate = deferred();
+		tasks.gate = gate.promise;
+		const a: TaskItem = { ...item("A"), priority: null, labels: [hot] };
+		entry.open(at(0), a);
+		entry.type("A2");
+		entry.enter();
+		expect(entry.renamed).toEqual([{ id: a.id, key: a.key, text: "A2", title: "🔥 A2" }]);
+		gate.resolve();
+		await entry.idle();
+		expect(tasks.edits.map((e) => e.draft.text)).toEqual(["A2"]);
+	});
+
 	it("a rename sends no rule when the bar's rule is the task's own: anchored or not, weekdays in any order", async () => {
 		const tasks = new FakeTasks(["A"]);
 		const entry = tasks.entry();
@@ -952,7 +969,7 @@ describe("QuickEntrySession", () => {
 
 	it("a field writing a section's name offers no shift, no marks, no repeat and no place; back to a task, it offers them again", () => {
 		const tasks = new FakeTasks(["A", "B"]);
-		tasks.labels = [{ name: "Важное", color: "red", prefix: "" }];
+		tasks.labels = [{ name: "Важное", color: "red", titlePrefix: "" }];
 		const entry = tasks.entry();
 		entry.open(at(1));
 		const task = { indents: true, markable: true, repeatable: true, place: { kind: "now" } };
@@ -1051,8 +1068,8 @@ describe("QuickEntrySession", () => {
 		it("a label tapped goes on, tapped again comes off, the others kept", () => {
 			const tasks = new FakeTasks([]);
 			tasks.labels = [
-				{ name: "home", color: "red", prefix: "" },
-				{ name: "work", color: "orange", prefix: "" },
+				{ name: "home", color: "red", titlePrefix: "" },
+				{ name: "work", color: "orange", titlePrefix: "" },
 			];
 			const entry = tasks.entry();
 			entry.open(at(0));

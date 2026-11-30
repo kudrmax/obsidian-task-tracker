@@ -23,8 +23,8 @@ const FILE = [
 ].join("\n");
 
 const LABELS = [
-	{ name: "Focus", color: "orange", prefix: "" },
-	{ name: "Blocked", color: "red", prefix: "" },
+	{ name: "Focus", color: "orange", titlePrefix: "" },
+	{ name: "Blocked", color: "red", titlePrefix: "" },
 ] as const;
 
 function settingsWith(options: Record<string, string>): TaskCalendarSettings {

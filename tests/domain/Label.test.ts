@@ -51,8 +51,8 @@ describe("names", () => {
 	});
 
 	it("uses a one-word name without #, the first of two alike", () => {
-		const labels = [{ name: "A", color: "red", prefix: "" }, { name: "", color: "red", prefix: "" }, { name: "#B", color: "red", prefix: "" }, { name: "A", color: "blue", prefix: "" }] as const;
-		expect(usableLabels(labels)).toEqual([{ name: "A", color: "red", prefix: "" }]);
+		const labels = [{ name: "A", color: "red", titlePrefix: "" }, { name: "", color: "red", titlePrefix: "" }, { name: "#B", color: "red", titlePrefix: "" }, { name: "A", color: "blue", titlePrefix: "" }] as const;
+		expect(usableLabels(labels)).toEqual([{ name: "A", color: "red", titlePrefix: "" }]);
 	});
 
 	it("toggles a label on at the end, off where it is", () => {
@@ -63,7 +63,7 @@ describe("names", () => {
 
 
 describe("a title with its labels' prefixes", () => {
-	const label = (prefix: string): LabelLevel => ({ name: `L${prefix}`, color: "red", prefix });
+	const label = (titlePrefix: string): LabelLevel => ({ name: `L${titlePrefix}`, color: "red", titlePrefix });
 
 	it("joins two emoji with no space, then one space before the title", () => {
 		expect(prefixedTitle([label("🔥"), label("⏰")], "Задача")).toBe("🔥⏰ Задача");
@@ -104,7 +104,7 @@ describe("a title with its labels' prefixes", () => {
 
 describe("sameLabels", () => {
 	it("tells labels apart by their prefix", () => {
-		expect(sameLabels([{ name: "A", color: "red", prefix: "🔥" }], [{ name: "A", color: "red", prefix: "" }])).toBe(false);
-		expect(sameLabels([{ name: "A", color: "red", prefix: "🔥" }], [{ name: "A", color: "red", prefix: "🔥" }])).toBe(true);
+		expect(sameLabels([{ name: "A", color: "red", titlePrefix: "🔥" }], [{ name: "A", color: "red", titlePrefix: "" }])).toBe(false);
+		expect(sameLabels([{ name: "A", color: "red", titlePrefix: "🔥" }], [{ name: "A", color: "red", titlePrefix: "🔥" }])).toBe(true);
 	});
 });

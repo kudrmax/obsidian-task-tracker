@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { draftMarksOf, markColors, MOST_CARD_COLORS } from "../../core/application/marks";
 import { CLEAR_COLOR, type LabelLevel } from "../../core/domain/Label";
 
-const label = (name: string, color: string): LabelLevel => ({ name, color: color as LabelLevel["color"], prefix: "" });
+const label = (name: string, color: string): LabelLevel => ({ name, color: color as LabelLevel["color"], titlePrefix: "" });
 
 describe("markColors", () => {
 	it("paints a card in its priority's colour alone", () => {

@@ -769,9 +769,10 @@ The settings screen, every read and write but one, answered by the plugin's own 
 while within the form's `cardHeights` `{ min: 28, max: 40 }` and `cardGaps` `{ min: 0, max: 10 }`, else nothing), `setZoomLevels(text)` (Zoom
 levels as typed, the hour's heights: `"40, 80"` writes `[{ hourPx: 40 }, { hourPx: 80 }]`, the old `"28:60, 56:30"` reads
 too; text that is no list of positive whole numbers writes nothing), `renameLabel(index, title)`, `recolourLabel(index, color)` (any of the form's `labelSwatches`, `"clear"` included, or a
-code: `recolourLabel(0, "clear")` makes label 0 paint nothing), `setLabelPrefix(index, prefix)` (saved as typed:
-`setLabelPrefix(0, "🔥")`; the plugin's screen shows it before the title of a task with the label, the door's answers never
-do: the app shows titles without prefixes), `removeLabel(index)`, `addLabel()` (never clear, no prefix),
+code: `recolourLabel(0, "clear")` makes label 0 paint nothing), `setLabelPrefix(index, prefix)` (saved as typed in
+the label's `titlePrefix`: `setLabelPrefix(0, "🔥")`; the plugin's screen shows it before the title of a task with the
+label, the door's answers never do: every title, card and block the door gives is as written, and a label's `titlePrefix`
+in a task's `labels` is always `""`; a label never has a `prefix` key, which names a priority level), `removeLabel(index)`, `addLabel()` (never clear, no prefix),
 `moveLabel(from, to)`, `colourOf(text, shades)` (the preset a typed code is, by the shades the host draws presets in),
 `renamePreset(index, name)`, `removePreset(index)`, `addPreset()`, `movePreset(from, to)`, `setUngrouped(name)`,
 `setGoogleClientId(id)`, `setWorkCalendarFile(path)`, `typedColour(of, index, text, shades)` (a colour code typed for a

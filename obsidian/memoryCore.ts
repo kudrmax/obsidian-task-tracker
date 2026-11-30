@@ -214,5 +214,5 @@ export function levelsNamed(prefixes: readonly string[]): PriorityLevel[] {
 
 /** Labels of these names, each in the next preset colour: the stand's checks set them (F114). */
 export function labelsNamed(names: readonly string[]): LabelLevel[] {
-	return names.map((name, i) => ({ name, color: PRIORITY_COLORS[i % PRIORITY_COLORS.length], prefix: "" }));
+	return names.map((name, i) => ({ name, color: PRIORITY_COLORS[i % PRIORITY_COLORS.length], titlePrefix: "" }));
 }

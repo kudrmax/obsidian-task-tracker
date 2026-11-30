@@ -234,7 +234,7 @@ export function sizeOf(saved: unknown, bounds: { readonly min: number; readonly 
 /** The labels as saved, each with its prefix, none for one saved before labels had them. */
 function labelsOf(saved: unknown): readonly LabelLevel[] {
 	if (!Array.isArray(saved)) return DEFAULT_SETTINGS.labels;
-	return saved.map((label: LabelLevel) => ({ ...label, prefix: typeof label.prefix === "string" ? label.prefix : "" }));
+	return saved.map((label: LabelLevel) => ({ ...label, titlePrefix: typeof label.titlePrefix === "string" ? label.titlePrefix : "" }));
 }
 
 export function labelPaintOf(saved: unknown): LabelPaint {

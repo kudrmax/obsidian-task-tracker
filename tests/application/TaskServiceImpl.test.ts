@@ -20,7 +20,7 @@ function unkeyed<S extends { readonly id: string }>(lists: Readonly<Record<strin
 }
 
 function withHomeLabel(): FakeSettingsStore {
-	return new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "home", color: "green", prefix: "" }] });
+	return new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "home", color: "green", titlePrefix: "" }] });
 }
 
 function setup(text: string | null, settings = new FakeSettingsStore()) {
@@ -1352,6 +1352,17 @@ describe("search", () => {
 		expect(hits.map((h) => h.item.text.split(" ")[0])).toEqual(["Фото", "Найти", "Записаться", "Забрать", "Читать", "Оплатить"]);
 	});
 
+	it("shows a found title after its labels' prefixes, a plain piece the search never finds", async () => {
+		const settings = new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "Hot", color: "red", titlePrefix: "🔥" }, { name: "Paper", color: "blue", titlePrefix: "паспорт" }] });
+		const { svc } = setup("## Now\n\n- [ ] Забрать паспорт #label/Hot #label/Paper\n- [ ] Позвонить #label/Paper\n\t- паспорт старый\n", settings);
+		const hits = await found(svc, "паспорт");
+		expect(hits.map((h) => h.title)).toEqual([
+			[{ text: "🔥 паспорт ", match: false }, { text: "Забрать ", match: false }, { text: "паспорт", match: true }],
+			[],
+		]);
+		expect(hits.map((h) => h.item.card.title)).toEqual(["🔥 паспорт Забрать паспорт", "паспорт Позвонить"]);
+	});
+
 	it("a found subtask is its own hit; a closed one is not found", async () => {
 		const { svc } = setup(FILE);
 		const hits = await found(svc, "паспорт");
@@ -1464,7 +1475,7 @@ describe("TaskServiceImpl.screen", () => {
 });
 
 describe("labels", () => {
-	const labelled = () => new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "Важное", color: "red", prefix: "" }, { name: "Срочное", color: "orange", prefix: "" }] });
+	const labelled = () => new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "Важное", color: "red", titlePrefix: "" }, { name: "Срочное", color: "orange", titlePrefix: "" }] });
 
 	it("writes several tasks' labels at once and gives each task back as it then stands, its key fresh", async () => {
 		const { store, svc } = setup("## Now\n\n- [ ] A\n- [ ] p1 B\n- [ ] C #label/Важное\n", labelled());

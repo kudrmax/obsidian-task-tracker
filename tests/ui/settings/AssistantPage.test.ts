@@ -96,8 +96,8 @@ describe("More → Assistant", () => {
 
 	describe("an action's option rows, under its prompt", () => {
 		const LABELS = [
-			{ name: "Good_fun", color: "red", prefix: "" },
-			{ name: "Focus", color: "orange", prefix: "" },
+			{ name: "Good_fun", color: "red", titlePrefix: "" },
+			{ name: "Focus", color: "orange", titlePrefix: "" },
 		] as const;
 		const built = async (label: string | null) => {
 			const r = rig({ settings: { ...DEFAULT_SETTINGS, labels: [...LABELS], assistant: { ...DEFAULT_SETTINGS.assistant, options: label === null ? {} : { bestTask: { label } } } } });

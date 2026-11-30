@@ -213,6 +213,11 @@ export interface TaskItem {
 	readonly text: string;
 	/** `text` with each link's word in its place: for where a link can't be shown, such as a question about the task. */
 	readonly title: string;
+	/**
+	 * `title` as the screen shows it, its labels' prefixes before it (`prefixedTitle`): the full screen's title, the menu's.
+	 * Never to edit: a rename starts from `text`. The phone's door gives `title` itself.
+	 */
+	readonly shownTitle: string;
 	readonly status: TaskStatus;
 	readonly dueDate: LocalDate | null;
 	readonly slot: Slot | null;
@@ -309,11 +314,14 @@ export interface TaskItem {
  * line, the task's own title, a tap opening its own menu.
  */
 export interface TaskCard {
-	/** The title drawn, with its links (`textParts`): the step's for a two-line card, else the task's own `text`. */
+	/**
+	 * The title drawn, with its links (`textParts`): the step's for a two-line card, else the task's own `text`, that task's
+	 * labels' prefixes before it (`prefixedTitle`). Never to edit: a rename starts from the task's own `text`.
+	 */
 	readonly text: string;
 	/** `text` with each link's word in its place. */
 	readonly title: string;
-	/** The small line over the title: the folded task's own title, plain; null for a card of one line. */
+	/** The small line over the title: the folded task's own title, plain, its labels' prefixes before it; null for a card of one line. */
 	readonly over: string | null;
 	/** The step the menu's status tiles write; null: the task's own. */
 	readonly step: TaskItem | null;
@@ -328,6 +336,7 @@ export interface TaskCard {
  * the status tiles of the task's menu write, the task's open subtasks in the stack above it as for any task; else the task's own title.
  */
 export interface TaskBlock {
+	/** As `TaskCard.text`: the drawn task's labels' prefixes before its text. */
 	readonly text: string;
 	readonly title: string;
 	/** The step the menu's status tiles write; null: the task's own. */

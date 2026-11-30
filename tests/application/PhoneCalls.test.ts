@@ -469,6 +469,30 @@ describe("a label with no colour through the door", () => {
 	});
 });
 
+describe("a label's prefix through the door", () => {
+	const ok = (answer: DoorAnswer) => (answer as Extract<DoorAnswer, { ok: true }>).result;
+	const hot = JSON.stringify({ labels: [{ name: "Hot", color: "red", titlePrefix: "🔥" }], collapsedMarker: "📁" });
+	const file = ["## Now", "", "- [ ] Trip #label/Hot 📁", "\t- [ ] Pay #label/Hot", "- [ ] Call #label/Hot", ""].join("\n");
+	const at = { tasks: file, settings: hot, nowMs: NOW.getTime() };
+
+	it("leaves every title the app draws as written: the app shows no prefixes (Max, 30.11)", () => {
+		const items = all(ok(callDoor("tasks.screen", [T], at)) as ScreenView);
+		expect(items.length).toBeGreaterThan(0);
+		for (const item of items) {
+			expect(item.shownTitle).toBe(item.title);
+			expect([item.card.text, item.card.title, item.card.over ?? "", item.block.text, item.block.title, item.firstStepCard.over ?? ""].join(" ")).not.toContain("🔥");
+		}
+		const hits = (ok(callDoor("tasks.search", ["Call"], at)) as { hits: { title: { text: string }[] }[] }[]).flatMap((g) => g.hits);
+		expect(hits.flatMap((h) => h.title.map((p) => p.text)).join("")).toBe("Call");
+	});
+
+	it("never gives a label a prefix key: the app tells a priority level from a label by it", () => {
+		const items = all(ok(callDoor("tasks.screen", [T], at)) as ScreenView);
+		const form = ok(callDoor("settings.form", [], at)) as { labels: object[] };
+		for (const label of [...items.flatMap((item) => item.labels), ...form.labels]) expect(label).not.toHaveProperty("prefix");
+	});
+});
+
 describe("the door's Select tasks", () => {
 	const ok = (answer: DoorAnswer) => (answer as Extract<DoorAnswer, { ok: true }>).result;
 	it("answers what a tap does to the picks, from the picks as the app holds them", () => {

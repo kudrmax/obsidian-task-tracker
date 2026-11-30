@@ -14,7 +14,7 @@ export interface LabelLevel {
 	readonly name: string;
 	readonly color: LabelColor;
 	/** What the screen shows before the title of a task with this label, as typed in the settings; empty: nothing. */
-	readonly prefix: string;
+	readonly titlePrefix: string;
 }
 
 /** A label's name as the screen shows it: the tag's underscores read as spaces. */
@@ -38,7 +38,7 @@ export function usableLabels(labels: readonly LabelLevel[]): readonly LabelLevel
 }
 
 export function sameLabels(a: readonly LabelLevel[], b: readonly LabelLevel[]): boolean {
-	return a.length === b.length && a.every((label, i) => label.name === b[i].name && label.color === b[i].color && label.prefix === b[i].prefix);
+	return a.length === b.length && a.every((label, i) => label.name === b[i].name && label.color === b[i].color && label.titlePrefix === b[i].titlePrefix);
 }
 
 const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[0-9#*]\uFE0F?\u20E3|\p{Emoji_Modifier}|[\u200D\uFE0E\uFE0F\u{E0020}-\u{E007F}])+$/u;
@@ -49,14 +49,19 @@ function emojiOnly(text: string): boolean {
 }
 
 /**
- * A title as the screen shows it under its labels: their prefixes trimmed, in the labels' order, an empty one left out;
- * two emoji-only prefixes side by side with no space, any other two with one; one space before the title.
+ * What goes before a title under these labels: their prefixes trimmed, in the labels' order, an empty one left out; two
+ * emoji-only prefixes side by side with no space, any other two with one; one space after the last. Empty for none.
  */
-export function prefixedTitle(labels: readonly LabelLevel[], title: string): string {
-	const prefixes = labels.map((label) => label.prefix.trim()).filter((prefix) => prefix !== "");
-	if (prefixes.length === 0) return title;
+export function labelsPrefix(labels: readonly LabelLevel[]): string {
+	const prefixes = labels.map((label) => label.titlePrefix.trim()).filter((prefix) => prefix !== "");
+	if (prefixes.length === 0) return "";
 	const joined = prefixes.reduce((line, prefix, i) => line + (emojiOnly(prefixes[i - 1]) && emojiOnly(prefix) ? "" : " ") + prefix);
-	return `${joined} ${title}`;
+	return `${joined} `;
+}
+
+/** A title as the screen shows it under its labels: `labelsPrefix`, then the title. */
+export function prefixedTitle(labels: readonly LabelLevel[], title: string): string {
+	return labelsPrefix(labels) + title;
 }
 
 /** A tag folder marks labels when it is one word without `#`. */
