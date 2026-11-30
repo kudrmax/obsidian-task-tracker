@@ -6,7 +6,7 @@ import { dayRelation } from "../domain/Days";
 import { addDays, daysBetween, MINUTES_PER_DAY, minutesToHHMM } from "../domain/LocalDate";
 import { DESCRIPTION_TEMPLATE } from "../domain/description";
 import { isPresetColor, PRIORITY_COLORS, usableColor } from "../domain/Priority";
-import { CLEAR_COLOR, labelTitle } from "../domain/Label";
+import { CLEAR_COLOR, labelTitle, prefixedTitle } from "../domain/Label";
 import { sameRule } from "../domain/Repeat";
 import { editRepeat, repeatDraft } from "../domain/RepeatDraft";
 import { REMINDER_KINDS, sameSlot } from "../domain/Task";
@@ -885,6 +885,7 @@ const RULES: Readonly<Record<string, (...args: A[]) => unknown>> = {
 	cardDue: (item, day) => cardDue(item, day ?? null),
 	textParts,
 	labelTitle,
+	prefixedTitle,
 	isPresetColor,
 	usableColor,
 	placesInGap,

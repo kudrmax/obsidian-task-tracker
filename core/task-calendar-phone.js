@@ -9836,6 +9836,7 @@ ${key.title}`.toLowerCase();
     cardDue: (item, day) => cardDue(item, day ?? null),
     textParts,
     labelTitle,
+    prefixedTitle,
     isPresetColor,
     usableColor,
     placesInGap,

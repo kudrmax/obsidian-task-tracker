@@ -1,5 +1,5 @@
 import { ExtraButtonComponent, Notice, Plugin, PluginSettingTab, Setting, setIcon, TextComponent, type App, type EventRef } from "obsidian";
-import { type AssistantService, type CalendarService, type CountField, type GoogleAccount, isPresetColor, type LabelColor, type LabelPaint, labelTitle, type Marker, PRIORITY_COLORS, type PresetColor, type PriorityColor, type SectionNames, type SettingsForm, type SettingsService, type Theme, type WorkCalendarSetup } from "../../../core/application/contracts";
+import { type AssistantService, type CalendarService, type CountField, type GoogleAccount, isPresetColor, type LabelColor, type LabelPaint, labelTitle, type Marker, prefixedTitle, PRIORITY_COLORS, type PresetColor, type PriorityColor, type SectionNames, type SettingsForm, type SettingsService, type Theme, type WorkCalendarSetup } from "../../../core/application/contracts";
 import { inkOf, showPriorityColors, tintOf } from "../paint/priorityColors";
 import { Swatch } from "./Swatch";
 import { el } from "./dom";
@@ -54,8 +54,13 @@ interface ColourRows<C extends LabelColor> {
 	readonly prefix?: {
 		value(index: number): string;
 		set(index: number, prefix: string): Promise<void>;
+		/** The preview card's title with `prefix` before it, as a card shows it. */
+		shown(index: number, prefix: string, title: string): string;
 	};
 }
+
+/** The task a colour row's preview card shows. */
+const PREVIEW_TITLE = "Call mom";
 
 /** Each section's name on the tab; which sections and in what order is the form's. */
 const SECTION_LABELS: Readonly<Record<keyof SectionNames, string>> = {
@@ -234,6 +239,7 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 			prefix: {
 				value: (index) => labels[index].titlePrefix,
 				set: (index, prefix) => this.service.setLabelPrefix(index, prefix),
+				shown: (index, prefix, title) => prefixedTitle([{ ...labels[index], titlePrefix: prefix }], title),
 			},
 		});
 		new Setting(group)
@@ -259,9 +265,16 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		wrapWhenNarrow(rows);
 		this.sortableRows(rows, spec.rows.length, "setting-item tc-level-row", (row, at) => {
 			const level = spec.rows[at()];
+			let previewTitle: HTMLElement | null = null;
+			const showTitle = (prefix: string) => {
+				if (previewTitle) previewTitle.textContent = spec.prefix ? spec.prefix.shown(at(), prefix, PREVIEW_TITLE) : PREVIEW_TITLE;
+			};
 			if (spec.prefix) {
 				const prefix = spec.prefix;
-				const field = new TextComponent(row).setPlaceholder("Prefix").setValue(prefix.value(at())).onChange((value) => void prefix.set(at(), value));
+				const field = new TextComponent(row).setPlaceholder("Prefix").setValue(prefix.value(at())).onChange((value) => {
+					showTitle(value);
+					void prefix.set(at(), value);
+				});
 				field.inputEl.addClass("tc-label-prefix");
 				field.inputEl.setAttribute("aria-label", "Prefix");
 			}
@@ -293,7 +306,8 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 			code.inputEl.setAttribute("aria-label", "Colour code");
 			const preview = el(row, "div", "tc-level-preview");
 			el(preview, "span", "tc-progress-dot");
-			el(preview, "span", "tc-level-preview-title", "Call mom");
+			previewTitle = el(preview, "span", "tc-level-preview-title", PREVIEW_TITLE);
+			showTitle(spec.prefix ? spec.prefix.value(at()) : "");
 			el(preview, "span", "tc-level-preview-time", "10:00");
 			new ExtraButtonComponent(row).setIcon("trash-2").setTooltip(spec.deleteTooltip).onClick(() => void this.redrawn(spec.remove(at())));
 			const paint = (color: C | PriorityColor) => {

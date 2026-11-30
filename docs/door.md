@@ -985,7 +985,7 @@ What a frontend calls itself, by the names in `contracts.ts` (a rule neither the
 as typed, `{ kind: "note", label, target }` for `[[target]]`, `[[target|label]]` and a markdown link to a note, `{ kind:
 "url", label, target }` for `[label](https://…)` and a bare address; a link's `label` is drawn in the accent and a tap on
 it opens `target`: a url as it is, a note by `notes.open(target, notes)`, the file the link resolves to; code spans,
-escapes and embeds stay text), `labelTitle`,
+escapes and embeds stay text), `labelTitle`, `prefixedTitle(labels, title)` (the labels' prefixes before a title, as the plugin shows it: the settings' preview card),
 `isPresetColor`, `usableColor` (a colour a level or a label may be drawn in: a preset or `#RRGGBB`; never `"clear"`),
 `placesInGap`, `canPick(from)` (Select tasks picks a card drawn at `from`, a `MenuFrom`: a list column's, never the
 timeline's, Done's, a stack's or the full screen's), Select tasks' picks (`Picks` `{ picking, picked, anchor }`: on or

@@ -92,7 +92,7 @@ export { DEFAULT_LIST_SHARE, DIVIDER_SNAP, dividerAt, type DividerStop, LIST_WID
 export type { Clock } from "./ports";
 
 /** A priority level, its colours in the order the settings offer them. */
-export { CLEAR_COLOR, type LabelColor, type LabelLevel, labelTitle } from "../domain/Label";
+export { CLEAR_COLOR, type LabelColor, type LabelLevel, labelTitle, prefixedTitle } from "../domain/Label";
 export { isPresetColor, PRIORITY_COLORS, type PresetColor, type PriorityColor, type PriorityLevel, usableColor } from "../domain/Priority";
 export type { DayColumn, DayRelation, EndList, GroupedList, GroupPlace, Placement, TaskDraft, TaskScreen };
 /** How a level's or a label's colour paints a card, and a calendar's an event, in either theme: every frontend draws the same shades. */
