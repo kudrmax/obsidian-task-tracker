@@ -447,7 +447,9 @@ body {
 	--tc-stroke-badge: var(--tc-stroke-3-6);
 	/* The settings' priority rows: the prefix field and the colour swatches, the chosen one ringed off the page's ground. */
 	--tc-level-prefix-w: 48px;
+	/* A label's prefix field: «Prefix» or a short word whole, in the field's own type (larger on the phone). */
 	--tc-label-prefix-w: 76px;
+	--tc-label-prefix-w-phone: 96px;
 	--tc-label-name-w: 88px;
 	/* The row's card shows its title and its time: a row with less room for it lays out as on the phone. */
 	--tc-level-preview-min: 140px;
@@ -1302,6 +1304,7 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .setting-item.tc-level-row, .is-phone .modal .setting-item.tc-level-row { flex-direction: row; align-items: center; gap: var(--tc-space-8); }
 .tc-level-row input[type="text"].tc-level-prefix { width: var(--tc-level-prefix-w); flex-shrink: 0; margin: 0; }
 .tc-level-row input[type="text"].tc-label-prefix { width: var(--tc-label-prefix-w); flex-shrink: 0; margin: 0; }
+.is-phone .tc-level-row input[type="text"].tc-label-prefix { width: var(--tc-label-prefix-w-phone); }
 .tc-preset-row input[type="text"].tc-preset-name { flex: 1; min-width: 0; }
 .tc-level-row input[type="text"].tc-label-name { flex: 1 1 var(--tc-label-name-w); width: auto; min-width: var(--tc-label-name-w); margin: 0; }
 .tc-row-grip { touch-action: none; cursor: grab; }
