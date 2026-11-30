@@ -625,6 +625,8 @@ const DAYS: Readonly<Record<string, Handler>> = {
 	relation: (c, [date]) => dayRelation(date as string, c.rules.today()),
 	step: (_c, [date, days]) => addDays(date as string, days as number),
 	stepFunnel: (c, [from, shift]) => stepFunnel(from as FunnelAt, shift as -1 | 1, c.rules.today(), c.settings.soonSplit),
+	funnelPlaceShowing: (c, [column, spot]) => funnelPlaceShowing(column as A, spot as FunnelSpot, c.settings.soonSplit),
+	viewEntryLists: (c, [mode, spot]) => viewEntryLists(mode as ViewMode, spot as FunnelSpot, c.settings.soonSplit),
 	openAt: (c, [date]) => dayOpening(date as string, boundaryOf(c), c.rules.today(), c.now, c.settings.scrollToHour),
 	week: (c, [which]) => weekOf(c.rules.today(), which === "next" ? "next" : "this"),
 	days: (_c, [from, count]) => daysFrom(from as string, count as number),

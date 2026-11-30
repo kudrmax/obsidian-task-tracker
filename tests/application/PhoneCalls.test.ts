@@ -641,6 +641,8 @@ function everyCall(screen: ScreenView): { method: string; args: unknown[]; conte
 		plain("days.stepScreen", { mode: "projects", date: T }, 1),
 		plain("days.stepFunnel", { mode: "inbox", date: T }, -1),
 		plain("days.stepFunnel", { mode: "done", date: T }, 1),
+		plain("days.funnelPlaceShowing", "soon", "inbox"),
+		plain("days.viewEntryLists", "twoColumns", "soon"),
 		plain("days.boundary"),
 		plain("days.openAt", LATER),
 		plain("days.week", "next"),

@@ -66,7 +66,7 @@ export { projectsEntryLook, type EntryListLook, type EntryPart } from "./project
  * its title whole and is lifted itself), `grownStart(start, size, grown, room, margin)` where it starts on one axis.
  */
 export { grownStart, type GrownWidth, type TitleFit, type WholeRoom, wholeWidth } from "./wholeCard";
-import type { FunnelAt as FunnelAtOf, FunnelPlace as FunnelPlaceOf } from "./screenPlaces";
+import type { EntryList as EntryListOf, FunnelAt as FunnelAtOf, FunnelPlace as FunnelPlaceOf, FunnelSpot as FunnelSpotOf } from "./screenPlaces";
 /** What Enter, Escape and a tap elsewhere mean for a section's name typed in place. */
 export { sectionNameEnd, type SectionNameEvent } from "./SectionNameEntry";
 /** What each list of a screen does (`ScreenList`: a funnel column, Done, By project's), and where its cards open their menu from. */
@@ -1971,6 +1971,10 @@ export interface DayService {
 	step(date: LocalDate, days: number): LocalDate;
 	/** Where a swipe or a day arrow leads on the funnel from `from`, a step back (-1) or on (1); null past the row's ends (`stepFunnel`). */
 	stepFunnel(from: FunnelAtOf, shift: -1 | 1): FunnelAtOf | null;
+	/** The funnel's place that shows `column` from `spot` (`funnelPlaceShowing`), Soon whole or split as the settings say. */
+	funnelPlaceShowing(column: DropColumn, spot: FunnelSpotOf): FunnelPlaceOf;
+	/** The lists a field can stand in that the screen shows in `mode` at `spot` (`viewEntryLists`), Soon whole or split as the settings say. */
+	viewEntryLists(mode: ViewMode, spot: FunnelSpotOf): readonly EntryListOf[];
 	/** Where the timeline of `date` opens: today on the now line, another day at the hour the settings name. */
 	openAt(date: LocalDate): DayOpening;
 	/** This week's days or the next's, Monday to Sunday, by today. */

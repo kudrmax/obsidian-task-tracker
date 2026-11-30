@@ -7525,14 +7525,14 @@ ${key.title}`.toLowerCase();
         answer: (s) => {
           const item = this.itemOf(s.today, s.doc);
           const screen = this.screen(s, s.today);
-          const columns = { today: [...screen.day.list, ...screen.day.slotted], soon: [...screen.soon, ...screen.soonNear ?? [], ...screen.soonFar ?? []] };
+          const columns = { today: [...screen.day.list, ...screen.day.slotted], soon: [...screen.soon, ...screen.soonFar ?? [], ...screen.soonNear ?? []] };
           return { today: s.today, lists: lists((key) => s.doc.tasks(key).map(item)), columns };
         }
       };
     }
-    /** Soon's tasks without a date; split, the near part's then the far part's. */
+    /** Soon's tasks without a date; split, the far part's then the near part's. */
     soonWithoutDateView({ doc, today }) {
-      const parts = doc.soonSplit() ? ["soonNear", "soonFar"] : [];
+      const parts = doc.soonSplit() ? ["soonFar", "soonNear"] : [];
       return [...soonWithoutDate(doc), ...parts.flatMap((part2) => soonWithoutDate(doc, part2).filter((e) => e.section === part2))].map(this.itemOf(today, doc));
     }
     inboxView({ doc, today }) {
@@ -9577,6 +9577,8 @@ ${key.title}`.toLowerCase();
     relation: (c, [date]) => dayRelation(date, c.rules.today()),
     step: (_c, [date, days]) => addDays(date, days),
     stepFunnel: (c, [from, shift]) => stepFunnel(from, shift, c.rules.today(), c.settings.soonSplit),
+    funnelPlaceShowing: (c, [column, spot]) => funnelPlaceShowing(column, spot, c.settings.soonSplit),
+    viewEntryLists: (c, [mode, spot]) => viewEntryLists(mode, spot, c.settings.soonSplit),
     openAt: (c, [date]) => dayOpening(date, boundaryOf2(c), c.rules.today(), c.now, c.settings.scrollToHour),
     week: (c, [which]) => weekOf(c.rules.today(), which === "next" ? "next" : "this"),
     days: (_c, [from, count]) => daysFrom(from, count),

@@ -629,6 +629,9 @@ Added, nothing renamed or removed:
   date }` while split (the settings decide; nothing new to hand in). `days.stepScreen`, `tasks.setFunnelPlace`,
   `tasks.firstPlace` and `FunnelView.place` keep a place of the other Soon as the one it stands for (`"soon"` split is
   `"soonNear"`; a part whole is `"soon"`).
+- `days.funnelPlaceShowing(column, spot)` and `days.viewEntryLists(mode, spot)`: the same rules with Soon whole or split
+  as the settings say, nothing to hand in (prefer them). `days.funnelPlaceShowing("soonNear", "inbox")` → `"soonFar"`
+  while split; `days.viewEntryLists("twoColumns", "soonFar")` → `["soonFar", "soonNear"]`.
 - `rules.funnelPlaceShowing(column, spot, split?)`, `rules.viewEntryLists(mode, spot, split?)`: a third argument, `true`
   while split (`tasks.funnel().split`); left out, Soon whole as before. `rules.funnelPlaceShowing("soonNear", "inbox",
   true)` → `"soonFar"`. The kept `rules.shownLists(place, split?)` and `rules.shownEntryLists(place, split?)` take it

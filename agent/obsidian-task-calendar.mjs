@@ -5103,6 +5103,649 @@ function swipeLanding(moved2, distance, speed) {
   return Math.abs(moved2) * 2 >= distance ? shift : 0;
 }
 
+// core/application/projectsLift.ts
+function originOf(item) {
+  if (item.list === "done") return null;
+  if (item.slot !== null) return "timeline";
+  if (item.list === "now" || isSoon(item.list) && item.dueDate !== null) return "day";
+  return item.list;
+}
+function liftedOf(item) {
+  return { id: item.id, list: item.list, origin: originOf(item) };
+}
+function dropOf(item, from) {
+  return { key: item.key, from, lifted: liftedOf(item) };
+}
+
+// core/application/taskPlaces.ts
+function placeOfScreen(screen, today) {
+  if (screen.kind === "list") return { kind: screen.list };
+  return { kind: screen.date === today ? "today" : "day", date: screen.date };
+}
+function placeOfTask(section, task, open, today, boundary) {
+  if (!open) return { kind: "done" };
+  return placeOfScreen(taskScreen(section, dayOfTask(section, task, today, boundary)), today);
+}
+function funnelRank(place) {
+  const ranks = { inbox: "0", backlog: "1", soon: "2", soonFar: "21", soonNear: "22", today: "3", day: "4", done: "5" };
+  return "date" in place ? `${ranks[place.kind]}${place.date}` : ranks[place.kind];
+}
+
+// core/application/projectsScreen.ts
+var PROJECTS_WORDS = {
+  all: "All",
+  none: NO_PROJECT,
+  done: "Done",
+  today: "Today",
+  byProject: "By project",
+  byStage: "By stage",
+  noTasks: "No tasks",
+  rename: "Rename",
+  note: "Note",
+  attach: "Attach note…",
+  detach: "Detach",
+  folder: "Folder",
+  folderReason: "Has tasks of its own",
+  deleteProject: "Delete project",
+  deleteMessage: "Its tasks stay; they just lose this project.",
+  deleteConfirm: "Delete",
+  deleteCancel: "Cancel"
+};
+var PROJECT_PREFIX = "project:";
+function projectNodeOf(name) {
+  return `${PROJECT_PREFIX}${name}`;
+}
+function projectOfNode(node) {
+  return node.startsWith(PROJECT_PREFIX) ? node.slice(PROJECT_PREFIX.length) : null;
+}
+function sameNode(a, b) {
+  const x = projectOfNode(a);
+  const y = projectOfNode(b);
+  return x !== null && y !== null ? projectKey(x) === projectKey(y) : a === b;
+}
+function tasksOf(doc) {
+  return doc.allTasks();
+}
+function counts(entry) {
+  return isOpen(entry.task.status) ? entry.section !== "done" : true;
+}
+var statusesOf = /* @__PURE__ */ new WeakMap();
+function projectStatuses(tree, doc) {
+  const ofDoc = statusesOf.get(doc) ?? /* @__PURE__ */ new WeakMap();
+  statusesOf.set(doc, ofDoc);
+  const known = ofDoc.get(tree);
+  if (known) return known;
+  const byProject = tasksByProject(doc);
+  const statuses = /* @__PURE__ */ new Map();
+  const visit = (node) => {
+    const children = node.children.map(visit);
+    const key = projectKey(node.name);
+    const own = byProject.get(key) ?? [];
+    const total = own.length + children.reduce((sum, child) => sum + child.tasks, 0);
+    const status = own.some((e) => isOpen(e.task.status)) || children.some((c) => c.status === "active") ? "active" : total === 0 || children.some((c) => c.status !== "done") ? "waiting" : "done";
+    statuses.set(key, status);
+    return { status, tasks: total };
+  };
+  tree.roots.forEach(visit);
+  ofDoc.set(tree, statuses);
+  return statuses;
+}
+function tasksByProject(doc) {
+  const byProject = /* @__PURE__ */ new Map();
+  for (const entry of tasksOf(doc)) {
+    if (!counts(entry)) continue;
+    for (const key of new Set(entry.task.projects.map(projectKey))) {
+      const own = byProject.get(key);
+      if (own) own.push(entry);
+      else byProject.set(key, [entry]);
+    }
+  }
+  return byProject;
+}
+function subprojectsOn(state) {
+  return state.subprojects !== false;
+}
+function selectedNode(state, tree) {
+  return chosenNode(state, tree) ?? "all";
+}
+function chosenNode(state, tree) {
+  return filterNode(state.selected, tree);
+}
+function filterNode(node, tree) {
+  return node === "all" ? null : nodeIn(node, tree);
+}
+function nodeIn(node, tree) {
+  if (node === null || node === void 0) return null;
+  const name = projectOfNode(node);
+  if (name === null) return node === "all" || node === "none" || node === "done" ? node : null;
+  const found = tree.find(name);
+  return found ? projectNodeOf(found.node.name) : null;
+}
+function isFolded(state, name) {
+  return (state.folded ?? []).some((node) => sameNode(node, projectNodeOf(name)));
+}
+function projectsView(input) {
+  const { tree, state } = input;
+  const statuses = input.doc ? projectStatuses(tree, input.doc) : /* @__PURE__ */ new Map();
+  const statusOf3 = (name2) => statuses.get(projectKey(name2)) ?? "waiting";
+  const fixed = input.node === void 0 ? null : nodeIn(input.node, tree);
+  const selected2 = fixed ?? selectedNode(state, tree);
+  const rows = treeRows(tree, state, selected2, statusOf3, (node) => input.doc !== null && nodeReorders(node, statusOf3), hasLooseOpen(input.doc));
+  const parts = input.doc ? sectionsOf(input, input.doc, selected2, statusOf3) : [];
+  const name = projectOfNode(selected2);
+  const placed = name === null ? null : tree.find(name);
+  return {
+    rows,
+    selected: selected2,
+    title: placed ? placed.node.name : selected2 === "none" ? PROJECTS_WORDS.none : selected2 === "done" ? PROJECTS_WORDS.done : PROJECTS_WORDS.all,
+    menu: placed ? projectMenu(refOfPlaced(placed, false), input.doc !== null && hasOwnTasks(input.doc, placed.node.name)) : null,
+    sections: parts,
+    newTask: selected2 === "done" || placed !== null && (placed.node.folder || statusOf3(placed.node.name) === "done") ? null : inInbox(placed?.node.name ?? null),
+    emptyLabel: PROJECTS_WORDS.noTasks,
+    missing: input.doc === null,
+    reorders: input.doc !== null && nodeReorders(selected2, statusOf3)
+  };
+}
+function panelRows(tree, doc, state) {
+  const statuses = doc ? projectStatuses(tree, doc) : /* @__PURE__ */ new Map();
+  const statusOf3 = (name) => statuses.get(projectKey(name)) ?? "waiting";
+  return treeRows(tree, state, selectedNode(state, tree), statusOf3, (node) => doc !== null && nodeReorders(node, statusOf3), hasLooseOpen(doc));
+}
+function hasLooseOpen(doc) {
+  return doc !== null && tasksOf(doc).some((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
+}
+function nodeHeader(node, tree, doc) {
+  const name = projectOfNode(node);
+  const placed = name === null ? null : tree.find(name);
+  if (!placed) return { title: node === "none" ? PROJECTS_WORDS.none : node === "done" ? PROJECTS_WORDS.done : PROJECTS_WORDS.all, menu: null, project: null, closed: node === "done" };
+  const done = doc !== null && projectStatuses(tree, doc).get(projectKey(placed.node.name)) === "done";
+  return {
+    title: placed.node.name,
+    menu: projectMenu(refOfPlaced(placed, false), doc !== null && hasOwnTasks(doc, placed.node.name)),
+    project: placed.node.folder || done ? null : placed.node.name,
+    closed: done
+  };
+}
+function cleared(state) {
+  if (state.selected === void 0) return state;
+  const { selected: _gone, ...rest } = state;
+  return rest;
+}
+function nodeReorders(node, statusOf3) {
+  const name = projectOfNode(node);
+  return node !== "done" && !(name !== null && statusOf3(name) === "done");
+}
+function projectMenu(project, ownTasks) {
+  const locked = !project.folder && ownTasks;
+  return {
+    project,
+    renameLabel: PROJECTS_WORDS.rename,
+    noteLabel: PROJECTS_WORDS.note,
+    note: project.note === null ? null : { link: project.note, name: projectName(project.note.split("|")[0].split("#")[0]) },
+    attachLabel: PROJECTS_WORDS.attach,
+    detachLabel: PROJECTS_WORDS.detach,
+    folder: { label: PROJECTS_WORDS.folder, on: project.folder, disabled: locked, reason: locked ? PROJECTS_WORDS.folderReason : null },
+    delete: {
+      label: PROJECTS_WORDS.deleteProject,
+      title: `Delete “${project.name}”?`,
+      message: PROJECTS_WORDS.deleteMessage,
+      confirm: PROJECTS_WORDS.deleteConfirm,
+      cancel: PROJECTS_WORDS.deleteCancel,
+      destructive: true
+    }
+  };
+}
+function inInbox(project) {
+  return { place: { kind: "list", list: "inbox", group: null, before: null }, project };
+}
+function treeRows(tree, state, selected2, statusOf3, reorders, looseOpen) {
+  const row = (fields) => ({ ...fields, opensOnHover: fields.acceptsTask && !fields.selected && reorders(fields.node) });
+  const rows = [row(fixedRow("all", PROJECTS_WORDS.all, selected2, false, false))];
+  const walk = (nodes, path, depth, done) => {
+    for (const node of nodes) {
+      if (statusOf3(node.name) === "done" !== done) continue;
+      const branch = node.children.filter((child) => statusOf3(child.name) === "done" === done);
+      const folded2 = branch.length > 0 && isFolded(state, node.name);
+      const own = [...path, node.name];
+      const status = statusOf3(node.name);
+      rows.push(row({
+        node: projectNodeOf(node.name),
+        kind: "project",
+        title: node.name,
+        depth,
+        tile: depth === 0,
+        waiting: status === "waiting",
+        muted: status !== "active",
+        status,
+        selected: sameNode(selected2, projectNodeOf(node.name)),
+        hasBranch: branch.length > 0,
+        folded: folded2,
+        project: refOfPlaced({ node, path: own }, false),
+        acceptsTask: !node.folder,
+        canLift: !done,
+        unfoldsOnHover: folded2
+      }));
+      if (!folded2) walk(node.children, own, depth + 1, done);
+    }
+  };
+  walk(tree.roots, [], 0, false);
+  rows.push(row({ ...fixedRow("none", PROJECTS_WORDS.none, selected2, false, true), muted: !looseOpen }));
+  const doneTops = doneRoots(tree, statusOf3);
+  const open = state.doneOpen === true;
+  rows.push(row({ ...fixedRow("done", PROJECTS_WORDS.done, selected2, doneTops.length > 0, false), folded: doneTops.length > 0 && !open }));
+  if (open) for (const top of doneTops) walkDone(top, rows, state, selected2, statusOf3, 1, row);
+  return rows;
+}
+function doneRoots(tree, statusOf3) {
+  return tree.all().filter((placed) => {
+    if (statusOf3(placed.node.name) !== "done") return false;
+    const parent = placed.path.length > 1 ? placed.path[placed.path.length - 2] : null;
+    return parent === null || statusOf3(parent) !== "done";
+  });
+}
+function walkDone(placed, rows, state, selected2, statusOf3, depth, row) {
+  const { node, path } = placed;
+  const folded2 = node.children.length > 0 && isFolded(state, node.name);
+  rows.push(row({
+    node: projectNodeOf(node.name),
+    kind: "project",
+    title: node.name,
+    depth,
+    tile: false,
+    waiting: false,
+    muted: true,
+    status: statusOf3(node.name),
+    selected: sameNode(selected2, projectNodeOf(node.name)),
+    hasBranch: node.children.length > 0,
+    folded: folded2,
+    project: refOfPlaced(placed, false),
+    acceptsTask: !node.folder,
+    canLift: false,
+    unfoldsOnHover: folded2
+  }));
+  if (!folded2) for (const child of node.children) walkDone({ node: child, path: [...path, child.name] }, rows, state, selected2, statusOf3, depth + 1, row);
+}
+function fixedRow(node, title, selected2, hasBranch, acceptsTask) {
+  return { node, kind: node, title, depth: 0, tile: true, waiting: false, muted: node !== "all", status: null, selected: selected2 === node, hasBranch, folded: false, project: null, acceptsTask, canLift: false, unfoldsOnHover: false };
+}
+var STAGE_ORDER = ["inbox", "backlog", "soon", "soonFar", "soonNear", "today", "done"];
+function stageOf(entry) {
+  if (!isOpen(entry.task.status) || entry.section === "done") return "done";
+  return entry.section === "now" ? "today" : entry.section;
+}
+function stageMark(entry, today, boundary) {
+  const place = placeOfTask(entry.section, entry.task, stageOf(entry) !== "done", today, boundary);
+  if (place.kind === "day") return { kind: "date", date: place.date, label: dueLabel(place.date) };
+  return { kind: place.kind };
+}
+function menuFromOf(entry) {
+  if (entry.section === "now") return "day";
+  return entry.section;
+}
+function tasksNaming(doc, name, closed) {
+  return tasksOf(doc).filter((entry) => namesProject(entry.task.projects, name) && (closed ? stageOf(entry) === "done" : stageOf(entry) !== "done"));
+}
+function byStage(entries) {
+  const rank = (entry) => STAGE_ORDER.indexOf(stageOf(entry));
+  return entries.map((entry, i) => ({ entry, i })).sort((a, b) => rank(a.entry) - rank(b.entry) || a.i - b.i).map(({ entry }) => entry);
+}
+function cardOf2(input, entry, from) {
+  const item = input.item(entry);
+  return {
+    item,
+    stage: stageMark(entry, input.today, input.boundary),
+    from,
+    drop: dropOf(item, from),
+    menuFrom: menuFromOf(entry),
+    canDrop: item.open
+  };
+}
+function sectionsOf(input, doc, selected2, statusOf3) {
+  const name = projectOfNode(selected2);
+  const placed = name === null ? null : input.tree.find(name);
+  if (placed) return projectSections(input, doc, placed, statusOf3);
+  if (selected2 === "done") return doneSections(input, doc, statusOf3);
+  if (selected2 === "none") {
+    const loose = tasksOf(doc).filter((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
+    return shown2([part("none", null, [], 0, byStage(loose).map((e) => cardOf2(input, e, null)), inInbox(null))], true);
+  }
+  return allSections(input, doc, statusOf3);
+}
+function allSections(input, doc, statusOf3) {
+  const open = tasksOf(doc).filter((entry) => stageOf(entry) !== "done");
+  const tops = input.tree.roots.filter((node) => statusOf3(node.name) !== "done").map((node) => input.tree.find(node.name));
+  const parts = tops.map((top) => {
+    const branch = input.tree.all().filter((p) => p.path.length >= 1 && projectKey(p.path[0]) === projectKey(top.node.name) && statusOf3(p.node.name) !== "done").map((p) => p.node.name);
+    const cards = byStage(open.filter((entry) => branch.some((name) => namesProject(entry.task.projects, name)))).map((entry) => {
+      const by = entry.task.projects.find((p) => namesProject(branch, p));
+      return cardOf2(input, entry, by === void 0 ? top.node.name : input.tree.find(by)?.node.name ?? by);
+    });
+    return projectPart(`project:${top.node.name}`, top, top.path, 0, cards, inInbox(top.node.name));
+  });
+  const loose = byStage(open.filter((entry) => entry.task.projects.length === 0)).map((e) => cardOf2(input, e, null));
+  return shown2([...parts, part("none", PROJECTS_WORDS.none, [], 0, loose, inInbox(null))], true);
+}
+function projectHistory(input, node) {
+  const name = projectOfNode(node);
+  const placed = name === null ? null : input.tree.find(name);
+  if (!placed || !input.doc) return [];
+  const statuses = projectStatuses(input.tree, input.doc);
+  const statusOf3 = (project) => statuses.get(projectKey(project)) ?? "waiting";
+  if (statusOf3(placed.node.name) === "done") return [];
+  return projectSections(input, input.doc, placed, statusOf3, true);
+}
+function projectSections(input, doc, placed, statusOf3, history = false) {
+  const closed = history || statusOf3(placed.node.name) === "done";
+  const top = placed.path.length;
+  const whole = subprojectsOn(input.state) || placed.node.folder;
+  const branch = whole ? input.tree.all().filter((p) => p.path.length > top && p.path.slice(0, top).every((n, i) => projectKey(n) === projectKey(placed.path[i])) && (closed || statusOf3(p.node.name) !== "done")) : [];
+  const write = (project) => closed ? null : inInbox(project);
+  const own = projectPart(OWN, { ...placed, title: null }, [], 0, byStage(tasksNaming(doc, placed.node.name, closed)).map((e) => cardOf2(input, e, placed.node.name)), write(placed.node.name));
+  const subs = branch.map((p) => projectPart(`project:${p.node.name}`, p, p.path.slice(top), p.path.length - top, byStage(tasksNaming(doc, p.node.name, closed)).map((e) => cardOf2(input, e, p.node.name)), write(p.node.name)));
+  return shown2([own, ...subs], !closed);
+}
+function doneSections(input, doc, statusOf3) {
+  const done = input.tree.all().filter((p) => statusOf3(p.node.name) === "done");
+  return shown2(done.map((p) => part(`project:${p.node.name}`, p.node.name, p.path, p.path.length, tasksNaming(doc, p.node.name, true).map((e) => cardOf2(input, e, p.node.name)), null)), false);
+}
+var OWN = "own";
+function part(key, title, path, depth, cards, newTask2, takes2 = true) {
+  const drawn = cards.map((card) => ({ id: `${key}/${card.item.id}`, ...card }));
+  const rows = drawn.flatMap((card) => [{ id: card.id, item: card.item, level: 0, card, drop: card.drop }, ...subtaskRows(key, card.item, 1, card.from)]);
+  const header = title !== null;
+  return { key, group: header ? key : null, title, header, opens: header, takes: takes2, empty: drawn.length === 0, plate: false, path, depth, cards: drawn, rows, newTask: newTask2 };
+}
+function projectPart(key, placed, path, depth, cards, newTask2) {
+  const { folder, name } = placed.node;
+  if (folder && cards.length === 0) return null;
+  return part(key, placed.title === null ? null : name, path, depth, cards, folder ? null : newTask2, !folder);
+}
+function subtaskRows(key, item, level, from) {
+  if (item.collapsed) return [];
+  return item.subtasks.flatMap((sub) => [{ id: `${key}/${sub.id}`, item: sub, level, card: null, drop: dropOf(sub, from) }, ...subtaskRows(key, sub, level + 1, from)]);
+}
+function shown2(sections, open) {
+  const parts = sections.filter((s) => s !== null);
+  const kept = open ? parts : parts.filter((s) => !s.empty);
+  const untitledAbove = (i) => kept.slice(0, i).some((s) => !s.header && s.takes);
+  return kept.map((s, i) => ({ ...s, plate: s.empty && (s.header || kept.length === 1), opens: s.header && !untitledAbove(i) }));
+}
+function tapped(state, tree, node) {
+  if (node === "all") return cleared(state);
+  const selected2 = chosenNode(state, tree);
+  if (selected2 === null || !sameNode(selected2, node)) return { ...state, selected: node };
+  if (node === "done") return { ...state, doneOpen: !(state.doneOpen ?? false) };
+  const name = projectOfNode(node);
+  if (name === null || !tree.find(name)?.node.children.length) return state;
+  return withFold(state, name, !isFolded(state, name));
+}
+function picked(state, tree, node, wide) {
+  const next = tapped(state, tree, node);
+  const chose = next.selected !== state.selected || node === "all";
+  return !wide && chose && next.panelOpen ? { ...next, panelOpen: false } : next;
+}
+function unfolded(state, node) {
+  if (node === "done") return state.doneOpen ? state : { ...state, doneOpen: true };
+  const name = projectOfNode(node);
+  return name === null || !isFolded(state, name) ? state : withFold(state, name, false);
+}
+function hovered(state, tree, doc, rows, node) {
+  const row = rows.find((r) => sameNode(r.node, node));
+  if (!row) return state;
+  const open = row.unfoldsOnHover ? unfolded(state, row.node) : state;
+  return row.opensOnHover ? selected(open, tree, doc, row.node) : open;
+}
+function selected(state, tree, doc, node) {
+  if (node === "all") return cleared(state);
+  const name = projectOfNode(node);
+  const found = name === null ? null : tree.find(name);
+  if (name !== null && !found) return state;
+  let next = { ...state, selected: found ? projectNodeOf(found.node.name) : node };
+  if (!found) return next;
+  for (const above of found.path.slice(0, -1)) next = withFold(next, above, false);
+  if (doc && projectStatuses(tree, doc).get(projectKey(found.node.name)) === "done") next = { ...next, doneOpen: true };
+  return next;
+}
+function withFold(state, name, folded2) {
+  const others = (state.folded ?? []).filter((node) => !sameNode(node, projectNodeOf(name)));
+  return { ...state, folded: folded2 ? [...others, projectNodeOf(name)] : others };
+}
+function renamedIn(state, from, to) {
+  const carry = (node) => sameNode(node, projectNodeOf(from)) ? projectNodeOf(to) : node;
+  return { ...state, ...state.selected !== void 0 && { selected: carry(state.selected) }, ...state.folded && { folded: state.folded.map(carry) } };
+}
+function liveRows(rows, lifted2) {
+  const none2 = rows.findIndex((row) => row.kind === "none");
+  const end = none2 < 0 ? rows.length : none2;
+  const kept = [];
+  let skipping = null;
+  for (let i = 0; i < end; i++) {
+    const row = rows[i];
+    if (row.kind !== "project") continue;
+    if (skipping !== null && row.depth > skipping) continue;
+    skipping = null;
+    if (lifted2 && sameNode(row.node, lifted2)) {
+      skipping = row.depth;
+      continue;
+    }
+    kept.push({ row, index: i });
+  }
+  return { rows: kept.map((k) => k.row), at: (gap) => kept.filter((k) => k.index < Math.min(gap, end)).length };
+}
+function projectsLevels(rows, gap, lifted2) {
+  const live = liveRows(rows, lifted2);
+  const i = live.at(gap);
+  const above = live.rows[i - 1];
+  const below = live.rows[i];
+  return { min: below ? below.depth : 0, max: above ? above.depth + 1 : 0 };
+}
+function projectsGap(rows, gap, depth, lifted2) {
+  const live = liveRows(rows, lifted2);
+  const i = live.at(gap);
+  const { min, max } = projectsLevels(rows, gap, lifted2);
+  const level = Math.max(min, Math.min(max, Math.round(depth)));
+  let parent = null;
+  for (let k = i - 1; k >= 0 && level > 0; k--) {
+    if (live.rows[k].depth === level - 1) {
+      parent = live.rows[k].title;
+      break;
+    }
+  }
+  const below = live.rows[i];
+  const place = { parent, before: below && below.depth === level ? below.title : null };
+  const now = lifted2 ? standing(rows, lifted2) : null;
+  return { place, depth: level, moves: now === null || now.parent !== place.parent || now.before !== place.before };
+}
+function standing(rows, node) {
+  const end = rows.findIndex((row) => row.kind === "none");
+  const tree = rows.slice(0, end < 0 ? rows.length : end).filter((row) => row.kind === "project");
+  const at = tree.findIndex((row) => sameNode(row.node, node));
+  if (at < 0) return null;
+  const depth = tree[at].depth;
+  const parent = depth === 0 ? null : tree.slice(0, at).reverse().find((row) => row.depth === depth - 1)?.title ?? null;
+  const next = tree.slice(at + 1).find((row) => row.depth <= depth);
+  return { parent, before: next && next.depth === depth ? next.title : null };
+}
+var PROJECTS_HOVER_MS = 600;
+var PROJECTS_INDENT = 12;
+function projectsDrop(rows, gap, shift, lifted2) {
+  const own = lifted2 ? rows.find((row) => sameNode(row.node, lifted2))?.depth : void 0;
+  const live = liveRows(rows, lifted2);
+  const above = live.rows[live.at(gap) - 1];
+  const base = own ?? above?.depth ?? 0;
+  return projectsGap(rows, gap, base + Math.round(shift / PROJECTS_INDENT), lifted2);
+}
+
+// core/application/listWidth.ts
+var LIST_WIDTHS = { min: 110, max: 280 };
+var DEFAULT_LIST_SHARE = 0.5;
+function listWidths(share, viewWidth, dividerWidth) {
+  const columns = viewWidth - dividerWidth;
+  const max = Math.max(LIST_WIDTHS.max, columns - LIST_WIDTHS.min);
+  return { width: Math.min(max, Math.max(LIST_WIDTHS.min, share * columns)), min: LIST_WIDTHS.min, max, center: columns / 2 };
+}
+function listShareOf(width, viewWidth, dividerWidth) {
+  return width / (viewWidth - dividerWidth);
+}
+function treeWidths(viewWidth, dividerWidth) {
+  return listWidths(0, viewWidth, dividerWidth);
+}
+var DIVIDER_SNAP = { distance: 8, slowSpeed: 0.08 };
+function dividerAt(wanted, widths, speed) {
+  const reachable = widths.center >= widths.min && widths.center <= widths.max;
+  const snapped2 = reachable && speed < DIVIDER_SNAP.slowSpeed && Math.abs(wanted - widths.center) <= DIVIDER_SNAP.distance;
+  const width = snapped2 ? widths.center : Math.round(wanted);
+  return { width: Math.min(widths.max, Math.max(widths.min, width)), snapped: snapped2 };
+}
+function allColumnsWidths(share, viewWidth, dividerWidth, lists = 3) {
+  const room = viewWidth - lists * dividerWidth;
+  const max = Math.max(LIST_WIDTHS.min, (room - LIST_WIDTHS.min) / lists);
+  const width = Math.min(max, Math.max(LIST_WIDTHS.min, share * room / (1 + (lists - 1) * share)));
+  return { width, min: LIST_WIDTHS.min, max, center: room / (lists + 1) };
+}
+function allColumnsShare(width, viewWidth, dividerWidth, lists = 3) {
+  const timeline = viewWidth - lists * dividerWidth - lists * width;
+  return width + timeline > 0 ? width / (width + timeline) : 0.5;
+}
+function allColumnsDividerAt(width, dividerWidth, lists = 3) {
+  return lists * width + (lists - 1) * dividerWidth;
+}
+function allColumnsWidthAt(at, dividerWidth, lists = 3) {
+  return (at - (lists - 1) * dividerWidth) / lists;
+}
+
+// core/application/viewLayout.ts
+function soonColumns(split2) {
+  return split2 ? ["soonFar", "soonNear"] : ["soon"];
+}
+function viewLayout(mode, note, title, split2 = false) {
+  const of = (lists) => lists.map((list) => ({ list, title: title(list) }));
+  const timeline = note ? [] : [{ id: "timeline", lists: [], width: "rest" }];
+  const lead = note ? "rest" : "list";
+  const still = { mode, swipe: "none", divider: !note };
+  const soon = (width) => soonColumns(split2).map((list) => ({ id: list, lists: of([list]), width }));
+  if (mode === "twoColumns") {
+    return {
+      mode,
+      swipe: "pages",
+      divider: true,
+      stack: null,
+      columns: [{ id: "inbox", lists: of(["inbox", "backlog"]), width: "half" }, ...soon("half"), { id: "day", lists: of(["day"]), width: "list" }, ...timeline]
+    };
+  }
+  if (mode === "allColumns") {
+    return {
+      ...still,
+      stack: null,
+      columns: [{ id: "inbox", lists: of(["inbox", "backlog"]), width: "list" }, ...soon("list"), { id: "day", lists: of(["day"]), width: "list" }, ...timeline]
+    };
+  }
+  const rows = rowLists(split2);
+  if (mode === "rows") return { ...still, stack: { lists: rows, scrolls: !note }, columns: [{ id: "rows", lists: of(rows), width: lead }, ...timeline] };
+  return { ...still, stack: null, columns: [{ id: "projects", lists: [{ list: "projects", title: null }], width: lead }, ...timeline] };
+}
+function layoutWidths(layout, share, viewWidth, dividerWidth) {
+  if (layout.swipe === "pages") return null;
+  if (!layout.divider) return { widths: layout.columns.map(() => viewWidth / layout.columns.length), divider: null };
+  if (layout.mode === "allColumns") {
+    const lists = layout.columns.length - 1;
+    const all2 = allColumnsWidths(share, viewWidth, dividerWidth, lists);
+    const at = (width) => allColumnsDividerAt(width, dividerWidth, lists);
+    return {
+      widths: [...Array(lists).fill(all2.width), Math.max(0, viewWidth - lists * dividerWidth - lists * all2.width)],
+      divider: { width: at(all2.width), min: at(all2.min), max: at(all2.max), center: at(all2.center) }
+    };
+  }
+  const list = listWidths(share, viewWidth, dividerWidth);
+  return { widths: [list.width, viewWidth - dividerWidth - list.width], divider: list };
+}
+function layoutShareAt(layout, at, viewWidth, dividerWidth) {
+  if (layout.swipe === "pages" || !layout.divider) return null;
+  if (layout.mode === "allColumns") {
+    const lists = layout.columns.length - 1;
+    return allColumnsShare(allColumnsWidthAt(at, dividerWidth, lists), viewWidth, dividerWidth, lists);
+  }
+  return listShareOf(at, viewWidth, dividerWidth);
+}
+
+// core/application/viewModes.ts
+var VIEW_WORDS = {
+  twoColumns: "Two columns",
+  columns: "Columns",
+  allColumns: "All columns",
+  rows: "Rows",
+  byProject: "By project"
+};
+var SUBPROJECTS_WORD = "Subprojects";
+var ICONS = { twoColumns: "columns-2", allColumns: "columns-4", rows: "rows-3", byProject: "folder-tree" };
+var ROW_LISTS = ["inbox", "backlog", "soon", "day"];
+var SPLIT_ROW_LISTS = ["inbox", "backlog", "soonFar", "soonNear", "day"];
+function rowLists(split2) {
+  return split2 ? SPLIT_ROW_LISTS : ROW_LISTS;
+}
+function offered(ask) {
+  const rows = ask.rows ? ["rows"] : [];
+  if (ask.note) return [...rows, "byProject"];
+  return ["twoColumns", ...ask.wide ? ["allColumns"] : [], ...rows, "byProject"];
+}
+function defaultMode(ask) {
+  return ask.note ? offered(ask)[0] : "twoColumns";
+}
+function keptMode(state, ask) {
+  return ask.note ? state.noteView : state.view;
+}
+function viewContext(node, mode, note, subprojects = true) {
+  const base = note ? ["note", mode] : ["screen", node, mode];
+  return JSON.stringify(subprojects ? base : [...base, "own"]);
+}
+function viewPlates(node, mode, split2 = false) {
+  const plate = node !== null || mode === "rows" ? PROJECTS_WORDS.noTasks : null;
+  const parts = split2 ? { soonFar: plate, soonNear: plate } : {};
+  return { inbox: plate, backlog: plate, soon: plate, ...parts, day: plate };
+}
+function viewChoice(state, ask) {
+  const modes = offered(ask);
+  const kept = keptMode(state, ask);
+  const chosen = kept !== void 0 && modes.includes(kept) ? kept : defaultMode(ask);
+  const mode = ask.closed && ask.node !== null ? "byProject" : chosen;
+  const label = (m) => m === "twoColumns" && !ask.wide ? VIEW_WORDS.columns : VIEW_WORDS[m];
+  const options = modes.map((m) => ({ mode: m, label: label(m), icon: ICONS[m], checked: m === chosen }));
+  const plates = viewPlates(ask.node, mode, ask.split === true);
+  const ribbon = mode === "twoColumns" && !ask.note;
+  const subprojects = ask.branches ? { label: SUBPROJECTS_WORD, checked: subprojectsOn(state) } : null;
+  return {
+    mode,
+    chosen,
+    modes: options,
+    icon: ICONS[chosen],
+    wheel: mode === "twoColumns",
+    ribbon,
+    source: mode === "byProject" ? "projectsScreen" : "screen",
+    rows: mode === "rows" ? rowLists(ask.split === true) : [],
+    emptyLabel: PROJECTS_WORDS.noTasks,
+    plates,
+    layout: viewLayout(mode, ask.note, ask.title, ask.split === true),
+    context: viewContext(ask.node, mode, ask.note, subprojects?.checked ?? true),
+    subprojects
+  };
+}
+function firstViewOf(state, wide, note, title, branches, rows, split2 = false) {
+  const node = note ? "note" : state.selected === void 0 || state.selected === "all" ? null : state.selected;
+  return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches, rows, split: split2 });
+}
+function toggledSubprojects(state) {
+  return { ...state, subprojects: !subprojectsOn(state) };
+}
+function withMode(state, mode) {
+  const { filteredView: _old, ...rest } = state;
+  return { ...rest, view: mode };
+}
+function viewEntryLists(mode, spot, split2 = false) {
+  if (mode === "byProject") return ["projects"];
+  if (mode === "twoColumns") return shownLists(spot === "done" ? "inbox" : placeOfSplit(spot, split2), split2);
+  return rowLists(split2);
+}
+
 // core/application/dayWords.ts
 var DAYS_IN_WEEK = 7;
 var HOUR_MINUTES4 = 60;
@@ -5404,6 +6047,12 @@ var DayServiceImpl = class {
   stepFunnel(from, shift) {
     return stepFunnel(from, shift, this.today(), this.settings.get().soonSplit);
   }
+  funnelPlaceShowing(column, spot) {
+    return funnelPlaceShowing(column, spot, this.settings.get().soonSplit);
+  }
+  viewEntryLists(mode, spot) {
+    return viewEntryLists(mode, spot, this.settings.get().soonSplit);
+  }
   openAt(date) {
     return dayOpening(date, this.boundary(), this.today(), this.clock.now(), this.settings.get().scrollToHour);
   }
@@ -5551,8 +6200,8 @@ function levelsBetween(above, below) {
 }
 
 // core/application/fullTree.ts
-function unfolded(items) {
-  return items.map((item) => ({ ...item, collapsed: false, card: ownCard(item), subtasks: unfolded(item.allSubtasks) }));
+function unfolded2(items) {
+  return items.map((item) => ({ ...item, collapsed: false, card: ownCard(item), subtasks: unfolded2(item.allSubtasks) }));
 }
 function rowsOf2(items, level, rows) {
   for (const item of items) {
@@ -5563,7 +6212,7 @@ function rowsOf2(items, level, rows) {
   }
 }
 function fullTree(task) {
-  const subtasks = unfolded(task.allSubtasks);
+  const subtasks = unfolded2(task.allSubtasks);
   const rows = [];
   rowsOf2(subtasks, 0, rows);
   return { task, subtasks, rows, newSubtask: { index: rows.length, level: 0 }, project: task.project };
@@ -6505,649 +7154,6 @@ function grown(list, height, fade) {
   return Math.min(end, list.wanted);
 }
 
-// core/application/listWidth.ts
-var LIST_WIDTHS = { min: 110, max: 280 };
-var DEFAULT_LIST_SHARE = 0.5;
-function listWidths(share, viewWidth, dividerWidth) {
-  const columns = viewWidth - dividerWidth;
-  const max = Math.max(LIST_WIDTHS.max, columns - LIST_WIDTHS.min);
-  return { width: Math.min(max, Math.max(LIST_WIDTHS.min, share * columns)), min: LIST_WIDTHS.min, max, center: columns / 2 };
-}
-function listShareOf(width, viewWidth, dividerWidth) {
-  return width / (viewWidth - dividerWidth);
-}
-function treeWidths(viewWidth, dividerWidth) {
-  return listWidths(0, viewWidth, dividerWidth);
-}
-var DIVIDER_SNAP = { distance: 8, slowSpeed: 0.08 };
-function dividerAt(wanted, widths, speed) {
-  const reachable = widths.center >= widths.min && widths.center <= widths.max;
-  const snapped2 = reachable && speed < DIVIDER_SNAP.slowSpeed && Math.abs(wanted - widths.center) <= DIVIDER_SNAP.distance;
-  const width = snapped2 ? widths.center : Math.round(wanted);
-  return { width: Math.min(widths.max, Math.max(widths.min, width)), snapped: snapped2 };
-}
-function allColumnsWidths(share, viewWidth, dividerWidth, lists = 3) {
-  const room = viewWidth - lists * dividerWidth;
-  const max = Math.max(LIST_WIDTHS.min, (room - LIST_WIDTHS.min) / lists);
-  const width = Math.min(max, Math.max(LIST_WIDTHS.min, share * room / (1 + (lists - 1) * share)));
-  return { width, min: LIST_WIDTHS.min, max, center: room / (lists + 1) };
-}
-function allColumnsShare(width, viewWidth, dividerWidth, lists = 3) {
-  const timeline = viewWidth - lists * dividerWidth - lists * width;
-  return width + timeline > 0 ? width / (width + timeline) : 0.5;
-}
-function allColumnsDividerAt(width, dividerWidth, lists = 3) {
-  return lists * width + (lists - 1) * dividerWidth;
-}
-function allColumnsWidthAt(at, dividerWidth, lists = 3) {
-  return (at - (lists - 1) * dividerWidth) / lists;
-}
-
-// core/application/projectsLift.ts
-function originOf(item) {
-  if (item.list === "done") return null;
-  if (item.slot !== null) return "timeline";
-  if (item.list === "now" || isSoon(item.list) && item.dueDate !== null) return "day";
-  return item.list;
-}
-function liftedOf(item) {
-  return { id: item.id, list: item.list, origin: originOf(item) };
-}
-function dropOf(item, from) {
-  return { key: item.key, from, lifted: liftedOf(item) };
-}
-
-// core/application/taskPlaces.ts
-function placeOfScreen(screen, today) {
-  if (screen.kind === "list") return { kind: screen.list };
-  return { kind: screen.date === today ? "today" : "day", date: screen.date };
-}
-function placeOfTask(section, task, open, today, boundary) {
-  if (!open) return { kind: "done" };
-  return placeOfScreen(taskScreen(section, dayOfTask(section, task, today, boundary)), today);
-}
-function funnelRank(place) {
-  const ranks = { inbox: "0", backlog: "1", soon: "2", soonFar: "21", soonNear: "22", today: "3", day: "4", done: "5" };
-  return "date" in place ? `${ranks[place.kind]}${place.date}` : ranks[place.kind];
-}
-
-// core/application/projectsScreen.ts
-var PROJECTS_WORDS = {
-  all: "All",
-  none: NO_PROJECT,
-  done: "Done",
-  today: "Today",
-  byProject: "By project",
-  byStage: "By stage",
-  noTasks: "No tasks",
-  rename: "Rename",
-  note: "Note",
-  attach: "Attach note…",
-  detach: "Detach",
-  folder: "Folder",
-  folderReason: "Has tasks of its own",
-  deleteProject: "Delete project",
-  deleteMessage: "Its tasks stay; they just lose this project.",
-  deleteConfirm: "Delete",
-  deleteCancel: "Cancel"
-};
-var PROJECT_PREFIX = "project:";
-function projectNodeOf(name) {
-  return `${PROJECT_PREFIX}${name}`;
-}
-function projectOfNode(node) {
-  return node.startsWith(PROJECT_PREFIX) ? node.slice(PROJECT_PREFIX.length) : null;
-}
-function sameNode(a, b) {
-  const x = projectOfNode(a);
-  const y = projectOfNode(b);
-  return x !== null && y !== null ? projectKey(x) === projectKey(y) : a === b;
-}
-function tasksOf(doc) {
-  return doc.allTasks();
-}
-function counts(entry) {
-  return isOpen(entry.task.status) ? entry.section !== "done" : true;
-}
-var statusesOf = /* @__PURE__ */ new WeakMap();
-function projectStatuses(tree, doc) {
-  const ofDoc = statusesOf.get(doc) ?? /* @__PURE__ */ new WeakMap();
-  statusesOf.set(doc, ofDoc);
-  const known = ofDoc.get(tree);
-  if (known) return known;
-  const byProject = tasksByProject(doc);
-  const statuses = /* @__PURE__ */ new Map();
-  const visit = (node) => {
-    const children = node.children.map(visit);
-    const key = projectKey(node.name);
-    const own = byProject.get(key) ?? [];
-    const total = own.length + children.reduce((sum, child) => sum + child.tasks, 0);
-    const status = own.some((e) => isOpen(e.task.status)) || children.some((c) => c.status === "active") ? "active" : total === 0 || children.some((c) => c.status !== "done") ? "waiting" : "done";
-    statuses.set(key, status);
-    return { status, tasks: total };
-  };
-  tree.roots.forEach(visit);
-  ofDoc.set(tree, statuses);
-  return statuses;
-}
-function tasksByProject(doc) {
-  const byProject = /* @__PURE__ */ new Map();
-  for (const entry of tasksOf(doc)) {
-    if (!counts(entry)) continue;
-    for (const key of new Set(entry.task.projects.map(projectKey))) {
-      const own = byProject.get(key);
-      if (own) own.push(entry);
-      else byProject.set(key, [entry]);
-    }
-  }
-  return byProject;
-}
-function subprojectsOn(state) {
-  return state.subprojects !== false;
-}
-function selectedNode(state, tree) {
-  return chosenNode(state, tree) ?? "all";
-}
-function chosenNode(state, tree) {
-  return filterNode(state.selected, tree);
-}
-function filterNode(node, tree) {
-  return node === "all" ? null : nodeIn(node, tree);
-}
-function nodeIn(node, tree) {
-  if (node === null || node === void 0) return null;
-  const name = projectOfNode(node);
-  if (name === null) return node === "all" || node === "none" || node === "done" ? node : null;
-  const found = tree.find(name);
-  return found ? projectNodeOf(found.node.name) : null;
-}
-function isFolded(state, name) {
-  return (state.folded ?? []).some((node) => sameNode(node, projectNodeOf(name)));
-}
-function projectsView(input) {
-  const { tree, state } = input;
-  const statuses = input.doc ? projectStatuses(tree, input.doc) : /* @__PURE__ */ new Map();
-  const statusOf3 = (name2) => statuses.get(projectKey(name2)) ?? "waiting";
-  const fixed = input.node === void 0 ? null : nodeIn(input.node, tree);
-  const selected2 = fixed ?? selectedNode(state, tree);
-  const rows = treeRows(tree, state, selected2, statusOf3, (node) => input.doc !== null && nodeReorders(node, statusOf3), hasLooseOpen(input.doc));
-  const parts = input.doc ? sectionsOf(input, input.doc, selected2, statusOf3) : [];
-  const name = projectOfNode(selected2);
-  const placed = name === null ? null : tree.find(name);
-  return {
-    rows,
-    selected: selected2,
-    title: placed ? placed.node.name : selected2 === "none" ? PROJECTS_WORDS.none : selected2 === "done" ? PROJECTS_WORDS.done : PROJECTS_WORDS.all,
-    menu: placed ? projectMenu(refOfPlaced(placed, false), input.doc !== null && hasOwnTasks(input.doc, placed.node.name)) : null,
-    sections: parts,
-    newTask: selected2 === "done" || placed !== null && (placed.node.folder || statusOf3(placed.node.name) === "done") ? null : inInbox(placed?.node.name ?? null),
-    emptyLabel: PROJECTS_WORDS.noTasks,
-    missing: input.doc === null,
-    reorders: input.doc !== null && nodeReorders(selected2, statusOf3)
-  };
-}
-function panelRows(tree, doc, state) {
-  const statuses = doc ? projectStatuses(tree, doc) : /* @__PURE__ */ new Map();
-  const statusOf3 = (name) => statuses.get(projectKey(name)) ?? "waiting";
-  return treeRows(tree, state, selectedNode(state, tree), statusOf3, (node) => doc !== null && nodeReorders(node, statusOf3), hasLooseOpen(doc));
-}
-function hasLooseOpen(doc) {
-  return doc !== null && tasksOf(doc).some((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
-}
-function nodeHeader(node, tree, doc) {
-  const name = projectOfNode(node);
-  const placed = name === null ? null : tree.find(name);
-  if (!placed) return { title: node === "none" ? PROJECTS_WORDS.none : node === "done" ? PROJECTS_WORDS.done : PROJECTS_WORDS.all, menu: null, project: null, closed: node === "done" };
-  const done = doc !== null && projectStatuses(tree, doc).get(projectKey(placed.node.name)) === "done";
-  return {
-    title: placed.node.name,
-    menu: projectMenu(refOfPlaced(placed, false), doc !== null && hasOwnTasks(doc, placed.node.name)),
-    project: placed.node.folder || done ? null : placed.node.name,
-    closed: done
-  };
-}
-function cleared(state) {
-  if (state.selected === void 0) return state;
-  const { selected: _gone, ...rest } = state;
-  return rest;
-}
-function nodeReorders(node, statusOf3) {
-  const name = projectOfNode(node);
-  return node !== "done" && !(name !== null && statusOf3(name) === "done");
-}
-function projectMenu(project, ownTasks) {
-  const locked = !project.folder && ownTasks;
-  return {
-    project,
-    renameLabel: PROJECTS_WORDS.rename,
-    noteLabel: PROJECTS_WORDS.note,
-    note: project.note === null ? null : { link: project.note, name: projectName(project.note.split("|")[0].split("#")[0]) },
-    attachLabel: PROJECTS_WORDS.attach,
-    detachLabel: PROJECTS_WORDS.detach,
-    folder: { label: PROJECTS_WORDS.folder, on: project.folder, disabled: locked, reason: locked ? PROJECTS_WORDS.folderReason : null },
-    delete: {
-      label: PROJECTS_WORDS.deleteProject,
-      title: `Delete “${project.name}”?`,
-      message: PROJECTS_WORDS.deleteMessage,
-      confirm: PROJECTS_WORDS.deleteConfirm,
-      cancel: PROJECTS_WORDS.deleteCancel,
-      destructive: true
-    }
-  };
-}
-function inInbox(project) {
-  return { place: { kind: "list", list: "inbox", group: null, before: null }, project };
-}
-function treeRows(tree, state, selected2, statusOf3, reorders, looseOpen) {
-  const row = (fields) => ({ ...fields, opensOnHover: fields.acceptsTask && !fields.selected && reorders(fields.node) });
-  const rows = [row(fixedRow("all", PROJECTS_WORDS.all, selected2, false, false))];
-  const walk = (nodes, path, depth, done) => {
-    for (const node of nodes) {
-      if (statusOf3(node.name) === "done" !== done) continue;
-      const branch = node.children.filter((child) => statusOf3(child.name) === "done" === done);
-      const folded2 = branch.length > 0 && isFolded(state, node.name);
-      const own = [...path, node.name];
-      const status = statusOf3(node.name);
-      rows.push(row({
-        node: projectNodeOf(node.name),
-        kind: "project",
-        title: node.name,
-        depth,
-        tile: depth === 0,
-        waiting: status === "waiting",
-        muted: status !== "active",
-        status,
-        selected: sameNode(selected2, projectNodeOf(node.name)),
-        hasBranch: branch.length > 0,
-        folded: folded2,
-        project: refOfPlaced({ node, path: own }, false),
-        acceptsTask: !node.folder,
-        canLift: !done,
-        unfoldsOnHover: folded2
-      }));
-      if (!folded2) walk(node.children, own, depth + 1, done);
-    }
-  };
-  walk(tree.roots, [], 0, false);
-  rows.push(row({ ...fixedRow("none", PROJECTS_WORDS.none, selected2, false, true), muted: !looseOpen }));
-  const doneTops = doneRoots(tree, statusOf3);
-  const open = state.doneOpen === true;
-  rows.push(row({ ...fixedRow("done", PROJECTS_WORDS.done, selected2, doneTops.length > 0, false), folded: doneTops.length > 0 && !open }));
-  if (open) for (const top of doneTops) walkDone(top, rows, state, selected2, statusOf3, 1, row);
-  return rows;
-}
-function doneRoots(tree, statusOf3) {
-  return tree.all().filter((placed) => {
-    if (statusOf3(placed.node.name) !== "done") return false;
-    const parent = placed.path.length > 1 ? placed.path[placed.path.length - 2] : null;
-    return parent === null || statusOf3(parent) !== "done";
-  });
-}
-function walkDone(placed, rows, state, selected2, statusOf3, depth, row) {
-  const { node, path } = placed;
-  const folded2 = node.children.length > 0 && isFolded(state, node.name);
-  rows.push(row({
-    node: projectNodeOf(node.name),
-    kind: "project",
-    title: node.name,
-    depth,
-    tile: false,
-    waiting: false,
-    muted: true,
-    status: statusOf3(node.name),
-    selected: sameNode(selected2, projectNodeOf(node.name)),
-    hasBranch: node.children.length > 0,
-    folded: folded2,
-    project: refOfPlaced(placed, false),
-    acceptsTask: !node.folder,
-    canLift: false,
-    unfoldsOnHover: folded2
-  }));
-  if (!folded2) for (const child of node.children) walkDone({ node: child, path: [...path, child.name] }, rows, state, selected2, statusOf3, depth + 1, row);
-}
-function fixedRow(node, title, selected2, hasBranch, acceptsTask) {
-  return { node, kind: node, title, depth: 0, tile: true, waiting: false, muted: node !== "all", status: null, selected: selected2 === node, hasBranch, folded: false, project: null, acceptsTask, canLift: false, unfoldsOnHover: false };
-}
-var STAGE_ORDER = ["inbox", "backlog", "soon", "soonFar", "soonNear", "today", "done"];
-function stageOf(entry) {
-  if (!isOpen(entry.task.status) || entry.section === "done") return "done";
-  return entry.section === "now" ? "today" : entry.section;
-}
-function stageMark(entry, today, boundary) {
-  const place = placeOfTask(entry.section, entry.task, stageOf(entry) !== "done", today, boundary);
-  if (place.kind === "day") return { kind: "date", date: place.date, label: dueLabel(place.date) };
-  return { kind: place.kind };
-}
-function menuFromOf(entry) {
-  if (entry.section === "now") return "day";
-  return entry.section;
-}
-function tasksNaming(doc, name, closed) {
-  return tasksOf(doc).filter((entry) => namesProject(entry.task.projects, name) && (closed ? stageOf(entry) === "done" : stageOf(entry) !== "done"));
-}
-function byStage(entries) {
-  const rank = (entry) => STAGE_ORDER.indexOf(stageOf(entry));
-  return entries.map((entry, i) => ({ entry, i })).sort((a, b) => rank(a.entry) - rank(b.entry) || a.i - b.i).map(({ entry }) => entry);
-}
-function cardOf2(input, entry, from) {
-  const item = input.item(entry);
-  return {
-    item,
-    stage: stageMark(entry, input.today, input.boundary),
-    from,
-    drop: dropOf(item, from),
-    menuFrom: menuFromOf(entry),
-    canDrop: item.open
-  };
-}
-function sectionsOf(input, doc, selected2, statusOf3) {
-  const name = projectOfNode(selected2);
-  const placed = name === null ? null : input.tree.find(name);
-  if (placed) return projectSections(input, doc, placed, statusOf3);
-  if (selected2 === "done") return doneSections(input, doc, statusOf3);
-  if (selected2 === "none") {
-    const loose = tasksOf(doc).filter((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
-    return shown2([part("none", null, [], 0, byStage(loose).map((e) => cardOf2(input, e, null)), inInbox(null))], true);
-  }
-  return allSections(input, doc, statusOf3);
-}
-function allSections(input, doc, statusOf3) {
-  const open = tasksOf(doc).filter((entry) => stageOf(entry) !== "done");
-  const tops = input.tree.roots.filter((node) => statusOf3(node.name) !== "done").map((node) => input.tree.find(node.name));
-  const parts = tops.map((top) => {
-    const branch = input.tree.all().filter((p) => p.path.length >= 1 && projectKey(p.path[0]) === projectKey(top.node.name) && statusOf3(p.node.name) !== "done").map((p) => p.node.name);
-    const cards = byStage(open.filter((entry) => branch.some((name) => namesProject(entry.task.projects, name)))).map((entry) => {
-      const by = entry.task.projects.find((p) => namesProject(branch, p));
-      return cardOf2(input, entry, by === void 0 ? top.node.name : input.tree.find(by)?.node.name ?? by);
-    });
-    return projectPart(`project:${top.node.name}`, top, top.path, 0, cards, inInbox(top.node.name));
-  });
-  const loose = byStage(open.filter((entry) => entry.task.projects.length === 0)).map((e) => cardOf2(input, e, null));
-  return shown2([...parts, part("none", PROJECTS_WORDS.none, [], 0, loose, inInbox(null))], true);
-}
-function projectHistory(input, node) {
-  const name = projectOfNode(node);
-  const placed = name === null ? null : input.tree.find(name);
-  if (!placed || !input.doc) return [];
-  const statuses = projectStatuses(input.tree, input.doc);
-  const statusOf3 = (project) => statuses.get(projectKey(project)) ?? "waiting";
-  if (statusOf3(placed.node.name) === "done") return [];
-  return projectSections(input, input.doc, placed, statusOf3, true);
-}
-function projectSections(input, doc, placed, statusOf3, history = false) {
-  const closed = history || statusOf3(placed.node.name) === "done";
-  const top = placed.path.length;
-  const whole = subprojectsOn(input.state) || placed.node.folder;
-  const branch = whole ? input.tree.all().filter((p) => p.path.length > top && p.path.slice(0, top).every((n, i) => projectKey(n) === projectKey(placed.path[i])) && (closed || statusOf3(p.node.name) !== "done")) : [];
-  const write = (project) => closed ? null : inInbox(project);
-  const own = projectPart(OWN, { ...placed, title: null }, [], 0, byStage(tasksNaming(doc, placed.node.name, closed)).map((e) => cardOf2(input, e, placed.node.name)), write(placed.node.name));
-  const subs = branch.map((p) => projectPart(`project:${p.node.name}`, p, p.path.slice(top), p.path.length - top, byStage(tasksNaming(doc, p.node.name, closed)).map((e) => cardOf2(input, e, p.node.name)), write(p.node.name)));
-  return shown2([own, ...subs], !closed);
-}
-function doneSections(input, doc, statusOf3) {
-  const done = input.tree.all().filter((p) => statusOf3(p.node.name) === "done");
-  return shown2(done.map((p) => part(`project:${p.node.name}`, p.node.name, p.path, p.path.length, tasksNaming(doc, p.node.name, true).map((e) => cardOf2(input, e, p.node.name)), null)), false);
-}
-var OWN = "own";
-function part(key, title, path, depth, cards, newTask2, takes2 = true) {
-  const drawn = cards.map((card) => ({ id: `${key}/${card.item.id}`, ...card }));
-  const rows = drawn.flatMap((card) => [{ id: card.id, item: card.item, level: 0, card, drop: card.drop }, ...subtaskRows(key, card.item, 1, card.from)]);
-  const header = title !== null;
-  return { key, group: header ? key : null, title, header, opens: header, takes: takes2, empty: drawn.length === 0, plate: false, path, depth, cards: drawn, rows, newTask: newTask2 };
-}
-function projectPart(key, placed, path, depth, cards, newTask2) {
-  const { folder, name } = placed.node;
-  if (folder && cards.length === 0) return null;
-  return part(key, placed.title === null ? null : name, path, depth, cards, folder ? null : newTask2, !folder);
-}
-function subtaskRows(key, item, level, from) {
-  if (item.collapsed) return [];
-  return item.subtasks.flatMap((sub) => [{ id: `${key}/${sub.id}`, item: sub, level, card: null, drop: dropOf(sub, from) }, ...subtaskRows(key, sub, level + 1, from)]);
-}
-function shown2(sections, open) {
-  const parts = sections.filter((s) => s !== null);
-  const kept = open ? parts : parts.filter((s) => !s.empty);
-  const untitledAbove = (i) => kept.slice(0, i).some((s) => !s.header && s.takes);
-  return kept.map((s, i) => ({ ...s, plate: s.empty && (s.header || kept.length === 1), opens: s.header && !untitledAbove(i) }));
-}
-function tapped(state, tree, node) {
-  if (node === "all") return cleared(state);
-  const selected2 = chosenNode(state, tree);
-  if (selected2 === null || !sameNode(selected2, node)) return { ...state, selected: node };
-  if (node === "done") return { ...state, doneOpen: !(state.doneOpen ?? false) };
-  const name = projectOfNode(node);
-  if (name === null || !tree.find(name)?.node.children.length) return state;
-  return withFold(state, name, !isFolded(state, name));
-}
-function picked(state, tree, node, wide) {
-  const next = tapped(state, tree, node);
-  const chose = next.selected !== state.selected || node === "all";
-  return !wide && chose && next.panelOpen ? { ...next, panelOpen: false } : next;
-}
-function unfolded2(state, node) {
-  if (node === "done") return state.doneOpen ? state : { ...state, doneOpen: true };
-  const name = projectOfNode(node);
-  return name === null || !isFolded(state, name) ? state : withFold(state, name, false);
-}
-function hovered(state, tree, doc, rows, node) {
-  const row = rows.find((r) => sameNode(r.node, node));
-  if (!row) return state;
-  const open = row.unfoldsOnHover ? unfolded2(state, row.node) : state;
-  return row.opensOnHover ? selected(open, tree, doc, row.node) : open;
-}
-function selected(state, tree, doc, node) {
-  if (node === "all") return cleared(state);
-  const name = projectOfNode(node);
-  const found = name === null ? null : tree.find(name);
-  if (name !== null && !found) return state;
-  let next = { ...state, selected: found ? projectNodeOf(found.node.name) : node };
-  if (!found) return next;
-  for (const above of found.path.slice(0, -1)) next = withFold(next, above, false);
-  if (doc && projectStatuses(tree, doc).get(projectKey(found.node.name)) === "done") next = { ...next, doneOpen: true };
-  return next;
-}
-function withFold(state, name, folded2) {
-  const others = (state.folded ?? []).filter((node) => !sameNode(node, projectNodeOf(name)));
-  return { ...state, folded: folded2 ? [...others, projectNodeOf(name)] : others };
-}
-function renamedIn(state, from, to) {
-  const carry = (node) => sameNode(node, projectNodeOf(from)) ? projectNodeOf(to) : node;
-  return { ...state, ...state.selected !== void 0 && { selected: carry(state.selected) }, ...state.folded && { folded: state.folded.map(carry) } };
-}
-function liveRows(rows, lifted2) {
-  const none2 = rows.findIndex((row) => row.kind === "none");
-  const end = none2 < 0 ? rows.length : none2;
-  const kept = [];
-  let skipping = null;
-  for (let i = 0; i < end; i++) {
-    const row = rows[i];
-    if (row.kind !== "project") continue;
-    if (skipping !== null && row.depth > skipping) continue;
-    skipping = null;
-    if (lifted2 && sameNode(row.node, lifted2)) {
-      skipping = row.depth;
-      continue;
-    }
-    kept.push({ row, index: i });
-  }
-  return { rows: kept.map((k) => k.row), at: (gap) => kept.filter((k) => k.index < Math.min(gap, end)).length };
-}
-function projectsLevels(rows, gap, lifted2) {
-  const live = liveRows(rows, lifted2);
-  const i = live.at(gap);
-  const above = live.rows[i - 1];
-  const below = live.rows[i];
-  return { min: below ? below.depth : 0, max: above ? above.depth + 1 : 0 };
-}
-function projectsGap(rows, gap, depth, lifted2) {
-  const live = liveRows(rows, lifted2);
-  const i = live.at(gap);
-  const { min, max } = projectsLevels(rows, gap, lifted2);
-  const level = Math.max(min, Math.min(max, Math.round(depth)));
-  let parent = null;
-  for (let k = i - 1; k >= 0 && level > 0; k--) {
-    if (live.rows[k].depth === level - 1) {
-      parent = live.rows[k].title;
-      break;
-    }
-  }
-  const below = live.rows[i];
-  const place = { parent, before: below && below.depth === level ? below.title : null };
-  const now = lifted2 ? standing(rows, lifted2) : null;
-  return { place, depth: level, moves: now === null || now.parent !== place.parent || now.before !== place.before };
-}
-function standing(rows, node) {
-  const end = rows.findIndex((row) => row.kind === "none");
-  const tree = rows.slice(0, end < 0 ? rows.length : end).filter((row) => row.kind === "project");
-  const at = tree.findIndex((row) => sameNode(row.node, node));
-  if (at < 0) return null;
-  const depth = tree[at].depth;
-  const parent = depth === 0 ? null : tree.slice(0, at).reverse().find((row) => row.depth === depth - 1)?.title ?? null;
-  const next = tree.slice(at + 1).find((row) => row.depth <= depth);
-  return { parent, before: next && next.depth === depth ? next.title : null };
-}
-var PROJECTS_HOVER_MS = 600;
-var PROJECTS_INDENT = 12;
-function projectsDrop(rows, gap, shift, lifted2) {
-  const own = lifted2 ? rows.find((row) => sameNode(row.node, lifted2))?.depth : void 0;
-  const live = liveRows(rows, lifted2);
-  const above = live.rows[live.at(gap) - 1];
-  const base = own ?? above?.depth ?? 0;
-  return projectsGap(rows, gap, base + Math.round(shift / PROJECTS_INDENT), lifted2);
-}
-
-// core/application/viewModes.ts
-var VIEW_WORDS = {
-  twoColumns: "Two columns",
-  columns: "Columns",
-  allColumns: "All columns",
-  rows: "Rows",
-  byProject: "By project"
-};
-var SUBPROJECTS_WORD = "Subprojects";
-var ICONS = { twoColumns: "columns-2", allColumns: "columns-4", rows: "rows-3", byProject: "folder-tree" };
-var ROW_LISTS = ["inbox", "backlog", "soon", "day"];
-var SPLIT_ROW_LISTS = ["inbox", "backlog", "soonFar", "soonNear", "day"];
-function rowLists(split2) {
-  return split2 ? SPLIT_ROW_LISTS : ROW_LISTS;
-}
-function offered(ask) {
-  const rows = ask.rows ? ["rows"] : [];
-  if (ask.note) return [...rows, "byProject"];
-  return ["twoColumns", ...ask.wide ? ["allColumns"] : [], ...rows, "byProject"];
-}
-function defaultMode(ask) {
-  return ask.note ? offered(ask)[0] : "twoColumns";
-}
-function keptMode(state, ask) {
-  return ask.note ? state.noteView : state.view;
-}
-function viewContext(node, mode, note, subprojects = true) {
-  const base = note ? ["note", mode] : ["screen", node, mode];
-  return JSON.stringify(subprojects ? base : [...base, "own"]);
-}
-function viewPlates(node, mode, split2 = false) {
-  const plate = node !== null || mode === "rows" ? PROJECTS_WORDS.noTasks : null;
-  const parts = split2 ? { soonFar: plate, soonNear: plate } : {};
-  return { inbox: plate, backlog: plate, soon: plate, ...parts, day: plate };
-}
-function viewChoice(state, ask) {
-  const modes = offered(ask);
-  const kept = keptMode(state, ask);
-  const chosen = kept !== void 0 && modes.includes(kept) ? kept : defaultMode(ask);
-  const mode = ask.closed && ask.node !== null ? "byProject" : chosen;
-  const label = (m) => m === "twoColumns" && !ask.wide ? VIEW_WORDS.columns : VIEW_WORDS[m];
-  const options = modes.map((m) => ({ mode: m, label: label(m), icon: ICONS[m], checked: m === chosen }));
-  const plates = viewPlates(ask.node, mode, ask.split === true);
-  const ribbon = mode === "twoColumns" && !ask.note;
-  const subprojects = ask.branches ? { label: SUBPROJECTS_WORD, checked: subprojectsOn(state) } : null;
-  return {
-    mode,
-    chosen,
-    modes: options,
-    icon: ICONS[chosen],
-    wheel: mode === "twoColumns",
-    ribbon,
-    source: mode === "byProject" ? "projectsScreen" : "screen",
-    rows: mode === "rows" ? rowLists(ask.split === true) : [],
-    emptyLabel: PROJECTS_WORDS.noTasks,
-    plates,
-    layout: viewLayout(mode, ask.note, ask.title, ask.split === true),
-    context: viewContext(ask.node, mode, ask.note, subprojects?.checked ?? true),
-    subprojects
-  };
-}
-function firstViewOf(state, wide, note, title, branches, rows, split2 = false) {
-  const node = note ? "note" : state.selected === void 0 || state.selected === "all" ? null : state.selected;
-  return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches, rows, split: split2 });
-}
-function toggledSubprojects(state) {
-  return { ...state, subprojects: !subprojectsOn(state) };
-}
-function withMode(state, mode) {
-  const { filteredView: _old, ...rest } = state;
-  return { ...rest, view: mode };
-}
-function viewEntryLists(mode, spot, split2 = false) {
-  if (mode === "byProject") return ["projects"];
-  if (mode === "twoColumns") return shownLists(spot === "done" ? "inbox" : placeOfSplit(spot, split2), split2);
-  return rowLists(split2);
-}
-
-// core/application/viewLayout.ts
-function soonColumns(split2) {
-  return split2 ? ["soonFar", "soonNear"] : ["soon"];
-}
-function viewLayout(mode, note, title, split2 = false) {
-  const of = (lists) => lists.map((list) => ({ list, title: title(list) }));
-  const timeline = note ? [] : [{ id: "timeline", lists: [], width: "rest" }];
-  const lead = note ? "rest" : "list";
-  const still = { mode, swipe: "none", divider: !note };
-  const soon = (width) => soonColumns(split2).map((list) => ({ id: list, lists: of([list]), width }));
-  if (mode === "twoColumns") {
-    return {
-      mode,
-      swipe: "pages",
-      divider: true,
-      stack: null,
-      columns: [{ id: "inbox", lists: of(["inbox", "backlog"]), width: "half" }, ...soon("half"), { id: "day", lists: of(["day"]), width: "list" }, ...timeline]
-    };
-  }
-  if (mode === "allColumns") {
-    return {
-      ...still,
-      stack: null,
-      columns: [{ id: "inbox", lists: of(["inbox", "backlog"]), width: "list" }, ...soon("list"), { id: "day", lists: of(["day"]), width: "list" }, ...timeline]
-    };
-  }
-  const rows = rowLists(split2);
-  if (mode === "rows") return { ...still, stack: { lists: rows, scrolls: !note }, columns: [{ id: "rows", lists: of(rows), width: lead }, ...timeline] };
-  return { ...still, stack: null, columns: [{ id: "projects", lists: [{ list: "projects", title: null }], width: lead }, ...timeline] };
-}
-function layoutWidths(layout, share, viewWidth, dividerWidth) {
-  if (layout.swipe === "pages") return null;
-  if (!layout.divider) return { widths: layout.columns.map(() => viewWidth / layout.columns.length), divider: null };
-  if (layout.mode === "allColumns") {
-    const lists = layout.columns.length - 1;
-    const all2 = allColumnsWidths(share, viewWidth, dividerWidth, lists);
-    const at = (width) => allColumnsDividerAt(width, dividerWidth, lists);
-    return {
-      widths: [...Array(lists).fill(all2.width), Math.max(0, viewWidth - lists * dividerWidth - lists * all2.width)],
-      divider: { width: at(all2.width), min: at(all2.min), max: at(all2.max), center: at(all2.center) }
-    };
-  }
-  const list = listWidths(share, viewWidth, dividerWidth);
-  return { widths: [list.width, viewWidth - dividerWidth - list.width], divider: list };
-}
-function layoutShareAt(layout, at, viewWidth, dividerWidth) {
-  if (layout.swipe === "pages" || !layout.divider) return null;
-  if (layout.mode === "allColumns") {
-    const lists = layout.columns.length - 1;
-    return allColumnsShare(allColumnsWidthAt(at, dividerWidth, lists), viewWidth, dividerWidth, lists);
-  }
-  return listShareOf(at, viewWidth, dividerWidth);
-}
-
 // core/application/projectsCarry.ts
 function panelReason(state) {
   if (state.panelOpen === true) return "button";
@@ -7192,7 +7198,7 @@ function carriedAt(state, at, now, tree, doc) {
   const over = carry.over && sameNode2(carry.over.node, at.node) ? carry.over : { node: at.node, since: now, done: false };
   if (!over.done && acts) {
     if (now - over.since >= PROJECTS_HOVER_MS) {
-      const moved2 = carry.plus === true ? unfolded2(next, row.node) : hovered(next, tree, doc, rows, row.node);
+      const moved2 = carry.plus === true ? unfolded(next, row.node) : hovered(next, tree, doc, rows, row.node);
       return { state: { ...moved2, carry: { ...moved2.carry, over: { ...over, done: true } } }, wait };
     }
     wait = least(wait, PROJECTS_HOVER_MS - (now - over.since));
@@ -9445,14 +9451,14 @@ var TaskReads = class {
       answer: (s) => {
         const item = this.itemOf(s.today, s.doc);
         const screen = this.screen(s, s.today);
-        const columns = { today: [...screen.day.list, ...screen.day.slotted], soon: [...screen.soon, ...screen.soonNear ?? [], ...screen.soonFar ?? []] };
+        const columns = { today: [...screen.day.list, ...screen.day.slotted], soon: [...screen.soon, ...screen.soonFar ?? [], ...screen.soonNear ?? []] };
         return { today: s.today, lists: lists((key) => s.doc.tasks(key).map(item)), columns };
       }
     };
   }
-  /** Soon's tasks without a date; split, the near part's then the far part's. */
+  /** Soon's tasks without a date; split, the far part's then the near part's. */
   soonWithoutDateView({ doc, today }) {
-    const parts = doc.soonSplit() ? ["soonNear", "soonFar"] : [];
+    const parts = doc.soonSplit() ? ["soonFar", "soonNear"] : [];
     return [...soonWithoutDate(doc), ...parts.flatMap((part2) => soonWithoutDate(doc, part2).filter((e) => e.section === part2))].map(this.itemOf(today, doc));
   }
   inboxView({ doc, today }) {
@@ -11545,7 +11551,7 @@ var KEPT_TASKS = {
   /** `pickProjectNode` on a wide screen. */
   tapProjectNode: (c, [node]) => c.keepProjectsScreen(tapped(c.projectsScreen, c.tree(), node)),
   /** A folded branch opened without choosing its node. */
-  unfoldProjectNode: (c, [node]) => c.keepProjectsScreen(unfolded2(c.projectsScreen, node)),
+  unfoldProjectNode: (c, [node]) => c.keepProjectsScreen(unfolded(c.projectsScreen, node)),
   /** A held card's pause over a row, as `carryAt` acts on it. */
   hoverProjectNode: (c, [node]) => {
     const doc = c.hasTasks() ? c.snapshot().doc : null;
@@ -11569,6 +11575,8 @@ var DAYS = {
   relation: (c, [date]) => dayRelation(date, c.rules.today()),
   step: (_c, [date, days]) => addDays(date, days),
   stepFunnel: (c, [from, shift]) => stepFunnel(from, shift, c.rules.today(), c.settings.soonSplit),
+  funnelPlaceShowing: (c, [column, spot]) => funnelPlaceShowing(column, spot, c.settings.soonSplit),
+  viewEntryLists: (c, [mode, spot]) => viewEntryLists(mode, spot, c.settings.soonSplit),
   openAt: (c, [date]) => dayOpening(date, boundaryOf2(c), c.rules.today(), c.now, c.settings.scrollToHour),
   week: (c, [which]) => weekOf(c.rules.today(), which === "next" ? "next" : "this"),
   days: (_c, [from, count]) => daysFrom(from, count),

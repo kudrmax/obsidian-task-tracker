@@ -190,6 +190,15 @@ describe("the funnel with Soon split", () => {
 		expect(days.stepFunnel({ mode: "soonFar", date: T }, -1)).toEqual({ mode: "inbox", date: T });
 	});
 
+	it("brings a list into sight and names the lists a field stands in by the setting, nothing handed in", () => {
+		const { days } = service();
+		expect(days.funnelPlaceShowing("soonNear", "inbox")).toBe("soonFar");
+		expect(days.viewEntryLists("twoColumns", "soonFar")).toEqual(["soonFar", "soonNear"]);
+		const whole = service({ soonSplit: false }).days;
+		expect(whole.funnelPlaceShowing("day", "inbox")).toBe("soon");
+		expect(whole.viewEntryLists("twoColumns", "inbox")).toEqual(["inbox", "backlog", "soon"]);
+	});
+
 	it("keeps a place the device saved under the other Soon as the one it stands for", async () => {
 		const { tasks } = service();
 		await tasks.setFunnelPlace("soon");

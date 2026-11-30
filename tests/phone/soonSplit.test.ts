@@ -27,6 +27,12 @@ describe("the door with Soon split", () => {
 		expect(result(callDoor("days.stepFunnel", [{ mode: "inbox", date: T }, 1], context(WHOLE)))).toEqual({ mode: "soon", date: T });
 	});
 
+	it("days.funnelPlaceShowing and days.viewEntryLists follow the setting", () => {
+		expect(result(callDoor("days.funnelPlaceShowing", ["soonNear", "inbox"], context(SPLIT)))).toBe("soonFar");
+		expect(result(callDoor("days.viewEntryLists", ["twoColumns", "soonFar"], context(SPLIT)))).toEqual(["soonFar", "soonNear"]);
+		expect(result(callDoor("days.funnelPlaceShowing", ["day", "inbox"], context(WHOLE)))).toBe("soon");
+	});
+
 	it("capture offers both parts and writes into the one named; Soon means the near part", () => {
 		expect(result(callDoor("capture.lists", [], context(SPLIT)))).toEqual([
 			{ list: "inbox", name: "Inbox" },

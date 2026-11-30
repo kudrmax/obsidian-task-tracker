@@ -200,3 +200,21 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
     the ribbon stands there at once, without a glide.
 29. swift: By project's stage marks are read out to VoiceOver with the lists' names from the settings (`FunnelModel.names`),
     the parts' too, never fixed words.
+30. backend: A Soon part renamed in the settings (`setSection("soonFar" | "soonNear", name)`) renames its `###` heading
+    under `## Soon` in the tasks file before the setting changes, so its tasks never move; whole Soon too (its part
+    headings are text then, renamed all the same, so switching on later finds them). The name is trimmed; a blank or
+    the same one writes nothing. The rename is no step of undo: undo can't take the setting back, and a heading
+    undone alone would scramble the parts. The plugin gets the settings service from the core (`Core.settings`,
+    wired to the tasks file); the door renames in the same call and answers both `settings` and `tasks`.
+31. backend: Renaming a `##` list (Inbox, Now, Soon, Backlog, Done) stays as it was: the file is not touched, the old
+    heading reads as no list (its tasks are off the screens until renamed back), the next read writes an empty
+    `## <new name>` at the file's end, and tasks written meanwhile land there. Nothing moves between lists; it is a
+    separate defect for Max to decide, not this feature's.
+32. backend: Split Soon switched on over a Soon without part headings writes nothing at once; every Soon task reads as
+    This week's, and the next write to the file puts both headings at Soon's end and moves the tasks under This week
+    (`####` sections by name; an old `###` line stays as text). Switched off, nothing moves. Contract and door say so.
+33. backend: `DayService.funnelPlaceShowing(column, spot)` and `DayService.viewEntryLists(mode, spot)` (door `days.*`)
+    read Soon whole or split from the settings, as `stepFunnel` does; the frontends call them instead of the pure rules
+    with `split` handed in (those keep answering).
+34. backend: Soon's undated tasks (`soonWithoutDateView`) and the assistant's Soon column list This month before This
+    week (Decision 9).
