@@ -1390,7 +1390,7 @@ export interface TaskService {
 	screen(date: LocalDate, filter?: ProjectsNodeId | null): Promise<ScreenView>;
 	/** The day's list and timeline as `screen(date, filter).day` reads them. */
 	dayView(date: LocalDate, filter?: ProjectsNodeId | null): Promise<DayView>;
-	/** The Soon column: Soon tasks without a due date and without a slot, in file order. */
+	/** The Soon column: Soon tasks without a due date and without a slot, in file order; Soon split, This month's then This week's. */
 	soonWithoutDateView(): Promise<readonly TaskItem[]>;
 	/** Every Inbox task, in file order: none has a due date or a slot (spec §4.4, rule 3). */
 	inboxView(): Promise<readonly TaskItem[]>;

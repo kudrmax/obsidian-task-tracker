@@ -384,15 +384,15 @@ export class TaskReads {
 			answer: (s) => {
 				const item = this.itemOf(s!.today, s!.doc);
 				const screen = this.screen(s!, s!.today);
-				const columns = { today: [...screen.day.list, ...screen.day.slotted], soon: [...screen.soon, ...(screen.soonNear ?? []), ...(screen.soonFar ?? [])] };
+				const columns = { today: [...screen.day.list, ...screen.day.slotted], soon: [...screen.soon, ...(screen.soonFar ?? []), ...(screen.soonNear ?? [])] };
 				return { today: s!.today, lists: lists((key) => s!.doc.tasks(key).map(item)), columns };
 			},
 		};
 	}
 
-	/** Soon's tasks without a date; split, the near part's then the far part's. */
+	/** Soon's tasks without a date; split, the far part's then the near part's. */
 	soonWithoutDateView({ doc, today }: Snapshot): readonly TaskItem[] {
-		const parts: readonly ("soonNear" | "soonFar")[] = doc.soonSplit() ? ["soonNear", "soonFar"] : [];
+		const parts: readonly ("soonFar" | "soonNear")[] = doc.soonSplit() ? ["soonFar", "soonNear"] : [];
 		return [...soonWithoutDate(doc), ...parts.flatMap((part) => soonWithoutDate(doc, part).filter((e) => e.section === part))].map(this.itemOf(today, doc));
 	}
 

@@ -79,6 +79,12 @@ describe("the screen with Soon split", () => {
 		expect(far.groups.map((g) => g.name)).toEqual([null, "Not processed"]);
 	});
 
+	it("reads Soon's tasks without a date, and the assistant's Soon column, This month first", async () => {
+		const { tasks } = service();
+		expect(titles(await tasks.soonWithoutDateView())).toEqual(["Start the blog", "Think about events", "Reply to Vanya", "Call mom"]);
+		expect(titles((await tasks.listed()).columns.soon)).toEqual(["Start the blog", "Think about events", "Reply to Vanya", "Call mom"]);
+	});
+
 	it("a later day's column is the near part's, with that day", async () => {
 		const { tasks } = service();
 		expect(tasks.dayColumn("2026-12-02")).toEqual({ list: "soonNear", date: "2026-12-02", sections: true });
