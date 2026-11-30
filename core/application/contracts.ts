@@ -911,6 +911,27 @@ export interface ProjectsScreenState {
 	readonly folded?: readonly ProjectsNodeId[];
 	/** Done's branch, the done projects, is shown: folded until tapped open. */
 	readonly doneOpen?: boolean;
+	/** The topic filter (`setTopicFilter`): on top of the node chosen, until the cross. */
+	readonly topic?: TopicFilterState;
+}
+
+/**
+ * The topic filter as the device keeps it, plain data: Max's words, and the tasks found for them. The screen shows only the
+ * trees holding a found task, each whole; with a node chosen, only those of its tasks. The service follows the tasks by
+ * their ids while it runs; a service made anew finds them again by their lines, and drops the ones no line names.
+ */
+export interface TopicFilterState {
+	/** The topic as Max typed it: the header's title. */
+	readonly text: string;
+	/** Counts the topics set on this device: the filter's context (`ProjectFilter.node`) changes with each. */
+	readonly run: number;
+	readonly found: readonly TopicTask[];
+}
+
+/** A task of the topic: its id (`TaskItem.id`) while the service runs, and its line as the file last had it. */
+export interface TopicTask {
+	readonly id: string;
+	readonly line: string;
 }
 
 /**
@@ -1216,13 +1237,16 @@ export interface SubprojectsOption {
 
 /** The node the funnel is filtered by, and what is drawn over its tasks. */
 export interface ProjectFilter {
-	/** What `screen`, `drop`, `dropPreview`, `landing`, `createInPlace` and the quick entry (`EntryLook.filter`) take as their filter. */
+	/**
+	 * What `screen`, `drop`, `dropPreview`, `landing`, `createInPlace`, `projectsScreen` and the quick entry (`EntryLook.filter`)
+	 * take as their filter: the node chosen, or with a topic on the topic's context over it, which those calls read as both.
+	 */
 	readonly node: ProjectsNodeId;
-	/** The node's name, big over the tasks: the project's, «All», «No project», «Done». */
+	/** The node's name, big over the tasks: the project's, «All», «No project», «Done»; with a topic on, the topic. */
 	readonly title: string;
-	/** The project's menu, the title tapped (`ProjectsView.menu`); null for All, No project and Done. */
+	/** The project's menu, the title tapped (`ProjectsView.menu`); null for All, No project, Done and a topic. */
 	readonly menu: ProjectMenu | null;
-	/** The cross beside the title clears the filter (`clearProjectFilter`): the main screen's; never a note's. */
+	/** The cross beside the title clears what the title names (`clearFilter`): the main screen's; never a note's. */
 	readonly clearable: boolean;
 	/** The project a task typed under the filter is given (the quick entry starts with it); null for All, No project, Done, a folder and a done project. */
 	readonly project: string | null;
@@ -1635,8 +1659,16 @@ export interface TaskService {
 	 * `firstView` (and a service made anew) drop a carry or a name left by a screen gone mid-gesture, as let go nowhere.
 	 */
 	firstPlace(): FunnelPlaceOf;
-	/** The cross beside the filter's title: no node chosen, every task shows. Kept on the device. */
+	/** Every filter of the main screen off: no node chosen, no topic, every task shows (a find the filter hides, `FoundPlace.clearsFilter`). Kept on the device. */
 	clearProjectFilter(): Promise<void>;
+	/** The cross beside the filter's title: the topic off while one is on (the node chosen stays), else the node. Kept on the device. */
+	clearFilter(): Promise<void>;
+	/**
+	 * The topic filter on: `text` over the header, the tasks `taskIds` names (`TaskItem.id`) and the trees holding them shown,
+	 * on top of the node chosen. The set stays through renames, moves and nesting; a task made while it is on joins it. An
+	 * empty set, or a blank text, takes the topic off. Kept on the device (`ProjectsScreenState.topic`).
+	 */
+	setTopicFilter(text: string, taskIds: readonly string[]): Promise<void>;
 	/** The projects button: the panel opened or closed. Kept on the device. */
 	setProjectsPanel(open: boolean): Promise<void>;
 	/** A mode of the view button's menu: kept for the screen as it is, with a filter or without, each its own. Kept on the device. */

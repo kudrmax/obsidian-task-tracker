@@ -72,7 +72,7 @@ import {
 import type { SectionOffer } from "./sections";
 import { type Clock, memoryProjectsScreen, NO_PROJECTS, type Projects, type ProjectsScreenStore, type SettingsStore, type TaskFileStore } from "./ports";
 import { ProjectIndex, projectTreeOf } from "./projects";
-import { cleared, picked, projectOfNode, renamedIn, selected } from "./projectsScreen";
+import { everyFilterCleared, filterCleared, picked, projectOfNode, renamedIn, selected } from "./projectsScreen";
 import { toggledSubprojects, withMode } from "./viewModes";
 import { carriedAt, carryEnded, carryStarted, gestureGone, nameEnded } from "./projectsCarry";
 import { funnelPlaceOf, type FunnelPlace } from "./screenPlaces";
@@ -87,6 +87,7 @@ import { TaskIdentity } from "./TaskIdentity";
 import type { ResizeEdge, StretchSpan } from "./TimelineSpans";
 import { snapMinute } from "./snapGrid";
 import { SnapshotReader } from "./SnapshotReader";
+import { topicCleared, topicFollowed, topicLines, topicRestored, topicStarted } from "./topicFilter";
 import type { ListedTasks } from "./assistant/tasks";
 
 /** The file's text read last, normalized: `changed` when normalizing it changes what the file says. */
@@ -110,6 +111,8 @@ export class TaskServiceImpl implements TaskService {
 	private unsubscribeSettings: (() => void) | null = null;
 	private unsubscribeProjects: (() => void) | null = null;
 	private normalized: Normalized | null = null;
+	/** The document the topic's tasks were last followed in; null until the first read, which finds them again by their lines. */
+	private topicDoc: TaskDocument | null = null;
 	private readonly rules: TaskRules;
 	private readonly reads: TaskReads;
 	private readonly writes: TaskWrites;
@@ -258,7 +261,17 @@ export class TaskServiceImpl implements TaskService {
 	}
 
 	async clearProjectFilter(): Promise<void> {
-		this.keepScreen(cleared(this.projectsScreenStore.get()));
+		this.keepScreen(everyFilterCleared(this.projectsScreenStore.get()));
+	}
+
+	async clearFilter(): Promise<void> {
+		this.keepScreen(filterCleared(this.projectsScreenStore.get()));
+	}
+
+	async setTopicFilter(text: string, taskIds: readonly string[]): Promise<void> {
+		const s = await this.snapshotOrNull();
+		const state = this.projectsScreenStore.get();
+		this.keepScreen(s ? topicStarted(state, text, taskIds, s.doc) : topicCleared(state));
 	}
 
 	async setProjectsPanel(open: boolean): Promise<void> {
@@ -833,6 +846,7 @@ export class TaskServiceImpl implements TaskService {
 	 */
 	private async mutate(operation: Operation | null, record = true): Promise<DocChange | null> {
 		if (!operation) return null;
+		if (this.topicDoc === null && this.projectsScreenStore.get().topic) await this.snapshotOrNull();
 		const at = this.rules.moment();
 		let failure: unknown = null;
 		let change = null as { before: string; written: TextChange; ids: ReadonlyMap<number, string> } | null;
@@ -852,6 +866,8 @@ export class TaskServiceImpl implements TaskService {
 		const { before, written, ids } = change;
 		this.normalized = { text: written.text, today: at.today, reading: at.reading, doc: written.after, changed: false };
 		if (record) this.history?.record(before, written.text, { before: ids, after: this.rules.idsOf(written.text) });
+		this.keepScreen(topicFollowed(this.projectsScreenStore.get(), written.before, written.after));
+		this.topicDoc = written.after;
 		return { before: written.before, after: written.after };
 	}
 
@@ -865,7 +881,18 @@ export class TaskServiceImpl implements TaskService {
 		const at = this.rules.moment();
 		const text = await this.store.read();
 		if (text === null) return null;
-		return { text, doc: this.normalizedOf(text, at).doc, today: at.today, boundary: at.boundary };
+		const { doc } = this.normalizedOf(text, at);
+		this.followTopic(doc);
+		return { text, doc, today: at.today, boundary: at.boundary };
+	}
+
+	/** The topic's tasks in `doc`: found again by their lines at the first read, their lines followed after (`TopicFilterState`). */
+	private followTopic(doc: TaskDocument): void {
+		if (doc === this.topicDoc) return;
+		const state = this.projectsScreenStore.get();
+		const followed = this.topicDoc === null ? topicRestored(state, doc) : topicLines(state, doc);
+		this.topicDoc = doc;
+		if (followed !== state) this.projectsScreenStore.set(followed);
 	}
 
 	/** The text parsed and normalized, kept until the text, the day or the settings it is read by change. */

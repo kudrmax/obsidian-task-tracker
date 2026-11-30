@@ -2,6 +2,7 @@ import type { DropColumn, PerColumn, ProjectsNodeId, ProjectsScreenState, Subpro
 import type { EntryList, FunnelSpot } from "./screenPlaces";
 import { placeOfSplit, shownLists } from "./screenPlaces";
 import { PROJECTS_WORDS, subprojectsOn } from "./projectsScreen";
+import { topicNode } from "./topicFilter";
 import { viewLayout } from "./viewLayout";
 
 /** The words and icons of the view modes, the same in every frontend; the icon a Lucide name the Swift app maps to its symbol. */
@@ -126,8 +127,9 @@ export function viewChoice(state: ProjectsScreenState, ask: ViewAsk): ViewChoice
  * unknown, none).
  */
 export function firstViewOf(state: ProjectsScreenState, wide: boolean, note: boolean, title: ViewAsk["title"], branches: boolean, rows: boolean, split = false): ViewChoice {
-	const node = note ? "note" : state.selected === undefined || state.selected === "all" ? null : state.selected;
-	return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches, rows, split });
+	const chosen = note ? "note" : state.selected === undefined || state.selected === "all" ? null : state.selected;
+	const node = !note && state.topic ? topicNode(state.topic, chosen) : chosen;
+	return viewChoice(state, { node, closed: chosen === "done", wide, note, title, branches: !note && branches, rows, split });
 }
 
 /** The state with the Subprojects row's check turned over. */

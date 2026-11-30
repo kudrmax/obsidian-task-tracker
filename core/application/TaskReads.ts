@@ -59,7 +59,8 @@ import { ProjectIndex, projectTreeOf } from "./projects";
 import type { DropTo, FoundAsk, FoundPlace, FunnelView, ProjectFilter, ProjectNote, ProjectRef, ProjectsNodeId, ProjectsScreenState, ProjectsView } from "./contracts";
 import { ProjectTree } from "../domain/ProjectTree";
 import { chosenNode, filterNode, nodeHeader, panelRows, projectHistory, PROJECTS_WORDS, projectNodeOf, projectOfNode, projectsView, subprojectsOn } from "./projectsScreen";
-import { filterTest, hasSubprojects, noteProject } from "./projectFilter";
+import { filterTest, hasSubprojects, noteProject, type TaskTest } from "./projectFilter";
+import { topicFound, topicNode, topicShows } from "./topicFilter";
 import { firstViewOf, viewChoice } from "./viewModes";
 import { panelReason } from "./projectsCarry";
 import { funnelPlaceOf } from "./screenPlaces";
@@ -169,6 +170,7 @@ export class TaskReads {
 		const levels = this.itemLevels(new ProjectIndex(tree), false);
 		const today = s?.today ?? this.today();
 		const boundary = s?.boundary ?? this.rules.moment().boundary;
+		const found = topicFound(node, this.source.screen());
 		return projectsView({
 			doc: s?.doc ?? null,
 			tree,
@@ -178,6 +180,7 @@ export class TaskReads {
 			item: (entry) => toItem(entry, today, levels, null, boundary),
 			listName: (list) => this.listName(list),
 			...(node !== undefined && { node }),
+			...(found !== null && { shows: topicShows(found) }),
 		});
 	}
 
@@ -190,17 +193,18 @@ export class TaskReads {
 		const state = this.source.screen();
 		const tree = s ? projectTreeOf(s.doc) : ProjectTree.EMPTY;
 		const node = chosenNode(state, tree);
-		const filter = node === null ? null : this.filterOf(node, tree, s?.doc ?? null, true);
+		const context = state.topic ? topicNode(state.topic, node) : node;
+		const filter = context === null ? null : this.filterOf(context, tree, s?.doc ?? null, true);
 		const closed = node !== null && nodeHeader(node, tree, s?.doc ?? null).closed;
-		const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows, split: this.split() });
+		const view = viewChoice(state, { node: context, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows, split: this.split() });
 		const reason = panelReason(state);
 		return {
 			filter,
 			view,
 			panel: { rows: panelRows(tree, s?.doc ?? null, state), open: reason !== null, reason, docked: wide, dimCloses: reason === "button" && !wide, missing: s === null },
 			plus: plusOf(view.mode, reason !== null),
-			topRow: node !== null || view.mode !== "twoColumns",
-			searchPaths: searchShowsPaths(node),
+			topRow: context !== null || view.mode !== "twoColumns",
+			searchPaths: searchShowsPaths(context),
 			place: funnelPlaceOf(state.place, this.split()),
 		};
 	}
@@ -264,17 +268,31 @@ export class TaskReads {
 	}
 
 	filterHides({ doc }: Snapshot, item: TaskItem, filter: ProjectsNodeId | null): boolean {
+		const shows = this.shownTest(filter, doc);
+		const entry = this.rules.named(doc, item.key) ?? doc.find(item.key.section, item.key.index, item.key.path);
+		if (shows === null || !entry) return false;
+		const top = entry.path.length === 0 ? entry : doc.find(entry.section, entry.index, []);
+		return top !== undefined && !shows(top);
+	}
+
+	/**
+	 * Which tasks at the top of their trees `filter` lets through, each with its whole tree: the node's (`filterTest`), and
+	 * under a topic's context only the trees holding a task of the topic (`topicShows`), both at once; null: every one.
+	 */
+	shownTest(filter: ProjectsNodeId | null | undefined, doc: TaskDocument): TaskTest | null {
 		const tree = projectTreeOf(doc);
 		const node = filterNode(filter, tree);
-		const entry = this.rules.named(doc, item.key) ?? doc.find(item.key.section, item.key.index, item.key.path);
-		if (node === null || !entry) return false;
-		const top = entry.path.length === 0 ? entry : doc.find(entry.section, entry.index, []);
-		return top !== undefined && !filterTest(node, tree, doc, this.subprojects())(top);
+		const found = topicFound(filter, this.source.screen());
+		const byNode = node === null ? null : filterTest(node, tree, doc, this.subprojects());
+		const byTopic = found === null ? null : topicShows(found);
+		if (byNode === null || byTopic === null) return byNode ?? byTopic;
+		return (entry) => byNode(entry) && byTopic(entry);
 	}
 
 	private filterOf(node: ProjectsNodeId, tree: ProjectTree, doc: TaskDocument | null, clearable: boolean): ProjectFilter {
 		const { title, menu, project } = nodeHeader(node, tree, doc);
-		return { node, title, menu, clearable, project, emptyLabel: PROJECTS_WORDS.noTasks };
+		const topic = topicFound(node, this.source.screen()) === null ? null : this.source.screen().topic!;
+		return { node, title: topic?.text ?? title, menu: topic ? null : menu, clearable, project, emptyLabel: PROJECTS_WORDS.noTasks };
 	}
 
 	priorityLevels(): readonly PriorityLevel[] {
@@ -738,9 +756,8 @@ export class TaskReads {
 	 * task, and how each is drawn, without the folder mark under a project.
 	 */
 	private filtered({ doc, today }: Snapshot, filter?: ProjectsNodeId | null): { readonly shows: (entry: TaskEntry) => boolean; readonly item: (entry: TaskEntry) => TaskItem } {
-		const tree = projectTreeOf(doc);
-		const node = filterNode(filter, tree);
-		const shows = node === null ? () => true : filterTest(node, tree, doc, this.subprojects());
+		const node = filterNode(filter, projectTreeOf(doc));
+		const shows = this.shownTest(filter, doc) ?? (() => true);
 		return { shows, item: this.itemOf(today, doc, node === null || projectOfNode(node) === null) };
 	}
 

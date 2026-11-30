@@ -40,7 +40,7 @@ import { isFolder } from "../domain/ProjectWrites";
 import { dayColumn } from "../domain/Days";
 import { projectTreeOf } from "./projects";
 import { filterNode, projectOfNode } from "./projectsScreen";
-import { afterShown, filterTest, shownUnder } from "./projectFilter";
+import { afterShown, shownUnder, type TaskTest } from "./projectFilter";
 import type { CarryState, ProjectsNodeId } from "./contracts";
 import type { ReadDrop } from "./drops";
 
@@ -97,7 +97,7 @@ export class TaskWrites {
 				place.kind === "projects"
 					? this.createInProjects(text, priority, place, repeat, labels, project)
 					: filter !== null && filter !== undefined && !this.rules.isBlank(text)
-						? (doc, today, settings, boundary) => this.rules.placeNew(text, priority, shownPlace(doc, place, filter, today, this.reads.subprojects()), repeat, labels, project)(doc, today, settings, boundary)
+						? (doc, today, settings, boundary) => this.rules.placeNew(text, priority, shownPlace(doc, place, this.reads.shownTest(filter, doc), today), repeat, labels, project)(doc, today, settings, boundary)
 						: this.rules.createInPlace(text, priority, place, repeat, labels, project),
 				description,
 			),
@@ -548,11 +548,10 @@ export class TaskWrites {
 
 	/** A drop at a section's end of a filtered list: right after the last task of the section the filter shows (`afterShown`). */
 	private shownDrop(s: Snapshot, read: Extract<ReadDrop, { readonly kind: "group" }>, filter: ProjectsNodeId, tasks: readonly DroppedTask[]): ReadDrop {
-		const tree = projectTreeOf(s.doc);
-		const node = filterNode(filter, tree);
-		if (node === null) return read;
+		const shows = this.reads.shownTest(filter, s.doc);
+		if (shows === null) return read;
 		const carried = new Set(tasks.map((task) => this.rules.entryOf(s.doc, task.key).id));
-		return { ...read, before: afterShown(s.doc, read.list, read.group, filterTest(node, tree, s.doc, this.reads.subprojects()), carried) };
+		return { ...read, before: afterShown(s.doc, read.list, read.group, shows, carried) };
 	}
 
 	/**
@@ -616,11 +615,8 @@ export class TaskWrites {
 }
 
 /** A new task's place at a section's end of a list under `filter`: right after the last task of the section the filter shows (`afterShown`). */
-function shownPlace(doc: TaskDocument, place: NewTaskPlace, filter: ProjectsNodeId, today: LocalDate, subprojects: boolean): NewTaskPlace {
-	if ((place.kind !== "list" && place.kind !== "day") || place.before !== null) return place;
-	const tree = projectTreeOf(doc);
-	const node = filterNode(filter, tree);
-	if (node === null) return place;
+function shownPlace(doc: TaskDocument, place: NewTaskPlace, shows: TaskTest | null, today: LocalDate): NewTaskPlace {
+	if ((place.kind !== "list" && place.kind !== "day") || place.before !== null || shows === null) return place;
 	const list = place.kind === "list" ? place.list : dayColumn(place.date, today, doc.daySoon()).list;
-	return { ...place, before: afterShown(doc, list, place.group, filterTest(node, tree, doc, subprojects)) };
+	return { ...place, before: afterShown(doc, list, place.group, shows) };
 }
