@@ -1357,6 +1357,8 @@ export interface DraftMarks {
 	readonly can: { readonly setPriority: boolean; readonly setLabels: boolean };
 	/** The colour the field and the flag take: the priority's, else the first label's; none without either. */
 	readonly tint: PriorityColor | null;
+	/** The colours a card of the task is drawn in (`TaskItem.colors`): `tint` first, then its other labels'. */
+	readonly colors: readonly PriorityColor[];
 	/** Every level and then every label, as the flag's panel offers them: on when the task is written with it, enabled while it may be chosen. */
 	readonly tiles: { readonly levels: readonly MarkTile<PriorityLevel>[]; readonly labels: readonly MarkTile<LabelLevel>[] };
 }
