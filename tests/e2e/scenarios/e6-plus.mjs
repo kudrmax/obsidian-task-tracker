@@ -98,6 +98,7 @@ export default {
 		await sleep(500);
 		t.expect(held.ring && held.gap, `the plus carried: a ring at its place, the rows parted for it: ${JSON.stringify(held)}`);
 		t.expect(await field(), "let go among the rows, the field opens there");
+		t.expect(await t.cdp.eval(`(() => { const s = getSelection(); return !!document.activeElement?.closest(".tc-entry") && s.rangeCount > 0 && !!s.anchorNode?.parentElement?.closest(".tc-entry"); })()`), "the field the carried plus opened takes the typing at once, its caret in it, as after a tap (issue #58)");
 		await t.cdp.send("Input.insertText", { text: "Через плюс" });
 		await key("Enter", "Enter", 13);
 		await sleep(400);
