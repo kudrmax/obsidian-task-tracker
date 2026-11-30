@@ -59,7 +59,7 @@ export interface MenuActions {
 	/**
 	 * Opens the menu of the task or event `id`, opened `from` there (a list's card unless said). `reveal`: a tap, not a finger
 	 * still held: a card partly out of its list's sight is scrolled into it first (the design's «Полная карточка»). It opens
-	 * at once: no double click is waited out (Max, 2026-11-20: the wait felt like lag; double click withdrawn). `at`: what it
+	 * at once: no double click is waited out (Max, 2026-11-20: the wait felt like lag). `at`: what it
 	 * stands by; a subtask's menu opened from a menu's stack stands where that menu stood.
 	 */
 	openMenu(id: string, from?: MenuFrom, reveal?: boolean, at?: Anchor): void;
@@ -69,6 +69,11 @@ export interface MenuActions {
 	 * the field, the new task's field with its bar; a card of a calendar menu's stack becomes it in the menu, which stays.
 	 */
 	startRename(): void;
+	/**
+	 * A mouse's double click on a task (Max, 2026-11-30): its first click opened the menu, the second press on the menu
+	 * renames the task as the menu's Rename does; whether it did (a menu of no task, of picked tasks or without Rename: no).
+	 */
+	renameOnDoubleClick(): boolean;
 	/** Notes from the menu (Decision 124): the task becomes its field as Rename makes it, its notes' line open under the title with the caret in it. */
 	startNotes(): void;
 	/**
@@ -154,6 +159,12 @@ export function menuSlice(kit: Kit<MenuPort & EntryPort & ScreenReads>, repeat: 
 			if (!layer) return;
 			const { field, draft, text } = port.rename(layer.id, layer.from, get().dayOffset);
 			set({ entry: field, draft, entryText: text, entrySeq: get().entrySeq + 1, ...(field.stack ? restating({ ...layer, asking: null }) : shutting("menu")) });
+		},
+		renameOnDoubleClick() {
+			const layer = menuNow();
+			if (!layer || layer.many !== null || layer.model.kind !== "task" || !layer.model.layout.some((group) => group.actions.some((action) => action.id === "rename"))) return false;
+			get().startRename();
+			return true;
 		},
 		startNotes() {
 			const layer = menuNow();

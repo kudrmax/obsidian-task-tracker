@@ -99,6 +99,8 @@ export interface MenuLayerProps {
 	readonly onLift?: (lifted: boolean) => void;
 	/** The menu closed has faded out, or was taken off before it had: what was tapped in it may happen now (F132). */
 	readonly onGone?: () => void;
+	/** A mouse's second press of a double click anywhere on the menu but its panel: whether it was taken, its click then reaching nothing. */
+	readonly onDoubleClick?: () => boolean;
 }
 
 
@@ -118,7 +120,7 @@ export interface MenuLayerProps {
  * goes back down into the task. Another page grows or shrinks the panel in place (`scrollWithin`). The parts open and
  * close together (Floating UI's transition status keeps them mounted while they fade, `LAYER_MS`).
  */
-export function MenuLayer({ open, onClose, escapes = true, root, reference, label, over, groups, panelClass, page, shape, keepWidth = false, onLift, onGone }: MenuLayerProps) {
+export function MenuLayer({ open, onClose, escapes = true, root, reference, label, over, groups, panelClass, page, shape, keepWidth = false, onLift, onGone, onDoubleClick }: MenuLayerProps) {
 	/** The panel under the copy: `blockIn` measures its groups. */
 	const panel = useRef<HTMLElement | null>(null);
 	/** The window less the phone's safe areas (`env(safe-area-inset-*)`, the plugin's `menuRoom`): every part stays inside it. */
@@ -128,6 +130,26 @@ export function MenuLayer({ open, onClose, escapes = true, root, reference, labe
 	}, []);
 	/** Where the block stood with its panel: typing in the menu (its panel gone, a stack's card the field) keeps it there. */
 	const held = useRef<number | null>(null);
+	/**
+	 * A double click's second press (the press's own click count, the system's double click) as the menu's first press:
+	 * the click that opened it was its first, wherever the second lands (the panel may stand over the task). The press
+	 * selects nothing and its click reaches nothing, the backdrop's closing and the panel's buttons too.
+	 */
+	const firstPress = useRef(true);
+	const again = useRef(false);
+	const doubleClick = {
+		onMouseDownCapture: (event: ReactMouseEvent) => {
+			const second = firstPress.current && event.button === 0 && event.detail === 2;
+			firstPress.current = false;
+			again.current = open && second && (onDoubleClick?.() ?? false);
+			if (again.current) event.preventDefault();
+		},
+		onClickCapture: (event: ReactMouseEvent) => {
+			if (!again.current) return;
+			again.current = false;
+			event.stopPropagation();
+		},
+	};
 	/** The block: the copy and the panel under it, one element Floating UI places against the pressed thing. */
 	const block = useLayer({
 		open,
@@ -138,7 +160,7 @@ export function MenuLayer({ open, onClose, escapes = true, root, reference, labe
 		role: "menu",
 		escapes,
 		/** A press on the field typed in the menu or its bar keeps it (the bar's panels are portalled beside it). */
-		outside: (event) => !(block.refs.floating.current?.contains(event.target as Node) || pressedOn(event.target, "field")),
+		outside: (event) => !(again.current || block.refs.floating.current?.contains(event.target as Node) || pressedOn(event.target, "field")),
 		middleware: [blockIn(safe, panel, keepWidth, held)],
 	});
 	const placed = block.middlewareData.block as BlockPlace | undefined;
@@ -167,8 +189,8 @@ export function MenuLayer({ open, onClose, escapes = true, root, reference, labe
 	const motion = block.motion(ready || (block.standing && shownOnce.current));
 	const look = shown.spot;
 	return (
-		<LayerFrame root={root} backdrop={motion}>
-			<div className={`tc-level tc-menu-layer${motion}`} style={{ [PROPERTY.menuLift]: `${look?.lift ?? 0}px` } as CSSProperties}>
+		<LayerFrame root={root} backdrop={motion} backdropProps={doubleClick}>
+			<div className={`tc-level tc-menu-layer${motion}`} style={{ [PROPERTY.menuLift]: `${look?.lift ?? 0}px` } as CSSProperties} {...doubleClick}>
 				<div ref={holdSafe} className="tc-safe-room" aria-hidden="true" />
 				<LayerFocus layer={block}>
 					<div ref={block.refs.setFloating} style={shown.styles} className="tc-menu-block" aria-label={label} {...block.floatingProps()}>

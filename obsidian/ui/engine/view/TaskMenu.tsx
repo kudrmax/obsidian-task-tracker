@@ -165,6 +165,7 @@ export const TaskMenu = memo(function TaskMenu() {
 			onClose={() => api.getState().closeLayer()}
 			onLift={api.getState().liftMenu}
 			onGone={api.getState().layerGone}
+			onDoubleClick={api.getState().renameOnDoubleClick}
 			escapes={typing === null}
 			root={layerRoot}
 			reference={shown.layer.at.element}
