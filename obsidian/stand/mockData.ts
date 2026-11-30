@@ -183,7 +183,7 @@ export function fileText(file: MockFile, clock: Date): string {
 	for (const key of LIST_KEYS) {
 		out.push(`## ${LIST_NAMES[key]}`);
 		for (const section of file[key]) {
-			if (section.name !== null) out.push("", `### ${section.name}`);
+			if (section.name !== null) out.push("", `#### ${section.name}`);
 			for (const t of section.tasks) out.push(...line(t, 0));
 		}
 		out.push("");

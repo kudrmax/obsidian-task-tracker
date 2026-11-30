@@ -12,7 +12,7 @@ export interface SectionNamesOf {
 	readonly now: string;
 	readonly soon: string;
 	readonly done: string;
-	/** The heading of the tasks outside any section, when it is lower down; without it every `###` is a section. */
+	/** The heading of the tasks outside any section, when it is lower down; without it every `####` is a section. */
 	readonly ungrouped?: string;
 }
 
@@ -39,7 +39,7 @@ export interface TaskEntry {
 	readonly subtasks: readonly TaskEntry[];
 }
 
-/** A block of a list: the tasks above its first `###`, or a `###` heading and what is under it, up to the next. */
+/** A block of a list: the tasks above its first `####`, or a `####` heading and what is under it, up to the next. */
 export interface TaskGroup {
 	/** Its place among the list's groups; 0 is always the block above the first heading. */
 	readonly index: number;
@@ -126,7 +126,7 @@ interface Section {
 
 interface Block {
 	readonly name: GroupName;
-	/** The `###` line; null for the top block. */
+	/** The `####` line; null for the top block. */
 	readonly headingLine: number | null;
 	/** The first line under the heading. */
 	readonly start: number;
@@ -135,7 +135,7 @@ interface Block {
 
 const SECTION_KEYS: readonly SectionKey[] = ["inbox", "backlog", "now", "soon", "done"];
 const LIST_END_RE = /^#{1,2}(\s|$)/;
-const GROUP_HEADING_RE = /^###\s+(.*?)\s*$/;
+const GROUP_HEADING_RE = /^####\s+(.*?)\s*$/;
 const SECTION_HEADING_RE = /^##\s+(.*?)\s*$/;
 const INDENT_RE = /^[ \t]*/;
 const DEFAULT_INDENT_UNIT = "\t";
@@ -457,15 +457,15 @@ export class TaskDocument {
 		return this.leftBy(entry, without.withRows(without.splice(target, 0, moved)));
 	}
 
-	/** An empty `### name` before group `before`; `before` equal to the number of groups puts it last. */
+	/** An empty `#### name` before group `before`; `before` equal to the number of groups puts it last. */
 	addGroup(section: SectionKey, name: string, before: number): TaskDocument {
 		if (before < 1) throw new Error("No group goes above the tasks outside any section");
 		const mint = this.mint();
-		return this.withRows(this.splice(this.groupStartLine(section, before), 0, mint.rows([`### ${name}`])), mint);
+		return this.withRows(this.splice(this.groupStartLine(section, before), 0, mint.rows([`#### ${name}`])), mint);
 	}
 
 	/**
-	 * The `moved` tasks of group `index`, with their subtasks and in their order, go under a new `### name` right after the
+	 * The `moved` tasks of group `index`, with their subtasks and in their order, go under a new `#### name` right after the
 	 * group's last line that stays; the rest of the group stays as it is, even when nothing is left in it. Nothing to move is `addGroup` after the group.
 	 */
 	splitGroup(section: SectionKey, index: number, name: string, moved: readonly TaskEntry[]): TaskDocument {
@@ -479,7 +479,7 @@ export class TaskDocument {
 		const rows = moved.flatMap((entry, i) => reindented(this.rows.slice(spans[i].line, spans[i].line + spans[i].lineCount), entry.indent, ""));
 		const kept = this.rows.filter((_, line) => !inMoved(line));
 		const mint = this.mint();
-		kept.splice(at - spans.filter((span) => span.line < at).reduce((sum, span) => sum + span.lineCount, 0), 0, ...mint.rows([`### ${name}`]), ...rows);
+		kept.splice(at - spans.filter((span) => span.line < at).reduce((sum, span) => sum + span.lineCount, 0), 0, ...mint.rows([`#### ${name}`]), ...rows);
 		return this.withRows(kept, mint);
 	}
 
@@ -491,7 +491,7 @@ export class TaskDocument {
 		const content = this.contentOf(block);
 		const mint = this.mint();
 		const core = this.rows.slice(block.headingLine ?? content.first, content.last);
-		if (block.headingLine === null) core.unshift(...mint.rows([`### ${this.ungroupedName()}`]));
+		if (block.headingLine === null) core.unshift(...mint.rows([`#### ${this.ungroupedName()}`]));
 		const cut = this.cutOf(section, from);
 		const apart = mint.rows(Array<string>(cut.to - cut.from - (content.last - (block.headingLine ?? content.first))).fill(""));
 		const last = before === this.blockLists.get(section)!.length;
@@ -502,7 +502,7 @@ export class TaskDocument {
 	renameGroup(section: SectionKey, index: number, name: string): TaskDocument {
 		const line = this.blockOf(section, index).headingLine;
 		if (line === null) throw new Error("The tasks outside any section have no heading");
-		return this.withRows(this.splice(line, 1, [{ line: `### ${name}`, tag: this.rows[line].tag }]));
+		return this.withRows(this.splice(line, 1, [{ line: `#### ${name}`, tag: this.rows[line].tag }]));
 	}
 
 	/** What group `from` holds goes to the start or the end of the tasks of group `into`; the heading of `from` goes. */
@@ -715,7 +715,7 @@ export class TaskDocument {
 
 	/**
 	 * Where a task goes in a block without tasks: right under its heading. The top block's blank lines stay under the
-	 * list's heading when a `###` follows, and part the list from the next one when it is the last.
+	 * list's heading when a `####` follows, and part the list from the next one when it is the last.
 	 */
 	private emptyBlockLine(section: SectionKey, index: number): number {
 		const block = this.blockOf(section, index);

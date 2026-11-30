@@ -232,7 +232,7 @@ describe("landing on a column's title: where the drop leaves the task, before it
 		{ name: "A", path: "A.md", link: "A" },
 		{ name: "B", path: "B.md", link: "B" },
 	];
-	const PROJECTS = ["## Inbox", "- [ ] I1", "## Now", "- [ ] N1 🗂️ [[A]]", "## Soon", "- [ ] S1 🗂️ [[A]]", "\t- [ ] S1a", "- [ ] S2 🗂️ [[B]]", "- [ ] S3", "## Backlog", "- [ ] BA1 🗂️ [[A]]", "- [ ] BB1 🗂️ [[B]]", "- [ ] BN", "### Later", "- [ ] BA3 🗂️ [[A]]", "## Done", ""].join("\n");
+	const PROJECTS = ["## Inbox", "- [ ] I1", "## Now", "- [ ] N1 🗂️ [[A]]", "## Soon", "- [ ] S1 🗂️ [[A]]", "\t- [ ] S1a", "- [ ] S2 🗂️ [[B]]", "- [ ] S3", "## Backlog", "- [ ] BA1 🗂️ [[A]]", "- [ ] BB1 🗂️ [[B]]", "- [ ] BN", "#### Later", "- [ ] BA3 🗂️ [[A]]", "## Done", ""].join("\n");
 
 	/** The plain file of this suite, or one of tasks with projects. */
 	function service(byProject: boolean) {

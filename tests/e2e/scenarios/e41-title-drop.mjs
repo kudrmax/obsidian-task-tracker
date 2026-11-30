@@ -1,12 +1,12 @@
 import { carry, cardBy } from "../lib/carry.mjs";
 
-/** The tasks of a list of the file, as «title» lines, its part without a section first and each section's after its «### name». */
+/** The tasks of a list of the file, as «title» lines, its part without a section first and each section's after its «#### name». */
 const partsOf = (text, list) => {
 	const parts = [[]];
 	let on = false;
 	for (const line of text.split("\n")) {
 		if (line.startsWith("## ")) on = line === `## ${list}`;
-		else if (on && line.startsWith("### ")) parts.push([line.slice(4)]);
+		else if (on && line.startsWith("#### ")) parts.push([line.slice(4)]);
 		else if (on) {
 			const m = /^- \[.\] (.*)$/.exec(line);
 			if (m) parts[parts.length - 1].push(m[1]);

@@ -87,7 +87,7 @@ function listBounds(lines: readonly string[], list: ListKey): { readonly head: n
 	const head = lines.indexOf(`## ${LIST_NAMES[list]}`);
 	if (head < 0) throw new Error(`no ## ${LIST_NAMES[list]}`);
 	let end = head + 1;
-	while (end < lines.length && !lines[end].startsWith("## ") && !lines[end].startsWith("### ")) end++;
+	while (end < lines.length && !lines[end].startsWith("## ") && !lines[end].startsWith("#### ")) end++;
 	while (end > head + 1 && lines[end - 1].trim() === "") end--;
 	return { head, firstEnd: end };
 }

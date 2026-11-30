@@ -22,13 +22,13 @@ const SETTINGS = { groups: { ungrouped: "No section" } };
 const file = (now: readonly string[], soon: readonly string[] = []) => ["## Inbox", "", "## Now", "", ...now, "", "## Soon", "", ...soon, "", "## Backlog", "", "## Done", ""].join("\n");
 
 const SHAPES: Readonly<Record<string, string>> = {
-	"tasks without a section, then sections": file(["- [ ] Loose one", "- [ ] Loose two", "", "### Evening", "- [ ] Read", "", "### Work", "- [ ] Mail", "", "### Errands", "- [ ] Shop"]),
-	"no blank lines, a subtask and a note": file(["- [ ] Loose", "\t- [ ] Sub", "\tA note", "### Evening", "- [ ] Read", "### Work", "- [ ] Mail", "### Errands", "- [ ] Shop"]),
-	"empty sections": file(["- [ ] Parent", "\t- [ ] Child", "### Evening", "- [ ] Cook", "### Work", "### Errands"]),
-	"No section under its own heading among the sections": file(["### Evening", "- [ ] Read", "### No section", "- [ ] Loose", "### Errands", "- [ ] Shop"]),
-	"No section only on the timeline": file(["- [ ] Slotted ⏰ 2026-11-04 10:00-11:00", "### Evening", "- [ ] Read", "### Errands", "- [ ] Shop"]),
-	"Soon's tasks due today": file(["- [ ] Loose", "### Evening", "- [ ] Read", "### Errands", "- [ ] Shop"], ["- [ ] Due 📅 2026-11-04", "### Errands", "- [ ] Also due 📅 2026-11-04", "### Elsewhere", "- [ ] Due too 📅 2026-11-04"]),
-	"a section named twice": file(["- [ ] Loose", "### Evening", "- [ ] Read", "### Errands", "- [ ] Shop", "### Evening", "- [ ] Late"]),
+	"tasks without a section, then sections": file(["- [ ] Loose one", "- [ ] Loose two", "", "#### Evening", "- [ ] Read", "", "#### Work", "- [ ] Mail", "", "#### Errands", "- [ ] Shop"]),
+	"no blank lines, a subtask and a note": file(["- [ ] Loose", "\t- [ ] Sub", "\tA note", "#### Evening", "- [ ] Read", "#### Work", "- [ ] Mail", "#### Errands", "- [ ] Shop"]),
+	"empty sections": file(["- [ ] Parent", "\t- [ ] Child", "#### Evening", "- [ ] Cook", "#### Work", "#### Errands"]),
+	"No section under its own heading among the sections": file(["#### Evening", "- [ ] Read", "#### No section", "- [ ] Loose", "#### Errands", "- [ ] Shop"]),
+	"No section only on the timeline": file(["- [ ] Slotted ⏰ 2026-11-04 10:00-11:00", "#### Evening", "- [ ] Read", "#### Errands", "- [ ] Shop"]),
+	"Soon's tasks due today": file(["- [ ] Loose", "#### Evening", "- [ ] Read", "#### Errands", "- [ ] Shop"], ["- [ ] Due 📅 2026-11-04", "#### Errands", "- [ ] Also due 📅 2026-11-04", "#### Elsewhere", "- [ ] Due too 📅 2026-11-04"]),
+	"a section named twice": file(["- [ ] Loose", "#### Evening", "- [ ] Read", "#### Errands", "- [ ] Shop", "#### Evening", "- [ ] Late"]),
 };
 
 interface Drawn {
@@ -88,7 +88,7 @@ describe("a section moved among the day list's headers", () => {
 		const place = groupPlaceOf(drawn.map((d) => d.name), 3, 1);
 		expect(place).toEqual({ before: "Evening" });
 		phone.call("tasks.moveGroup", ["now", "Errands", place]);
-		expect(phone.text).toMatch(/- \[ \] Loose two\n\n### Errands\n- \[ \] Shop\n\n### Evening/);
+		expect(phone.text).toMatch(/- \[ \] Loose two\n\n#### Errands\n- \[ \] Shop\n\n#### Evening/);
 		expect(phone.sections()).toEqual(carried(drawn, 3, 1));
 	});
 

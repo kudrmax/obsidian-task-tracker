@@ -57,7 +57,7 @@ export function textAt(cdp, x, y) {
 }
 
 /**
- * The tasks of one `## list` of the file as a person reads them: top-level tasks (with their section, `### name`, or null)
+ * The tasks of one `## list` of the file as a person reads them: top-level tasks (with their section, `#### name`, or null)
  * in file order, each its title without the fields, its status character and whether it has a due date or a time.
  */
 export function tasksOf(text, list) {
@@ -68,7 +68,7 @@ export function tasksOf(text, list) {
 	let section = null;
 	for (const line of lines.slice(start + 1)) {
 		if (line.startsWith("## ")) break;
-		if (line.startsWith("### ")) section = line.slice(4).trim();
+		if (line.startsWith("#### ")) section = line.slice(5).trim();
 		const m = /^- \[(.)\] (.*)$/.exec(line);
 		if (!m) continue;
 		const fields = m[2];

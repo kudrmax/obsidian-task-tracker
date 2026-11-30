@@ -24,38 +24,38 @@ const FILE = [
 	"",
 	"- [ ] I1",
 	"- [ ] I2",
-	"### Ideas",
+	"#### Ideas",
 	"- [ ] I3",
 	"",
 	"## Now",
 	"",
 	"- [ ] N1",
 	"\t- [ ] N1a",
-	"### Work",
+	"#### Work",
 	"- [ ] N3",
 	"- [ ] N3b",
-	"### Evening",
+	"#### Evening",
 	"- [ ] NE ⏰ 2026-10-30 19:00-20:00",
-	"### Работа",
+	"#### Работа",
 	"- [ ] N4",
-	"### Пусто",
+	"#### Пусто",
 	"",
 	"## Soon",
 	"",
 	"- [ ] S1",
 	"- [ ] SD 📅 2026-11-03",
-	"### Later",
+	"#### Later",
 	"- [ ] S2",
-	"### Trip",
+	"#### Trip",
 	"- [ ] ST 📅 2026-11-03",
-	"### Morning",
+	"#### Morning",
 	"- [ ] SM",
-	"### Empty",
+	"#### Empty",
 	"",
 	"## Backlog",
 	"",
 	"- [ ] B1",
-	"### Someday",
+	"#### Someday",
 	"- [ ] B2",
 	"",
 	"## Done",
@@ -172,37 +172,37 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
 
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
-			### Работа
+			#### Работа
 			- [ ] N4
 			- [ ] N1 📅 2026-10-30
 				- [ ] N1a
-			### Пусто
+			#### Пусто
 
 			## Soon
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -218,7 +218,7 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
@@ -227,28 +227,28 @@ describe("to a section", () => {
 				- [ ] N1a
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
 			- [ ] N3 📅 2026-10-30
-			### Work
+			#### Work
 			- [ ] N3b
-			### Работа
+			#### Работа
 			- [ ] N4
-			### Пусто
+			#### Пусто
 
 			## Soon
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -268,19 +268,19 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
 
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
-			### Работа
+			#### Работа
 			- [ ] N4
-			### Пусто
-			### Evening
+			#### Пусто
+			#### Evening
 			- [ ] N1 📅 2026-10-30
 				- [ ] N1a
 
@@ -288,18 +288,18 @@ describe("to a section", () => {
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -315,19 +315,19 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
 
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
-			### Работа
+			#### Работа
 			- [ ] N4
-			### Пусто
-			### Afternoon
+			#### Пусто
+			#### Afternoon
 			- [ ] N1 📅 2026-10-30
 				- [ ] N1a
 
@@ -335,18 +335,18 @@ describe("to a section", () => {
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -362,18 +362,18 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
 
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
-			### Работа
+			#### Работа
 			- [ ] N4
-			### Пусто
+			#### Пусто
 			- [ ] N1 📅 2026-10-30
 				- [ ] N1a
 
@@ -381,18 +381,18 @@ describe("to a section", () => {
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -408,7 +408,7 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
@@ -417,27 +417,27 @@ describe("to a section", () => {
 				- [ ] N1a
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
 			- [ ] N4 📅 2026-10-30
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
-			### Пусто
+			#### Пусто
 
 			## Soon
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -450,7 +450,7 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
@@ -458,28 +458,28 @@ describe("to a section", () => {
 			- [ ] N1
 				- [ ] N1a
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
 			- [ ] N4 📅 2026-10-30
-			### Пусто
+			#### Пусто
 
 			## Soon
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -495,19 +495,19 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
 
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
-			### Работа
+			#### Работа
 			- [ ] N4
-			### Пусто
-			### Экскурсия
+			#### Пусто
+			#### Экскурсия
 			- [ ] N1 📅 2026-10-30
 				- [ ] N1a
 
@@ -515,18 +515,18 @@ describe("to a section", () => {
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -542,7 +542,7 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
@@ -551,28 +551,28 @@ describe("to a section", () => {
 				- [ ] N1a
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
 			- [ ] N3 📅 2026-10-30
-			### Work
+			#### Work
 			- [ ] N3b
-			### Работа
+			#### Работа
 			- [ ] N4
-			### Пусто
+			#### Пусто
 
 			## Soon
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -588,7 +588,7 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
@@ -596,29 +596,29 @@ describe("to a section", () => {
 			- [ ] N1
 				- [ ] N1a
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
-			### Работа
+			#### Работа
 			- [ ] N4
-			### Пусто
+			#### Пусто
 
 			## Soon
 
 			- [ ] S1
-			### Later
+			#### Later
 			- [ ] S2
 			- [ ] SD 📅 2026-11-03
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -631,7 +631,7 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
@@ -639,28 +639,28 @@ describe("to a section", () => {
 			- [ ] N1
 				- [ ] N1a
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
-			### Работа
+			#### Работа
 			- [ ] N4
-			### Пусто
+			#### Пусто
 
 			## Soon
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
 			- [ ] ST 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -675,7 +675,7 @@ describe("to a section", () => {
 			"## Inbox
 
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 			- [ ] I1
 
@@ -684,29 +684,29 @@ describe("to a section", () => {
 			- [ ] N1
 				- [ ] N1a
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
-			### Работа
+			#### Работа
 			- [ ] N4
-			### Пусто
+			#### Пусто
 
 			## Soon
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -719,7 +719,7 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
@@ -727,24 +727,24 @@ describe("to a section", () => {
 			- [ ] N1
 				- [ ] N1a
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
-			### Работа
+			#### Работа
 			- [ ] N4
-			### Пусто
+			#### Пусто
 
 			## Soon
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
@@ -764,16 +764,16 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
 
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
-			### Пусто
+			#### Пусто
 			- [ ] N1 📅 2026-10-30
 				- [ ] N1a
 			- [ ] N4 📅 2026-10-30
@@ -782,18 +782,18 @@ describe("to a section", () => {
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -809,37 +809,37 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
 
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3b
-			### Работа
+			#### Работа
 			- [ ] N4
 			- [ ] N1 📅 2026-10-30
 				- [ ] N1a
 			- [ ] N3 📅 2026-10-30
-			### Пусто
+			#### Пусто
 
 			## Soon
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -855,7 +855,7 @@ describe("to a section", () => {
 
 	it("several, some already in the section: only the others move, the rest stay where they are", async () => {
 		const text = await written(T, ["N3", "N4"], "Work");
-		expect(text).toContain(["### Work", "- [ ] N3", "- [ ] N3b", "- [ ] N4 📅 2026-10-30", "### Пусто"].join("\n"));
+		expect(text).toContain(["#### Work", "- [ ] N3", "- [ ] N3b", "- [ ] N4 📅 2026-10-30", "#### Пусто"].join("\n"));
 	});
 
 	it("several of Soon out of their sections, each keeping its due date", async () => {
@@ -864,7 +864,7 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
@@ -872,12 +872,12 @@ describe("to a section", () => {
 			- [ ] N1
 				- [ ] N1a
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
-			### Работа
+			#### Работа
 			- [ ] N4
-			### Пусто
+			#### Пусто
 
 			## Soon
 
@@ -885,14 +885,14 @@ describe("to a section", () => {
 			- [ ] SD 📅 2026-11-03
 			- [ ] S2
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -922,9 +922,9 @@ describe("to a section", () => {
 		expect(await written(T, ["I1", "I2"], "Morning")).toMatchInlineSnapshot(`
 			"## Inbox
 
-			### Ideas
+			#### Ideas
 			- [ ] I3
-			### Morning
+			#### Morning
 			- [ ] I1
 			- [ ] I2
 
@@ -933,29 +933,29 @@ describe("to a section", () => {
 			- [ ] N1
 				- [ ] N1a
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
-			### Работа
+			#### Работа
 			- [ ] N4
-			### Пусто
+			#### Пусто
 
 			## Soon
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done
@@ -968,17 +968,17 @@ describe("to a section", () => {
 
 			- [ ] I1
 			- [ ] I2
-			### Ideas
+			#### Ideas
 			- [ ] I3
 
 			## Now
 
 			- [ ] NE ⏰ 2026-10-30 19:00-20:00
-			### Work
+			#### Work
 			- [ ] N3
 			- [ ] N3b
-			### Пусто
-			### Экскурсия
+			#### Пусто
+			#### Экскурсия
 			- [ ] N1 📅 2026-10-30
 				- [ ] N1a
 			- [ ] N4 📅 2026-10-30
@@ -987,18 +987,18 @@ describe("to a section", () => {
 
 			- [ ] S1
 			- [ ] SD 📅 2026-11-03
-			### Later
+			#### Later
 			- [ ] S2
-			### Trip
+			#### Trip
 			- [ ] ST 📅 2026-11-03
-			### Morning
+			#### Morning
 			- [ ] SM
-			### Empty
+			#### Empty
 
 			## Backlog
 
 			- [ ] B1
-			### Someday
+			#### Someday
 			- [ ] B2
 
 			## Done

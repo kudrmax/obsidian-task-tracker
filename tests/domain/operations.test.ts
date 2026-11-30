@@ -84,13 +84,13 @@ describe("createInPlace", () => {
 	const G = { ...SECTIONS, ungrouped: "No section" };
 	const parseG = (text: string) => TaskDocument.parse(text, G, M);
 	const YESTERDAY = "2026-10-29";
-	const BASE = "## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n### Evening\n- [ ] B\n- [ ] C\n\n## Soon\n- [ ] S\n\n## Done\n";
+	const BASE = "## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n#### Evening\n- [ ] B\n- [ ] C\n\n## Soon\n- [ ] S\n\n## Done\n";
 
 	it("list now, before a task, puts it right above that task, due today", () => {
 		const d = parseG(BASE);
 		const place = { kind: "list", list: "now", group: "Evening", before: d.tasks("now")[2], date: null } as const;
 		expect(createInPlace(d, "X", null, place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
-			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n### Evening\n- [ ] B\n- [ ] X 📅 2026-10-30\n- [ ] C\n\n## Soon\n- [ ] S\n\n## Done\n",
+			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n#### Evening\n- [ ] B\n- [ ] X 📅 2026-10-30\n- [ ] C\n\n## Soon\n- [ ] S\n\n## Done\n",
 		);
 	});
 
@@ -98,46 +98,46 @@ describe("createInPlace", () => {
 		const d = parseG(BASE);
 		const place = { kind: "list", list: "now", group: "Evening", before: null, date: null } as const;
 		expect(createInPlace(d, "X", null, place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
-			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n### Evening\n- [ ] B\n- [ ] C\n- [ ] X 📅 2026-10-30\n\n## Soon\n- [ ] S\n\n## Done\n",
+			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n#### Evening\n- [ ] B\n- [ ] C\n- [ ] X 📅 2026-10-30\n\n## Soon\n- [ ] S\n\n## Done\n",
 		);
 	});
 
 	it("list now, no group, before null, goes to the end of the list", () => {
-		const d = parseG("## Now\n- [ ] A\n### Evening\n- [ ] B\n\n## Soon\n");
+		const d = parseG("## Now\n- [ ] A\n#### Evening\n- [ ] B\n\n## Soon\n");
 		const place = { kind: "list", list: "now", group: null, before: null, date: null } as const;
-		expect(createInPlace(d, "X", null, place, T, DayBoundary.MIDNIGHT).serialize()).toBe("## Now\n- [ ] A\n- [ ] X 📅 2026-10-30\n### Evening\n- [ ] B\n\n## Soon\n");
+		expect(createInPlace(d, "X", null, place, T, DayBoundary.MIDNIGHT).serialize()).toBe("## Now\n- [ ] A\n- [ ] X 📅 2026-10-30\n#### Evening\n- [ ] B\n\n## Soon\n");
 	});
 
 	it("list now with a task of another list as before goes to the end of the group", () => {
 		const d = parseG(BASE);
 		const place = { kind: "list", list: "now", group: "Evening", before: d.tasks("soon")[0], date: null } as const;
 		expect(createInPlace(d, "X", null, place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
-			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n### Evening\n- [ ] B\n- [ ] C\n- [ ] X 📅 2026-10-30\n\n## Soon\n- [ ] S\n\n## Done\n",
+			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n#### Evening\n- [ ] B\n- [ ] C\n- [ ] X 📅 2026-10-30\n\n## Soon\n- [ ] S\n\n## Done\n",
 		);
 	});
 
 	it("list now on a past day's column is due that day", () => {
 		const place = { kind: "list", list: "now", group: null, before: null, date: YESTERDAY } as const;
 		expect(createInPlace(parseG(BASE), "X", null, place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
-			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n- [ ] X 📅 2026-10-29\n### Evening\n- [ ] B\n- [ ] C\n\n## Soon\n- [ ] S\n\n## Done\n",
+			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n- [ ] X 📅 2026-10-29\n#### Evening\n- [ ] B\n- [ ] C\n\n## Soon\n- [ ] S\n\n## Done\n",
 		);
 	});
 
 	it("list soon on a later day's column is due that day; without a date it has none", () => {
 		const dated = { kind: "list", list: "soon", group: null, before: null, date: "2026-11-02" } as const;
 		expect(createInPlace(parseG(BASE), "X", null, dated, T, DayBoundary.MIDNIGHT).serialize()).toBe(
-			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n### Evening\n- [ ] B\n- [ ] C\n\n## Soon\n- [ ] S\n- [ ] X 📅 2026-11-02\n\n## Done\n",
+			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n#### Evening\n- [ ] B\n- [ ] C\n\n## Soon\n- [ ] S\n- [ ] X 📅 2026-11-02\n\n## Done\n",
 		);
 		const undated = { kind: "list", list: "soon", group: null, before: null, date: null } as const;
 		expect(createInPlace(parseG(BASE), "X", null, undated, T, DayBoundary.MIDNIGHT).serialize()).toBe(
-			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n### Evening\n- [ ] B\n- [ ] C\n\n## Soon\n- [ ] S\n- [ ] X\n\n## Done\n",
+			"## Inbox\n- [ ] I\n\n## Now\n- [ ] A\n#### Evening\n- [ ] B\n- [ ] C\n\n## Soon\n- [ ] S\n- [ ] X\n\n## Done\n",
 		);
 	});
 
 	it("list inbox goes to the end of Inbox, without a due date or a slot", () => {
 		const place = { kind: "list", list: "inbox", group: null, before: null, date: D } as const;
 		expect(createInPlace(parseG(BASE), "X", null, place, T, DayBoundary.MIDNIGHT).serialize()).toBe(
-			"## Inbox\n- [ ] I\n- [ ] X\n\n## Now\n- [ ] A\n### Evening\n- [ ] B\n- [ ] C\n\n## Soon\n- [ ] S\n\n## Done\n",
+			"## Inbox\n- [ ] I\n- [ ] X\n\n## Now\n- [ ] A\n#### Evening\n- [ ] B\n- [ ] C\n\n## Soon\n- [ ] S\n\n## Done\n",
 		);
 	});
 
@@ -556,71 +556,71 @@ describe("groups", () => {
 	const names = (text: string) => parseG(text).groups("now");
 
 	it("presetPlace", () => {
-		expect(presetPlace(names("## Now\n- [ ] A\n### Morning\n- [ ] B\n### Экскурсия\n- [ ] C\n"), "Evening", SETTINGS.presets)).toBe(2);
-		expect(presetPlace(names("## Now\n- [ ] A\n### Evening\n- [ ] B\n"), "Morning", SETTINGS.presets)).toBe(1);
-		expect(presetPlace(names("## Now\n- [ ] A\n### Экскурсия\n- [ ] C\n"), "Afternoon", SETTINGS.presets)).toBe(2);
+		expect(presetPlace(names("## Now\n- [ ] A\n#### Morning\n- [ ] B\n#### Экскурсия\n- [ ] C\n"), "Evening", SETTINGS.presets)).toBe(2);
+		expect(presetPlace(names("## Now\n- [ ] A\n#### Evening\n- [ ] B\n"), "Morning", SETTINGS.presets)).toBe(1);
+		expect(presetPlace(names("## Now\n- [ ] A\n#### Экскурсия\n- [ ] C\n"), "Afternoon", SETTINGS.presets)).toBe(2);
 	});
 
 	it("moveToGroup from Now into a Soon group drops today's due date", () => {
-		const d = parseG("## Now\n- [ ] A 📅 2026-10-30\n\n## Soon\n### X\n- [ ] B\n");
-		expect(moveToGroup(d, d.tasks("now")[0], "soon", "X", null, T).serialize()).toBe("## Now\n\n## Soon\n### X\n- [ ] B\n- [ ] A\n");
+		const d = parseG("## Now\n- [ ] A 📅 2026-10-30\n\n## Soon\n#### X\n- [ ] B\n");
+		expect(moveToGroup(d, d.tasks("now")[0], "soon", "X", null, T).serialize()).toBe("## Now\n\n## Soon\n#### X\n- [ ] B\n- [ ] A\n");
 	});
 
 	it("moveToGroup into Now comes due today, before a task of a group", () => {
-		const d = parseG("## Now\n### X\n- [ ] B\n\n## Soon\n- [ ] A\n");
-		expect(moveToGroup(d, d.tasks("soon")[0], "now", "X", d.tasks("now")[0], T).serialize()).toBe("## Now\n### X\n- [ ] A 📅 2026-10-30\n- [ ] B\n\n## Soon\n");
+		const d = parseG("## Now\n#### X\n- [ ] B\n\n## Soon\n- [ ] A\n");
+		expect(moveToGroup(d, d.tasks("soon")[0], "now", "X", d.tasks("now")[0], T).serialize()).toBe("## Now\n#### X\n- [ ] A 📅 2026-10-30\n- [ ] B\n\n## Soon\n");
 	});
 
 	it("moveToGroup into No section at its end", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n- [ ] C\n");
-		expect(moveToGroup(d, d.tasks("now")[1], "now", null, null, T).serialize()).toBe("## Now\n- [ ] A\n- [ ] B 📅 2026-10-30\n### X\n- [ ] C\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n- [ ] C\n");
+		expect(moveToGroup(d, d.tasks("now")[1], "now", null, null, T).serialize()).toBe("## Now\n- [ ] A\n- [ ] B 📅 2026-10-30\n#### X\n- [ ] C\n");
 	});
 
 	it("createGroup puts a preset in order and any other name last", () => {
-		const d = parseG("## Now\n- [ ] A\n### Morning\n- [ ] B\n### Экскурсия\n- [ ] C\n\n## Soon\n");
+		const d = parseG("## Now\n- [ ] A\n#### Morning\n- [ ] B\n#### Экскурсия\n- [ ] C\n\n## Soon\n");
 		expect(createGroup(d, d.tasks("now")[0], "now", "Evening", SETTINGS, T).serialize()).toBe(
-			"## Now\n### Morning\n- [ ] B\n### Evening\n- [ ] A 📅 2026-10-30\n### Экскурсия\n- [ ] C\n\n## Soon\n",
+			"## Now\n#### Morning\n- [ ] B\n#### Evening\n- [ ] A 📅 2026-10-30\n#### Экскурсия\n- [ ] C\n\n## Soon\n",
 		);
 		expect(createGroup(d, d.tasks("now")[0], "now", "  Вечером дома ", SETTINGS, T).serialize()).toBe(
-			"## Now\n### Morning\n- [ ] B\n### Экскурсия\n- [ ] C\n### Вечером дома\n- [ ] A 📅 2026-10-30\n\n## Soon\n",
+			"## Now\n#### Morning\n- [ ] B\n#### Экскурсия\n- [ ] C\n#### Вечером дома\n- [ ] A 📅 2026-10-30\n\n## Soon\n",
 		);
 	});
 
 	it("createGroup with an existing name joins it; with the ungrouped name goes to No section", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n- [ ] C\n");
-		expect(createGroup(d, d.tasks("now")[0], "now", "X", SETTINGS, T).serialize()).toBe("## Now\n### X\n- [ ] B\n- [ ] C\n- [ ] A 📅 2026-10-30\n");
-		expect(createGroup(d, d.tasks("now")[1], "now", "No section", SETTINGS, T).serialize()).toBe("## Now\n- [ ] A\n- [ ] B 📅 2026-10-30\n### X\n- [ ] C\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n- [ ] C\n");
+		expect(createGroup(d, d.tasks("now")[0], "now", "X", SETTINGS, T).serialize()).toBe("## Now\n#### X\n- [ ] B\n- [ ] C\n- [ ] A 📅 2026-10-30\n");
+		expect(createGroup(d, d.tasks("now")[1], "now", "No section", SETTINGS, T).serialize()).toBe("## Now\n- [ ] A\n- [ ] B 📅 2026-10-30\n#### X\n- [ ] C\n");
 	});
 
 	it("renameGroup to an existing name merges; to the ungrouped name empties into No section", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n### Y\n- [ ] C\n");
-		expect(normalize(renameGroup(d, "now", "Y", "X", "No section"), T).serialize()).toBe("## Now\n\n- [ ] A\n### X\n- [ ] B\n- [ ] C\n");
-		expect(renameGroup(d, "now", "Y", "No section", "No section").serialize()).toBe("## Now\n- [ ] A\n- [ ] C\n### X\n- [ ] B\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n#### Y\n- [ ] C\n");
+		expect(normalize(renameGroup(d, "now", "Y", "X", "No section"), T).serialize()).toBe("## Now\n\n- [ ] A\n#### X\n- [ ] B\n- [ ] C\n");
+		expect(renameGroup(d, "now", "Y", "No section", "No section").serialize()).toBe("## Now\n- [ ] A\n- [ ] C\n#### X\n- [ ] B\n");
 		expect(renameGroup(d, "now", "Y", "  ", "No section")).toBe(d);
-		expect(renameGroup(d, "now", "Y", "Вечер", "No section").serialize()).toBe("## Now\n- [ ] A\n### X\n- [ ] B\n### Вечер\n- [ ] C\n");
+		expect(renameGroup(d, "now", "Y", "Вечер", "No section").serialize()).toBe("## Now\n- [ ] A\n#### X\n- [ ] B\n#### Вечер\n- [ ] C\n");
 	});
 
 	it("removeGroup keeps the tasks at the end of No section, in order", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n- [ ] C\n### Y\n- [ ] D\n");
-		expect(removeGroup(d, "now", "X").serialize()).toBe("## Now\n- [ ] A\n- [ ] B\n- [ ] C\n### Y\n- [ ] D\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n- [ ] C\n#### Y\n- [ ] D\n");
+		expect(removeGroup(d, "now", "X").serialize()).toBe("## Now\n- [ ] A\n- [ ] B\n- [ ] C\n#### Y\n- [ ] D\n");
 	});
 
 	it("moveGroupTo moves a section, and No section below and back", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n### Y\n- [ ] C\n");
-		expect(moveGroupTo(d, "now", "Y", { before: "X" }).serialize()).toBe("## Now\n- [ ] A\n### Y\n- [ ] C\n### X\n- [ ] B\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n#### Y\n- [ ] C\n");
+		expect(moveGroupTo(d, "now", "Y", { before: "X" }).serialize()).toBe("## Now\n- [ ] A\n#### Y\n- [ ] C\n#### X\n- [ ] B\n");
 		const down = normalize(moveGroupTo(d, "now", null, "end"), T);
-		expect(down.serialize()).toBe("## Now\n\n### X\n- [ ] B\n### Y\n- [ ] C\n### No section\n- [ ] A\n");
-		expect(normalize(moveGroupTo(down, "now", null, { before: "X" }), T).serialize()).toBe("## Now\n\n- [ ] A\n### X\n- [ ] B\n### Y\n- [ ] C\n");
-		expect(normalize(moveGroupTo(d, "now", "Y", { before: null }), T).serialize()).toBe("## Now\n\n### Y\n- [ ] C\n### No section\n- [ ] A\n### X\n- [ ] B\n");
+		expect(down.serialize()).toBe("## Now\n\n#### X\n- [ ] B\n#### Y\n- [ ] C\n#### No section\n- [ ] A\n");
+		expect(normalize(moveGroupTo(down, "now", null, { before: "X" }), T).serialize()).toBe("## Now\n\n- [ ] A\n#### X\n- [ ] B\n#### Y\n- [ ] C\n");
+		expect(normalize(moveGroupTo(d, "now", "Y", { before: null }), T).serialize()).toBe("## Now\n\n#### Y\n- [ ] C\n#### No section\n- [ ] A\n#### X\n- [ ] B\n");
 	});
 
 	it("moving the last task out of a group removes the group and, with only No section left, its heading", () => {
-		const d = parseG("## Now\n### X\n- [ ] B\n### No section\n- [ ] A\n");
+		const d = parseG("## Now\n#### X\n- [ ] B\n#### No section\n- [ ] A\n");
 		expect(normalize(moveToGroup(d, d.tasks("now")[0], "now", null, null, T), T).serialize()).toBe("## Now\n\n- [ ] A\n- [ ] B 📅 2026-10-30\n");
 	});
 
 	it("groupIndex finds a section by name, No section always, a missing one never", () => {
-		const d = parseG("## Now\n- [ ] A\n### X\n- [ ] B\n");
+		const d = parseG("## Now\n- [ ] A\n#### X\n- [ ] B\n");
 		expect(groupIndex(d, "now", "X")).toBe(1);
 		expect(groupIndex(d, "now", null)).toBe(0);
 		expect(groupIndex(d, "now", "Y")).toBe(-1);
@@ -630,14 +630,14 @@ describe("groups", () => {
 describe("groups spaced by blank lines, as written by hand", () => {
 	const G = { ...SECTIONS, ungrouped: "No section" };
 	const parseG = (text: string) => TaskDocument.parse(text, G, M);
-	const SPACED = "## Now\n- [ ] U\n\n### A\n- [ ] a\n\n### B\n- [ ] b\n\n### C\n- [ ] c\n\n## Soon\n- [ ] S\n";
+	const SPACED = "## Now\n- [ ] U\n\n#### A\n- [ ] a\n\n#### B\n- [ ] b\n\n#### C\n- [ ] c\n\n## Soon\n- [ ] S\n";
 	const blanks = (text: string) => text.split("\n").filter((l) => l === "").length;
 
 	it("removing sections one by one piles up no blank lines", () => {
 		const one = removeGroup(parseG(SPACED), "now", "A");
-		expect(one.serialize()).toBe("## Now\n- [ ] U\n- [ ] a\n\n### B\n- [ ] b\n\n### C\n- [ ] c\n\n## Soon\n- [ ] S\n");
+		expect(one.serialize()).toBe("## Now\n- [ ] U\n- [ ] a\n\n#### B\n- [ ] b\n\n#### C\n- [ ] c\n\n## Soon\n- [ ] S\n");
 		const two = removeGroup(one, "now", "B");
-		expect(two.serialize()).toBe("## Now\n- [ ] U\n- [ ] a\n- [ ] b\n\n### C\n- [ ] c\n\n## Soon\n- [ ] S\n");
+		expect(two.serialize()).toBe("## Now\n- [ ] U\n- [ ] a\n- [ ] b\n\n#### C\n- [ ] c\n\n## Soon\n- [ ] S\n");
 		const three = renameGroup(two, "now", "C", "No section", "No section");
 		expect(three.serialize()).toBe("## Now\n- [ ] U\n- [ ] a\n- [ ] b\n- [ ] c\n\n## Soon\n- [ ] S\n");
 	});
@@ -651,12 +651,12 @@ describe("groups spaced by blank lines, as written by hand", () => {
 	});
 
 	it("an emptied last section goes with the blank line before it", () => {
-		const d = parseG("## Now\n- [ ] U\n\n### A\n- [ ] a 📅 2026-11-03\n\n## Soon\n");
+		const d = parseG("## Now\n- [ ] U\n\n#### A\n- [ ] a 📅 2026-11-03\n\n## Soon\n");
 		expect(normalize(d, T).serialize()).toBe("## Now\n\n- [ ] U\n- [ ] a 📅 2026-11-03\n\n## Soon\n");
 	});
 
 	it("a top block of blank lines only: a section put above No section moves alone, no other section dissolves", () => {
-		const d = parseG("## Now\n\n### A\n- [ ] a\n- [ ] a2\n\n### B\n- [ ] b\n");
+		const d = parseG("## Now\n\n#### A\n- [ ] a\n- [ ] a2\n\n#### B\n- [ ] b\n");
 		const moved = normalize(moveGroupTo(d, "now", "B", { before: null }), T);
 		expect(moved.groups("now").map((g) => [g.name, g.entries.map((e) => e.task.text)])).toEqual([
 			[null, []],
@@ -672,21 +672,21 @@ describe("sections of a later day", () => {
 	const SETTINGS = { presets: ["Morning", "Afternoon", "Evening"], ungrouped: "No section" };
 
 	it("a drop into a Soon section on a later day's column keeps that day as the due date", () => {
-		const d = parseG("## Now\n- [ ] A\n\n## Soon\n### Morning\n- [ ] M 📅 2026-10-31\n");
+		const d = parseG("## Now\n- [ ] A\n\n## Soon\n#### Morning\n- [ ] M 📅 2026-10-31\n");
 		expect(moveToGroup(d, d.tasks("now")[0], "soon", "Morning", null, T, "2026-10-31").serialize()).toBe(
-			"## Now\n\n## Soon\n### Morning\n- [ ] M 📅 2026-10-31\n- [ ] A 📅 2026-10-31\n",
+			"## Now\n\n## Soon\n#### Morning\n- [ ] M 📅 2026-10-31\n- [ ] A 📅 2026-10-31\n",
 		);
 	});
 
 	it("a zone on a later day's column makes the section in Soon with that day", () => {
 		const d = parseG("## Now\n- [ ] A\n\n## Soon\n- [ ] S\n");
-		expect(createGroup(d, d.tasks("now")[0], "soon", "Evening", SETTINGS, T, "2026-10-31").serialize()).toBe("## Now\n\n## Soon\n- [ ] S\n### Evening\n- [ ] A 📅 2026-10-31\n");
+		expect(createGroup(d, d.tasks("now")[0], "soon", "Evening", SETTINGS, T, "2026-10-31").serialize()).toBe("## Now\n\n## Soon\n- [ ] S\n#### Evening\n- [ ] A 📅 2026-10-31\n");
 	});
 
 	it("a gap before a task of another list puts the card at the end of the section", () => {
-		const d = parseG("## Now\n- [ ] N 📅 2026-10-31\n- [ ] A\n\n## Soon\n### Morning\n- [ ] M 📅 2026-10-31\n");
+		const d = parseG("## Now\n- [ ] N 📅 2026-10-31\n- [ ] A\n\n## Soon\n#### Morning\n- [ ] M 📅 2026-10-31\n");
 		expect(moveToGroup(d, d.tasks("now")[1], "soon", "Morning", d.tasks("now")[0], T, "2026-10-31").serialize()).toBe(
-			"## Now\n- [ ] N 📅 2026-10-31\n\n## Soon\n### Morning\n- [ ] M 📅 2026-10-31\n- [ ] A 📅 2026-10-31\n",
+			"## Now\n- [ ] N 📅 2026-10-31\n\n## Soon\n#### Morning\n- [ ] M 📅 2026-10-31\n- [ ] A 📅 2026-10-31\n",
 		);
 	});
 });
@@ -812,24 +812,24 @@ describe("empty sections", () => {
 	const blanks = (text: string) => text.split("\n").filter((l) => l === "").length;
 
 	it("moveToGroup into an empty section puts the task in it; on a later day's column it is Soon with that day", () => {
-		const d = parseG("## Now\n\n- [ ] A\n### X\n\n## Soon\n\n- [ ] S\n### Y\n");
-		expect(normalize(moveToGroup(d, d.tasks("now")[0], "now", "X", null, T), T).serialize()).toBe("## Now\n\n### X\n- [ ] A 📅 2026-10-30\n\n## Soon\n\n- [ ] S\n### Y\n");
-		expect(normalize(moveToGroup(d, d.tasks("now")[0], "soon", "Y", null, T, "2026-10-31"), T).serialize()).toBe("## Now\n\n### X\n\n## Soon\n\n- [ ] S\n### Y\n- [ ] A 📅 2026-10-31\n");
+		const d = parseG("## Now\n\n- [ ] A\n#### X\n\n## Soon\n\n- [ ] S\n#### Y\n");
+		expect(normalize(moveToGroup(d, d.tasks("now")[0], "now", "X", null, T), T).serialize()).toBe("## Now\n\n#### X\n- [ ] A 📅 2026-10-30\n\n## Soon\n\n- [ ] S\n#### Y\n");
+		expect(normalize(moveToGroup(d, d.tasks("now")[0], "soon", "Y", null, T, "2026-10-31"), T).serialize()).toBe("## Now\n\n#### X\n\n## Soon\n\n- [ ] S\n#### Y\n- [ ] A 📅 2026-10-31\n");
 	});
 
 	it("createGroup from the only task of a section takes the section away and makes the new one", () => {
-		const d = parseG("## Now\n\n- [ ] A\n### X\n- [ ] B\n");
-		expect(normalize(createGroup(d, d.tasks("now")[1], "now", "Y", SETTINGS, T), T).serialize()).toBe("## Now\n\n- [ ] A\n### Y\n- [ ] B 📅 2026-10-30\n");
+		const d = parseG("## Now\n\n- [ ] A\n#### X\n- [ ] B\n");
+		expect(normalize(createGroup(d, d.tasks("now")[1], "now", "Y", SETTINGS, T), T).serialize()).toBe("## Now\n\n- [ ] A\n#### Y\n- [ ] B 📅 2026-10-30\n");
 	});
 
 	it("an empty section is renamed and removed as any", () => {
-		const d = parseG("## Now\n\n- [ ] A\n### X\n### Y\n- [ ] B\n");
-		expect(normalize(renameGroup(d, "now", "X", "Вечер", "No section"), T).serialize()).toBe("## Now\n\n- [ ] A\n### Вечер\n### Y\n- [ ] B\n");
-		expect(normalize(removeGroup(d, "now", "X"), T).serialize()).toBe("## Now\n\n- [ ] A\n### Y\n- [ ] B\n");
+		const d = parseG("## Now\n\n- [ ] A\n#### X\n#### Y\n- [ ] B\n");
+		expect(normalize(renameGroup(d, "now", "X", "Вечер", "No section"), T).serialize()).toBe("## Now\n\n- [ ] A\n#### Вечер\n#### Y\n- [ ] B\n");
+		expect(normalize(removeGroup(d, "now", "X"), T).serialize()).toBe("## Now\n\n- [ ] A\n#### Y\n- [ ] B\n");
 	});
 
 	describe("moving an empty section", () => {
-		const FILE = "## Now\n\n- [ ] U\n### A\n- [ ] a\n### E\n### B\n- [ ] b\n\n## Soon\n\n- [ ] S\n";
+		const FILE = "## Now\n\n- [ ] U\n#### A\n- [ ] a\n#### E\n#### B\n- [ ] b\n\n## Soon\n\n- [ ] S\n";
 		const moved = (text: string, group: string, place: Parameters<typeof moveGroupTo>[3]) => {
 			const once = normalize(moveGroupTo(parseG(text), "now", group, place), T);
 			expect(normalize(once, T).serialize()).toBe(once.serialize());
@@ -837,34 +837,34 @@ describe("empty sections", () => {
 		};
 
 		it("into the middle and to the end of the list", () => {
-			expect(moved(FILE, "E", { before: "A" })).toBe("## Now\n\n- [ ] U\n### E\n### A\n- [ ] a\n### B\n- [ ] b\n\n## Soon\n\n- [ ] S\n");
-			expect(moved(FILE, "E", "end")).toBe("## Now\n\n- [ ] U\n### A\n- [ ] a\n### B\n- [ ] b\n### E\n\n## Soon\n\n- [ ] S\n");
+			expect(moved(FILE, "E", { before: "A" })).toBe("## Now\n\n- [ ] U\n#### E\n#### A\n- [ ] a\n#### B\n- [ ] b\n\n## Soon\n\n- [ ] S\n");
+			expect(moved(FILE, "E", "end")).toBe("## Now\n\n- [ ] U\n#### A\n- [ ] a\n#### B\n- [ ] b\n#### E\n\n## Soon\n\n- [ ] S\n");
 		});
 
 		it("to the end of the last list of the file", () => {
-			const last = "## Soon\n\n- [ ] S\n### E\n### B\n- [ ] b\n";
+			const last = "## Soon\n\n- [ ] S\n#### E\n#### B\n- [ ] b\n";
 			const once = normalize(moveGroupTo(parseG(last), "soon", "E", "end"), T);
-			expect(once.serialize()).toBe("## Soon\n\n- [ ] S\n### B\n- [ ] b\n### E\n");
+			expect(once.serialize()).toBe("## Soon\n\n- [ ] S\n#### B\n- [ ] b\n#### E\n");
 		});
 
 		it("above No section: its tasks go under the No section heading; without them no heading is written", () => {
-			expect(moved(FILE, "E", { before: null })).toBe("## Now\n\n### E\n### No section\n- [ ] U\n### A\n- [ ] a\n### B\n- [ ] b\n\n## Soon\n\n- [ ] S\n");
-			expect(moved("## Now\n\n### A\n- [ ] a\n### E\n\n## Soon\n", "E", { before: null })).toBe("## Now\n\n### E\n### A\n- [ ] a\n\n## Soon\n");
+			expect(moved(FILE, "E", { before: null })).toBe("## Now\n\n#### E\n#### No section\n- [ ] U\n#### A\n- [ ] a\n#### B\n- [ ] b\n\n## Soon\n\n- [ ] S\n");
+			expect(moved("## Now\n\n#### A\n- [ ] a\n#### E\n\n## Soon\n", "E", { before: null })).toBe("## Now\n\n#### E\n#### A\n- [ ] a\n\n## Soon\n");
 		});
 
 		it("two empty sections side by side both stay", () => {
-			const two = "## Now\n\n- [ ] U\n### A\n- [ ] a\n### E\n### F\n\n## Soon\n";
-			expect(moved(two, "F", { before: "A" })).toBe("## Now\n\n- [ ] U\n### F\n### A\n- [ ] a\n### E\n\n## Soon\n");
-			expect(moved(two, "E", "end")).toBe("## Now\n\n- [ ] U\n### A\n- [ ] a\n### F\n### E\n\n## Soon\n");
+			const two = "## Now\n\n- [ ] U\n#### A\n- [ ] a\n#### E\n#### F\n\n## Soon\n";
+			expect(moved(two, "F", { before: "A" })).toBe("## Now\n\n- [ ] U\n#### F\n#### A\n- [ ] a\n#### E\n\n## Soon\n");
+			expect(moved(two, "E", "end")).toBe("## Now\n\n- [ ] U\n#### A\n- [ ] a\n#### F\n#### E\n\n## Soon\n");
 		});
 
 		it("the blank lines stay as with a section that has tasks, at either end of the list", () => {
-			const spaced = "## Now\n\n- [ ] U\n\n### A\n- [ ] a\n\n### E\n\n### B\n- [ ] b\n\n## Soon\n\n- [ ] S\n";
+			const spaced = "## Now\n\n- [ ] U\n\n#### A\n- [ ] a\n\n#### E\n\n#### B\n- [ ] b\n\n## Soon\n\n- [ ] S\n";
 			const first = moved(spaced, "E", { before: null });
-			expect(first.startsWith("## Now\n\n### E\n")).toBe(true);
+			expect(first.startsWith("## Now\n\n#### E\n")).toBe(true);
 			expect(blanks(first)).toBe(blanks(spaced));
 			const last = moved(spaced, "E", "end");
-			expect(last.endsWith("### E\n\n## Soon\n\n- [ ] S\n")).toBe(true);
+			expect(last.endsWith("#### E\n\n## Soon\n\n- [ ] S\n")).toBe(true);
 			expect(blanks(last)).toBe(blanks(spaced));
 			expect(parseG(last).groups("now").map((g) => g.name)).toEqual([null, "A", "B", "E"]);
 		});
@@ -885,66 +885,66 @@ describe("createSection", () => {
 	};
 
 	it("the middle of a group: the tasks below go into the new section right after the group", () => {
-		expect(section("## Now\n\n- [ ] U\n### A\n- [ ] a1\n- [ ] a2\n- [ ] a3\n### B\n- [ ] b\n", "A", "a2", " Z ")).toBe(
-			"## Now\n\n- [ ] U\n### A\n- [ ] a1\n### Z\n- [ ] a2\n- [ ] a3\n### B\n- [ ] b\n",
+		expect(section("## Now\n\n- [ ] U\n#### A\n- [ ] a1\n- [ ] a2\n- [ ] a3\n#### B\n- [ ] b\n", "A", "a2", " Z ")).toBe(
+			"## Now\n\n- [ ] U\n#### A\n- [ ] a1\n#### Z\n- [ ] a2\n- [ ] a3\n#### B\n- [ ] b\n",
 		);
 	});
 
 	it("above the first task of a section: the section stays empty", () => {
-		expect(section("## Now\n\n- [ ] U\n### A\n- [ ] a1\n- [ ] a2\n", "A", "a1", "Z")).toBe("## Now\n\n- [ ] U\n### A\n### Z\n- [ ] a1\n- [ ] a2\n");
+		expect(section("## Now\n\n- [ ] U\n#### A\n- [ ] a1\n- [ ] a2\n", "A", "a1", "Z")).toBe("## Now\n\n- [ ] U\n#### A\n#### Z\n- [ ] a1\n- [ ] a2\n");
 	});
 
 	it("the end of a group writes an empty section; the end of the last group, at the end of the list", () => {
-		expect(section("## Now\n\n- [ ] U\n### A\n- [ ] a\n### B\n- [ ] b\n\n## Soon\n", "A", null, "Z")).toBe("## Now\n\n- [ ] U\n### A\n- [ ] a\n### Z\n### B\n- [ ] b\n\n## Soon\n");
-		expect(section("## Now\n\n- [ ] U\n### A\n- [ ] a\n\n## Soon\n", "A", null, "Z")).toBe("## Now\n\n- [ ] U\n### A\n- [ ] a\n### Z\n\n## Soon\n");
+		expect(section("## Now\n\n- [ ] U\n#### A\n- [ ] a\n#### B\n- [ ] b\n\n## Soon\n", "A", null, "Z")).toBe("## Now\n\n- [ ] U\n#### A\n- [ ] a\n#### Z\n#### B\n- [ ] b\n\n## Soon\n");
+		expect(section("## Now\n\n- [ ] U\n#### A\n- [ ] a\n\n## Soon\n", "A", null, "Z")).toBe("## Now\n\n- [ ] U\n#### A\n- [ ] a\n#### Z\n\n## Soon\n");
 	});
 
 	it("the middle of No section on top: the new section is the first heading", () => {
-		expect(section("## Now\n\n- [ ] U1\n- [ ] U2\n### A\n- [ ] a\n", null, "U2", "Z")).toBe("## Now\n\n- [ ] U1\n### Z\n- [ ] U2\n### A\n- [ ] a\n");
-		expect(section("## Now\n\n- [ ] U1\n- [ ] U2\n", null, "U1", "Z")).toBe("## Now\n\n### Z\n- [ ] U1\n- [ ] U2\n");
+		expect(section("## Now\n\n- [ ] U1\n- [ ] U2\n#### A\n- [ ] a\n", null, "U2", "Z")).toBe("## Now\n\n- [ ] U1\n#### Z\n- [ ] U2\n#### A\n- [ ] a\n");
+		expect(section("## Now\n\n- [ ] U1\n- [ ] U2\n", null, "U1", "Z")).toBe("## Now\n\n#### Z\n- [ ] U1\n- [ ] U2\n");
 	});
 
 	it("subtasks go with their tasks; a preset name stands where the field is", () => {
-		expect(section("## Now\n\n- [ ] U\n### Evening\n- [ ] e1\n- [ ] e2\n  - [ ] sub\n", "Evening", "e2", "Morning")).toBe(
-			"## Now\n\n- [ ] U\n### Evening\n- [ ] e1\n### Morning\n- [ ] e2\n  - [ ] sub\n",
+		expect(section("## Now\n\n- [ ] U\n#### Evening\n- [ ] e1\n- [ ] e2\n  - [ ] sub\n", "Evening", "e2", "Morning")).toBe(
+			"## Now\n\n- [ ] U\n#### Evening\n- [ ] e1\n#### Morning\n- [ ] e2\n  - [ ] sub\n",
 		);
 	});
 
 	it("a blank name, the No section name and the group's own name leave the document as it is", () => {
-		const d = parseG("## Now\n\n- [ ] U\n### A\n- [ ] a\n");
+		const d = parseG("## Now\n\n- [ ] U\n#### A\n- [ ] a\n");
 		for (const name of ["  ", "No section", "A"]) expect(createSection(d, TODAY, "A", d.tasks("now")[1], name, SETTINGS, T, B)).toBe(d);
 	});
 
 	it("the name of a section the list has, above or below the line: the tasks below go to its end, no section moves", () => {
-		const text = "## Now\n\n### H\n- [ ] h\n### A\n- [ ] a1\n- [ ] a2\n### K\n- [ ] k\n";
-		expect(section(text, "A", "a2", "H")).toBe("## Now\n\n### H\n- [ ] h\n- [ ] a2\n### A\n- [ ] a1\n### K\n- [ ] k\n");
-		expect(section(text, "A", "a1", "K")).toBe("## Now\n\n### H\n- [ ] h\n### A\n### K\n- [ ] k\n- [ ] a1\n- [ ] a2\n");
+		const text = "## Now\n\n#### H\n- [ ] h\n#### A\n- [ ] a1\n- [ ] a2\n#### K\n- [ ] k\n";
+		expect(section(text, "A", "a2", "H")).toBe("## Now\n\n#### H\n- [ ] h\n- [ ] a2\n#### A\n- [ ] a1\n#### K\n- [ ] k\n");
+		expect(section(text, "A", "a1", "K")).toBe("## Now\n\n#### H\n- [ ] h\n#### A\n#### K\n- [ ] k\n- [ ] a1\n- [ ] a2\n");
 	});
 
 	it("a later day: the Soon tasks it hides stay in the group, in place; Soon's column keeps its order", () => {
-		const text = "## Now\n\n## Soon\n\n### A\n- [ ] a1 📅 2026-10-31\n- [ ] free\n- [ ] a2 📅 2026-10-31\n- [ ] other 📅 2026-11-03\n- [ ] a3 📅 2026-10-31\n### B\n- [ ] b\n";
+		const text = "## Now\n\n## Soon\n\n#### A\n- [ ] a1 📅 2026-10-31\n- [ ] free\n- [ ] a2 📅 2026-10-31\n- [ ] other 📅 2026-11-03\n- [ ] a3 📅 2026-10-31\n#### B\n- [ ] b\n";
 		expect(section(text, "A", "a2", "Z", { kind: "day", date: LATER })).toBe(
-			"## Now\n\n## Soon\n\n### A\n- [ ] a1 📅 2026-10-31\n- [ ] free\n- [ ] other 📅 2026-11-03\n### Z\n- [ ] a2 📅 2026-10-31\n- [ ] a3 📅 2026-10-31\n### B\n- [ ] b\n",
+			"## Now\n\n## Soon\n\n#### A\n- [ ] a1 📅 2026-10-31\n- [ ] free\n- [ ] other 📅 2026-11-03\n#### Z\n- [ ] a2 📅 2026-10-31\n- [ ] a3 📅 2026-10-31\n#### B\n- [ ] b\n",
 		);
 	});
 
 	it("in Soon's column only the tasks without a date go", () => {
 		const text = "## Soon\n\n- [ ] s1\n- [ ] s2\n- [ ] d 📅 2026-10-31\n- [ ] s3\n";
-		expect(section(text, null, "s2", "Z", { kind: "soon" })).toBe("## Soon\n\n- [ ] s1\n- [ ] d 📅 2026-10-31\n### Z\n- [ ] s2\n- [ ] s3\n");
+		expect(section(text, null, "s2", "Z", { kind: "soon" })).toBe("## Soon\n\n- [ ] s1\n- [ ] d 📅 2026-10-31\n#### Z\n- [ ] s2\n- [ ] s3\n");
 	});
 
 	it("a later day: Now's tasks of that day below the line enter the new Soon section first, with the day", () => {
 		const text = "## Now\n\n- [ ] keep\n- [ ] n1 📅 2026-10-31\n- [ ] n2 📅 2026-10-31\n\n## Soon\n\n- [ ] s 📅 2026-10-31\n";
 		expect(section(text, null, "n2", "Z", { kind: "day", date: LATER })).toBe(
-			"## Now\n\n- [ ] keep\n- [ ] n1 📅 2026-10-31\n\n## Soon\n\n### Z\n- [ ] n2 📅 2026-10-31\n- [ ] s 📅 2026-10-31\n",
+			"## Now\n\n- [ ] keep\n- [ ] n1 📅 2026-10-31\n\n## Soon\n\n#### Z\n- [ ] n2 📅 2026-10-31\n- [ ] s 📅 2026-10-31\n",
 		);
 		expect(section("## Now\n\n- [ ] n 📅 2026-10-31\n\n## Soon\n\n- [ ] free\n", null, "n", "Z", { kind: "day", date: LATER })).toBe(
-			"## Now\n\n## Soon\n\n- [ ] free\n### Z\n- [ ] n 📅 2026-10-31\n",
+			"## Now\n\n## Soon\n\n- [ ] free\n#### Z\n- [ ] n 📅 2026-10-31\n",
 		);
 	});
 
 	it("Inbox: a section from the field in its column", () => {
-		expect(section("## Inbox\n\n- [ ] i1\n- [ ] i2\n", null, "i2", "Z", { kind: "inbox" })).toBe("## Inbox\n\n- [ ] i1\n### Z\n- [ ] i2\n");
+		expect(section("## Inbox\n\n- [ ] i1\n- [ ] i2\n", null, "i2", "Z", { kind: "inbox" })).toBe("## Inbox\n\n- [ ] i1\n#### Z\n- [ ] i2\n");
 	});
 });
 

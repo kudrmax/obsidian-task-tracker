@@ -1170,7 +1170,7 @@ ${line}`;
   }
   var SECTION_KEYS = ["inbox", "backlog", "now", "soon", "done"];
   var LIST_END_RE2 = /^#{1,2}(\s|$)/;
-  var GROUP_HEADING_RE = /^###\s+(.*?)\s*$/;
+  var GROUP_HEADING_RE = /^####\s+(.*?)\s*$/;
   var SECTION_HEADING_RE = /^##\s+(.*?)\s*$/;
   var INDENT_RE2 = /^[ \t]*/;
   var DEFAULT_INDENT_UNIT = "	";
@@ -1424,14 +1424,14 @@ ${line}`;
       const target = without.insertionLine(section, this.positionAfterRemoval(entry, section, position));
       return this.leftBy(entry, without.withRows(without.splice(target, 0, moved2)));
     }
-    /** An empty `### name` before group `before`; `before` equal to the number of groups puts it last. */
+    /** An empty `#### name` before group `before`; `before` equal to the number of groups puts it last. */
     addGroup(section, name, before) {
       if (before < 1) throw new Error("No group goes above the tasks outside any section");
       const mint = this.mint();
-      return this.withRows(this.splice(this.groupStartLine(section, before), 0, mint.rows([`### ${name}`])), mint);
+      return this.withRows(this.splice(this.groupStartLine(section, before), 0, mint.rows([`#### ${name}`])), mint);
     }
     /**
-     * The `moved` tasks of group `index`, with their subtasks and in their order, go under a new `### name` right after the
+     * The `moved` tasks of group `index`, with their subtasks and in their order, go under a new `#### name` right after the
      * group's last line that stays; the rest of the group stays as it is, even when nothing is left in it. Nothing to move is `addGroup` after the group.
      */
     splitGroup(section, index, name, moved2) {
@@ -1445,7 +1445,7 @@ ${line}`;
       const rows = moved2.flatMap((entry, i) => reindented(this.rows.slice(spans[i].line, spans[i].line + spans[i].lineCount), entry.indent, ""));
       const kept = this.rows.filter((_, line) => !inMoved(line));
       const mint = this.mint();
-      kept.splice(at - spans.filter((span) => span.line < at).reduce((sum, span) => sum + span.lineCount, 0), 0, ...mint.rows([`### ${name}`]), ...rows);
+      kept.splice(at - spans.filter((span) => span.line < at).reduce((sum, span) => sum + span.lineCount, 0), 0, ...mint.rows([`#### ${name}`]), ...rows);
       return this.withRows(kept, mint);
     }
     /** Group `from` goes before group `before`. The top block moved down gets the heading of the tasks outside any section. */
@@ -1456,7 +1456,7 @@ ${line}`;
       const content = this.contentOf(block);
       const mint = this.mint();
       const core = this.rows.slice(block.headingLine ?? content.first, content.last);
-      if (block.headingLine === null) core.unshift(...mint.rows([`### ${this.ungroupedName()}`]));
+      if (block.headingLine === null) core.unshift(...mint.rows([`#### ${this.ungroupedName()}`]));
       const cut = this.cutOf(section, from);
       const apart2 = mint.rows(Array(cut.to - cut.from - (content.last - (block.headingLine ?? content.first))).fill(""));
       const last = before === this.blockLists.get(section).length;
@@ -1466,7 +1466,7 @@ ${line}`;
     renameGroup(section, index, name) {
       const line = this.blockOf(section, index).headingLine;
       if (line === null) throw new Error("The tasks outside any section have no heading");
-      return this.withRows(this.splice(line, 1, [{ line: `### ${name}`, tag: this.rows[line].tag }]));
+      return this.withRows(this.splice(line, 1, [{ line: `#### ${name}`, tag: this.rows[line].tag }]));
     }
     /** What group `from` holds goes to the start or the end of the tasks of group `into`; the heading of `from` goes. */
     mergeGroup(section, from, into2, at) {
@@ -1656,7 +1656,7 @@ ${line}`;
     }
     /**
      * Where a task goes in a block without tasks: right under its heading. The top block's blank lines stay under the
-     * list's heading when a `###` follows, and part the list from the next one when it is the last.
+     * list's heading when a `####` follows, and part the list from the next one when it is the last.
      */
     emptyBlockLine(section, index) {
       const block = this.blockOf(section, index);
@@ -5937,7 +5937,7 @@ ${key.title}`.toLowerCase();
       const draft = { text: field.text, placement: this.placement(field), priority: field.priority, ...!sameNames(field.labels, item.labels.map((l) => l.name)) && { labels: field.labels }, ...!sameRule(field.repeat, item.repeat) && { repeat: field.repeat }, ...projects, ...description !== null && { description } };
       this.queue(home, { id: this.jobId(), kind: "rename", home, item, draft });
     }
-    /** `### name` queued where the field stands; always at the top level. */
+    /** `#### name` queued where the field stands; always at the top level. */
     createSection(field) {
       const name = field.text.trim();
       const list = listSpot(this.run(field.run).spot);

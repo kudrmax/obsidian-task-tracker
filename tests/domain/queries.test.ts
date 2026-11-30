@@ -119,24 +119,24 @@ describe("columnGroups", () => {
 	const FILE = [
 		"## Inbox",
 		"- [ ] I",
-		"### Пусто",
+		"#### Пусто",
 		"",
 		"## Now",
 		"- [ ] N",
-		"### Вечер",
+		"#### Вечер",
 		"- [ ] E",
-		"### Пустая",
-		"### Текст",
+		"#### Пустая",
+		"#### Текст",
 		"note",
 		"",
 		"## Soon",
 		"- [ ] free",
 		"- [ ] n 📅 2026-10-31",
-		"### Завтра",
+		"#### Завтра",
 		"- [ ] t 📅 2026-10-31",
-		"### Другой день",
+		"#### Другой день",
 		"- [ ] x 📅 2026-11-03",
-		"### Пустая Soon",
+		"#### Пустая Soon",
 		"",
 	].join("\n");
 	const d = TaskDocument.parse(FILE, G, M);
@@ -164,7 +164,7 @@ describe("columnGroups", () => {
 	});
 
 	it("No section without tasks is not shown; a past day shows no groups", () => {
-		const bare = TaskDocument.parse("## Now\n### X\n- [ ] A\n", G, M);
+		const bare = TaskDocument.parse("## Now\n#### X\n- [ ] A\n", G, M);
 		expect(columnGroups(bare, { kind: "day", date: T }, T).map((g) => g.name)).toEqual(["X"]);
 		expect(columnGroups(d, { kind: "day", date: "2026-10-29" }, T)).toEqual([]);
 	});

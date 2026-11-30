@@ -30,7 +30,7 @@ const FILE = [
 	"\t- [ ] P1",
 	"\t- [ ] P2",
 	"- [ ] Q",
-	"### Errands",
+	"#### Errands",
 	"- [ ] E",
 	"",
 	"## Soon",

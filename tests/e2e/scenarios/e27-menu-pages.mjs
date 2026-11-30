@@ -69,7 +69,7 @@ export default {
 			await t.cdp.send("Input.insertText", { text: "Дача" });
 			await key("Enter", "Enter", 13);
 			await t.sleep(600);
-			t.expect(new RegExp(`### Дача\\n- \\[ \\] (?:p\\d )?${title}`).test(await t.file()), "Enter makes the section with the task in it");
+			t.expect(new RegExp(`#### Дача\\n- \\[ \\] (?:p\\d )?${title}`).test(await t.file()), "Enter makes the section with the task in it");
 		}
 		if (item === "open in obsidian") {
 			await t.setStop("soon");

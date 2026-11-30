@@ -38,7 +38,7 @@ const FILE = [
 	"\t\tA note",
 	"- [/] In progress #label/Fast",
 	"- [ ] Lunch ⏰ 2026-11-04 13:00-14:00 🔁 every day",
-	"### Errands",
+	"#### Errands",
 	"- [ ] Shop",
 	"",
 	"## Soon",

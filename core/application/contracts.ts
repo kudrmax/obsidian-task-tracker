@@ -1849,7 +1849,7 @@ export interface TaskService {
 	/** The heading goes; its tasks, in order, join the end of No section. */
 	removeGroup(list: GroupedList, group: string): Promise<void>;
 	/**
-	 * The field switched to a section, Enter (empty sections spec §4). `### name` goes where the field stands: the tasks the
+	 * The field switched to a section, Enter (empty sections spec §4). `#### name` goes where the field stands: the tasks the
 	 * column shows below it in its group, in order, go into the new section, written right after that group; the tasks it does
 	 * not show stay. At the end of a group the section is written empty and stays. A blank name or the No section name writes
 	 * nothing; the group's own name writes nothing; a name the list has takes the tasks below to the end of that section.

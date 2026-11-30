@@ -499,7 +499,7 @@ export function createGroup(doc: TaskDocument, entry: TaskEntry, list: GroupedLi
 
 /**
  * The quick-entry field switched to a section, at `before` in `group` of the column, or at its end (empty sections spec §4):
- * the tasks the column shows from `before` to the group's end go into `### name`, written right after the group; those it
+ * the tasks the column shows from `before` to the group's end go into `#### name`, written right after the group; those it
  * hides stay. A blank name, the No section name, the group's own name or a past day changes nothing; a name the list has
  * takes the tasks to the end of that section. Another list's tasks (Now's on a later day) enter it first.
  */

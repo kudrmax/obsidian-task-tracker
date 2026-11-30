@@ -933,7 +933,7 @@ describe("QuickEntrySession", () => {
 		expect(tasks.names).toEqual(["X:0", "A:0", "B:0"]);
 		expect(tasks.edits).toEqual([{ key: tasks.cards[2].key, draft: { text: "B2", placement: { kind: "now" }, priority: "!" } }]);
 	});
-	it("the field switched to a section writes `### name` where it stands and closes", async () => {
+	it("the field switched to a section writes `#### name` where it stands and closes", async () => {
 		const tasks = new FakeTasks(["A", "B"]);
 		const entry = tasks.entry();
 		entry.open(at(1));

@@ -1062,7 +1062,7 @@ export class QuickEntry {
 		this.queue(home, { id: this.jobId(), kind: "rename", home, item, draft });
 	}
 
-	/** `### name` queued where the field stands; always at the top level. */
+	/** `#### name` queued where the field stands; always at the top level. */
 	private createSection(field: EntryField): void {
 		const name = field.text.trim();
 		const list = listSpot(this.run(field.run).spot);

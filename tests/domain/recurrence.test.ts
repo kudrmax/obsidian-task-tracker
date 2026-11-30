@@ -37,7 +37,7 @@ describe("recurClosed: Done and Won't do leave the next copy", () => {
 	});
 
 	it("goes after the tasks Soon has outside any section", () => {
-		const doc = normalize(parse(file({ inbox: `- [x] Зал ${ZAL}`, soon: "- [ ] A 📅 2026-11-10\n### Evening\n- [ ] B 📅 2026-11-10" })), T);
+		const doc = normalize(parse(file({ inbox: `- [x] Зал ${ZAL}`, soon: "- [ ] A 📅 2026-11-10\n#### Evening\n- [ ] B 📅 2026-11-10" })), T);
 		expect(doc.tasks("soon").map((e) => [e.group, e.task.text])).toEqual([
 			[null, "A"],
 			[null, "Зал"],
@@ -46,8 +46,8 @@ describe("recurClosed: Done and Won't do leave the next copy", () => {
 	});
 
 	it("keeps the section name", () => {
-		const doc = normalize(parse(file({ now: `- [ ] A\n### Morning\n- [x] Зал ${ZAL}` })), T);
-		expect(doc.serialize()).toBe(file({ now: "- [ ] A", soon: `### Morning\n- [ ] Зал 📅 2026-11-06 ${ZAL}`, done: "- [x] Зал" }));
+		const doc = normalize(parse(file({ now: `- [ ] A\n#### Morning\n- [x] Зал ${ZAL}` })), T);
+		expect(doc.serialize()).toBe(file({ now: "- [ ] A", soon: `#### Morning\n- [ ] Зал 📅 2026-11-06 ${ZAL}`, done: "- [x] Зал" }));
 		const next = normalize(doc, "2026-11-06");
 		expect(next.tasks("now").map((e) => [e.group, e.task.text])).toEqual([
 			[null, "A"],
@@ -57,7 +57,7 @@ describe("recurClosed: Done and Won't do leave the next copy", () => {
 	});
 
 	it("joins the end of Soon's section of the same name", () => {
-		const doc = normalize(parse(file({ now: `### Morning\n- [x] Зал ${ZAL}`, soon: "### Morning\n- [ ] Чай 📅 2026-11-07\n### Evening\n- [ ] B 📅 2026-11-07" })), T);
+		const doc = normalize(parse(file({ now: `#### Morning\n- [x] Зал ${ZAL}`, soon: "#### Morning\n- [ ] Чай 📅 2026-11-07\n#### Evening\n- [ ] B 📅 2026-11-07" })), T);
 		expect(doc.tasks("soon").map((e) => [e.group, e.task.text])).toEqual([
 			["Morning", "Чай"],
 			["Morning", "Зал"],
@@ -82,7 +82,7 @@ describe("recurClosed: Done and Won't do leave the next copy", () => {
 	});
 
 	it("is idempotent", () => {
-		const once = normalize(parse(file({ now: `### Morning\n- [x] Зал ${ZAL}\n- [-] Постричься 🔁 every 3 weeks when done` })), T);
+		const once = normalize(parse(file({ now: `#### Morning\n- [x] Зал ${ZAL}\n- [-] Постричься 🔁 every 3 weeks when done` })), T);
 		expect(normalize(once, T).serialize()).toBe(once.serialize());
 		expect(once.tasks("soon")).toHaveLength(2);
 	});
@@ -93,8 +93,8 @@ describe("recurClosed: Done and Won't do leave the next copy", () => {
 	});
 
 	it("a subtask's copy keeps its task's section", () => {
-		const doc = normalize(parse(file({ now: `### Morning\n- [ ] Неделя\n\t- [-] Зал ${ZAL}` })), T);
-		expect(doc.serialize()).toBe(file({ now: "### Morning\n- [ ] Неделя\n\t- [-] Зал", soon: `### Morning\n- [ ] Зал 📅 2026-11-06 ${ZAL}` }));
+		const doc = normalize(parse(file({ now: `#### Morning\n- [ ] Неделя\n\t- [-] Зал ${ZAL}` })), T);
+		expect(doc.serialize()).toBe(file({ now: "#### Morning\n- [ ] Неделя\n\t- [-] Зал", soon: `#### Morning\n- [ ] Зал 📅 2026-11-06 ${ZAL}` }));
 	});
 
 	it("leaves an open subtask with a repeat", () => {
