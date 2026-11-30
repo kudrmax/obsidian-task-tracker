@@ -1,0 +1,213 @@
+import { matchLines } from "../domain/LineMatch";
+import { isOpen, type LocalDate, type Slot, type Task } from "../domain/Task";
+import type { TaskEntry } from "../domain/TaskDocument";
+import { plainText } from "../domain/TaskText";
+import type { ConflictChange, ConflictChangeKind, ConflictCopyName, ConflictRules, ConflictSide, FileVersion } from "./agent/conflictWire";
+import type { TaskRules } from "./TaskRules";
+
+const COPY_NAME = / \(Conflicted copy (.+?) +(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\)\.md$/;
+
+/** A task of a text, its subtasks and description with it, as today's reading of that text has it. */
+interface Unit {
+	readonly entry: TaskEntry;
+	/** Who the task is: its title text, without its marks, dates and fields. */
+	readonly name: string;
+	/** All of it as the screen shows it today, its place included: two units alike in this are the same state of a task. */
+	readonly whole: string;
+	readonly lines: readonly string[];
+	readonly today: LocalDate;
+}
+
+type Pairs = ReadonlyMap<Unit, Unit>;
+
+/**
+ * Conflict copies of the tasks file against the file and its history. Every text is read as the plugin reads it today, so
+ * what the day's tidy alone made different is no change; a task is the same task by who it is, not by its line.
+ */
+export class SyncConflicts implements ConflictRules {
+	private readonly read = new Map<string, readonly Unit[]>();
+
+	constructor(private readonly rules: TaskRules) {}
+
+	copyNamed(file: string, tasksFile: string): ConflictCopyName | null {
+		const base = tasksFile.slice(tasksFile.lastIndexOf("/") + 1).replace(/\.md$/, "");
+		if (!file.startsWith(base)) return null;
+		const m = COPY_NAME.exec(file.slice(base.length));
+		if (m === null || m.index !== 0) return null;
+		const [, device, y, mo, d, h, mi] = m;
+		return { file, device: device.trim(), at: new Date(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi)) };
+	}
+
+	apart(a: string, b: string): number {
+		const one = this.units(a);
+		const two = this.units(b);
+		const pairs = pair(one, two);
+		const unlike = [...pairs].filter(([x, y]) => x.whole !== y.whole).length;
+		return one.length - pairs.size + (two.length - pairs.size) + unlike;
+	}
+
+	baseOf(copy: string, versions: readonly FileVersion[]): FileVersion | null {
+		let best: FileVersion | null = null;
+		let fewest = Number.POSITIVE_INFINITY;
+		for (const version of versions) {
+			const apart = this.apart(version.text, copy);
+			if (apart <= fewest) [best, fewest] = [version, apart];
+		}
+		return best;
+	}
+
+	changes(base: string | null, copy: string, now: string): readonly ConflictChange[] {
+		const c = this.units(copy);
+		const n = this.units(now);
+		return base === null ? this.unbased(c, n) : this.based(this.units(base), c, n);
+	}
+
+	/** Each task the copy changed from the base, and each it added: to apply where the file left it as the base had it. */
+	private based(b: readonly Unit[], c: readonly Unit[], n: readonly Unit[]): ConflictChange[] {
+		const bc = pair(b, c);
+		const bn = pair(b, n);
+		const cn = pair(c, n);
+		const changes: ConflictChange[] = [];
+		for (const was of b) {
+			const copy = bc.get(was) ?? null;
+			const now = bn.get(was) ?? null;
+			if (copy?.whole === was.whole || copy?.whole === now?.whole) continue;
+			changes.push(change(now?.whole === was.whole ? "apply" : "ask", was, copy, now));
+		}
+		const based = new Set(bc.values());
+		for (const copy of c) {
+			if (based.has(copy)) continue;
+			const now = cn.get(copy) ?? null;
+			if (now?.whole === copy.whole) continue;
+			changes.push(change(now === null ? "apply" : "ask", null, copy, now));
+		}
+		return changes;
+	}
+
+	/** Every difference of the copy from the file, all to ask: whose change it is can't be told. */
+	private unbased(c: readonly Unit[], n: readonly Unit[]): ConflictChange[] {
+		const cn = pair(c, n);
+		const changes: ConflictChange[] = [];
+		for (const copy of c) {
+			const now = cn.get(copy) ?? null;
+			if (now?.whole !== copy.whole) changes.push({ ...change("ask", now, copy, now), base: null });
+		}
+		const paired = new Set(cn.values());
+		for (const now of n) if (!paired.has(now)) changes.push({ ...change("ask", now, null, now), base: null });
+		return changes;
+	}
+
+	private units(text: string): readonly Unit[] {
+		const known = this.read.get(text);
+		if (known) return known;
+		const today = this.rules.today();
+		const units = this.rules.read(text).doc.allTasks().map((entry) => unitOf(entry, today));
+		this.read.set(text, units);
+		return units;
+	}
+}
+
+function unitOf(entry: TaskEntry, today: LocalDate): Unit {
+	const { task } = entry;
+	const lines = [entry.raw, ...task.children];
+	const fields = [task.statusChar, task.text, task.priority, task.labels, task.projects, task.repeat?.format() ?? null, task.reminder, task.collapsed, task.children];
+	return { entry, name: task.text, whole: JSON.stringify([entry.section, entry.group, ...fields, ...when(task, today)]), lines, today };
+}
+
+/**
+ * The task's day and time as the screen shows them today: a day gone by reads as today, its time as none, so a change
+ * from one past day to another is none.
+ */
+function when(task: Task, today: LocalDate): readonly [LocalDate | null, Slot | null] {
+	const due = task.dueDate !== null && task.dueDate < today ? today : task.dueDate;
+	const slot = task.slot !== null && task.slot.date < today ? null : task.slot;
+	return [due, slot];
+}
+
+/**
+ * Which task of `two` each task of `one` is: the same state first, then the same title, each in file order; then a task
+ * edited in place, as the tasks' identity carries a line through an edit (`matchLines`).
+ */
+function pair(one: readonly Unit[], two: readonly Unit[]): Pairs {
+	const pairs = new Map<Unit, Unit>();
+	const taken = new Set<Unit>();
+	const by = (key: (u: Unit) => string) => {
+		const waiting = new Map<string, Unit[]>();
+		for (const u of two) if (!taken.has(u)) waiting.set(key(u), [...(waiting.get(key(u)) ?? []), u]);
+		for (const u of one) {
+			if (pairs.has(u)) continue;
+			const match = waiting.get(key(u))?.shift();
+			if (match === undefined) continue;
+			pairs.set(u, match);
+			taken.add(match);
+		}
+	};
+	by((u) => u.whole);
+	by((u) => u.name);
+	const free = (b: number, a: number) => !pairs.has(one[b]) && !taken.has(two[a]);
+	for (const [b, a] of matchLines(
+		one.map((u) => u.entry.raw),
+		two.map((u) => u.entry.raw),
+		free,
+	)) {
+		if (free(b, a)) {
+			pairs.set(one[b], two[a]);
+			taken.add(two[a]);
+		}
+	}
+	return pairs;
+}
+
+function change(verdict: ConflictChange["verdict"], base: Unit | null, copy: Unit | null, now: Unit | null): ConflictChange {
+	return { verdict, kinds: kindsOf(base, copy), base: sideOf(base), copy: sideOf(copy), now: sideOf(now), lines: copy?.lines ?? null };
+}
+
+function sideOf(unit: Unit | null): ConflictSide | null {
+	if (unit === null) return null;
+	const { entry } = unit;
+	return { key: { section: entry.section, index: entry.index, path: [], raw: entry.raw }, title: plainText(entry.task.text), status: entry.task.status };
+}
+
+/** What changed from `from` to `to`, in the order the kinds are named. */
+function kindsOf(from: Unit | null, to: Unit | null): ConflictChangeKind[] {
+	if (from === null) return ["added"];
+	if (to === null) return ["removed"];
+	const a = from.entry.task;
+	const b = to.entry.task;
+	const kinds: ConflictChangeKind[] = [];
+	if (isOpen(a.status) && !isOpen(b.status)) kinds.push("done");
+	if (!isOpen(a.status) && isOpen(b.status)) kinds.push("reopened");
+	if (moved(from, to)) kinds.push("moved");
+	if (edited(a, b)) kinds.push("edited");
+	if (!same(a.children, b.children)) kinds.push("subtasks");
+	return kinds.length > 0 ? kinds : ["edited"];
+}
+
+/** Another day or time, or another list or section; going to Done or out of it is the task's done or reopened. */
+function moved(from: Unit, to: Unit): boolean {
+	const a = from.entry;
+	const b = to.entry;
+	const [dueA, slotA] = when(a.task, from.today);
+	const [dueB, slotB] = when(b.task, to.today);
+	const dated = dueA !== dueB || slotA?.date !== slotB?.date || slotA?.start !== slotB?.start || slotA?.end !== slotB?.end;
+	const placed = a.section !== "done" && b.section !== "done" && (a.section !== b.section || a.group !== b.group);
+	return dated || placed;
+}
+
+function edited(a: Task, b: Task): boolean {
+	const status = isOpen(a.status) === isOpen(b.status) && a.status !== b.status;
+	return (
+		status ||
+		a.text !== b.text ||
+		a.priority !== b.priority ||
+		!same(a.labels, b.labels) ||
+		!same(a.projects, b.projects) ||
+		(a.repeat?.format() ?? null) !== (b.repeat?.format() ?? null) ||
+		a.reminder !== b.reminder ||
+		a.collapsed !== b.collapsed
+	);
+}
+
+function same(a: readonly string[], b: readonly string[]): boolean {
+	return a.length === b.length && a.every((x, i) => x === b[i]);
+}

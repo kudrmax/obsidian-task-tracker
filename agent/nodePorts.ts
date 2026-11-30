@@ -1,5 +1,8 @@
-import { readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { execFile, spawn } from "node:child_process";
+import { readdir, readFile, stat } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { promisify } from "node:util";
+import type { ConflictFiles, FileVersion } from "../core/application/agent/conflictWire";
 import { type CalendarFile, calendarPath, readCalendarFile } from "../core/application/calendarFile";
 import { type CalendarSource, type ProjectsScreenState, TasksFileMissingError } from "../core/application/contracts";
 import { type EventFile, SourceProblemError } from "../core/application/EventSource";
@@ -117,4 +120,116 @@ export const NO_NOTES: Projects = { list: () => [], ready: () => false, onChange
 export function runProjectsScreen(subprojects: boolean): ProjectsScreenStore {
 	let state: ProjectsScreenState = { subprojects, doneOpen: true, folded: [] };
 	return { get: () => state, set: (next) => (state = next) };
+}
+
+const run = promisify(execFile);
+const GIT_OUTPUT = 64 * 1024 * 1024;
+
+/**
+ * The files beside the tasks file, and the tasks file's history as the vault's git keeps it (its hourly backups): every
+ * commit that changed the file, read with `git log` and `git show`, never written. No git, or no repository: no history.
+ */
+export class GitConflictFiles implements ConflictFiles {
+	private readonly texts = new Map<string, string | null>();
+	private log: { readonly since: Date; readonly commits: Promise<readonly { readonly hash: string; readonly at: Date }[]> } | null = null;
+
+	constructor(
+		private readonly vault: string,
+		private readonly tasksPath: string | null,
+	) {}
+
+	async names(): Promise<readonly string[]> {
+		if (this.tasksPath === null) return [];
+		try {
+			return await readdir(this.folder());
+		} catch {
+			return [];
+		}
+	}
+
+	read(name: string): Promise<string | null> {
+		return textOf(join(this.folder(), name));
+	}
+
+	async versions(since: Date, until: Date): Promise<readonly FileVersion[]> {
+		const commits = (await this.commitsSince(since)).filter((c) => c.at >= since && c.at <= until);
+		await this.showAll(commits.map((c) => c.hash).filter((hash) => !this.texts.has(hash)));
+		return commits.flatMap((c) => {
+			const text = this.texts.get(c.hash);
+			return text === undefined || text === null ? [] : [{ at: c.at, text }];
+		});
+	}
+
+	/** The commits that changed the tasks file since a moment, oldest first: one walk of the history, kept for later asks. */
+	private commitsSince(since: Date): Promise<readonly { readonly hash: string; readonly at: Date }[]> {
+		if (this.log === null || since < this.log.since) {
+			const walk = this.tasksPath === null ? Promise.resolve(null) : this.git(["log", "--format=%H %ct", `--since=@${seconds(since)}`, "--", this.tasksPath]);
+			this.log = {
+				since,
+				commits: walk.then((text) =>
+					(text ?? "")
+						.split("\n")
+						.filter((line) => line.trim() !== "")
+						.reverse()
+						.map((line) => {
+							const [hash, time] = line.split(" ");
+							return { hash, at: new Date(Number(time) * 1000) };
+						}),
+				),
+			};
+		}
+		return this.log.commits;
+	}
+
+	private folder(): string {
+		return join(this.vault, dirname(this.tasksPath ?? ""));
+	}
+
+	/** The tasks file as each commit has it, read by one `git cat-file --batch`; a commit without it reads as null. */
+	private async showAll(hashes: readonly string[]): Promise<void> {
+		if (hashes.length === 0 || this.tasksPath === null) return;
+		const out = await this.batch(hashes.map((hash) => `${hash}:${this.tasksPath}`).join("\n") + "\n");
+		let at = 0;
+		for (const hash of hashes) {
+			const end = out === null ? -1 : out.indexOf(0x0a, at);
+			if (out === null || end < 0) {
+				this.texts.set(hash, null);
+				continue;
+			}
+			const header = out.subarray(at, end).toString("utf8").split(" ");
+			if (header[1] !== "blob") {
+				this.texts.set(hash, null);
+				at = end + 1;
+				continue;
+			}
+			const size = Number(header[2]);
+			this.texts.set(hash, out.subarray(end + 1, end + 1 + size).toString("utf8"));
+			at = end + 1 + size + 1;
+		}
+	}
+
+	private batch(input: string): Promise<Buffer | null> {
+		return new Promise((resolve) => {
+			const child = spawn("git", ["-C", this.vault, "--no-optional-locks", "cat-file", "--batch"], { stdio: ["pipe", "pipe", "ignore"] });
+			const chunks: Buffer[] = [];
+			child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
+			child.on("error", () => resolve(null));
+			child.on("close", (code) => resolve(code === 0 ? Buffer.concat(chunks) : null));
+			child.stdin.on("error", () => undefined);
+			child.stdin.end(input);
+		});
+	}
+
+	private async git(args: readonly string[]): Promise<string | null> {
+		try {
+			const { stdout } = await run("git", ["-C", this.vault, "--no-optional-locks", ...args], { encoding: "utf8", maxBuffer: GIT_OUTPUT });
+			return stdout;
+		} catch {
+			return null;
+		}
+	}
+}
+
+function seconds(at: Date): number {
+	return Math.floor(at.getTime() / 1000);
 }

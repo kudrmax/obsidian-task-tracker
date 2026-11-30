@@ -31,6 +31,7 @@ Max's priority levels and labels.
 | a project | `project <name>` (`--no-subprojects`, `--done` for its history) |
 | search | `search <text>` |
 | one task whole | `task <ref>` |
+| Sync's conflict copies of the tasks file | `conflicts`: see the skill `task-conflicts` |
 
 `--project <name>` (or `--no-project`) filters `today`, `day`, `week`, `soon`, `inbox`, `backlog`, `all` exactly like
 choosing the project in the plugin's panel. An unknown name answers `unknownProject` with `candidates`: ask Max or take
