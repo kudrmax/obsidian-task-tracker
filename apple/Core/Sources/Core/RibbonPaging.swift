@@ -86,3 +86,37 @@ public struct RibbonColumns: Sendable, Equatable {
         half + (list - half) * min(1, max(0, toToday))
     }
 }
+
+/// A move of the ribbon no finger makes (a tab tapped, the ribbon settling on a place): where it is headed while it runs.
+/// Such a move is the scroll view's own animation, which a touch stops where it is; so the move is over whenever the
+/// ribbon comes to rest, arrived or not, and a finger taking the ribbon ends it at once. Nothing it headed for outlives
+/// it: a later scroll with no finger lands where a running move heads, else on the nearest place.
+public struct RibbonHeading: Sendable, Equatable {
+    /// Where the move under way is headed; nil while none runs.
+    public private(set) var target: Double?
+
+    public init() {}
+
+    /// A move to `stop` begins from `offset`; none where the ribbon stands there already.
+    public mutating func head(to stop: Double, from offset: Double) {
+        target = abs(offset - stop) < 0.5 ? nil : stop
+    }
+
+    /// A finger took the ribbon: no move of its own runs any more.
+    public mutating func taken() {
+        target = nil
+    }
+
+    /// The ribbon came to rest at `offset`: the move is over, arrived or stopped short by a touch. The place it should
+    /// settle on, when it rests between two.
+    public mutating func rest(at offset: Double, in paging: RibbonPaging) -> Double? {
+        target = nil
+        let stop = paging.stops[paging.nearest(offset)]
+        return abs(stop - offset) < 0.5 ? nil : stop
+    }
+
+    /// Where a scroll with no finger on it lands: where the move under way heads, else the place nearest `proposed`.
+    public func landing(_ proposed: Double, in paging: RibbonPaging) -> Double {
+        target ?? paging.stops[paging.nearest(proposed)]
+    }
+}
