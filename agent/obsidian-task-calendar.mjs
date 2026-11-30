@@ -3999,11 +3999,13 @@ function draftMarksOf(marks, levels, labels) {
   const choices = markChoices(marks);
   const priority = levels.find((l) => l.prefix === marks.priority) ?? null;
   const chosen = labels.filter((l) => marks.labels.includes(l.name));
+  const colors = markColors(priority, chosen);
   return {
     priority,
     labels: chosen,
     can: { setPriority: choices.priority, setLabels: choices.labels },
-    tint: markColors(priority, chosen)[0] ?? null,
+    tint: colors[0] ?? null,
+    colors,
     tiles: {
       levels: levels.map((mark) => ({ mark, on: mark.prefix === priority?.prefix, enabled: choices.priority })),
       labels: labels.map((mark) => ({ mark, on: chosen.includes(mark), enabled: choices.labels }))
@@ -6380,7 +6382,7 @@ var QuickEntry = class {
     if (!field) return null;
     const task = !field.section;
     const typed2 = this.tasks.draftMarks(field.text, field.priority, field.labels);
-    const marks = task ? typed2 : { ...typed2, tint: null };
+    const marks = task ? typed2 : { ...typed2, tint: null, colors: [] };
     const shownPlace2 = task ? this.shownPlace(field) : null;
     const run = this.run(field.run);
     const shifts = this.mayShift(field);
