@@ -37,7 +37,7 @@ describe("a second model, added in this file alone", () => {
 
 	it("is offered and asked when chosen, with its own settings; Claude is not asked", async () => {
 		const { assistant } = rig({ settings, profiles: [...MODEL_PROFILES, localProfile], models: both });
-		expect(assistant.offers("more").map((o) => o.label)).toEqual(["Best task"]);
+		expect(assistant.offers("more").map((o) => o.label)).toEqual(["Best task", "Find by topic"]);
 		const outcome = assistant.press("bestTask");
 		await settle();
 		expect(claude.asked).toEqual([]);

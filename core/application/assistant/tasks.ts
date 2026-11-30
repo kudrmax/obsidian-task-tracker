@@ -26,6 +26,8 @@ export interface AssistantTasks {
 	toggleLabel(keys: readonly TaskKey[], name: string): Promise<readonly (TaskItem | null)[]>;
 	/** What Max says Claude missed, as a context line at the end of the task's description: the task service's description write, one step to take back; rejects for a task closed or gone. */
 	addContext(key: TaskKey, text: string): Promise<void>;
+	/** The tasks an answer found for Max's topic shown, the topic over them (`TaskService.setTopicFilter`), on the device. */
+	setTopicFilter(text: string, taskIds: readonly string[]): Promise<void>;
 }
 
 /** How several writes of one action become one step to take back (the undo history); left out, each is its own. */

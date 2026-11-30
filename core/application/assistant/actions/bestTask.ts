@@ -7,7 +7,7 @@ import type { AssistantAction } from "./action";
 /** Of what Max can start now in the Today and Soon columns as the screen shows them (`candidatesOf`), but for the tasks marked with the skip label, the one that changes his life the most, and why. A goal is never the answer: it has no ref. */
 export const bestTask: AssistantAction = {
 	id: "bestTask",
-	places: ["more"],
+	places: ["more", "note"],
 	labels: { idle: "Best task", running: "Stop" },
 	icon: "sparkles",
 	title: "Best task",

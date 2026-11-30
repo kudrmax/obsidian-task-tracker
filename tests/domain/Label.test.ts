@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type LabelLevel, labelNameOf, labelsOfText, labelTitle, prefixedTitle, sameLabels, toggledLabel, usableLabels } from "../../core/domain/Label";
+import { type LabelLevel, labelNameOf, labelsOfText, labelTitle, prefixedTitle, renamedLabelTags, sameLabels, toggledLabel, usableLabels } from "../../core/domain/Label";
 import { formatTaskLine, parseTaskLine, type Markers } from "../../core/domain/TaskLine";
 
 const M: Markers = { dueDate: "📅", slot: "⏰", priorities: ["p1"], labelTag: "label", labels: ["Важное", "Срочное", "Приоритет_1"] };
@@ -106,5 +106,12 @@ describe("sameLabels", () => {
 	it("tells labels apart by their prefix", () => {
 		expect(sameLabels([{ name: "A", color: "red", titlePrefix: "🔥" }], [{ name: "A", color: "red", titlePrefix: "" }])).toBe(false);
 		expect(sameLabels([{ name: "A", color: "red", titlePrefix: "🔥" }], [{ name: "A", color: "red", titlePrefix: "🔥" }])).toBe(true);
+	});
+});
+
+describe("renamedLabelTags", () => {
+	it("renames the label's tags only, leaving another name, another folder and a longer name", () => {
+		const text = "A #label/Work #label/Workout #tag/Work x#label/Work #label/Work";
+		expect(renamedLabelTags(text, "label", "Work", "Deep_work")).toBe("A #label/Deep_work #label/Workout #tag/Work x#label/Work #label/Deep_work");
 	});
 });

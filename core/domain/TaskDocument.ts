@@ -1,6 +1,7 @@
 import { descriptionIndent, descriptionMarkdown, markdownLines } from "./description";
 import { DEFAULT_REMINDER, STATUS_CHARS, type GroupName, type SectionKey, type Task } from "./Task";
 import { formatTaskLine, isTaskLine, parseTaskLine, type Markers } from "./TaskLine";
+import { renamedLabelTags } from "./Label";
 import { matchLines } from "./LineMatch";
 import { PROJECTS_HEADING, type ProjectTree, readTree, treeLines, treeSpan } from "./ProjectTree";
 
@@ -355,6 +356,14 @@ export class TaskDocument {
 			return this.withRows(this.splice(i, 1, [{ line: `### ${to}`, tag: this.rows[i].tag }]));
 		}
 		return this;
+	}
+
+	/** Every tag of the label `from` written as `to`, in task lines and their notes alike. */
+	renamedLabel(from: string, to: string): TaskDocument {
+		const tag = this.markers.labelTag ?? "";
+		if (from === to) return this;
+		const rows = this.rows.map((row) => ({ ...row, line: renamedLabelTags(row.line, tag, from, to) }));
+		return rows.some((row, i) => row.line !== this.rows[i].line) ? this.withRows(rows) : this;
 	}
 
 	/** Soon is read in its two parts: the names give both. */

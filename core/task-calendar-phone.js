@@ -519,6 +519,10 @@ ${line}`;
     });
     return labels.length === 0 ? { labels, text } : { labels, text: rest.replace(/\s{2,}/g, " ").trim() };
   }
+  function renamedLabelTags(text, tag, from, to) {
+    if (!usableLabelTag(tag)) return text;
+    return text.replace(new RegExp(`(^|\\s)#${escapeRegExp(tag)}/${escapeRegExp(from)}(?=\\s|$)`, "g"), (_, space) => `${space}#${tag}/${to}`);
+  }
   function labelTags(tag, labels) {
     return labels.map((name) => ` #${tag}/${name}`).join("");
   }
@@ -1354,6 +1358,13 @@ ${line}`;
         return this.withRows(this.splice(i, 1, [{ line: `### ${to}`, tag: this.rows[i].tag }]));
       }
       return this;
+    }
+    /** Every tag of the label `from` written as `to`, in task lines and their notes alike. */
+    renamedLabel(from, to) {
+      const tag = this.markers.labelTag ?? "";
+      if (from === to) return this;
+      const rows = this.rows.map((row) => ({ ...row, line: renamedLabelTags(row.line, tag, from, to) }));
+      return rows.some((row, i) => row.line !== this.rows[i].line) ? this.withRows(rows) : this;
     }
     /** Soon is read in its two parts: the names give both. */
     soonSplit() {
@@ -3947,6 +3958,49 @@ ${key.title}`.toLowerCase();
     return "date" in place ? `${ranks[place.kind]}${place.date}` : ranks[place.kind];
   }
 
+  // core/application/topicFilter.ts
+  var TOPIC_PREFIX = "topic:";
+  var NODE_AFTER = "|";
+  function topicNode(topic, node) {
+    return `${TOPIC_PREFIX}${topic.run}${NODE_AFTER}${node ?? "all"}`;
+  }
+  function isTopicNode(filter) {
+    return typeof filter === "string" && filter.startsWith(TOPIC_PREFIX);
+  }
+  function baseNode(filter) {
+    if (!isTopicNode(filter)) return filter;
+    const at = filter.indexOf(NODE_AFTER);
+    return at < 0 ? "all" : filter.slice(at + 1);
+  }
+  function topicFound(filter, state) {
+    if (!isTopicNode(filter) || !state.topic) return null;
+    return new Set(state.topic.found.map((task) => task.id));
+  }
+  function topicShows(found) {
+    return (entry) => flatten([entry]).some((each) => found.has(each.id));
+  }
+  function topicStarted(state, text, ids, doc) {
+    const found = tasksOf(doc, ids);
+    const words = text.trim();
+    if (found.length === 0 || words === "") return topicCleared(state);
+    return { ...state, topic: { text: words, run: (state.topic?.run ?? 0) + 1, found } };
+  }
+  function topicCleared(state) {
+    if (state.topic === void 0) return state;
+    const { topic: _gone, ...rest } = state;
+    return rest;
+  }
+  function tasksOf(doc, ids) {
+    const wanted = new Set(ids);
+    return flatten(doc.allTasks()).filter((entry) => wanted.has(entry.id)).map(taskOf);
+  }
+  function taskOf(entry) {
+    return { id: entry.id, line: lineOf(entry) };
+  }
+  function lineOf(entry) {
+    return entry.raw.trim();
+  }
+
   // core/application/projectsScreen.ts
   var PROJECTS_WORDS = {
     all: "All",
@@ -3972,15 +4026,20 @@ ${key.title}`.toLowerCase();
     return `${PROJECT_PREFIX}${name}`;
   }
   function projectOfNode(node) {
-    return node.startsWith(PROJECT_PREFIX) ? node.slice(PROJECT_PREFIX.length) : null;
+    const base = baseNode(node);
+    return base.startsWith(PROJECT_PREFIX) ? base.slice(PROJECT_PREFIX.length) : null;
   }
   function sameNode(a, b) {
     const x = projectOfNode(a);
     const y = projectOfNode(b);
     return x !== null && y !== null ? projectKey(x) === projectKey(y) : a === b;
   }
-  function tasksOf(doc) {
+  function tasksOf2(doc) {
     return doc.allTasks();
+  }
+  function shownOf(input, doc) {
+    const all = tasksOf2(doc);
+    return input.shows ? all.filter(input.shows) : all;
   }
   function counts(entry) {
     return isOpen(entry.task.status) ? entry.section !== "done" : true;
@@ -4008,7 +4067,7 @@ ${key.title}`.toLowerCase();
   }
   function tasksByProject(doc) {
     const byProject = /* @__PURE__ */ new Map();
-    for (const entry of tasksOf(doc)) {
+    for (const entry of tasksOf2(doc)) {
       if (!counts(entry)) continue;
       for (const key of new Set(entry.task.projects.map(projectKey))) {
         const own = byProject.get(key);
@@ -4028,10 +4087,12 @@ ${key.title}`.toLowerCase();
     return filterNode(state.selected, tree);
   }
   function filterNode(node, tree) {
-    return node === "all" ? null : nodeIn(node, tree);
+    const base = node === null || node === void 0 ? node : baseNode(node);
+    return base === "all" ? null : nodeIn(base, tree);
   }
-  function nodeIn(node, tree) {
-    if (node === null || node === void 0) return null;
+  function nodeIn(filter, tree) {
+    if (filter === null || filter === void 0) return null;
+    const node = baseNode(filter);
     const name = projectOfNode(node);
     if (name === null) return node === "all" || node === "none" || node === "done" ? node : null;
     const found = tree.find(name);
@@ -4068,9 +4129,10 @@ ${key.title}`.toLowerCase();
     return treeRows(tree, state, selectedNode(state, tree), statusOf3, (node) => doc !== null && nodeReorders(node, statusOf3), hasLooseOpen(doc));
   }
   function hasLooseOpen(doc) {
-    return doc !== null && tasksOf(doc).some((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
+    return doc !== null && tasksOf2(doc).some((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
   }
-  function nodeHeader(node, tree, doc) {
+  function nodeHeader(filter, tree, doc) {
+    const node = baseNode(filter);
     const name = projectOfNode(node);
     const placed = name === null ? null : tree.find(name);
     if (!placed) return { title: node === "none" ? PROJECTS_WORDS.none : node === "done" ? PROJECTS_WORDS.done : PROJECTS_WORDS.all, menu: null, project: null, closed: node === "done" };
@@ -4086,6 +4148,12 @@ ${key.title}`.toLowerCase();
     if (state.selected === void 0) return state;
     const { selected: _gone, ...rest } = state;
     return rest;
+  }
+  function everyFilterCleared(state) {
+    return topicCleared(cleared(state));
+  }
+  function filterCleared(state) {
+    return state.topic ? topicCleared(state) : cleared(state);
   }
   function nodeReorders(node, statusOf3) {
     const name = projectOfNode(node);
@@ -4198,8 +4266,8 @@ ${key.title}`.toLowerCase();
     if (entry.section === "now") return "day";
     return entry.section;
   }
-  function tasksNaming(doc, name, closed) {
-    return tasksOf(doc).filter((entry) => namesProject(entry.task.projects, name) && (closed ? stageOf(entry) === "done" : stageOf(entry) !== "done"));
+  function tasksNaming(input, doc, name, closed) {
+    return shownOf(input, doc).filter((entry) => namesProject(entry.task.projects, name) && (closed ? stageOf(entry) === "done" : stageOf(entry) !== "done"));
   }
   function byStage(entries) {
     const rank = (entry) => STAGE_ORDER.indexOf(stageOf(entry));
@@ -4222,13 +4290,13 @@ ${key.title}`.toLowerCase();
     if (placed) return projectSections(input, doc, placed, statusOf3);
     if (selected2 === "done") return doneSections(input, doc, statusOf3);
     if (selected2 === "none") {
-      const loose = tasksOf(doc).filter((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
+      const loose = shownOf(input, doc).filter((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
       return shown([part("none", null, [], 0, byStage(loose).map((e) => cardOf(input, e, null)), inInbox(null))], true);
     }
     return allSections(input, doc, statusOf3);
   }
   function allSections(input, doc, statusOf3) {
-    const open = tasksOf(doc).filter((entry) => stageOf(entry) !== "done");
+    const open = shownOf(input, doc).filter((entry) => stageOf(entry) !== "done");
     const tops = input.tree.roots.filter((node) => statusOf3(node.name) !== "done").map((node) => input.tree.find(node.name));
     const parts = tops.map((top) => {
       const branch = input.tree.all().filter((p) => p.path.length >= 1 && projectKey(p.path[0]) === projectKey(top.node.name) && statusOf3(p.node.name) !== "done").map((p) => p.node.name);
@@ -4256,13 +4324,13 @@ ${key.title}`.toLowerCase();
     const whole = subprojectsOn(input.state) || placed.node.folder;
     const branch = whole ? input.tree.all().filter((p) => p.path.length > top && p.path.slice(0, top).every((n, i) => projectKey(n) === projectKey(placed.path[i])) && (closed || statusOf3(p.node.name) !== "done")) : [];
     const write = (project) => closed ? null : inInbox(project);
-    const own = projectPart(OWN, { ...placed, title: null }, [], 0, byStage(tasksNaming(doc, placed.node.name, closed)).map((e) => cardOf(input, e, placed.node.name)), write(placed.node.name));
-    const subs = branch.map((p) => projectPart(`project:${p.node.name}`, p, p.path.slice(top), p.path.length - top, byStage(tasksNaming(doc, p.node.name, closed)).map((e) => cardOf(input, e, p.node.name)), write(p.node.name)));
+    const own = projectPart(OWN, { ...placed, title: null }, [], 0, byStage(tasksNaming(input, doc, placed.node.name, closed)).map((e) => cardOf(input, e, placed.node.name)), write(placed.node.name));
+    const subs = branch.map((p) => projectPart(`project:${p.node.name}`, p, p.path.slice(top), p.path.length - top, byStage(tasksNaming(input, doc, p.node.name, closed)).map((e) => cardOf(input, e, p.node.name)), write(p.node.name)));
     return shown([own, ...subs], !closed);
   }
   function doneSections(input, doc, statusOf3) {
     const done = input.tree.all().filter((p) => statusOf3(p.node.name) === "done");
-    return shown(done.map((p) => part(`project:${p.node.name}`, p.node.name, p.path, p.path.length, tasksNaming(doc, p.node.name, true).map((e) => cardOf(input, e, p.node.name)), null)), false);
+    return shown(done.map((p) => part(`project:${p.node.name}`, p.node.name, p.path, p.path.length, tasksNaming(input, doc, p.node.name, true).map((e) => cardOf(input, e, p.node.name)), null)), false);
   }
   var OWN = "own";
   function part(key, title, path, depth, cards, newTask2, takes2 = true) {
@@ -4546,8 +4614,9 @@ ${key.title}`.toLowerCase();
     };
   }
   function firstViewOf(state, wide, note, title, branches, rows, split2 = false) {
-    const node = note ? "note" : state.selected === void 0 || state.selected === "all" ? null : state.selected;
-    return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches, rows, split: split2 });
+    const chosen = note ? "note" : state.selected === void 0 || state.selected === "all" ? null : state.selected;
+    const node = !note && state.topic ? topicNode(state.topic, chosen) : chosen;
+    return viewChoice(state, { node, closed: chosen === "done", wide, note, title, branches: !note && branches, rows, split: split2 });
   }
   function toggledSubprojects(state) {
     return { ...state, subprojects: !subprojectsOn(state) };
@@ -6886,10 +6955,10 @@ ${key.title}`.toLowerCase();
   var DAY_START_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
   var DAY_START_CHOICES = DAY_START_HOURS.map((hour) => ({ hour, label: minutesToHHMM(hour * 60) }));
   var SettingsServiceImpl = class {
-    /** `headings`: the tasks file's, so a part renamed keeps its tasks; none, the setting alone (a host that renames them itself). */
-    constructor(store, headings = null) {
+    /** `file`: the tasks file, so a part or a label renamed keeps its tasks; none, the setting alone (a host that renames them itself). */
+    constructor(store, file = null) {
       this.store = store;
-      this.headings = headings;
+      this.file = file;
     }
     form() {
       const s = this.settings;
@@ -6952,7 +7021,7 @@ ${key.title}`.toLowerCase();
       const from = this.settings.sections[key];
       const to = name.trim();
       if (to === "" || to === from) return;
-      const renamed = this.headings?.renameSoonPart(from, to);
+      const renamed = this.file?.renameSoonPart(from, to);
       if (renamed) await renamed;
       await this.store.update({ sections: { ...this.settings.sections, [key]: to } });
     }
@@ -7009,8 +7078,29 @@ ${key.title}`.toLowerCase();
       const zoomLevels = parseZoomLevels(text);
       if (zoomLevels) await this.store.update({ zoomLevels });
     }
-    renameLabel(index, title) {
-      return this.patchLabel(index, { name: labelNameOf(title) });
+    refusedLabelName(index, title) {
+      const name = labelNameOf(title);
+      if (name === "") return "A label needs a name";
+      if (!usableLabelName(name)) return "A label's name can't have #";
+      const taken = this.settings.labels.find((label, i) => i !== index && label.name === name);
+      return taken ? `${title.trim()} already names a label` : null;
+    }
+    async renameLabel(index, title) {
+      const from = this.settings.labels[index]?.name;
+      const to = labelNameOf(title);
+      if (from === void 0 || to === from || this.refusedLabelName(index, title)) return;
+      const renamed = this.file?.renameLabelTags(from, to);
+      if (renamed) await renamed;
+      const labels = this.settings.labels.map((label, i) => i === index ? { ...label, name: to } : label);
+      await this.store.update({ labels, assistant: this.assistantWithLabel(from, to) });
+    }
+    /** The assistant's options that chose the label `from` (Best task's Label, Skip label) choosing it by its new name. */
+    assistantWithLabel(from, to) {
+      const assistant = this.settings.assistant;
+      const options = Object.fromEntries(
+        Object.entries(assistant.options).map(([action, chosen]) => [action, Object.fromEntries(Object.entries(chosen).map(([key, value]) => [key, value === from ? to : value]))])
+      );
+      return { ...assistant, options };
     }
     recolourLabel(index, color) {
       return this.patchLabel(index, { color });
@@ -7428,6 +7518,7 @@ ${key.title}`.toLowerCase();
       const levels = this.itemLevels(new ProjectIndex(tree), false);
       const today = s?.today ?? this.today();
       const boundary = s?.boundary ?? this.rules.moment().boundary;
+      const found = topicFound(node, this.source.screen());
       return projectsView({
         doc: s?.doc ?? null,
         tree,
@@ -7436,7 +7527,8 @@ ${key.title}`.toLowerCase();
         state: this.source.screen(),
         item: (entry) => toItem(entry, today, levels, null, boundary),
         listName: (list) => this.listName(list),
-        ...node !== void 0 && { node }
+        ...node !== void 0 && { node },
+        ...found !== null && { shows: topicShows(found) }
       });
     }
     /** The funnel's view as this device shows it; without a file, no filter and the panel's fixed rows. */
@@ -7447,17 +7539,18 @@ ${key.title}`.toLowerCase();
       const state = this.source.screen();
       const tree = s ? projectTreeOf(s.doc) : ProjectTree.EMPTY;
       const node = chosenNode(state, tree);
-      const filter = node === null ? null : this.filterOf(node, tree, s?.doc ?? null, true);
+      const context = state.topic ? topicNode(state.topic, node) : node;
+      const filter = context === null ? null : this.filterOf(context, tree, s?.doc ?? null, true);
       const closed = node !== null && nodeHeader(node, tree, s?.doc ?? null).closed;
-      const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows, split: this.split() });
+      const view = viewChoice(state, { node: context, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows, split: this.split() });
       const reason = panelReason(state);
       return {
         filter,
         view,
         panel: { rows: panelRows(tree, s?.doc ?? null, state), open: reason !== null, reason, docked: wide, dimCloses: reason === "button" && !wide, missing: s === null },
         plus: plusOf(view.mode, reason !== null),
-        topRow: node !== null || view.mode !== "twoColumns",
-        searchPaths: searchShowsPaths(node),
+        topRow: context !== null || view.mode !== "twoColumns",
+        searchPaths: searchShowsPaths(context),
         place: funnelPlaceOf(state.place, this.split())
       };
     }
@@ -7512,16 +7605,29 @@ ${key.title}`.toLowerCase();
       return { kind: "screen", screen, clearsFilter: this.filterHides(s, item, at.node) };
     }
     filterHides({ doc }, item, filter) {
+      const shows = this.shownTest(filter, doc);
+      const entry = this.rules.named(doc, item.key) ?? doc.find(item.key.section, item.key.index, item.key.path);
+      if (shows === null || !entry) return false;
+      const top = entry.path.length === 0 ? entry : doc.find(entry.section, entry.index, []);
+      return top !== void 0 && !shows(top);
+    }
+    /**
+     * Which tasks at the top of their trees `filter` lets through, each with its whole tree: the node's (`filterTest`), and
+     * under a topic's context only the trees holding a task of the topic (`topicShows`), both at once; null: every one.
+     */
+    shownTest(filter, doc) {
       const tree = projectTreeOf(doc);
       const node = filterNode(filter, tree);
-      const entry = this.rules.named(doc, item.key) ?? doc.find(item.key.section, item.key.index, item.key.path);
-      if (node === null || !entry) return false;
-      const top = entry.path.length === 0 ? entry : doc.find(entry.section, entry.index, []);
-      return top !== void 0 && !filterTest(node, tree, doc, this.subprojects())(top);
+      const found = topicFound(filter, this.source.screen());
+      const byNode = node === null ? null : filterTest(node, tree, doc, this.subprojects());
+      const byTopic = found === null ? null : topicShows(found);
+      if (byNode === null || byTopic === null) return byNode ?? byTopic;
+      return (entry) => byNode(entry) && byTopic(entry);
     }
     filterOf(node, tree, doc, clearable) {
       const { title, menu, project } = nodeHeader(node, tree, doc);
-      return { node, title, menu, clearable, project, emptyLabel: PROJECTS_WORDS.noTasks };
+      const topic = topicFound(node, this.source.screen()) === null ? null : this.source.screen().topic;
+      return { node, title: topic?.text ?? title, menu: topic ? null : menu, clearable, project, emptyLabel: PROJECTS_WORDS.noTasks };
     }
     priorityLevels() {
       return this.rules.priorityLevels();
@@ -7912,9 +8018,8 @@ ${key.title}`.toLowerCase();
      * task, and how each is drawn, without the folder mark under a project.
      */
     filtered({ doc, today }, filter) {
-      const tree = projectTreeOf(doc);
-      const node = filterNode(filter, tree);
-      const shows = node === null ? () => true : filterTest(node, tree, doc, this.subprojects());
+      const node = filterNode(filter, projectTreeOf(doc));
+      const shows = this.shownTest(filter, doc) ?? (() => true);
       return { shows, item: this.itemOf(today, doc, node === null || projectOfNode(node) === null) };
     }
     /** The item of a task of `doc`, its subtasks below it, its projects as `doc`'s tree has them; `mark`, the card shows the folder mark. */
@@ -8476,8 +8581,8 @@ ${key.title}`.toLowerCase();
           const at = named.findIndex((k) => sameKey2(k, key));
           return at >= 0 ? at : named.push(key) - 1;
         };
-        const lineOf = (key) => doc.lineOf(this.entryOf(doc, key));
-        const plan = now.filter((step) => !(MOVES.has(step.change.kind) && now.some((other) => MOVES.has(other.change.kind) && isUnder(step.key, other.key)))).sort((a, b) => lineOf(a.key) - lineOf(b.key)).map((step) => ({ change: step.change, own: tagOf(step.key), refs: refsOf(step.change).map((ref) => ref === null ? null : tagOf(ref)) }));
+        const lineOf2 = (key) => doc.lineOf(this.entryOf(doc, key));
+        const plan = now.filter((step) => !(MOVES.has(step.change.kind) && now.some((other) => MOVES.has(other.change.kind) && isUnder(step.key, other.key)))).sort((a, b) => lineOf2(a.key) - lineOf2(b.key)).map((step) => ({ change: step.change, own: tagOf(step.key), refs: refsOf(step.change).map((ref) => ref === null ? null : tagOf(ref)) }));
         const { doc: tagged, tags } = EntryTags.tag(doc, named.map((key) => this.entryOf(doc, key)));
         let current = tagged;
         for (const { change, own, refs } of plan) {
@@ -8683,7 +8788,7 @@ ${key.title}`.toLowerCase();
     createWithId(text, priority, place, repeat, labels = [], project, filter, description) {
       return {
         operation: this.rules.withDescription(
-          place.kind === "projects" ? this.createInProjects(text, priority, place, repeat, labels, project) : filter !== null && filter !== void 0 && !this.rules.isBlank(text) ? (doc, today, settings, boundary) => this.rules.placeNew(text, priority, shownPlace(doc, place, filter, today, this.reads.subprojects()), repeat, labels, project)(doc, today, settings, boundary) : this.rules.createInPlace(text, priority, place, repeat, labels, project),
+          place.kind === "projects" ? this.createInProjects(text, priority, place, repeat, labels, project) : filter !== null && filter !== void 0 && !this.rules.isBlank(text) ? (doc, today, settings, boundary) => this.rules.placeNew(text, priority, shownPlace(doc, place, this.reads.shownTest(filter, doc), today), repeat, labels, project)(doc, today, settings, boundary) : this.rules.createInPlace(text, priority, place, repeat, labels, project),
           description
         ),
         answer: (change) => {
@@ -9069,11 +9174,10 @@ ${key.title}`.toLowerCase();
     }
     /** A drop at a section's end of a filtered list: right after the last task of the section the filter shows (`afterShown`). */
     shownDrop(s, read, filter, tasks) {
-      const tree = projectTreeOf(s.doc);
-      const node = filterNode(filter, tree);
-      if (node === null) return read;
+      const shows = this.reads.shownTest(filter, s.doc);
+      if (shows === null) return read;
       const carried = new Set(tasks.map((task) => this.rules.entryOf(s.doc, task.key).id));
-      return { ...read, before: afterShown(s.doc, read.list, read.group, filterTest(node, tree, s.doc, this.reads.subprojects()), carried) };
+      return { ...read, before: afterShown(s.doc, read.list, read.group, shows, carried) };
     }
     /**
      * A carry let go in a list under a filter it opened on its way (`carryAt` over a row, so the filter differs from the
@@ -9132,13 +9236,10 @@ ${key.title}`.toLowerCase();
       }
     }
   };
-  function shownPlace(doc, place, filter, today, subprojects) {
-    if (place.kind !== "list" && place.kind !== "day" || place.before !== null) return place;
-    const tree = projectTreeOf(doc);
-    const node = filterNode(filter, tree);
-    if (node === null) return place;
+  function shownPlace(doc, place, shows, today) {
+    if (place.kind !== "list" && place.kind !== "day" || place.before !== null || shows === null) return place;
     const list = place.kind === "list" ? place.list : dayColumn(place.date, today, doc.daySoon()).list;
-    return { ...place, before: afterShown(doc, list, place.group, filterTest(node, tree, doc, subprojects)) };
+    return { ...place, before: afterShown(doc, list, place.group, shows) };
   }
 
   // core/application/UndoSteps.ts
@@ -9394,6 +9495,12 @@ ${key.title}`.toLowerCase();
       const text = this.rules.change(this.text, (doc) => doc.renamedSoonPart(from, to)).text;
       if (text !== this.text) this.setText(text, false);
     }
+    /** A label's tags renamed with its name (`LabelTagRenames`), at once and no step: its tasks keep the label. */
+    renameLabelTags(from, to) {
+      if (this.text === null) return;
+      const text = this.rules.change(this.text, (doc) => doc.renamedLabel(from, to)).text;
+      if (text !== this.text) this.setText(text, false);
+    }
     /** The file tidied for today, as the plugin's service writes it before a screen: no step. */
     normalize() {
       if (this.text === null || !this.rules.read(this.text).changed) return;
@@ -9558,7 +9665,9 @@ ${key.title}`.toLowerCase();
       c.keepProjectsScreen(gestureGone(c.projectsScreen));
       return funnelPlaceOf(c.projectsScreen.place, c.settings.soonSplit);
     },
-    clearProjectFilter: (c) => c.keepProjectsScreen(cleared(c.projectsScreen)),
+    clearProjectFilter: (c) => c.keepProjectsScreen(everyFilterCleared(c.projectsScreen)),
+    clearFilter: (c) => c.keepProjectsScreen(filterCleared(c.projectsScreen)),
+    setTopicFilter: (c, [text, ids]) => c.keepProjectsScreen(c.hasTasks() ? topicStarted(c.projectsScreen, text, ids, c.snapshot().doc) : topicCleared(c.projectsScreen)),
     setProjectsPanel: (c, [open]) => {
       if (c.projectsScreen.panelOpen === true !== (open === true)) c.keepProjectsScreen({ ...c.projectsScreen, panelOpen: open === true });
     },
@@ -9792,6 +9901,7 @@ ${key.title}`.toLowerCase();
     "renameLabel",
     "recolourLabel",
     "setLabelPrefix",
+    "refusedLabelName",
     "removeLabel",
     "addLabel",
     "moveLabel",

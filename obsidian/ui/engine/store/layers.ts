@@ -86,12 +86,21 @@ export interface BarPanel {
 	readonly repeat: RepeatPage | null;
 }
 
-/** The view button's menu (F11), the calendar sources window over the wheel (F32), «⋯»'s menu over the capsule (F261), the search (F251). */
+/** The view button's menu (F11), the calendar sources window over the wheel (F32), «⋯»'s menu over the capsule (F261). */
 export interface Plain {
-	readonly kind: "view" | "sources" | "more" | "search";
+	readonly kind: "view" | "sources" | "more";
 }
 
-export type Layer = Menu | Full | ProjectMenu | BarPanel | Plain;
+/**
+ * The search (F251); or its field lent to an assistant's row of «⋯» that asks for words first (Find by topic's topic): the
+ * row and the field's placeholder, nothing searched, Enter running the row with what is typed.
+ */
+export interface SearchSheet {
+	readonly kind: "search";
+	readonly asks?: { readonly id: string; readonly placeholder: string };
+}
+
+export type Layer = Menu | Full | ProjectMenu | BarPanel | Plain | SearchSheet;
 export type LayerKind = Layer["kind"];
 export type LayerOf<K extends LayerKind> = Extract<Layer, { readonly kind: K }> extends never ? Plain : Extract<Layer, { readonly kind: K }>;
 

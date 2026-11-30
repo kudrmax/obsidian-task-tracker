@@ -26,6 +26,7 @@ import { dueLabel } from "./dayLabels";
 import { NO_PROJECT, refOfPlaced } from "./projects";
 import { dropOf } from "./projectsLift";
 import { placeOfTask } from "./taskPlaces";
+import { baseNode, topicCleared } from "./topicFilter";
 
 /** The words of the Projects screen, the same in every frontend. */
 export const PROJECTS_WORDS = {
@@ -55,9 +56,10 @@ export function projectNodeOf(name: string): ProjectsNodeId {
 	return `${PROJECT_PREFIX}${name}`;
 }
 
-/** The project a node names; null for All, No project and Done. */
+/** The project a node names (a topic's context, the node under it); null for All, No project and Done. */
 export function projectOfNode(node: ProjectsNodeId): string | null {
-	return node.startsWith(PROJECT_PREFIX) ? node.slice(PROJECT_PREFIX.length) : null;
+	const base = baseNode(node);
+	return base.startsWith(PROJECT_PREFIX) ? base.slice(PROJECT_PREFIX.length) : null;
 }
 
 function sameNode(a: ProjectsNodeId, b: ProjectsNodeId): boolean {
@@ -69,6 +71,12 @@ function sameNode(a: ProjectsNodeId, b: ProjectsNodeId): boolean {
 /** A task of the funnel or of Done: a task of the file, not a subtask. */
 function tasksOf(doc: TaskDocument): readonly TaskEntry[] {
 	return doc.allTasks();
+}
+
+/** The tasks at the top of their trees the screen shows: every one, or a topic's. */
+function shownOf(input: ProjectsInput, doc: TaskDocument): readonly TaskEntry[] {
+	const all = tasksOf(doc);
+	return input.shows ? all.filter(input.shows) : all;
 }
 
 /** The tasks that count for a project: open ones in the funnel, closed ones wherever they lie. */
@@ -137,6 +145,8 @@ export interface ProjectsInput {
 	readonly listName: (list: SectionKey) => string;
 	/** The node shown, by project, whatever the device chose (`projectsScreen(node)`); left out, the device's in its segment. */
 	readonly node?: ProjectsNodeId;
+	/** The tasks at the top of their trees the screen shows (a topic's); left out, every one. */
+	readonly shows?: (entry: TaskEntry) => boolean;
 }
 
 /** A chosen project shows its subprojects' tasks too (`ProjectsScreenState.subprojects`): on unless turned off. */
@@ -156,12 +166,14 @@ export function chosenNode(state: ProjectsScreenState, tree: ProjectTree): Proje
 
 /** `node` as a filter (`nodeIn`): All is every task, no filter (Max, 2026-11-12), so null as none is. */
 export function filterNode(node: ProjectsNodeId | null | undefined, tree: ProjectTree): ProjectsNodeId | null {
-	return node === "all" ? null : nodeIn(node, tree);
+	const base = node === null || node === undefined ? node : baseNode(node);
+	return base === "all" ? null : nodeIn(base, tree);
 }
 
 /** `node` as the tree has it: a project's in its spelling, All, No project, Done; null for none and a project the tree lacks. */
-export function nodeIn(node: ProjectsNodeId | null | undefined, tree: ProjectTree): ProjectsNodeId | null {
-	if (node === null || node === undefined) return null;
+export function nodeIn(filter: ProjectsNodeId | null | undefined, tree: ProjectTree): ProjectsNodeId | null {
+	if (filter === null || filter === undefined) return null;
+	const node = baseNode(filter);
 	const name = projectOfNode(node);
 	if (name === null) return node === "all" || node === "none" || node === "done" ? node : null;
 	const found = tree.find(name);
@@ -219,7 +231,8 @@ export interface NodeHeader {
 }
 
 /** The header of `node`, a node of the tree (`nodeIn`). */
-export function nodeHeader(node: ProjectsNodeId, tree: ProjectTree, doc: TaskDocument | null): NodeHeader {
+export function nodeHeader(filter: ProjectsNodeId, tree: ProjectTree, doc: TaskDocument | null): NodeHeader {
+	const node = baseNode(filter);
 	const name = projectOfNode(node);
 	const placed = name === null ? null : tree.find(name);
 	if (!placed) return { title: node === "none" ? PROJECTS_WORDS.none : node === "done" ? PROJECTS_WORDS.done : PROJECTS_WORDS.all, menu: null, project: null, closed: node === "done" };
@@ -232,11 +245,21 @@ export function nodeHeader(node: ProjectsNodeId, tree: ProjectTree, doc: TaskDoc
 	};
 }
 
-/** The cross over the filtered tasks: nothing chosen. */
+/** Nothing chosen: every task (`clearProjectFilter` takes the topic off too, `everyFilterCleared`). */
 export function cleared(state: ProjectsScreenState): ProjectsScreenState {
 	if (state.selected === undefined) return state;
 	const { selected: _gone, ...rest } = state;
 	return rest;
+}
+
+/** Every filter of the main screen off: no node chosen, no topic (`clearProjectFilter`). */
+export function everyFilterCleared(state: ProjectsScreenState): ProjectsScreenState {
+	return topicCleared(cleared(state));
+}
+
+/** The cross beside the filter's title: what the title names off, the topic while one is on, else the node (`clearFilter`). */
+export function filterCleared(state: ProjectsScreenState): ProjectsScreenState {
+	return state.topic ? topicCleared(state) : cleared(state);
 }
 
 /** A node's list takes drops: every node but Done and a done project, whose closed tasks stay. */
@@ -375,8 +398,8 @@ function menuFromOf(entry: TaskEntry): MenuFrom {
 }
 
 /** A project's tasks: open ones in the funnel, or, for a done project, its closed ones. */
-function tasksNaming(doc: TaskDocument, name: string, closed: boolean): TaskEntry[] {
-	return tasksOf(doc).filter((entry) => namesProject(entry.task.projects, name) && (closed ? stageOf(entry) === "done" : stageOf(entry) !== "done"));
+function tasksNaming(input: ProjectsInput, doc: TaskDocument, name: string, closed: boolean): TaskEntry[] {
+	return shownOf(input, doc).filter((entry) => namesProject(entry.task.projects, name) && (closed ? stageOf(entry) === "done" : stageOf(entry) !== "done"));
 }
 
 /** Funnel order: Inbox, Backlog, Soon, Today, Done; the file's order within each. */
@@ -410,7 +433,7 @@ function sectionsOf(input: ProjectsInput, doc: TaskDocument, selected: ProjectsN
 	if (placed) return projectSections(input, doc, placed, statusOf);
 	if (selected === "done") return doneSections(input, doc, statusOf);
 	if (selected === "none") {
-		const loose = tasksOf(doc).filter((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
+		const loose = shownOf(input, doc).filter((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
 		return shown([part("none", null, [], 0, byStage(loose).map((e) => cardOf(input, e, null)), inInbox(null))], true);
 	}
 	return allSections(input, doc, statusOf);
@@ -421,7 +444,7 @@ function sectionsOf(input: ProjectsInput, doc: TaskDocument, selected: ProjectsN
  * names it, shown by the first of its projects there; then No project's part, last.
  */
 function allSections(input: ProjectsInput, doc: TaskDocument, statusOf: (name: string) => ProjectStatus): ProjectsSection[] {
-	const open = tasksOf(doc).filter((entry) => stageOf(entry) !== "done");
+	const open = shownOf(input, doc).filter((entry) => stageOf(entry) !== "done");
 	const tops = input.tree.roots.filter((node) => statusOf(node.name) !== "done").map((node) => input.tree.find(node.name)!);
 	const parts = tops.map((top) => {
 		const branch = input.tree.all().filter((p) => p.path.length >= 1 && projectKey(p.path[0]) === projectKey(top.node.name) && statusOf(p.node.name) !== "done").map((p) => p.node.name);
@@ -459,15 +482,15 @@ function projectSections(input: ProjectsInput, doc: TaskDocument, placed: Placed
 	const whole = subprojectsOn(input.state) || placed.node.folder;
 	const branch = whole ? input.tree.all().filter((p) => p.path.length > top && p.path.slice(0, top).every((n, i) => projectKey(n) === projectKey(placed.path[i])) && (closed || statusOf(p.node.name) !== "done")) : [];
 	const write = (project: string) => (closed ? null : inInbox(project));
-	const own = projectPart(OWN, { ...placed, title: null }, [], 0, byStage(tasksNaming(doc, placed.node.name, closed)).map((e) => cardOf(input, e, placed.node.name)), write(placed.node.name));
-	const subs = branch.map((p) => projectPart(`project:${p.node.name}`, p, p.path.slice(top), p.path.length - top, byStage(tasksNaming(doc, p.node.name, closed)).map((e) => cardOf(input, e, p.node.name)), write(p.node.name)));
+	const own = projectPart(OWN, { ...placed, title: null }, [], 0, byStage(tasksNaming(input, doc, placed.node.name, closed)).map((e) => cardOf(input, e, placed.node.name)), write(placed.node.name));
+	const subs = branch.map((p) => projectPart(`project:${p.node.name}`, p, p.path.slice(top), p.path.length - top, byStage(tasksNaming(input, doc, p.node.name, closed)).map((e) => cardOf(input, e, p.node.name)), write(p.node.name)));
 	return shown([own, ...subs], !closed);
 }
 
 /** Done: each done project's closed tasks. */
 function doneSections(input: ProjectsInput, doc: TaskDocument, statusOf: (name: string) => ProjectStatus): ProjectsSection[] {
 	const done = input.tree.all().filter((p) => statusOf(p.node.name) === "done");
-	return shown(done.map((p) => part(`project:${p.node.name}`, p.node.name, p.path, p.path.length, tasksNaming(doc, p.node.name, true).map((e) => cardOf(input, e, p.node.name)), null)), false);
+	return shown(done.map((p) => part(`project:${p.node.name}`, p.node.name, p.path, p.path.length, tasksNaming(input, doc, p.node.name, true).map((e) => cardOf(input, e, p.node.name)), null)), false);
 }
 
 /** The key of a project's own part, By project. */

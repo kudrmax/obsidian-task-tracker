@@ -84,20 +84,27 @@ export class AssistantServiceImpl implements AssistantService {
 			.filter((action) => action.places.includes(place))
 			.map((action) => {
 				const running = this.runs.has(runKey(action.id, target));
-				return { actionId: action.id, label: running ? action.labels.running : action.labels.idle, icon: action.icon, running };
+				return { actionId: action.id, label: running ? action.labels.running : action.labels.idle, icon: action.icon, running, input: action.input ? { placeholder: action.input.placeholder } : null };
 			});
 	}
 
-	press(actionId: string, target: AssistantTarget = MORE): Promise<AssistantOutcome> {
+	press(actionId: string, target: AssistantTarget = MORE, input?: string): Promise<AssistantOutcome> {
 		const action = this.actions.find((each) => each.id === actionId);
 		if (!action) return Promise.reject(new Error(`No assistant action "${actionId}".`));
 		const key = runKey(action.id, target);
-		return this.runs.get(key)?.outcome ?? this.start(action, target, key);
+		const running = this.runs.get(key)?.outcome;
+		if (running) return running;
+		if (!this.acceptsInput(action.id, input ?? "")) return Promise.resolve(STOPPED);
+		return this.start(action, target, key, inputOf(action, input));
 	}
 
-	tap(actionId: string, target: AssistantTarget = MORE): Promise<AssistantOutcome> | null {
+	acceptsInput(actionId: string, text: string): boolean {
+		return this.actionOf(actionId).input === undefined || text.trim() !== "";
+	}
+
+	tap(actionId: string, target: AssistantTarget = MORE, input?: string): Promise<AssistantOutcome> | null {
 		const action = this.actions.find((each) => each.id === actionId);
-		if (!action || !this.runs.has(runKey(action.id, target))) return this.press(actionId, target);
+		if (!action || !this.runs.has(runKey(action.id, target))) return this.press(actionId, target, input);
 		this.stop(actionId, target);
 		return null;
 	}
@@ -147,8 +154,10 @@ export class AssistantServiceImpl implements AssistantService {
 		await this.settings.update({ assistant: changed(settings, change) });
 	}
 
-	async prepare(actionId: string, target: AssistantTarget = MORE): Promise<PreparedQuestion | AssistantOutcome> {
+	async prepare(actionId: string, target: AssistantTarget = MORE, input?: string): Promise<PreparedQuestion | AssistantOutcome> {
 		const action = this.actionOf(actionId);
+		if (!this.acceptsInput(action.id, input ?? "")) return STOPPED;
+		const text = inputOf(action, input);
 		const profile = this.choice.chosen();
 		if (profile === null) return failed(action, this.choice.named()?.unavailable ?? NO_MODEL_WORDS, `model "${this.assistant().model}" is not served here`);
 		const listed = await this.tasks.listed();
@@ -164,8 +173,9 @@ export class AssistantServiceImpl implements AssistantService {
 			actionId: action.id,
 			modelId: profile.id,
 			target,
-			question: { instructions: this.promptOf(action), input: briefing.input, answerSchema: action.answerSchema },
+			question: { instructions: withInput(action, this.promptOf(action), text), input: briefing.input, answerSchema: action.answerSchema },
 			refs: briefing.refs,
+			input: text,
 		};
 	}
 
@@ -188,12 +198,19 @@ export class AssistantServiceImpl implements AssistantService {
 		const listed = await this.tasks.listed();
 		const tasks = new TaskLookup(listed);
 		const result = action.read(reply.answer, { input: prepared.question.input, refs: prepared.refs }, tasks);
+		if (result.kind !== "failed" && run?.stop.stopped) return this.finished(prepared, stoppedReply(run.stop.stopped), null);
 		if (result.kind === "task") {
-			if (run?.stop.stopped) return this.finished(prepared, stoppedReply(run.stop.stopped), null);
 			run?.marking();
 			return this.answered(action, result.taskId, result.note, listed);
 		}
+		if (result.kind === "tasks") {
+			run?.marking();
+			const topic = prepared.input ?? "";
+			await this.tasks.setTopicFilter(topic, result.taskIds);
+			return { kind: "stopped", filtered: { title: action.title, topic, count: result.taskIds.length } };
+		}
 		const answer = `answer: ${JSON.stringify(reply.answer)}`;
+		if (result.why === "none") return { kind: "failed", title: action.title, words: action.noneWords ?? failureWords(profile, "badAnswer", this.assistant().timeoutSeconds), detail: `the answer names no task; ${answer}` };
 		if (result.why === "gone") return failed(action, goneWords(profile), `the task named is closed or gone; ${answer}`);
 		return failed(action, failureWords(profile, "badAnswer", this.assistant().timeoutSeconds), `the answer names no task sent; ${answer}`);
 	}
@@ -276,7 +293,7 @@ export class AssistantServiceImpl implements AssistantService {
 	}
 
 	/** A run: under way from now (the spinner), stopped by the timeout or by Max, ended once, whichever comes first. */
-	private start(action: AssistantAction, target: AssistantTarget, key: string): Promise<AssistantOutcome> {
+	private start(action: AssistantAction, target: AssistantTarget, key: string, input: string | null): Promise<AssistantOutcome> {
 		const stop = new StopSwitch();
 		const timeoutMs = this.assistant().timeoutSeconds * 1000;
 		let grace: number | null = null;
@@ -305,13 +322,13 @@ export class AssistantServiceImpl implements AssistantService {
 		this.runs.set(key, { stop, outcome });
 		this.emit();
 		const gate: RunGate = { stop, marking: () => (marking = true) };
-		this.work(action, target, gate).then(end, (error: unknown) => end(failed(action, this.unknownWords(), `the run failed: ${String(error)}`)));
+		this.work(action, target, input, gate).then(end, (error: unknown) => end(failed(action, this.unknownWords(), `the run failed: ${String(error)}`)));
 		return outcome;
 	}
 
-	private async work(action: AssistantAction, target: AssistantTarget, gate: RunGate): Promise<AssistantOutcome> {
+	private async work(action: AssistantAction, target: AssistantTarget, input: string | null, gate: RunGate): Promise<AssistantOutcome> {
 		const { stop } = gate;
-		const prepared = await this.prepare(action.id, target);
+		const prepared = await this.prepare(action.id, target, input ?? undefined);
 		if (prepared.kind !== "question") return prepared;
 		if (stop.stopped !== null) return this.finish(prepared, stoppedReply(stop.stopped));
 		const profile = this.choice.profileOf(prepared.modelId)!;
@@ -370,6 +387,18 @@ export class AssistantServiceImpl implements AssistantService {
 	private emit(): void {
 		for (const listener of [...this.listeners]) listener();
 	}
+}
+
+/** The text a row asks for, trimmed; null for a row that asks none. */
+function inputOf(action: AssistantAction, text: string | undefined): string | null {
+	return action.input ? (text ?? "").trim() : null;
+}
+
+/** The prompt with the text in its place (`ActionInput.slot`), or after it on its own line when the prompt has no place for it. */
+function withInput(action: AssistantAction, prompt: string, text: string | null): string {
+	if (!action.input || text === null) return prompt;
+	const { slot, label } = action.input;
+	return prompt.includes(slot) ? prompt.split(slot).join(text) : `${prompt}\n\n${label}: ${text}`;
 }
 
 /** One run per button and target: the target's place, tasks and project. */

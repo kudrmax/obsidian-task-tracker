@@ -72,6 +72,7 @@ describe("a part of Soon renamed", () => {
 			renameSoonPart: async (from, to) => {
 				renames.push(`${from} → ${to} while ${store.get().sections.soonNear}`);
 			},
+			renameLabelTags: () => {},
 		});
 		return { svc, store, renames };
 	}
@@ -121,7 +122,7 @@ describe("a list's name refused", () => {
 	it("writes nothing for a refused name: no setting, no heading renamed", async () => {
 		const store = new FakeSettingsStore({ ...DEFAULT_SETTINGS, soonSplit: true });
 		const renames: string[] = [];
-		const svc = new SettingsServiceImpl(store, { renameSoonPart: (from, to) => void renames.push(`${from} → ${to}`) });
+		const svc = new SettingsServiceImpl(store, { renameSoonPart: (from, to) => void renames.push(`${from} → ${to}`), renameLabelTags: () => {} });
 		await svc.setSection("soonNear", "This month");
 		await svc.setSection("soon", "this week");
 		await svc.setSection("soonFar", "  ");
@@ -388,5 +389,40 @@ describe("reading a colour code", () => {
 		expect(svc.colourOf(" #0a84ff ", SHADES)).toBe("blue");
 		expect(svc.colourOf("123456", SHADES)).toBe("#123456");
 		expect(svc.colourOf("zz", SHADES)).toBeNull();
+	});
+});
+
+describe("a label renamed", () => {
+	function withLabels() {
+		const labels = [
+			{ name: "Work", color: "red" as const, titlePrefix: "" },
+			{ name: "Home", color: "blue" as const, titlePrefix: "" },
+		];
+		const assistant = { ...DEFAULT_SETTINGS.assistant, options: { bestTask: { label: "Work", skipLabel: "Home" } } };
+		const store = new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels, assistant });
+		const renames: string[] = [];
+		const svc = new SettingsServiceImpl(store, {
+			renameSoonPart: () => {},
+			renameLabelTags: (from, to) => void renames.push(`${from} → ${to}`),
+		});
+		return { svc, store, renames };
+	}
+
+	it("renames the tasks' tags with the label, the name's spaces as underscores", async () => {
+		const { svc, store, renames } = withLabels();
+		await svc.renameLabel(0, " Deep work ");
+		expect(renames).toEqual(["Work → Deep_work"]);
+		expect(store.get().labels.map((l) => l.name)).toEqual(["Deep_work", "Home"]);
+		expect(store.get().assistant.options).toEqual({ bestTask: { label: "Deep_work", skipLabel: "Home" } });
+	});
+
+	it("writes nothing for a blank name, one with #, or another label's", async () => {
+		const { svc, store, renames } = withLabels();
+		for (const name of ["  ", "a#b", "Home"]) {
+			expect(svc.refusedLabelName(0, name)).not.toBeNull();
+			await svc.renameLabel(0, name);
+		}
+		expect(renames).toEqual([]);
+		expect(store.get().labels.map((l) => l.name)).toEqual(["Work", "Home"]);
 	});
 });

@@ -88,6 +88,12 @@ export function labelsOfText(text: string, tag: string, names: readonly string[]
 	return labels.length === 0 ? { labels, text } : { labels, text: rest.replace(/\s{2,}/g, " ").trim() };
 }
 
+/** `text` with each tag `#<tag>/<from>` written `#<tag>/<to>`: a label renamed keeps its tasks. */
+export function renamedLabelTags(text: string, tag: string, from: string, to: string): string {
+	if (!usableLabelTag(tag)) return text;
+	return text.replace(new RegExp(`(^|\\s)#${escapeRegExp(tag)}/${escapeRegExp(from)}(?=\\s|$)`, "g"), (_, space: string) => `${space}#${tag}/${to}`);
+}
+
 export function labelTags(tag: string, labels: readonly string[]): string {
 	return labels.map((name) => ` #${tag}/${name}`).join("");
 }
