@@ -218,3 +218,7 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
     with `split` handed in (those keep answering).
 34. backend: Soon's undated tasks (`soonWithoutDateView`) and the assistant's Soon column list This month before This
     week (Decision 9).
+35. swift: The app's Pick a Date sheet carries the core's place tiles (`TaskMenuModel.places`) above the calendar, as the
+    plugin's Pick a date does: glass buttons with the list's glyph over its name from the settings, the list the tasks
+    are in filled; four in one row (Soon whole), five in rows of three (decision 21). A tap is `tasks.sendTo`. The
+    glyphs come from one place in the app (`ListGlyph`) for the tab bar, the tiles and By project's marks.
