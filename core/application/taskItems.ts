@@ -57,26 +57,29 @@ function itemWithId(items: readonly TaskItem[], id: string): TaskItem | null {
 }
 
 /** What a card shows of its own task, whatever line it draws: the title, the labels whose prefixes go before it, and its marks. */
-type OwnTask = Pick<TaskItem, "text" | "title" | "labels" | "status" | "description">;
+type OwnTask = Pick<TaskItem, "text" | "title" | "labels" | "status" | "description" | "colors">;
 
 /** The task's text and title as the screen draws them: its labels' prefixes before them. */
 function withPrefixes(item: Pick<TaskItem, "text" | "title" | "labels">): { readonly text: string; readonly title: string } {
 	return { text: prefixedTitle(item.labels, item.text), title: prefixedTitle(item.labels, item.title) };
 }
 
-/** The marks a card of `item` draws: the dot of a task in progress, the description mark. */
-function marksOf(item: OwnTask): Pick<TaskCard, "inProgress" | "hasDescription"> {
+/** The marks a card draws of the task it shows: the dot of a task in progress, the description mark. */
+function marksOf(item: Pick<TaskItem, "status" | "description">): Pick<TaskCard, "inProgress" | "hasDescription"> {
 	return { inProgress: item.status === "inProgress", hasDescription: item.description !== null };
 }
 
 /** A card of one line: the task's own title. */
 export function ownCard(item: OwnTask): TaskCard {
-	return { ...withPrefixes(item), over: null, step: null, ...marksOf(item) };
+	return { ...withPrefixes(item), over: null, step: null, ...marksOf(item), colors: item.colors };
 }
 
-/** The card of a task: a folded task's next step under its own title, small; any other task's own title. */
-function cardOf(item: OwnTask, step: TaskItem | null): TaskCard {
-	return step ? { ...withPrefixes(step), over: withPrefixes(item).title, step, ...marksOf(item) } : ownCard(item);
+/**
+ * The card of a task: a folded task's next step under its own title, small, with the step's marks and `colors`, the
+ * task's and the step's together; any other task's own title (Max, issue #71: a folded card is the step he looks at).
+ */
+function cardOf(item: OwnTask, step: TaskItem | null, colors: TaskCard["colors"]): TaskCard {
+	return step ? { ...withPrefixes(step), over: withPrefixes(item).title, step, ...marksOf(step), colors } : ownCard(item);
 }
 
 /** The timeline's block of a task: a folded task's next step, else its own title. */
@@ -103,7 +106,9 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 	const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
 	const description = descriptionMarkdown(entry);
 	const step = shown && itemWithId(allSubtasks, shown.id);
-	const own = { text: entry.task.text, title: plainText(entry.task.text), labels, status: entry.task.status, description };
+	const colors = markColors(priority, labels);
+	const own = { text: entry.task.text, title: plainText(entry.task.text), labels, status: entry.task.status, description, colors };
+	const cardColors = step ? markColors(priority ?? step.priority, levels.labelsOf([...labels, ...step.labels].map((label) => label.name))) : colors;
 	const projects = levels.projectsOf(entry.projects);
 	return {
 		id: entry.id,
@@ -121,7 +126,7 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 		repeatable: repeatable(entry),
 		priority,
 		labels,
-		colors: markColors(priority, labels),
+		colors,
 		group: entry.group,
 		project: projects[0] ?? null,
 		projects,
@@ -142,9 +147,9 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 			setProject: entry.path.length === 0,
 			firstStep: open,
 		},
-		card: cardOf(own, step),
+		card: cardOf(own, step, cardColors),
 		block: blockOf(own, step),
-		firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own) },
+		firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own), colors },
 		drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
 		subtasks: allSubtasks.filter((sub) => sub.open),
 		allSubtasks,

@@ -24,4 +24,20 @@ describe("a folded task's card (Max, 2026-11-12)", () => {
 		const layer = layerOf(store.getState().layers, "menu");
 		expect(layer?.kind === "menu" && layer.id).toBe(id);
 	});
+
+	/** Max, issue #71: a folded card is the step he looks at, so Delete and Open full screen are the step's. */
+	it("deletes and opens on the whole screen the step it shows, its place stays the whole task's", async () => {
+		const file = subtasksFile();
+		file.soon[0].tasks.find((task) => task.title === "Переезд")!.folded = true;
+		const source = await standPort(NOW, file);
+		const port = source.port.within();
+		const store = createScreenStore(port);
+		const id = () => Object.keys(store.getState().read.cards).find((key) => store.getState().read.cards[key].title === "Переезд")!;
+		const menu = port.menu(id(), "list", 0);
+		expect(menu.kind === "task" && [menu.statusTitle, menu.shown === id()]).toEqual(["Найти грузчиков", false]);
+		await port.act(id(), { kind: "delete" }, "list", 0);
+		const read = port.read(0);
+		expect(read.cards[id()].step).not.toBe("Найти грузчиков");
+		expect(Object.values(read.cards).some((card) => card.title === "Найти грузчиков")).toBe(false);
+	});
 });

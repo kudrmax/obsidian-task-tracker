@@ -1,7 +1,29 @@
-import { keyId, listCardMenuFrom, RepeatPage as CoreRepeatPage, type RepeatRule, sectionNameEnd, StaleTaskError, type TaskItem } from "../../core/application/contracts";
+import { keyId, listCardMenuFrom, RepeatPage as CoreRepeatPage, type RepeatRule, sectionNameEnd, StaleTaskError, type TaskActionId, type TaskItem, type TaskMenuModel as CoreMenuModel } from "../../core/application/contracts";
 import type { ListId, MenuAction, MenuFrom, MenuModel, MenuPort, RepeatChange, RepeatPage, ScreenData, SectionNameEnd, TaskMenuModel } from "../ui/engine/port";
 import type { CoreScreen } from "./CoreScreen";
 import { bulkMenuModelOf, menuModelOf, repeatPageEdited } from "./menuModel";
+
+/** The row of the table of task actions each tap of a menu stands for: its `writes` tells which tasks it writes. */
+const ACTION_OF: Readonly<Record<MenuAction["kind"], TaskActionId>> = {
+	status: "done",
+	priority: "level",
+	label: "label",
+	date: "pickDate",
+	sendTo: "pickDate",
+	reminder: "reminder",
+	section: "section",
+	repeat: "repeat",
+	project: "project",
+	newProject: "project",
+	delete: "delete",
+	row: "openInObsidian",
+};
+
+/** The action writes the menu's shown tasks (`statusTasks`), as its row of the core's layout says. */
+function shownWrites(model: CoreMenuModel, action: MenuAction): boolean {
+	const id = ACTION_OF[action.kind];
+	return model.layout.some((group) => group.actions.some((offered) => offered.id === id && offered.writes === "shown"));
+}
 
 /** The Repeat page's rule written as the menu closes, as the core's `RepeatPage` says: once, never the task's own rule again. */
 async function repeatWrite(item: TaskItem, rule: RepeatRule | null, write: (rule: RepeatRule | null) => Promise<void>): Promise<void> {
@@ -42,9 +64,9 @@ export class CoreMenus implements MenuPort {
 	/** The core's ids stay through every write it makes (`TaskItem.id`): the task's own id, null once it is gone. */
 	async act(id: string, action: MenuAction, from: MenuFrom, dayOffset: number): Promise<string | null> {
 		const item = this.screen.item(id);
-		if (action.kind === "row") return this.open(id, item, action.id);
 		const model = item && this.screen.reader.menu(id, this.screen.coreFrom(item, from), this.screen.dateOf(dayOffset));
-		const [after] = await this.write(item ? [item] : [], model?.statusTasks ?? (item ? [item] : []), action, "one");
+		if (action.kind === "row") return this.open(id, item && (model?.statusTasks[0] ?? item), action.id);
+		const [after] = await this.write(item ? [item] : [], model, action, "one");
 		return after ?? null;
 	}
 
@@ -56,7 +78,7 @@ export class CoreMenus implements MenuPort {
 
 	async actAll(ids: readonly string[], action: MenuAction, dayOffset: number): Promise<readonly (string | null)[]> {
 		const items = this.screen.items(ids);
-		return this.write(items, this.coreBulkMenu(items, dayOffset).statusTasks, action, "picked");
+		return this.write(items, this.coreBulkMenu(items, dayOffset), action, "picked");
 	}
 
 	firstStepView(id: string, dayOffset: number): ScreenData {
@@ -118,25 +140,25 @@ export class CoreMenus implements MenuPort {
 	}
 
 	/**
-	 * What a tap in a menu writes on its tasks `items` (one task's or the picked ones'), one write: a status on the tasks the
-	 * core's menu names for it (`statusTasks`: a folded card's shown step, never the folded task with its open subtasks),
-	 * anything else on the tasks themselves, in the one write queue (`written`); none left to write on (changed or gone from
-	 * outside since the menu opened) is the core's refusal. Resolves to their ids as the file now has them, null for one gone.
+	 * What a tap in a menu writes, one write: on the tasks the core's menu `model` says the action writes (`writes`), the
+	 * shown ones (`statusTasks`: a folded card's shown step) or the menu's own `items` (one task's or the picked ones'),
+	 * in the one write queue (`written`); none left to write on (changed or gone from outside since the menu opened) is the
+	 * core's refusal. Resolves to the ids of `items` as the file now has them, null for one gone.
 	 */
-	private async write(items: readonly TaskItem[], statusTasks: readonly TaskItem[], action: MenuAction, menu: MenuOf): Promise<readonly (string | null)[]> {
-		await this.screen.written(() => this.writeOn(items, statusTasks, action, menu), undefined);
+	private async write(items: readonly TaskItem[], model: CoreMenuModel | null, action: MenuAction, menu: MenuOf): Promise<readonly (string | null)[]> {
+		await this.screen.written(() => this.writeOn(model && shownWrites(model, action) ? model.statusTasks : items, items, action, menu), undefined);
 		return items.map((item) => (this.screen.reader.item(item.id) ? item.id : null));
 	}
 
-	private async writeOn(items: readonly TaskItem[], statusTasks: readonly TaskItem[], action: MenuAction, menu: MenuOf): Promise<void> {
-		if (items.length === 0) throw new StaleTaskError();
+	private async writeOn(targets: readonly TaskItem[], items: readonly TaskItem[], action: MenuAction, menu: MenuOf): Promise<void> {
+		if (items.length === 0 || targets.length === 0) throw new StaleTaskError();
 		const tasks = this.screen.core.tasks;
-		const keys = items.map((item) => item.key);
+		const keys = targets.map((item) => item.key);
 		switch (action.kind) {
 			case "row":
 				return;
 			case "status":
-				await tasks.pickStatus(statusTasks.map((task) => task.key), action.id);
+				await tasks.pickStatus(keys, action.id);
 				break;
 			case "priority":
 				await tasks.togglePriority(keys, action.prefix);

@@ -269,7 +269,7 @@ export function taskGroups(layer: Menu, typing: boolean, model: TaskMenuModel, s
 				}
 				break;
 			case "remove":
-				if (asking === "delete") groups.push(<Ask key={group} what="delete" title={model.title} onCancel={() => steps.ask(null)} onConfirm={() => pick({ kind: "delete" })} />);
+				if (asking === "delete") groups.push(<Ask key={group} what="delete" title={model.statusTitle} onCancel={() => steps.ask(null)} onConfirm={() => pick({ kind: "delete" })} />);
 				else for (const action of actions) {
 					const look = lookOf(action);
 					if (look)

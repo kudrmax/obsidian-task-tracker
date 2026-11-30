@@ -138,7 +138,7 @@ describe("Best task's answer", () => {
 		const { result, listed } = await answered((refOf) => ({ taskRef: refOf("Pick districts"), reason: "Five minutes." }));
 		const belgrade = listed.lists.soon.find((t) => t.title === "Move to Belgrade")!;
 		expect(result.kind === "task" && result.task.id).toBe(belgrade.id);
-		expect(result.kind === "task" && { ...result.card, step: result.card.step?.title }).toEqual({ text: "Pick districts", title: "Pick districts", over: "Move to Belgrade", step: "Pick districts", inProgress: false, hasDescription: true });
+		expect(result.kind === "task" && { ...result.card, step: result.card.step?.title }).toEqual({ text: "Pick districts", title: "Pick districts", over: "Move to Belgrade", step: "Pick districts", inProgress: false, hasDescription: true, colors: ["red"] });
 	});
 
 	it("a step of an unfolded goal's folded subtask is drawn on that subtask's card", async () => {
@@ -148,7 +148,7 @@ describe("Best task's answer", () => {
 
 	it("any other subtask on its own card, its task's title small above", async () => {
 		const { result } = await answered((refOf) => ({ taskRef: refOf("Buy a book"), reason: "Cheap." }));
-		expect(result.kind === "task" && [result.task.title, result.card]).toEqual(["Buy a book", { text: "Buy a book", title: "Buy a book", over: "Learn Serbian", step: null, inProgress: false, hasDescription: false }]);
+		expect(result.kind === "task" && [result.task.title, result.card]).toEqual(["Buy a book", { text: "Buy a book", title: "Buy a book", over: "Learn Serbian", step: null, inProgress: false, hasDescription: false, colors: [] }]);
 	});
 
 	it("a step closed during the wait is gone", async () => {
@@ -164,12 +164,12 @@ describe("Best task's answer", () => {
 			(refOf) => ({ taskRef: refOf("Pick districts"), reason: "Five minutes." }),
 			(tasks, belgrade) => tasks.setCollapsed(belgrade.key, false),
 		);
-		expect(result.kind === "task" && [result.task.title, result.card]).toEqual(["Pick districts", { text: "Pick districts", title: "Pick districts", over: "Find a flat", step: null, inProgress: false, hasDescription: true }]);
+		expect(result.kind === "task" && [result.task.title, result.card]).toEqual(["Pick districts", { text: "Pick districts", title: "Pick districts", over: "Find a flat", step: null, inProgress: false, hasDescription: true, colors: [] }]);
 	});
 
 	it("a top task alone", async () => {
 		const { result } = await answered((refOf) => ({ taskRef: refOf("Pay rent"), reason: "Due." }));
-		expect(result.kind === "task" && [result.task.title, result.card]).toEqual(["Pay rent", { text: "Pay rent", title: "Pay rent", over: null, step: null, inProgress: false, hasDescription: false }]);
+		expect(result.kind === "task" && [result.task.title, result.card]).toEqual(["Pay rent", { text: "Pay rent", title: "Pay rent", over: null, step: null, inProgress: false, hasDescription: false, colors: [] }]);
 	});
 });
 

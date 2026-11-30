@@ -47,7 +47,7 @@ export type Offer = "shown" | "disabled" | "hidden";
 /** What a menu knows when it decides: the tasks, which menu, today, what its pages offer. */
 export interface MenuContext {
 	readonly items: readonly TaskItem[];
-	/** The tasks the status tiles write: a folded card's shown step, else the task itself. */
+	/** The tasks the `shown` actions write (`ActionWrites`): a folded card's shown step, else the task itself. */
 	readonly statusTasks: readonly TaskItem[];
 	readonly of: MenuOf;
 	readonly today: LocalDate;
@@ -100,9 +100,18 @@ export interface Absent {
 
 export type Placement<G extends string, C> = Place<G, C> | Absent;
 
-/** One action: its name, and for every surface its place or why it has none. A surface left out does not compile. */
+/**
+ * Which task of a menu an action writes: `shown`, the task the card shows (a folded card's shown step, `statusTasks`);
+ * `whole`, the menu's own task (a folded one with all its subtasks). Max, issue #71: a folded card is the step he looks
+ * at, so what is about that one task (its status, its title, its notes, deleting it, opening it) is the step's; what is
+ * about the card's place and colour (its day, repeat, reminder, labels, project, section) is the whole task's.
+ */
+export type ActionWrites = "shown" | "whole";
+
+/** One action: its name, the task of a menu it writes, and for every surface its place or why it has none. A surface left out does not compile. */
 export interface ActionSpec {
 	readonly name: string;
+	readonly writes: ActionWrites;
 	readonly places: {
 		readonly taskMenu: Placement<TaskMenuGroup, MenuContext>;
 		readonly bulkMenu: Placement<TaskMenuGroup, MenuContext>;
@@ -141,6 +150,7 @@ const IN_THE_PLACE = "The field's place button sends the task to a list or a day
 export const TASK_ACTIONS = {
 	done: {
 		name: "Done",
+		writes: "shown",
 		places: {
 			taskMenu: { group: "statuses", order: 0, offer: always },
 			bulkMenu: { group: "statuses", order: 0, offer: always },
@@ -150,6 +160,7 @@ export const TASK_ACTIONS = {
 	},
 	progress: {
 		name: "In progress",
+		writes: "shown",
 		places: {
 			taskMenu: { group: "statuses", order: 1, offer: always },
 			bulkMenu: { group: "statuses", order: 1, offer: always },
@@ -159,6 +170,7 @@ export const TASK_ACTIONS = {
 	},
 	wontDo: {
 		name: "Won't do",
+		writes: "shown",
 		places: {
 			taskMenu: { group: "statuses", order: 2, offer: always, asks: one },
 			bulkMenu: { group: "statuses", order: 2, offer: always },
@@ -168,6 +180,7 @@ export const TASK_ACTIONS = {
 	},
 	stop: {
 		name: "Stop",
+		writes: "shown",
 		places: {
 			taskMenu: { group: "statuses", order: 3, offer: (ctx) => shown(ctx.statusTasks.every((item) => item.can.stop)), asks: one },
 			bulkMenu: { absent: "Stopping a repeat ends one task's series; it is asked for one task at a time." },
@@ -177,6 +190,7 @@ export const TASK_ACTIONS = {
 	},
 	level: {
 		name: "Priority",
+		writes: "whole",
 		places: {
 			taskMenu: { group: "levels", order: 0, offer: (ctx) => levelOffer(ctx.levels, ctx.items.some((item) => item.can.setPriority)) },
 			bulkMenu: { group: "levels", order: 0, offer: (ctx) => levelOffer(ctx.levels, ctx.items.some((item) => item.can.setPriority)) },
@@ -186,6 +200,7 @@ export const TASK_ACTIONS = {
 	},
 	label: {
 		name: "Labels",
+		writes: "whole",
 		places: {
 			taskMenu: { group: "labels", order: 0, offer: (ctx) => levelOffer(ctx.labels, ctx.items.some((item) => item.can.setLabels)) },
 			bulkMenu: { group: "labels", order: 0, offer: (ctx) => levelOffer(ctx.labels, ctx.items.some((item) => item.can.setLabels)) },
@@ -195,6 +210,7 @@ export const TASK_ACTIONS = {
 	},
 	today: {
 		name: "Today",
+		writes: "whole",
 		places: {
 			taskMenu: { group: "when", order: 0, offer: (ctx) => shown(offersDay(ctx, 0)) },
 			bulkMenu: { group: "when", order: 0, offer: (ctx) => shown(offersDay(ctx, 0)) },
@@ -204,6 +220,7 @@ export const TASK_ACTIONS = {
 	},
 	tomorrow: {
 		name: "Tomorrow",
+		writes: "whole",
 		places: {
 			taskMenu: { group: "when", order: 1, offer: (ctx) => shown(offersDay(ctx, 1)) },
 			bulkMenu: { group: "when", order: 1, offer: (ctx) => shown(offersDay(ctx, 1)) },
@@ -213,6 +230,7 @@ export const TASK_ACTIONS = {
 	},
 	pickDate: {
 		name: "Pick a date",
+		writes: "whole",
 		places: {
 			taskMenu: { group: "when", order: 2, offer: (ctx) => shown(ctx.items.some((item) => item.can.postpone)) },
 			bulkMenu: { group: "when", order: 2, offer: (ctx) => shown(ctx.items.some((item) => item.can.postpone)) },
@@ -222,6 +240,7 @@ export const TASK_ACTIONS = {
 	},
 	repeat: {
 		name: "Repeat",
+		writes: "whole",
 		places: {
 			taskMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.every((item) => item.repeatable)) },
 			bulkMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.some((item) => item.repeatable)) },
@@ -231,6 +250,7 @@ export const TASK_ACTIONS = {
 	},
 	reminder: {
 		name: "Reminder",
+		writes: "whole",
 		places: {
 			taskMenu: { group: "when", order: 4, offer: (ctx) => shown(ctx.items.every((item) => item.can.remind)) },
 			bulkMenu: { absent: "A reminder belongs to one task on a time; each is set in its own menu." },
@@ -240,6 +260,7 @@ export const TASK_ACTIONS = {
 	},
 	rename: {
 		name: "Rename",
+		writes: "shown",
 		places: {
 			taskMenu: { group: "edit", order: 0, offer: always },
 			bulkMenu: { absent: ONE_TASK },
@@ -249,8 +270,9 @@ export const TASK_ACTIONS = {
 	},
 	description: {
 		name: "Notes",
+		writes: "shown",
 		places: {
-			taskMenu: { group: "edit", order: 1, offer: (ctx) => shown(ctx.items.every((item) => item.can.addDescription)) },
+			taskMenu: { group: "edit", order: 1, offer: (ctx) => shown(ctx.statusTasks.every((item) => item.can.addDescription)) },
 			bulkMenu: { absent: ONE_TASK },
 			field: { group: "marks", order: 2, offer: (ctx) => shown(ctx.task) },
 			fullScreen: { group: "description", order: 0, offer: always },
@@ -258,6 +280,7 @@ export const TASK_ACTIONS = {
 	},
 	project: {
 		name: "Project",
+		writes: "whole",
 		places: {
 			taskMenu: { group: "edit", order: 2, offer: (ctx) => (ctx.project.disabled ? "disabled" : "shown") },
 			bulkMenu: { group: "edit", order: 2, offer: (ctx) => (ctx.project.disabled ? "disabled" : "shown") },
@@ -267,6 +290,7 @@ export const TASK_ACTIONS = {
 	},
 	section: {
 		name: "Section",
+		writes: "whole",
 		places: {
 			taskMenu: { group: "edit", order: 3, offer: (ctx) => shown(ctx.sections !== null) },
 			bulkMenu: { group: "edit", order: 3, offer: (ctx) => shown(ctx.sections !== null) },
@@ -276,6 +300,7 @@ export const TASK_ACTIONS = {
 	},
 	subtask: {
 		name: "Subtask",
+		writes: "whole",
 		places: {
 			taskMenu: { group: "rows", order: 1, offer: (ctx) => shown(fromOf(ctx) !== "stack") },
 			bulkMenu: { absent: ONE_TASK },
@@ -285,6 +310,7 @@ export const TASK_ACTIONS = {
 	},
 	newSection: {
 		name: "New section",
+		writes: "whole",
 		places: {
 			taskMenu: { absent: "The Section page offers «New section…» for the task." },
 			bulkMenu: { absent: "A new section is named for one task, from its Section page or the field." },
@@ -294,6 +320,7 @@ export const TASK_ACTIONS = {
 	},
 	indent: {
 		name: "Move in",
+		writes: "whole",
 		places: {
 			taskMenu: { absent: "A written task is moved in by dragging it onto another." },
 			bulkMenu: { absent: "Picked tasks are moved by dragging them." },
@@ -303,6 +330,7 @@ export const TASK_ACTIONS = {
 	},
 	outdent: {
 		name: "Move out",
+		writes: "whole",
 		places: {
 			taskMenu: { absent: "A written task is moved out by dragging it." },
 			bulkMenu: { absent: "Picked tasks are moved by dragging them." },
@@ -312,6 +340,7 @@ export const TASK_ACTIONS = {
 	},
 	firstStep: {
 		name: "First step",
+		writes: "whole",
 		places: {
 			taskMenu: { group: "rows", order: 0, offer: (ctx) => shown(ctx.items.every((item) => item.can.firstStep) && FIRST_STEP_FROM.has(fromOf(ctx) ?? "full")) },
 			bulkMenu: { absent: ONE_TASK },
@@ -321,6 +350,7 @@ export const TASK_ACTIONS = {
 	},
 	openFull: {
 		name: "Open full screen",
+		writes: "shown",
 		places: {
 			taskMenu: { group: "rows", order: 2, offer: (ctx) => shown(fromOf(ctx) !== "full") },
 			bulkMenu: { absent: ONE_TASK },
@@ -330,6 +360,7 @@ export const TASK_ACTIONS = {
 	},
 	openInObsidian: {
 		name: "Open in Obsidian",
+		writes: "shown",
 		places: {
 			taskMenu: { group: "rows", order: 3, offer: always },
 			bulkMenu: { absent: ONE_TASK },
@@ -339,6 +370,7 @@ export const TASK_ACTIONS = {
 	},
 	delete: {
 		name: "Delete",
+		writes: "shown",
 		places: {
 			taskMenu: { group: "remove", order: 0, offer: always, asks: one },
 			bulkMenu: { group: "remove", order: 0, offer: always },
@@ -380,6 +412,11 @@ export interface ActionGroup<G extends string, Id extends TaskActionId = TaskAct
 /** The cell of `id` on `surface`. */
 export function placementOf<S extends Surface>(id: TaskActionId, surface: S): ActionSpec["places"][S] {
 	return (TASK_ACTIONS as Record<TaskActionId, ActionSpec>)[id].places[surface];
+}
+
+/** Which task of a menu `id` writes. */
+export function writesOf(id: TaskActionId): ActionWrites {
+	return (TASK_ACTIONS as Record<TaskActionId, ActionSpec>)[id].writes;
 }
 
 /** The reason `id` is absent from `surface`, or null where it has a place. */

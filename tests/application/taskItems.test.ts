@@ -57,9 +57,9 @@ describe("toItem", () => {
 			repeatDay: T,
 			can: { postpone: true, removeDue: false, remind: true, setPriority: true, setLabels: true, stop: false, addDescription: true, fold: false, resize: true, setProject: true, firstStep: true },
 			drawnOn: null,
-			card: { text: "Slotted today", title: "Slotted today", over: null, step: null, inProgress: true, hasDescription: false },
+			card: { text: "Slotted today", title: "Slotted today", over: null, step: null, inProgress: true, hasDescription: false, colors: [] },
 			block: { text: "Slotted today", title: "Slotted today", step: null },
-			firstStepCard: { text: "", title: "", over: "Slotted today", step: null, inProgress: true, hasDescription: false },
+			firstStepCard: { text: "", title: "", over: "Slotted today", step: null, inProgress: true, hasDescription: false, colors: [] },
 			subtasks: [],
 			allSubtasks: [],
 			progress: null,
@@ -117,10 +117,11 @@ describe("toItem", () => {
 		expect(toItem(d.tasks("now")[0], T).subtasks.map((s) => s.text)).toEqual(["B"]);
 	});
 
-	it("marks a card with its own task's progress and description, a folded card's too", () => {
-		const doc = TaskDocument.parse("## Now\n- [/] Going\n\t- Notes\n- [ ] Folded 📁\n\t- [/] Step\n- [ ] Plain\n", SECTIONS, { ...M, collapsed: "📁" });
+	/** Max, issue #71: a folded card is the step he looks at, so its dot and its description mark are the step's. */
+	it("marks a card with its own task's progress and description, a folded card with its shown step's", () => {
+		const doc = TaskDocument.parse("## Now\n- [/] Going\n\t- Notes\n- [/] Folded 📁\n\t- Task notes\n\t- [ ] Step\n- [ ] Busy 📁\n\t- [/] Working\n\t\t- Step notes\n- [ ] Plain\n", SECTIONS, { ...M, collapsed: "📁" });
 		const cards = doc.tasks("now").map((e) => toItem(e, T).card);
-		expect(cards.map((c) => [c.over, c.inProgress, c.hasDescription])).toEqual([[null, true, true], ["Folded", false, false], [null, false, false]]);
+		expect(cards.map((c) => [c.over, c.inProgress, c.hasDescription])).toEqual([[null, true, true], ["Folded", false, false], ["Busy", true, true], [null, false, false]]);
 	});
 
 	it("carries the description of the task and of its subtasks", () => {
@@ -181,6 +182,14 @@ describe("toItem with labels", () => {
 	it("gives the task's labels in the settings' order, whatever order the line has them in", () => {
 		const d = TaskDocument.parse("## Now\n- [ ] A #label/Срочное #label/Важное\n", SECTIONS, markers);
 		expect(toItem(d.tasks("now")[0], T, levels)).toMatchObject({ text: "A", labels: [IMPORTANT, URGENT], priority: null, colors: [IMPORTANT.color, URGENT.color] });
+	});
+
+	/** Max, issue #71: a folded card shows its task's labels and its shown step's together. */
+	it("colours a folded card with its task's labels and its shown step's together, in the settings' order", () => {
+		const d = TaskDocument.parse("## Now\n- [ ] A #label/Срочное 📁\n\t- [ ] Step #label/Важное #label/Срочное\n- [ ] B 📁\n\t- [ ] Step\n", SECTIONS, { ...markers, collapsed: "📁" });
+		const [a, b] = d.tasks("now").map((e) => toItem(e, T, levels));
+		expect([a.colors, a.card.colors]).toEqual([[URGENT.color], [IMPORTANT.color, URGENT.color]]);
+		expect(b.card.colors).toEqual([]);
 	});
 
 	it("gives a task with a priority no labels, though its line has both", () => {

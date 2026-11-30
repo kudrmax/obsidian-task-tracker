@@ -292,7 +292,7 @@ export function menuSlice(kit: Kit<MenuPort & EntryPort & ScreenReads>, repeat: 
 			const layer = menuNow();
 			if (!layer) return;
 			set(closed(get()));
-			get().openFull(layer.id);
+			get().openFull(layer.model.kind === "task" ? (layer.model.shown ?? layer.id) : layer.id);
 		},
 	};
 }

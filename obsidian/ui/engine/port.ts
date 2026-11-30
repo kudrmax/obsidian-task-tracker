@@ -406,13 +406,15 @@ interface LevelTile {
  */
 export interface TaskMenuModel {
 	readonly kind: "task";
-	/** The task's title, as Delete's question names it: «Delete “…”?». */
+	/** The task's title, the menu's own. */
 	readonly title: string;
 	/**
-	 * The title of the task the status tiles write, as their questions name it: a folded block's shown step (the core's
-	 * `statusTask`, `docs/plugin/screen.md` «Done в нём тоже закрывает шаг»), any other the task's own.
+	 * The title of the task the status tiles and Delete write, as their questions name it: a folded card's shown step (the
+	 * core's `statusTasks`, Max in issue #71: a folded card is the step he looks at), any other the task's own.
 	 */
 	readonly statusTitle: string;
+	/** The task Open full screen opens: a folded card's shown step, any other the task's own; null in the bulk menu. */
+	readonly shown: string | null;
 	readonly layout: readonly MenuActionGroup<TaskMenuActionId>[];
 	/** The level tiles, in the settings' order (the `level` action's group). */
 	readonly levels: readonly LevelTile[];
