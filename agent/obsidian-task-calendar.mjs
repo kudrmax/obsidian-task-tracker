@@ -12316,6 +12316,7 @@ var SETTINGS_METHODS = [
   "renameLabel",
   "recolourLabel",
   "setLabelPrefix",
+  "refusedLabelName",
   "removeLabel",
   "addLabel",
   "moveLabel",

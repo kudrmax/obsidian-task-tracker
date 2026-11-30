@@ -9857,6 +9857,7 @@ ${key.title}`.toLowerCase();
     "renameLabel",
     "recolourLabel",
     "setLabelPrefix",
+    "refusedLabelName",
     "removeLabel",
     "addLabel",
     "moveLabel",

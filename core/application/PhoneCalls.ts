@@ -778,6 +778,7 @@ const SETTINGS_METHODS: readonly string[] = [
 	"renameLabel",
 	"recolourLabel",
 	"setLabelPrefix",
+	"refusedLabelName",
 	"removeLabel",
 	"addLabel",
 	"moveLabel",
