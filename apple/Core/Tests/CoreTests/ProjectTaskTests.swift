@@ -21,7 +21,7 @@ import Testing
         "## Backlog", "",
         "- [ ] Someday \(field)",
         "- [ ] Free",
-        "### Дальний",
+        "#### Дальний",
         "- [ ] Far", "",
         "## Done", "",
     ].joined(separator: "\n")
@@ -156,10 +156,10 @@ import Testing
         #expect(section.section == "Дальний")
         try board.write("tasks.renameGroup", ["backlog", "Дальний", "Ближний"])
         try keeps(vault, "Far")
-        #expect(vault.text.contains("### Ближний"))
+        #expect(vault.text.contains("#### Ближний"))
         try board.write("tasks.removeGroup", ["backlog", "Ближний"])
         try keeps(vault, "Far")
-        #expect(!vault.text.contains("### Ближний"))
+        #expect(!vault.text.contains("#### Ближний"))
     }
 
     @Test func doneAndUndoKeepTheField() throws {

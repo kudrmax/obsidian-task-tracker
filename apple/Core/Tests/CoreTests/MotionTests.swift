@@ -7,7 +7,7 @@ import Testing
 @Suite struct IdentityTests {
     static let file = [
         "## Inbox", "", "- [ ] Idea", "- [ ] Twin", "- [ ] Twin", "",
-        "## Now", "", "- [ ] Parent 📅 2026-11-06", "\t- [ ] Child", "### Errands", "- [ ] Shop", "",
+        "## Now", "", "- [ ] Parent 📅 2026-11-06", "\t- [ ] Child", "#### Errands", "- [ ] Shop", "",
         "## Soon", "", "- [ ] Later 📅 2026-11-09", "",
         "## Backlog", "", "## Done", "",
     ].joined(separator: "\n")
