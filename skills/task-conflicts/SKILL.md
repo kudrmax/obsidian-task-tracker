@@ -30,7 +30,7 @@ node .claude/skills/obsidian-task-calendar/obsidian-task-calendar.mjs conflicts
   was first saved (`null`: only the file has it yet).
 
 A change: `title`; `change`, one kind or a list of them: `added`, `removed`, `done`, `reopened`, `moved` (another
-place or day), `edited` (title, labels, priority, repeat, project), `subtasks` (subtasks or description); `base`,
+place or day), `edited` (title, labels, repeat, project), `subtasks` (subtasks or description); `base`,
 `copy`, `now` (the tasks file now): the task as `task <ref>` answers it, or `null` where it is not; `lines`: the task's
 lines in the copy, its subtasks and description included, when the copy has it. Only `now` has a `ref`. `base` and
 `copy` are read at their own time (the base's, the copy's `at`): their `date` and `time` are the day and time the task

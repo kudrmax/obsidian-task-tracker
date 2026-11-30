@@ -16,7 +16,7 @@ node .claude/skills/obsidian-task-calendar/obsidian-task-calendar.mjs today
 ```
 
 From another folder, give the program's full path. Start with `help` once if unsure: it lists the commands, the words,
-Max's priority levels and labels.
+Max's labels.
 
 ## Commands
 
