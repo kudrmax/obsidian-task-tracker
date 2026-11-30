@@ -8014,13 +8014,39 @@ var AgentReads = class {
     if (item === null) return null;
     return this.whole(item, await this.s.tasks.placeOf(item));
   }
+  /** The task stored at that line of the text read, whole, as `task` answers it; null when there is none. */
+  async taskStored(line) {
+    await this.needFile();
+    const disk = await this.s.storedTasks();
+    if (disk === null) return null;
+    const raw = disk.split(/\r?\n/)[line];
+    const items = [...(await this.s.tasks.openTasks()).map((t) => t.item), ...(await this.s.tasks.screen(this.s.days.today())).done];
+    for (const item of [...items.filter((i) => i.key.raw === raw), ...items.filter((i) => i.key.raw !== raw)]) {
+      if (this.s.tasks.storedLine(item, disk)?.line === line) return this.whole(item, await this.s.tasks.placeOf(item));
+    }
+    return null;
+  }
   async conflictCopy(copy, text, now) {
     const versions = await this.s.conflictFiles.versions(new Date(copy.at.getTime() - BASE_WINDOW_DAYS * DAY_MS2), copy.at);
     const base = this.s.conflictRules.baseOf(text, versions);
-    const changes = this.s.conflictRules.changes(base?.text ?? null, text, now);
-    const readers = { base: base === null ? null : this.s.readerOf(base.text), copy: this.s.readerOf(text) };
+    const all2 = this.s.conflictRules.changes(base?.text ?? null, text, now);
+    const later = base !== null && all2.some((c) => c.verdict === "ask") ? await this.s.conflictFiles.versions(base.at, this.s.clock.now()) : [];
+    const changes = [];
+    const changedAt = /* @__PURE__ */ new Map();
+    for (const change2 of all2) {
+      if (change2.verdict === "ask" && base !== null) {
+        const file = this.s.conflictRules.fileChange(change2, base, later);
+        if (file.before >= copy.at) continue;
+        changedAt.set(change2, file.changedAt);
+      }
+      changes.push(change2);
+    }
+    const readers = { base: base === null ? null : this.s.readerOf(base.text, base.at), copy: this.s.readerOf(text, copy.at) };
     const wired = [];
-    for (const change2 of changes) wired.push(await this.conflictChange(change2, readers));
+    for (const change2 of changes) {
+      const wire = await this.conflictChange(change2, readers);
+      wired.push(changedAt.has(change2) ? { ...wire, nowChangedAt: mapNull(changedAt.get(change2), localMoment) ?? null } : wire);
+    }
     return {
       file: copy.file,
       device: copy.device,
@@ -8034,7 +8060,8 @@ var AgentReads = class {
   async conflictChange(change2, readers) {
     const side = async (reader, task, own) => {
       if (reader === null || task === null) return null;
-      const wire = await reader.taskAt(task.key) ?? present({ ref: "", title: task.title, status: STATUS[task.status] });
+      const found = own ? await reader.taskAt(task.key) : task.line === null ? null : await reader.taskStored(task.line);
+      const wire = found ?? present({ ref: "", title: task.title, status: STATUS[task.status] });
       return own ? wire : withoutRefs(wire);
     };
     return {
@@ -8340,6 +8367,10 @@ var SyncConflicts = class {
   constructor(rules) {
     this.rules = rules;
     this.read = /* @__PURE__ */ new Map();
+    /** The tasks a change was made of, by the change. */
+    this.made = /* @__PURE__ */ new WeakMap();
+    this.lineCount = (unit) => this.lines.get(unit) ?? 0;
+    this.lines = /* @__PURE__ */ new WeakMap();
   }
   copyNamed(file, tasksFile) {
     const base = tasksFile.slice(tasksFile.lastIndexOf("/") + 1).replace(/\.md$/, "");
@@ -8381,14 +8412,14 @@ var SyncConflicts = class {
       if (copy?.whole === was.whole) continue;
       const now = closer(copy ?? was, bn.get(was) ?? null, copy === null ? null : cn.get(copy) ?? null);
       if (now === null ? copy === null : copy !== null && has(now, was, copy)) continue;
-      changes.push(change(now?.whole === was.whole ? "apply" : "ask", was, copy, now));
+      changes.push(this.change(now?.whole === was.whole ? "apply" : "ask", was, copy, now));
     }
     const based = new Set(bc.values());
     for (const copy of c) {
       if (based.has(copy)) continue;
       const now = cn.get(copy) ?? null;
       if (now !== null && (now.whole === copy.whole || now.name === copy.name && now.aspects.status === copy.aspects.status)) continue;
-      changes.push(change(now === null ? "apply" : "ask", null, copy, now));
+      changes.push(this.change(now === null ? "apply" : "ask", null, copy, now));
     }
     return changes;
   }
@@ -8398,17 +8429,38 @@ var SyncConflicts = class {
     const changes = [];
     for (const copy of c) {
       const now = cn.get(copy) ?? null;
-      if (now?.whole !== copy.whole) changes.push({ ...change("ask", now, copy, now), base: null });
+      if (now?.whole !== copy.whole) changes.push({ ...change("ask", now, copy, now, this.lineCount), base: null });
     }
     const paired = new Set(cn.values());
-    for (const now of n) if (!paired.has(now)) changes.push({ ...change("ask", now, null, now), base: null });
+    for (const now of n) if (!paired.has(now)) changes.push({ ...change("ask", now, null, now, this.lineCount), base: null });
     return changes;
+  }
+  fileChange(change2, base, later) {
+    const made = this.made.get(change2);
+    const baseUnits = this.units(base.text);
+    const asNow = (version) => {
+      const units = this.units(version.text);
+      if (made?.now) return units.some((u) => u.whole === made.now.whole);
+      return made?.base ? !pair(baseUnits, units).has(made.base) : false;
+    };
+    const versions = [...later].filter((v) => v.at > base.at).sort((a, b) => a.at.getTime() - b.at.getTime());
+    for (let i = versions.length - 1; i >= 0; i--) {
+      if (!asNow(versions[i])) return { before: versions[i].at, changedAt: versions[i + 1]?.at ?? null };
+    }
+    return { before: base.at, changedAt: versions[0]?.at ?? null };
+  }
+  change(verdict, base, copy, now) {
+    const made = change(verdict, base, copy, now, this.lineCount);
+    this.made.set(made, { base, now });
+    return made;
   }
   units(text) {
     const known = this.read.get(text);
     if (known) return known;
     const today = this.rules.today();
     const units = this.rules.read(text).doc.allTasks().map((entry) => unitOf2(entry, today));
+    const count = text.split("\n").length;
+    for (const unit of units) this.lines.set(unit, count);
     this.read.set(text, units);
     return units;
   }
@@ -8443,10 +8495,11 @@ function pair(one3, two) {
     for (const u of two) if (!taken.has(u)) waiting.set(key(u), [...waiting.get(key(u)) ?? [], u]);
     for (const u of one3) {
       if (pairs.has(u)) continue;
-      const candidates = waiting.get(key(u)) ?? [];
+      const all2 = waiting.get(key(u)) ?? [];
+      const candidates = all2.filter((c) => !passedCopy(u, c) && !passedCopy(c, u));
       if (candidates.length === 0) continue;
       const match = candidates.reduce((best, c) => kinship(u, c) > kinship(u, best) ? c : best);
-      candidates.splice(candidates.indexOf(match), 1);
+      all2.splice(all2.indexOf(match), 1);
       pairs.set(u, match);
       taken.add(match);
     }
@@ -8466,6 +8519,11 @@ function pair(one3, two) {
   }
   return pairs;
 }
+function passedCopy(repeating, other) {
+  const a = repeating.entry.task;
+  const b = other.entry.task;
+  return a.repeat !== null && isOpen(a.status) && !isOpen(b.status) && b.repeat === null;
+}
 function kinship(a, b) {
   const open = isOpen(a.entry.task.status) === isOpen(b.entry.task.status) ? 2 : 0;
   return open + (a.entry.section === b.entry.section ? 1 : 0);
@@ -8477,13 +8535,16 @@ function closer(to, fromBase, fromCopy) {
 function has(now, was, copy) {
   return ASPECTS.every((k) => was.aspects[k] === copy.aspects[k] || now.aspects[k] === copy.aspects[k]);
 }
-function change(verdict, base, copy, now) {
-  return { verdict, kinds: kindsOf(base, copy), base: sideOf(base), copy: sideOf(copy), now: sideOf(now), lines: copy?.lines ?? null };
+function change(verdict, base, copy, now, lineCount) {
+  const side = (unit) => sideOf(unit, lineCount);
+  return { verdict, kinds: kindsOf(base, copy), base: side(base), copy: side(copy), now: side(now), lines: copy?.lines ?? null };
 }
-function sideOf(unit) {
+function sideOf(unit, lineCount) {
   if (unit === null) return null;
   const { entry } = unit;
-  return { key: { section: entry.section, index: entry.index, path: [], raw: entry.raw }, title: plainText(entry.task.text), status: entry.task.status };
+  const tag = Number(entry.id.slice(1));
+  const line = Number.isInteger(tag) && tag < lineCount(unit) ? tag : null;
+  return { key: { section: entry.section, index: entry.index, path: [], raw: entry.raw }, line, title: plainText(entry.task.text), status: entry.task.status };
 }
 function kindsOf(from, to) {
   if (from === null) return ["added"];
@@ -11510,7 +11571,7 @@ function composeCore(ports) {
   const assistant = new AssistantServiceImpl({ tasks, steps: undo, settings: ports.settings, timers: ports.timers, models: ports.models });
   const legacy = ports.projects ?? NO_PROJECTS;
   const conflictRules = new SyncConflicts(new TaskRules(ports.settings, ports.clock, null, false, { list: () => legacy.list(), ready: () => legacy.ready?.() ?? true }));
-  const readerOf = (text) => composeCore({ ...ports, tasksFile: new TextTaskFile(text), storedTasks: async () => text, conflictFiles: void 0 }).agent;
+  const readerOf = (text, at) => composeCore({ ...ports, tasksFile: new TextTaskFile(text), storedTasks: async () => text, clock: { now: () => at }, conflictFiles: void 0 }).agent;
   const agent = new AgentReads({
     tasks,
     days,

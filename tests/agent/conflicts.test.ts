@@ -72,12 +72,13 @@ function saved(vault: string, text: string, at: Date): void {
 }
 
 /** Max's vault on 30 November: backups at 01:01, 05:03 and 14:48, and three conflict copies beside the tasks file. */
-function vaultWithCopies(history = true): string {
+function vaultWithCopies(history = true, quietUntil?: Date): string {
 	const vault = makeVault({ tasks: NOW_FILE });
 	if (history) {
 		git(vault, ["init", "-q"]);
 		saved(vault, OLDER, new Date(2026, 10, 30, 1, 1));
 		saved(vault, BASE, new Date(2026, 10, 30, 5, 3));
+		if (quietUntil) saved(vault, BASE.replace("- [ ] Idea\n", "- [ ] Idea\n- [ ] Unrelated\n"), quietUntil);
 		saved(vault, NOW_FILE, new Date(2026, 10, 30, 14, 48));
 	}
 	writeFileSync(join(vault, copyName("iphone ", "202611301401")), BASE);
@@ -143,4 +144,36 @@ describe("conflicts", () => {
 	it("takes no words", async () => {
 		expect((await run(makeVault(), ["conflicts", "x"], NOW)).answer.error.code).toBe("badArgument");
 	});
+
+	it("says when the tasks file's side of an asked task was saved", { timeout: CONFLICTS_MS }, async () => {
+		const { answer } = await run(vaultWithCopies(), ["conflicts"], NOW);
+		expect(answer.copies[2].ask[0].nowChangedAt).toBe("2026-11-30T14:48");
+		expect(answer.copies[0].apply[0]).not.toHaveProperty("nowChangedAt");
+	});
+
+	it("drops a question the tasks file decided later than the copy: the task was still as in the base after the copy's time", { timeout: CONFLICTS_MS }, async () => {
+		const { answer } = await run(vaultWithCopies(true, new Date(2026, 10, 30, 14, 45)), ["conflicts"], NOW);
+		expect(answer.copies[2]).toMatchObject({ at: "2026-11-30T14:43", apply: [], ask: [] });
+		expect(answer.copies[0].apply).toHaveLength(1);
+	});
+
+	it("shows the copy's and the base's task with the days and times they had then, not today's", { timeout: CONFLICTS_MS }, async () => {
+		const day = (slot: string) => BASE.replace("- [ ] Позвонить бабушке\n", `- [ ] Позвонить бабушке ${slot} 🔁 every 2 days when done\n`);
+		const vault = makeVault({ tasks: NOW_FILE });
+		git(vault, ["init", "-q"]);
+		saved(vault, day("📌 2026-11-28 15:30"), new Date(2026, 10, 28, 9, 0));
+		saved(vault, NOW_FILE, new Date(2026, 10, 28, 17, 0));
+		writeFileSync(join(vault, copyName("iphone ", "202611281746")), day("📌 2026-11-28 18:00"));
+		const { answer } = await run(vault, ["conflicts"], NOW);
+		const [change] = answer.copies[0].ask;
+		expect(change).toMatchObject({
+			title: "Позвонить бабушке",
+			change: "moved",
+			base: { date: "2026-11-28", time: { start: "15:30" } },
+			copy: { date: "2026-11-28", time: { start: "18:00" } },
+			now: { place: "day", date: "2026-12-01" },
+			nowChangedAt: "2026-11-28T17:00",
+		});
+	});
 });
+

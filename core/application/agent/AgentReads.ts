@@ -73,8 +73,8 @@ export interface AgentServices {
 	readonly storedTasks: () => Promise<string | null>;
 	readonly conflictFiles: ConflictFiles;
 	readonly conflictRules: ConflictRules;
-	/** The same answers over a text instead of the tasks file: a conflict copy or a saved version. */
-	readonly readerOf: (text: string) => AgentReads;
+	/** The same answers over a text instead of the tasks file, at a moment: a conflict copy or a saved version, at its own time. */
+	readonly readerOf: (text: string, at: Date) => AgentReads;
 }
 
 /** The screen's project filter as the program is asked for it: a project by name (`--project`), or No project (`--no-project`). */
@@ -230,13 +230,40 @@ export class AgentReads {
 		return this.whole(item, await this.s.tasks.placeOf(item));
 	}
 
+	/** The task stored at that line of the text read, whole, as `task` answers it; null when there is none. */
+	async taskStored(line: number): Promise<WireTask | null> {
+		await this.needFile();
+		const disk = await this.s.storedTasks();
+		if (disk === null) return null;
+		const raw = disk.split(/\r?\n/)[line];
+		const items = [...(await this.s.tasks.openTasks()).map((t) => t.item), ...(await this.s.tasks.screen(this.s.days.today())).done];
+		for (const item of [...items.filter((i) => i.key.raw === raw), ...items.filter((i) => i.key.raw !== raw)]) {
+			if (this.s.tasks.storedLine(item, disk)?.line === line) return this.whole(item, await this.s.tasks.placeOf(item));
+		}
+		return null;
+	}
+
 	private async conflictCopy(copy: ConflictCopyName, text: string, now: string): Promise<WireConflictCopy> {
 		const versions = await this.s.conflictFiles.versions(new Date(copy.at.getTime() - BASE_WINDOW_DAYS * DAY_MS), copy.at);
 		const base = this.s.conflictRules.baseOf(text, versions);
-		const changes = this.s.conflictRules.changes(base?.text ?? null, text, now);
-		const readers = { base: base === null ? null : this.s.readerOf(base.text), copy: this.s.readerOf(text) };
+		const all = this.s.conflictRules.changes(base?.text ?? null, text, now);
+		const later = base !== null && all.some((c) => c.verdict === "ask") ? await this.s.conflictFiles.versions(base.at, this.s.clock.now()) : [];
+		const changes: ConflictChange[] = [];
+		const changedAt = new Map<ConflictChange, Date | null>();
+		for (const change of all) {
+			if (change.verdict === "ask" && base !== null) {
+				const file = this.s.conflictRules.fileChange(change, base, later);
+				if (file.before >= copy.at) continue;
+				changedAt.set(change, file.changedAt);
+			}
+			changes.push(change);
+		}
+		const readers = { base: base === null ? null : this.s.readerOf(base.text, base.at), copy: this.s.readerOf(text, copy.at) };
 		const wired: WireConflictChange[] = [];
-		for (const change of changes) wired.push(await this.conflictChange(change, readers));
+		for (const change of changes) {
+			const wire = await this.conflictChange(change, readers);
+			wired.push(changedAt.has(change) ? { ...wire, nowChangedAt: mapNull(changedAt.get(change), localMoment) ?? null } : wire);
+		}
 		return {
 			file: copy.file,
 			device: copy.device,
@@ -251,7 +278,8 @@ export class AgentReads {
 	private async conflictChange(change: ConflictChange, readers: { readonly base: AgentReads | null; readonly copy: AgentReads }): Promise<WireConflictChange> {
 		const side = async (reader: AgentReads | null, task: ConflictSide | null, own: boolean): Promise<WireTask | null> => {
 			if (reader === null || task === null) return null;
-			const wire = (await reader.taskAt(task.key)) ?? (present({ ref: "", title: task.title, status: STATUS[task.status] }) as WireTask);
+			const found = own ? await reader.taskAt(task.key) : task.line === null ? null : await reader.taskStored(task.line);
+			const wire = found ?? (present({ ref: "", title: task.title, status: STATUS[task.status] }) as WireTask);
 			return own ? wire : withoutRefs(wire);
 		};
 		return {

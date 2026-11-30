@@ -36,6 +36,8 @@ export type ConflictChangeKind = "added" | "removed" | "done" | "reopened" | "mo
 /** A task as one side has it: where the reading of that side's text has it, its title and status. */
 export interface ConflictSide {
 	readonly key: TaskKey;
+	/** Its line in that side's text as stored, from 0; null for a task only today's reading made. */
+	readonly line: number | null;
 	readonly title: string;
 	readonly status: TaskStatus;
 }
@@ -64,6 +66,17 @@ export interface ConflictRules {
 	baseOf(copy: string, versions: readonly FileVersion[]): FileVersion | null;
 	/** The copy's own changes, each task once; without a base, every difference from the tasks file, all to ask. */
 	changes(base: string | null, copy: string, now: string): readonly ConflictChange[];
+	/**
+	 * When the tasks file came to have the task of a change these rules gave as it has it now: `changedAt`, the first
+	 * saved version of the last run of versions with the task as now, null when no saved version has it so yet;
+	 * `before`, the version right before that run, the base at the earliest. The file's change was made between the two.
+	 */
+	fileChange(change: ConflictChange, base: FileVersion, later: readonly FileVersion[]): FileChange;
+}
+
+export interface FileChange {
+	readonly before: Date;
+	readonly changedAt: Date | null;
 }
 
 /** A task a copy changed, in the program's words: each side as `task` answers it, null where the task is not. */
@@ -74,6 +87,8 @@ export interface WireConflictChange {
 	readonly copy: WireTask | null;
 	readonly now: WireTask | null;
 	readonly lines?: readonly string[];
+	/** An ask with a base: when the tasks file's side of the task, as it is now, was first saved; null when only the file has it yet. */
+	readonly nowChangedAt?: string | null;
 }
 
 /** One conflict copy: its file, device and time, the base it started from, and its changes. */

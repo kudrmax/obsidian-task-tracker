@@ -2,7 +2,7 @@ import { matchLines } from "../domain/LineMatch";
 import { isOpen, type LocalDate, type Slot, type Task } from "../domain/Task";
 import type { TaskEntry } from "../domain/TaskDocument";
 import { plainText } from "../domain/TaskText";
-import type { ConflictChange, ConflictChangeKind, ConflictCopyName, ConflictRules, ConflictSide, FileVersion } from "./agent/conflictWire";
+import type { ConflictChange, ConflictChangeKind, ConflictCopyName, ConflictRules, ConflictSide, FileChange, FileVersion } from "./agent/conflictWire";
 import type { TaskRules } from "./TaskRules";
 
 const COPY_NAME = / \(Conflicted copy (.+?) +(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\)\.md$/;
@@ -32,6 +32,8 @@ type Aspects = Readonly<Record<(typeof ASPECTS)[number], string>>;
  */
 export class SyncConflicts implements ConflictRules {
 	private readonly read = new Map<string, readonly Unit[]>();
+	/** The tasks a change was made of, by the change. */
+	private readonly made = new WeakMap<ConflictChange, { readonly base: Unit | null; readonly now: Unit | null }>();
 
 	constructor(private readonly rules: TaskRules) {}
 
@@ -79,14 +81,14 @@ export class SyncConflicts implements ConflictRules {
 			if (copy?.whole === was.whole) continue;
 			const now = closer(copy ?? was, bn.get(was) ?? null, copy === null ? null : (cn.get(copy) ?? null));
 			if (now === null ? copy === null : copy !== null && has(now, was, copy)) continue;
-			changes.push(change(now?.whole === was.whole ? "apply" : "ask", was, copy, now));
+			changes.push(this.change(now?.whole === was.whole ? "apply" : "ask", was, copy, now));
 		}
 		const based = new Set(bc.values());
 		for (const copy of c) {
 			if (based.has(copy)) continue;
 			const now = cn.get(copy) ?? null;
 			if (now !== null && (now.whole === copy.whole || (now.name === copy.name && now.aspects.status === copy.aspects.status))) continue;
-			changes.push(change(now === null ? "apply" : "ask", null, copy, now));
+			changes.push(this.change(now === null ? "apply" : "ask", null, copy, now));
 		}
 		return changes;
 	}
@@ -97,18 +99,44 @@ export class SyncConflicts implements ConflictRules {
 		const changes: ConflictChange[] = [];
 		for (const copy of c) {
 			const now = cn.get(copy) ?? null;
-			if (now?.whole !== copy.whole) changes.push({ ...change("ask", now, copy, now), base: null });
+			if (now?.whole !== copy.whole) changes.push({ ...change("ask", now, copy, now, this.lineCount), base: null });
 		}
 		const paired = new Set(cn.values());
-		for (const now of n) if (!paired.has(now)) changes.push({ ...change("ask", now, null, now), base: null });
+		for (const now of n) if (!paired.has(now)) changes.push({ ...change("ask", now, null, now, this.lineCount), base: null });
 		return changes;
 	}
+
+	fileChange(change: ConflictChange, base: FileVersion, later: readonly FileVersion[]): FileChange {
+		const made = this.made.get(change);
+		const baseUnits = this.units(base.text);
+		const asNow = (version: FileVersion): boolean => {
+			const units = this.units(version.text);
+			if (made?.now) return units.some((u) => u.whole === made.now!.whole);
+			return made?.base ? !pair(baseUnits, units).has(made.base) : false;
+		};
+		const versions = [...later].filter((v) => v.at > base.at).sort((a, b) => a.at.getTime() - b.at.getTime());
+		for (let i = versions.length - 1; i >= 0; i--) {
+			if (!asNow(versions[i])) return { before: versions[i].at, changedAt: versions[i + 1]?.at ?? null };
+		}
+		return { before: base.at, changedAt: versions[0]?.at ?? null };
+	}
+
+	private change(verdict: ConflictChange["verdict"], base: Unit | null, copy: Unit | null, now: Unit | null): ConflictChange {
+		const made = change(verdict, base, copy, now, this.lineCount);
+		this.made.set(made, { base, now });
+		return made;
+	}
+
+	private readonly lineCount = (unit: Unit): number => this.lines.get(unit) ?? 0;
+	private readonly lines = new WeakMap<Unit, number>();
 
 	private units(text: string): readonly Unit[] {
 		const known = this.read.get(text);
 		if (known) return known;
 		const today = this.rules.today();
 		const units = this.rules.read(text).doc.allTasks().map((entry) => unitOf(entry, today));
+		const count = text.split("\n").length;
+		for (const unit of units) this.lines.set(unit, count);
 		this.read.set(text, units);
 		return units;
 	}
@@ -154,10 +182,11 @@ function pair(one: readonly Unit[], two: readonly Unit[]): Pairs {
 		for (const u of two) if (!taken.has(u)) waiting.set(key(u), [...(waiting.get(key(u)) ?? []), u]);
 		for (const u of one) {
 			if (pairs.has(u)) continue;
-			const candidates = waiting.get(key(u)) ?? [];
+			const all = waiting.get(key(u)) ?? [];
+			const candidates = all.filter((c) => !passedCopy(u, c) && !passedCopy(c, u));
 			if (candidates.length === 0) continue;
 			const match = candidates.reduce((best, c) => (kinship(u, c) > kinship(u, best) ? c : best));
-			candidates.splice(candidates.indexOf(match), 1);
+			all.splice(all.indexOf(match), 1);
 			pairs.set(u, match);
 			taken.add(match);
 		}
@@ -176,6 +205,16 @@ function pair(one: readonly Unit[], two: readonly Unit[]): Pairs {
 		}
 	}
 	return pairs;
+}
+
+/**
+ * A closed task without a repeat beside an open repeating one of its title: a copy the repeat left in Done when it was
+ * done once, never the repeating task itself.
+ */
+function passedCopy(repeating: Unit, other: Unit): boolean {
+	const a = repeating.entry.task;
+	const b = other.entry.task;
+	return a.repeat !== null && isOpen(a.status) && !isOpen(b.status) && b.repeat === null;
 }
 
 /**
@@ -201,14 +240,18 @@ function has(now: Unit, was: Unit, copy: Unit): boolean {
 	return ASPECTS.every((k) => was.aspects[k] === copy.aspects[k] || now.aspects[k] === copy.aspects[k]);
 }
 
-function change(verdict: ConflictChange["verdict"], base: Unit | null, copy: Unit | null, now: Unit | null): ConflictChange {
-	return { verdict, kinds: kindsOf(base, copy), base: sideOf(base), copy: sideOf(copy), now: sideOf(now), lines: copy?.lines ?? null };
+function change(verdict: ConflictChange["verdict"], base: Unit | null, copy: Unit | null, now: Unit | null, lineCount: (unit: Unit) => number): ConflictChange {
+	const side = (unit: Unit | null) => sideOf(unit, lineCount);
+	return { verdict, kinds: kindsOf(base, copy), base: side(base), copy: side(copy), now: side(now), lines: copy?.lines ?? null };
 }
 
-function sideOf(unit: Unit | null): ConflictSide | null {
+/** A side of a change; its stored line is its tag's number, the line it was read from, while that is a line of the text. */
+function sideOf(unit: Unit | null, lineCount: (unit: Unit) => number): ConflictSide | null {
 	if (unit === null) return null;
 	const { entry } = unit;
-	return { key: { section: entry.section, index: entry.index, path: [], raw: entry.raw }, title: plainText(entry.task.text), status: entry.task.status };
+	const tag = Number(entry.id.slice(1));
+	const line = Number.isInteger(tag) && tag < lineCount(unit) ? tag : null;
+	return { key: { section: entry.section, index: entry.index, path: [], raw: entry.raw }, line, title: plainText(entry.task.text), status: entry.task.status };
 }
 
 /** What changed from `from` to `to`, in the order the kinds are named. */
