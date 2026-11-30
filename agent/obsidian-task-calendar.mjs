@@ -2835,9 +2835,9 @@ function setProjectNote(doc, name, note) {
 function swappedProjects(projects, from, to) {
   if (from !== null && to !== null && projectKey(from) === projectKey(to)) return projects;
   const at = from === null ? -1 : projects.findIndex((p) => projectKey(p) === projectKey(from));
-  const has = to !== null && projects.some((p) => projectKey(p) === projectKey(to));
-  if (at < 0) return uniqueNames(to === null || has ? projects : [...projects, to]);
-  const swapped = projects.flatMap((p, i) => i !== at ? [p] : to === null || has ? [] : [to]);
+  const has2 = to !== null && projects.some((p) => projectKey(p) === projectKey(to));
+  if (at < 0) return uniqueNames(to === null || has2 ? projects : [...projects, to]);
+  const swapped = projects.flatMap((p, i) => i !== at ? [p] : to === null || has2 ? [] : [to]);
   return uniqueNames(swapped);
 }
 function projectHolder(doc, entry) {
@@ -4795,8 +4795,8 @@ function formatZoomLevels(levels) {
   return levels.map((l) => String(l.hourPx)).join(", ");
 }
 function levelsFor(wholeDayPx, levels) {
-  const closer = [...levels].sort((a, b) => a.hourPx - b.hourPx).slice(1).filter((level) => level.hourPx > wholeDayPx);
-  return [{ hourPx: wholeDayPx }, ...closer];
+  const closer2 = [...levels].sort((a, b) => a.hourPx - b.hourPx).slice(1).filter((level) => level.hourPx > wholeDayPx);
+  return [{ hourPx: wholeDayPx }, ...closer2];
 }
 var MINUTES_PER_HOUR = 60;
 function gridAt(hourPx, measures) {
@@ -6612,9 +6612,9 @@ var QuickEntry = class {
     const field = this.session.field;
     if (!field) return;
     const own = field.projects ?? [];
-    const has = own.some((p) => inProject(p, name));
-    if (!has && !this.mayTake(field, name)) return;
-    this.reset({ ...field, projects: has ? own.filter((p) => !inProject(p, name)) : [...own, name] }, true);
+    const has2 = own.some((p) => inProject(p, name));
+    if (!has2 && !this.mayTake(field, name)) return;
+    this.reset({ ...field, projects: has2 ? own.filter((p) => !inProject(p, name)) : [...own, name] }, true);
   }
   /**
    * Description on the bar: the line under the title opens for the caret, holding a renamed task's own description, else
@@ -8335,6 +8335,7 @@ function memoryProjectsScreen(start2 = {}) {
 
 // core/application/syncConflicts.ts
 var COPY_NAME = / \(Conflicted copy (.+?) +(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\)\.md$/;
+var ASPECTS = ["status", "place", "text", "priority", "labels", "projects", "repeat", "reminder", "collapsed", "nested"];
 var SyncConflicts = class {
   constructor(rules) {
     this.rules = rules;
@@ -8377,15 +8378,16 @@ var SyncConflicts = class {
     const changes = [];
     for (const was of b) {
       const copy = bc.get(was) ?? null;
-      const now = bn.get(was) ?? null;
-      if (copy?.whole === was.whole || copy?.whole === now?.whole) continue;
+      if (copy?.whole === was.whole) continue;
+      const now = closer(copy ?? was, bn.get(was) ?? null, copy === null ? null : cn.get(copy) ?? null);
+      if (now === null ? copy === null : copy !== null && has(now, was, copy)) continue;
       changes.push(change(now?.whole === was.whole ? "apply" : "ask", was, copy, now));
     }
     const based = new Set(bc.values());
     for (const copy of c) {
       if (based.has(copy)) continue;
       const now = cn.get(copy) ?? null;
-      if (now?.whole === copy.whole) continue;
+      if (now !== null && (now.whole === copy.whole || now.name === copy.name && now.aspects.status === copy.aspects.status)) continue;
       changes.push(change(now === null ? "apply" : "ask", null, copy, now));
     }
     return changes;
@@ -8414,8 +8416,19 @@ var SyncConflicts = class {
 function unitOf2(entry, today) {
   const { task } = entry;
   const lines = [entry.raw, ...task.children];
-  const fields = [task.statusChar, task.text, task.priority, task.labels, task.projects, task.repeat?.format() ?? null, task.reminder, task.collapsed, task.children];
-  return { entry, name: task.text, whole: JSON.stringify([entry.section, entry.group, ...fields, ...when(task, today)]), lines, today };
+  const aspects = {
+    status: task.statusChar,
+    place: JSON.stringify([entry.section, entry.group, ...when(task, today)]),
+    text: task.text,
+    priority: task.priority ?? "",
+    labels: JSON.stringify(task.labels),
+    projects: JSON.stringify(task.projects),
+    repeat: task.repeat?.format() ?? "",
+    reminder: task.reminder,
+    collapsed: String(task.collapsed),
+    nested: JSON.stringify(task.children)
+  };
+  return { entry, name: task.text, whole: JSON.stringify(ASPECTS.map((k) => aspects[k])), aspects, lines, today };
 }
 function when(task, today) {
   const due = task.dueDate !== null && task.dueDate < today ? today : task.dueDate;
@@ -8430,8 +8443,10 @@ function pair(one3, two) {
     for (const u of two) if (!taken.has(u)) waiting.set(key(u), [...waiting.get(key(u)) ?? [], u]);
     for (const u of one3) {
       if (pairs.has(u)) continue;
-      const match = waiting.get(key(u))?.shift();
-      if (match === void 0) continue;
+      const candidates = waiting.get(key(u)) ?? [];
+      if (candidates.length === 0) continue;
+      const match = candidates.reduce((best, c) => kinship(u, c) > kinship(u, best) ? c : best);
+      candidates.splice(candidates.indexOf(match), 1);
       pairs.set(u, match);
       taken.add(match);
     }
@@ -8450,6 +8465,17 @@ function pair(one3, two) {
     }
   }
   return pairs;
+}
+function kinship(a, b) {
+  const open = isOpen(a.entry.task.status) === isOpen(b.entry.task.status) ? 2 : 0;
+  return open + (a.entry.section === b.entry.section ? 1 : 0);
+}
+function closer(to, fromBase, fromCopy) {
+  if (fromBase === null || fromCopy === null) return fromBase ?? fromCopy;
+  return kinship(to, fromCopy) > kinship(to, fromBase) ? fromCopy : fromBase;
+}
+function has(now, was, copy) {
+  return ASPECTS.every((k) => was.aspects[k] === copy.aspects[k] || now.aspects[k] === copy.aspects[k]);
 }
 function change(verdict, base, copy, now) {
   return { verdict, kinds: kindsOf(base, copy), base: sideOf(base), copy: sideOf(copy), now: sideOf(now), lines: copy?.lines ?? null };
