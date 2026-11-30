@@ -20,3 +20,12 @@
 ## Decisions
 
 (агенты дописывают сюда решения, принятые по ходу)
+
+1. **backend:** палитра осталась под прежними именами (`PRIORITY_COLORS`, `PriorityColor`, `PresetColor`, `PriorityShades`, `isPresetColor`, `usableColor`, `hexColor`) — их уже берут метки, плагин и приложение; переименование ничего не даёт Максу. Файл `core/domain/Priority.ts` стал `core/domain/Color.ts` (в нём только цвета); `contracts.ts` реэкспортирует те же имена.
+2. **backend:** `p1` в начале — текст везде: чтение строки, запись, быстрый ввод, захват с телефона, заголовок напоминания (`p1 Call Mom`), снятие метки результата при переезде в проекты.
+3. **backend:** «пустой» заголовок — только из пробелов (`isBlank`); `p1 ` теперь задача `p1`.
+4. **backend:** метки можно любой задаче: из `TaskItem.can` ушли `setPriority` и `setLabels`, из `TaskMenuModel.labels` — `disabled` (он всегда был бы `false`), из `MarkTile` — `enabled`, из `DraftMarks` — `can`. Действие `label` в меню показано, когда в настройках есть метки, и никогда не бывает выключенным.
+5. **backend:** `draftMarks(labels)` берёт только метки: текст влиял лишь на приоритет.
+6. **backend:** дверь: `tasks.createInPlace`/`createWithId` без аргумента `priority` (остальные сдвинулись на одно место, так же в задании `entry.call`), `settings.typedColour(index, text, shades)` без `of`; вызовы приоритета убраны (список — `docs/door.md`, «Gone with priority»).
+7. **backend:** `settingsFrom` отбрасывает сохранённый ключ `priorities`, так что следующая запись настроек его уже не пишет; миграции файла задач нет.
+8. **backend:** конфликты синхронизации не сравнивают «приоритет» (аспект ушёл; `p1` — часть заголовка). Программа для агентов не отдаёт `priority` у задач и `priorities` в `help`; брифинг ассистента — `priority` у целей.
