@@ -35,7 +35,10 @@ Spec: `docs/superpowers/specs/2026-11-30-soon-split-design.md`. Integration bran
    gesture and transition on the phone view and the Mac window, light and dark; told to break it.
 5. **Merge**: `origin/master` into the branch, all green, then the main clone: `pull --ff-only`, `merge --no-ff`,
    `push origin master`.
-6. **Release and Max's file**: `npm run release`, BRAT update, then Max's `TODOs Tasks.md` moved by hand once (a copy
-   kept in the scratchpad first): every `###` → `####`; under `## Soon` a `### This week` holding the tasks above
+6. **Release and Max's file**, in this order (an old core reads `### This week` as a section and carries today's
+   tasks out of it into Now): `npm run release`, BRAT update on the Mac, the iPhone installer, and a check that the
+   plugin files Sync carried to the phone are the new version. Only then Max's `TODOs Tasks.md` is moved by hand once (a
+   copy kept in the scratchpad first): every `###` → `####`; under `## Soon` a `### This week` holding the tasks above
    `Not processed` (dated ones too) and a `### This month` holding `#### Not processed` and
-   `#### Нельзя просто взять и сделать`; `soonSplit` switched on in the plugin's settings. Then the iPhone installer.
+   `#### Нельзя просто взять и сделать`; then `soonSplit` switched on in the plugin's settings (never before the file is
+   moved: switching on over a Soon without parts puts every task into This week).
