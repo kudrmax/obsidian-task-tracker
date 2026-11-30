@@ -35,12 +35,14 @@ import {
 	type WireHelp,
 	type WireList,
 	type WirePart,
+	type WirePlace,
 	type WireProject,
 	type WireProjectAnswer,
 	type WireProjects,
 	type WireReminder,
 	type WireSearch,
 	type WireSection,
+	type WireSoonPart,
 	type WireStatus,
 	type WireStep,
 	type WireTask,
@@ -74,6 +76,8 @@ export interface WeekAsk {
 
 const STATUS: Readonly<Record<TaskStatus, WireStatus>> = { todo: "open", inProgress: "inProgress", done: "done", cancelled: "wontDo" };
 const REMINDER: Readonly<Record<ReminderKind, WireReminder>> = { live: "lockScreen", notification: "notification", alarm: "alarm", none: "none" };
+/** Where Max sees a task in the program's words: a part of Soon split is Soon, its part named apart (`WireTask.part`). */
+const WIRE_PLACE: Readonly<Record<TaskPlace["kind"], WirePlace>> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soon", soonNear: "soon", today: "today", day: "day", done: "done" };
 const SEARCH_LIST: Readonly<Record<SectionKey, "inbox" | "backlog" | "soon" | "today" | "done">> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soon", soonNear: "soon", now: "today", done: "done" };
 const DAYS_IN_WEEK = 7;
 const MOST_DAYS = 62;
@@ -237,10 +241,15 @@ export class AgentReads {
 		return defined({ ...head, ...past, list: { sections: await this.sections(list.groups) }, timeline: await this.placed(screen.day.slotted, date), ...meetings });
 	}
 
+	/** A list in its sections; Soon split in its parts, the far one first, each in its sections. */
 	private async list(list: "soon" | "inbox" | "backlog", filter: AgentFilter): Promise<WireList> {
 		await this.needFile();
 		const screen = await this.s.tasks.screen(this.s.days.today(), await this.nodeOf(filter));
-		return { list, sections: await this.sections(this.s.tasks.columnView(screen, list).groups) };
+		const funnel = this.s.tasks.funnel();
+		if (list !== "soon" || !funnel.split) return { list, sections: await this.sections(this.s.tasks.columnView(screen, list).groups) };
+		const parts: WireSoonPart[] = [];
+		for (const part of ["soonFar", "soonNear"] as const) parts.push({ name: funnel.names[part], sections: await this.sections(this.s.tasks.columnView(screen, part).groups) });
+		return { list, parts };
 	}
 
 	private async sections(groups: readonly { readonly name: string | null; readonly items: readonly TaskItem[] }[]): Promise<WireSection[]> {
@@ -274,10 +283,11 @@ export class AgentReads {
 			ref,
 			title,
 			status,
-			place: place.kind,
+			place: WIRE_PLACE[place.kind],
 			date,
 			due: cardDue(item, date)?.date,
 			...own,
+			part: mapNull(this.s.tasks.soonPart(item), (part) => this.s.tasks.listName(part)),
 			projects: item.projects.map((project) => project.name),
 			nextStep: mapNull(step, (s): WireStep => ({ ref: this.book.refOf(s.key), title: s.title, path: pathTo(item.subtasks, s.id) })),
 		}) as WireTask;
@@ -389,7 +399,7 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{ command: "today", answers: "the day as Max sees it at Now–calendar: the day's list in its sections, the timeline, the day's meetings" },
 	{ command: "day <date>", answers: "the same for one day; <date>: YYYY-MM-DD, today, tomorrow, yesterday, +N, -N" },
 	{ command: "week [this | next | <date>] [--days N]", answers: "day for each day: this / next = Monday to Sunday of this / next week (no --days); a date = N days from it (7 by default); nothing = 7 days from today" },
-	{ command: "soon", answers: "the Soon column in its sections" },
+	{ command: "soon", answers: "the Soon column in its sections; with Soon split in two (Max's setting), parts instead: This month then This week (their names as Max set them), each in its sections" },
 	{ command: "inbox", answers: "Inbox in its sections" },
 	{ command: "backlog", answers: "Backlog in its sections" },
 	{ command: "all", answers: "every open task exactly once, flat, in funnel order: Inbox, Backlog, Soon, today, then later days by date" },
@@ -411,7 +421,7 @@ const HELP_OPTIONS: WireHelp["options"] = [
 const HELP_PLACES: WireHelp["places"] = [
 	{ place: "inbox", means: "Inbox" },
 	{ place: "backlog", means: "Backlog" },
-	{ place: "soon", means: "the Soon column: tasks without a date" },
+	{ place: "soon", means: "the Soon column: tasks without a date; with Soon split, the task's part names which of the two columns" },
 	{ place: "today", means: "today's list or timeline (the screen's header says Today)" },
 	{ place: "day", means: "a later day, given in date: Max sees the task only in that day's column, never in Soon; say «на четверг», not «в Soon»" },
 	{ place: "done", means: "Done" },
@@ -429,6 +439,7 @@ const HELP_NOTES: readonly string[] = [
 	"A task with a due date and a slot on another day shows on both days, as the screen shows it: in the due day's list and on the slot day's timeline (date is the slot's day in both), so week lists it twice.",
 	"time.startsAt is the full moment: a day runs from dayStart to dayStart next morning, so a slot after midnight belongs to the night before. time.passed: the task rides the now line (an open task of today whose start has passed).",
 	"A folded task (collapsed) shows its nextStep on its card and its timeline block, the task's own title small above it; Done closes the step. subtasks lists the open subtasks, the step marked next.",
+	"With Soon split in two, every task lying in Soon has part: This month (later, the left column) or This week (sooner, the right one), a dated one too; a task the plugin dates into Soon goes to This week unless it is in This month.",
 	"A ref names a task for task <ref>; refs go stale when the file or the day changes: read again.",
 	"Never parse the tasks file to read: ask the program. Writing is by docs/plugin/agents.md's recipes; task <ref>'s stored is for that only.",
 ];

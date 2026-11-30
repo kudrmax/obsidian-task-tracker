@@ -630,6 +630,10 @@ export class TaskReads {
 		return this.settings.get().soonSplit;
 	}
 
+	soonPart(item: TaskItem): SoonPart | null {
+		return item.list === "soonFar" || item.list === "soonNear" ? item.list : null;
+	}
+
 	/** The funnel as the screens draw it under the settings (`TaskService.funnel`). */
 	funnel(): FunnelModel {
 		return funnelModel(this.settings.get());

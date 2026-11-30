@@ -1538,6 +1538,8 @@ export interface TaskService {
 	 * every list's name, ready to draw. It changes only with the settings (`ShownChange.drawn`).
 	 */
 	funnel(): FunnelModel;
+	/** The part of Soon split a task lies in (a subtask: its task's), dated or not; null outside Soon's parts. */
+	soonPart(item: TaskItem): SoonPart | null;
 	/** A placement as the quick entry's place button names it: the list's name (`listName`), a day as `5 Nov`. */
 	placementTitle(placement: Placement): string;
 	/** The day a placement puts a task on: today for `now`, its day for `date`, none for a list. */

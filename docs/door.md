@@ -592,6 +592,60 @@ renamed or removed:
   `screen`, `columnView`, `item(id)`, `dropPreview`, `takes`, `menu(id, from, day)`, `stretch` and `resizedSlot` at once,
   as the service does. The door reads the text handed in on every call, so each call is one read already.
 
+#### Soon in two (2026-11-30)
+
+Spec `docs/superpowers/specs/2026-11-30-soon-split-design.md`. Split Soon (`settings.soonSplit`, off by default) makes
+Soon two lists, `"soonFar"` (This month, the left column) and `"soonNear"` (This week, the right one), named by
+`settings.sections.soonFar` and `.soonNear`. Off, every call answers as before, byte for byte: no answer carries a part.
+Added, nothing renamed or removed:
+
+- `tasks.funnel()` → `FunnelModel`: the funnel ready to draw, Soon whole or split; no frontend lists its columns, stops,
+  wheel or names. `{ split, places, strip, stops, wheel, names, calendar }`: `strip` the ribbon's columns left to right
+  (`["inbox", "soonFar", "soonNear", "day", "timeline"]` split, `["inbox", "soon", "day", "timeline"]` whole); `stops`
+  each place's `{ place, columns: [left, right], lists, halves }`, `halves` true at every stop of lists (the two columns
+  split the screen in half) and false at `"calendar"` alone, where the divider sets the day's list against its timeline;
+  `wheel` the icons left to right, `{ key, name, shows }` (`key` one of `inbox`, `soon`, `soonFar`, `soonNear`, `now`,
+  `calendar`, the glyph's key; `shows` the list a tap brings into sight, null for the calendar); `names` every list's name
+  (`SectionKey` → the settings' name); `calendar` the calendar's word. Split:
+  `tasks.funnel().wheel.map(w => w.name)` → `["Inbox", "This month", "This week", "Now", "Calendar"]`.
+- `tasks.soonPart(item)` → `"soonFar" | "soonNear" | null`: the part of Soon split a task lies in (a subtask: its
+  task's), dated or not; null outside the parts. `tasks.soonPart(gym)` (This week, dated Tuesday) → `"soonNear"`.
+- The lists: `SectionKey`, `GroupedList`, `DropColumn`, `LandingColumn`, `EndList`, `Placement.kind`, `TaskPlace.kind`,
+  `ProjectsStage.kind`, `FunnelPlace` and `LayoutColumnId` gain `"soonFar"` and `"soonNear"`; split, they stand in
+  Soon's place and Soon itself is offered nowhere (`"soon"` handed in while split means the near part; a part handed in
+  while whole means Soon). `TaskItem.list`, `TaskKey.section` and a search group's `list` name the part a task lies in.
+- `tasks.screen(date)` adds `soonFar` and `soonNear` (each part's tasks without a date) while split, `soon` empty then;
+  `sections`, `offer.lists` and `ViewChoice.plates` carry the parts' keys only while split (`PerList`, `PerColumn`).
+  `titleDrops` has every column's: a part's title drops into that part (`{ kind: "title", list: "soonFar", date: null
+  }`), Soon's into the near part while split. `tasks.columnView(screen, "soonFar")` reads a part as any list.
+- A later day's column is the near part's while split: `tasks.dayColumn("2026-12-02")` → `{ list: "soonNear", date:
+  "2026-12-02", sections: true }`, a far part's task dated that day leading its No section.
+- Where the plugin dates a task into Soon (Tomorrow, Pick a date, a drop on another day, a new task of a later day,
+  «to Soon», a repeat's copy, Inbox's or Backlog's task given a date) it goes to the near part, unless it is in the far
+  part (then it stays). A drag between the parts moves the line with its date and fields.
+- Place tiles: the menu's `places` and the quick entry's `EntryState.places` offer `inbox, backlog, soonFar, soonNear,
+  now` while split. `tasks.sendTo([key], { kind: "soonFar" })` sends a task to This month.
+- The funnel's walk counts the stops it is given: `days.stepFunnel({ mode: "inbox", date }, 1)` → `{ mode: "soonFar",
+  date }` while split (the settings decide; nothing new to hand in). `days.stepScreen`, `tasks.setFunnelPlace`,
+  `tasks.firstPlace` and `FunnelView.place` keep a place of the other Soon as the one it stands for (`"soon"` split is
+  `"soonNear"`; a part whole is `"soon"`).
+- `rules.funnelPlaceShowing(column, spot, split?)`, `rules.viewEntryLists(mode, spot, split?)`: a third argument, `true`
+  while split (`tasks.funnel().split`); left out, Soon whole as before. `rules.funnelPlaceShowing("soonNear", "inbox",
+  true)` → `"soonFar"`. The kept `rules.shownLists(place, split?)` and `rules.shownEntryLists(place, split?)` take it
+  too.
+- Layouts: `ViewChoice.layout` has a column per part in Soon's place in every mode while split (two columns: both in
+  halves; all columns: four lists of one width; rows: `inbox, backlog, soonFar, soonNear, day`). `rules.layoutWidths`
+  counts the lists a layout has: all columns split at the middle share gives five equal columns; each list keeps its
+  least width (110), the timeline gives way first and never goes under nothing. `rules.layoutShareAt` reads it back.
+- `capture.lists()` while split: Inbox, Now, This week, This month, Backlog; `capture.add("soonFar", …)` writes there,
+  `capture.add("soon", …)` into the near part.
+- `settings.form()` adds `soonSplit` and `soonPartOrder` (`["soonFar", "soonNear"]`, the names under the switch);
+  `settings.setSoonSplit(on)` writes the switch (the file is read anew, nothing in it moves);
+  `settings.setSection("soonNear", "Next days")` names a part.
+- The file: sections are `####` in every list (they were `###`); split, the parts are `###` under `## Soon`, a missing one
+  written at Soon's end, the near part first; the tasks above both parts' headings belong to the near part and the rules
+  move them there (into its section of their section's name).
+
 ### `days.*`: `DayService`
 
 `today()`, `relation(date)`, `step(date, days)`, `stepFunnel({mode, date}, shift)` (the funnel's walk, see «Projects as one view») (where a swipe or a day arrow leads: `{mode, date}` or null past the row's ends;
@@ -687,13 +741,14 @@ The sheet starts with none; a pick on the page is the new `chosen`. `project("Д
 value: "Дружба", … } }`.
 
 `lists()`: the lists a new task goes into, `{ list, name }`, `name` the heading's name by the settings, in the order the
-phone's new task screen offers them: Inbox, Now, Soon, Backlog. The first is where a task told to Siri goes.
+phone's new task screen offers them: Inbox, Now, Soon, Backlog; with Soon split, Inbox, Now, This week, This month,
+Backlog (see «Soon in two»). The first is where a task told to Siri goes.
 
 ### `settings.*`: `SettingsService`
 
 The settings screen, every read and write but one, answered by the plugin's own SettingsServiceImpl over
 `context.settings`: `form()` (`SettingsForm`, the fields as the screen shows them), `setTasksFile(path)`,
-`setSection(key, name)`, `setMarker(marker, text)`, `setCount(field, text)`, `setDayStartHour(hour)`,
+`setSection(key, name)`, `setSoonSplit(on)` (Split Soon, see «Soon in two»), `setMarker(marker, text)`, `setCount(field, text)`, `setDayStartHour(hour)`,
 `renameLevel(index, prefix)`, `recolourLevel(index, color)`, `removeLevel(index)`, `addLevel()`, `moveLevel(from, to)`,
 `setLabelTag(tag)`, `setLabelPaint(paint)` (how a card of several labels is painted: one of the form's `labelPaints`,
 `"stripes"` or `"blend"`; anything else writes nothing), `setCardHeight(px)` and `setCardGap(px)` (Cards: written rounded

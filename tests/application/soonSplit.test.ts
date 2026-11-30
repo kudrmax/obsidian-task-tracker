@@ -96,6 +96,13 @@ describe("the screen with Soon split", () => {
 		expect(tasks.placementTitle({ kind: "soonFar" })).toBe("This month");
 	});
 
+	it("says which part a task lies in, a dated one too; none outside the parts", async () => {
+		const { tasks } = service();
+		const day = await tasks.screen("2026-12-02");
+		expect(day.day.list.map((i) => [i.title, tasks.soonPart(i)])).toEqual([["Gym", "soonNear"], ["Dentist", "soonFar"]]);
+		expect(tasks.soonPart(named(await tasks.screen(T), "Someday"))).toBeNull();
+	});
+
 	it("drops a card on a part's title into that part, without a date", async () => {
 		const { tasks } = service();
 		const screen = await tasks.screen(T);

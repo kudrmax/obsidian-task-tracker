@@ -41,7 +41,9 @@ the obvious one.
 Every task has `place`: where Max sees it, never where the file stores it.
 
 - `inbox` — Inbox: not decided when. `backlog` — someday.
-- `soon` — the Soon column: not today, no date.
+- `soon` — the Soon column: not today, no date. Max may split Soon in two columns: then `soon` answers `parts` instead of
+  `sections` (This month, then This week, by the names Max gave them), and every task lying in Soon has `part`, a dated
+  one too. This week is the nearer one. Name the part as Max does («в This week»), never `soonNear`.
 - `today` — today's list or timeline.
 - `day` + `date` — a later day. Max sees it **only in that day's column, never in Soon**. Say «на четверг», «на 21
   ноября», never «в Soon», even though the file keeps it under `## Soon`.

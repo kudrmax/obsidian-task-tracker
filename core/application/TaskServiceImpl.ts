@@ -67,6 +67,7 @@ import {
 	type TaskService,
 	type TaskStep,
 	PerList,
+	SoonPart,
 } from "./contracts";
 import type { SectionOffer } from "./sections";
 import { type Clock, memoryProjectsScreen, NO_PROJECTS, type Projects, type ProjectsScreenStore, type SettingsStore, type TaskFileStore } from "./ports";
@@ -494,6 +495,10 @@ export class TaskServiceImpl implements TaskService {
 
 	funnel(): FunnelModel {
 		return this.reads.funnel();
+	}
+
+	soonPart(item: TaskItem): SoonPart | null {
+		return this.reads.soonPart(item);
 	}
 
 	placementTitle(placement: Placement): string {

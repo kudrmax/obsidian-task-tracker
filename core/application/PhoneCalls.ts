@@ -424,6 +424,7 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	projectHistory: (c, [node]) => c.ask(c.reads.projectHistoryRead(node as string)),
 	listName: (c, [list]) => c.reads.listName(list as A),
 	funnel: (c) => c.reads.funnel(),
+	soonPart: (c, [item]) => c.reads.soonPart(item as A),
 	placementTitle: (c, [placement]) => c.reads.placementTitle(placement as A),
 	dayOfPlacement: (c, [placement]) => c.reads.dayOfPlacement(placement as A),
 	setStatus: (c, [key, status]) => c.run(c.writes.setStatus(key as A, status as A)),

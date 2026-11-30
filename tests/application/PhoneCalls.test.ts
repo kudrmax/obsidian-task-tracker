@@ -166,6 +166,7 @@ const TASK_CASES: readonly Case[] = [
 	{ method: "projectHistory", args: () => ["project:Окружение"], text: null },
 	{ method: "listName", args: () => ["backlog"] },
 	{ method: "funnel", args: () => [] },
+	{ method: "soonPart", args: (s) => [named(s, "Later")] },
 	{ method: "placementTitle", args: () => [{ kind: "date", date: "2026-11-05" }] },
 	{ method: "dayOfPlacement", args: () => [{ kind: "now" }] },
 	{ method: "setStatus", args: (s) => [key(s, "Lunch"), "done"] },

@@ -109,3 +109,43 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
 ## Decisions
 
 (Agents add here what they decided, numbered, with who decided.)
+
+1. backend: The parts are lists of their own in the core: `soonFar` (This month) and `soonNear` (This week) join
+   `SectionKey`, `GroupedList`, `EndList`, `DropColumn`, `LandingColumn`, `Placement`, `TaskPlace`, `ProjectsStage`,
+   `FunnelPlace` and `LayoutColumnId`. While split, `soon` is the lines between `## Soon` and the first part heading.
+2. backend: The tasks above both part headings belong to This week (spec) and the rules move them there on the next read,
+   each into This week's section of its own section's name (made as a section for Now is made), the rest to the start of
+   This week's No section, in their order. The plugin keeps nothing above the parts.
+3. backend: A missing part heading is written after Soon's last filled line, This week first, then This month (the
+   spec's example order). Only the first `###` of each part's name counts; a second one is text.
+4. backend: Split off answers byte for byte as before: a part's key shows in an answer only while split
+   (`ScreenView.soonFar`/`soonNear`, `sections`, `offer.lists`, `ViewChoice.plates`, the assistant's lists, search
+   groups; types `PerList`, `PerColumn`, `PerSection`). `ScreenView.titleDrops` alone has every column's always, a part's
+   being Soon's while whole, so a frontend can index any column.
+5. backend: `"soon"` handed in while split means This week; a part handed in while whole means Soon (placements,
+   capture, a saved place, a column).
+6. backend: Where the plugin dates a task into Soon it goes to This week unless it lies in This month: Tomorrow, Pick a
+   date, a drop on another day, a timed task leaving today, «to Soon» from today, a new task of a later day, Inbox's or
+   Backlog's task given a date, a repeat's copy (in This month's section of the same name for a This month task).
+7. backend: A later day's column shows This week's sections; a This month task dated that day leads its No section (as
+   Now's tasks lead a later day's No section), and a section made there is This week's.
+8. backend: The funnel model is a service answer, `TaskService.funnel()` (door `tasks.funnel`), not a field of
+   `ViewChoice`, so no existing answer changes. Each wheel icon has a stable glyph key (`inbox`, `soon`, `soonFar`,
+   `soonNear`, `now`, `calendar`), the glyph is the frontend's; names are the settings', the calendar's word
+   («Calendar») the core's. Today and the day names stay the day's own.
+9. backend: Order of the parts: far then near wherever lists stand left to right or in the funnel's order (strip, stops,
+   wheel, place tiles, rows, search groups, By project's stages and ranks). The phone's capture list keeps its own order
+   with This week next to Now: Inbox, Now, This week, This month, Backlog.
+10. backend: All columns' widths count the lists the layout has (`n` = 3 or 4): a list `share·room/(1+(n−1)·share)`, the
+    middle share all `n+1` columns equal; each list keeps its least width, the timeline shrinks first down to 0, never
+    below.
+11. backend: By project ranks a dated Soon card with This week (and with Soon while whole, as before), This month before
+    it.
+12. backend: The agent program: `soon` answers `parts` (`[{ name, sections }]`, This month first) instead of `sections`
+    while split; every task lying in a part has `part` (its name), a dated one too; `place` stays `soon` (or its day).
+13. backend: `soonSplit` is a top-level shared setting (`FileFormatSettings`), the part names live in `sections`;
+    data.json writes them after the keys it had (the parts at the end of `sections`, `soonSplit` after `assistant`).
+    Changing the switch redraws (`ShownChange.tasks` and `drawn`).
+14. backend: Sections moved from `###` to `####` everywhere, Soon whole too, as the spec says; the stand's mock file
+    (`obsidian/stand/mockData.ts`, `standSource.ts`) and the e2e oracle (`tests/e2e/lib/oracle.mjs`) were moved the same
+    way so they keep reading sections. No other frontend file reads the level.

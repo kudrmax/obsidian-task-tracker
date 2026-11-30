@@ -7712,6 +7712,9 @@ ${key.title}`.toLowerCase();
     split() {
       return this.settings.get().soonSplit;
     }
+    soonPart(item) {
+      return item.list === "soonFar" || item.list === "soonNear" ? item.list : null;
+    }
     /** The funnel as the screens draw it under the settings (`TaskService.funnel`). */
     funnel() {
       return funnelModel(this.settings.get());
@@ -9368,6 +9371,7 @@ ${key.title}`.toLowerCase();
     projectHistory: (c, [node]) => c.ask(c.reads.projectHistoryRead(node)),
     listName: (c, [list]) => c.reads.listName(list),
     funnel: (c) => c.reads.funnel(),
+    soonPart: (c, [item]) => c.reads.soonPart(item),
     placementTitle: (c, [placement]) => c.reads.placementTitle(placement),
     dayOfPlacement: (c, [placement]) => c.reads.dayOfPlacement(placement),
     setStatus: (c, [key, status]) => c.run(c.writes.setStatus(key, status)),
