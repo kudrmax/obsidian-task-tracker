@@ -369,7 +369,7 @@ function ListLists({ list }: { readonly list: ShownList }) {
 
 /**
  * The ribbon's first column (the design's «Inbox над Backlog»): Inbox over Backlog, half and half, each list scrolling by
- * itself; Backlog's title stands in its half under a line, as a column's stands over it.
+ * itself; Backlog's half stands under a line with the same head as every column.
  */
 const InboxColumn = memo(function InboxColumn({ share, index }: { readonly share: number; readonly index: number }) {
 	return (
@@ -389,9 +389,7 @@ function InboxLists() {
 				<TaskList list="inbox" />
 			</div>
 			<div className="tc-backlog">
-				<header className="tc-backlog-head">
-					<ColumnTitle list="backlog">{backlog}</ColumnTitle>
-				</header>
+				<ColumnHead title={backlog} list="backlog" />
 				<div className="tc-stage-body">
 					<TaskList list="backlog" />
 				</div>

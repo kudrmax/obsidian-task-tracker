@@ -19,13 +19,13 @@ const partsOf = (text, list) => {
 const titleOf = (t, list) =>
 	t.cdp.eval(`(() => {
 		const head = document.querySelector('[data-list="${list}"]')?.closest(".tc-stage-col, .tc-backlog");
-		const title = ${list === "backlog" ? `document.querySelector(".tc-backlog-head .tc-head-title")` : `document.querySelector('.tc-stage-col.is-${list} > .tc-stage-head .tc-head-title')`};
+		const title = ${list === "backlog" ? `document.querySelector(".tc-backlog > .tc-stage-head .tc-head-title")` : `document.querySelector('.tc-stage-col.is-${list} > .tc-stage-head .tc-head-title')`};
 		if (!head || !title) return null;
 		const r = title.getBoundingClientRect();
 		return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 	})()`);
 
-const lit = (t, list) => t.cdp.eval(`!!document.querySelector(${JSON.stringify(list === "backlog" ? ".tc-backlog-head .tc-head-title.is-hot" : `.tc-stage-col.is-${list} > .tc-stage-head .tc-head-title.is-hot`)})`);
+const lit = (t, list) => t.cdp.eval(`!!document.querySelector(${JSON.stringify(list === "backlog" ? ".tc-backlog > .tc-stage-head .tc-head-title.is-hot" : `.tc-stage-col.is-${list} > .tc-stage-head .tc-head-title.is-hot`)})`);
 
 /**
  * F159 (`docs/plugin/tasks.md`, «Перетаскивание»): a card let go on a column's title goes into that list at the end of its
