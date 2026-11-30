@@ -247,3 +247,7 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
     (`RibbonHeading` in `apple/Core`): a touch that stops one ends it, so nothing it headed for outlives it. Before, a
     swipe that stopped a tab's glide left a SwiftUI settle animation and the tab's target alive, and the next tab tap
     did nothing or stopped a place short (QA, 3 of 5).
+39. obsidian: The place tiles' names (the menu's Pick a date, the quick entry's place) break between their words before
+    they would be drawn smaller, so every name in the rows stands at the tile's own 13 px: on the phone «This month»
+    goes on two lines in its 67 px tile instead of 11.5 px on one. The icon stays where a one-line tile centres it and a
+    row grows to its tallest tile; a single word too long for its tile still steps down as before, never cut.
