@@ -5548,7 +5548,7 @@ ${key.title}`.toLowerCase();
     }
     /**
      * The plus tapped: the end of the part a shown list's plus types in (the Projects list's), else of the day column while
-     * it shows, else of Inbox. A shown list that writes by parts with no part taking the plus (Done) opens nothing. Whether
+     * it shows, else of the first list shown (the window's left: Inbox, or This month beside This week), else of Inbox. A shown list that writes by parts with no part taking the plus (Done) opens nothing. Whether
      * a field opened, as `plusOpens` said before the tap.
      */
     openFromPlus() {
@@ -5567,7 +5567,7 @@ ${key.title}`.toLowerCase();
         if (part2) return this.spotIn(column, { kind: "task", group: part2.group, before: null });
       }
       if (shown3.some(keepsField)) return null;
-      return this.endOf(shown3.includes("day") ? "day" : "inbox");
+      return this.endOf(shown3.includes("day") ? "day" : shown3.find((column) => column !== "projects") ?? "inbox");
     }
     /** The No tasks plate of empty section `group` tapped: the field of a new task in it. */
     openIn(column, group) {
@@ -6804,6 +6804,13 @@ ${key.title}`.toLowerCase();
   }
   var SECTION_ORDER = ["inbox", "now", "soon", "backlog", "done"];
   var SOON_PART_ORDER = ["soonFar", "soonNear"];
+  function sameName(name) {
+    return name.trim().toLowerCase();
+  }
+  var NAME_WORDS = {
+    blank: "A list needs a name",
+    taken: (name) => `${name.trim()} already names a list`
+  };
   var MARKER_ORDER = ["dueDateMarker", "slotMarker", "alarmSlotMarker", "liveSlotMarker", "silentSlotMarker", "repeatMarker", "collapsedMarker"];
   var DAY_START_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
   var DAY_START_CHOICES = DAY_START_HOURS.map((hour) => ({ hour, label: minutesToHHMM(hour * 60) }));
@@ -6861,7 +6868,15 @@ ${key.title}`.toLowerCase();
     setTasksFile(tasksFile) {
       return this.store.update({ tasksFile });
     }
+    refusedSectionName(key, name) {
+      const wanted = sameName(name);
+      if (wanted === "") return key === "soonFar" || key === "soonNear" ? { reason: "blank", by: null, words: NAME_WORDS.blank } : null;
+      const sections = this.settings.sections;
+      const by = Object.keys(sections).find((other) => other !== key && sameName(sections[other]) === wanted);
+      return by === void 0 ? null : { reason: "taken", by, words: NAME_WORDS.taken(sections[by]) };
+    }
     async setSection(key, name) {
+      if (this.refusedSectionName(key, name)) return;
       if (key !== "soonFar" && key !== "soonNear") return this.store.update({ sections: { ...this.settings.sections, [key]: name } });
       const from = this.settings.sections[key];
       const to = name.trim();
@@ -9671,6 +9686,7 @@ ${key.title}`.toLowerCase();
     "form",
     "setTasksFile",
     "setSection",
+    "refusedSectionName",
     "setSoonSplit",
     "setMarker",
     "setCount",

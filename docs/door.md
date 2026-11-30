@@ -652,6 +652,10 @@ Added, nothing renamed or removed:
   `settings.setSection("soonNear", "Next days")` names a part: the name trimmed (a blank or the same one writes
   nothing), and in the same call the part's `###` heading under `## Soon` is renamed in `tasks` (no step of undo), so its
   tasks stay in it. The answer carries both `settings` and `tasks`.
+- `settings.refusedSectionName(key, name)` → `{ reason: "blank" | "taken", by, words }` or null: a name `setSection`
+  refuses, writing nothing (no `settings`, no `tasks` in its answer): a part's blank name, or the name of another list or part already,
+  trimmed and case aside, for `##` lists and parts alike. `settings.refusedSectionName("soonNear", "this month")` →
+  `{ reason: "taken", by: "soonFar", words: "This month already names a list" }`; the tab shows `words`.
 - The file: sections are `####` in every list (they were `###`); split, the parts are `###` under `## Soon`, a missing one
   written at Soon's end, the near part first; the tasks above both parts' headings belong to the near part and the rules
   move them there (into its section of their section's name).
@@ -844,7 +848,8 @@ Typing tasks in place, every rule of it (`core/application/QuickEntry.ts`). Each
   each a list of `ListCard` `{ key, level, group }` in drawing order: `tasks.columnView`'s rows), `sections` each draws,
   which are `sectioned`, the `day` the day list shows, `shown`: the lists on screen in their order
   (`rules.viewEntryLists(mode, spot)`: a task is looked for there first; the plus opens in the day list while it shows, else
-  in Inbox, and in the by project view in the part its plus writes), and `parts`: `{ projects? }`, the parts of a list
+  in the first list shown (Inbox, or This month at This month–This week with Soon split; `days.viewEntryLists` gives
+  `shown` by the setting), else in Inbox, and in the by project view in the part its plus writes), and `parts`: `{ projects? }`, the parts of a list
   that decides itself what a new task in it writes. The layout is the frontend's.
 - **The Projects screen's list is a list the field stands in** (`"projects"`, an `EntryList` like a funnel's column):
   while the Projects screen shows, `look.shown` is `["projects"]` and `cards.projects`, `sections.projects` and

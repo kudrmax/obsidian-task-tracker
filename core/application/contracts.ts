@@ -2259,6 +2259,13 @@ export interface ScreenSettingsStore {
 export type Marker = "dueDateMarker" | "slotMarker" | "alarmSlotMarker" | "liveSlotMarker" | "silentSlotMarker" | "repeatMarker" | "collapsedMarker";
 /** The settings typed as a count: milliseconds, an hour, minutes, seconds. */
 export type CountField = "longPressMs" | "scrollToHour" | "staleAfterMinutes" | "refreshSeconds";
+/** Why a list's name is refused: `blank`, or `taken` by the list `by`; `words` say it as the settings tab shows it. */
+export interface SectionNameRefusal {
+	readonly reason: "blank" | "taken";
+	readonly by: keyof SectionNames | null;
+	readonly words: string;
+}
+
 /** The settings tab's fields as it shows them: no secret of Google's among them. */
 export interface SettingsForm {
 	readonly tasksFile: string;
@@ -2323,7 +2330,12 @@ export interface SettingsService {
 	form(): SettingsForm;
 	setTasksFile(path: string): Promise<void>;
 	/**
-	 * A list's name. A Soon part's (`soonFar`, `soonNear`) is trimmed, a blank or the same one writes nothing, and its
+	 * Why `name` can't name list `key`, or null when it can: a part's blank name, or another list's or part's name already
+	 * (trimmed, case aside), the parts' counted while Soon is whole too; a `##` list's blank name stays written as typed. `setSection` writes nothing then; the tab shows `words`.
+	 */
+	refusedSectionName(key: keyof SectionNames, name: string): SectionNameRefusal | null;
+	/**
+	 * A list's name; a refused one (`refusedSectionName`) writes nothing. A Soon part's (`soonFar`, `soonNear`) is trimmed, a blank or the same one writes nothing, and its
 	 * `###` heading under `## Soon` is renamed in the tasks file first, so its tasks stay in it (no step of undo).
 	 */
 	setSection(key: keyof SectionNames, name: string): Promise<void>;

@@ -750,6 +750,7 @@ const SETTINGS_METHODS: readonly string[] = [
 	"form",
 	"setTasksFile",
 	"setSection",
+	"refusedSectionName",
 	"setSoonSplit",
 	"setMarker",
 	"setCount",
