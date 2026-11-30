@@ -84,7 +84,7 @@ describe.each(CASES)("$name through CorePort", ({ text: given, now, tidy }) => {
 			const rename = port.rename(id, "list", 0);
 			await port.commit(rename.field, rename.text, rename.draft, false).write;
 			const item = (await old.core.tasks.openTasks()).find((t) => t.item.title === title)!.item;
-			await old.core.tasks.edit(item.key, { text: item.text, placement: old.core.tasks.placementOf(item), priority: item.priority?.prefix ?? null });
+			await old.core.tasks.edit(item.key, { text: item.text, placement: old.core.tasks.placementOf(item) });
 		}
 		expect(file.text).toBe(old.file.text);
 	});
@@ -154,7 +154,7 @@ describe("each write the engine makes lands as the old screen's call of the same
 		expect(engine.file.text).toBe(old.file.text);
 	});
 
-	it("the menu's writes: a status, a level, a day, Remove due date, a list tile, a reminder, Delete", async () => {
+	it("the menu's writes: a status, a day, Remove due date, a list tile, a reminder, Delete", async () => {
 		const { engine, old, idOf, oldItem } = await pair();
 		const tasks = old.core.tasks;
 		const step = async (title: string, act: Parameters<CorePort["act"]>[1], call: (key: TaskItem["key"]) => Promise<unknown>, from: "list" | "calendar" = "list") => {
@@ -164,7 +164,6 @@ describe("each write the engine makes lands as the old screen's call of the same
 		};
 		const today = old.core.days.today();
 		const tomorrow = old.core.days.step(today, 1);
-		await step(INBOX_FIRST, { kind: "priority", prefix: "p2" }, (key) => tasks.togglePriority([key], "p2"));
 		await step(INBOX_FIRST, { kind: "date", date: tomorrow }, (key) => tasks.postponeAll([key], tomorrow));
 		await step(INBOX_FIRST, { kind: "date", date: null }, (key) => tasks.removeDue([key]));
 		await step(INBOX_SECOND, { kind: "sendTo", list: "backlog" }, (key) => tasks.sendTo([key], { kind: "backlog" }));
@@ -177,9 +176,9 @@ describe("each write the engine makes lands as the old screen's call of the same
 	it("a new task typed at Inbox's end and a rename: the quick entry's writes", async () => {
 		const { engine, old, oldItem, idOf } = await pair();
 		const field = { at: engine.port.listEnd("inbox", 0)!, renaming: null, stack: false };
-		await engine.port.commit(field, "Новая задача", { level: null, labels: [], projects: [], descriptionLine: null, section: false, repeat: null }, false).write;
+		await engine.port.commit(field, "Новая задача", { labels: [], projects: [], descriptionLine: null, section: false, repeat: null }, false).write;
 		const sections = (await old.core.tasks.screen(old.core.days.today())).sections.inbox;
-		await old.core.tasks.createInPlace("Новая задача", null, { kind: "list", list: "inbox", group: sections[sections.length - 1].name, before: null });
+		await old.core.tasks.createInPlace("Новая задача", { kind: "list", list: "inbox", group: sections[sections.length - 1].name, before: null });
 		expect(engine.file.text).toBe(old.file.text);
 		const rename = engine.port.rename(idOf(INBOX_SECOND), "list", 0);
 		await engine.port.commit(rename.field, "Переименована", rename.draft, false).write;

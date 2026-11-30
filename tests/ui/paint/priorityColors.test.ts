@@ -46,9 +46,9 @@ describe("a priority colour's shades", () => {
 	});
 });
 
-describe("the priority stylesheet", () => {
-	it("gives every preset and each level's own colour its shades in both themes", () => {
-		const css = priorityRules([{ prefix: "p1", color: "#FF6A00" }]);
+describe("the colours' stylesheet", () => {
+	it("gives every preset and each label's own colour its shades in both themes", () => {
+		const css = priorityRules([{ name: "Свой", color: "#FF6A00", titlePrefix: "" }]);
 		for (const color of [...PRIORITY_COLORS, "#FF6A00"]) {
 			expect(css).toContain(`[data-priority="${color}"], .tc-quick-row:has(> [data-priority="${color}"]) {`);
 			expect(css).toContain(`body.theme-light [data-priority="${color}"], body.theme-light .tc-quick-row:has(> [data-priority="${color}"]) {`);
@@ -57,7 +57,7 @@ describe("the priority stylesheet", () => {
 	});
 
 	it("leaves out a colour it can't read", () => {
-		expect(priorityRules([{ prefix: "p1", color: "#oops" as PriorityColor }])).not.toContain("oops");
+		expect(priorityRules([{ name: "Свой", color: "#oops" as PriorityColor, titlePrefix: "" }])).not.toContain("oops");
 	});
 });
 

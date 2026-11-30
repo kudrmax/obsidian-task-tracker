@@ -181,10 +181,6 @@ function press(label: string): void {
 	button!.click();
 }
 
-function levelRows(): HTMLElement[] {
-	return [...tab.containerEl.querySelectorAll<HTMLElement>(".tc-level-row:not(.tc-preset-row)")];
-}
-
 function presetRows(): HTMLElement[] {
 	return [...tab.containerEl.querySelectorAll<HTMLElement>(".tc-preset-row")];
 }
@@ -294,60 +290,63 @@ describe("the settings tab: the tasks file", () => {
 	});
 });
 
-describe("the settings tab: the priority levels", () => {
-	it("renames a level trimmed, without drawing the rows anew", async () => {
-		const prefix = levelRows()[0].querySelector<HTMLInputElement>(".tc-level-prefix")!;
-		await writes(() => type(prefix, " high "), { priorities: [{ prefix: "high", color: "red" }, START.priorities[1]] });
-		expect(levelRows()[0].querySelector(".tc-level-prefix")).toBe(prefix);
-		expect(prefix.value).toBe(" high ");
+describe("the settings tab: the labels", () => {
+	const LABELED: FileSettings = { ...START, labels: [{ name: "focus", color: "red", titlePrefix: "" }, { name: "skip", color: "clear", titlePrefix: "" }] };
+	const [FOCUS, SKIP] = LABELED.labels;
+	const withLabels = (labels: FileSettings["labels"]) => JSON.stringify({ ...LABELED, labels }, null, 2);
+	const labelRows = () => [...tab.containerEl.querySelectorAll<HTMLElement>(".tc-label-rows .tc-level-row")];
+	const circles = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>(".tc-swatches > button")].map((b) => b.dataset.priority ?? b.getAttribute("aria-label"));
+	/** Written over the labels' file, as `writes` writes over the default one. */
+	async function writesLabels(change: () => void, labels: FileSettings["labels"]): Promise<void> {
+		change();
+		await settled();
+		expect(disk.text).toBe(withLabels(labels));
+		expect(deviceState()).toBeNull();
+	}
+
+	beforeEach(async () => {
+		await open(LABELED);
 	});
 
-	it("adds the next free prefix in the first unused colour, and draws its row", async () => {
-		await writes(() => press("Add priority"), { priorities: [...START.priorities, { prefix: "p3", color: "yellow" }] });
-		expect(levelRows()).toHaveLength(3);
-		await writes(() => press("Add priority"), { priorities: [...START.priorities, { prefix: "p3", color: "yellow" }, { prefix: "p4", color: "green" }] });
+	it("adds a label in the first unused colour, and removes one, drawing the rows anew", async () => {
+		await writesLabels(() => press("Add label"), [FOCUS, SKIP, { name: "Label_3", color: "orange", titlePrefix: "" }]);
+		expect(labelRows()).toHaveLength(3);
+		await writesLabels(() => labelRows()[0].querySelector<HTMLElement>("[aria-label='Delete label']")!.click(), [SKIP, { name: "Label_3", color: "orange", titlePrefix: "" }]);
+		expect(labelRows()).toHaveLength(2);
 	});
 
-	it("adds after a rename the rename kept", async () => {
-		type(levelRows()[0].querySelector<HTMLInputElement>(".tc-level-prefix")!, "p3");
-		await writes(() => press("Add priority"), { priorities: [{ prefix: "p3", color: "red" }, START.priorities[1], { prefix: "p4", color: "yellow" }] });
-	});
-
-	it("removes a level and draws the rows anew", async () => {
-		await writes(() => levelRows()[0].querySelector<HTMLElement>("[aria-label='Delete level']")!.click(), { priorities: [START.priorities[1]] });
-		expect(levelRows()).toHaveLength(1);
-		expect(levelRows()[0].querySelector<HTMLInputElement>(".tc-level-prefix")!.value).toBe("p2");
+	it("offers a label the six colours and No colour after them", () => {
+		expect(circles(labelRows()[0])).toEqual([...PRIORITY_COLORS, "No colour"]);
 	});
 
 	it("recolours by a circle", async () => {
-		await writes(() => levelRows()[1].querySelector<HTMLElement>("button[data-priority='blue']")!.click(), { priorities: [START.priorities[0], { prefix: "p2", color: "blue" }] });
-		expect(levelRows()[1].querySelector("button[data-priority='blue']")!.className).toContain("is-on");
+		await writesLabels(() => labelRows()[0].querySelector<HTMLElement>("button[data-priority='blue']")!.click(), [{ ...FOCUS, color: "blue" }, SKIP]);
+		expect(labelRows()[0].querySelector("button[data-priority='blue']")!.className).toContain("is-on");
 	});
 
 	it("recolours by a code on leaving the field: any colour, a preset's shade in this theme as that preset", async () => {
-		const code = () => levelRows()[0].querySelector<HTMLInputElement>(".tc-level-hex-input")!;
+		const code = () => labelRows()[0].querySelector<HTMLInputElement>(".tc-level-hex-input")!;
 		expect(code().value).toBe("FF453A");
 		type(code(), "#ff6a00");
 		expect(disk.saves).toBe(0);
-		await writes(() => code().dispatchEvent(new Event("blur")), { priorities: [{ prefix: "p1", color: "#FF6A00" }, START.priorities[1]] });
-		disk.saves = 0;
+		await writesLabels(() => code().dispatchEvent(new Event("blur")), [{ ...FOCUS, color: "#FF6A00" }, SKIP]);
 		type(code(), "0a84ff");
-		await writes(() => code().dispatchEvent(new Event("blur")), { priorities: [{ prefix: "p1", color: "blue" }, START.priorities[1]] });
+		await writesLabels(() => code().dispatchEvent(new Event("blur")), [{ ...FOCUS, color: "blue" }, SKIP]);
 	});
 
 	it("takes a light preset's shade in the light theme as that preset", async () => {
 		document.body.className = "theme-light";
-		await open();
-		const code = levelRows()[0].querySelector<HTMLInputElement>(".tc-level-hex-input")!;
+		await open(LABELED);
+		const code = labelRows()[0].querySelector<HTMLInputElement>(".tc-level-hex-input")!;
 		expect(code.value).toBe("FF3B30");
 		type(code, "007AFF");
-		await writes(() => code.dispatchEvent(new Event("blur")), { priorities: [{ prefix: "p1", color: "blue" }, START.priorities[1]] });
+		await writesLabels(() => code.dispatchEvent(new Event("blur")), [{ ...FOCUS, color: "blue" }, SKIP]);
 	});
 
 	it("draws the codes again in the new theme's shades when the theme changes while the tab is open", async () => {
 		document.body.className = "theme-light";
-		await open();
-		const code = () => levelRows()[0].querySelector<HTMLInputElement>(".tc-level-hex-input")!;
+		await open(LABELED);
+		const code = () => labelRows()[0].querySelector<HTMLInputElement>(".tc-level-hex-input")!;
 		expect(code().value).toBe("FF3B30");
 		document.body.className = "theme-dark";
 		workspace.trigger("css-change");
@@ -358,15 +357,15 @@ describe("the settings tab: the priority levels", () => {
 	});
 
 	it("keeps a field being typed in when Obsidian's css changes without a new theme, and stops listening once hidden", async () => {
-		const field = levelRows()[0].querySelector<HTMLInputElement>(".tc-level-hex-input")!;
+		const field = labelRows()[0].querySelector<HTMLInputElement>(".tc-level-hex-input")!;
 		workspace.trigger("css-change");
-		expect(levelRows()[0].querySelector(".tc-level-hex-input")).toBe(field);
+		expect(labelRows()[0].querySelector(".tc-level-hex-input")).toBe(field);
 		tab.hide();
 		expect(workspace.listening).toBe(0);
 	});
 
 	it("writes nothing for a wrong code or the same colour, and puts the code back", async () => {
-		const code = levelRows()[0].querySelector<HTMLInputElement>(".tc-level-hex-input")!;
+		const code = labelRows()[0].querySelector<HTMLInputElement>(".tc-level-hex-input")!;
 		await rejects(() => {
 			type(code, "xyz");
 			code.dispatchEvent(new Event("blur"));
@@ -379,29 +378,18 @@ describe("the settings tab: the priority levels", () => {
 	});
 
 	it("recolours by the picker when it closes, not while it moves", async () => {
-		const picker = levelRows()[0].querySelector<HTMLInputElement>(".tc-swatch-well-input")!;
+		const picker = labelRows()[0].querySelector<HTMLInputElement>(".tc-swatch-well-input")!;
 		expect(picker.value).toBe("#ff453a");
 		type(picker, "#123456");
 		await settled();
 		expect(disk.saves).toBe(0);
-		await writes(() => picker.dispatchEvent(new Event("change")), { priorities: [{ prefix: "p1", color: "#123456" }, START.priorities[1]] });
-	});
-});
-
-describe("the settings tab: the labels", () => {
-	const LABELED: FileSettings = { ...START, labels: [{ name: "focus", color: "red", titlePrefix: "" }, { name: "skip", color: "clear", titlePrefix: "" }] };
-	const withLabels = (labels: FileSettings["labels"]) => JSON.stringify({ ...LABELED, labels }, null, 2);
-	const labelRows = () => levelRows().filter((row) => row.querySelector(".tc-label-name"));
-	const circles = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>(".tc-swatches > button")].map((b) => b.dataset.priority ?? b.getAttribute("aria-label"));
-
-	beforeEach(async () => {
-		await open(LABELED);
+		await writesLabels(() => picker.dispatchEvent(new Event("change")), [{ ...FOCUS, color: "#123456" }, SKIP]);
 	});
 
-	it("offers a label the six colours and No colour after them, and a level the six alone", () => {
-		expect(circles(labelRows()[0])).toEqual([...PRIORITY_COLORS, "No colour"]);
-		const level = levelRows().find((row) => row.querySelector(".tc-level-prefix"))!;
-		expect(circles(level)).toEqual([...PRIORITY_COLORS]);
+	it("moves a label by its grip", async () => {
+		await dragDown(labelRows(), 1);
+		await writesLabels(() => undefined, [SKIP, FOCUS]);
+		expect(labelRows().map((row) => row.querySelector<HTMLInputElement>(".tc-label-name")!.value)).toEqual(["skip", "focus"]);
 	});
 
 	it("draws No colour as a circle of its own, untinted, ringed when the label has it", () => {
@@ -433,14 +421,13 @@ describe("the settings tab: the labels", () => {
 		expect(labelRows()[1].querySelector<HTMLElement>(".tc-level-preview")!.dataset.priority).toBe("blue");
 	});
 
-	it("gives a label a Prefix field before its name, saved as typed, and a level none", async () => {
+	it("gives a label a Prefix field before its name, saved as typed", async () => {
 		const prefix = (row: HTMLElement) => row.querySelector<HTMLInputElement>("input[aria-label='Prefix']");
 		const focus = labelRows()[0];
 		const fields = [...focus.querySelectorAll<HTMLInputElement>("input[type='text']")];
 		expect(fields.indexOf(prefix(focus)!)).toBe(fields.indexOf(focus.querySelector<HTMLInputElement>(".tc-label-name")!) - 1);
 		expect(prefix(focus)!.value).toBe("");
 		expect(prefix(focus)!.placeholder).toBe("Prefix");
-		expect(prefix(levelRows().find((row) => row.querySelector(".tc-level-prefix"))!)).toBeNull();
 		await writes(() => type(prefix(focus)!, "🔥 "), { labels: [{ ...LABELED.labels[0], titlePrefix: "🔥 " }, LABELED.labels[1]] });
 	});
 
@@ -471,13 +458,6 @@ describe("the settings tab: the sections", () => {
 		expect(presetRows()).toHaveLength(4);
 		await writes(() => presetRows()[0].querySelector<HTMLElement>("[aria-label='Delete preset']")!.click(), { groups: { ...START.groups, presets: ["Afternoon", "Evening", ""] } });
 		expect(presetRows()).toHaveLength(3);
-	});
-
-	it("moves a level by its grip", async () => {
-		await dragDown(levelRows(), 1);
-		await writes(() => undefined, { priorities: [START.priorities[1], START.priorities[0]] });
-		expect(levelRows().map((row) => row.querySelector<HTMLInputElement>(".tc-level-prefix")!.value)).toEqual(["p2", "p1"]);
-		await writes(() => type(levelRows()[0].querySelector<HTMLInputElement>(".tc-level-prefix")!, "p9"), { priorities: [{ ...START.priorities[1], prefix: "p9" }, START.priorities[0]] });
 	});
 
 	it("moves a preset by its grip", async () => {
@@ -642,7 +622,7 @@ describe("the settings tab: the order", () => {
 	}
 
 	it("puts what is changed often first and the set-up-once part on pages under More", () => {
-		expect(headings(tab.containerEl)).toEqual(["Priorities", "Labels", "Sections", "More"]);
+		expect(headings(tab.containerEl)).toEqual(["Labels", "Sections", "More"]);
 		for (const name of ["Calendars", "Day and timeline", "Tasks file"]) expect(rows(name)).toHaveLength(1);
 		for (const name of ["Account", "Client id", "Day starts at", "Scroll to hour", "Due date marker", "Zoom levels", "Stale after"]) expect(rows(name)).toHaveLength(0);
 	});

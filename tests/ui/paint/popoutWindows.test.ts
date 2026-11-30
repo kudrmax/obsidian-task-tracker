@@ -13,7 +13,7 @@ describe("a popout window draws as the main one", () => {
 	});
 
 	it("gets the colours already shown when it opens, and every later change until it closes", () => {
-		showPriorityColors([{ prefix: "!", color: "red" } as never]);
+		showPriorityColors([{ name: "Важно", color: "red", titlePrefix: "" }]);
 		showLabelPaint("blend");
 		const doc = popout();
 		const close = addWindowDocument(doc);

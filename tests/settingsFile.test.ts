@@ -99,8 +99,11 @@ const ASSISTANT = '  "assistant": {\n    "model": "claude",\n    "timeoutSeconds
 const SOON_PARTS = '"done": "Done",\n    "soonFar": "This month",\n    "soonNear": "This week"';
 const SPLIT = '  "soonSplit": false';
 
-/** The same defaults written now: the project tag, a setting since Projects, the result mark, since Results, the assistant and Soon's parts, after the keys of 0.4.155. */
-const FILE = OLD_FILE.replace('"done": "Done"', SOON_PARTS).replace('"cardGap": 2\n}', `"cardGap": 2,\n  "projectTag": "#project",\n  "resultMark": "🎯",\n${ASSISTANT},\n${SPLIT}\n}`);
+/** The priorities of 0.4.155, a key no longer written since priority left (issue #73). */
+const PRIORITIES = '  "priorities": [\n    {\n      "prefix": "p1",\n      "color": "red"\n    },\n    {\n      "prefix": "p2",\n      "color": "orange"\n    }\n  ],\n';
+
+/** The same defaults written now: the project tag, a setting since Projects, the result mark, since Results, the assistant and Soon's parts, after the keys of 0.4.155; the priorities left out. */
+const FILE = OLD_FILE.replace(PRIORITIES, "").replace('"done": "Done"', SOON_PARTS).replace('"cardGap": 2\n}', `"cardGap": 2,\n  "projectTag": "#project",\n  "resultMark": "🎯",\n${ASSISTANT},\n${SPLIT}\n}`);
 
 async function opened(disk: Disk) {
 	const settings = new PluginSettings(disk, "data.json", SETTINGS_FILE);
@@ -134,7 +137,7 @@ describe("data.json", () => {
 		const disk = new Disk(OLD_FILE.replace('"cardGap": 2\n}', '"cardGap": 2,\n  "future": 1\n}'));
 		const settings = await opened(disk);
 		await settings.update({ treeWidth: 300, cardGap: 3 });
-		expect(disk.text).toBe(OLD_FILE.replace('"done": "Done"', SOON_PARTS).replace('"cardGap": 2\n}', `"cardGap": 3,\n  "projectTag": "#project",\n  "resultMark": "🎯",\n${ASSISTANT},\n${SPLIT},\n  "future": 1\n}`));
+		expect(disk.text).toBe(OLD_FILE.replace(PRIORITIES, "").replace('"done": "Done"', SOON_PARTS).replace('"cardGap": 2\n}', `"cardGap": 3,\n  "projectTag": "#project",\n  "resultMark": "🎯",\n${ASSISTANT},\n${SPLIT},\n  "future": 1\n}`));
 		expect(disk.local.get(DEVICE_STATE_KEY)).toEqual({ treeWidth: 300 });
 	});
 });

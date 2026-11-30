@@ -82,10 +82,10 @@ describe("the Repeat page (F120, F202–F204; the design's «Повторы»)",
 		store.getState().menuPage("repeat");
 		store.getState().menuRepeat({ what: "unit", to: "day" });
 		store.getState().menuPage("menu");
-		store.getState().pick({ kind: "priority", prefix: "p1" });
+		store.getState().pick({ kind: "status", id: "inProgress" });
 		store.getState().layerGone();
 		await wait(20);
-		expect(lineOf(task.title)).toMatch(/p1 .*🔁 every day/);
+		expect(lineOf(task.title)).toMatch(/- \[\/\] .*🔁 every day/);
 	});
 
 	it("the bar's panel sets the field's rule at once, written with the task; Remove repeat takes it off", async () => {
