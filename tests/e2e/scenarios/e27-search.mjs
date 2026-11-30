@@ -34,7 +34,7 @@ export default {
 
 		if (item === "more") {
 			await openMore();
-			const expected = t.platform === "phone" ? ["Search", "Select tasks"] : ["Search", "Select tasks", "Best task"];
+			const expected = t.platform === "phone" ? ["Search", "Select tasks"] : ["Search", "Select tasks", "Best task", "Find by topic"];
 			t.expect(JSON.stringify(await rows()) === JSON.stringify(expected), `«⋯» offers ${expected.join(", ")}: ${JSON.stringify(await rows())}`);
 			const panel = await t.oracle.rect(".tc-panel.is-more");
 			const capsule = await t.oracle.rect(".task-calendar > .tc-capsule:not(.tc-select-capsule)");

@@ -24,7 +24,7 @@ export class CoreProjects implements ProjectsPort {
 	}
 
 	clearFilter(): Promise<void> {
-		return this.screen.viewWritten(() => this.screen.core.tasks.clearProjectFilter());
+		return this.screen.viewWritten(() => this.screen.core.tasks.clearFilter());
 	}
 
 	setPanel(open: boolean): Promise<void> {

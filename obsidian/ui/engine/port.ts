@@ -572,12 +572,17 @@ export interface ListAbilities {
 	readonly titleDrop: boolean;
 }
 
-/** A row of «⋯» the assistant offers (the core's `AssistantOffer`, F261–F263): Best task, or Stop while its run waits, its icon a spinning ring then. */
+/**
+ * A row of «⋯» the assistant offers (the core's `AssistantOffer`, F261–F263): Best task or Find by topic, or Stop while its
+ * run waits, its icon a spinning ring then. `asks`: a tap opens the search's field first, empty with this placeholder, and
+ * Enter runs the row with what is typed; null: a tap runs it.
+ */
 export interface MoreRow {
 	readonly id: string;
 	readonly label: string;
 	readonly icon: string;
 	readonly running: boolean;
+	readonly asks: string | null;
 }
 
 /** Every task: no node chosen. */
@@ -919,8 +924,10 @@ export interface FindPort {
 	moreRows(): readonly MoreRow[];
 	/** Something «⋯» started still runs: its dots are a spinning ring (F262). A change of it or of the rows fires `subscribe`. */
 	busy(): boolean;
-	/** A tap on an assistant's row of «⋯»: its run starts, or stops while it runs (F263); its answer comes as the host shows it. */
-	pressMore(id: string): void;
+	/** A tap on an assistant's row of «⋯»: its run starts, or stops while it runs (F263); its answer comes as the host shows it. `input`: what was typed in the field the row asks for. */
+	pressMore(id: string, input?: string): void;
+	/** Whether Enter in the field the row `id` asks for runs it with `text` (the core's `acceptsInput`). */
+	acceptsInput(id: string, text: string): boolean;
 }
 
 /** The projects' panel, the filter and the tree: choosing, renaming, moving, a card carried onto a project. */
@@ -929,7 +936,7 @@ export interface ProjectsPort {
 	projects(wide: boolean): ProjectsData | null;
 	/** A row of the tree tapped (F213): a node not chosen is chosen; the chosen one folds or unfolds its branch; on a narrow screen a pick closes the panel. */
 	pickNode(node: string, wide: boolean): Promise<void>;
-	/** The cross beside the filter's name (F208): every task again. */
+	/** The cross beside the filter's name (F208): what the name names taken off, the topic while one is on, else the node. */
 	clearFilter(): Promise<void>;
 	/** The folder button (F205): the panel shown or hidden, kept on the device. */
 	setPanel(open: boolean): Promise<void>;

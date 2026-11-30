@@ -18,7 +18,8 @@ const PATH_STEP = " › ";
  * The search (the design's «Поиск», F250–F254): one field and the tasks the port finds for what is typed, grouped under
  * their lists' names. On the phone it covers the view, the field over the keyboard with Cancel, the results above it; on
  * the desktop a panel hangs from the view's top, the arrows walk its rows (stopping at the ends), Enter opens the one
- * walked to. A pick takes the screen to the task (F255).
+ * walked to. A pick takes the screen to the task (F255). Lent to an assistant's row of «⋯» that asks for words first (Find
+ * by topic), the same field shows the row's placeholder, searches nothing, and Enter runs the row with what is typed.
  */
 export const Search = memo(function Search({ view }: { readonly view: Element | null }) {
 	const api = useScreenApi();
@@ -35,6 +36,7 @@ export const Search = memo(function Search({ view }: { readonly view: Element | 
 function SearchBody({ desk, onCancel }: { readonly desk: boolean; readonly onCancel: () => void }) {
 	const api = useScreenApi();
 	const found = useScreen((s) => s.found);
+	const asks = useScreen((s) => layerOf(s.layers, "search")?.asks ?? null);
 	/** The finds as the list draws them: each group's name over its finds. */
 	const rows = useMemo(
 		(): readonly FoundRowOf[] => found.groups.flatMap((group): FoundRowOf[] => [{ kind: "head", key: `head:${group.title}`, title: group.title }, ...group.hits.map((hit): FoundRowOf => ({ kind: "hit", key: `${group.title}:${hit.id}`, hit }))]),
@@ -49,11 +51,15 @@ function SearchBody({ desk, onCancel }: { readonly desk: boolean; readonly onCan
 		<label className="tc-search-field">
 			<Icon name="search" />
 			<ObsidianEditor
+				key={asks?.id ?? ""}
 				text=""
 				className="tc-quick-field tc-title-field tc-search-input"
-				placeholder="Search tasks"
-				onChange={(text) => api.getState().searchFor(text)}
-				onEnter={() => {
+				placeholder={asks?.placeholder ?? "Search tasks"}
+				onChange={(text) => {
+					if (!asks) api.getState().searchFor(text);
+				}}
+				onEnter={(text) => {
+					if (asks) return api.getState().answerMore(text);
 					const hit = hits[walked];
 					if (desk && hit) pick(hit.hit.id);
 				}}

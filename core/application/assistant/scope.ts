@@ -12,8 +12,11 @@ export type TaskScope =
 	/** Every open task. */
 	| { readonly kind: "all" };
 
-/** Where a button is pressed: «⋯» on nothing; later a task's menu, Select, a project. */
-export type AssistantPlace = "more" | "task" | "selection" | "project";
+/**
+ * Where a button is pressed: «⋯» of the main screen on nothing; «⋯» of a project note's block (`note`), which has no topic
+ * filter (Decision 8 of the topic filter); later a task's menu, Select, a project.
+ */
+export type AssistantPlace = "more" | "note" | "task" | "selection" | "project";
 
 /** Where a button is pressed and on what. */
 export interface AssistantTarget {

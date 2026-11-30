@@ -24,6 +24,8 @@ export interface StandApi {
 	setProject(project: string | null): Promise<void>;
 	/** The assistant's question waiting answered with the task titled `title` and `reason`, or failed (null): the stand's model in memory (F262–F265). */
 	answerAssistant(title: string | null, reason?: string): void;
+	/** Find by topic's question waiting answered with the tasks titled `titles`: the stand's model in memory. */
+	answerTopic(titles: readonly string[]): void;
 	/** Whether the assistant's question waits for its answer. */
 	assistantAsked(): boolean;
 	/** The titles the assistant's waiting question offers. */
@@ -36,6 +38,7 @@ export interface StandApi {
 export function standApi(source: StandSource, screens: () => readonly MountedScreen[], model: MemoryModel | null = null): StandApi {
 	return {
 		answerAssistant: (title, reason = "It changes the most.") => (title === null ? model?.fail() : model?.answer(title, reason)),
+		answerTopic: (titles) => model?.answerTopic(titles),
 		assistantAsked: () => model?.asked ?? false,
 		assistantCandidates: () => model?.candidates() ?? [],
 		fileText: () => source.fileText(),
