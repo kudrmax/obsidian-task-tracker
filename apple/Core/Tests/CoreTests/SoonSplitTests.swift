@@ -169,3 +169,16 @@ import Testing
         #expect(form.sections["soonFar"] == "This month")
     }
 }
+
+/// Decision 30: a Soon part renamed in the settings renames its heading in the tasks file, so its tasks stay in it.
+@Suite struct SoonPartRenameTests {
+    @Test func aPartRenamedKeepsItsTasks() throws {
+        let vault = FakeVault(SoonSplitTests.file)
+        vault.settings = #"{"soonSplit": true}"#
+        let core = try PhoneCore(script: Fixtures.phoneScript)
+        let board = TaskBoard(core: core, vault: vault, clock: { Fixtures.date(7, 9) })
+        try board.writeSettings("settings.setSection", [.string("soonNear"), .string("Next days")])
+        #expect(vault.text.contains("### Next days\n- [ ] Reply to Vanya"))
+        #expect(!vault.text.contains("### This week"))
+    }
+}
