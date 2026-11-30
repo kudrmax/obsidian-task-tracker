@@ -4257,8 +4257,42 @@ function isCandidate(briefing, ref) {
   return Object.prototype.hasOwnProperty.call(briefing.refs, ref);
 }
 
+// core/application/assistant/actions/findByTopic.ts
+var findByTopic = {
+  id: "findByTopic",
+  places: ["more"],
+  labels: { idle: "Find by topic", running: "Stop" },
+  icon: "sparkles",
+  title: "Find by topic",
+  failureTitle: "Couldn't find tasks by topic",
+  scope: { kind: "all" },
+  briefing: "tasks",
+  defaultPrompt: "You help me gather my tasks on one topic. The topic, in my words: «{topic}». Below is each of my open tasks with its ref, its list, its projects, its labels and its description; a subtask names the task it belongs to by that task's ref. Pick every task that relates to this topic by meaning, not by shared words: a task belongs when doing it serves the topic or is a part of it, even if none of the topic's words are in it. Be generous: when a task may well belong, include it — one task too many is better than one missed. Judge each task by itself: a subtask can belong while its task doesn't, and the other way round. Don't invent what a task is about; judge by what is written. A description line that starts with «Контекст:» is context I added myself: take it as true. Answer with the refs of the tasks that belong and nothing else; an empty list when none does.",
+  answerSchema: {
+    type: "object",
+    properties: { taskRefs: { type: "array", items: { type: "string" } } },
+    required: ["taskRefs"],
+    additionalProperties: false
+  },
+  emptyWords: "There are no open tasks.",
+  noneWords: "Nothing matches this topic.",
+  input: { placeholder: "Topic", slot: "{topic}", label: "Topic" },
+  read(answer2, briefing, tasks) {
+    const { taskRefs } = answer2 ?? {};
+    if (!Array.isArray(taskRefs) || !taskRefs.every((ref) => typeof ref === "string")) return { kind: "failed", why: "badAnswer" };
+    if (taskRefs.length === 0) return { kind: "failed", why: "none" };
+    return foundIn(taskRefs, briefing, tasks);
+  }
+};
+function foundIn(refs, briefing, tasks) {
+  const named = [...new Set(refs.filter((ref) => Object.prototype.hasOwnProperty.call(briefing.refs, ref)).map((ref) => briefing.refs[ref]))];
+  if (named.length === 0) return { kind: "failed", why: "badAnswer" };
+  const open = named.filter((id) => tasks.find(id)?.open === true);
+  return open.length === 0 ? { kind: "failed", why: "gone" } : { kind: "tasks", taskIds: open };
+}
+
 // core/application/assistant/actions/index.ts
-var ASSISTANT_ACTIONS = [bestTask];
+var ASSISTANT_ACTIONS = [bestTask, findByTopic];
 
 // core/application/assistant/briefing.ts
 var NONE_KEPT = () => false;
@@ -4486,18 +4520,24 @@ var AssistantServiceImpl = class {
     if (this.choice.chosen() === null) return [];
     return this.actions.filter((action) => action.places.includes(place)).map((action) => {
       const running = this.runs.has(runKey(action.id, target));
-      return { actionId: action.id, label: running ? action.labels.running : action.labels.idle, icon: action.icon, running };
+      return { actionId: action.id, label: running ? action.labels.running : action.labels.idle, icon: action.icon, running, input: action.input ? { placeholder: action.input.placeholder } : null };
     });
   }
-  press(actionId, target = MORE) {
+  press(actionId, target = MORE, input) {
     const action = this.actions.find((each) => each.id === actionId);
     if (!action) return Promise.reject(new Error(`No assistant action "${actionId}".`));
     const key = runKey(action.id, target);
-    return this.runs.get(key)?.outcome ?? this.start(action, target, key);
+    const running = this.runs.get(key)?.outcome;
+    if (running) return running;
+    if (!this.acceptsInput(action.id, input ?? "")) return Promise.resolve(STOPPED);
+    return this.start(action, target, key, inputOf(action, input));
   }
-  tap(actionId, target = MORE) {
+  acceptsInput(actionId, text) {
+    return this.actionOf(actionId).input === void 0 || text.trim() !== "";
+  }
+  tap(actionId, target = MORE, input) {
     const action = this.actions.find((each) => each.id === actionId);
-    if (!action || !this.runs.has(runKey(action.id, target))) return this.press(actionId, target);
+    if (!action || !this.runs.has(runKey(action.id, target))) return this.press(actionId, target, input);
     this.stop(actionId, target);
     return null;
   }
@@ -4541,8 +4581,10 @@ var AssistantServiceImpl = class {
     const settings = this.assistant();
     await this.settings.update({ assistant: changed2(settings, change2) });
   }
-  async prepare(actionId, target = MORE) {
+  async prepare(actionId, target = MORE, input) {
     const action = this.actionOf(actionId);
+    if (!this.acceptsInput(action.id, input ?? "")) return STOPPED;
+    const text = inputOf(action, input);
     const profile = this.choice.chosen();
     if (profile === null) return failed(action, this.choice.named()?.unavailable ?? NO_MODEL_WORDS, `model "${this.assistant().model}" is not served here`);
     const listed2 = await this.tasks.listed();
@@ -4558,8 +4600,9 @@ var AssistantServiceImpl = class {
       actionId: action.id,
       modelId: profile.id,
       target,
-      question: { instructions: this.promptOf(action), input: briefing.input, answerSchema: action.answerSchema },
-      refs: briefing.refs
+      question: { instructions: withInput(action, this.promptOf(action), text), input: briefing.input, answerSchema: action.answerSchema },
+      refs: briefing.refs,
+      input: text
     };
   }
   finish(prepared, reply) {
@@ -4580,12 +4623,19 @@ var AssistantServiceImpl = class {
     const listed2 = await this.tasks.listed();
     const tasks = new TaskLookup(listed2);
     const result = action.read(reply.answer, { input: prepared.question.input, refs: prepared.refs }, tasks);
+    if (result.kind !== "failed" && run2?.stop.stopped) return this.finished(prepared, stoppedReply(run2.stop.stopped), null);
     if (result.kind === "task") {
-      if (run2?.stop.stopped) return this.finished(prepared, stoppedReply(run2.stop.stopped), null);
       run2?.marking();
       return this.answered(action, result.taskId, result.note, listed2);
     }
+    if (result.kind === "tasks") {
+      run2?.marking();
+      const topic = prepared.input ?? "";
+      await this.tasks.setTopicFilter(topic, result.taskIds);
+      return { kind: "stopped", filtered: { title: action.title, topic, count: result.taskIds.length } };
+    }
     const answer2 = `answer: ${JSON.stringify(reply.answer)}`;
+    if (result.why === "none") return { kind: "failed", title: action.title, words: action.noneWords ?? failureWords(profile, "badAnswer", this.assistant().timeoutSeconds), detail: `the answer names no task; ${answer2}` };
     if (result.why === "gone") return failed(action, goneWords(profile), `the task named is closed or gone; ${answer2}`);
     return failed(action, failureWords(profile, "badAnswer", this.assistant().timeoutSeconds), `the answer names no task sent; ${answer2}`);
   }
@@ -4662,7 +4712,7 @@ var AssistantServiceImpl = class {
     }));
   }
   /** A run: under way from now (the spinner), stopped by the timeout or by Max, ended once, whichever comes first. */
-  start(action, target, key) {
+  start(action, target, key, input) {
     const stop2 = new StopSwitch();
     const timeoutMs = this.assistant().timeoutSeconds * 1e3;
     let grace = null;
@@ -4691,12 +4741,12 @@ var AssistantServiceImpl = class {
     this.runs.set(key, { stop: stop2, outcome });
     this.emit();
     const gate = { stop: stop2, marking: () => marking = true };
-    this.work(action, target, gate).then(end, (error) => end(failed(action, this.unknownWords(), `the run failed: ${String(error)}`)));
+    this.work(action, target, input, gate).then(end, (error) => end(failed(action, this.unknownWords(), `the run failed: ${String(error)}`)));
     return outcome;
   }
-  async work(action, target, gate) {
+  async work(action, target, input, gate) {
     const { stop: stop2 } = gate;
-    const prepared = await this.prepare(action.id, target);
+    const prepared = await this.prepare(action.id, target, input ?? void 0);
     if (prepared.kind !== "question") return prepared;
     if (stop2.stopped !== null) return this.finish(prepared, stoppedReply(stop2.stopped));
     const profile = this.choice.profileOf(prepared.modelId);
@@ -4749,6 +4799,16 @@ var AssistantServiceImpl = class {
     for (const listener of [...this.listeners]) listener();
   }
 };
+function inputOf(action, text) {
+  return action.input ? (text ?? "").trim() : null;
+}
+function withInput(action, prompt, text) {
+  if (!action.input || text === null) return prompt;
+  const { slot, label } = action.input;
+  return prompt.includes(slot) ? prompt.split(slot).join(text) : `${prompt}
+
+${label}: ${text}`;
+}
 function runKey(actionId, target) {
   return JSON.stringify([actionId, target.place, [...target.taskIds ?? []].sort(), target.projectId ?? null]);
 }

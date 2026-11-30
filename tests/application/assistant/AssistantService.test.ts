@@ -137,10 +137,10 @@ describe("a run under way", () => {
 	it("is busy, and the row says Stop, from the tap until the answer", async () => {
 		const { assistant, transport } = rig();
 		expect(assistant.busy).toBe(false);
-		expect(assistant.offers("more")).toEqual([{ actionId: BEST, label: "Best task", icon: "sparkles", running: false }]);
+		expect(assistant.offers("more")[0]).toEqual({ actionId: BEST, label: "Best task", icon: "sparkles", running: false, input: null });
 		const outcome = assistant.press(BEST);
 		expect(assistant.busy).toBe(true);
-		expect(assistant.offers("more")).toEqual([{ actionId: BEST, label: "Stop", icon: "sparkles", running: true }]);
+		expect(assistant.offers("more")[0]).toEqual({ actionId: BEST, label: "Stop", icon: "sparkles", running: true, input: null });
 		await settle();
 		transport.answer({ taskRef: "t1", reason: "." });
 		await outcome;
@@ -374,7 +374,7 @@ describe("prepare and finish: the halves of a run, for a host that asks the mode
 
 	it("a host that serves the model but asks it itself (the door) gets the offers and the question, never a transport", async () => {
 		const { assistant } = rig({ models: () => ({ ids: ["claude"] }) });
-		expect(assistant.offers("more")).toHaveLength(1);
+		expect(assistant.offers("more")).toHaveLength(2);
 		const prepared = await assistant.prepare(BEST);
 		expect(prepared.kind).toBe("question");
 		expect(await assistant.press(BEST)).toMatchObject({ kind: "failed", words: claudeProfile.unavailable });

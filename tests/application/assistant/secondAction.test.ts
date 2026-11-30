@@ -30,7 +30,7 @@ describe("a second button, added in this file alone", () => {
 
 	it("is offered in its place only, and its places give what it reads", () => {
 		const { assistant } = rig({ actions });
-		expect(assistant.offers("more").map((o) => o.actionId)).toEqual(["bestTask"]);
+		expect(assistant.offers("more").map((o) => o.actionId)).toEqual(["bestTask", "findByTopic"]);
 		expect(assistant.offers("task").map((o) => o.label)).toEqual(["Suggest a first step"]);
 		for (const place of firstStep.places) expect(SCOPE_NEEDS[firstStep.scope.kind](targetOfPlace(place))).toBe(true);
 	});
@@ -55,6 +55,6 @@ describe("a second button, added in this file alone", () => {
 
 	it("has its prompt on the page", async () => {
 		const { assistant } = rig({ actions });
-		expect((await assistant.page()).prompts.map((p) => p.actionId)).toEqual(["bestTask", "firstStep"]);
+		expect((await assistant.page()).prompts.map((p) => p.actionId)).toEqual(["bestTask", "findByTopic", "firstStep"]);
 	});
 });

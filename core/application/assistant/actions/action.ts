@@ -5,11 +5,24 @@ import type { AssistantPlace, TaskScope } from "../scope";
 import type { ActionOption } from "../options/option";
 import type { TaskLookup } from "../tasks";
 
-/** What an answer, read, comes to: a task with the model's note, or why it names none. */
+/** What an answer, read, comes to: a task with the model's note, a set of tasks, or why it names none. */
 export type ActionResult =
 	| { readonly kind: "task"; readonly taskId: string; readonly note: string }
-	/** `badAnswer`: it names no task of the question. `gone`: its task was closed or removed while the model was thinking. */
-	| { readonly kind: "failed"; readonly why: "badAnswer" | "gone" };
+	/** The open tasks the answer names (`TaskItem.id`), in the order named; never empty. */
+	| { readonly kind: "tasks"; readonly taskIds: readonly string[] }
+	/**
+	 * `badAnswer`: it names no task of the question. `gone`: its tasks were closed or removed while the model was thinking.
+	 * `none`: it names no task on purpose (an empty set): the action's `noneWords`.
+	 */
+	| { readonly kind: "failed"; readonly why: "badAnswer" | "gone" | "none" };
+
+/** What Max types before an action runs: the field's placeholder, where the text goes in the prompt, and its name. */
+export interface ActionInput {
+	readonly placeholder: string;
+	/** The prompt's mark the text replaces, `{topic}`; a prompt without it gets the text after it, on a line `<label>: <text>`. */
+	readonly slot: string;
+	readonly label: string;
+}
 
 /** A button: everything about it in one file. The machinery goes over `ASSISTANT_ACTIONS` and never names one. */
 export interface AssistantAction {
@@ -32,6 +45,10 @@ export interface AssistantAction {
 	readonly options?: readonly ActionOption[];
 	/** Its answer's field for what the model missed, with the field's words; none when left out. */
 	readonly context?: AssistantContextWords;
+	/** The text it asks Max for before it runs (Find by topic's topic); none when left out. */
+	readonly input?: ActionInput;
+	/** The popup's words for an answer that names no task on purpose; an action that may give one has them. */
+	readonly noneWords?: string;
 	/** The answer read against the briefing and the tasks as they are now. */
 	read(answer: unknown, briefing: Briefing, tasks: TaskLookup): ActionResult;
 }

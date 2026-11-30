@@ -2447,12 +2447,23 @@ import type { AssistantPlace, AssistantTarget } from "./assistant/scope";
 export type { FailureKind, HostModels, JsonSchema, JsonValue, ModelFailure, ModelQuestion, ModelReply, ModelTransport, StopReason, StopSignal, TransportLoader } from "./assistant/model";
 export type { AssistantPlace, AssistantTarget, TaskScope } from "./assistant/scope";
 
-/** A row a place offers: its label and icon for its state; `running`, the row stops its run and the icon spins. */
+/**
+ * A row a place offers: its label and icon for its state; `running`, the row stops its run and the icon spins. `input`: a
+ * tap opens a text field first (the search's field, empty, this placeholder), and Enter runs the row with its text
+ * (`press(actionId, target, text)`) when `acceptsInput` takes it, Esc closes it asking nothing; null: a tap runs it.
+ */
 export interface AssistantOffer {
 	readonly actionId: string;
 	readonly label: string;
 	readonly icon: string;
 	readonly running: boolean;
+	readonly input: AssistantInput | null;
+}
+
+/** The text field a row asks for before it runs (Find by topic's topic). */
+export interface AssistantInput {
+	/** The empty field's placeholder: «Topic». */
+	readonly placeholder: string;
 }
 
 /** What a run comes to, ready to draw: the popup's title and words included. */
@@ -2478,10 +2489,20 @@ export type AssistantOutcome =
 			readonly detail: string | null;
 			readonly context: AssistantContext | null;
 	  }
-	/** `detail` is for the console: the frontend writes it there. */
+	/** `detail` is for the console: the frontend writes it there. Also an answer that names nothing on purpose («Nothing matches this topic.»). */
 	| { readonly kind: "failed"; readonly title: string; readonly words: string; readonly detail: string }
-	/** Stopped by Max: nothing is shown. */
-	| { readonly kind: "stopped" };
+	/**
+	 * Nothing is shown: stopped by Max; or, with `filtered`, the answer is on the screen already (Find by topic turned the
+	 * topic filter on, and `funnelView` draws it), so no popup either.
+	 */
+	| { readonly kind: "stopped"; readonly filtered?: AssistantFiltered };
+
+/** What Find by topic's answer turned on: the topic over the screen and how many tasks it found (their trees shown). */
+export interface AssistantFiltered {
+	readonly title: string;
+	readonly topic: string;
+	readonly count: number;
+}
 
 /** The words of an answer's field for what the model missed, ready to draw. */
 export interface AssistantContextWords {
@@ -2515,6 +2536,8 @@ export interface PreparedQuestion {
 	readonly target: AssistantTarget | null;
 	readonly question: ModelQuestion;
 	readonly refs: Readonly<Record<string, string>>;
+	/** The text Max typed for it (`AssistantOffer.input`), trimmed; null for a row that asks none. */
+	readonly input: string | null;
 }
 
 /** A setting of the chosen model, as the Assistant page draws it. */
@@ -2602,9 +2625,12 @@ export interface AssistantService {
 	/**
 	 * A tap on a row whose offer is not `running`: runs it. Never stops anything: pressed while its run is under way, it
 	 * waits for that run's outcome and asks nothing again. One run at a time per button and target; another target is
-	 * another run. Rejects only for an action id no button has. `target` left out: `{ place: "more" }`.
+	 * another run. Rejects only for an action id no button has. `target` left out: `{ place: "more" }`. `input`: the text a
+	 * row with `input` asks for; one `acceptsInput` refuses resolves `stopped` at once, asking nothing.
 	 */
-	press(actionId: string, target?: AssistantTarget): Promise<AssistantOutcome>;
+	press(actionId: string, target?: AssistantTarget, input?: string): Promise<AssistantOutcome>;
+	/** Whether Enter in a row's text field runs it: some words in it. A row that asks no text takes anything. */
+	acceptsInput(actionId: string, text: string): boolean;
 	/**
 	 * A tap on a row whose offer is `running` (Stop): its run resolves `stopped` at once. Nothing under way (the answer came
 	 * while the menu stayed open): nothing happens, so a stale Stop never starts a call.
@@ -2614,7 +2640,7 @@ export interface AssistantService {
 	 * A tap on a row as its offer stands: `press` while it is not `running` (its outcome), Stop while it is (null). One
 	 * call for a frontend that draws `offers` and turns a tap into the row's own effect.
 	 */
-	tap(actionId: string, target?: AssistantTarget): Promise<AssistantOutcome> | null;
+	tap(actionId: string, target?: AssistantTarget, input?: string): Promise<AssistantOutcome> | null;
 	/** Stops every run, each resolving `stopped`: the plugin's unload. */
 	stopAll(): void;
 	/** Fires when `busy` or an offer changes, the chosen model included. Returns the unsubscribe. */
@@ -2629,7 +2655,7 @@ export interface AssistantService {
 	 * The first half of a run, for a host that asks the model itself (the iPhone app, later through the door): the question,
 	 * or the outcome when there is none to ask (no tasks, no model here). Stateless.
 	 */
-	prepare(actionId: string, target?: AssistantTarget): Promise<PreparedQuestion | AssistantOutcome>;
+	prepare(actionId: string, target?: AssistantTarget, input?: string): Promise<PreparedQuestion | AssistantOutcome>;
 	/** The second half: the model's reply read against the tasks as they are now. */
 	finish(prepared: PreparedQuestion, reply: ModelReply): Promise<AssistantOutcome>;
 
