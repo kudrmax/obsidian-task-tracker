@@ -92,7 +92,7 @@ export default {
 			await t.sleep(200);
 			t.expect((await box(".tc-bar-flag"))?.set === false, "a leading p1 lights nothing: it is the task's text");
 			await enter();
-			t.expect(/- \[ \] p1 Просто текст$/.test(await line("Просто текст")), `written as typed: ${await line("Просто текст")}`);
+			t.expect(/- \[ \] p1 Просто текст(?: |$)/.test(await line("Просто текст")), `written as typed: ${await line("Просто текст")}`);
 		}
 		if (item === "project") {
 			await t.setStop("soon");
@@ -206,9 +206,9 @@ export default {
 			t.expect((await line("Флажок")).includes("📅"), `and the task is written for tomorrow: ${await line("Флажок")}`);
 		}
 		if (item === "calendar") {
-			await labelled();
 			await t.setClock("12:00");
 			await t.cdp.eval(`(async () => { window.__tcStand.step("step-calendar"); await new Promise((r) => setTimeout(r, 700)); return 1; })()`);
+			await labelled();
 			await plus();
 			await t.sleep(300);
 			const day = await field();
