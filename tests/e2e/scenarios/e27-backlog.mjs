@@ -20,6 +20,8 @@ export default {
 		await t.setStop("inbox");
 		const title = await t.cdp.eval(`document.querySelector(".tc-backlog .tc-head-title")?.textContent ?? null`);
 		t.expect(title === "Backlog", `Backlog's half has its own title: ${title}`);
+		const gaps = await t.cdp.eval(`[...document.querySelectorAll(".tc-stage-head")].filter((head) => head.querySelector('.tc-head-title') && head.parentElement.querySelector('[data-list]')).map((head) => Math.round(head.parentElement.querySelector('[data-list]').getBoundingClientRect().top - head.querySelector('.tc-head-title').getBoundingClientRect().bottom))`);
+		t.expect(!!(await t.cdp.eval(`document.querySelector(".tc-backlog > .tc-stage-head")`)) && gaps.length > 1 && gaps.every((gap) => gap === gaps[0]), `Backlog's head is every column's head, its list as far under it: ${JSON.stringify(gaps)}`);
 		const backlog = (await t.oracle.tasks("Backlog")).map((task) => task.title);
 		const shown = await t.oracle.cards("backlog");
 		t.expect(shown.length > 0 && JSON.stringify(shown) === JSON.stringify(backlog.slice(0, shown.length)), `Backlog's half shows the file's Backlog from its top: ${JSON.stringify(shown.slice(0, 4))}`);

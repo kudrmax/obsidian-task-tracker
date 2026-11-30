@@ -81,7 +81,7 @@ export default {
 		if (t.platform === "desktop") {
 			await pick("All columns");
 			const heads = await titles();
-			t.expect(["Inbox", "Soon", "Today"].every((title) => heads.includes(title)) && (await t.cdp.eval(`!!document.querySelector(".tc-all-columns .tc-backlog-head")`)), `All columns: Inbox over Backlog, Soon and the day side by side (F16): ${JSON.stringify(heads)}`);
+			t.expect(["Inbox", "Soon", "Today"].every((title) => heads.includes(title)) && (await t.cdp.eval(`!!document.querySelector(".tc-all-columns .tc-backlog > .tc-stage-head")`)), `All columns: Inbox over Backlog, Soon and the day side by side (F16): ${JSON.stringify(heads)}`);
 			const widths = () => t.cdp.eval(`[...document.querySelectorAll(".tc-all-columns > .tc-stage-col:not(.is-timeline)")].map((el) => Math.round(el.getBoundingClientRect().width))`);
 			const even = await widths();
 			t.expect(even.length === 3 && Math.max(...even) - Math.min(...even) <= 1, `All columns: the three lists as wide each: ${JSON.stringify(even)}`);
