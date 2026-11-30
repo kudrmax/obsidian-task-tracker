@@ -12,7 +12,7 @@ const item = (extra: Partial<TaskItem> = {}): TaskItem => {
 	return onDay({ key: { section: "now", index: i, path: [], raw: `- [ ] T${i}` }, text: `T${i}`, status: "todo", dueDate: null, slot: null, reminder: "notification", repeat: null, open: true, repeatable: true, priority: null, subtasks: [], progress: null, parentText: null, description: null, group: null, list: extra.key?.section ?? "now", isSubtask: (extra.key?.path.length ?? 0) > 0, ...extra }, T);
 };
 const LEVELS = [{ prefix: "p1", color: "red" }] as const;
-const LABELS = [{ name: "Важное", color: "red" }] as const;
+const LABELS = [{ name: "Важное", color: "red", prefix: "" }] as const;
 const SURFACES: readonly Surface[] = ["taskMenu", "bulkMenu", "field", "fullScreen"];
 
 const shape = (model: TaskMenuModel) => model.layout.map(({ group, actions }) => [group, actions.map((a) => a.id)]);

@@ -538,6 +538,7 @@ const SETTINGS_CASES: readonly (readonly [string, ...unknown[]])[] = [
 	["renameLabel", 0, " Very fast "],
 	["recolourLabel", 0, "blue"],
 	["recolourLabel", 0, "clear"],
+	["setLabelPrefix", 0, "🔥"],
 	["removeLabel", 0],
 	["addLabel"],
 	["moveLabel", 0, 0],

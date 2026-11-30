@@ -115,7 +115,7 @@ class FakeTasks {
 	/** Columns that show other cards than `cards`. */
 	columns: Partial<Record<DropColumn, ListCard[]>> = {};
 	/** Labels the settings hold. */
-	labels: { name: string; color: "red" | "orange" }[] = [];
+	labels: { name: string; color: "red" | "orange"; prefix: string }[] = [];
 	/** What an edit answers with: the task as the file then has it. */
 	editAnswer: TaskItem | null = null;
 	/** The renames the view was told of: the text the task had, the text it has now. */
@@ -952,7 +952,7 @@ describe("QuickEntrySession", () => {
 
 	it("a field writing a section's name offers no shift, no marks, no repeat and no place; back to a task, it offers them again", () => {
 		const tasks = new FakeTasks(["A", "B"]);
-		tasks.labels = [{ name: "Важное", color: "red" }];
+		tasks.labels = [{ name: "Важное", color: "red", prefix: "" }];
 		const entry = tasks.entry();
 		entry.open(at(1));
 		const task = { indents: true, markable: true, repeatable: true, place: { kind: "now" } };
@@ -1051,8 +1051,8 @@ describe("QuickEntrySession", () => {
 		it("a label tapped goes on, tapped again comes off, the others kept", () => {
 			const tasks = new FakeTasks([]);
 			tasks.labels = [
-				{ name: "home", color: "red" },
-				{ name: "work", color: "orange" },
+				{ name: "home", color: "red", prefix: "" },
+				{ name: "work", color: "orange", prefix: "" },
 			];
 			const entry = tasks.entry();
 			entry.open(at(0));

@@ -67,7 +67,7 @@ describe("the labels' fills", () => {
 	});
 
 	it("give a card of several labels each colour's fill in its place, in both themes", () => {
-		const rules = priorityRules([{ name: "Свой", color: "#123456" }]);
+		const rules = priorityRules([{ name: "Свой", color: "#123456", prefix: "" }]);
 		expect(rules).toContain(`[data-label1="orange"] { --tc-label-fill-1: ${shadesOf("orange", "dark").fill}; }`);
 		expect(rules).toContain(`body.theme-light [data-label0="#123456"] { --tc-label-fill-0: ${shadesOf("#123456", "light").fill}; }`);
 	});
@@ -80,7 +80,7 @@ describe("a label of no colour", () => {
 		expect(tintOf("#123456")).toBe("#123456");
 		expect(tintOf(undefined)).toBeUndefined();
 		expect(tintOf("#12345" as never)).toBeUndefined();
-		const rules = priorityRules([{ name: "skip", color: "clear" }]);
+		const rules = priorityRules([{ name: "skip", color: "clear", prefix: "" }]);
 		expect(rules).not.toContain("clear");
 		expect(rules).toBe(priorityRules([]));
 	});

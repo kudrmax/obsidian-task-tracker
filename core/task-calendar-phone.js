@@ -2617,6 +2617,7 @@ ${line}`;
       google: { ...DEFAULT_SETTINGS.google, ...s.google ?? {} },
       groups: { ...DEFAULT_SETTINGS.groups, ...s.groups ?? {} },
       soonSplit: s.soonSplit === true,
+      labels: labelsOf(s.labels),
       labelPaint: labelPaintOf(s.labelPaint),
       resultMark: typeof s.resultMark === "string" ? s.resultMark : DEFAULT_SETTINGS.resultMark,
       cardHeight: sizeOf(s.cardHeight, CARD_HEIGHTS, DEFAULT_SETTINGS.cardHeight),
@@ -2650,6 +2651,10 @@ ${line}`;
   function sizeOf(saved, bounds, fallback) {
     if (typeof saved !== "number" || !Number.isFinite(saved)) return fallback;
     return Math.min(bounds.max, Math.max(bounds.min, Math.round(saved)));
+  }
+  function labelsOf(saved) {
+    if (!Array.isArray(saved)) return DEFAULT_SETTINGS.labels;
+    return saved.map((label) => ({ ...label, prefix: typeof label.prefix === "string" ? label.prefix : "" }));
   }
   function labelPaintOf(saved) {
     return LABEL_PAINTS.find((paint) => paint === saved) ?? DEFAULT_SETTINGS.labelPaint;
@@ -6951,6 +6956,9 @@ ${key.title}`.toLowerCase();
     recolourLabel(index, color) {
       return this.patchLabel(index, { color });
     }
+    setLabelPrefix(index, prefix) {
+      return this.patchLabel(index, { prefix });
+    }
     removeLabel(index) {
       return this.saveLabels(this.settings.labels.filter((_, i) => i !== index));
     }
@@ -6959,7 +6967,7 @@ ${key.title}`.toLowerCase();
       let n = labels.length + 1;
       while (labels.some((l) => l.name === `Label_${n}`)) n++;
       const color = PRIORITY_COLORS.find((c) => !labels.some((l) => l.color === c)) ?? PRIORITY_COLORS[0];
-      return this.saveLabels([...labels, { name: `Label_${n}`, color }]);
+      return this.saveLabels([...labels, { name: `Label_${n}`, color, prefix: "" }]);
     }
     moveLabel(from, to) {
       return this.saveLabels(moved(this.settings.labels, from, to));
@@ -9710,6 +9718,7 @@ ${key.title}`.toLowerCase();
     "setZoomLevels",
     "renameLabel",
     "recolourLabel",
+    "setLabelPrefix",
     "removeLabel",
     "addLabel",
     "moveLabel",

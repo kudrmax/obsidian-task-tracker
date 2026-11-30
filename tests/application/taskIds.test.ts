@@ -48,7 +48,7 @@ const FILE = [
 
 function setup(text = FILE) {
 	const store = new InMemoryTaskFileStore(text);
-	const settings = new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "Fast", color: "green" }] });
+	const settings = new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "Fast", color: "green", prefix: "" }] });
 	const identity = new TaskIdentity();
 	const history = new UndoHistory(store, identity);
 	const svc = new TaskServiceImpl(store, settings, clock, history, undefined, undefined, identity, true);

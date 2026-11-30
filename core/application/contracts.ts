@@ -2376,6 +2376,8 @@ export interface SettingsService {
 	renameLabel(index: number, title: string): Promise<void>;
 	/** Any of the form's `labelSwatches` or a code; `CLEAR_COLOR` makes the label paint nothing. */
 	recolourLabel(index: number, color: LabelColor): Promise<void>;
+	/** Saved as typed; the screen takes it trimmed (`prefixedTitle`), an empty one as none. */
+	setLabelPrefix(index: number, prefix: string): Promise<void>;
 	removeLabel(index: number): Promise<void>;
 	/** A new label `Label_<n>` no label has, in the first preset no label has (never clear). */
 	addLabel(): Promise<void>;

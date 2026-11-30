@@ -71,7 +71,7 @@ describe("shownChange", () => {
 		collapsedMarker: [{ collapsedMarker: "🗃" }, { tasks: true }],
 		labelTag: [{ labelTag: "tag" }, { tasks: true }],
 		priorities: [{ priorities: [{ prefix: "p1", color: "blue" }] }, { tasks: true, drawn: true }],
-		labels: [{ labels: [{ name: "Fast", color: "green" }] }, { tasks: true, drawn: true }],
+		labels: [{ labels: [{ name: "Fast", color: "green", prefix: "" }] }, { tasks: true, drawn: true }],
 		labelPaint: [{ labelPaint: "blend" }, { drawn: true }],
 		cardHeight: [{ cardHeight: before.cardHeight + 4 }, { cards: true }],
 		cardGap: [{ cardGap: before.cardGap + 2 }, { cards: true }],

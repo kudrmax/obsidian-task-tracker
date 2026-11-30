@@ -28,7 +28,7 @@ describe("the form's answers", () => {
 
 	it("reads a colour code typed and left: none for no colour or the one the level or label has", () => {
 		const shades = { red: "#FF453A", orange: "#FF9F0A", yellow: "#FFD60A", green: "#30D158", teal: "#40C8E0", blue: "#0A84FF" } as const;
-		const { svc } = service({ priorities: [{ prefix: "p1", color: "red" }], labels: [{ name: "A", color: "#123456" }] });
+		const { svc } = service({ priorities: [{ prefix: "p1", color: "red" }], labels: [{ name: "A", color: "#123456", prefix: "" }] });
 		expect(svc.typedColour("level", 0, "#ff453a", shades)).toBeNull();
 		expect(svc.typedColour("level", 0, "0a84ff", shades)).toBe("blue");
 		expect(svc.typedColour("level", 0, "nope", shades)).toBeNull();
@@ -140,24 +140,32 @@ describe("a label with no colour", () => {
 	});
 
 	it("is set by recolourLabel and kept by the form", async () => {
-		const { svc, now } = service({ labels: [{ name: "Skip", color: "red" }] });
+		const { svc, now } = service({ labels: [{ name: "Skip", color: "red", prefix: "" }] });
 		await svc.recolourLabel(0, CLEAR_COLOR);
-		expect(now().labels).toEqual([{ name: "Skip", color: "clear" }]);
-		expect(svc.form().labels).toEqual([{ name: "Skip", color: "clear" }]);
+		expect(now().labels).toEqual([{ name: "Skip", color: "clear", prefix: "" }]);
+		expect(svc.form().labels).toEqual([{ name: "Skip", color: "clear", prefix: "" }]);
+	});
+
+	it("keeps a prefix as typed, spaces and all, and Add label gives none", async () => {
+		const { svc, now } = service({ labels: [{ name: "Hot", color: "red", prefix: "" }] });
+		await svc.setLabelPrefix(0, "🔥 ");
+		expect(now().labels).toEqual([{ name: "Hot", color: "red", prefix: "🔥 " }]);
+		await svc.addLabel();
+		expect(now().labels[1].prefix).toBe("");
 	});
 
 	it("is never the colour Add label picks, even when every preset is taken", async () => {
-		const taken = ["red", "orange", "yellow", "green", "teal", "blue"].map((color, i) => ({ name: `L${i}`, color: color as PriorityLevel["color"] }));
-		const { svc, now } = service({ labels: [{ name: "Skip", color: CLEAR_COLOR }, ...taken] });
+		const taken = ["red", "orange", "yellow", "green", "teal", "blue"].map((color, i) => ({ name: `L${i}`, color: color as PriorityLevel["color"], prefix: "" }));
+		const { svc, now } = service({ labels: [{ name: "Skip", color: CLEAR_COLOR, prefix: "" }, ...taken] });
 		await svc.addLabel();
 		expect(now().labels[now().labels.length - 1].color).toBe("red");
-		const fresh = service({ labels: [{ name: "Skip", color: CLEAR_COLOR }] });
+		const fresh = service({ labels: [{ name: "Skip", color: CLEAR_COLOR, prefix: "" }] });
 		await fresh.svc.addLabel();
 		expect(fresh.now().labels[1].color).toBe("red");
 	});
 
 	it("an emptied code field writes nothing: the label keeps its colour, clear or not", () => {
-		const { svc } = service({ labels: [{ name: "Skip", color: CLEAR_COLOR }, { name: "Focus", color: "blue" }] });
+		const { svc } = service({ labels: [{ name: "Skip", color: CLEAR_COLOR, prefix: "" }, { name: "Focus", color: "blue", prefix: "" }] });
 		expect(svc.typedColour("label", 0, "", shades)).toBeNull();
 		expect(svc.typedColour("label", 1, "  ", shades)).toBeNull();
 		expect(svc.typedColour("label", 0, "#123456", shades)).toBe("#123456");
@@ -166,14 +174,14 @@ describe("a label with no colour", () => {
 
 describe("editing the labels", () => {
 	it("writes a name typed with spaces as one word of a tag, adds one in a colour no label has", async () => {
-		const { svc, now } = service({ labels: [{ name: "Важное", color: "red" }] });
+		const { svc, now } = service({ labels: [{ name: "Важное", color: "red", prefix: "" }] });
 		await svc.renameLabel(0, " Важное и срочное ");
 		await svc.addLabel();
-		expect(now().labels).toEqual([{ name: "Важное_и_срочное", color: "red" }, { name: "Label_2", color: "orange" }]);
+		expect(now().labels).toEqual([{ name: "Важное_и_срочное", color: "red", prefix: "" }, { name: "Label_2", color: "orange", prefix: "" }]);
 		await svc.moveLabel(1, 0);
 		await svc.recolourLabel(0, "#123456");
 		await svc.removeLabel(1);
-		expect(now().labels).toEqual([{ name: "Label_2", color: "#123456" }]);
+		expect(now().labels).toEqual([{ name: "Label_2", color: "#123456", prefix: "" }]);
 	});
 
 	it("writes a tag folder of one word only", async () => {

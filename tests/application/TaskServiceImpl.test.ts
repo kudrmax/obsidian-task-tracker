@@ -20,7 +20,7 @@ function unkeyed<S extends { readonly id: string }>(lists: Readonly<Record<strin
 }
 
 function withHomeLabel(): FakeSettingsStore {
-	return new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "home", color: "green" }] });
+	return new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "home", color: "green", prefix: "" }] });
 }
 
 function setup(text: string | null, settings = new FakeSettingsStore()) {
@@ -1464,7 +1464,7 @@ describe("TaskServiceImpl.screen", () => {
 });
 
 describe("labels", () => {
-	const labelled = () => new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "Важное", color: "red" }, { name: "Срочное", color: "orange" }] });
+	const labelled = () => new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "Важное", color: "red", prefix: "" }, { name: "Срочное", color: "orange", prefix: "" }] });
 
 	it("writes several tasks' labels at once and gives each task back as it then stands, its key fresh", async () => {
 		const { store, svc } = setup("## Now\n\n- [ ] A\n- [ ] p1 B\n- [ ] C #label/Важное\n", labelled());

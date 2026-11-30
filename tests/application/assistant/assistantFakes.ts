@@ -48,7 +48,7 @@ export const FILE = [
 	"",
 ].join("\n");
 
-export const SETTINGS: TaskCalendarSettings = { ...DEFAULT_SETTINGS, labels: [{ name: "Good_fun", color: "red" }] };
+export const SETTINGS: TaskCalendarSettings = { ...DEFAULT_SETTINGS, labels: [{ name: "Good_fun", color: "red", prefix: "" }] };
 
 /** A transport asked by hand: each question waits until the test replies, or stops when the signal says. */
 export class FakeTransport implements ModelTransport {

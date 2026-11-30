@@ -767,6 +767,7 @@ const SETTINGS_METHODS: readonly string[] = [
 	"setZoomLevels",
 	"renameLabel",
 	"recolourLabel",
+	"setLabelPrefix",
 	"removeLabel",
 	"addLabel",
 	"moveLabel",

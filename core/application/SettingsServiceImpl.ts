@@ -190,6 +190,10 @@ export class SettingsServiceImpl implements SettingsService {
 		return this.patchLabel(index, { color });
 	}
 
+	setLabelPrefix(index: number, prefix: string): Promise<void> {
+		return this.patchLabel(index, { prefix });
+	}
+
 	removeLabel(index: number): Promise<void> {
 		return this.saveLabels(this.settings.labels.filter((_, i) => i !== index));
 	}
@@ -199,7 +203,7 @@ export class SettingsServiceImpl implements SettingsService {
 		let n = labels.length + 1;
 		while (labels.some((l) => l.name === `Label_${n}`)) n++;
 		const color = PRIORITY_COLORS.find((c) => !labels.some((l) => l.color === c)) ?? PRIORITY_COLORS[0];
-		return this.saveLabels([...labels, { name: `Label_${n}`, color }]);
+		return this.saveLabels([...labels, { name: `Label_${n}`, color, prefix: "" }]);
 	}
 
 	moveLabel(from: number, to: number): Promise<void> {

@@ -172,8 +172,8 @@ describe("toItem with priority levels", () => {
 
 describe("toItem with labels", () => {
 	const RED = { prefix: "p1", color: "red" } as const;
-	const URGENT = { name: "Срочное", color: "orange" } as const;
-	const IMPORTANT = { name: "Важное", color: "red" } as const;
+	const URGENT = { name: "Срочное", color: "orange", prefix: "" } as const;
+	const IMPORTANT = { name: "Важное", color: "red", prefix: "" } as const;
 	const levels = itemLevels([RED], [IMPORTANT, URGENT]);
 	const markers = { ...M, priorities: ["p1"], labelTag: "label", labels: ["Важное", "Срочное"] };
 

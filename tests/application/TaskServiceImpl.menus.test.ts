@@ -8,7 +8,7 @@ import { InMemoryTaskFileStore } from "../fakes/InMemoryTaskFileStore";
 
 const T = "2026-10-30";
 const clock: Clock = { now: () => new Date(2026, 9, 30, 14, 20) };
-const labelled = () => new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "Важное", color: "red" }, { name: "Срочное", color: "orange" }] });
+const labelled = () => new FakeSettingsStore({ ...DEFAULT_SETTINGS, labels: [{ name: "Важное", color: "red", prefix: "" }, { name: "Срочное", color: "orange", prefix: "" }] });
 
 function setup(text: string) {
 	const store = new InMemoryTaskFileStore(text);
@@ -109,7 +109,7 @@ describe("the menu's model", () => {
 		const { svc } = setup("## Now\n\n- [ ] p1 A\n");
 		const menu = svc.menu((await svc.dayView(T)).list[0], "day", await screenOf(svc));
 		expect(menu.levels.tiles.map((t) => [t.level.prefix, t.on])).toEqual(DEFAULT_SETTINGS.priorities.map((l) => [l.prefix, l.prefix === "p1"]));
-		expect(menu.labels).toEqual({ tiles: [{ label: { name: "Важное", color: "red" }, on: false }, { label: { name: "Срочное", color: "orange" }, on: false }], disabled: true });
+		expect(menu.labels).toEqual({ tiles: [{ label: { name: "Важное", color: "red", prefix: "" }, on: false }, { label: { name: "Срочное", color: "orange", prefix: "" }, on: false }], disabled: true });
 		expect(menu.moves.map((m) => m.id)).toEqual(["tomorrow", "pick"]);
 	});
 

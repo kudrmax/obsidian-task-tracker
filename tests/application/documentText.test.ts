@@ -34,7 +34,7 @@ describe("documentText", () => {
 	it("readingKey follows what the file is read by, not how it is shown", () => {
 		const key = readingKey(DEFAULT_SETTINGS);
 		expect(readingKey({ ...DEFAULT_SETTINGS, slotMarker: "🕐" })).not.toBe(key);
-		expect(readingKey({ ...DEFAULT_SETTINGS, labels: [{ name: "Fast", color: "blue" }] })).not.toBe(key);
+		expect(readingKey({ ...DEFAULT_SETTINGS, labels: [{ name: "Fast", color: "blue", prefix: "" }] })).not.toBe(key);
 		expect(readingKey({ ...DEFAULT_SETTINGS, groups: { ...DEFAULT_SETTINGS.groups, presets: ["Night"] } })).not.toBe(key);
 		expect(readingKey({ ...DEFAULT_SETTINGS, longPressMs: 400, scrollToHour: 7, dayStartHour: 3 })).toBe(key);
 	});

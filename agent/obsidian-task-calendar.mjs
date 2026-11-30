@@ -960,8 +960,10 @@ function usableLabels(labels) {
   return labels.filter((label, i) => usableLabelName(label.name) && labels.findIndex((l) => l.name === label.name) === i);
 }
 function sameLabels(a, b) {
-  return a.length === b.length && a.every((label, i) => label.name === b[i].name && label.color === b[i].color);
+  return a.length === b.length && a.every((label, i) => label.name === b[i].name && label.color === b[i].color && label.prefix === b[i].prefix);
 }
+var EMOJI_ONLY = new RegExp("^(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}|[0-9#*]\\uFE0F?\\u20E3|\\p{Emoji_Modifier}|[\\u200D\\uFE0E\\uFE0F\\u{E0020}-\\u{E007F}])+$", "u");
+var HAS_EMOJI = new RegExp("\\p{Extended_Pictographic}|\\p{Regional_Indicator}|\\u20E3", "u");
 function usableLabelTag(tag) {
   return /^[^\s#/]+$/.test(tag);
 }
@@ -1034,6 +1036,7 @@ function settingsFrom(saved) {
     google: { ...DEFAULT_SETTINGS.google, ...s.google ?? {} },
     groups: { ...DEFAULT_SETTINGS.groups, ...s.groups ?? {} },
     soonSplit: s.soonSplit === true,
+    labels: labelsOf(s.labels),
     labelPaint: labelPaintOf(s.labelPaint),
     resultMark: typeof s.resultMark === "string" ? s.resultMark : DEFAULT_SETTINGS.resultMark,
     cardHeight: sizeOf(s.cardHeight, CARD_HEIGHTS, DEFAULT_SETTINGS.cardHeight),
@@ -1067,6 +1070,10 @@ function stringsOf(saved) {
 function sizeOf(saved, bounds, fallback) {
   if (typeof saved !== "number" || !Number.isFinite(saved)) return fallback;
   return Math.min(bounds.max, Math.max(bounds.min, Math.round(saved)));
+}
+function labelsOf(saved) {
+  if (!Array.isArray(saved)) return DEFAULT_SETTINGS.labels;
+  return saved.map((label) => ({ ...label, prefix: typeof label.prefix === "string" ? label.prefix : "" }));
 }
 function labelPaintOf(saved) {
   return LABEL_PAINTS.find((paint) => paint === saved) ?? DEFAULT_SETTINGS.labelPaint;
@@ -4978,6 +4985,9 @@ var SettingsServiceImpl = class {
   recolourLabel(index, color) {
     return this.patchLabel(index, { color });
   }
+  setLabelPrefix(index, prefix) {
+    return this.patchLabel(index, { prefix });
+  }
   removeLabel(index) {
     return this.saveLabels(this.settings.labels.filter((_, i) => i !== index));
   }
@@ -4986,7 +4996,7 @@ var SettingsServiceImpl = class {
     let n = labels.length + 1;
     while (labels.some((l) => l.name === `Label_${n}`)) n++;
     const color = PRIORITY_COLORS.find((c) => !labels.some((l) => l.color === c)) ?? PRIORITY_COLORS[0];
-    return this.saveLabels([...labels, { name: `Label_${n}`, color }]);
+    return this.saveLabels([...labels, { name: `Label_${n}`, color, prefix: "" }]);
   }
   moveLabel(from, to) {
     return this.saveLabels(moved(this.settings.labels, from, to));
@@ -12058,6 +12068,7 @@ var SETTINGS_METHODS = [
   "setZoomLevels",
   "renameLabel",
   "recolourLabel",
+  "setLabelPrefix",
   "removeLabel",
   "addLabel",
   "moveLabel",
