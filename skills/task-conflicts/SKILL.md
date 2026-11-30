@@ -1,6 +1,6 @@
 ---
 name: task-conflicts
-description: Resolves the conflict copies Obsidian Sync leaves beside Max's tasks file («TODOs Tasks (Conflicted copy iphone  202611301401).md»), with the read-only program obsidian-task-calendar's `conflicts` command. Use when Max says «разбери конфликты», «конфликты в задачах», «conflicted copy», or asks what the conflict copies are. Applies the obvious changes itself, asks Max about the rest one task at a time, and moves resolved copies to Obsidian's trash.
+description: Resolves the conflict copies Obsidian Sync leaves beside Max's tasks file («TODOs Tasks (Conflicted copy iphone  202611301401).md»), with the read-only program obsidian-task-calendar's `conflicts` command. Use when Max says «разбери конфликты», «конфликты в задачах», «conflicted copy», or asks what the conflict copies are. Applies the obvious changes itself, asks Max about the rest in one numbered table, and moves resolved copies to Obsidian's trash.
 ---
 
 # Conflict copies of the tasks file
@@ -44,18 +44,31 @@ lines in the copy, its subtasks and description included, when the copy has it. 
    - `added`: put `lines` as they are where `copy`'s `place` says, by the recipe for a new task there.
    - `removed`: take the task's line and everything under it out of the file.
    - `edited`, `subtasks`: replace the task's lines with `lines`.
-4. `ask`: ask Max about **one task at a time**, in Russian, in the screen's words. Say what each side did, then offer
-   numbered choices, for example:
-   > Задача «Позвонить бабушке». На iPhone: сделана. На маке: перенесена на 1 декабря. Что оставить?
-   > 1. Как на iPhone
-   > 2. Как на маке
-   > 3. Свой ответ
+4. `ask`: ask Max **all the questions at once, in one table**, in Russian, so he answers by numbers in one line
+   («1а 2а 3б»). Rules:
+   - **One row = one task.** Never merge tasks into one row, even when they look alike: each may get its own answer.
+     Several copies changing the same task are one row with more options.
+   - **Options are concrete values, never sides.** Not «как на iPhone / как на маке»: Max uses both and does not know
+     which device did what. Give what the task will be: the day and time («1 декабря, без времени», «сегодня в 18:00»),
+     done or open, repeating or not, the subtasks by name, the description, kept or removed.
+   - **Option а is always the tasks file as it is now** (`now`), so «а» everywhere means «ничего не менять». Then the
+     copy's version (`copy`), and one more column for each further copy of the same task.
+   - Only what differs between the options goes into the cells; no explanations, no file lines, emoji, file sections,
+     JSON fields, device names or dates of the copies.
+   - One short line before the table: how to answer. Nothing after it.
 
-   Name the device by `device` («на iPhone», «на рабочем маке»), the places and days as the `obsidian-task-calendar`
-   skill says («на четверг», «во входящих», «сделана»). Never show file lines, emoji, file sections or JSON fields. With
-   `base: null`, say that it is unknown which side changed it. Make what Max chose; «как на маке» changes nothing.
+   For example:
+
+   > Ответь строкой вида «1а 2б». Вариант **а** — оставить как сейчас.
+   >
+   > | № | Задача | а | б | в |
+   > |---|---|---|---|---|
+   > | 1 | Позвонить бабушке | 1 декабря, без времени | сегодня в 18:00 | — |
+   > | 2 | Выключить свет | сделана, больше не повторяется | каждый день, с сегодня в 00:40 | каждый день, с сегодня в 23:15 |
+
+   Make what Max chose; «а» changes nothing.
 5. Before each write, run `conflicts` again: the file may have changed meanwhile (Max works on it). Work from the fresh
-   answer. A change you made drops out of it; a question Max answered «как на маке» stays in it: don't ask it again.
+   answer. A change you made drops out of it; a question Max answered «а» stays in it: don't ask it again.
 6. When nothing is left of a copy (`apply` and `ask` both done, or both empty): move it to the trash.
 7. At the end, tell Max briefly what was applied by itself, what he decided, and how many copies went to the trash.
 
