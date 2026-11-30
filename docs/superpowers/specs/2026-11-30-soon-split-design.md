@@ -236,3 +236,14 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
     its arrows and Backlog's step down to 15 px (`--tc-font-title-narrow`, a container query on the list's column), so «This
     month» and «Today» stay whole at 700 px with Soon split; past that they end in «…». A section's name keeps the
     design's fade at the card's end, as a card's title does, not «…».
+39. swift: The app's Pick a Date sheet carries the core's place tiles (`TaskMenuModel.places`) above the calendar, as the
+    plugin's Pick a date does: glass buttons with the list's glyph over its name from the settings, the list the tasks
+    are in filled; four in one row (Soon whole), five in rows of three (decision 21). A tap is `tasks.sendTo`. The
+    glyphs come from one place in the app (`ListGlyph`) for the tab bar, the tiles and By project's marks.
+40. swift: A list's or part's name in the app's Settings is written when committed (Return, or the field left), never
+    per letter; a name `settings.refusedSectionName` refuses is not written, the field goes back to the name saved and
+    says the core's `words` under it in red footnote type, until the field is typed in again.
+41. swift: The ribbon's own moves (a tab, the ribbon settling on a place) have one owner, the scroll view's own animation
+    (`RibbonHeading` in `apple/Core`): a touch that stops one ends it, so nothing it headed for outlives it. Before, a
+    swipe that stopped a tab's glide left a SwiftUI settle animation and the tab's target alive, and the next tab tap
+    did nothing or stopped a place short (QA, 3 of 5).

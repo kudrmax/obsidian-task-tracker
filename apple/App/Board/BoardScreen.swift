@@ -394,11 +394,8 @@ struct Ribbon: View {
                 swipe.moved(within: stops)
                 toToday = CGFloat(columns.toToday(at: Double(x)))
                 // The selection moves along with the ribbon, whatever moves it; a tab's own scroll leaves it on the tab
-                // chosen until it arrives or a finger takes the ribbon.
-                if let target = swipe.tabTarget {
-                    if abs(x - target) < 0.5 { swipe.tabTarget = nil }
-                    return
-                }
+                // chosen until it comes to rest or a finger takes the ribbon.
+                if swipe.heading.target != nil { return }
                 let near = nearest(x, columns, funnel)
                 if near != model.place { model.place = near }
             }
@@ -415,14 +412,13 @@ struct Ribbon: View {
                         }
                         return
                     }
-                    // A touch that stops a tab's scroll on its way leaves the ribbon between two places: it goes on to the
-                    // nearer one, as a swipe would.
-                    // At rest the tab bar names where the ribbon stands, whatever moved it there.
+                    // At rest the tab bar names where the ribbon stands, whatever moved it there. A touch that stops a tab's
+                    // scroll on its way ends that move and leaves the ribbon between two places: it goes on to the nearer
+                    // one once the finger lifts, unless the finger takes it (`RibbonHeading`).
                     let near = nearest(offset, columns, funnel)
-                    let stop = stopOf(near, columns, funnel)
                     if !model.doneShown, model.place != near { model.place = near }
-                    if !model.doneShown, abs(offset - stop) > 0.5 {
-                        withAnimation(.smooth) { position.scrollTo(id: near, anchor: .leading) }
+                    if !model.doneShown, let stop = swipe.rest(at: offset) {
+                        swipe.settle(on: CGFloat(stop))
                         return
                     }
                 }
@@ -448,9 +444,8 @@ struct Ribbon: View {
                     // it is: a swipe begun while it runs starts from where the ribbon stands, never from a place an
                     // animation still carries it to.
                     let stop = stopOf(asked.place, columns, funnel)
-                    if let scroll = swipe.scroll {
-                        swipe.tabTarget = abs(scroll.contentOffset.x - stop) < 0.5 ? nil : stop
-                        scroll.setContentOffset(CGPoint(x: stop, y: scroll.contentOffset.y), animated: true)
+                    if swipe.scroll != nil {
+                        swipe.head(to: stop)
                     } else {
                         withAnimation(.smooth) { position.scrollTo(id: asked.place, anchor: .leading) }
                     }
@@ -718,12 +713,38 @@ final class RibbonSwipe: NSObject {
         scroll.panGestureRecognizer.addTarget(self, action: #selector(panned(_:)))
     }
 
-    /// Where a tab's scroll takes the ribbon, while it runs: the tab bar keeps the tab chosen meanwhile.
-    var tabTarget: CGFloat?
+    /// The ribbon's move no finger makes (a tab's, its settling on a place), while it runs: the tab bar keeps the tab
+    /// chosen meanwhile. The one owner of every such move: the scroll view's own animation, which a touch stops.
+    private(set) var heading = RibbonHeading()
+
+    /// The ribbon moves to `stop` by itself, as a tab asks.
+    func head(to stop: CGFloat) {
+        guard let scroll else { return }
+        heading.head(to: Double(stop), from: Double(scroll.contentOffset.x))
+        guard heading.target != nil else { return }
+        scroll.setContentOffset(CGPoint(x: stop, y: scroll.contentOffset.y), animated: true)
+    }
+
+    /// The ribbon came to rest at `offset`: the move under way is over; the place it should settle on, between two.
+    func rest(at offset: CGFloat) -> Double? {
+        heading.rest(at: Double(offset), in: paging)
+    }
+
+    /// The ribbon left between two places goes on to `stop` once no finger holds it; a finger that takes it meanwhile
+    /// swipes it instead.
+    func settle(on stop: CGFloat) {
+        guard let scroll else { return }
+        if scroll.isTracking {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.settle(on: stop) }
+            return
+        }
+        guard !scroll.isDragging, !scroll.isDecelerating, abs(scroll.contentOffset.x - stop) >= 0.5 else { return }
+        head(to: stop)
+    }
 
     @objc private func panned(_ pan: UIPanGestureRecognizer) {
         guard pan.state == .began, let scroll else { return }
-        tabTarget = nil
+        heading.taken()
         from = paging.start(at: Double(scroll.contentOffset.x), gliding: scroll.isDecelerating ? headedTo : nil)
     }
 
@@ -744,10 +765,11 @@ final class RibbonSwipe: NSObject {
     }
 
     /// Where the ribbon let go at `proposed` lands: one place at most from where the finger took it, as the core's
-    /// `swipeLanding` says; a scroll with no finger on it (a tab, the size changing) settles on the nearest place.
+    /// `swipeLanding` says; a scroll with no finger on it lands where the ribbon's own move heads, else on the nearest
+    /// place (the size changing).
     func landing(_ proposed: CGFloat, rule: (Double, Double, Double) -> Int) -> CGFloat {
         guard let scroll, scroll.panGestureRecognizer.state != .possible, let from, paging.stops.indices.contains(from) else {
-            return CGFloat(paging.stops[paging.nearest(Double(proposed))])
+            return CGFloat(heading.landing(Double(proposed), in: paging))
         }
         let speed = -Double(scroll.panGestureRecognizer.velocity(in: scroll).x) / 1000
         let landed = paging.landing(from: from, offset: Double(scroll.contentOffset.x), speed: speed, rule: rule)

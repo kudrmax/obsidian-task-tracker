@@ -264,17 +264,9 @@ final class ProjectsBoard {
         return BoardCard(item: painted.item, level: 0, branch: nil, due: due, repeats: painted.repeats, paint: painted.paint, parts: painted.parts, face: painted.face, stage: stage, id: card.id)
     }
 
-    /// A stage's symbol: the tab bar's for the funnel's lists, the archive box for Backlog.
+    /// A stage's symbol: the list's (`ListGlyph`), the sun for today.
     nonisolated static func symbol(_ stage: String) -> String {
-        switch stage {
-        case "today": "sun.max"
-        case "soon": "hourglass"
-        case "soonFar": "calendar"
-        case "soonNear": "hourglass"
-        case "inbox": "tray"
-        case "backlog": "archivebox"
-        default: "checkmark.circle"
-        }
+        ListGlyph.symbol(stage == "today" ? "now" : stage)
     }
 
     /// Something stands on the page above part `index`: a header, a card or a plate (an empty own part draws nothing).

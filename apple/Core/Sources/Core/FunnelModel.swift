@@ -36,7 +36,8 @@ public struct FunnelModel: Decodable, Hashable, Sendable {
     /// How many places split the screen in half: every one but the calendar's.
     public var halfStops: Int { stops.filter(\.halves).count }
 
-    /// The place whose left column is `column`: where the ribbon stands to show it at the screen's left edge.
+    /// The place whose stop has `column` at its left: the ribbon's scroll target for that column. Where to go to show a
+    /// list is the core's `days.funnelPlaceShowing`, never this.
     public func place(leftOf column: String) -> String? {
         stops.first { $0.columns.first == column }?.place
     }

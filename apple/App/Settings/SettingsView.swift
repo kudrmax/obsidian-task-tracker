@@ -252,7 +252,6 @@ struct SectionsPage: View {
     let plugin: PluginSettings
     @State private var names: [String] = []
     @State private var ungrouped = ""
-    @State private var lists: [String: String] = [:]
 
     var body: some View {
         Form {
@@ -300,16 +299,11 @@ struct SectionsPage: View {
         .toolbar { EditButton() }
         .onAppear(perform: fill)
         .onChange(of: plugin.form?.presets) { fill() }
-        .onChange(of: plugin.form?.sections) { fill() }
     }
 
     /// A list's heading, typed in its row; the row is labelled with the list's default name.
     private func listName(_ key: String) -> some View {
-        LabeledContent(Self.label(key)) {
-            TextField(Self.label(key), text: Binding(get: { lists[key] ?? "" }, set: { lists[key] = $0 }))
-                .multilineTextAlignment(.trailing)
-                .onSubmit { Task { await plugin.write("settings.setSection", [.string(key), .string(lists[key] ?? "")]) } }
-        }
+        ListNameRow(plugin: plugin, key: key, label: Self.label(key), saved: plugin.form?.sections[key] ?? "")
     }
 
     /// The label of a list's row, as the plugin's settings label it.
@@ -324,7 +318,6 @@ struct SectionsPage: View {
     private func fill() {
         names = plugin.form?.presets ?? []
         ungrouped = plugin.form?.ungrouped ?? ""
-        lists = plugin.form?.sections ?? [:]
     }
 }
 
@@ -570,6 +563,59 @@ struct PermissionRow: View {
             } else {
                 Button("Open Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
             }
+        }
+    }
+}
+
+/// A list's name, typed in its row and written once it is committed (Return, or the field left), never per letter. A
+/// name the core refuses (`settings.refusedSectionName`: a part's blank name, another list's name) is not written: the
+/// field goes back to the name saved and says why under it.
+private struct ListNameRow: View {
+    let plugin: PluginSettings
+    let key: String
+    let label: String
+    let saved: String
+    @State private var text = ""
+    @State private var refusal: String?
+    /// The name last committed, while its write runs: Return and the field left commit it once.
+    @State private var committing: String?
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            LabeledContent(label) {
+                TextField(label, text: $text)
+                    .multilineTextAlignment(.trailing)
+                    .focused($typing)
+                    .onSubmit(commit)
+            }
+            if let refusal {
+                Text(refusal)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.snappy, value: refusal)
+        .onAppear { text = saved }
+        .onChange(of: saved) { text = saved }
+        .onChange(of: typing) { if typing { refusal = nil } else { commit() } }
+    }
+
+    private func commit() {
+        let typed = text
+        guard typed != saved, typed != committing else { return }
+        committing = typed
+        Task {
+            defer { committing = nil }
+            if let words = await plugin.refusedName(key, typed) {
+                refusal = words
+                text = saved
+                return
+            }
+            refusal = nil
+            await plugin.write("settings.setSection", [.string(key), .string(typed)])
         }
     }
 }

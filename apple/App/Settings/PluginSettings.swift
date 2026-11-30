@@ -51,6 +51,13 @@ final class PluginSettings {
         return Color(UIColor.secondarySystemBackground.resolvedColor(with: traits))
     }
 
+    /// Why `name` can't name list `key` (`settings.refusedSectionName`), in the words the field shows; nil when it can.
+    func refusedName(_ key: String, _ name: String) async -> String? {
+        let board = board
+        let answer = try? await Task.detached { try board.read("settings.refusedSectionName", [.string(key), .string(name)], over: try board.files()) }.value
+        return answer?["words"].string
+    }
+
     func write(_ method: String, _ arguments: [JSONValue] = []) async {
         let board = board
         try? await Task.detached { try board.writeSettings(method, arguments) }.value

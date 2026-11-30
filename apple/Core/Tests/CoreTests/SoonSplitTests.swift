@@ -146,11 +146,39 @@ import Testing
         #expect(after.lists[.soonFar]?.cards.isEmpty == true)
     }
 
+    /// A found task: the ribbon goes where the core says its list shows, staying where it shows already.
+    @Test func aFoundTaskGoesWhereTheCoreShowsItsList() throws {
+        let board = board(split: true)
+        let showing = { (list: String, spot: String) -> String? in
+            try? board.read("days.funnelPlaceShowing", [.string(list), .string(spot)], over: board.settingsOnly()).string
+        }
+        #expect(showing("soonFar", "inbox") == "inbox")
+        #expect(showing("soonNear", "inbox") == "soonFar")
+        #expect(showing("soon", "calendar") == "soonNear")
+        #expect(showing("backlog", "soonNear") == "inbox")
+        let shown: [String]? = try? board.read("days.viewEntryLists", [.string("twoColumns"), .string("soonFar")], over: board.settingsOnly()).decode([String].self)
+        #expect(shown == ["soonFar", "soonNear"])
+        #expect(try board.read("days.funnelPlaceShowing", [.string("soon"), .string("inbox")], over: self.board(split: false).settingsOnly()).string == "inbox")
+    }
+
     @Test func theSettingsOfferTheSwitchAndThePartNames() throws {
         let board = board(split: false)
         let form: SettingsForm = try board.read("settings.form", over: board.settingsOnly())
         #expect(!form.soonSplit)
         #expect(form.soonPartOrder == ["soonFar", "soonNear"])
         #expect(form.sections["soonFar"] == "This month")
+    }
+}
+
+/// Decision 30: a Soon part renamed in the settings renames its heading in the tasks file, so its tasks stay in it.
+@Suite struct SoonPartRenameTests {
+    @Test func aPartRenamedKeepsItsTasks() throws {
+        let vault = FakeVault(SoonSplitTests.file)
+        vault.settings = #"{"soonSplit": true}"#
+        let core = try PhoneCore(script: Fixtures.phoneScript)
+        let board = TaskBoard(core: core, vault: vault, clock: { Fixtures.date(7, 9) })
+        try board.writeSettings("settings.setSection", [.string("soonNear"), .string("Next days")])
+        #expect(vault.text.contains("### Next days\n- [ ] Reply to Vanya"))
+        #expect(!vault.text.contains("### This week"))
     }
 }

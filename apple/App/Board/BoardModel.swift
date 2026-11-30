@@ -36,13 +36,21 @@ struct RibbonPlace: Hashable {
         self == .today ? String(localized: "Today") : funnel.names[key] ?? key
     }
 
-    /// The tab's glyph by the place's key: the tray; the hourglass for Soon, and for This week, the Soon close at hand,
-    /// the month's calendar for This month; the sun.
-    var symbol: String {
+    /// The tab's glyph: its list's (`ListGlyph`), the sun for the calendar's place.
+    var symbol: String { ListGlyph.symbol(key) }
+}
+
+/// Every list's glyph wherever the app names a list by a symbol (the tab bar, the place tiles, By project's stage marks):
+/// the tray, the archive box, the hourglass for Soon and for This week (the Soon close at hand), the month's calendar
+/// for This month, the sun for the day, the check for Done.
+enum ListGlyph {
+    static func symbol(_ key: String) -> String {
         switch key {
         case "inbox": "tray"
+        case "backlog": "archivebox"
         case "soon", "soonNear": "hourglass"
         case "soonFar": "calendar"
+        case "done": "checkmark.circle"
         default: "sun.max"
         }
     }
@@ -772,9 +780,9 @@ final class BoardModel {
         if place.kind == "day" {
             go(to: .today)
             if let date = place.date ?? snapshot?.today { await go(toDay: date) }
-        } else if let list = place.list, let key = funnelModel?.place(leftOf: list == "backlog" ? "inbox" : list) {
-            // The place whose left column holds the list: Inbox over Backlog, Soon, or either part of Soon split.
-            if key != "inbox" { shownDay = nil }
+        } else if let list = place.list, list != "done", let key: String = dayNow("days.funnelPlaceShowing", [.string(list), .string(self.place.key)]) {
+            // The place the core says shows the list from where the ribbon stands: it stays where the list shows already.
+            if key != RibbonPlace.inbox.key { shownDay = nil }
             go(to: RibbonPlace(key: key))
         }
         await reload()
@@ -872,6 +880,11 @@ final class BoardModel {
         try? board.rule(method, arguments)
     }
 
+    /// A `days.*` answer read at once over the settings alone: the rules that read Split Soon themselves.
+    func dayNow<T: Decodable>(_ method: String, _ arguments: [JSONValue]) -> T? {
+        try? board.read(method, arguments, over: board.settingsOnly())
+    }
+
     // MARK: Menus
 
     var menuScreen: JSONValue {
@@ -919,6 +932,12 @@ final class BoardModel {
 
     func postpone(_ items: [TaskItem], to date: String) async {
         await write("tasks.postponeAll", [keys(items), .string(date)])
+        endSelection()
+    }
+
+    /// A place tile of Pick a Date: the tasks go to that list as they are (`tasks.sendTo`).
+    func send(_ items: [TaskItem], to kind: String) async {
+        await write("tasks.sendTo", [keys(items), ["kind": .string(kind)]])
         endSelection()
     }
 
