@@ -36,8 +36,9 @@ private struct BoardSheets: ViewModifier {
     }
 }
 
-/// Pick a Date: the system calendar; a tap on a day moves the tasks there and closes. A task without a date opens with no
-/// day picked, so today is a tap like any other. Remove Due Date when the core offers it.
+/// Pick a Date: the lists the tasks may go to without a date (`TaskMenuModel.places`, the plugin's tiles), then the system
+/// calendar; a tap on a list or a day moves the tasks there and closes. A task without a date opens with no day picked, so
+/// today is a tap like any other. Remove Due Date when the core offers it.
 struct DateSheet: View {
     let items: [TaskItem]
     @Bindable var model: BoardModel
@@ -49,7 +50,13 @@ struct DateSheet: View {
 
     var body: some View {
         NavigationStack {
+            ScrollView {
             VStack(spacing: 16) {
+                if let places = menu?.places, !places.isEmpty {
+                    PlaceTiles(places: places, names: model.funnelModel?.names ?? [:]) { kind in
+                        Task { await model.send(items, to: kind); dismiss() }
+                    }
+                }
                 if ready {
                     DayCalendar(picked: due) { day in
                         guard let day else { return dismiss() }
@@ -62,9 +69,9 @@ struct DateSheet: View {
                         Task { await model.removeDue(items); dismiss() }
                     }
                 }
-                Spacer()
             }
             .padding(.horizontal)
+            }
             .navigationTitle("Pick a Date")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -330,5 +337,41 @@ private struct NewProjectAlert<Asked>: ViewModifier {
                 Text("A note of this name becomes the project.")
             }
             .onChange(of: asking != nil) { if asking != nil { name = "" } }
+    }
+}
+
+/// The lists a task may be sent to, as tiles: an icon over the list's name as the settings give it, the list the tasks are
+/// in filled. One row while they fit four abreast (Soon whole); Soon split's five in rows of three, as the plugin's.
+private struct PlaceTiles: View {
+    let places: [MenuPlace]
+    let names: [String: String]
+    let send: (String) -> Void
+
+    var body: some View {
+        let perRow = places.count <= 4 ? places.count : 3
+        Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+            ForEach(Array(stride(from: 0, to: places.count, by: perRow)), id: \.self) { start in
+                GridRow {
+                    ForEach(places[start..<min(start + perRow, places.count)], id: \.kind) { place in tile(place) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func tile(_ place: MenuPlace) -> some View {
+        let button = Button { send(place.kind) } label: {
+            VStack(spacing: 4) {
+                Image(systemName: ListGlyph.symbol(place.kind)).font(.system(size: 20))
+                Text(names[place.kind] ?? place.kind).font(.footnote).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: 52)
+        }
+        .accessibilityAddTraits(place.on ? .isSelected : [])
+        if place.on {
+            button.buttonStyle(.glassProminent)
+        } else {
+            button.buttonStyle(.glass).tint(.primary)
+        }
     }
 }

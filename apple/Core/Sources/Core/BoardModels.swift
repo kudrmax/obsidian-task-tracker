@@ -560,6 +560,15 @@ public struct TaskMenuModel: Decodable, Hashable, Sendable {
     public let project: MenuProject
     /// The Repeat row's value.
     public let `repeat`: RepeatRow
+    /// Pick a Date's list tiles (Inbox, Backlog, Soon or its two parts, Now), each on while every task goes there; none
+    /// for subtasks. A tap is `tasks.sendTo(keys, { kind })`.
+    public let places: [MenuPlace]
+}
+
+/// `TaskMenuModel.places`: a list a task may be sent to, on while every task of the menu goes there.
+public struct MenuPlace: Decodable, Hashable, Sendable {
+    public let kind: String
+    public let on: Bool
 }
 
 // MARK: Repeat

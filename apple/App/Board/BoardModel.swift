@@ -36,13 +36,21 @@ struct RibbonPlace: Hashable {
         self == .today ? String(localized: "Today") : funnel.names[key] ?? key
     }
 
-    /// The tab's glyph by the place's key: the tray; the hourglass for Soon, and for This week, the Soon close at hand,
-    /// the month's calendar for This month; the sun.
-    var symbol: String {
+    /// The tab's glyph: its list's (`ListGlyph`), the sun for the calendar's place.
+    var symbol: String { ListGlyph.symbol(key) }
+}
+
+/// Every list's glyph wherever the app names a list by a symbol (the tab bar, the place tiles, By project's stage marks):
+/// the tray, the archive box, the hourglass for Soon and for This week (the Soon close at hand), the month's calendar
+/// for This month, the sun for the day, the check for Done.
+enum ListGlyph {
+    static func symbol(_ key: String) -> String {
         switch key {
         case "inbox": "tray"
+        case "backlog": "archivebox"
         case "soon", "soonNear": "hourglass"
         case "soonFar": "calendar"
+        case "done": "checkmark.circle"
         default: "sun.max"
         }
     }
@@ -924,6 +932,12 @@ final class BoardModel {
 
     func postpone(_ items: [TaskItem], to date: String) async {
         await write("tasks.postponeAll", [keys(items), .string(date)])
+        endSelection()
+    }
+
+    /// A place tile of Pick a Date: the tasks go to that list as they are (`tasks.sendTo`).
+    func send(_ items: [TaskItem], to kind: String) async {
+        await write("tasks.sendTo", [keys(items), ["kind": .string(kind)]])
         endSelection()
     }
 
