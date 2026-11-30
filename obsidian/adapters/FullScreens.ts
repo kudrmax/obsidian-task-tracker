@@ -40,8 +40,8 @@ export class FullScreens {
 		const parent = item.parentKey?.id ? this.reader().item(item.parentKey.id) : null;
 		return {
 			id,
-			title: item.title,
-			parent: parent && { id: parent.id, title: parent.title },
+			title: item.shownTitle,
+			parent: parent && { id: parent.id, title: parent.shownTitle },
 			project: tree.project ? { name: tree.project.name, node: projectNodeOf(tree.project.name) } : null,
 			rows: tree.rows.map((row) => ({ id: row.item.id, depth: row.level, status: row.item.status, open: row.item.open })),
 			faces,

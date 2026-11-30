@@ -47,8 +47,8 @@ function sharedOf(model: CoreMenuModel<TaskMenuActionId> | CoreMenuModel<BulkAct
 export function menuModelOf(item: TaskItem, model: CoreMenuModel<TaskMenuActionId>, subtasks: readonly string[], names: ListNames, today: LocalDate, first: LocalDate): TaskMenuModel {
 	return {
 		...sharedOf(model, names, today, first),
-		title: item.title,
-		statusTitle: model.statusTasks[0]?.title ?? item.title,
+		title: item.shownTitle,
+		statusTitle: model.statusTasks[0]?.shownTitle ?? item.shownTitle,
 		reminders: model.reminders.map((row) => ({ kind: row.kind, checked: row.checked })),
 		peek: model.peek?.description ?? null,
 		peekTask: model.peek?.id ?? null,
