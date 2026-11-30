@@ -124,7 +124,10 @@ struct TaskMenu {
             case "project":
                 rows.append(projectPage)
             case "subtask" where single:
-                rows.append(.action(title: "Add Subtask", symbol: "arrow.turn.down.right", opens: true) { if inStack { model.entry.addSubtaskInStack(item) } else { model.entry.addSubtask(item) } })
+                let step = menu.subtaskOnStep ? menu.statusTasks.first : nil
+                rows.append(.action(title: "Add Subtask", symbol: "arrow.turn.down.right", opens: true) {
+                    if let step { model.stepSubtaskFor = StepSubtaskAsk(card: item, step: step) } else if inStack { model.entry.addSubtaskInStack(item) } else { model.entry.addSubtask(item) }
+                })
             default: break
             }
         }

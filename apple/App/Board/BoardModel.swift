@@ -337,6 +337,7 @@ final class BoardModel {
     var dateFor: [TaskItem]?
     var repeatFor: TaskItem?
     var newSection: TaskItem?
+    var stepSubtaskFor: StepSubtaskAsk?
     /// «New project…» picked on a Project page: the alert asks the name for these tasks or for the quick entry's field.
     var newProjectFor: NewProjectAsk?
     var fullScreen: [TaskItem] = []
@@ -944,6 +945,10 @@ final class BoardModel {
     func removeDue(_ items: [TaskItem]) async {
         await write("tasks.removeDue", [keys(items)])
         endSelection()
+    }
+
+    func stepSubtask(_ ask: StepSubtaskAsk, _ text: String) async {
+        await write("tasks.stepSubtask", [ask.card.key.json, .string(text)])
     }
 
     func toSection(_ items: [TaskItem], _ name: String?) async {
@@ -2229,4 +2234,10 @@ struct NewProjectAsk: Identifiable {
 
     let id = UUID()
     let target: Target
+}
+
+struct StepSubtaskAsk: Identifiable {
+    let card: TaskItem
+    let step: TaskItem
+    var id: String { card.id }
 }

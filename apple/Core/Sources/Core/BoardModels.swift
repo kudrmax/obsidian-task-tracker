@@ -566,6 +566,7 @@ public struct TaskMenuModel: Decodable, Hashable, Sendable {
     public let dueDate: String?
     public let sections: MenuSections?
     public let edits: [String]
+    public let subtaskOnStep: Bool
     public let reminders: [MenuReminder]
     public let remove: Removal?
     /// The Project row, drawn right after Section (where `edits` puts `"project"`).

@@ -75,4 +75,19 @@ import Testing
         let blue = try board.rule("rules.shadesOf", ["blue", "dark"], as: Shades.self)
         #expect(card.paint?.colors.map(\.dark) == [green, blue])
     }
+
+    /// Max, issue #71: Subtask on a folded card goes last under the step it shows; the task stays folded, showing it.
+    @Test func subtaskOnAFoldedCardGoesUnderItsShownStepAndTheCardShowsIt() throws {
+        let vault = vault()
+        let board = TaskBoard(core: core, vault: vault, projectsScreen: MemoryText(), clock: { Fixtures.date(7, 9) })
+        let snapshot = try board.snapshot(day: Self.day, measures: Self.measures, now: Fixtures.date(7, 9))
+        let cards = snapshot.lists.values.flatMap(\.cards)
+        let card = try #require(cards.first { $0.item.title == "Разобрать почту" })
+        #expect(try #require(snapshot.menus[card.item.id]).subtaskOnStep)
+        try board.write("tasks.stepSubtask", [card.item.key.json, "Позвонить"])
+        #expect(vault.text.contains("\t- [ ] Ответить Ане\n\t\t- [ ] Позвонить\n"))
+        let after = try board.snapshot(day: Self.day, measures: Self.measures, now: Fixtures.date(7, 9))
+        let folded = try #require(after.lists.values.flatMap(\.cards).first { $0.item.title == "Разобрать почту" })
+        #expect(folded.item.card.text == "Позвонить")
+    }
 }

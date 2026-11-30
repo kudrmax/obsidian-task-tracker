@@ -26,6 +26,17 @@ private struct BoardSheets: ViewModifier {
                 Button("Add") { if let item = model.newSection { Task { await model.toSection([item], text) } } }
             }
             .onChange(of: model.newSection?.id) { text = "" }
+            .alert("Add Subtask", isPresented: present(\.stepSubtaskFor), presenting: model.stepSubtaskFor) { ask in
+                TextField("Subtask", text: $text)
+                Button("Cancel", role: .cancel) {}
+                Button("Add") {
+                    let typed = text
+                    Task { await model.stepSubtask(ask, typed) }
+                }
+            } message: { ask in
+                Text("Under “\(ask.step.title)”")
+            }
+            .onChange(of: model.stepSubtaskFor?.id) { text = "" }
             .newProjectAlert(asking: $model.newProjectFor) { name, ask in
                 Task { await model.newProject(name, for: ask.target) }
             }
