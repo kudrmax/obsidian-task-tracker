@@ -1,4 +1,4 @@
-import { missingFileWords, bgAlphaFor, cardDue, type CalendarEvent, type CalendarService, type ColumnList, type DayEvents, type DayService, dayTitle, type DropColumn, dueLabel, durationParts, eventColors, eventHex, type LocalDate, type PerColumn, projectNodeOf, type ScreenView, type TaskItem, type TaskService, textParts, timeParts, type SourceStatus } from "../../core/application/contracts";
+import { missingFileWords, bgAlphaFor, cardDue, type CalendarEvent, type CalendarService, type ColumnList, type DayEvents, type DayService, dayTitle, type DropColumn, dueLabel, durationParts, eventColors, eventHex, type LocalDate, type PerColumn, projectNodeOf, type SectionKey, type ScreenView, type TaskItem, type TaskService, textParts, timeParts, type SourceStatus } from "../../core/application/contracts";
 import type { AllDayEvent, Block, CardFace, DayEvent, EventPaint, FunnelList, ListData, ListId, Row, ScreenData, DaySources, SourceRow } from "../ui/engine/port";
 
 /** What a screen of `date` is drawn from: the core's screen, its lists as `columnView` reads them, and the day's events. */
@@ -37,6 +37,11 @@ export class ScreenDrawing {
 	/** A column of `screen` as it draws: the one way a list is read here (`TaskService.columnView`). */
 	column(screen: ScreenView, column: DropColumn): ColumnList {
 		return this.tasks.columnView(screen, column);
+	}
+
+	/** A list's name as the settings name it (`TaskService.listName`). */
+	listName(list: SectionKey): string {
+		return this.tasks.listName(list);
 	}
 
 	listsOf(screen: ScreenView): Readonly<Record<FunnelList, ColumnList>> {

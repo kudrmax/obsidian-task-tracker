@@ -21,7 +21,10 @@ export type Column = StripColumn | "done";
 const SHOWN = 2;
 
 /** The funnel's strip and stops as the ribbon walks them: the core's `FunnelModel`, never listed here. */
-type StripModel = Pick<FunnelModel, "strip" | "stops">;
+type StripModel = Pick<FunnelModel, "strip" | "stops"> & Partial<Pick<FunnelModel, "names">>;
+
+/** A funnel's place that is also a list the core names (`FunnelModel.names`): Inbox and every Soon's. */
+type NamedPlace = Extract<FunnelPlace, keyof FunnelModel["names"]>;
 
 /**
  * The ribbon's strip as the core gives it (`FunnelModel`, Soon whole or split): its columns left to right, its stops,
@@ -160,7 +163,12 @@ export class Strip {
 	 */
 	stopFor(stop: Stop, placeShowing: PlaceShowing): Stop {
 		if (stop === "done" || this.stops.includes(stop)) return stop;
-		return stop === "soon" || stop === "soonFar" || stop === "soonNear" ? placeShowing(stop, stop) : "calendar";
+		return this.namesList(stop) ? placeShowing(stop, stop) : "calendar";
+	}
+
+	/** Whether `place` is a list the core's model names (its `names`), so the core can say where that list shows now. */
+	private namesList(place: FunnelPlace): place is NamedPlace {
+		return this.model.names !== undefined && place in this.model.names;
 	}
 
 	/** The first place the ribbon may stand at from `stop`: Done's while it stands there, else Inbox's; a swipe from Done leaves it for good. */
@@ -172,7 +180,9 @@ export class Strip {
 /**
  * Soon whole, as the core's funnel stands with Split Soon off: the strip the guarded tests of «one swipe, one place» and
  * «halves at Inbox and Soon» read through the free functions below (CLAUDE.md, «Behaviours Max had to ask for twice»).
- * The screen never draws it: it draws the core's (`Screen.strip`).
+ * The screen never draws it: it draws the core's (`Screen.strip`). It is written out here because those tests call the
+ * free functions without a strip and the engine runs no code of the core, so it cannot ask the core's `funnelModel` for
+ * it; `tests/ui/engine/stripModel.test.ts` checks it is the core's model with Split Soon off.
  */
 export const WHOLE = new Strip({
 	strip: ["inbox", "soon", "day", "timeline"],

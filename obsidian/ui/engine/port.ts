@@ -50,8 +50,8 @@ export interface CardFace {
 	readonly parts: readonly TextPart[];
 	/** Its subtasks are folded away under its card: a card peeks out under it in a list (F81). */
 	readonly folded: boolean;
-	/** By project's mark of its stage, in the date's place (F232); null elsewhere. */
-	readonly stage: StageMark | null;
+	/** By project's mark of its stage, in the date's place (F232), and the list's name it is read out by; null elsewhere. */
+	readonly stage: { readonly mark: StageMark; readonly name: string } | null;
 }
 
 /** A row of a list, top to bottom: a task's card at its depth (0 a task, 1 its subtask…), or a section's header. */
