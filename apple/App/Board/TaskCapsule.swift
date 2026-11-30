@@ -103,17 +103,6 @@ struct TaskCapsule: View {
             }
         }
         .background { ground.clipShape(.rect(cornerRadius: CardMetrics.radius)) }
-        .background(alignment: .bottom) {
-            // Its subtasks folded away: a card peeking out under it.
-            if card.item.collapsed {
-                ground
-                    .opacity(0.55)
-                    .clipShape(.rect(cornerRadius: CardMetrics.radius))
-                    .frame(height: base)
-                    .padding(.horizontal, 8)
-                    .offset(y: 4)
-            }
-        }
         .overlay {
             if ringed {
                 RoundedRectangle(cornerRadius: CardMetrics.radius + 2).stroke(Palette.accent(scheme), lineWidth: 2).padding(-2)
