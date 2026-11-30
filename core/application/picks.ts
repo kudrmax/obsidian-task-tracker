@@ -43,15 +43,16 @@ export function pickRun(picks: Picks, id: string, cards: readonly string[]): Pic
 }
 
 /**
- * A list card drawn at `from` tapped or clicked with `keys`; `cards` are its list's cards in order. In Select tasks a tap
- * picks it or lets it go; ⌘ does that, Shift picks a run while something is picked; a click on one of several picked opens
- * their menu; otherwise the picks go and the card's own menu opens.
+ * A list card drawn at `from` tapped or clicked with `keys`; `cards` are its list's cards in order. As in Finder, Shift
+ * picks the run from the card picked last (the first Shift-click just this card) and ⌘ picks one card or lets it go, in
+ * Select tasks or not; in Select tasks a plain tap does what ⌘ does. A click on one of several picked opens their menu;
+ * otherwise the picks go and the card's own menu opens.
  */
 export function tapPick(picks: Picks, id: string, from: MenuFrom, cards: readonly string[], keys: PickKeys): PickTap {
 	const pickable = canPick(from);
+	if (pickable && keys.shift && !keys.mod) return { took: true, picks: pickRun(picks, id, cards), opens: null };
 	if (picks.picking) return { took: true, picks: pickable ? togglePick(picks, id) : picks, opens: null };
 	if (pickable && keys.mod) return { took: true, picks: togglePick(picks, id), opens: null };
-	if (pickable && keys.shift && picks.picked.length > 0) return { took: true, picks: pickRun(picks, id, cards), opens: null };
 	if (picks.picked.includes(id) && picks.picked.length > 1) return { took: true, picks, opens: "bulk" };
 	return { took: false, picks: NO_PICKS, opens: "own" };
 }

@@ -7641,9 +7641,9 @@ function pickRun(picks, id, cards) {
 }
 function tapPick(picks, id, from, cards, keys) {
   const pickable = canPick(from);
+  if (pickable && keys.shift && !keys.mod) return { took: true, picks: pickRun(picks, id, cards), opens: null };
   if (picks.picking) return { took: true, picks: pickable ? togglePick(picks, id) : picks, opens: null };
   if (pickable && keys.mod) return { took: true, picks: togglePick(picks, id), opens: null };
-  if (pickable && keys.shift && picks.picked.length > 0) return { took: true, picks: pickRun(picks, id, cards), opens: null };
   if (picks.picked.includes(id) && picks.picked.length > 1) return { took: true, picks, opens: "bulk" };
   return { took: false, picks: NO_PICKS, opens: "own" };
 }

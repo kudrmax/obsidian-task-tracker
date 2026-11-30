@@ -43,7 +43,12 @@ describe("picking a run", () => {
 describe("a tap on a list card", () => {
 	it("in Select tasks picks the card or lets it go, whatever keys are held", () => {
 		expect(tapPick(picks([], null, true), "a", "inbox", CARDS, NONE)).toEqual({ took: true, picks: picks(["a"], "a", true), opens: null });
-		expect(tapPick(picks(["a"], "a", true), "a", "inbox", CARDS, SHIFT)).toEqual({ took: true, picks: picks([], null, true), opens: null });
+	});
+
+	it("in Select tasks picks the run with Shift from the card tapped last, as in Finder (Max, 11-30)", () => {
+		const one = picks(["b"], "b", true);
+		expect(tapPick(one, "e", "inbox", CARDS, SHIFT)).toEqual({ took: true, picks: picks(["b", "c", "d", "e"], "e", true), opens: null });
+		expect(tapPick(one, "b", "inbox", CARDS, SHIFT)).toEqual({ took: true, picks: one, opens: null });
 	});
 
 	it("in Select tasks takes a tap on a card it can't pick and changes nothing", () => {
@@ -60,8 +65,10 @@ describe("a tap on a list card", () => {
 		expect(tapPick(picks(["a"]), "c", "day", CARDS, SHIFT)).toEqual({ took: true, picks: picks(["a", "b", "c"], "c"), opens: null });
 	});
 
-	it("with Shift and nothing picked opens the card's own menu", () => {
-		expect(tapPick(NO_PICKS, "c", "day", CARDS, SHIFT)).toEqual({ took: false, picks: NO_PICKS, opens: "own" });
+	it("with Shift and nothing picked picks just this card, the next Shift-click runs from it", () => {
+		const first = tapPick(NO_PICKS, "b", "day", CARDS, SHIFT);
+		expect(first).toEqual({ took: true, picks: picks(["b"], "b"), opens: null });
+		expect(tapPick(first.picks, "d", "day", CARDS, SHIFT).picks).toEqual(picks(["b", "c", "d"], "d"));
 	});
 
 	it("on one of several picked opens the menu for them all, the picks kept", () => {
