@@ -1331,7 +1331,7 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 /* A label's row, on every width, in three lines: what it is (the grip, then the prefix and the name as a card shows them, the name taking the rest of the line); its colour (the circles across); the colour's code, the card it makes and the bin, as under a priority on the phone. */
 .tc-label-rows .setting-item.tc-level-row { flex-wrap: wrap; column-gap: var(--tc-space-8); row-gap: var(--tc-space-12); }
 .tc-level-rows.tc-label-rows .tc-level-row.setting-item .tc-swatches { order: 1; flex-basis: 100%; justify-content: space-between; }
-.tc-level-rows.tc-label-rows .tc-level-row.setting-item :is(.tc-level-hex, .tc-level-preview, .extra-setting-button:not(.tc-row-grip)) { order: 2; }
+.tc-level-rows.tc-label-rows .tc-level-row.setting-item :is(.tc-level-hex, .tc-level-preview, .extra-setting-button:not(.tc-row-grip, .tc-label-rename)) { order: 2; }
 
 .tc-card.has-snippet { height: auto; min-height: var(--tc-card-h); padding-top: var(--tc-space-6); padding-bottom: var(--tc-space-6); }
 .tc-card.is-found, .tc-block-card.is-found { box-shadow: var(--tc-ring-selected); }

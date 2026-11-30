@@ -992,6 +992,10 @@ function labelsOfText(text, tag, names) {
   });
   return labels.length === 0 ? { labels, text } : { labels, text: rest.replace(/\s{2,}/g, " ").trim() };
 }
+function renamedLabelTags(text, tag, from, to) {
+  if (!usableLabelTag(tag)) return text;
+  return text.replace(new RegExp(`(^|\\s)#${escapeRegExp(tag)}/${escapeRegExp(from)}(?=\\s|$)`, "g"), (_, space) => `${space}#${tag}/${to}`);
+}
 function labelTags(tag, labels) {
   return labels.map((name) => ` #${tag}/${name}`).join("");
 }
@@ -2222,6 +2226,13 @@ var TaskDocument = class _TaskDocument {
       return this.withRows(this.splice(i, 1, [{ line: `### ${to}`, tag: this.rows[i].tag }]));
     }
     return this;
+  }
+  /** Every tag of the label `from` written as `to`, in task lines and their notes alike. */
+  renamedLabel(from, to) {
+    const tag = this.markers.labelTag ?? "";
+    if (from === to) return this;
+    const rows = this.rows.map((row) => ({ ...row, line: renamedLabelTags(row.line, tag, from, to) }));
+    return rows.some((row, i) => row.line !== this.rows[i].line) ? this.withRows(rows) : this;
   }
   /** Soon is read in its two parts: the names give both. */
   soonSplit() {
@@ -4873,10 +4884,10 @@ var MARKER_ORDER = ["dueDateMarker", "slotMarker", "alarmSlotMarker", "liveSlotM
 var DAY_START_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 var DAY_START_CHOICES = DAY_START_HOURS.map((hour) => ({ hour, label: minutesToHHMM(hour * 60) }));
 var SettingsServiceImpl = class {
-  /** `headings`: the tasks file's, so a part renamed keeps its tasks; none, the setting alone (a host that renames them itself). */
-  constructor(store, headings = null) {
+  /** `file`: the tasks file, so a part or a label renamed keeps its tasks; none, the setting alone (a host that renames them itself). */
+  constructor(store, file = null) {
     this.store = store;
-    this.headings = headings;
+    this.file = file;
   }
   form() {
     const s = this.settings;
@@ -4939,7 +4950,7 @@ var SettingsServiceImpl = class {
     const from = this.settings.sections[key];
     const to = name.trim();
     if (to === "" || to === from) return;
-    const renamed = this.headings?.renameSoonPart(from, to);
+    const renamed = this.file?.renameSoonPart(from, to);
     if (renamed) await renamed;
     await this.store.update({ sections: { ...this.settings.sections, [key]: to } });
   }
@@ -4996,8 +5007,29 @@ var SettingsServiceImpl = class {
     const zoomLevels = parseZoomLevels(text);
     if (zoomLevels) await this.store.update({ zoomLevels });
   }
-  renameLabel(index, title) {
-    return this.patchLabel(index, { name: labelNameOf(title) });
+  refusedLabelName(index, title) {
+    const name = labelNameOf(title);
+    if (name === "") return "A label needs a name";
+    if (!usableLabelName(name)) return "A label's name can't have #";
+    const taken = this.settings.labels.find((label, i) => i !== index && label.name === name);
+    return taken ? `${title.trim()} already names a label` : null;
+  }
+  async renameLabel(index, title) {
+    const from = this.settings.labels[index]?.name;
+    const to = labelNameOf(title);
+    if (from === void 0 || to === from || this.refusedLabelName(index, title)) return;
+    const renamed = this.file?.renameLabelTags(from, to);
+    if (renamed) await renamed;
+    const labels = this.settings.labels.map((label, i) => i === index ? { ...label, name: to } : label);
+    await this.store.update({ labels, assistant: this.assistantWithLabel(from, to) });
+  }
+  /** The assistant's options that chose the label `from` (Best task's Label, Skip label) choosing it by its new name. */
+  assistantWithLabel(from, to) {
+    const assistant = this.settings.assistant;
+    const options = Object.fromEntries(
+      Object.entries(assistant.options).map(([action, chosen]) => [action, Object.fromEntries(Object.entries(chosen).map(([key, value]) => [key, value === from ? to : value]))])
+    );
+    return { ...assistant, options };
   }
   recolourLabel(index, color) {
     return this.patchLabel(index, { color });
@@ -11165,6 +11197,10 @@ var TaskServiceImpl = class {
   /** A part's heading renamed with its name in the settings (`SoonPartHeadings`): the tasks stay; no step of undo, which can't take the setting back. */
   async renameSoonPart(from, to) {
     await this.mutate((doc) => doc.renamedSoonPart(from, to), false);
+  }
+  /** A label's tags renamed with its name in the settings (`LabelTagRenames`): its tasks keep it; no step of undo, as above. */
+  async renameLabelTags(from, to) {
+    await this.mutate((doc) => doc.renamedLabel(from, to), false);
   }
   placementTitle(placement) {
     return this.reads.placementTitle(placement);
