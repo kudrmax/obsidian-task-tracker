@@ -24,13 +24,17 @@ node .claude/skills/obsidian-task-calendar/obsidian-task-calendar.mjs conflicts
 - `base`: the time of the version the copy started from; `null` when the vault has no history before the copy.
 - `stale: true`: the copy changed nothing since its base.
 - `apply`: the copy's changes to tasks the tasks file left alone since the base. Yours to make.
-- `ask`: the copy's changes to tasks the tasks file changed too, and otherwise; or, with `base: null`, every difference
-  from the tasks file. Max decides.
+- `ask`: the copy's changes to tasks the tasks file changed too, and otherwise, at about the same time; or, with
+  `base: null`, every difference from the tasks file. Max decides. A change the tasks file made later than the copy is
+  never here: the later decision wins, and the copy's change is left out. `nowChangedAt`: when the tasks file's side
+  was first saved (`null`: only the file has it yet).
 
 A change: `title`; `change`, one kind or a list of them: `added`, `removed`, `done`, `reopened`, `moved` (another
 place or day), `edited` (title, labels, priority, repeat, project), `subtasks` (subtasks or description); `base`,
 `copy`, `now` (the tasks file now): the task as `task <ref>` answers it, or `null` where it is not; `lines`: the task's
-lines in the copy, its subtasks and description included, when the copy has it. Only `now` has a `ref`.
+lines in the copy, its subtasks and description included, when the copy has it. Only `now` has a `ref`. `base` and
+`copy` are read at their own time (the base's, the copy's `at`): their `date` and `time` are the day and time the task
+had then («13 ноября в 18:00»), not today.
 
 ## How to resolve
 
@@ -53,8 +57,11 @@ lines in the copy, its subtasks and description included, when the copy has it. 
      done or open, repeating or not, the subtasks by name, the description, kept or removed.
    - **Option а is always the tasks file as it is now** (`now`), so «а» everywhere means «ничего не менять». Then the
      copy's version (`copy`), and one more column for each further copy of the same task.
+   - **Each row says when the copy's edit was made**, in the task's cell, by the copy's `at`: «Позвонить бабушке (правка
+     от 13 ноября)». Several copies in one row: the date in each of their cells instead.
+   - **Days and times are the real ones** the task had: «13 ноября в 18:00», never «сегодня» for a day that has passed.
    - Only what differs between the options goes into the cells; no explanations, no file lines, emoji, file sections,
-     JSON fields, device names or dates of the copies.
+     JSON fields or device names.
    - One short line before the table: how to answer. Nothing after it.
 
    For example:
@@ -63,8 +70,8 @@ lines in the copy, its subtasks and description included, when the copy has it. 
    >
    > | № | Задача | а | б | в |
    > |---|---|---|---|---|
-   > | 1 | Позвонить бабушке | 1 декабря, без времени | сегодня в 18:00 | — |
-   > | 2 | Выключить свет | сделана, больше не повторяется | каждый день, с сегодня в 00:40 | каждый день, с сегодня в 23:15 |
+   > | 1 | Позвонить бабушке (правка от 13 ноября) | 1 декабря, без времени | 13 ноября в 18:00 | — |
+   > | 2 | Выключить свет | сделана, больше не повторяется | правка от 17 ноября: каждый день, с 17 ноября в 00:40 | правка от 18 ноября: каждый день, с 18 ноября в 23:15 |
 
    Make what Max chose; «а» changes nothing.
 5. Before each write, run `conflicts` again: the file may have changed meanwhile (Max works on it). Work from the fresh
