@@ -14,11 +14,17 @@ interface Unit {
 	readonly name: string;
 	/** All of it as the screen shows it today, its place included: two units alike in this are the same state of a task. */
 	readonly whole: string;
+	/** Its status, place, own fields and nested lines apart: what a copy changed of it, and whether the file has that. */
+	readonly aspects: Aspects;
 	readonly lines: readonly string[];
 	readonly today: LocalDate;
 }
 
 type Pairs = ReadonlyMap<Unit, Unit>;
+
+const ASPECTS = ["status", "place", "text", "priority", "labels", "projects", "repeat", "reminder", "collapsed", "nested"] as const;
+
+type Aspects = Readonly<Record<(typeof ASPECTS)[number], string>>;
 
 /**
  * Conflict copies of the tasks file against the file and its history. Every text is read as the plugin reads it today, so
@@ -70,15 +76,16 @@ export class SyncConflicts implements ConflictRules {
 		const changes: ConflictChange[] = [];
 		for (const was of b) {
 			const copy = bc.get(was) ?? null;
-			const now = bn.get(was) ?? null;
-			if (copy?.whole === was.whole || copy?.whole === now?.whole) continue;
+			if (copy?.whole === was.whole) continue;
+			const now = closer(copy ?? was, bn.get(was) ?? null, copy === null ? null : (cn.get(copy) ?? null));
+			if (now === null ? copy === null : copy !== null && has(now, was, copy)) continue;
 			changes.push(change(now?.whole === was.whole ? "apply" : "ask", was, copy, now));
 		}
 		const based = new Set(bc.values());
 		for (const copy of c) {
 			if (based.has(copy)) continue;
 			const now = cn.get(copy) ?? null;
-			if (now?.whole === copy.whole) continue;
+			if (now !== null && (now.whole === copy.whole || (now.name === copy.name && now.aspects.status === copy.aspects.status))) continue;
 			changes.push(change(now === null ? "apply" : "ask", null, copy, now));
 		}
 		return changes;
@@ -110,8 +117,19 @@ export class SyncConflicts implements ConflictRules {
 function unitOf(entry: TaskEntry, today: LocalDate): Unit {
 	const { task } = entry;
 	const lines = [entry.raw, ...task.children];
-	const fields = [task.statusChar, task.text, task.priority, task.labels, task.projects, task.repeat?.format() ?? null, task.reminder, task.collapsed, task.children];
-	return { entry, name: task.text, whole: JSON.stringify([entry.section, entry.group, ...fields, ...when(task, today)]), lines, today };
+	const aspects: Aspects = {
+		status: task.statusChar,
+		place: JSON.stringify([entry.section, entry.group, ...when(task, today)]),
+		text: task.text,
+		priority: task.priority ?? "",
+		labels: JSON.stringify(task.labels),
+		projects: JSON.stringify(task.projects),
+		repeat: task.repeat?.format() ?? "",
+		reminder: task.reminder,
+		collapsed: String(task.collapsed),
+		nested: JSON.stringify(task.children),
+	};
+	return { entry, name: task.text, whole: JSON.stringify(ASPECTS.map((k) => aspects[k])), aspects, lines, today };
 }
 
 /**
@@ -136,8 +154,10 @@ function pair(one: readonly Unit[], two: readonly Unit[]): Pairs {
 		for (const u of two) if (!taken.has(u)) waiting.set(key(u), [...(waiting.get(key(u)) ?? []), u]);
 		for (const u of one) {
 			if (pairs.has(u)) continue;
-			const match = waiting.get(key(u))?.shift();
-			if (match === undefined) continue;
+			const candidates = waiting.get(key(u)) ?? [];
+			if (candidates.length === 0) continue;
+			const match = candidates.reduce((best, c) => (kinship(u, c) > kinship(u, best) ? c : best));
+			candidates.splice(candidates.indexOf(match), 1);
 			pairs.set(u, match);
 			taken.add(match);
 		}
@@ -156,6 +176,29 @@ function pair(one: readonly Unit[], two: readonly Unit[]): Pairs {
 		}
 	}
 	return pairs;
+}
+
+/**
+ * How close a task of the same title is: open or closed alike first, so an open repeat never takes one of its done copies
+ * in Done while its open one is there; then in the same list. The first in file order among equals.
+ */
+function kinship(a: Unit, b: Unit): number {
+	const open = isOpen(a.entry.task.status) === isOpen(b.entry.task.status) ? 2 : 0;
+	return open + (a.entry.section === b.entry.section ? 1 : 0);
+}
+
+/**
+ * The file's side of a task: the task found from the base's version or from the copy's, whichever is closer kin to the
+ * copy's (open or closed alike, then the same list); the base's on a tie.
+ */
+function closer(to: Unit, fromBase: Unit | null, fromCopy: Unit | null): Unit | null {
+	if (fromBase === null || fromCopy === null) return fromBase ?? fromCopy;
+	return kinship(to, fromCopy) > kinship(to, fromBase) ? fromCopy : fromBase;
+}
+
+/** The file already has what the copy changed of the task: every aspect the copy changed is the copy's in the file too. */
+function has(now: Unit, was: Unit, copy: Unit): boolean {
+	return ASPECTS.every((k) => was.aspects[k] === copy.aspects[k] || now.aspects[k] === copy.aspects[k]);
 }
 
 function change(verdict: ConflictChange["verdict"], base: Unit | null, copy: Unit | null, now: Unit | null): ConflictChange {

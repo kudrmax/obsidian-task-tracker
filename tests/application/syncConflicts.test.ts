@@ -183,4 +183,41 @@ describe("a copy's changes", () => {
 			[["removed"], "New on the Mac"],
 		]);
 	});
+
+	it("leaves out an edit the tasks file has too: a recording transcribed into its text on both sides", () => {
+		const base = edit(BASE, "- [ ] Read book", "- [ ] Recording 0012 #transcribe");
+		const copy = edit(BASE, "- [ ] Read book", "- [ ] Позвонить в банк и спросить про карту");
+		const now = edit(NOW_FILE, "- [ ] Read book", "- [ ] Позвонить в банк и спросить про карту");
+		expect(conflicts().changes(base, copy, now)).toEqual([]);
+	});
+
+	it("compares an edit with the task the tasks file has under the copy's title, the open one before a done one", () => {
+		const base = edit(BASE, "- [ ] Read book", "- [ ] Заполнить [[Причины]]");
+		const copy = edit(BASE, "- [ ] Read book", "- [ ] Заполнить [[noAI - Причины]] 📅 2026-12-05");
+		const now = edit(edit(NOW_FILE, "- [ ] Read book", "- [ ] Заполнить [[noAI - Причины]] 📅 2026-12-02"), "## Done\n\n", "## Done\n\n- [x] Заполнить [[noAI - Причины]]\n");
+		const changes = conflicts().changes(base, copy, now);
+		expect(changes).toHaveLength(1);
+		expect(changes[0]).toMatchObject({ verdict: "ask", base: { title: "Заполнить Причины" }, now: { status: "todo", key: { section: "now" } } });
+	});
+
+	it("takes the open task of a repeat for the file's side, never a done copy of it in Done", () => {
+		const repeat = (line: string) => (text: string) => edit(text, "- [ ] Read book", line);
+		const base = repeat("- [ ] Выключить свет 📌 2026-11-30 22:30 🔁 every day")(BASE);
+		const copy = repeat("- [ ] Выключить свет 📌 2026-11-30 23:00 🔁 every day")(BASE);
+		const now = edit(repeat("- [ ] Выключить свет 📌 2026-11-30 22:30 🔁 every day")(NOW_FILE), "## Done\n\n", "## Done\n\n- [x] Выключить свет 📅 2026-11-29\n- [x] Выключить свет 📅 2026-11-28\n");
+		expect(conflicts().changes(base, copy, now)).toMatchObject([{ verdict: "apply", kinds: ["moved"], now: { status: "todo", key: { section: "now" } } }]);
+	});
+
+	it("leaves out an edit the tasks file has, though the Mac moved the task since and gave it a repeat and a subtask", () => {
+		const base = edit(BASE, "- [ ] Read book", "- [ ] Recording 0012 #transcribe");
+		const copy = edit(BASE, "- [ ] Read book", "- [ ] Позвонить в банк");
+		const now = edit(edit(NOW_FILE, "#### Evening\n- [ ] Read book\n", "#### Evening\n"), "- [ ] Fix bike\n", "- [ ] Позвонить в банк 📁 🔁 every day\n\t- [ ] Найти номер\n- [ ] Fix bike\n");
+		expect(conflicts().changes(base, copy, now)).toEqual([]);
+	});
+
+	it("leaves out a task the phone added that the tasks file has under its title, open as well", () => {
+		const copy = edit(BASE, "- [ ] Idea\n", "- [ ] Idea\n- [ ] Сайт маме 📌 2026-11-30 22:30\n");
+		expect(conflicts().changes(BASE, copy, edit(NOW_FILE, "- [ ] Idea\n", "- [ ] Idea\n- [ ] Сайт маме 📅 2026-12-01\n"))).toEqual([]);
+		expect(conflicts().changes(BASE, copy, edit(NOW_FILE, "## Done\n\n", "## Done\n\n- [x] Сайт маме\n"))).toMatchObject([{ verdict: "ask", kinds: ["added"], now: { status: "done" } }]);
+	});
 });
