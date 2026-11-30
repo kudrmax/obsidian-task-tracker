@@ -280,15 +280,17 @@ describe("the menu's fields and the plus, in the store", () => {
 		expect(store.getState().shown.cards[id].title).toBe(title);
 	});
 
-	/** Max, 2026-11-20: waiting out a double click felt like lag; double click is withdrawn, a click opens the menu at once. */
-	it("a click opens the task's menu at once; a second click does nothing more: rename is the menu's", async () => {
+	/** Max, 2026-11-30: a double click on a task renames it again; its first click opens the menu at once (no wait, the menu flashes). */
+	it("a click opens the task's menu at once; a double click's second press on it renames the task", async () => {
 		const { store } = await screen();
 		const id = firstInbox(store);
 		store.getState().openMenu(id, "list", false);
 		expect(layerOf(store.getState().layers, "menu")?.id).toBe(id);
-		store.getState().openMenu(id, "list", false);
-		expect(layerOf(store.getState().layers, "menu")?.id).toBe(id);
 		expect(store.getState().entry).toBeNull();
+		expect(store.getState().renameOnDoubleClick()).toBe(true);
+		expect(store.getState().entry).toMatchObject({ renaming: id, stack: false });
+		expect(layerOf(store.getState().layers, "menu")).toBeFalsy();
+		expect(store.getState().renameOnDoubleClick()).toBe(false);
 	});
 
 	it("Escape with a bar's panel open closes the panel alone; a new field opens with none (the audit's 6, 7)", async () => {

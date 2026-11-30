@@ -3,13 +3,12 @@ import { menuNow } from "../lib/menu.mjs";
 
 /**
  * E4, the mouse on a task (the audit's findings 1–3 and 16): a click on a list's card, a calendar's block or a card of a
- * calendar menu's stack opens its menu at once, a right click too; a double click on a task renames nothing (withdrawn by
- * Max, 2026-11-20: the wait it needs felt like lag; Rename is the menu's). A double click on a list's free room still opens
- * a new task's field at its end.
+ * calendar menu's stack opens its menu at once, a right click too; a double click on a task renames it (Max, 2026-11-30:
+ * the menu flashes first, no click waits). A double click on a list's free room opens a new task's field at its end.
  */
 export default {
 	name: "e17-menu-mouse",
-	features: ["E4: the mouse on a task: a click opens its menu, a right click too (double click withdrawn, Max 2026-11-20)"],
+	features: ["E4: the mouse on a task: a click opens its menu, a right click too, a double click renames (Max 2026-11-30)"],
 	platforms: ["desktop"],
 	cases: ["two clicks", "right click", "free room"],
 	async run(t, item) {
@@ -18,7 +17,7 @@ export default {
 			await t.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: p.x, y: p.y, button: "left", buttons: 1, clickCount: count });
 			await t.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: p.x, y: p.y, button: "left", buttons: 0, clickCount: count });
 		};
-		const field = () => t.cdp.eval(`(() => { const f = document.activeElement; if (!f?.isContentEditable) return null; const row = f.closest(".tc-quick-row"); return { text: f.textContent, renaming: row.dataset.renaming ?? null, selected: getSelection().toString() }; })()`);
+		const field = () => t.cdp.eval(`(() => { const f = document.activeElement; if (!f?.isContentEditable) return null; const row = f.closest(".tc-quick-row"); return { text: f.textContent, renaming: row?.dataset.renaming ?? null, selected: getSelection().toString() }; })()`);
 		const escape = async () => {
 			await t.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
 			await t.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
@@ -64,7 +63,7 @@ export default {
 			t.expect(f && f.list === "soon" && f.last && f.renaming === null, `a double click on Soon's free room opens a new task's field at its end: ${JSON.stringify(f)}`);
 			return;
 		}
-		/** Max, 2026-11-20: double click withdrawn for now (the wait it needs felt like lag): a click opens the menu at once; a second quick click renames nothing (it lands on the menu or its backdrop). */
+		/** Max, 2026-11-30: a click opens the menu at once; a second quick click (on the menu or its backdrop) renames the task. */
 		const opened = () => t.cdp.eval(`!!document.querySelector(".tc-menu-block")`);
 		const twice = async (p, what) => {
 			await press(p, 1);
@@ -72,7 +71,8 @@ export default {
 			t.expect(await opened(), `${what}: the first click opens the menu at once`);
 			await press(p, 2);
 			await t.sleep(400);
-			t.expect((await field()) === null, `${what}: the second click renames nothing`);
+			const f = await field();
+			t.expect(f !== null && f.renaming !== null && !(await opened()), `${what}: the second click renames the task: ${JSON.stringify(f)}`);
 			await escape();
 		};
 		await t.setStop("soon");
@@ -88,6 +88,7 @@ export default {
 		await t.sleep(40);
 		await press(stackCard, 2);
 		await t.sleep(400);
-		t.expect((await field()) === null, "two quick clicks on a stack's card rename nothing");
+		const sf = await field();
+		t.expect(sf !== null && sf.text.includes("Заказать машину"), `a double click on a stack's card renames it in the menu: ${JSON.stringify(sf)}`);
 	},
 };

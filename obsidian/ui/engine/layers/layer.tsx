@@ -66,10 +66,10 @@ export type LayerHandle = ReturnType<typeof useLayer>;
  * Where a layer is drawn: portalled into `root` (the view's own document, so a pop-out window draws its own; none: in
  * place, as the full screen and the phone's search), over its dimmed backdrop when `backdrop` gives its motion class.
  */
-export function LayerFrame({ root, backdrop, children }: { readonly root: HTMLElement | null; readonly backdrop: string | null; readonly children: ReactNode }) {
+export function LayerFrame({ root, backdrop, backdropProps, children }: { readonly root: HTMLElement | null; readonly backdrop: string | null; readonly backdropProps?: HTMLProps<HTMLDivElement>; readonly children: ReactNode }) {
 	const drawn = (
 		<>
-			{backdrop === null ? null : <FloatingOverlay className={`tc-backdrop tc-menu-layer${backdrop}`} {...pressMark("layer")} />}
+			{backdrop === null ? null : <FloatingOverlay className={`tc-backdrop tc-menu-layer${backdrop}`} {...backdropProps} {...pressMark("layer")} />}
 			{children}
 		</>
 	);
