@@ -173,3 +173,7 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
     whole's four; Soon split's five go in rows of three as the levels' tiles do (five: three and two; with the quick
     entry's Date six: three and three). In one row of five on the phone «This month» was drawn at 9 px and «Backlog» at
     7.5 px; in rows each name is whole at or near the tile's own size.
+22. obsidian: All columns with four lists in a narrow Mac window (700 pt: lists of 118) drew the day's title under its
+    right arrow: the arrows' row kept the ribbon's padding while the column's head had All columns' own, and the title,
+    a flex box, never cut with «…». The day's arrows take the head's padding in All columns, the title stops before the
+    right arrow and ends in «…» when it is too long (no change where it fits).

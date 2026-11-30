@@ -1505,11 +1505,12 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
  */
 .tc-day-nav { position: absolute; top: 0; left: 0; right: 0; height: var(--tc-day-row); box-sizing: border-box; padding: var(--tc-column-pad-ribbon); display: flex; align-items: center; gap: var(--tc-space-2); }
 .tc-day-nav:not(.is-standing) { pointer-events: none; }
+.tc-all-columns .tc-day-nav { padding: var(--tc-column-pad-near); }
 .tc-day-nav > button.tc-arrow { width: var(--tc-arrow-narrow); height: var(--tc-day-row); flex: none; pointer-events: auto; }
 .tc-day-nav > .tc-arrow svg { width: var(--tc-chevron); height: var(--tc-chevron); stroke-width: var(--tc-stroke-chevron); }
 .tc-day-nav-title { min-width: 0; padding: 0 var(--tc-space-4); font-size: var(--tc-font-title); font-weight: var(--tc-weight-bold); white-space: nowrap; overflow: hidden; visibility: hidden; }
-.tc-slide > .tc-stage-head > .tc-head-title { margin-left: calc(var(--tc-lead) + var(--tc-arrow-narrow) + var(--tc-space-2)); padding: 0; }
-.tc-head-title > button.tc-day-title { max-width: 100%; height: 100%; padding: 0 var(--tc-space-4); border-radius: var(--tc-radius-text-btn); color: var(--tc-text); font-weight: var(--tc-weight-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc-slide > .tc-stage-head > .tc-head-title { margin-left: calc(var(--tc-lead) + var(--tc-arrow-narrow) + var(--tc-space-2)); margin-right: calc(var(--tc-arrow-narrow) + var(--tc-space-2)); padding: 0; }
+.tc-head-title > button.tc-day-title { display: block; max-width: 100%; height: 100%; line-height: inherit; padding: 0 var(--tc-space-4); border-radius: var(--tc-radius-text-btn); color: var(--tc-text); font-weight: var(--tc-weight-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Over the calendar (Rows): the arrows and the day's title standing in the calendar's head row. */
 .tc-day-nav.is-standing { position: relative; padding: 0; flex: 1 1 auto; min-width: 0; }
 .tc-day-nav.is-standing > .tc-head-title { padding: 0; }
