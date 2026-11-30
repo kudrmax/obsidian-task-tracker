@@ -218,6 +218,17 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
     with `split` handed in (those keep answering).
 34. backend: Soon's undated tasks (`soonWithoutDateView`) and the assistant's Soon column list This month before This
     week (Decision 9).
-35. obsidian: The two part names on the settings page are written when typed (Enter or leaving the field), not at each
-    key: since Decision 30 each write renames the part's `###` heading in the tasks file, and a heading renamed at every
-    key wrote the file once a letter. The five `##` names keep writing at each key, as before.
+35. backend: The plus opens its field at the end of the day's list while the window shows it, else of the window's left
+    list (the first list shown), else of Inbox: Inbox–Soon and Inbox–This month open Inbox, This month–This week opens
+    This month, Soon–the day and This week–the day open the day's list, as Soon–the day does today. A frontend hands the
+    quick entry the shown lists from `days.viewEntryLists`, so the split stops count.
+36. backend: A list's name is refused when it is a part's and blank (a `##` list's blank name stays written as typed, as
+    its test pins), or when another list or part already has it, trimmed and case aside,
+    `##` lists and parts alike, the parts' names counted while Soon is whole too: `setSection` writes nothing (no setting,
+    no heading renamed), and `SettingsService.refusedSectionName(key, name)` (door `settings.refusedSectionName`) says
+    why, with the words the tab shows. A `##` name otherwise stays saved as typed; a part's is trimmed (Decision 30).
+37. obsidian: Every list's and part's name on the settings page is written when typed (Enter or leaving the field), never
+    at each key: a part's write renames its `###` heading in the tasks file (Decision 30), and a name typed letter by
+    letter passed through other lists' names. Before writing, the tab asks `refusedSectionName` (Decision 36); a refused
+    name writes nothing, its words stand under the field in Obsidian's error style, and the field shows the old name
+    again.

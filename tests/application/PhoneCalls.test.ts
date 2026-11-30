@@ -513,6 +513,8 @@ const SETTINGS_CASES: readonly (readonly [string, ...unknown[]])[] = [
 	["setSection", "soon", "Скоро"],
 	["setSoonSplit", true],
 	["setSection", "soonNear", "Next days"],
+	["refusedSectionName", "soonNear", "this month"],
+	["refusedSectionName", "now", "Later"],
 	["setMarker", "slotMarker", "at:"],
 	["setCount", "longPressMs", "450"],
 	["setCount", "refreshSeconds", "120"],

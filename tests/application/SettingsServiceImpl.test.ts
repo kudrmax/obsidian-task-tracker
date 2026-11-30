@@ -99,6 +99,37 @@ describe("a part of Soon renamed", () => {
 	});
 });
 
+describe("a list's name refused", () => {
+	it("refuses a part's blank name and a name another list or part has, case and spaces aside, and says why", () => {
+		const { svc } = service({ soonSplit: true });
+		expect(svc.form().sections.soonNear).toBe("This week");
+		expect(svc.refusedSectionName("soonNear", " this MONTH ")).toEqual({ reason: "taken", by: "soonFar", words: "This month already names a list" });
+		expect(svc.refusedSectionName("soonFar", "soon")).toEqual({ reason: "taken", by: "soon", words: "Soon already names a list" });
+		expect(svc.refusedSectionName("now", "This week")).toEqual({ reason: "taken", by: "soonNear", words: "This week already names a list" });
+		expect(svc.refusedSectionName("backlog", "Inbox")).toMatchObject({ reason: "taken", by: "inbox" });
+		expect(svc.refusedSectionName("soonNear", "  ")).toEqual({ reason: "blank", by: null, words: "A list needs a name" });
+		expect(svc.refusedSectionName("inbox", "")).toBeNull();
+	});
+
+	it("takes a list's own name and any new one", () => {
+		const { svc } = service();
+		expect(svc.refusedSectionName("soonNear", "This week")).toBeNull();
+		expect(svc.refusedSectionName("soonNear", "Неделя")).toBeNull();
+		expect(svc.refusedSectionName("now", " Today ")).toBeNull();
+	});
+
+	it("writes nothing for a refused name: no setting, no heading renamed", async () => {
+		const store = new FakeSettingsStore({ ...DEFAULT_SETTINGS, soonSplit: true });
+		const renames: string[] = [];
+		const svc = new SettingsServiceImpl(store, { renameSoonPart: (from, to) => void renames.push(`${from} → ${to}`) });
+		await svc.setSection("soonNear", "This month");
+		await svc.setSection("soon", "this week");
+		await svc.setSection("soonFar", "  ");
+		expect(store.get().sections).toEqual(DEFAULT_SETTINGS.sections);
+		expect(renames).toEqual([]);
+	});
+});
+
 describe("a label with no colour", () => {
 	const shades = { red: "#FF453A", orange: "#FF9F0A", yellow: "#FFD60A", green: "#30D158", teal: "#40C8E0", blue: "#0A84FF" } as const;
 

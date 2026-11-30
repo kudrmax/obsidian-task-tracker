@@ -174,15 +174,13 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 	private tasksFilePage(el: HTMLElement, redraw: () => void): void {
 		this.text(el, "File path", "Markdown file with the task sections.", this.settings.tasksFile, (path) => this.service.setTasksFile(path));
 		new Setting(el).setName("Section headings").setDesc("Heading text after ##. Each name is the column's name on the screen too.").setHeading();
-		for (const key of this.settings.sectionOrder) {
-			this.text(el, SECTION_LABELS[key], "", this.settings.sections[key], (name) => this.service.setSection(key, name));
-		}
+		for (const key of this.settings.sectionOrder) this.sectionName(el, key, "");
 		new Setting(el)
 			.setName("Split Soon")
 			.setDesc("Soon as two columns side by side, each a ### heading under Soon's ##: the far part on the left, the near one on the right.")
 			.addToggle((t) => t.setValue(this.settings.soonSplit).onChange((on) => void this.service.setSoonSplit(on).then(redraw)));
 		if (this.settings.soonSplit) {
-			for (const key of this.settings.soonPartOrder) this.committedText(el, SECTION_LABELS[key], "Heading text after ###. The part's heading in the file is renamed with it.", this.settings.sections[key], (name) => this.service.setSection(key, name));
+			for (const key of this.settings.soonPartOrder) this.sectionName(el, key, "Heading text after ###. The part's heading in the file is renamed with it.");
 		}
 		new Setting(el).setName("Line markers").setDesc("Lines written with an old marker are no longer read: change them in the file by hand.").setHeading();
 		for (const marker of this.settings.markerOrder) {
@@ -458,15 +456,26 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 			.addText((t) => t.setValue(value).onChange(write));
 	}
 
-	/** A name written once it is typed (Enter or leaving the field), not at each key: a Soon part's renames its heading in the tasks file. */
-	private committedText(el: HTMLElement, name: string, desc: string, value: string, write: (value: string) => Promise<void>): void {
-		new Setting(el)
-			.setName(name)
-			.setDesc(desc)
-			.addText((t) => {
-				t.setValue(value);
-				t.inputEl.addEventListener("change", () => void write(t.getValue()));
+	/**
+	 * A list's or a Soon part's name (spec 2026-11-30, Decisions 36, 37): written once typed (Enter or leaving the field),
+	 * never at each key, so a name typed letter by letter never passes through another list's. A name the core refuses
+	 * (`refusedSectionName`: blank, or another list's) writes nothing: its words stand under the field and the old name
+	 * comes back in it.
+	 */
+	private sectionName(el: HTMLElement, key: keyof SectionNames, desc: string): void {
+		const row = new Setting(el).setName(SECTION_LABELS[key]).setDesc(desc);
+		const refusal = row.infoEl.createDiv({ cls: "setting-item-description mod-warning" });
+		row.addText((t) => {
+			t.setValue(this.settings.sections[key]);
+			t.inputEl.addEventListener("input", () => refusal.setText(""));
+			t.inputEl.addEventListener("change", () => {
+				const name = t.getValue();
+				const refused = this.service.refusedSectionName(key, name);
+				refusal.setText(refused?.words ?? "");
+				if (refused) return void t.setValue(this.settings.sections[key]);
+				void this.service.setSection(key, name);
 			});
+		});
 	}
 
 	/** A count typed as text: the service writes it when it reads as one. */

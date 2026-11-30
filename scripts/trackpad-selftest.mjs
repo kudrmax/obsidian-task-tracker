@@ -105,71 +105,88 @@ const momentum = (n, first, decay = 0.9) => [
 const fling = (way) => [...touch(-5 * way), ...move(10, -12 * way), ...lift(), ...momentum(40, -20 * way)];
 
 /**
- * The gestures: `from` the stop the ribbon stands at first, `steps` what macOS sends, `expect` the titles a person sees
- * once it landed, `check` what else the rules say of the frames.
+ * The gestures: `from` the place the ribbon stands at first, counted back from today's calendar (0 the day and its
+ * calendar, 1 the place before it: Soon, or This week with Soon split), `steps` what macOS sends (a function of the
+ * column's width where the way the fingers go is what the rule weighs), `expect` where it lands, by the same count or
+ * by the titles a person sees, `check` what else the rules say of the frames. Every place is read from the screen, so
+ * the gestures run alike with Soon whole or split.
  */
 const GESTURES = {
 	"fling-left": {
 		says: "a fling towards the calendar: one place on, the momentum moves nothing",
-		from: "Soon",
+		from: 1,
 		steps: fling(1),
-		expect: ["Today"],
+		expect: { back: 0 },
 		check: [oneWay, momentumMovesNothing],
 	},
 	"fling-right": {
 		says: "a fling back from the calendar: one place back",
-		from: "Today",
+		from: 0,
 		steps: fling(-1),
-		expect: ["Soon", "Today"],
+		expect: { back: 1 },
+		check: [oneWay, momentumMovesNothing],
+	},
+	"fling-left-lists": {
+		says: "a fling on from two places before the calendar (This month and This week with Soon split): one place on",
+		from: 2,
+		steps: fling(1),
+		expect: { back: 1 },
+		check: [oneWay, momentumMovesNothing],
+	},
+	"fling-right-lists": {
+		says: "a fling back from the place before the calendar (This week and the day with Soon split): one place back",
+		from: 1,
+		steps: fling(-1),
+		expect: { back: 2 },
 		check: [oneWay, momentumMovesNothing],
 	},
 	"hold-and-lift": {
 		says: "drag past half a column, rest the fingers 600 ms, lift: the columns stay under the fingers, then land on the nearest place",
-		from: "Soon",
-		steps: [...touch(-2), ...move(30, -10), ...lift(600)],
-		expect: ["Today"],
+		from: 1,
+		steps: (column) => [...touch(-2), ...move(Math.ceil((column * 0.6) / 10), -10), ...lift(600)],
+		expect: { back: 0 },
 		check: [heldWhileResting],
 	},
 	catch: {
-		says: "a fling, then the fingers catch the landing and pull back: the columns stop at the touch and land back at Soon",
-		from: "Soon",
+		says: "a fling, then the fingers catch the landing and pull back: the columns stop at the touch and land back where they began",
+		from: 1,
 		steps: [...touch(-5), ...move(10, -12), ...lift(), ...momentum(4, -20), step(PHASE.mayBegin, 0, 0, 0, 40), step(PHASE.began, 0, 3, 0, 30), ...move(14, 14), ...lift()],
-		expect: ["Soon", "Today"],
+		expect: { back: 1 },
 		check: [stoppedAtCatch],
 	},
 	"slow-drag": {
 		says: "a slow drag past half a column, lifted without speed: lands on the nearest place",
-		from: "Soon",
-		steps: [...touch(-2), ...move(70, -5, 0, 16), ...lift(120)],
-		expect: ["Today"],
+		from: 1,
+		steps: (column) => [...touch(-2), ...move(Math.ceil((column * 0.6) / 5), -5, 0, 16), ...lift(120)],
+		expect: { back: 0 },
 		check: [oneWay],
 	},
 	"day-turn": {
 		says: "past the calendar a fling turns the day: the columns stay, the day's page turns to tomorrow",
-		from: "Today",
+		from: 0,
 		steps: [...touch(-6), ...move(10, -14), ...lift(), ...momentum(20, -20)],
-		expect: ["Tomorrow"],
+		expect: { titles: ["Tomorrow"] },
 		check: [stripStill],
 	},
 	"day-back": {
 		says: "and a fling back turns it to today",
 		from: null,
 		steps: [...touch(6), ...move(10, 14), ...lift(), ...momentum(20, 20)],
-		expect: ["Today"],
+		expect: { back: 0 },
 		check: [stripStill],
 	},
 	"vertical-then-horizontal": {
 		says: "a stroke that starts down and turns sideways: left to the lists, no column moves",
-		from: "Soon",
+		from: 1,
 		steps: [...touch(0, -3), ...move(10, -1, -15), ...move(10, -20, 0), ...lift()],
-		expect: ["Soon", "Today"],
+		expect: { back: 1 },
 		check: [stripStill, leftToTheLists],
 	},
 	"horizontal-then-vertical": {
 		says: "a stroke that starts sideways and turns down: no list scrolls",
-		from: "Soon",
+		from: 1,
 		steps: [...touch(-6), step(PHASE.changed, 0, -8, 0, FRAME), step(PHASE.changed, 0, -6, -1, FRAME), step(PHASE.changed, 0, -2, -10, FRAME), ...move(8, 0, -20), ...lift()],
-		expect: ["Soon", "Today"],
+		expect: { back: 1 },
 		check: [keptFromTheLists],
 	},
 };
@@ -213,15 +230,14 @@ function stripStill(run) {
 }
 
 /**
- * Whether the page kept the stroke's wheel events from scrolling (the ribbon's `preventDefault`). The scrolling itself is
- * the browser's and needs the window drawn on the screen (a window covered by others scrolls nothing it is sent), so a
- * list's own scroll is reported, not required.
+ * Whether the ribbon left the stroke's wheel events to the lists (no `preventDefault`), as CLAUDE.md says the check reads.
+ * The scrolling itself is the browser's and needs the window drawn on the screen (a window in the background or covered
+ * by others scrolls nothing it is sent, whatever `visibilityState` says), so a list's own scroll is reported, never required.
  */
 function leftToTheLists(run) {
 	const free = run.wheels.slice(-10).filter((w) => !w.prevented).length;
-	run.note = `the last 10 wheel events: ${free} left to the lists; ${run.visible ? `list scrolled ${run.scrolled} px` : "the window is covered, so the browser scrolls nothing"}`;
-	if (free < 10) return `the ribbon kept ${10 - free} of the stroke's last 10 wheel events from the lists`;
-	return run.visible && run.scrolled === 0 ? "no list scrolled in a window on the screen" : null;
+	run.note = `the last 10 wheel events: ${free} left to the lists; list scrolled ${run.scrolled} px (the browser scrolls only a window drawn on the screen)`;
+	return free < 10 ? `the ribbon kept ${10 - free} of the stroke's last 10 wheel events from the lists` : null;
 }
 
 function keptFromTheLists(run) {
@@ -250,20 +266,41 @@ const PAGE_TITLES = `(() => {
 		.map(({ el }) => el.textContent.trim());
 })()`;
 
-async function standAt(cdp, first) {
-	for (let i = 0; i < 6; i++) {
-		const titles = await cdp.eval(PAGE_TITLES);
-		if (titles[0] === first) return;
-		const order = ["Inbox", "Soon", "Today"];
-		const way = titles[0] === "Tomorrow" || order.indexOf(titles[0]) > order.indexOf(first) ? "step-back" : "step-on";
-		await cdp.eval(`app.commands.executeCommandById("${PLUGIN}:${way}")`);
+/** The ribbon's places on the screen: as many as the wheel's icons less one (the calendar's icon shares the day's place). */
+const PLACES = `document.querySelectorAll(".task-calendar > .tc-seg .tc-seg-view .tc-seg-icon").length - 1`;
+
+/** The ribbon `back` places before today's calendar: back to its first place, then on, a step a key, as a key steps it. */
+async function standAt(cdp, back) {
+	const places = await cdp.eval(PLACES);
+	if (back >= places) throw new Error(`the ribbon has ${places} places, none ${back} back from the calendar`);
+	for (let i = 0; i < places + 6; i++) {
+		await cdp.eval(`app.commands.executeCommandById("${PLUGIN}:step-back")`);
+		await sleep(120);
+	}
+	await sleep(700);
+	for (let i = 0; i < places - 1 - back; i++) {
+		await cdp.eval(`app.commands.executeCommandById("${PLUGIN}:step-on")`);
 		await sleep(700);
 	}
-	throw new Error(`could not stand the ribbon at ${first}`);
 }
 
+/** The titles a person sees at each place, counted back from today's calendar: what `expect` compares with. */
+async function titlesByPlace(cdp) {
+	const places = await cdp.eval(PLACES);
+	const titles = [];
+	for (let back = 0; back < places; back++) {
+		await standAt(cdp, back);
+		titles.push(await cdp.eval(PAGE_TITLES));
+	}
+	return titles;
+}
+
+/** A column's width, px: half the ribbon, as a swipe's place is drawn. */
+const COLUMN = `document.querySelector(".task-calendar .tc-ribbon").getBoundingClientRect().width / 2`;
+
 async function play(cdp, gesture) {
-	const length = gesture.steps.reduce((sum, s) => sum + s[4], 0);
+	const steps = typeof gesture.steps === "function" ? gesture.steps(await cdp.eval(COLUMN)) : gesture.steps;
+	const length = steps.reduce((sum, s) => sum + s[4], 0);
 	return cdp.eval(`(async () => {
 		const electron = require("electron");
 		const remote = electron.remote;
@@ -289,7 +326,7 @@ async function play(cdp, gesture) {
 		const wheel = (e) => wheels.push({ t: performance.now() - t0, stamp: e.timeStamp - t0, dx: e.deltaX, dy: e.deltaY, prevented: e.defaultPrevented });
 		document.addEventListener("wheel", wheel, { passive: true });
 		const selftest = remote.require(${JSON.stringify(ADDON)});
-		selftest.play(remote.getCurrentWindow().getNativeWindowHandle(), (ribbon.left + ribbon.width / 4) * zoom, (ribbon.top + ribbon.height / 2) * zoom, ${JSON.stringify(gesture.steps)});
+		selftest.play(remote.getCurrentWindow().getNativeWindowHandle(), (ribbon.left + ribbon.width / 4) * zoom, (ribbon.top + ribbon.height / 2) * zoom, ${JSON.stringify(steps)});
 		await new Promise((ok) => setTimeout(ok, ${Math.round(length) + 900}));
 		on = false;
 		electron.ipcRenderer.removeListener(${JSON.stringify(CHANNEL)}, heard);
@@ -350,9 +387,12 @@ console.log(`plugin log on its reload: ${reload.join(" | ") || "(no trackpad lin
 let failed = !native;
 if (!native) console.log("FAIL the plugin did not load the native module: the ribbon would read the trackpad by WheelFollow");
 const runs = {};
+const placeTitles = await titlesByPlace(cdp);
+console.log(`places, from today's calendar back: ${placeTitles.map((t) => JSON.stringify(t)).join(" ← ")}`);
 for (const name of names) {
 	const gesture = GESTURES[name];
-	if (gesture.from) await standAt(cdp, gesture.from);
+	if (gesture.from !== null) await standAt(cdp, gesture.from);
+	const expected = gesture.expect.titles ?? placeTitles[gesture.expect.back];
 	const run = await play(cdp, gesture);
 	runs[name] = run;
 	const titles = await cdp.eval(PAGE_TITLES);
@@ -360,7 +400,7 @@ for (const name of names) {
 	const downs = run.signals.filter((s) => s.kind === "down").length;
 	const ups = run.signals.filter((s) => s.kind === "up").length;
 	if (!downs || !ups) faults.push(`the module heard ${downs} touches and ${ups} lifts`);
-	if (JSON.stringify(titles) !== JSON.stringify(gesture.expect)) faults.push(`landed on ${JSON.stringify(titles)}, the rules say ${JSON.stringify(gesture.expect)}`);
+	if (JSON.stringify(titles) !== JSON.stringify(expected)) faults.push(`landed on ${JSON.stringify(titles)}, the rules say ${JSON.stringify(expected)}`);
 	for (const check of gesture.check) {
 		const fault = check(run);
 		if (fault) faults.push(fault);
