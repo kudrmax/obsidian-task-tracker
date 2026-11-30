@@ -495,7 +495,7 @@ struct Ribbon: View {
     }
 }
 
-/// The menu for every picked task (`tasks.bulkMenu`), the plugin's bulk menu: the statuses, priorities, labels, moves,
+/// The menu for every picked task (`tasks.bulkMenu`), the plugin's bulk menu: the statuses, labels, moves,
 /// Section, Project, Delete. Any action ends Select Tasks but a label, which keeps the menu and the picks for the next.
 struct BulkMenu<Label: View>: View {
     @Bindable var model: BoardModel

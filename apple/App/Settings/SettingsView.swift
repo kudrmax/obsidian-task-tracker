@@ -3,8 +3,8 @@ import Core
 import SwiftUI
 import UserNotifications
 
-/// Settings, one system sheet from «⋯»: the priorities on top, each a sample of its card and a colour button; everything
-/// else on its own page, as rows of the iPhone's Settings. The plugin's settings and the app's own live here together.
+/// Settings, one system sheet from «⋯»: the cards' sizes on top, everything else on its own page, as rows of the iPhone's
+/// Settings. The plugin's settings and the app's own live here together.
 struct SettingsView: View {
     @State private var plugin = PluginSettings()
     @State private var model = SettingsModel()
@@ -16,21 +16,6 @@ struct SettingsView: View {
         Form {
             if let expiration = AppSignature.expiration {
                 SigningPlate(expiration: expiration)
-            }
-            Section("Priorities") {
-                ForEach(Array((plugin.form?.priorities ?? []).enumerated()), id: \.offset) { index, level in
-                    MarkRow(title: level.title, color: level.color, of: "level", index: index, plugin: plugin) { name in
-                        Task { await plugin.write("settings.renameLevel", [.number(Double(index)), .string(name)]) }
-                    }
-                }
-                .onMove { from, to in
-                    guard let first = from.first else { return }
-                    Task { await plugin.write("settings.moveLevel", [.number(Double(first)), .number(Double(to > first ? to - 1 : to))]) }
-                }
-                .onDelete { rows in
-                    for index in rows.sorted(by: >) { Task { await plugin.write("settings.removeLevel", [.number(Double(index))]) } }
-                }
-                Button("Add Priority") { Task { await plugin.write("settings.addLevel") } }
             }
             if let form = plugin.form {
                 CardsSection(form: form, plugin: plugin)
@@ -76,11 +61,10 @@ struct SettingsView: View {
     }
 }
 
-/// A priority or a label: a sample of its card in its colour, its name typed in place, the system colour button.
-struct MarkRow: View {
+/// A label: a sample of its card in its colour, its name typed in place, the system colour button.
+struct LabelRow: View {
     let title: String
     let color: String
-    let of: String
     let index: Int
     let plugin: PluginSettings
     let rename: (String) -> Void
@@ -102,9 +86,9 @@ struct MarkRow: View {
             // The colours the core offers the row, each its own shade in either theme, as the plugin's circles (a label's
             // last one, No Color, a slashed circle); the system picker for any other.
             HStack(spacing: 6) {
-                ForEach(plugin.swatches(of), id: \.self) { swatch in
+                ForEach(plugin.swatches, id: \.self) { swatch in
                     Button {
-                        Task { await plugin.write(of == "level" ? "settings.recolourLevel" : "settings.recolourLabel", [.number(Double(index)), .string(swatch)]) }
+                        Task { await plugin.write("settings.recolourLabel", [.number(Double(index)), .string(swatch)]) }
                     } label: {
                         circle(swatch)
                             .frame(width: 18, height: 18)
@@ -117,7 +101,7 @@ struct MarkRow: View {
             }
             ColorPicker("Color", selection: Binding(
                 get: { plugin.ink(color, scheme) ?? .clear },
-                set: { picked in Task { await plugin.recolour(of, index, to: picked, scheme: scheme) } }
+                set: { picked in Task { await plugin.recolour(index, to: picked, scheme: scheme) } }
             ), supportsOpacity: false)
             .labelsHidden()
         }
@@ -145,7 +129,7 @@ struct LabelsPage: View {
         Form {
             Section {
                 ForEach(Array((plugin.form?.labels ?? []).enumerated()), id: \.offset) { index, label in
-                    MarkRow(title: label.title, color: label.color, of: "label", index: index, plugin: plugin) { name in
+                    LabelRow(title: label.title, color: label.color, index: index, plugin: plugin) { name in
                         Task { await plugin.write("settings.renameLabel", [.number(Double(index)), .string(name)]) }
                     }
                 }
