@@ -1554,6 +1554,7 @@ body.is-mobile .task-calendar > button.tc-view-btn { left: calc(var(--tc-foot-mi
 .tc-all-columns > .tc-stage-col:not(.is-timeline) { container: tc-list / inline-size; }
 @container tc-list (max-width: 160px) {
 	.tc-stage-head .tc-head-title, .tc-backlog-head .tc-head-title, .tc-head-title > button.tc-day-title, .tc-day-nav-title { font-size: var(--tc-font-title-narrow); }
+	.tc-head-title > button.tc-day-title, .tc-day-nav-title { padding: 0; }
 }
 .tc-all-columns > .tc-stage-col.is-day { overflow: clip; }
 .tc-all-columns > .tc-stage-col:not(.is-timeline) :is(.tc-stage-head, .tc-stage-body, .tc-backlog-head) { padding: var(--tc-column-pad-near); }
