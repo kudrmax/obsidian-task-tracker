@@ -620,6 +620,7 @@ body {
 	--tc-font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
 	--tc-font-inherit: inherit;
 	--tc-font-title: var(--tc-text-20);
+	--tc-font-title-narrow: var(--tc-text-15);
 	--tc-font-body: var(--tc-text-15);
 	--tc-font-caption: var(--tc-text-13);
 	--tc-font-due-day: var(--tc-text-13);
@@ -1549,6 +1550,11 @@ body.is-mobile .task-calendar > button.tc-view-btn { left: calc(var(--tc-foot-mi
 /* A still layout (All columns, F16): its columns side by side, each list as wide as the core's widths set it (inline); the calendar the rest. */
 .tc-all-columns { height: 100%; display: flex; }
 .tc-all-columns > .tc-stage-col { flex: none; }
+/* All columns in a narrow window (four lists with Soon split): a list's title steps down a size, so a part's name stays whole where it fits at that size, the day's between its arrows too. */
+.tc-all-columns > .tc-stage-col:not(.is-timeline) { container: tc-list / inline-size; }
+@container tc-list (max-width: 160px) {
+	.tc-stage-head .tc-head-title, .tc-backlog-head .tc-head-title, .tc-head-title > button.tc-day-title, .tc-day-nav-title { font-size: var(--tc-font-title-narrow); }
+}
 .tc-all-columns > .tc-stage-col.is-day { overflow: clip; }
 .tc-all-columns > .tc-stage-col:not(.is-timeline) :is(.tc-stage-head, .tc-stage-body, .tc-backlog-head) { padding: var(--tc-column-pad-near); }
 .tc-all-columns > .tc-stage-col.is-timeline { flex: 1 1 0; }

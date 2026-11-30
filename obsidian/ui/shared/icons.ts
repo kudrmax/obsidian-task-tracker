@@ -19,10 +19,10 @@ const DRAWINGS = {
 	backlog: { d: "M3.5 4.5h17v4.5h-17z M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9 M10 13h4" },
 	soon: { d: "M5 21.5h14 M5 2.5h14 M17 21.5v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 3.9a2 2 0 0 0-.6 1.4v4.2 M7 2.5v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-3.9a2 2 0 0 0 .6-1.4V2.5" },
 	/**
-	 * Soon's two parts (Split Soon), as the app draws them with SF Symbols: This month a month's page, its days as dots (SF
-	 * `calendar`), apart from the plain calendar of the day's timeline; This week Soon's own hourglass (`soon`, SF `hourglass`).
+	 * Soon's two parts (Split Soon), as the app draws them with SF Symbols: This month a month's page, its top filled and its days as dots
+	 * (SF `calendar`), apart at a glance from the plain calendar of the day's timeline and the Date tile; This week Soon's own hourglass (`soon`, SF `hourglass`).
 	 */
-	soonFar: { d: "M6.5 5h11a3 3 0 0 1 3 3v9.5a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z M3.5 10h17 M8 3v3.5 M16 3v3.5", fill: "M7.4 12.2a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z M12 12.2a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z M16.6 12.2a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z M7.4 16.1a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z M12 16.1a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z" },
+	soonFar: { d: "M6.5 5h11a3 3 0 0 1 3 3v9.5a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z M3.5 10h17 M8 3v3.5 M16 3v3.5", fill: "M6.5 5h11a3 3 0 0 1 3 3v2h-17V8a3 3 0 0 1 3-3z M7.4 12.2a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z M12 12.2a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z M16.6 12.2a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z M7.4 16.1a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z M12 16.1a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z" },
 	now: { d: "M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4" },
 	tomorrow: { d: "M4 12h13 M12 6l6 6-6 6 M20.5 5v14" },
 	/** A section: a heading mark (Lucide «heading»), apart from Notes' lines. */

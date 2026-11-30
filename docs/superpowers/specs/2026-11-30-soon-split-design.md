@@ -161,7 +161,7 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
 17. obsidian (changed by the lead, from the Swift frontend: two hourglass halves were indistinguishable at icon size):
     the parts' glyphs are the same in both frontends, This month a calendar (SF `calendar`), This week an hourglass (SF
     `hourglass`), on the wheel, the place tiles of the menu and the quick entry and By project's stage marks. In the
-    plugin This month is a month's page with its days as dots (as SF `calendar` draws it), so it stays apart from the
+    plugin This month is a month's page, its top filled and its days as dots (as SF `calendar` draws it; QA found the outline with dots alone too close to the Date tile's plain calendar on the Mac), so it stays apart from the
     wheel's plain calendar of the day's timeline and the Date tile; This week is Soon's own hourglass.
 18. obsidian: The Split Soon switch stands on More → Tasks file under Section headings, after the five names; the two
     part names show under it only while it is on («Heading text after ###.»).
@@ -232,3 +232,7 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
     letter passed through other lists' names. Before writing, the tab asks `refusedSectionName` (Decision 36); a refused
     name writes nothing, its words stand under the field in Obsidian's error style, and the field shows the old name
     again.
+38. obsidian: All columns in a narrow Mac window: while a list's column is 160 px or narrower its title, the day's between
+    its arrows and Backlog's step down to 15 px (`--tc-font-title-narrow`, a container query on the list's column), so «This
+    month» and «Today» stay whole at 700 px with Soon split; past that they end in «…». A section's name keeps the
+    design's fade at the card's end, as a card's title does, not «…».
