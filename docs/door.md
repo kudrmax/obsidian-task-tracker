@@ -640,7 +640,12 @@ Added, nothing renamed or removed:
 - `capture.lists()` while split: Inbox, Now, This week, This month, Backlog; `capture.add("soonFar", …)` writes there,
   `capture.add("soon", …)` into the near part.
 - `settings.form()` adds `soonSplit` and `soonPartOrder` (`["soonFar", "soonNear"]`, the names under the switch);
-  `settings.setSoonSplit(on)` writes the switch (the file is read anew, nothing in it moves);
+  `settings.setSoonSplit(on)` writes the switch alone; the file is read anew. Switched on over a Soon without part
+  headings, every Soon task (dated ones too) reads as This week's at once, and the next write to the file (any action)
+  writes `### This week` and `### This month` at Soon's end and moves those tasks under This week, a `####` section's
+  into This week's section of that name; an old `###` line under Soon stays where it was, as text, and its tasks go with
+  the others. A file split by hand first (Max's migration) moves nothing. Switched off, nothing moves: the part headings
+  read as text and every task under them is Soon's;
   `settings.setSection("soonNear", "Next days")` names a part: the name trimmed (a blank or the same one writes
   nothing), and in the same call the part's `###` heading under `## Soon` is renamed in `tasks` (no step of undo), so its
   tasks stay in it. The answer carries both `settings` and `tasks`.

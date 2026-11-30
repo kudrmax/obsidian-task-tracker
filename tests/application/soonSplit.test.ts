@@ -152,6 +152,29 @@ describe("a part renamed in the settings", () => {
 	});
 });
 
+describe("Split Soon switched", () => {
+	const OLD = ["## Now", "", "## Soon", "", "- [ ] Loose", "- [ ] Gym 📅 2026-12-02", "### Old", "- [ ] Under old", "#### Evening", "- [ ] Call mom", "", "## Backlog", "", "## Inbox", "", "## Done", ""].join("\n");
+
+	it("on, over a Soon without parts: every Soon task reads as This week's at once; the next write puts both headings at Soon's end and moves the tasks under This week, a #### section kept by name, an old ### left as text", async () => {
+		const { tasks, store } = service({ soonSplit: true }, OLD);
+		await tasks.normalize();
+		expect(store.text).toBe(OLD);
+		const screen = await tasks.screen(T);
+		expect(titles(screen.soonNear)).toEqual(["Loose", "Under old", "Call mom"]);
+		expect(titles(screen.soonFar)).toEqual([]);
+		await tasks.createInSoon("New");
+		expect(store.text).toBe(
+			["## Now", "", "## Soon", "", "### Old", "### This week", "- [ ] Loose", "- [ ] Gym 📅 2026-12-02", "- [ ] Under old", "- [ ] New", "#### Evening", "- [ ] Call mom", "### This month", "", "## Backlog", "", "## Inbox", "", "## Done", ""].join("\n"),
+		);
+	});
+
+	it("off, over a split file: nothing moves, the part headings read as text", async () => {
+		const { tasks, store } = service({ soonSplit: false });
+		await tasks.normalize();
+		expect(store.text).toBe(FILE);
+	});
+});
+
 describe("the funnel with Soon split", () => {
 	it("walks Inbox, This month, This week, the day: one stop at a time", () => {
 		const { days } = service();

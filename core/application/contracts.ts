@@ -2323,7 +2323,14 @@ export interface SettingsService {
 	 * `###` heading under `## Soon` is renamed in the tasks file first, so its tasks stay in it (no step of undo).
 	 */
 	setSection(key: keyof SectionNames, name: string): Promise<void>;
-	/** Split Soon on or off: the file is read anew; nothing in it is moved by the switch. */
+	/**
+	 * Split Soon on or off; the switch itself writes only the setting, the file is read anew. On: every Soon task above
+	 * both part headings reads as This week's at once, and the next write to the file (any action) writes the missing
+	 * part headings at Soon's end (This week, then This month) and moves those tasks under This week, a task in a
+	 * `####` section into This week's section of that name; a `###` line under Soon that names no part stays where it was,
+	 * as text, its tasks going with the others. A file split by hand first moves nothing. Off: nothing moves; the part
+	 * headings read as text and every task under them is Soon's.
+	 */
 	setSoonSplit(on: boolean): Promise<void>;
 	setMarker(marker: Marker, text: string): Promise<void>;
 	/** Written when the text reads as a number of zero or more. */
