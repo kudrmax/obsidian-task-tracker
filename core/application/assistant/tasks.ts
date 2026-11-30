@@ -1,5 +1,5 @@
-import type { LocalDate, SectionKey } from "../../domain/Task";
-import type { MenuFrom, MenuScreen, TaskCard, TaskItem, TaskKey, TaskMenuModel } from "../contracts";
+import type { LocalDate } from "../../domain/Task";
+import type { MenuFrom, MenuScreen, PerSection, TaskCard, TaskItem, TaskKey, TaskMenuModel } from "../contracts";
 import { ownCard } from "../taskItems";
 import type { SectionOffer } from "../sections";
 
@@ -9,7 +9,7 @@ export type ListedColumn = "today" | "soon";
 /** Every task of each list, each with its subtasks, the columns as the screen draws them, and today: what the assistant reads. */
 export interface ListedTasks {
 	readonly today: LocalDate;
-	readonly lists: Readonly<Record<SectionKey, readonly TaskItem[]>>;
+	readonly lists: PerSection<readonly TaskItem[]>;
 	/** Today: the day's list, then its timeline; Soon: the Soon column, its dated and timed tasks left on their days. */
 	readonly columns: Readonly<Record<ListedColumn, readonly TaskItem[]>>;
 }

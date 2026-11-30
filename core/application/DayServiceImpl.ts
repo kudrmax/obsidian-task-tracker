@@ -70,7 +70,7 @@ export class DayServiceImpl implements DayService {
 	}
 
 	stepFunnel(from: FunnelAt, shift: -1 | 1): FunnelAt | null {
-		return stepFunnel(from, shift, this.today());
+		return stepFunnel(from, shift, this.today(), this.settings.get().soonSplit);
 	}
 
 	openAt(date: LocalDate): DayOpening {

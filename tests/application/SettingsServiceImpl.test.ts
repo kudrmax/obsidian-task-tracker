@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PriorityLevel, SecretField } from "../../core/application/contracts";
 import { SettingsServiceImpl } from "../../core/application/SettingsServiceImpl";
 import { CLEAR_COLOR } from "../../core/domain/Label";
-import { DEFAULT_SETTINGS, type TaskCalendarSettings } from "../../core/settings";
+import { DEFAULT_SETTINGS, settingsFrom, type TaskCalendarSettings } from "../../core/settings";
 import { FakeSettingsStore } from "../fakes/FakeSettingsStore";
 
 function service(start: Partial<TaskCalendarSettings> = {}) {
@@ -34,6 +34,33 @@ describe("the form's answers", () => {
 		expect(svc.typedColour("level", 0, "nope", shades)).toBeNull();
 		expect(svc.typedColour("label", 0, "#123456", shades)).toBeNull();
 		expect(svc.typedColour("label", 0, "#654321", shades)).toBe("#654321");
+	});
+});
+
+describe("Split Soon", () => {
+	it("is off by default, its parts This month and This week, shown left to right under the switch", () => {
+		const form = service().svc.form();
+		expect(form.soonSplit).toBe(false);
+		expect(form.soonPartOrder).toEqual(["soonFar", "soonNear"]);
+		expect([form.sections.soonFar, form.sections.soonNear]).toEqual(["This month", "This week"]);
+		expect(form.sectionOrder).toEqual(["inbox", "now", "soon", "backlog", "done"]);
+	});
+
+	it("switches on and off, and names a part as any section", async () => {
+		const { svc, now } = service();
+		await svc.setSoonSplit(true);
+		expect(now().soonSplit).toBe(true);
+		await svc.setSection("soonNear", "Next days");
+		expect(now().sections.soonNear).toBe("Next days");
+		await svc.setSoonSplit(false);
+		expect(now().soonSplit).toBe(false);
+	});
+
+	it("reads from data.json as saved, off for anything but true, the parts' names over the defaults", () => {
+		expect(settingsFrom({}).soonSplit).toBe(false);
+		expect(settingsFrom({ soonSplit: "yes" }).soonSplit).toBe(false);
+		expect(settingsFrom({ soonSplit: true }).soonSplit).toBe(true);
+		expect(settingsFrom({ sections: { soon: "Later" } }).sections).toMatchObject({ soon: "Later", soonFar: "This month", soonNear: "This week" });
 	});
 });
 

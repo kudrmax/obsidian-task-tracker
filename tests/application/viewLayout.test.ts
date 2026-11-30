@@ -3,7 +3,7 @@ import { layoutShareAt, layoutWidths } from "../../core/application/contracts";
 import { viewLayout } from "../../core/application/viewLayout";
 import { listWidths } from "../../core/application/listWidth";
 
-const NAMES = { inbox: "Inbox", backlog: "Backlog", soon: "Soon", day: null } as const;
+const NAMES = { inbox: "Inbox", backlog: "Backlog", soon: "Soon", soonFar: "This month", soonNear: "This week", day: null } as const;
 const title = (list: keyof typeof NAMES) => NAMES[list];
 const DIVIDER = 16;
 

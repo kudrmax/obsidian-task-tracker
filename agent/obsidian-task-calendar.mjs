@@ -200,10 +200,35 @@ function sourceWords(status) {
   return { name: names.name, short: names.short, sub, time, alert: alertText(status.tone) };
 }
 
+// core/domain/Task.ts
+function isSoon(section) {
+  return section === "soon" || section === "soonFar" || section === "soonNear";
+}
+function isOpen(status) {
+  return status === "todo" || status === "inProgress";
+}
+function nextProgress(statuses) {
+  return statuses.every((status) => status === "inProgress") ? "todo" : "inProgress";
+}
+function sameSlot(a, b) {
+  return a !== null && b !== null && a.date === b.date && a.start === b.start && a.end === b.end;
+}
+var REMINDER_KINDS = ["live", "notification", "alarm", "none"];
+var DEFAULT_REMINDER = "live";
+function canRemind(slot) {
+  return slot !== null;
+}
+var STATUS_CHARS = {
+  todo: " ",
+  inProgress: "/",
+  done: "x",
+  cancelled: "-"
+};
+
 // core/domain/Days.ts
-function dayColumn(day, today) {
+function dayColumn(day, today, soon = "soon") {
   if (day === today) return { list: "now", date: null, sections: true };
-  return day > today ? { list: "soon", date: day, sections: true } : { list: "now", date: day, sections: false };
+  return day > today ? { list: soon, date: day, sections: true } : { list: "now", date: day, sections: false };
 }
 function placementOfDay(day, today) {
   return day === today ? { kind: "now" } : { kind: "date", date: day };
@@ -224,7 +249,8 @@ function canRemoveDue(dueDate, today) {
 }
 function taskScreen(section, day) {
   if (section === "done" || section === "inbox" || section === "backlog") return { kind: "list", list: section };
-  return day === null ? { kind: "list", list: "soon" } : { kind: "day", date: day };
+  if (day !== null) return { kind: "day", date: day };
+  return { kind: "list", list: isSoon(section) ? section : "soon" };
 }
 function dayRelation(date, today) {
   if (date === today) return "today";
@@ -966,7 +992,8 @@ var DEFAULT_ZOOM_LEVELS = [{ hourPx: 28 }, { hourPx: 56 }, { hourPx: 112 }, { ho
 var ASSISTANT_TIMEOUTS = { min: 10, max: 600 };
 var DEFAULT_SETTINGS = {
   tasksFile: "TODOs Tasks.md",
-  sections: { inbox: "Inbox", now: "Now", soon: "Soon", backlog: "Backlog", done: "Done" },
+  sections: { inbox: "Inbox", now: "Now", soon: "Soon", backlog: "Backlog", done: "Done", soonFar: "This month", soonNear: "This week" },
+  soonSplit: false,
   dueDateMarker: "📅",
   slotMarker: "⏰",
   alarmSlotMarker: "🚨",
@@ -1006,6 +1033,7 @@ function settingsFrom(saved) {
     sections: { ...DEFAULT_SETTINGS.sections, ...s.sections ?? {} },
     google: { ...DEFAULT_SETTINGS.google, ...s.google ?? {} },
     groups: { ...DEFAULT_SETTINGS.groups, ...s.groups ?? {} },
+    soonSplit: s.soonSplit === true,
     labelPaint: labelPaintOf(s.labelPaint),
     resultMark: typeof s.resultMark === "string" ? s.resultMark : DEFAULT_SETTINGS.resultMark,
     cardHeight: sizeOf(s.cardHeight, CARD_HEIGHTS, DEFAULT_SETTINGS.cardHeight),
@@ -1248,28 +1276,6 @@ function repeatRow(rule) {
   if (rule === null) return { value: "", days: null };
   return { value: repeatValue(rule) ?? "", days: repeatParts(rule).days };
 }
-
-// core/domain/Task.ts
-function isOpen(status) {
-  return status === "todo" || status === "inProgress";
-}
-function nextProgress(statuses) {
-  return statuses.every((status) => status === "inProgress") ? "todo" : "inProgress";
-}
-function sameSlot(a, b) {
-  return a !== null && b !== null && a.date === b.date && a.start === b.start && a.end === b.end;
-}
-var REMINDER_KINDS = ["live", "notification", "alarm", "none"];
-var DEFAULT_REMINDER = "live";
-function canRemind(slot) {
-  return slot !== null;
-}
-var STATUS_CHARS = {
-  todo: " ",
-  inProgress: "/",
-  done: "x",
-  cancelled: "-"
-};
 
 // core/domain/Project.ts
 var PROJECT_MARKER = "🗂️";
@@ -2029,10 +2035,13 @@ var Mint = class {
 function linesOfRows(rows) {
   return rows.map((row) => row.line);
 }
-var SECTION_KEYS = ["inbox", "backlog", "now", "soon", "done"];
+var SECTION_KEYS = ["inbox", "backlog", "now", "soon", "soonNear", "soonFar", "done"];
+var LIST_KEYS = ["inbox", "backlog", "now", "soon", "done"];
+var PART_KEYS = ["soonNear", "soonFar"];
 var LIST_END_RE2 = /^#{1,2}(\s|$)/;
 var GROUP_HEADING_RE = /^####\s+(.*?)\s*$/;
 var SECTION_HEADING_RE = /^##\s+(.*?)\s*$/;
+var PART_HEADING_RE = /^###\s+(.*?)\s*$/;
 var INDENT_RE2 = /^[ \t]*/;
 var DEFAULT_INDENT_UNIT = "	";
 function indentWidth(line) {
@@ -2106,7 +2115,7 @@ var TaskDocument = class _TaskDocument {
   outline() {
     return this.rows.flatMap((row, line) => {
       const task = isTaskLine(row.line);
-      return task || SECTION_HEADING_RE.test(row.line) || GROUP_HEADING_RE.test(row.line) ? [{ line, raw: row.line, task, tag: tagNumber(row.tag) }] : [];
+      return task || SECTION_HEADING_RE.test(row.line) || PART_HEADING_RE.test(row.line) || GROUP_HEADING_RE.test(row.line) ? [{ line, raw: row.line, task, tag: tagNumber(row.tag) }] : [];
     });
   }
   static empty(all2) {
@@ -2180,6 +2189,25 @@ var TaskDocument = class _TaskDocument {
       changed3 = true;
     }
     return changed3 ? this.withRows(rows) : this;
+  }
+  /** Soon is read in its two parts: the names give both. */
+  soonSplit() {
+    return this.names.soonFar !== void 0 && this.names.soonNear !== void 0;
+  }
+  /**
+   * The lists Soon's tasks lie in: Soon, or with Soon split the tasks above both parts' headings (which belong to the near
+   * part, and which the rules move there) and the two parts.
+   */
+  soonKeys() {
+    return this.soonSplit() ? ["soon", "soonNear", "soonFar"] : ["soon"];
+  }
+  /** Where a task the rules date into Soon goes from `from`: Soon; split, the near part, unless it is in the far one. */
+  datedSoon(from = null) {
+    return from === "soonFar" && this.soonSplit() ? "soonFar" : this.daySoon();
+  }
+  /** Where a later day's new tasks lie, and whose sections its column shows: Soon; split, the near part. */
+  daySoon() {
+    return this.soonSplit() ? "soonNear" : "soon";
   }
   hasSection(section) {
     return this.sections.has(section);
@@ -2389,18 +2417,29 @@ var TaskDocument = class _TaskDocument {
   ensureSections(all2) {
     const present2 = new Set(this.headingNames());
     const missing = all2.filter((name) => !present2.has(name));
-    if (missing.length === 0) return this;
+    if (missing.length === 0) return this.withSoonParts();
     const rows = [...this.rows];
     const mint = this.mint();
     for (const name of missing) {
       if (rows.length > 0 && rows[rows.length - 1].line !== "") rows.push(...mint.rows([""]));
       rows.push(...mint.rows([`## ${name}`]));
     }
-    return new _TaskDocument(rows, this.eol, true, this.names, this.markers, mint.next);
+    return new _TaskDocument(rows, this.eol, true, this.names, this.markers, mint.next).withSoonParts();
+  }
+  /** Split, the part headings Soon lacks written at its end, after its last line that is not blank: the near part first. */
+  withSoonParts() {
+    const soon = this.sections.get("soon");
+    if (!this.soonSplit() || !soon) return this;
+    const missing = PART_KEYS.filter((key) => !this.sections.has(key)).map((key) => `### ${this.names[key]}`);
+    if (missing.length === 0) return this;
+    let at = this.sectionEnd(soon.firstLine);
+    while (at > soon.firstLine && this.lines[at - 1].trim() === "") at--;
+    const mint = this.mint();
+    return this.withRows(this.splice(at, 0, mint.rows(missing)), mint);
   }
   /** Under each list's heading one blank line, then what is under it; a heading with nothing below it stays as it is. */
   spacedHeadings() {
-    const headings = [...this.sections.values()].map((s) => s.headingLine).sort((a, b) => b - a);
+    const headings = LIST_KEYS.flatMap((key) => this.sections.get(key)?.headingLine ?? []).sort((a, b) => b - a);
     let rows = null;
     const mint = this.mint();
     for (const heading of headings) {
@@ -2600,10 +2639,27 @@ var TaskDocument = class _TaskDocument {
     this.lines.forEach((line, i) => {
       const m = SECTION_HEADING_RE.exec(line);
       if (!m) return;
-      const key = SECTION_KEYS.find((k) => this.names[k] === m[1] && !found.has(k));
+      const key = LIST_KEYS.find((k) => this.names[k] === m[1] && !found.has(k));
       if (key) found.set(key, { headingLine: i, firstLine: i + 1, endLine: this.sectionEnd(i + 1) });
     });
+    const soon = found.get("soon");
+    if (soon && this.soonSplit()) this.findParts(soon, found);
     return found;
+  }
+  /**
+   * Soon's parts: the first `###` of each part's name under Soon, up to the other one's or Soon's end. Soon itself keeps
+   * the lines above both. Any other `###` is a line of text in the part above it.
+   */
+  findParts(soon, found) {
+    const parts = [];
+    for (let i = soon.firstLine; i < soon.endLine; i++) {
+      const m = PART_HEADING_RE.exec(this.lines[i]);
+      const key = m && PART_KEYS.find((k) => this.names[k] === m[1] && !parts.some((p) => p.key === k));
+      if (key) parts.push({ key, line: i });
+    }
+    if (parts.length === 0) return;
+    parts.forEach((part2, i) => found.set(part2.key, { headingLine: part2.line, firstLine: part2.line + 1, endLine: parts[i + 1]?.line ?? soon.endLine }));
+    found.set("soon", { ...soon, endLine: parts[0].line });
   }
   sectionEnd(from) {
     for (let i = from; i < this.lines.length; i++) {
@@ -2856,7 +2912,7 @@ function placeable(tasks) {
 var shown = (offered2) => offered2 ? "shown" : "hidden";
 var one = (ctx) => ctx.of.kind === "task";
 var always = () => "shown";
-var COLUMNS = /* @__PURE__ */ new Set(["day", "soon", "inbox", "backlog"]);
+var COLUMNS = /* @__PURE__ */ new Set(["day", "soon", "soonFar", "soonNear", "inbox", "backlog"]);
 var FIRST_STEP_FROM = /* @__PURE__ */ new Set([...COLUMNS, "timeline"]);
 var fromOf = (ctx) => ctx.of.kind === "task" ? ctx.of.from : null;
 function offersDay(ctx, days) {
@@ -3160,7 +3216,7 @@ function sectionChoice(tasks, offer) {
   const first = tasks[0];
   const list = first?.list;
   if (!first || list === "done" || tasks.some((task) => task.isSubtask || task.list !== list)) return null;
-  return { names: offer.lists[list], current: first.group, ungrouped: offer.ungrouped };
+  return { names: offer.lists[list] ?? [], current: first.group, ungrouped: offer.ungrouped };
 }
 
 // core/application/taskKeys.ts
@@ -3226,8 +3282,8 @@ function sharedDueDate(items) {
   return items.every((item) => item.dueDate === first) ? first : null;
 }
 var A_LIST_CARD = { kind: "task", from: "day" };
-var COLUMNS2 = /* @__PURE__ */ new Set(["day", "soon", "inbox", "backlog"]);
-var LIST_CARD_MENU = { now: "day", soon: "soon", inbox: "inbox", backlog: "backlog", done: "done" };
+var COLUMNS2 = /* @__PURE__ */ new Set(["day", "soon", "soonFar", "soonNear", "inbox", "backlog"]);
+var LIST_CARD_MENU = { now: "day", soon: "soon", soonFar: "soonFar", soonNear: "soonNear", inbox: "inbox", backlog: "backlog", done: "done" };
 function listCardMenuFrom(item) {
   return LIST_CARD_MENU[item.list];
 }
@@ -3375,7 +3431,7 @@ function slottedOnDate(entry, date, boundary) {
   return entry.task.slot !== null && boundary.dayOfSlot(entry.task.slot) === date;
 }
 function listed(doc) {
-  return [...doc.tasks("now"), ...doc.tasks("soon")];
+  return [...doc.tasks("now"), ...doc.soonKeys().flatMap((key) => doc.tasks(key))];
 }
 function dayList(doc, date, today, boundary = DayBoundary.MIDNIGHT) {
   const shown3 = (e) => date === today ? e.section === "now" || e.task.dueDate === date : e.task.dueDate === date;
@@ -3388,8 +3444,10 @@ function slottedOn(doc, date, boundary = DayBoundary.MIDNIGHT) {
 function openSlotted(doc) {
   return listed(doc).filter((e) => e.task.slot !== null && isOpen(e.task.status));
 }
-function soonWithoutDate(doc) {
-  return doc.tasks("soon").filter((e) => e.task.dueDate === null && e.task.slot === null);
+function soonWithoutDate(doc, list = "soon") {
+  const own = doc.tasks(list);
+  const above = list === "soonNear" ? doc.tasks("soon") : [];
+  return [...above, ...own].filter((e) => e.task.dueDate === null && e.task.slot === null);
 }
 function inboxList(doc) {
   return doc.tasks("inbox");
@@ -3400,15 +3458,15 @@ function backlogList(doc) {
 function repeatable(entry) {
   return isOpen(entry.task.status);
 }
-function columnList(column, today) {
+function columnList(column, today, soon = "soon") {
   if (column.kind !== "day") return column.kind;
-  const day = dayColumn(column.date, today);
+  const day = dayColumn(column.date, today, soon);
   return day.sections ? day.list : null;
 }
 function columnGroups(doc, column, today, boundary = DayBoundary.MIDNIGHT) {
-  const list = columnList(column, today);
+  const list = columnList(column, today, doc.daySoon());
   if (list === null) return [];
-  const shown3 = column.kind === "day" ? dayList(doc, column.date, today, boundary) : column.kind === "soon" ? soonWithoutDate(doc) : doc.tasks(list);
+  const shown3 = column.kind === "day" ? dayList(doc, column.date, today, boundary) : column.kind === "soon" || column.kind === "soonFar" || column.kind === "soonNear" ? soonWithoutDate(doc, column.kind) : doc.tasks(list);
   const groups = doc.groups(list);
   const ungrouped = ungroupedIndex(groups);
   const others = shown3.filter((e) => e.section !== list);
@@ -3427,8 +3485,8 @@ function dayOf(task, boundary) {
 function isUndated(section) {
   return section === "inbox" || section === "backlog";
 }
-function listSection(date, today) {
-  return date === today ? "now" : "soon";
+function listSection(doc, date, today) {
+  return date === today ? "now" : doc.datedSoon();
 }
 function patch(doc, entry, changes) {
   return doc.replace(entry, { ...entry.task, ...changes });
@@ -3453,14 +3511,14 @@ function moveInto(doc, entry, section, index, today) {
   return dated.moveEntry(sameEntryIn(dated, entry), section, index);
 }
 function createInList(doc, date, today, text) {
-  return doc.insert(listSection(date, today), "end", newTask(text, { dueDate: date }));
+  return doc.insert(listSection(doc, date, today), "end", newTask(text, { dueDate: date }));
 }
 function createInSoon(doc, text) {
-  return doc.insert("soon", "end", newTask(text));
+  return doc.insert(doc.datedSoon(), "end", newTask(text));
 }
 function createInSlot(doc, slot, text, marks, today, boundary) {
   const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
-  return doc.insert(listSection(boundary.dayOfSlot(clamped), today), "end", newTask(text, { slot: clamped, ...marks }));
+  return doc.insert(listSection(doc, boundary.dayOfSlot(clamped), today), "end", newTask(text, { slot: clamped, ...marks }));
 }
 function createAtTime(doc, date, today, start2, text, boundary = DayBoundary.MIDNIGHT) {
   return createInSlot(doc, { date, start: start2, end: null }, text, marksOf(null, []), today, boundary);
@@ -3534,7 +3592,7 @@ function remove(doc, entry) {
   return doc.removeEntry(entry);
 }
 function moveBefore(doc, entry, before, date, today) {
-  if (before === null) return moveInto(doc, entry, listSection(date, today), "end", today);
+  if (before === null) return moveInto(doc, entry, listSection(doc, date, today), "end", today);
   if (samePlace2(before, entry)) return doc;
   return moveInto(doc, entry, before.section, before.index, today);
 }
@@ -3579,7 +3637,7 @@ function placeOnTimeline(doc, entry, slot, today, boundary = DayBoundary.MIDNIGH
   const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
   if (boundary.dayOfSlot(clamped) === today || entry.section !== "now") return patch(doc, entry, { slot: clamped });
   const slotted2 = patch(doc, entry, { slot: clamped, dueDate: entry.task.dueDate === today ? null : entry.task.dueDate });
-  return slotted2.moveEntry(sameEntryIn(slotted2, entry), "soon", "end");
+  return slotted2.moveEntry(sameEntryIn(slotted2, entry), doc.datedSoon(), "end");
 }
 function clearSlot(doc, entry) {
   return patch(doc, entry, { slot: null });
@@ -3596,26 +3654,29 @@ function placementOfEntry(entry, today) {
   if (entry.task.dueDate === today) return { kind: "now" };
   if (entry.task.dueDate !== null) return { kind: "date", date: entry.task.dueDate };
   if (entry.section === "inbox" || entry.section === "backlog") return { kind: entry.section };
-  return entry.section === "soon" ? { kind: "soon" } : { kind: "now" };
+  return isSoon(entry.section) ? { kind: entry.section } : { kind: "now" };
 }
 function samePlacement(a, b) {
   return a.kind === b.kind && (a.kind !== "date" || b.kind !== "date" || a.date === b.date);
 }
-function placementTarget(placement, today) {
+function placementTarget(doc, placement, today, from) {
   switch (placement.kind) {
     case "inbox":
     case "backlog":
       return { section: placement.kind, dueDate: null };
     case "soon":
-      return { section: "soon", dueDate: null };
+      return { section: doc.datedSoon(), dueDate: null };
+    case "soonFar":
+    case "soonNear":
+      return { section: doc.soonSplit() ? placement.kind : "soon", dueDate: null };
     case "now":
       return { section: "now", dueDate: today };
     case "date":
-      return { section: placement.date <= today ? "now" : "soon", dueDate: placement.date };
+      return { section: placement.date <= today ? "now" : doc.datedSoon(from), dueDate: placement.date };
   }
 }
 function placeTask(doc, entry, draft, today, slot, boundary = DayBoundary.MIDNIGHT) {
-  const { section, dueDate } = placementTarget(draft.placement, today);
+  const { section, dueDate } = placementTarget(doc, draft.placement, today, entry?.section ?? null);
   const unsorted = isUndated(section);
   if (entry === null) {
     const { text, ...marks } = typed(doc, draft.text, draft.priority, draft.labels ?? []);
@@ -3630,7 +3691,7 @@ function placeTask(doc, entry, draft, today, slot, boundary = DayBoundary.MIDNIG
 }
 function sendTo(doc, entry, placement, today) {
   if (entry.path.length > 0 || samePlacement(placementOfEntry(entry, today), placement)) return doc;
-  const { section, dueDate } = placementTarget(placement, today);
+  const { section, dueDate } = placementTarget(doc, placement, today, entry.section);
   const edited = doc.replace(entry, { ...entry.task, dueDate, ...isUndated(section) ? { slot: null } : {} });
   return entry.section === section ? edited : edited.moveEntry(sameEntryIn(edited, entry), section, "end");
 }
@@ -3656,11 +3717,11 @@ function toEnd(doc, entry, section) {
 }
 function toSoon(doc, entry, date, today) {
   const undated = setDueDate(doc, entry, null);
-  return date === today ? undated.moveEntry(sameEntryIn(undated, entry), "soon", "end") : undated;
+  return date === today ? undated.moveEntry(sameEntryIn(undated, entry), doc.datedSoon(), "end") : undated;
 }
 function putOff(doc, entry, date, today) {
   const postponed = patch(doc, entry, { dueDate: date, slot: null });
-  const section = date <= today ? "now" : "soon";
+  const section = date <= today ? "now" : doc.datedSoon(entry.section);
   return entry.section === section ? postponed : postponed.moveEntry(sameEntryIn(postponed, entry), section, "end");
 }
 function groupIndex(doc, list, name) {
@@ -3681,7 +3742,7 @@ function presetPlace(groups, name, presets) {
 }
 function enteringList(list, today, date) {
   if (list === "now") return { dueDate: today, slot: null };
-  return { dueDate: list === "soon" && date !== null && date > today ? date : null, slot: null };
+  return { dueDate: isSoon(list) && date !== null && date > today ? date : null, slot: null };
 }
 function moveToGroup(doc, entry, list, group, before, today, date = null) {
   if (before !== null && entry.path.length === 0 && before.section === entry.section && before.index === entry.index) return doc;
@@ -3732,7 +3793,7 @@ function createGroup(doc, entry, list, name, groups, today, date = null) {
   return moveToGroup(added, sameEntryIn(added, entry), list, trimmed, null, today, date);
 }
 function createSection(doc, column, group, before, name, groups, today, boundary = DayBoundary.MIDNIGHT) {
-  const list = columnList(column, today);
+  const list = columnList(column, today, doc.daySoon());
   const trimmed = name.trim();
   if (list === null || trimmed === "" || trimmed === groups.ungrouped || trimmed === group) return doc;
   const shown3 = columnGroups(doc, column, today, boundary).find((g) => g.name === group)?.entries ?? [];
@@ -4176,7 +4237,7 @@ var ASSISTANT_ACTIONS = [bestTask];
 
 // core/application/assistant/briefing.ts
 var NONE_KEPT = () => false;
-var LIST_WORDS = { now: "today", soon: "soon", inbox: "inbox", backlog: "backlog", done: "done" };
+var LIST_WORDS = { now: "today", soon: "soon", soonFar: "soon", soonNear: "soon", inbox: "inbox", backlog: "backlog", done: "done" };
 function candidatesOf(tasks, kept = NONE_KEPT) {
   const found = [];
   const seen = /* @__PURE__ */ new Set();
@@ -4355,7 +4416,7 @@ function optionValue(option, saved, settings) {
 // core/application/assistant/scope.ts
 var OPEN_LISTS = ["now", "soon", "inbox", "backlog"];
 function tasksIn(scope, target, listed2) {
-  const open = (lists) => lists.flatMap((list) => listed2.lists[list].filter((item) => item.open));
+  const open = (lists) => lists.flatMap((list) => (listed2.lists[list] ?? []).filter((item) => item.open));
   switch (scope.kind) {
     case "columns":
       return scope.columns.flatMap((column) => listed2.columns[column].filter((item) => item.open));
@@ -4693,29 +4754,56 @@ function withKey(map, key, value) {
 }
 
 // core/application/screenPlaces.ts
-var LIST_SET = { day: true, soon: true, inbox: true, backlog: true, projects: true };
+var LIST_SET = { day: true, soon: true, inbox: true, backlog: true, projects: true, soonFar: true, soonNear: true };
 var ENTRY_LISTS = Object.keys(LIST_SET);
 var FUNNEL_PLACES = ["inbox", "soon", "calendar"];
-function stepFunnel(from, shift, today) {
+var SPLIT_FUNNEL_PLACES = ["inbox", "soonFar", "soonNear", "calendar"];
+function funnelPlaces(split2) {
+  return split2 ? SPLIT_FUNNEL_PLACES : FUNNEL_PLACES;
+}
+function stepFunnel(from, shift, today, split2 = false) {
   if (from.mode === "calendar" && (shift > 0 || from.date !== today)) return { mode: "calendar", date: addDays(from.date, shift) };
   if (from.mode === "done") return shift > 0 ? { mode: "inbox", date: from.date } : null;
-  const at = FUNNEL_PLACES.indexOf(from.mode) + shift;
-  return at >= 0 && at < FUNNEL_PLACES.length ? { mode: FUNNEL_PLACES[at], date: from.date } : null;
+  const places = funnelPlaces(split2);
+  const at = places.indexOf(placeOfSplit(from.mode, split2)) + shift;
+  return at >= 0 && at < places.length ? { mode: places[at], date: from.date } : null;
 }
-function funnelPlaceShowing(column, spot) {
-  const at = spot === "done" ? "inbox" : spot;
-  if (SHOWN_LISTS[at].includes(column)) return at;
-  const from = FUNNEL_PLACES.indexOf(at);
-  const showing = FUNNEL_PLACES.filter((other) => SHOWN_LISTS[other].includes(column));
-  return showing.reduce((best, other) => Math.abs(FUNNEL_PLACES.indexOf(other) - from) < Math.abs(FUNNEL_PLACES.indexOf(best) - from) ? other : best);
+function placeOfSplit(place, split2) {
+  if (split2) return place === "soon" ? "soonNear" : place;
+  return place === "soonFar" || place === "soonNear" ? "soon" : place;
+}
+function funnelPlaceShowing(column, spot, split2 = false) {
+  const places = funnelPlaces(split2);
+  const shown3 = (place) => shownLists(place, split2);
+  const list = columnOfSplit(column, split2);
+  const at = spot === "done" ? "inbox" : placeOfSplit(spot, split2);
+  if (shown3(at).includes(list)) return at;
+  const from = places.indexOf(at);
+  const showing = places.filter((other) => shown3(other).includes(list));
+  return showing.reduce((best, other) => Math.abs(places.indexOf(other) - from) < Math.abs(places.indexOf(best) - from) ? other : best);
+}
+function columnOfSplit(column, split2) {
+  if (split2) return column === "soon" ? "soonNear" : column;
+  return column === "soonFar" || column === "soonNear" ? "soon" : column;
 }
 var OLD_NUMBERS = { [-1]: "inbox", 0: "inbox", 1: "soon", 2: "calendar" };
-function funnelPlaceOf(saved) {
-  if (typeof saved === "number") return OLD_NUMBERS[saved] ?? "calendar";
+function funnelPlaceOf(saved, split2 = false) {
+  if (typeof saved === "number") return placeOfSplit(OLD_NUMBERS[saved] ?? "calendar", split2);
   if (saved === "projects") return "inbox";
-  return FUNNEL_PLACES.includes(saved) ? saved : "calendar";
+  const known = [...FUNNEL_PLACES, ...SPLIT_FUNNEL_PLACES];
+  return known.includes(saved) ? placeOfSplit(saved, split2) : "calendar";
 }
 var SHOWN_LISTS = { inbox: ["inbox", "backlog", "soon"], soon: ["soon", "day"], calendar: ["day"] };
+var SPLIT_SHOWN_LISTS = {
+  inbox: ["inbox", "backlog", "soonFar"],
+  soonFar: ["soonFar", "soonNear"],
+  soonNear: ["soonNear", "day"],
+  calendar: ["day"]
+};
+function shownLists(place, split2) {
+  const table = split2 ? SPLIT_SHOWN_LISTS : SHOWN_LISTS;
+  return table[placeOfSplit(place, split2)] ?? [];
+}
 var SWIPE_FLICK_SPEED = 0.3;
 function swipeLanding(moved2, distance, speed) {
   if (moved2 === 0) return 0;
@@ -4764,17 +4852,16 @@ function hourLabels(boundary) {
 }
 
 // core/domain/Lists.ts
-var GROUPED_LISTS = ["inbox", "backlog", "now", "soon"];
+var GROUPED_LISTS = ["inbox", "backlog", "now", "soon", "soonNear", "soonFar"];
 
 // core/domain/recurrence.ts
 function closedWithRepeat(entry) {
   return (entry.task.status === "done" || entry.task.status === "cancelled") && entry.task.repeat !== null;
 }
 function recurClosed(doc, today, boundary) {
-  if (!doc.hasSection("soon")) return doc;
   for (; ; ) {
     const entry = GROUPED_LISTS.flatMap((s) => flatten(doc.tasks(s))).find(closedWithRepeat);
-    if (!entry) return doc;
+    if (!entry || !doc.hasSection(doc.datedSoon(entry.section))) return doc;
     const { task } = entry;
     const copy = newTask(task.text, {
       priority: task.priority,
@@ -4785,15 +4872,15 @@ function recurClosed(doc, today, boundary) {
       repeat: task.repeat,
       collapsed: task.collapsed
     });
-    doc = intoSoon(doc.replace(entry, { ...task, repeat: null }), entry.group, copy);
+    doc = intoSoon(doc.replace(entry, { ...task, repeat: null }), doc.datedSoon(entry.section), entry.group, copy);
   }
 }
-function intoSoon(doc, name, task) {
-  if (name === null) return doc.insert("soon", "end", task);
-  const groups = doc.groups("soon");
+function intoSoon(doc, soon, name, task) {
+  if (name === null) return doc.insert(soon, "end", task);
+  const groups = doc.groups(soon);
   const index = groups.findIndex((g) => g.index > 0 && g.name === name);
-  if (index >= 0) return doc.insert("soon", { endOf: index }, task);
-  return doc.addGroup("soon", name, groups.length).insert("soon", { endOf: groups.length }, task);
+  if (index >= 0) return doc.insert(soon, { endOf: index }, task);
+  return doc.addGroup(soon, name, groups.length).insert(soon, { endOf: groups.length }, task);
 }
 
 // core/domain/normalize.ts
@@ -4836,38 +4923,47 @@ function closedToDone(doc) {
   return gatherAtStart(doc, "done", (e) => !isOpen(e.task.status));
 }
 function datedOutOfUndated(doc) {
-  if (!doc.hasSection("soon")) return doc;
+  const soon = doc.datedSoon();
+  if (!doc.hasSection(soon)) return doc;
   for (; ; ) {
     const entry = [...doc.tasks("inbox"), ...doc.tasks("backlog")].find((e) => isOpen(e.task.status) && (e.task.dueDate !== null || e.task.slot !== null));
     if (!entry) return doc;
-    doc = doc.moveEntry(entry, "soon", "end");
+    doc = doc.moveEntry(entry, soon, "end");
+  }
+}
+function aboveIntoNear(doc, presets) {
+  if (!doc.soonSplit() || !doc.hasSection("soonNear")) return doc;
+  for (; ; ) {
+    const entry = doc.tasks("soon").find((e) => e.group !== null);
+    if (!entry?.group) return gatherAtStart(doc, "soonNear", (e) => e.section === "soon");
+    doc = intoGroup(doc, entry, "soonNear", entry.group, presets);
   }
 }
 function dueToNow(doc, today, boundary, presets) {
   const came = (e) => {
-    if (e.section !== "soon" || !isOpen(e.task.status)) return false;
+    if (!isSoon(e.section) || !isOpen(e.task.status)) return false;
     const due = e.task.dueDate !== null && e.task.dueDate <= today;
     const slotted2 = e.task.slot !== null && boundary.dayOfSlot(e.task.slot) <= today;
     return due || slotted2;
   };
   if (!doc.hasSection("now")) return doc;
   for (; ; ) {
-    const entry = doc.tasks("soon").find((e) => e.group !== null && came(e));
+    const entry = doc.soonKeys().flatMap((key) => doc.tasks(key)).find((e) => e.group !== null && came(e));
     if (!entry?.group) return gatherAtStart(doc, "now", came);
-    doc = intoGroup(doc, entry, entry.group, presets);
+    doc = intoGroup(doc, entry, "now", entry.group, presets);
   }
 }
-function intoGroup(doc, entry, name, presets) {
-  let index = doc.groups("now").findIndex((g) => g.index > 0 && g.name === name);
+function intoGroup(doc, entry, list, name, presets) {
+  let index = doc.groups(list).findIndex((g) => g.index > 0 && g.name === name);
   if (index < 0) {
-    const groups = doc.groups("now");
+    const groups = doc.groups(list);
     index = presets.includes(name) ? presetPlace(groups, name, presets) : groups.length;
-    doc = doc.addGroup("now", name, index);
+    doc = doc.addGroup(list, name, index);
   }
-  return doc.moveEntry(doc.tasks(entry.section)[entry.index], "now", { endOf: index });
+  return doc.moveEntry(doc.tasks(entry.section)[entry.index], list, { endOf: index });
 }
 function fitsGroup(section, task, today) {
-  if (section === "soon") return task.slot === null;
+  if (isSoon(section)) return task.slot === null;
   if (section === "now") return task.slot === null && (task.dueDate === null || task.dueDate <= today);
   return true;
 }
@@ -4921,7 +5017,7 @@ function unfoldEmpty(doc) {
   return doc.replaceAll(empty.map((e) => [e, { ...e.task, collapsed: false }]));
 }
 function normalize(doc, today, boundary = DayBoundary.MIDNIGHT, presets = []) {
-  const listed2 = dueToNow(datedOutOfUndated(closedToDone(recurClosed(pastDatesToToday(erasePastSlots(doc, today, boundary), today), today, boundary))), today, boundary, presets);
+  const listed2 = dueToNow(aboveIntoNear(datedOutOfUndated(closedToDone(recurClosed(pastDatesToToday(erasePastSlots(doc, today, boundary), today), today, boundary))), presets), today, boundary, presets);
   const result = unfoldEmpty(normalizeGroups(listed2, today)).spacedHeadings();
   if (result === doc) return doc;
   return result.serialize() === doc.serialize() ? doc : result;
@@ -4955,14 +5051,15 @@ function sectionNames(settings) {
 }
 function parseText(text, settings) {
   const s = settings.sections;
+  const parts = settings.soonSplit ? { soonFar: s.soonFar, soonNear: s.soonNear } : {};
   return TaskDocument.parse(
     text,
-    { inbox: s.inbox, backlog: s.backlog, now: s.now, soon: s.soon, done: s.done, ungrouped: settings.groups.ungrouped },
+    { inbox: s.inbox, backlog: s.backlog, now: s.now, soon: s.soon, done: s.done, ungrouped: settings.groups.ungrouped, ...parts },
     markersOf(settings)
   );
 }
 function readingKey(settings) {
-  return JSON.stringify([settings.sections, settings.groups.ungrouped, settings.groups.presets, markersOf(settings)]);
+  return JSON.stringify([settings.sections, settings.soonSplit, settings.groups.ungrouped, settings.groups.presets, markersOf(settings)]);
 }
 
 // core/application/DayServiceImpl.ts
@@ -5014,7 +5111,7 @@ var DayServiceImpl = class {
     return addDays(date, days);
   }
   stepFunnel(from, shift) {
-    return stepFunnel(from, shift, this.today());
+    return stepFunnel(from, shift, this.today(), this.settings.get().soonSplit);
   }
   openAt(date) {
     return dayOpening(date, this.boundary(), this.today(), this.clock.now(), this.settings.get().scrollToHour);
@@ -5221,12 +5318,12 @@ function sameNewTask(a, b) {
   const project = a.project === null || b.project === null ? a.project === b.project : projectKey(a.project) === projectKey(b.project);
   return project && sameNewPlace(a.place, b.place);
 }
-var STAGE_RANK = { inbox: 0, backlog: 1, soon: 2, date: 2, today: 3, done: 4 };
-var LIST_RANK = { inbox: 0, backlog: 1, soon: 2, now: 3 };
+var STAGE_RANK = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 3, date: 3, today: 4, done: 5 };
+var LIST_RANK = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 3, now: 4 };
 function endOf(section) {
   const place = section.newTask?.place;
   if (!place || place.kind !== "list") return null;
-  const rank = place.date !== void 0 ? STAGE_RANK.soon : LIST_RANK[place.list];
+  const rank = place.date !== void 0 ? STAGE_RANK.date : LIST_RANK[place.list];
   return section.cards.find((card) => card.stage !== null && STAGE_RANK[card.stage.kind] > rank)?.item.key ?? null;
 }
 function placementOfNewTask(newTask2) {
@@ -6137,28 +6234,28 @@ function dividerAt(wanted, widths, speed) {
   const width = snapped2 ? widths.center : Math.round(wanted);
   return { width: Math.min(widths.max, Math.max(widths.min, width)), snapped: snapped2 };
 }
-function allColumnsWidths(share, viewWidth, dividerWidth) {
-  const room = viewWidth - 3 * dividerWidth;
-  const max = Math.max(LIST_WIDTHS.min, (room - LIST_WIDTHS.min) / 3);
-  const width = Math.min(max, Math.max(LIST_WIDTHS.min, share * room / (1 + 2 * share)));
-  return { width, min: LIST_WIDTHS.min, max, center: room / 4 };
+function allColumnsWidths(share, viewWidth, dividerWidth, lists = 3) {
+  const room = viewWidth - lists * dividerWidth;
+  const max = Math.max(LIST_WIDTHS.min, (room - LIST_WIDTHS.min) / lists);
+  const width = Math.min(max, Math.max(LIST_WIDTHS.min, share * room / (1 + (lists - 1) * share)));
+  return { width, min: LIST_WIDTHS.min, max, center: room / (lists + 1) };
 }
-function allColumnsShare(width, viewWidth, dividerWidth) {
-  const timeline = viewWidth - 3 * dividerWidth - 3 * width;
+function allColumnsShare(width, viewWidth, dividerWidth, lists = 3) {
+  const timeline = viewWidth - lists * dividerWidth - lists * width;
   return width + timeline > 0 ? width / (width + timeline) : 0.5;
 }
-function allColumnsDividerAt(width, dividerWidth) {
-  return 3 * width + 2 * dividerWidth;
+function allColumnsDividerAt(width, dividerWidth, lists = 3) {
+  return lists * width + (lists - 1) * dividerWidth;
 }
-function allColumnsWidthAt(at, dividerWidth) {
-  return (at - 2 * dividerWidth) / 3;
+function allColumnsWidthAt(at, dividerWidth, lists = 3) {
+  return (at - (lists - 1) * dividerWidth) / lists;
 }
 
 // core/application/projectsLift.ts
 function originOf(item) {
   if (item.list === "done") return null;
   if (item.slot !== null) return "timeline";
-  if (item.list === "now" || item.list === "soon" && item.dueDate !== null) return "day";
+  if (item.list === "now" || isSoon(item.list) && item.dueDate !== null) return "day";
   return item.list;
 }
 function liftedOf(item) {
@@ -6178,7 +6275,7 @@ function placeOfTask(section, task, open, today, boundary) {
   return placeOfScreen(taskScreen(section, dayOfTask(section, task, today, boundary)), today);
 }
 function funnelRank(place) {
-  const ranks = { inbox: "0", backlog: "1", soon: "2", today: "3", day: "4", done: "5" };
+  const ranks = { inbox: "0", backlog: "1", soon: "2", soonFar: "21", soonNear: "22", today: "3", day: "4", done: "5" };
   return "date" in place ? `${ranks[place.kind]}${place.date}` : ranks[place.kind];
 }
 
@@ -6419,7 +6516,7 @@ function walkDone(placed, rows, state, selected2, statusOf3, depth, row) {
 function fixedRow(node, title, selected2, hasBranch, acceptsTask) {
   return { node, kind: node, title, depth: 0, tile: true, waiting: false, muted: node !== "all", status: null, selected: selected2 === node, hasBranch, folded: false, project: null, acceptsTask, canLift: false, unfoldsOnHover: false };
 }
-var STAGE_ORDER = ["inbox", "backlog", "soon", "today", "done"];
+var STAGE_ORDER = ["inbox", "backlog", "soon", "soonFar", "soonNear", "today", "done"];
 function stageOf(entry) {
   if (!isOpen(entry.task.status) || entry.section === "done") return "done";
   return entry.section === "now" ? "today" : entry.section;
@@ -6638,6 +6735,10 @@ var VIEW_WORDS = {
 var SUBPROJECTS_WORD = "Subprojects";
 var ICONS = { twoColumns: "columns-2", allColumns: "columns-4", rows: "rows-3", byProject: "folder-tree" };
 var ROW_LISTS = ["inbox", "backlog", "soon", "day"];
+var SPLIT_ROW_LISTS = ["inbox", "backlog", "soonFar", "soonNear", "day"];
+function rowLists(split2) {
+  return split2 ? SPLIT_ROW_LISTS : ROW_LISTS;
+}
 function offered(ask) {
   const rows = ask.rows ? ["rows"] : [];
   if (ask.note) return [...rows, "byProject"];
@@ -6653,9 +6754,10 @@ function viewContext(node, mode, note, subprojects = true) {
   const base = note ? ["note", mode] : ["screen", node, mode];
   return JSON.stringify(subprojects ? base : [...base, "own"]);
 }
-function viewPlates(node, mode) {
+function viewPlates(node, mode, split2 = false) {
   const plate = node !== null || mode === "rows" ? PROJECTS_WORDS.noTasks : null;
-  return { inbox: plate, backlog: plate, soon: plate, day: plate };
+  const parts = split2 ? { soonFar: plate, soonNear: plate } : {};
+  return { inbox: plate, backlog: plate, soon: plate, ...parts, day: plate };
 }
 function viewChoice(state, ask) {
   const modes = offered(ask);
@@ -6664,7 +6766,7 @@ function viewChoice(state, ask) {
   const mode = ask.closed && ask.node !== null ? "byProject" : chosen;
   const label = (m) => m === "twoColumns" && !ask.wide ? VIEW_WORDS.columns : VIEW_WORDS[m];
   const options = modes.map((m) => ({ mode: m, label: label(m), icon: ICONS[m], checked: m === chosen }));
-  const plates = viewPlates(ask.node, mode);
+  const plates = viewPlates(ask.node, mode, ask.split === true);
   const ribbon = mode === "twoColumns" && !ask.note;
   const subprojects = ask.branches ? { label: SUBPROJECTS_WORD, checked: subprojectsOn(state) } : null;
   return {
@@ -6675,17 +6777,17 @@ function viewChoice(state, ask) {
     wheel: mode === "twoColumns",
     ribbon,
     source: mode === "byProject" ? "projectsScreen" : "screen",
-    rows: mode === "rows" ? ROW_LISTS : [],
+    rows: mode === "rows" ? rowLists(ask.split === true) : [],
     emptyLabel: PROJECTS_WORDS.noTasks,
     plates,
-    layout: viewLayout(mode, ask.note, ask.title),
+    layout: viewLayout(mode, ask.note, ask.title, ask.split === true),
     context: viewContext(ask.node, mode, ask.note, subprojects?.checked ?? true),
     subprojects
   };
 }
-function firstViewOf(state, wide, note, title, branches, rows) {
+function firstViewOf(state, wide, note, title, branches, rows, split2 = false) {
   const node = note ? "note" : state.selected === void 0 || state.selected === "all" ? null : state.selected;
-  return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches, rows });
+  return viewChoice(state, { node, closed: node === "done", wide, note, title, branches: !note && branches, rows, split: split2 });
 }
 function toggledSubprojects(state) {
   return { ...state, subprojects: !subprojectsOn(state) };
@@ -6694,55 +6796,51 @@ function withMode(state, mode) {
   const { filteredView: _old, ...rest } = state;
   return { ...rest, view: mode };
 }
-function viewEntryLists(mode, spot) {
+function viewEntryLists(mode, spot, split2 = false) {
   if (mode === "byProject") return ["projects"];
-  if (mode === "twoColumns") return SHOWN_LISTS[spot === "done" ? "inbox" : spot];
-  return ROW_LISTS;
+  if (mode === "twoColumns") return shownLists(spot === "done" ? "inbox" : placeOfSplit(spot, split2), split2);
+  return rowLists(split2);
 }
 
 // core/application/viewLayout.ts
-function viewLayout(mode, note, title) {
+function soonColumns(split2) {
+  return split2 ? ["soonFar", "soonNear"] : ["soon"];
+}
+function viewLayout(mode, note, title, split2 = false) {
   const of = (lists) => lists.map((list) => ({ list, title: title(list) }));
   const timeline = note ? [] : [{ id: "timeline", lists: [], width: "rest" }];
   const lead = note ? "rest" : "list";
   const still = { mode, swipe: "none", divider: !note };
+  const soon = (width) => soonColumns(split2).map((list) => ({ id: list, lists: of([list]), width }));
   if (mode === "twoColumns") {
     return {
       mode,
       swipe: "pages",
       divider: true,
       stack: null,
-      columns: [
-        { id: "inbox", lists: of(["inbox", "backlog"]), width: "half" },
-        { id: "soon", lists: of(["soon"]), width: "half" },
-        { id: "day", lists: of(["day"]), width: "list" },
-        ...timeline
-      ]
+      columns: [{ id: "inbox", lists: of(["inbox", "backlog"]), width: "half" }, ...soon("half"), { id: "day", lists: of(["day"]), width: "list" }, ...timeline]
     };
   }
   if (mode === "allColumns") {
     return {
       ...still,
       stack: null,
-      columns: [
-        { id: "inbox", lists: of(["inbox", "backlog"]), width: "list" },
-        { id: "soon", lists: of(["soon"]), width: "list" },
-        { id: "day", lists: of(["day"]), width: "list" },
-        ...timeline
-      ]
+      columns: [{ id: "inbox", lists: of(["inbox", "backlog"]), width: "list" }, ...soon("list"), { id: "day", lists: of(["day"]), width: "list" }, ...timeline]
     };
   }
-  if (mode === "rows") return { ...still, stack: { lists: ROW_LISTS, scrolls: !note }, columns: [{ id: "rows", lists: of(ROW_LISTS), width: lead }, ...timeline] };
+  const rows = rowLists(split2);
+  if (mode === "rows") return { ...still, stack: { lists: rows, scrolls: !note }, columns: [{ id: "rows", lists: of(rows), width: lead }, ...timeline] };
   return { ...still, stack: null, columns: [{ id: "projects", lists: [{ list: "projects", title: null }], width: lead }, ...timeline] };
 }
 function layoutWidths(layout, share, viewWidth, dividerWidth) {
   if (layout.swipe === "pages") return null;
   if (!layout.divider) return { widths: layout.columns.map(() => viewWidth / layout.columns.length), divider: null };
   if (layout.mode === "allColumns") {
-    const all2 = allColumnsWidths(share, viewWidth, dividerWidth);
-    const at = (width) => allColumnsDividerAt(width, dividerWidth);
+    const lists = layout.columns.length - 1;
+    const all2 = allColumnsWidths(share, viewWidth, dividerWidth, lists);
+    const at = (width) => allColumnsDividerAt(width, dividerWidth, lists);
     return {
-      widths: [all2.width, all2.width, all2.width, viewWidth - 3 * dividerWidth - 3 * all2.width],
+      widths: [...Array(lists).fill(all2.width), Math.max(0, viewWidth - lists * dividerWidth - lists * all2.width)],
       divider: { width: at(all2.width), min: at(all2.min), max: at(all2.max), center: at(all2.center) }
     };
   }
@@ -6751,7 +6849,10 @@ function layoutWidths(layout, share, viewWidth, dividerWidth) {
 }
 function layoutShareAt(layout, at, viewWidth, dividerWidth) {
   if (layout.swipe === "pages" || !layout.divider) return null;
-  if (layout.mode === "allColumns") return allColumnsShare(allColumnsWidthAt(at, dividerWidth), viewWidth, dividerWidth);
+  if (layout.mode === "allColumns") {
+    const lists = layout.columns.length - 1;
+    return allColumnsShare(allColumnsWidthAt(at, dividerWidth, lists), viewWidth, dividerWidth, lists);
+  }
   return listShareOf(at, viewWidth, dividerWidth);
 }
 
@@ -6860,6 +6961,8 @@ var COLUMN_DOES = { pick: true, carry: true, type: true, titleDrop: true };
 var DOES = {
   day: COLUMN_DOES,
   soon: COLUMN_DOES,
+  soonFar: COLUMN_DOES,
+  soonNear: COLUMN_DOES,
   inbox: COLUMN_DOES,
   backlog: COLUMN_DOES,
   done: { pick: false, carry: false, type: false, titleDrop: false },
@@ -7198,10 +7301,12 @@ function acceptsDrop(target, origins) {
     case "day":
       return true;
     case "soon":
+    case "soonFar":
+    case "soonNear":
       return origins.every((from) => from !== "timeline");
     case "inbox":
     case "backlog":
-      return origins.every((from) => from === "inbox" || from === "backlog" || from === "soon" || from === "new");
+      return origins.every((from) => from === "inbox" || from === "backlog" || from === "soon" || from === "soonFar" || from === "soonNear" || from === "new");
   }
 }
 function dropTarget(to, parentOrigin) {
@@ -7287,7 +7392,7 @@ function liftedPicks(picks, id) {
 }
 
 // core/application/projectsDrop.ts
-var COLUMN_OF = { now: "day", soon: "soon", inbox: "inbox", backlog: "backlog" };
+var COLUMN_OF = { now: "day", soon: "soon", soonFar: "soonFar", soonNear: "soonNear", inbox: "inbox", backlog: "backlog" };
 function listOf3(item) {
   return item.list === "done" ? null : item.list;
 }
@@ -7521,7 +7626,7 @@ function utf8(text) {
 // core/application/agent/AgentReads.ts
 var STATUS = { todo: "open", inProgress: "inProgress", done: "done", cancelled: "wontDo" };
 var REMINDER = { live: "lockScreen", notification: "notification", alarm: "alarm", none: "none" };
-var SEARCH_LIST = { inbox: "inbox", backlog: "backlog", soon: "soon", now: "today", done: "done" };
+var SEARCH_LIST = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soon", soonNear: "soon", now: "today", done: "done" };
 var DAYS_IN_WEEK2 = 7;
 var MOST_DAYS = 62;
 var PENDING_NOTE = "This line is not in the file yet: Obsidian writes it when it opens the file today (the day's tidy). Read again after that before editing.";
@@ -7942,7 +8047,7 @@ var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function shownChange(before, after) {
   const change = {
     tasks: readsAnew(before, after),
-    drawn: before.tasksFile !== after.tasksFile || !same(before.sections, after.sections) || before.groups.ungrouped !== after.groups.ungrouped || !same(before.groups.presets, after.groups.presets) || !sameLevels(before.priorities, after.priorities) || !sameLabels(before.labels, after.labels) || before.labelPaint !== after.labelPaint,
+    drawn: before.tasksFile !== after.tasksFile || !same(before.sections, after.sections) || before.soonSplit !== after.soonSplit || before.groups.ungrouped !== after.groups.ungrouped || !same(before.groups.presets, after.groups.presets) || !sameLevels(before.priorities, after.priorities) || !sameLabels(before.labels, after.labels) || before.labelPaint !== after.labelPaint,
     cards: before.cardHeight !== after.cardHeight || before.cardGap !== after.cardGap,
     timeline: before.dayStartHour !== after.dayStartHour || before.scrollToHour !== after.scrollToHour || !same(before.zoomLevels, after.zoomLevels),
     gestures: before.longPressMs !== after.longPressMs,
@@ -8835,16 +8940,41 @@ function noteProject(path, tree) {
   return found ? found.node.name : null;
 }
 
+// core/application/funnelModel.ts
+var FUNNEL_WORDS = { calendar: "Calendar" };
+var STOP_COLUMNS = {
+  inbox: (split2) => ["inbox", split2 ? "soonFar" : "soon"],
+  soon: () => ["soon", "day"],
+  soonFar: () => ["soonFar", "soonNear"],
+  soonNear: () => ["soonNear", "day"],
+  calendar: () => ["day", "timeline"]
+};
+function funnelModel(settings) {
+  const split2 = settings.soonSplit;
+  const s = settings.sections;
+  const names = { inbox: s.inbox, backlog: s.backlog, soon: s.soon, soonFar: s.soonFar, soonNear: s.soonNear, now: s.now, done: s.done };
+  const places = funnelPlaces(split2);
+  const soon = soonColumns(split2);
+  const stops = places.map((place) => ({ place, columns: STOP_COLUMNS[place](split2), lists: shownLists(place, split2), halves: place !== "calendar" }));
+  const wheel = [
+    { key: "inbox", name: names.inbox, shows: "inbox" },
+    ...soon.map((list) => ({ key: list, name: names[list], shows: list })),
+    { key: "now", name: names.now, shows: "day" },
+    { key: "calendar", name: FUNNEL_WORDS.calendar, shows: null }
+  ];
+  return { split: split2, places, strip: ["inbox", ...soon, "day", "timeline"], stops, wheel, names, calendar: FUNNEL_WORDS.calendar };
+}
+
 // core/application/TaskReads.ts
 var NO_PROJECT_SOURCE = { tree: () => ProjectTree.EMPTY, screen: () => ({}) };
 function sectionsOf2(doc, list) {
   return doc.groups(list).filter((g) => g.heading || g.entries.length > 0).map((g) => ({ id: g.name === null || g.id === null ? NO_SECTION_ID : g.id, name: g.name, empty: g.name !== null && g.entries.length === 0 }));
 }
-var OPEN_ORDER = ["inbox", "backlog", "now", "soon"];
+var OPEN_ORDER = ["inbox", "backlog", "now", "soon", "soonFar", "soonNear"];
 var MOST_CANDIDATES = 5;
 var MOST_TYPOS = 2;
 var TYPO_SHARE = 4;
-var SEARCH_ORDER = ["inbox", "backlog", "soon", "now", "done"];
+var SEARCH_ORDER = ["inbox", "backlog", "soon", "soonFar", "soonNear", "now", "done"];
 function byQuality(a, b) {
   if (a.title === null !== (b.title === null)) return a.title ? -1 : 1;
   return (b.title ?? b.description).score - (a.title ?? a.description).score;
@@ -8897,7 +9027,7 @@ var TaskReads = class {
     const node = chosenNode(state, tree);
     const filter = node === null ? null : this.filterOf(node, tree, s?.doc ?? null, true);
     const closed = node !== null && nodeHeader(node, tree, s?.doc ?? null).closed;
-    const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows });
+    const view = viewChoice(state, { node, closed, wide, note: false, title: this.columnTitle, branches: hasSubprojects(node, tree, s?.doc ?? null), rows: this.rows, split: this.split() });
     const reason = panelReason(state);
     return {
       filter,
@@ -8906,7 +9036,7 @@ var TaskReads = class {
       plus: plusOf(view.mode, reason !== null),
       topRow: node !== null || view.mode !== "twoColumns",
       searchPaths: searchShowsPaths(node),
-      place: funnelPlaceOf(state.place)
+      place: funnelPlaceOf(state.place, this.split())
     };
   }
   /**
@@ -8917,7 +9047,7 @@ var TaskReads = class {
     const view = (s, at) => {
       const tree = s ? projectTreeOf(s.doc) : ProjectTree.EMPTY;
       const closed = at !== null && nodeHeader(at, tree, s?.doc ?? null).closed;
-      return viewChoice(this.source.screen(), { node: at, closed, wide, note, title: this.columnTitle, branches: hasSubprojects(at, tree, s?.doc ?? null), rows: this.rows });
+      return viewChoice(this.source.screen(), { node: at, closed, wide, note, title: this.columnTitle, branches: hasSubprojects(at, tree, s?.doc ?? null), rows: this.rows, split: this.split() });
     };
     return { reads: true, tidies: true, missing: () => view(null, null), answer: (s) => view(s, node) };
   }
@@ -8931,13 +9061,13 @@ var TaskReads = class {
     if (name === null) return null;
     const node = projectNodeOf(name);
     const closed = nodeHeader(node, tree, s.doc).closed;
-    const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc), rows: this.rows });
-    return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: searchShowsPaths(node), place: funnelPlaceOf(this.source.screen().place) };
+    const view = viewChoice(this.source.screen(), { node, closed, wide, note: true, title: this.columnTitle, branches: hasSubprojects(node, tree, s.doc), rows: this.rows, split: this.split() });
+    return { filter: this.filterOf(node, tree, s.doc, false), view, panel: null, plus: plusOf(view.mode, false), topRow: false, searchPaths: searchShowsPaths(node), place: funnelPlaceOf(this.source.screen().place, this.split()) };
   }
   /** The view before the first read: the device's state alone (`firstViewOf`). */
   firstView(wide, note) {
     const state = this.source.screen();
-    return firstViewOf(state, wide, note, this.columnTitle, hasSubprojects(state.selected, this.source.tree(), null), this.rows);
+    return firstViewOf(state, wide, note, this.columnTitle, hasSubprojects(state.selected, this.source.tree(), null), this.rows, this.split());
   }
   /** The device's Subprojects setting (`subprojectsOn`): what every filtered read and write goes by. */
   subprojects() {
@@ -8955,7 +9085,7 @@ var TaskReads = class {
     const screen = this.screenOf(s, item);
     const tree = projectTreeOf(s.doc);
     const closed = at.node !== null && nodeHeader(at.node, tree, s.doc).closed;
-    const view = viewChoice(this.source.screen(), { node: at.node, closed, wide: at.wide, note: at.note, title: this.columnTitle, branches: hasSubprojects(at.node, tree, s.doc), rows: this.rows });
+    const view = viewChoice(this.source.screen(), { node: at.node, closed, wide: at.wide, note: at.note, title: this.columnTitle, branches: hasSubprojects(at.node, tree, s.doc), rows: this.rows, split: this.split() });
     if (screen.kind === "list" && screen.list === "done" && !view.ribbon) return { kind: "full" };
     return { kind: "screen", screen, clearsFilter: this.filterHides(s, item, at.node) };
   }
@@ -9003,7 +9133,8 @@ var TaskReads = class {
     const shown3 = (entries) => entries.filter(shows).map(item);
     const day = { date, list: shown3(dayList(doc, date, today, boundary)), slotted: shown3(slottedOn(doc, date, boundary)) };
     const sections = this.listSections(s);
-    const view = { soon: shown3(soonWithoutDate(doc)), inbox: shown3(inboxList(doc)), backlog: shown3(backlogList(doc)) };
+    const parts = doc.soonSplit() ? { soonFar: shown3(soonWithoutDate(doc, "soonFar")), soonNear: shown3(soonWithoutDate(doc, "soonNear")) } : {};
+    const view = { soon: shown3(soonWithoutDate(doc)), ...parts, inbox: shown3(inboxList(doc)), backlog: shown3(backlogList(doc)) };
     return {
       day,
       ...view,
@@ -9016,23 +9147,31 @@ var TaskReads = class {
       titleDrops: this.titleDrops(date)
     };
   }
-  /** What a drop on each column's title means: into its list; a day without sections, its end. */
+  /**
+   * What a drop on each column's title means: into its list; a day without sections, its end. A Soon the screen does not
+   * draw (a part while Soon is whole, Soon while it is split) means the Soon drawn in its place: Soon, or the near part.
+   */
   titleDrops(date) {
     const title = (list, day2) => ({ kind: "title", list, date: day2 });
     const day = this.columnSections("day", date);
+    const split2 = this.split();
     return {
       day: day ? title(day.list, day.date) : { kind: "list", column: "day", before: null },
-      soon: title("soon", null),
+      soon: title(split2 ? "soonNear" : "soon", null),
+      soonFar: title(split2 ? "soonFar" : "soon", null),
+      soonNear: title(split2 ? "soonNear" : "soon", null),
       inbox: title("inbox", null),
       backlog: title("backlog", null)
     };
   }
   /** The screen without a tasks file: nothing in any list, and no calendars beside nothing. */
   missingScreen(date) {
-    const none2 = { inbox: [], backlog: [], soon: [], now: [] };
+    const parts = this.split() ? { soonFar: [], soonNear: [] } : {};
+    const none2 = { inbox: [], backlog: [], soon: [], ...parts, now: [] };
     return {
       day: { date, list: [], slotted: [] },
       soon: [],
+      ...parts,
       inbox: [],
       backlog: [],
       done: [],
@@ -9050,7 +9189,7 @@ var TaskReads = class {
   }
   /** Every task of each list, each with its subtasks, Today's and Soon's columns as `screen` draws them on today, and today, the file tidied first: what the assistant reads. No file: everything empty. */
   listedRead() {
-    const lists = (of) => Object.fromEntries(SEARCH_ORDER.map((key) => [key, of(key)]));
+    const lists = (of) => Object.fromEntries(this.searchOrder().map((key) => [key, of(key)]));
     return {
       reads: true,
       tidies: true,
@@ -9058,13 +9197,15 @@ var TaskReads = class {
       answer: (s) => {
         const item = this.itemOf(s.today, s.doc);
         const screen = this.screen(s, s.today);
-        const columns = { today: [...screen.day.list, ...screen.day.slotted], soon: screen.soon };
+        const columns = { today: [...screen.day.list, ...screen.day.slotted], soon: [...screen.soon, ...screen.soonNear ?? [], ...screen.soonFar ?? []] };
         return { today: s.today, lists: lists((key) => s.doc.tasks(key).map(item)), columns };
       }
     };
   }
+  /** Soon's tasks without a date; split, the near part's then the far part's. */
   soonWithoutDateView({ doc, today }) {
-    return soonWithoutDate(doc).map(this.itemOf(today, doc));
+    const parts = doc.soonSplit() ? ["soonNear", "soonFar"] : [];
+    return [...soonWithoutDate(doc), ...parts.flatMap((part2) => soonWithoutDate(doc, part2).filter((e) => e.section === part2))].map(this.itemOf(today, doc));
   }
   inboxView({ doc, today }) {
     return inboxList(doc).map(this.itemOf(today, doc));
@@ -9081,12 +9222,20 @@ var TaskReads = class {
   /** The sections the menus offer on the screen. */
   offerOf({ doc, today, boundary }, date, sections) {
     const { presets, ungrouped } = this.settings.get().groups;
-    const shown3 = [...dayList(doc, date, today, boundary), ...soonWithoutDate(doc), ...inboxList(doc), ...backlogList(doc)];
-    const names = (list) => offeredNames(shownSections(shown3.filter((entry) => entry.section === list).map((entry) => entry.group), sections[list]), presets, ungrouped);
-    return { lists: { now: names("now"), soon: names("soon"), inbox: names("inbox"), backlog: names("backlog") }, ungrouped };
+    const parts = doc.soonSplit() ? ["soonFar", "soonNear"] : [];
+    const shown3 = [...dayList(doc, date, today, boundary), ...soonWithoutDate(doc), ...parts.flatMap((part2) => soonWithoutDate(doc, part2)), ...inboxList(doc), ...backlogList(doc)];
+    const names = (list) => offeredNames(shownSections(shown3.filter((entry) => entry.section === list).map((entry) => entry.group), sections[list] ?? []), presets, ungrouped);
+    const partNames = Object.fromEntries(parts.map((part2) => [part2, names(part2)]));
+    return { lists: { now: names("now"), soon: names("soon"), ...partNames, inbox: names("inbox"), backlog: names("backlog") }, ungrouped };
   }
+  /** Each list's sections; Soon's parts' only while it is split. */
   listSections({ doc }) {
-    return Object.fromEntries(GROUPED_LISTS.map((list) => [list, sectionsOf2(doc, list)]));
+    const lists = GROUPED_LISTS.filter((list) => doc.soonSplit() || list !== "soonFar" && list !== "soonNear");
+    return Object.fromEntries(lists.map((list) => [list, sectionsOf2(doc, list)]));
+  }
+  /** The lists a search walks and the assistant reads: Soon's parts only while it is split. */
+  searchOrder() {
+    return this.split() ? SEARCH_ORDER : SEARCH_ORDER.filter((key) => key !== "soonFar" && key !== "soonNear");
   }
   /** A query that finds nothing reads no file. */
   searchRead(query) {
@@ -9185,10 +9334,10 @@ var TaskReads = class {
     if (item.dueDate === this.today()) return { kind: "now" };
     if (item.dueDate !== null) return { kind: "date", date: item.dueDate };
     if (item.key.section === "inbox" || item.key.section === "backlog") return { kind: item.key.section };
-    return item.key.section === "soon" ? { kind: "soon" } : { kind: "now" };
+    return isSoon(item.key.section) ? { kind: item.key.section } : { kind: "now" };
   }
   dayColumn(date) {
-    return dayColumn(date, this.today());
+    return dayColumn(date, this.today(), this.settings.get().soonSplit ? "soonNear" : "soon");
   }
   columnSections(column, date) {
     if (column !== "day") return { list: column, date: null };
@@ -9204,8 +9353,8 @@ var TaskReads = class {
   /** The list `column` of `screen` draws: its tasks as the screen read them, in the sections it shows on the screen's day. */
   columnView(screen, column) {
     const sections = this.columnSections(column, screen.day.date);
-    const items = column === "day" ? screen.day.list : screen[column];
-    return { sections, ...listView(items, sections !== null, sections ? screen.sections[sections.list] : []) };
+    const items = column === "day" ? screen.day.list : screen[column] ?? [];
+    return { sections, ...listView(items, sections !== null, sections ? screen.sections[sections.list] ?? [] : []) };
   }
   /** Where Max sees the task, a subtask's its task's (`placeOfTask`), as the screens and By project's stage mark say it. */
   placeOf({ doc, today, boundary }, item) {
@@ -9252,6 +9401,14 @@ var TaskReads = class {
     const tree = projectTreeOf(doc);
     const levels = this.itemLevels(new ProjectIndex(tree), false);
     return projectHistory({ doc, tree, today, boundary, state: this.source.screen(), item: (entry) => toItem(entry, today, levels, null, boundary), listName: (list) => this.listName(list), node }, node);
+  }
+  /** Soon is split in two parts. */
+  split() {
+    return this.settings.get().soonSplit;
+  }
+  /** The funnel as the screens draw it under the settings (`TaskService.funnel`). */
+  funnel() {
+    return funnelModel(this.settings.get());
   }
   listName(list) {
     return this.settings.get().sections[list];
@@ -10159,12 +10316,12 @@ var TaskServiceImpl = class {
   }
   async setFunnelPlace(place) {
     const state = this.projectsScreenStore.get();
-    const at = funnelPlaceOf(place);
+    const at = funnelPlaceOf(place, this.settings.get().soonSplit);
     if (state.place !== at) this.keepScreen({ ...state, place: at });
   }
   firstPlace() {
     this.dropGesture();
-    return funnelPlaceOf(this.projectsScreenStore.get().place);
+    return funnelPlaceOf(this.projectsScreenStore.get().place, this.settings.get().soonSplit);
   }
   async clearProjectFilter() {
     this.keepScreen(cleared(this.projectsScreenStore.get()));
@@ -10346,6 +10503,9 @@ var TaskServiceImpl = class {
   }
   listName(list) {
     return this.reads.listName(list);
+  }
+  funnel() {
+    return this.reads.funnel();
   }
   placementTitle(placement) {
     return this.reads.placementTitle(placement);
@@ -10874,6 +11034,7 @@ function countOf(text) {
   return text.trim() !== "" && Number.isFinite(n) && n >= 0 ? n : null;
 }
 var SECTION_ORDER = ["inbox", "now", "soon", "backlog", "done"];
+var SOON_PART_ORDER = ["soonFar", "soonNear"];
 var MARKER_ORDER = ["dueDateMarker", "slotMarker", "alarmSlotMarker", "liveSlotMarker", "silentSlotMarker", "repeatMarker", "collapsedMarker"];
 var DAY_START_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 var DAY_START_CHOICES = DAY_START_HOURS.map((hour) => ({ hour, label: minutesToHHMM(hour * 60) }));
@@ -10887,6 +11048,8 @@ var SettingsServiceImpl = class {
       tasksFile: s.tasksFile,
       sections: s.sections,
       sectionOrder: SECTION_ORDER,
+      soonSplit: s.soonSplit,
+      soonPartOrder: SOON_PART_ORDER,
       markerOrder: MARKER_ORDER,
       markers: {
         dueDateMarker: s.dueDateMarker,
@@ -10929,6 +11092,9 @@ var SettingsServiceImpl = class {
   }
   setSection(key, name) {
     return this.store.update({ sections: { ...this.settings.sections, [key]: name } });
+  }
+  setSoonSplit(on) {
+    return this.store.update({ soonSplit: on });
   }
   setMarker(marker, text) {
     return this.store.update({ [marker]: text });
@@ -11177,6 +11343,7 @@ var TASKS = {
   openTasks: (c, [filter]) => c.ask(c.reads.openTasksRead(filter)),
   projectHistory: (c, [node]) => c.ask(c.reads.projectHistoryRead(node)),
   listName: (c, [list]) => c.reads.listName(list),
+  funnel: (c) => c.reads.funnel(),
   placementTitle: (c, [placement]) => c.reads.placementTitle(placement),
   dayOfPlacement: (c, [placement]) => c.reads.dayOfPlacement(placement),
   setStatus: (c, [key, status]) => c.run(c.writes.setStatus(key, status)),
@@ -11225,12 +11392,12 @@ var TASKS = {
   endCarry: (c, [how]) => c.keepProjectsScreen(carryEnded(c.projectsScreen, how, c.tree(), c.hasTasks() ? c.snapshot().doc : null)),
   endProjectName: (c) => c.keepProjectsScreen(nameEnded(c.projectsScreen)),
   setFunnelPlace: (c, [place]) => {
-    const at = funnelPlaceOf(place);
+    const at = funnelPlaceOf(place, c.settings.soonSplit);
     if (c.projectsScreen.place !== at) c.keepProjectsScreen({ ...c.projectsScreen, place: at });
   },
   firstPlace: (c) => {
     c.keepProjectsScreen(gestureGone(c.projectsScreen));
-    return funnelPlaceOf(c.projectsScreen.place);
+    return funnelPlaceOf(c.projectsScreen.place, c.settings.soonSplit);
   },
   clearProjectFilter: (c) => c.keepProjectsScreen(cleared(c.projectsScreen)),
   setProjectsPanel: (c, [open]) => {
@@ -11343,8 +11510,8 @@ var KEPT_TASK_NAMES = Object.keys(KEPT_TASKS);
 var oldSpot = (place) => place === "projects" ? "inbox" : place;
 var KEPT_RULES = {
   placeShowing: (column, place) => column === "projects" ? oldSpot(place) : funnelPlaceShowing(column, oldSpot(place)),
-  shownLists: (place) => SHOWN_LISTS[place] ?? [],
-  shownEntryLists: (place) => place === "projects" ? ["projects"] : SHOWN_LISTS[place] ?? []
+  shownLists: (place, split2) => shownLists(place, split2 === true),
+  shownEntryLists: (place, split2) => place === "projects" ? ["projects"] : shownLists(place, split2 === true)
 };
 function boundaryOf2(c) {
   return c.rules.moment().boundary;
@@ -11353,7 +11520,7 @@ var DAYS = {
   today: (c) => c.rules.today(),
   relation: (c, [date]) => dayRelation(date, c.rules.today()),
   step: (_c, [date, days]) => addDays(date, days),
-  stepFunnel: (c, [from, shift]) => stepFunnel(from, shift, c.rules.today()),
+  stepFunnel: (c, [from, shift]) => stepFunnel(from, shift, c.rules.today(), c.settings.soonSplit),
   openAt: (c, [date]) => dayOpening(date, boundaryOf2(c), c.rules.today(), c.now, c.settings.scrollToHour),
   week: (c, [which]) => weekOf(c.rules.today(), which === "next" ? "next" : "this"),
   days: (_c, [from, count]) => daysFrom(from, count),
@@ -11446,6 +11613,7 @@ var SETTINGS_METHODS = [
   "form",
   "setTasksFile",
   "setSection",
+  "setSoonSplit",
   "setMarker",
   "setCount",
   "setDayStartHour",
@@ -11510,11 +11678,16 @@ var REMINDERS = {
   snooze: (c, [id, minutes]) => onReminder(c, id, (key) => c.rules.snooze(key, minutes))
 };
 var CAPTURE_LISTS = ["inbox", "now", "soon", "backlog"];
+var SPLIT_CAPTURE_LISTS = ["inbox", "now", "soonNear", "soonFar", "backlog"];
+function capturedList(list, split2) {
+  if (split2) return list === "soon" ? "soonNear" : list;
+  return list === "soonFar" || list === "soonNear" ? "soon" : list;
+}
 var CAPTURE = {
   add: (c, [list, typed2, recording, tag, project]) => {
     const title = captureTitle({ typed: typed2, recording: recording ?? null, tag: tag ?? "" });
     if (title === "") throw new DoorError("blank", "the task has no title");
-    c.write((text) => c.rules.change(text, c.rules.placeNew(title, null, { kind: "list", list, group: null, before: null }, null, [], project ?? null)).text);
+    c.write((text) => c.rules.change(text, c.rules.placeNew(title, null, { kind: "list", list: capturedList(list, c.settings.soonSplit), group: null, before: null }, null, [], project ?? null)).text);
   },
   /** The New Task sheet's Project row for the project chosen (null: none; at the start, the view's `ScreenView.project`): the quick entry's Project button, its page and whether it is lit. */
   project: (c, [chosen]) => {
@@ -11522,7 +11695,7 @@ var CAPTURE = {
     const name = chosen ?? null;
     return entryProject(isFolderRef(name, known) ? null : name, known);
   },
-  lists: (c) => CAPTURE_LISTS.map((list) => ({ list, name: c.settings.sections[list] }))
+  lists: (c) => (c.settings.soonSplit ? SPLIT_CAPTURE_LISTS : CAPTURE_LISTS).map((list) => ({ list, name: c.settings.sections[list] }))
 };
 var HISTORY = {
   undo: (c) => c.undo("undo"),
@@ -11714,7 +11887,7 @@ var SPACES = {
   tasks: { ...TASKS, ...KEPT_TASKS },
   days: { ...DAYS, stepScreen: (c, [from, shift]) => {
     const at = from;
-    return stepFunnel({ mode: at.mode === "projects" ? "done" : at.mode, date: at.date }, shift, c.rules.today());
+    return stepFunnel({ mode: at.mode === "projects" ? "done" : at.mode, date: at.date }, shift, c.rules.today(), c.settings.soonSplit);
   } },
   boundary: BOUNDARY,
   calendars: CALENDARS,

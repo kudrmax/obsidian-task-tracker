@@ -1,6 +1,5 @@
-import type { GroupedList } from "../domain/Lists";
 import type { GroupName } from "../domain/Task";
-import type { ListSection, TaskItem } from "./contracts";
+import type { ListSection, PerList, TaskItem } from "./contracts";
 
 /** A task of a list at its depth: 0 for a task, one more for each task above a subtask. */
 export interface ListRow {
@@ -117,7 +116,7 @@ export interface SectionChoice {
  * show, then the presets it lacks.
  */
 export interface SectionOffer {
-	readonly lists: Readonly<Record<GroupedList, readonly string[]>>;
+	readonly lists: PerList<readonly string[]>;
 	/** The name of the tasks outside any section. */
 	readonly ungrouped: string;
 }
@@ -133,5 +132,5 @@ export function sectionChoice(tasks: readonly TaskItem[], offer: SectionOffer): 
 	const first = tasks[0];
 	const list = first?.list;
 	if (!first || list === "done" || tasks.some((task) => task.isSubtask || task.list !== list)) return null;
-	return { names: offer.lists[list], current: first.group, ungrouped: offer.ungrouped };
+	return { names: offer.lists[list] ?? [], current: first.group, ungrouped: offer.ungrouped };
 }

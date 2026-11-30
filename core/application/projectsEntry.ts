@@ -53,15 +53,15 @@ function sameNewTask(a: ProjectsNewTask, b: ProjectsNewTask): boolean {
 	return project && sameNewPlace(a.place, b.place);
 }
 
-/** The order the Projects list shows a part's cards in: Inbox, Backlog, Soon (a dated one too), Today, Done. */
-const STAGE_RANK: Readonly<Record<ProjectsStage["kind"], number>> = { inbox: 0, backlog: 1, soon: 2, date: 2, today: 3, done: 4 };
-const LIST_RANK: Readonly<Record<GroupedList, number>> = { inbox: 0, backlog: 1, soon: 2, now: 3 };
+/** The order the Projects list shows a part's cards in: Inbox, Backlog, Soon (its far part, then its near part; a dated one with the near part), Today, Done. */
+const STAGE_RANK: Readonly<Record<ProjectsStage["kind"], number>> = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 3, date: 3, today: 4, done: 5 };
+const LIST_RANK: Readonly<Record<GroupedList, number>> = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 3, now: 4 };
 
 /** The part's first card of a stage after the one its new task goes to: a field at the part's end, or anywhere in it, stands before it. */
 export function endOf(section: ProjectsSection): TaskKey | null {
 	const place = section.newTask?.place;
 	if (!place || place.kind !== "list") return null;
-	const rank = place.date !== undefined ? STAGE_RANK.soon : LIST_RANK[place.list];
+	const rank = place.date !== undefined ? STAGE_RANK.date : LIST_RANK[place.list];
 	return section.cards.find((card) => card.stage !== null && STAGE_RANK[card.stage.kind] > rank)?.item.key ?? null;
 }
 

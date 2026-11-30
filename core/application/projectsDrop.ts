@@ -11,7 +11,7 @@ import { projectOfNode } from "./projectsScreen";
 import { endOf } from "./projectsEntry";
 import { keyOf, samePlace } from "./taskKeys";
 
-const COLUMN_OF: Readonly<Record<GroupedList, DropColumn>> = { now: "day", soon: "soon", inbox: "inbox", backlog: "backlog" };
+const COLUMN_OF: Readonly<Record<GroupedList, DropColumn>> = { now: "day", soon: "soon", soonFar: "soonFar", soonNear: "soonNear", inbox: "inbox", backlog: "backlog" };
 
 /** The list a task stands in: its own, a subtask's its task's; Today is Now. */
 function listOf(item: { readonly list: ProjectsLifted["list"] }): GroupedList | null {

@@ -80,10 +80,10 @@ export type { MenuOf } from "./taskActions";
 
 const A_LIST_CARD: MenuOf = { kind: "task", from: "day" };
 
-const COLUMNS: ReadonlySet<MenuFrom> = new Set<DropColumn>(["day", "soon", "inbox", "backlog"]);
+const COLUMNS: ReadonlySet<MenuFrom> = new Set<DropColumn>(["day", "soon", "soonFar", "soonNear", "inbox", "backlog"]);
 
 
-const LIST_CARD_MENU: Readonly<Record<SectionKey, MenuFrom>> = { now: "day", soon: "soon", inbox: "inbox", backlog: "backlog", done: "done" };
+const LIST_CARD_MENU: Readonly<Record<SectionKey, MenuFrom>> = { now: "day", soon: "soon", soonFar: "soonFar", soonNear: "soonNear", inbox: "inbox", backlog: "backlog", done: "done" };
 
 /** Where the screen opens a task's menu from when it is drawn as its list's card: its list's column, or Done. */
 export function listCardMenuFrom(item: TaskItem): MenuFrom {

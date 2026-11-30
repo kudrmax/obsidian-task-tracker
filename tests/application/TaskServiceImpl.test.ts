@@ -101,7 +101,7 @@ describe("writing", () => {
 	it("uses the section names and markers from settings", async () => {
 		const settings = new FakeSettingsStore({
 			...DEFAULT_SETTINGS,
-			sections: { inbox: "In", now: "Today", soon: "Next", backlog: "Later", done: "Finished" },
+			sections: { ...DEFAULT_SETTINGS.sections, inbox: "In", now: "Today", soon: "Next", backlog: "Later", done: "Finished" },
 			dueDateMarker: "due:",
 			slotMarker: "at:",
 		});
@@ -370,7 +370,7 @@ describe("the day column and the day of a placement", () => {
 		expect(svc.listName("backlog")).toBe("Backlog");
 		expect(svc.listName("soon")).toBe("Soon");
 		expect(svc.listName("now")).toBe("Now");
-		const sections = { inbox: "Входящие", now: "Сейчас", soon: "Скоро", backlog: "Когда-нибудь", done: "Готово" };
+		const sections = { ...DEFAULT_SETTINGS.sections, inbox: "Входящие", now: "Сейчас", soon: "Скоро", backlog: "Когда-нибудь", done: "Готово" };
 		const renamed = setup(FULL, new FakeSettingsStore({ ...DEFAULT_SETTINGS, sections })).svc;
 		expect(renamed.listName("inbox")).toBe("Входящие");
 		expect(renamed.listName("backlog")).toBe("Когда-нибудь");

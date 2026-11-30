@@ -73,7 +73,7 @@ export type KeptBack = (task: TaskItem) => boolean;
 
 const NONE_KEPT: KeptBack = () => false;
 
-const LIST_WORDS: Readonly<Record<SectionKey, BriefedCandidate["list"]>> = { now: "today", soon: "soon", inbox: "inbox", backlog: "backlog", done: "done" };
+const LIST_WORDS: Readonly<Record<SectionKey, BriefedCandidate["list"]>> = { now: "today", soon: "soon", soonFar: "soon", soonNear: "soon", inbox: "inbox", backlog: "backlog", done: "done" };
 
 /**
  * What Max can start now among `tasks` (open, each with its open subtasks), in file order: a task with no open subtask

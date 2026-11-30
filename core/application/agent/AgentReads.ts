@@ -74,7 +74,7 @@ export interface WeekAsk {
 
 const STATUS: Readonly<Record<TaskStatus, WireStatus>> = { todo: "open", inProgress: "inProgress", done: "done", cancelled: "wontDo" };
 const REMINDER: Readonly<Record<ReminderKind, WireReminder>> = { live: "lockScreen", notification: "notification", alarm: "alarm", none: "none" };
-const SEARCH_LIST: Readonly<Record<SectionKey, "inbox" | "backlog" | "soon" | "today" | "done">> = { inbox: "inbox", backlog: "backlog", soon: "soon", now: "today", done: "done" };
+const SEARCH_LIST: Readonly<Record<SectionKey, "inbox" | "backlog" | "soon" | "today" | "done">> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soon", soonNear: "soon", now: "today", done: "done" };
 const DAYS_IN_WEEK = 7;
 const MOST_DAYS = 62;
 

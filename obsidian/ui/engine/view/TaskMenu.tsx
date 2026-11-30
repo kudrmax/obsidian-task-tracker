@@ -24,7 +24,7 @@ const STATUS_LOOKS: Readonly<Record<MenuStatusId, { readonly label: string; read
 };
 
 /** A list's icon, as the place tiles of the bar and of Pick a date show it. */
-export const PLACE_ICONS: Readonly<Record<ListPlaceId | "date", IconName>> = { inbox: "inbox", backlog: "backlog", soon: "soon", now: "now", date: "calendar" };
+export const PLACE_ICONS: Readonly<Record<ListPlaceId | "date", IconName>> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soon", soonNear: "soon", now: "now", date: "calendar" };
 
 /** An action as the menu offers it now (the core's `MenuAction`). */
 type Offered = MenuActionGroup<TaskMenuActionId>["actions"][number];

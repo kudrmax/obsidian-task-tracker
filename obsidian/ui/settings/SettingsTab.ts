@@ -57,6 +57,8 @@ const SECTION_LABELS: Readonly<Record<keyof SectionNames, string>> = {
 	inbox: "Inbox",
 	now: "Now",
 	soon: "Soon",
+	soonFar: "This month",
+	soonNear: "This week",
 	backlog: "Backlog",
 	done: "Done",
 };

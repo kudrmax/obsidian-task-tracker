@@ -4,7 +4,12 @@ import type { Repeat } from "./Repeat";
 export type LocalDate = string;
 
 /** Which of the plugin's sections a task sits in. */
-export type SectionKey = "inbox" | "backlog" | "now" | "soon" | "done";
+export type SectionKey = "inbox" | "backlog" | "now" | "soon" | "soonFar" | "soonNear" | "done";
+
+/** Soon and, with Soon split, its two parts: the lists of the tasks not for today. */
+export function isSoon(section: SectionKey): section is "soon" | "soonFar" | "soonNear" {
+	return section === "soon" || section === "soonFar" || section === "soonNear";
+}
 
 /** A `####` section of a list by its name, or null for the tasks outside any. */
 export type GroupName = string | null;

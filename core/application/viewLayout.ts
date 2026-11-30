@@ -1,10 +1,13 @@
 import type { DropColumn, ViewMode } from "./contracts";
 import { allColumnsDividerAt, allColumnsShare, allColumnsWidthAt, allColumnsWidths, listShareOf, type ListWidths, listWidths } from "./listWidth";
 import type { EntryList } from "./screenPlaces";
-import { ROW_LISTS } from "./viewModes";
+import { rowLists } from "./viewModes";
 
-/** A column of a view: the funnel's (Inbox over Backlog, Soon, the day), the rows' stack, the node's by project list, the timeline. */
-export type LayoutColumnId = "inbox" | "soon" | "day" | "timeline" | "rows" | "projects";
+/**
+ * A column of a view: the funnel's (Inbox over Backlog, Soon or its far and near parts, the day), the rows' stack, the
+ * node's by project list, the timeline.
+ */
+export type LayoutColumnId = "inbox" | "soon" | "soonFar" | "soonNear" | "day" | "timeline" | "rows" | "projects";
 
 /**
  * How wide a column stands: `list` the list's width the divider sets (`layoutWidths`), `rest` what the others leave, `half`
@@ -43,39 +46,36 @@ export interface ViewLayout {
 	readonly stack: LayoutStack | null;
 }
 
-/** The columns of a mode, the list's name given by `title` (null: the list draws its own, the day's). */
-export function viewLayout(mode: ViewMode, note: boolean, title: (list: DropColumn) => string | null): ViewLayout {
+/** The funnel's Soon columns left to right: Soon, or split its far part then its near part. */
+export function soonColumns(split: boolean): readonly ("soon" | "soonFar" | "soonNear")[] {
+	return split ? ["soonFar", "soonNear"] : ["soon"];
+}
+
+/** The columns of a mode, the list's name given by `title` (null: the list draws its own, the day's); Soon one column or, `split`, two. */
+export function viewLayout(mode: ViewMode, note: boolean, title: (list: DropColumn) => string | null, split = false): ViewLayout {
 	const of = (lists: readonly DropColumn[]): LayoutList[] => lists.map((list) => ({ list, title: title(list) }));
 	const timeline: readonly LayoutColumn[] = note ? [] : [{ id: "timeline", lists: [], width: "rest" }];
 	const lead: LayoutWidth = note ? "rest" : "list";
 	const still = { mode, swipe: "none" as const, divider: !note };
+	const soon = (width: LayoutWidth): LayoutColumn[] => soonColumns(split).map((list) => ({ id: list, lists: of([list]), width }));
 	if (mode === "twoColumns") {
 		return {
 			mode,
 			swipe: "pages",
 			divider: true,
 			stack: null,
-			columns: [
-				{ id: "inbox", lists: of(["inbox", "backlog"]), width: "half" },
-				{ id: "soon", lists: of(["soon"]), width: "half" },
-				{ id: "day", lists: of(["day"]), width: "list" },
-				...timeline,
-			],
+			columns: [{ id: "inbox", lists: of(["inbox", "backlog"]), width: "half" }, ...soon("half"), { id: "day", lists: of(["day"]), width: "list" }, ...timeline],
 		};
 	}
 	if (mode === "allColumns") {
 		return {
 			...still,
 			stack: null,
-			columns: [
-				{ id: "inbox", lists: of(["inbox", "backlog"]), width: "list" },
-				{ id: "soon", lists: of(["soon"]), width: "list" },
-				{ id: "day", lists: of(["day"]), width: "list" },
-				...timeline,
-			],
+			columns: [{ id: "inbox", lists: of(["inbox", "backlog"]), width: "list" }, ...soon("list"), { id: "day", lists: of(["day"]), width: "list" }, ...timeline],
 		};
 	}
-	if (mode === "rows") return { ...still, stack: { lists: ROW_LISTS, scrolls: !note }, columns: [{ id: "rows", lists: of(ROW_LISTS), width: lead }, ...timeline] };
+	const rows = rowLists(split);
+	if (mode === "rows") return { ...still, stack: { lists: rows, scrolls: !note }, columns: [{ id: "rows", lists: of(rows), width: lead }, ...timeline] };
 	return { ...still, stack: null, columns: [{ id: "projects", lists: [{ list: "projects", title: null }], width: lead }, ...timeline] };
 }
 
@@ -87,17 +87,19 @@ export interface LayoutWidths {
 
 /**
  * The columns' widths for a still layout at the saved `share` in a view `viewWidth` wide, `dividerWidth` the divider's
- * own: one list beside the timeline as `listWidths`; all columns' three lists as `allColumnsWidths`; a note's block the
- * whole width. Null for the ribbon (`swipe: "pages"`), whose own rule sets its columns by its place.
+ * own: one list beside the timeline as `listWidths`; all columns' lists (three, or four with Soon split) as
+ * `allColumnsWidths`, the timeline what they leave, never less than nothing; a note's block the whole width. Null for the
+ * ribbon (`swipe: "pages"`), whose own rule sets its columns by its place.
  */
 export function layoutWidths(layout: ViewLayout, share: number, viewWidth: number, dividerWidth: number): LayoutWidths | null {
 	if (layout.swipe === "pages") return null;
 	if (!layout.divider) return { widths: layout.columns.map(() => viewWidth / layout.columns.length), divider: null };
 	if (layout.mode === "allColumns") {
-		const all = allColumnsWidths(share, viewWidth, dividerWidth);
-		const at = (width: number) => allColumnsDividerAt(width, dividerWidth);
+		const lists = layout.columns.length - 1;
+		const all = allColumnsWidths(share, viewWidth, dividerWidth, lists);
+		const at = (width: number) => allColumnsDividerAt(width, dividerWidth, lists);
 		return {
-			widths: [all.width, all.width, all.width, viewWidth - 3 * dividerWidth - 3 * all.width],
+			widths: [...Array<number>(lists).fill(all.width), Math.max(0, viewWidth - lists * dividerWidth - lists * all.width)],
 			divider: { width: at(all.width), min: at(all.min), max: at(all.max), center: at(all.center) },
 		};
 	}
@@ -108,6 +110,9 @@ export function layoutWidths(layout: ViewLayout, share: number, viewWidth: numbe
 /** The share a divider let go at `at` (from the view's left) saves in this layout; null where there is no divider or it is the ribbon's. */
 export function layoutShareAt(layout: ViewLayout, at: number, viewWidth: number, dividerWidth: number): number | null {
 	if (layout.swipe === "pages" || !layout.divider) return null;
-	if (layout.mode === "allColumns") return allColumnsShare(allColumnsWidthAt(at, dividerWidth), viewWidth, dividerWidth);
+	if (layout.mode === "allColumns") {
+		const lists = layout.columns.length - 1;
+		return allColumnsShare(allColumnsWidthAt(at, dividerWidth, lists), viewWidth, dividerWidth, lists);
+	}
 	return listShareOf(at, viewWidth, dividerWidth);
 }

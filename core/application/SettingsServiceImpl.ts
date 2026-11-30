@@ -16,6 +16,9 @@ function countOf(text: string): number | null {
 /** The sections' names the settings edit, in their order on the tab. */
 const SECTION_ORDER: readonly (keyof SectionNames)[] = ["inbox", "now", "soon", "backlog", "done"];
 
+/** Soon's parts' names, left to right, the tab shows under Split Soon. */
+const SOON_PART_ORDER: readonly ("soonFar" | "soonNear")[] = ["soonFar", "soonNear"];
+
 /** The line markers the settings edit, in their order on the tab. */
 const MARKER_ORDER: readonly Marker[] = ["dueDateMarker", "slotMarker", "alarmSlotMarker", "liveSlotMarker", "silentSlotMarker", "repeatMarker", "collapsedMarker"];
 
@@ -34,6 +37,8 @@ export class SettingsServiceImpl implements SettingsService {
 			tasksFile: s.tasksFile,
 			sections: s.sections,
 			sectionOrder: SECTION_ORDER,
+			soonSplit: s.soonSplit,
+			soonPartOrder: SOON_PART_ORDER,
 			markerOrder: MARKER_ORDER,
 			markers: {
 				dueDateMarker: s.dueDateMarker,
@@ -78,6 +83,10 @@ export class SettingsServiceImpl implements SettingsService {
 
 	setSection(key: keyof SectionNames, name: string): Promise<void> {
 		return this.store.update({ sections: { ...this.settings.sections, [key]: name } });
+	}
+
+	setSoonSplit(on: boolean): Promise<void> {
+		return this.store.update({ soonSplit: on });
 	}
 
 	setMarker(marker: Marker, text: string): Promise<void> {

@@ -125,6 +125,8 @@ describe("which drops a target takes", () => {
 	const TAKES: Readonly<Record<DropColumn, readonly DropOrigin[]>> = {
 		day: ["day", "soon", "inbox", "backlog", "timeline", "new"],
 		soon: ["day", "soon", "inbox", "backlog", "new"],
+		soonFar: ["day", "soon", "inbox", "backlog", "new"],
+		soonNear: ["day", "soon", "inbox", "backlog", "new"],
 		inbox: ["soon", "inbox", "backlog", "new"],
 		backlog: ["soon", "inbox", "backlog", "new"],
 	};

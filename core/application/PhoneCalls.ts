@@ -20,7 +20,7 @@ import { dayTitle, dueLabel } from "./dayLabels";
 import { eventLevels } from "./eventLevels";
 import { durationParts, overlayLeft, stackCorner, stackTasks, timeParts } from "./timelineStack";
 import { bgAlphaFor, EVENT_BG_ALPHA, eventColors, eventHex, inkOf, pastEventPaint, shadesOf } from "./paints";
-import { type EntryList, FUNNEL_PLACES, type FunnelAt, type FunnelPlace, type FunnelSpot, funnelPlaceOf, funnelPlaceShowing, SHOWN_LISTS, stepFunnel, SWIPE_FLICK_SPEED, swipeLanding } from "./screenPlaces";
+import { type EntryList, FUNNEL_PLACES, type FunnelAt, type FunnelPlace, type FunnelSpot, funnelPlaceOf, funnelPlaceShowing, SHOWN_LISTS, shownLists, stepFunnel, SWIPE_FLICK_SPEED, swipeLanding } from "./screenPlaces";
 import { ROW_LISTS, VIEW_WORDS, toggledSubprojects, viewEntryLists, withMode } from "./viewModes";
 import { layoutShareAt, layoutWidths } from "./viewLayout";
 import { stackedLists } from "./stackedRows";
@@ -423,6 +423,7 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	openTasks: (c, [filter]) => c.ask(c.reads.openTasksRead(filter as A)),
 	projectHistory: (c, [node]) => c.ask(c.reads.projectHistoryRead(node as string)),
 	listName: (c, [list]) => c.reads.listName(list as A),
+	funnel: (c) => c.reads.funnel(),
 	placementTitle: (c, [placement]) => c.reads.placementTitle(placement as A),
 	dayOfPlacement: (c, [placement]) => c.reads.dayOfPlacement(placement as A),
 	setStatus: (c, [key, status]) => c.run(c.writes.setStatus(key as A, status as A)),
@@ -471,12 +472,12 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	endCarry: (c, [how]) => c.keepProjectsScreen(carryEnded(c.projectsScreen, how as A, c.tree(), c.hasTasks() ? c.snapshot().doc : null)),
 	endProjectName: (c) => c.keepProjectsScreen(nameEnded(c.projectsScreen)),
 	setFunnelPlace: (c, [place]) => {
-		const at = funnelPlaceOf(place);
+		const at = funnelPlaceOf(place, c.settings.soonSplit);
 		if (c.projectsScreen.place !== at) c.keepProjectsScreen({ ...c.projectsScreen, place: at });
 	},
 	firstPlace: (c) => {
 		c.keepProjectsScreen(gestureGone(c.projectsScreen));
-		return funnelPlaceOf(c.projectsScreen.place);
+		return funnelPlaceOf(c.projectsScreen.place, c.settings.soonSplit);
 	},
 	clearProjectFilter: (c) => c.keepProjectsScreen(cleared(c.projectsScreen)),
 	setProjectsPanel: (c, [open]) => {
@@ -603,8 +604,8 @@ const oldSpot = (place: unknown): FunnelSpot => (place === "projects" ? "inbox" 
 /** Door names of the old ribbon with Projects, kept answering as thin mappings onto the funnel's rules. */
 const KEPT_RULES: Readonly<Record<string, (...args: A[]) => unknown>> = {
 	placeShowing: (column, place) => (column === "projects" ? oldSpot(place) : funnelPlaceShowing(column, oldSpot(place))),
-	shownLists: (place) => SHOWN_LISTS[place as FunnelPlace] ?? [],
-	shownEntryLists: (place) => (place === "projects" ? ["projects"] : (SHOWN_LISTS[place as FunnelPlace] ?? [])),
+	shownLists: (place, split) => shownLists(place as FunnelPlace, split === true),
+	shownEntryLists: (place, split) => (place === "projects" ? ["projects"] : shownLists(place as FunnelPlace, split === true)),
 };
 
 function boundaryOf(c: Call): DayBoundary {
@@ -615,7 +616,7 @@ const DAYS: Readonly<Record<string, Handler>> = {
 	today: (c) => c.rules.today(),
 	relation: (c, [date]) => dayRelation(date as string, c.rules.today()),
 	step: (_c, [date, days]) => addDays(date as string, days as number),
-	stepFunnel: (c, [from, shift]) => stepFunnel(from as FunnelAt, shift as -1 | 1, c.rules.today()),
+	stepFunnel: (c, [from, shift]) => stepFunnel(from as FunnelAt, shift as -1 | 1, c.rules.today(), c.settings.soonSplit),
 	openAt: (c, [date]) => dayOpening(date as string, boundaryOf(c), c.rules.today(), c.now, c.settings.scrollToHour),
 	week: (c, [which]) => weekOf(c.rules.today(), which === "next" ? "next" : "this"),
 	days: (_c, [from, count]) => daysFrom(from as string, count as number),
@@ -739,6 +740,7 @@ const SETTINGS_METHODS: readonly string[] = [
 	"form",
 	"setTasksFile",
 	"setSection",
+	"setSoonSplit",
 	"setMarker",
 	"setCount",
 	"setDayStartHour",
@@ -819,6 +821,15 @@ const REMINDERS: Readonly<Record<string, Handler>> = {
 /** The lists the phone's new task screen offers, in its order: Inbox first, where a task told to Siri goes. */
 const CAPTURE_LISTS: readonly GroupedList[] = ["inbox", "now", "soon", "backlog"];
 
+/** The same with Soon split: its near part, then its far part, in Soon's place. */
+const SPLIT_CAPTURE_LISTS: readonly GroupedList[] = ["inbox", "now", "soonNear", "soonFar", "backlog"];
+
+/** The list a capture names, as the file has it: Soon is the near part split, a part is Soon whole. */
+function capturedList(list: GroupedList, split: boolean): GroupedList {
+	if (split) return list === "soon" ? "soonNear" : list;
+	return list === "soonFar" || list === "soonNear" ? "soon" : list;
+}
+
 /**
  * A task typed or spoken on the phone, last in `list` as the plugin's quick entry puts it: the words typed, then the
  * recording's link and its tag (`captureTitle`). Nothing of either is `blank`; a title of only a priority is written,
@@ -829,7 +840,7 @@ const CAPTURE: Readonly<Record<string, Handler>> = {
 	add: (c, [list, typed, recording, tag, project]) => {
 		const title = captureTitle({ typed: typed as string, recording: (recording ?? null) as string | null, tag: (tag ?? "") as string });
 		if (title === "") throw new DoorError("blank", "the task has no title");
-		c.write((text) => c.rules.change(text, c.rules.placeNew(title, null, { kind: "list", list: list as GroupedList, group: null, before: null }, null, [], (project ?? null) as string | null)).text);
+		c.write((text) => c.rules.change(text, c.rules.placeNew(title, null, { kind: "list", list: capturedList(list as GroupedList, c.settings.soonSplit), group: null, before: null }, null, [], (project ?? null) as string | null)).text);
 	},
 	/** The New Task sheet's Project row for the project chosen (null: none; at the start, the view's `ScreenView.project`): the quick entry's Project button, its page and whether it is lit. */
 	project: (c, [chosen]) => {
@@ -837,7 +848,7 @@ const CAPTURE: Readonly<Record<string, Handler>> = {
 		const name = (chosen ?? null) as string | null;
 		return entryProject(isFolderRef(name, known) ? null : name, known);
 	},
-	lists: (c) => CAPTURE_LISTS.map((list) => ({ list, name: c.settings.sections[list] })),
+	lists: (c) => (c.settings.soonSplit ? SPLIT_CAPTURE_LISTS : CAPTURE_LISTS).map((list) => ({ list, name: c.settings.sections[list] })),
 };
 
 const HISTORY: Readonly<Record<string, Handler>> = {
@@ -1071,7 +1082,7 @@ const SPACES: Readonly<Record<string, Readonly<Record<string, Handler>>>> = {
 	tasks: { ...TASKS, ...KEPT_TASKS },
 	days: { ...DAYS, stepScreen: (c, [from, shift]) => {
 		const at = from as { readonly mode: string; readonly date: string };
-		return stepFunnel({ mode: at.mode === "projects" ? "done" : (at.mode as FunnelSpot), date: at.date }, shift as -1 | 1, c.rules.today());
+		return stepFunnel({ mode: at.mode === "projects" ? "done" : (at.mode as FunnelSpot), date: at.date }, shift as -1 | 1, c.rules.today(), c.settings.soonSplit);
 	} },
 	boundary: BOUNDARY,
 	calendars: CALENDARS,

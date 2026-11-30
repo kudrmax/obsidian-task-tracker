@@ -4,7 +4,7 @@ import type { FunnelList, FunnelPlace, FunnelSpot, ListId, ShownList, ViewLayout
 import type { Screen } from "../store";
 
 /** Where the ribbon stands: Inbox–Soon, Soon–the day, the day–its calendar; Done–Inbox while the search keeps Done in sight (F257). */
-export type Stop = "done" | "inbox" | "soon" | "calendar";
+export type Stop = "done" | "inbox" | "soon" | "soonFar" | "soonNear" | "calendar";
 /** The stops the ribbon goes through; Done, left of them all, only a found task of Done brings the screen to. */
 const STOPS: readonly Stop[] = ["inbox", "soon", "calendar"];
 /** Done's place: a column left of the strip's first (the design's «Колонка Done»: the whole strip one column on). */

@@ -353,9 +353,9 @@ function fixedRow(node: "all" | "none" | "done", title: string, selected: Projec
 }
 
 /** The stage a task stands at: its list, Now as Today; Done for a closed one. */
-type Stage = "today" | "soon" | "inbox" | "backlog" | "done";
-/** The funnel's order: Inbox, Backlog, Soon, Today, then Done for closed tasks. */
-const STAGE_ORDER: readonly Stage[] = ["inbox", "backlog", "soon", "today", "done"];
+type Stage = "today" | "soon" | "soonFar" | "soonNear" | "inbox" | "backlog" | "done";
+/** The funnel's order: Inbox, Backlog, Soon (split: This month, This week), Today, then Done for closed tasks. */
+const STAGE_ORDER: readonly Stage[] = ["inbox", "backlog", "soon", "soonFar", "soonNear", "today", "done"];
 
 function stageOf(entry: TaskEntry): Stage {
 	if (!isOpen(entry.task.status) || entry.section === "done") return "done";

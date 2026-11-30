@@ -1,11 +1,14 @@
 import type { DayBoundary } from "./DayBoundary";
 import { addDays } from "./LocalDate";
 import type { Placement } from "./Placement";
-import type { LocalDate, SectionKey, Slot } from "./Task";
+import { isSoon, type LocalDate, type SectionKey, type Slot } from "./Task";
+
+/** The list a later day's tasks lie in: Soon, or with Soon split its near part. */
+export type DatedSoon = "soon" | "soonNear";
 
 /** What the day column stands for on a day: the list its tasks lie in, the day they get, and whether it shows that list's sections. */
 export interface DayColumn {
-	readonly list: "now" | "soon";
+	readonly list: "now" | DatedSoon;
 	/** The day a task written there gets; null for today, which Now gives anyway. */
 	readonly date: LocalDate | null;
 	readonly sections: boolean;
@@ -13,11 +16,11 @@ export interface DayColumn {
 
 /**
  * The day column on `day` (sections spec §5.1, quick-add spec §4.2): today is Now with its sections; a later day is Soon
- * with that day and Soon's sections; a past day is Now with that day, and shows no sections.
+ * (`soon`: its near part when split) with that day and its sections; a past day is Now with that day, and shows no sections.
  */
-export function dayColumn(day: LocalDate, today: LocalDate): DayColumn {
+export function dayColumn(day: LocalDate, today: LocalDate, soon: DatedSoon = "soon"): DayColumn {
 	if (day === today) return { list: "now", date: null, sections: true };
-	return day > today ? { list: "soon", date: day, sections: true } : { list: "now", date: day, sections: false };
+	return day > today ? { list: soon, date: day, sections: true } : { list: "now", date: day, sections: false };
 }
 
 /** The placement of a task for `day`: Now for today, else that day. */
@@ -51,12 +54,16 @@ export function canRemoveDue(dueDate: LocalDate | null, today: LocalDate): boole
 }
 
 /** Where a task shows on the screens: a list without days, or the day it stands on. */
-export type TaskScreen = { readonly kind: "list"; readonly list: "done" | "inbox" | "backlog" | "soon" } | { readonly kind: "day"; readonly date: LocalDate };
+export type TaskScreen = { readonly kind: "list"; readonly list: "done" | "inbox" | "backlog" | "soon" | "soonFar" | "soonNear" } | { readonly kind: "day"; readonly date: LocalDate };
 
-/** The screen of a task in `section` (its task's for a subtask) standing on `day` (`dayOfTask`): Done, Inbox and Backlog their own; else its day, Soon without one. */
+/**
+ * The screen of a task in `section` (its task's for a subtask) standing on `day` (`dayOfTask`): Done, Inbox and Backlog
+ * their own; else its day, without one its Soon (a part's own; above both parts' headings the near part's).
+ */
 export function taskScreen(section: SectionKey, day: LocalDate | null): TaskScreen {
 	if (section === "done" || section === "inbox" || section === "backlog") return { kind: "list", list: section };
-	return day === null ? { kind: "list", list: "soon" } : { kind: "day", date: day };
+	if (day !== null) return { kind: "day", date: day };
+	return { kind: "list", list: isSoon(section) ? section : "soon" };
 }
 
 /** How a day stands to today. */

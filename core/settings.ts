@@ -14,6 +14,10 @@ export interface SectionNames {
 	readonly soon: string;
 	readonly backlog: string;
 	readonly done: string;
+	/** Soon's far part, the left of its two columns when Soon is split (`soonSplit`): its `###` heading under `## Soon`. */
+	readonly soonFar: string;
+	/** Soon's near part, the right of the two, where a task the plugin dates into Soon goes. */
+	readonly soonNear: string;
 }
 
 export interface GoogleSettings {
@@ -29,6 +33,8 @@ export interface GoogleSettings {
 export interface FileFormatSettings {
 	readonly tasksFile: string;
 	readonly sections: SectionNames;
+	/** Soon is split in two parts, each its own column and its own `###` under `## Soon`: `sections.soonFar` and `sections.soonNear`. */
+	readonly soonSplit: boolean;
 	readonly dueDateMarker: string;
 	readonly slotMarker: string;
 	/** Precedes the slot of a task that rings as an alarm on the phone. */
@@ -135,7 +141,8 @@ export type TaskCalendarSettings = FileFormatSettings & ScreenBehaviour & Source
 
 export const DEFAULT_SETTINGS: TaskCalendarSettings = {
 	tasksFile: "TODOs Tasks.md",
-	sections: { inbox: "Inbox", now: "Now", soon: "Soon", backlog: "Backlog", done: "Done" },
+	sections: { inbox: "Inbox", now: "Now", soon: "Soon", backlog: "Backlog", done: "Done", soonFar: "This month", soonNear: "This week" },
+	soonSplit: false,
 	dueDateMarker: "📅",
 	slotMarker: "⏰",
 	alarmSlotMarker: "🚨",
@@ -177,6 +184,7 @@ export function settingsFrom(saved: unknown): TaskCalendarSettings {
 		sections: { ...DEFAULT_SETTINGS.sections, ...(s.sections ?? {}) },
 		google: { ...DEFAULT_SETTINGS.google, ...(s.google ?? {}) },
 		groups: { ...DEFAULT_SETTINGS.groups, ...(s.groups ?? {}) },
+		soonSplit: s.soonSplit === true,
 		labelPaint: labelPaintOf(s.labelPaint),
 		resultMark: typeof s.resultMark === "string" ? s.resultMark : DEFAULT_SETTINGS.resultMark,
 		cardHeight: sizeOf(s.cardHeight, CARD_HEIGHTS, DEFAULT_SETTINGS.cardHeight),

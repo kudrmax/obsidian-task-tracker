@@ -15,7 +15,7 @@ export type { DividerStop, EntryBarGroup, FunnelPlace, FunnelSpot, PickKeys, Pic
  */
 
 /** A list of the funnel: Inbox, Backlog under it, Soon, the shown day's. */
-export type FunnelList = "inbox" | "backlog" | "soon" | "day";
+export type FunnelList = "inbox" | "backlog" | "soon" | "soonFar" | "soonNear" | "day";
 
 /** A list the screen shows: the funnel's, or By project's (F229), the chosen node's tasks in parts; empty in other modes. */
 export type ListId = FunnelList | "projects";
@@ -240,7 +240,7 @@ export interface Destination {
 }
 
 /** A place the new task's bar offers: the lists, and a day picked on the month. */
-export type PlaceId = "inbox" | "backlog" | "soon" | "now" | "date";
+export type PlaceId = "inbox" | "backlog" | "soon" | "soonFar" | "soonNear" | "now" | "date";
 
 /**
  * What the bar has set for the task being typed: its level, its projects (several, as the menu's), the description's
