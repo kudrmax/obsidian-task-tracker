@@ -60,6 +60,7 @@ struct BoardScreen: View {
             }
         }
         .boardSheets(model: model)
+        .environment(\.listNames, model.funnelModel?.names ?? [:])
         .task { await model.reload() }
         .onChange(of: scene, initial: true) {
             // The tasks file changes outside the app too: back in front, the screen reads it again if it did or the clock
@@ -89,12 +90,15 @@ struct BoardScreen: View {
         let view = model.funnel?.view ?? model.firstView
         let wheel = model.presentation?.wheel ?? view?.wheel ?? true
         return GeometryReader { screen in ZStack(alignment: .topLeading) {
-            PlaceTabs(place: model.place, leading: wheel && view != nil ? Self.viewRoom : 0, hidden: !wheel, choose: { model.go(to: $0) }, slot: {
+            let leading = wheel && view != nil ? Self.viewRoom : 0
+            PlaceTabs(tabs: model.tabs, width: screen.size.width - leading, place: model.place, leading: leading, hidden: !wheel, choose: { model.go(to: $0) }, slot: {
                 plusSlot = $0
                 model.route.floor = $0.minY
                 // Where the bar rests, never where it passes while it slides away under a field or a page.
                 if model.barRests, model.barTop != $0.minY { model.barTop = $0.minY }
             })
+            // Another set of places, or other names, is a new bar: the bar reads its titles' size as it first shows.
+            .id(model.tabs)
             if let slot = plusSlot {
                 if let view {
                     let size = slot.height
@@ -302,17 +306,18 @@ private struct FunnelBody: View {
     }
 }
 
-/// The ribbon: four columns side by side, Inbox over Backlog, Soon, the day list and the calendar, each a fixed width the
-/// whole time, as if the ones off the screen stood just past its edges. The day list and Inbox are as wide as the
-/// divider leaves the day list, Soon and the calendar the rest; so Inbox–Soon, Soon–day and day–calendar each fill the
-/// screen, at offsets 0, the day list's width and the screen's (`2026-11-07-ios-timeline-drag-design.md`). A swipe is the system's paging scroll between them.
+/// The ribbon: the core's strip of columns side by side (`FunnelModel.strip`), Inbox over Backlog, Soon (or This month and
+/// This week while Soon is split), the day list and the calendar, each a fixed width the whole time, as if the ones off
+/// the screen stood just past its edges. Every list column is half the screen, so each place of lists fills the screen
+/// with two of them; at Today the divider sets the day list against the calendar (`RibbonColumns`,
+/// `2026-11-07-ios-timeline-drag-design.md`). A swipe is the system's paging scroll between them.
 struct Ribbon: View {
     let snapshot: BoardSnapshot
     @Bindable var model: BoardModel
     /// Mounted under another view: its lists and calendar take no carry and draw nothing until it shows again.
     var dormant = false
     @State private var position = ScrollPosition(idType: RibbonPlace.self)
-    /// How far the ribbon has come from Soon to Today, 0 to 1: the divider's handle shows at Today.
+    /// How far the ribbon has come from the last place of lists to Today, 0 to 1: the divider's handle shows at Today.
     @State private var toToday: CGFloat = 0
     @State private var phase = ScrollPhase.idle
     /// The place the ribbon last came to rest on.
@@ -325,10 +330,12 @@ struct Ribbon: View {
     var body: some View {
         GeometryReader { box in
             let width = box.size.width
-            // As the plugin's screen: Inbox and Soon split the screen in half wherever the divider stands; at Today the
-            // divider sets the day list against the calendar, the list's edge gliding there from the half on the way
-            // from Soon (`RibbonColumns`, tested: Max asked for this three times).
-            let columns = RibbonColumns(width: Double(width), list: Double(listWidth(width)), done: model.doneShown)
+            // As the plugin's screen: every place of lists (Inbox and Soon, or Inbox and Soon's two parts) splits the
+            // screen in half wherever the divider stands; at Today the divider sets the day list against the calendar, the
+            // list's edge gliding there from the half on the way from the last place of lists (`RibbonColumns`, tested:
+            // Max asked for this three times).
+            let funnel = snapshot.model
+            let columns = RibbonColumns(width: Double(width), list: Double(listWidth(width)), done: model.doneShown, lists: funnel.halfStops)
             let half = CGFloat(columns.half)
             let list = CGFloat(columns.list)
             let dayList = CGFloat(columns.dayList(toToday: Double(toToday)))
@@ -340,14 +347,20 @@ struct Ribbon: View {
                             .frame(width: half)
                             .frame(maxHeight: .infinity, alignment: .top)
                     }
-                    // One column, Inbox over Backlog, each exactly the column's width.
-                    column(.inbox, half) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            lists(.inbox).frame(width: half)
-                            lists(.backlog).frame(width: half)
+                    // The columns of lists the core's strip names; Inbox's is Inbox over Backlog, each exactly the column's
+                    // width.
+                    ForEach(funnel.halfColumns, id: \.self) { key in
+                        column(key, half, in: funnel) {
+                            if key == BoardColumn.inbox.rawValue {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    lists(.inbox).frame(width: half)
+                                    lists(.backlog).frame(width: half)
+                                }
+                            } else if let list = BoardColumn(rawValue: key) {
+                                lists(list)
+                            }
                         }
                     }
-                    column(.soon, half) { lists(.soon) }
                     // The day list and the calendar show one day; when it changes, each slides it within itself. The
                     // calendar keeps the divider's width and slides with the list's edge, so it never reflows.
                     ZStack(alignment: .topLeading) {
@@ -386,7 +399,7 @@ struct Ribbon: View {
                     if abs(x - target) < 0.5 { swipe.tabTarget = nil }
                     return
                 }
-                let near = nearest(x, columns)
+                let near = nearest(x, columns, funnel)
                 if near != model.place { model.place = near }
             }
             .onScrollPhaseChange { _, new in
@@ -405,8 +418,8 @@ struct Ribbon: View {
                     // A touch that stops a tab's scroll on its way leaves the ribbon between two places: it goes on to the
                     // nearer one, as a swipe would.
                     // At rest the tab bar names where the ribbon stands, whatever moved it there.
-                    let near = nearest(offset, columns)
-                    let stop = stopOf(near, columns)
+                    let near = nearest(offset, columns, funnel)
+                    let stop = stopOf(near, columns, funnel)
                     if !model.doneShown, model.place != near { model.place = near }
                     if !model.doneShown, abs(offset - stop) > 0.5 {
                         withAnimation(.smooth) { position.scrollTo(id: near, anchor: .leading) }
@@ -422,13 +435,19 @@ struct Ribbon: View {
                 rested = model.place
                 position.scrollTo(id: model.place, anchor: .leading)
             }
+            // Split Soon switched: the places stand elsewhere in the ribbon; it stands at the place the screen keeps.
+            .onChange(of: funnel.places) {
+                var instant = Transaction()
+                instant.disablesAnimations = true
+                withTransaction(instant) { position.scrollTo(id: model.place, anchor: .leading) }
+            }
             .onChange(of: model.asked) {
                 guard let asked = model.asked else { return }
                 guard asked.done else {
                     // A tab moves the ribbon by the scroll view's own animation, which a finger on the ribbon stops where
                     // it is: a swipe begun while it runs starts from where the ribbon stands, never from a place an
                     // animation still carries it to.
-                    let stop = stopOf(asked.place, columns)
+                    let stop = stopOf(asked.place, columns, funnel)
                     if let scroll = swipe.scroll {
                         swipe.tabTarget = abs(scroll.contentOffset.x - stop) < 0.5 ? nil : stop
                         scroll.setContentOffset(CGPoint(x: stop, y: scroll.contentOffset.y), animated: true)
@@ -445,19 +464,18 @@ struct Ribbon: View {
 
     /// The place nearest the ribbon's offset: the tab bar's selection moves along with a swipe. The Done column counts as
     /// Inbox, beside it.
-    private func nearest(_ x: CGFloat, _ columns: RibbonColumns) -> RibbonPlace {
-        var stops: [(RibbonPlace, CGFloat)] = RibbonPlace.allCases.map { ($0, stopOf($0, columns)) }
+    private func nearest(_ x: CGFloat, _ columns: RibbonColumns, _ funnel: FunnelModel) -> RibbonPlace {
+        var stops: [(RibbonPlace, CGFloat)] = funnel.places.map { RibbonPlace(key: $0) }.map { ($0, stopOf($0, columns, funnel)) }
         if columns.done { stops.append((.inbox, CGFloat(columns.doneStop))) }
         return stops.min { abs($0.1 - x) < abs($1.1 - x) }?.0 ?? .today
     }
 
-    /// Where a place's left edge stands in the ribbon.
-    private func stopOf(_ place: RibbonPlace, _ columns: RibbonColumns) -> CGFloat {
-        switch place {
-        case .inbox: CGFloat(columns.lead)
-        case .soon: CGFloat(columns.lead + columns.half)
-        case .today: CGFloat(columns.lead + columns.width)
-        }
+    /// Where a place's left edge stands in the ribbon: the core's places stand at the ribbon's stops in their order, after
+    /// the Done column while it shows.
+    private func stopOf(_ place: RibbonPlace, _ columns: RibbonColumns, _ funnel: FunnelModel) -> CGFloat {
+        let stops = columns.stops.dropFirst(columns.done ? 1 : 0)
+        guard let index = funnel.places.firstIndex(of: place.key), index < stops.count else { return CGFloat(stops.last ?? 0) }
+        return CGFloat(stops[stops.startIndex + index])
     }
 
     /// The day list's width for its saved share of the screen, within the bounds the core gives (`rules.listWidths`).
@@ -465,11 +483,12 @@ struct Ribbon: View {
         model.listWidths(share: model.listShare, viewWidth: width).map { CGFloat($0.width) } ?? width / 2
     }
 
-    private func column(_ place: RibbonPlace, _ width: CGFloat, @ViewBuilder content: () -> some View) -> some View {
+    /// A column of lists, known to the scroll position by the place that shows it at the screen's left edge.
+    private func column(_ key: String, _ width: CGFloat, in funnel: FunnelModel, @ViewBuilder content: () -> some View) -> some View {
         content()
             .frame(width: width, alignment: .leading)
             .frame(maxHeight: .infinity, alignment: .top)
-            .id(place)
+            .id(RibbonPlace(key: funnel.place(leftOf: key) ?? key))
     }
 
     @ViewBuilder

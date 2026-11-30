@@ -27,12 +27,12 @@ struct CaptureView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: Layout.margin) {
-                Picker("List", selection: $listKey) {
-                    ForEach(options, id: \.key) { option in
-                        Text(option.name).tag(Optional(option.key))
-                    }
+                // The lists side by side while every name fits its segment; five of them (Soon split) a List row like
+                // Project's, never a name cut short.
+                ViewThatFits(in: .horizontal) {
+                    listPicker.pickerStyle(.segmented)
+                    listRow
                 }
-                .pickerStyle(.segmented)
 
                 if let projectRow { projectPicker(projectRow) }
 
@@ -101,6 +101,26 @@ struct CaptureView: View {
         .onChange(of: scene) { if scene == .active { readLists() } }
         .sensoryFeedback(.success, trigger: added) { _, new in new != nil }
         .tabScreen("New Task")
+    }
+
+    private var listPicker: some View {
+        Picker("List", selection: $listKey) {
+            ForEach(options, id: \.key) { option in
+                Text(option.name).tag(Optional(option.key))
+            }
+        }
+    }
+
+    /// The List row when the lists' names don't fit side by side: «List» and the chosen one's name, a stock menu.
+    private var listRow: some View {
+        HStack {
+            Label("List", systemImage: "tray.full")
+            Spacer(minLength: 8)
+            listPicker.pickerStyle(.menu).tint(.secondary)
+        }
+        .padding(.leading, Layout.margin)
+        .frame(minHeight: 44)
+        .card()
     }
 
     /// The Project row under List (spec point 3): «Project» and the chosen one's name, a stock menu with the Project page.

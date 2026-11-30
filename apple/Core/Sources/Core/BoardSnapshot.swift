@@ -93,7 +93,8 @@ public struct BoardCard: Sendable, Hashable, Identifiable {
     public let parts: [TextPart]
     /// What its face shows: the task's own title, or a folded task's next step under the task's title.
     public let face: CardFace
-    /// The Projects screen's mark of where the task stands in the funnel, in the date's place (`ProjectsStage`): a symbol.
+    /// The Projects screen's mark of where the task stands in the funnel, in the date's place: the stage's kind
+    /// (`ProjectsStage.kind`), drawn as its symbol.
     public let stage: String?
 
     /// The card shows the task `id`.
@@ -152,9 +153,10 @@ public struct BoardGroup: Sendable, Hashable, Identifiable {
     public var place: JSONValue { name.json }
 }
 
-/// The lists the screen shows: the day list beside the calendar, Soon, Inbox over Backlog.
+/// The lists the screen shows: the day list beside the calendar, Soon (or its two parts, This month and This week, while
+/// split), Inbox over Backlog.
 public enum BoardColumn: String, Sendable, CaseIterable {
-    case day, soon, inbox, backlog
+    case day, soon, soonFar, soonNear, inbox, backlog
 }
 
 public struct BoardList: Sendable, Hashable {
@@ -382,6 +384,8 @@ public struct BoardSnapshot: Sendable {
     public let startHour: Int
     /// The funnel's view it was read with (`tasks.funnelView`): the filter every list shows, the view mode, the panel.
     public let funnel: FunnelView
+    /// The funnel's places, columns and names under the settings it was read over (`tasks.funnel`): Soon whole or split.
+    public let model: FunnelModel
 
     /// The node the lists are filtered by (`ProjectFilter.node`): what a drop, its preview and its landing take.
     public var filter: String? { funnel.filter?.node }
@@ -392,7 +396,7 @@ public struct BoardSnapshot: Sendable {
             today: today, day: day, dayTitle: dayTitle, screen: screen, lists: lists, timeline: timeline, statuses: statuses,
             calendarsAlert: calendarsAlert, calendarWords: calendarWords, canUndo: canUndo, menus: menus, look: look,
             tasksText: tasksText, settingsJSON: settingsJSON, calendarTexts: calendarTexts, readAt: readAt, startHour: startHour,
-            funnel: funnel)
+            funnel: funnel, model: model)
     }
 
     /// How the screen is drawn: the core's view decoded.
@@ -450,7 +454,8 @@ extension TaskBoard {
         let funnel: FunnelView = try read("tasks.funnelView", [.bool(false)], over: files)
         let node = filter ?? funnel.filter?.node
         let screen: ScreenView = try read("tasks.screen", [.string(day), node.map { .string($0) } ?? .null], over: files)
-        return try draw(screen, day: day, today: today, files: files, measures: asked, lane: .reading, canUndo: canUndo, funnel: funnel)
+        let model: FunnelModel = try read("tasks.funnel", over: files)
+        return try draw(screen, day: day, today: today, files: files, measures: asked, lane: .reading, canUndo: canUndo, funnel: funnel, model: model)
     }
 
     /// The screen a drop will leave, asked at the moment of the drop before anything is written (`tasks.dropPreview`):
@@ -464,7 +469,7 @@ extension TaskBoard {
         let screen = try answer["screen"].decode(ScreenView.self)
         let text = answer["tasks"].string ?? shown.tasksText
         let after = BoardFiles(tasks: text, settingsJSON: shown.settingsJSON, calendars: shown.calendarTexts, now: now)
-        let drawn = try draw(screen, day: shown.day, today: shown.today, files: after, measures: asked, lane: .preview(shown), canUndo: shown.canUndo || text != shown.tasksText, funnel: shown.funnel)
+        let drawn = try draw(screen, day: shown.day, today: shown.today, files: after, measures: asked, lane: .preview(shown), canUndo: shown.canUndo || text != shown.tasksText, funnel: shown.funnel, model: shown.model)
         return DropPreview(landings: landings, snapshot: drawn)
     }
 
@@ -475,7 +480,7 @@ extension TaskBoard {
         case preview(BoardSnapshot)
     }
 
-    private func draw(_ screen: ScreenView, day: String, today: String, files: BoardFiles, measures asked: TimelineMeasures, lane: Lane, canUndo: Bool, funnel: FunnelView) throws -> BoardSnapshot {
+    private func draw(_ screen: ScreenView, day: String, today: String, files: BoardFiles, measures asked: TimelineMeasures, lane: Lane, canUndo: Bool, funnel: FunnelView, model: FunnelModel) throws -> BoardSnapshot {
         let pure: Bool
         if case .preview = lane { pure = true } else { pure = false }
         func read<T: Decodable>(_ method: String, _ arguments: [JSONValue] = [], over files: BoardFiles, as type: T.Type = T.self) throws -> T {
@@ -509,12 +514,11 @@ extension TaskBoard {
         }
 
         let name: (String) throws -> String = { try read("tasks.listName", [.string($0)], over: files) }
-        let lists: [BoardColumn: BoardList] = [
-            .day: try list(.day, title: dayTitle),
-            .soon: try list(.soon, title: name("soon")),
-            .inbox: try list(.inbox, title: name("inbox")),
-            .backlog: try list(.backlog, title: name("backlog")),
-        ]
+        // The funnel's columns of lists, Soon whole or its two parts, and Backlog under Inbox.
+        var lists: [BoardColumn: BoardList] = [.day: try list(.day, title: dayTitle), .backlog: try list(.backlog, title: name("backlog"))]
+        for column in model.halfColumns.compactMap(BoardColumn.init(rawValue:)) {
+            lists[column] = try list(column, title: name(column.rawValue))
+        }
         let events: DayEvents = screen.calendars ? try read("calendars.events", [.string(day)], over: files) : try noDayEvents()
         let (statuses, alert, words) = (events.statuses, events.alert, events.words)
         let timeline = try self.timeline(
@@ -557,7 +561,8 @@ extension TaskBoard {
             calendarTexts: files.calendars,
             readAt: files.now,
             startHour: try read("days.boundary", over: files, as: DayStart.self).startHour,
-            funnel: funnel)
+            funnel: funnel,
+            model: model)
     }
 
     /// Cards for rows drawn outside the screen's lists (a full screen's subtasks, a search's finds), coloured and dated as

@@ -61,7 +61,7 @@ public struct ProjectsRow: Decodable, Hashable, Sendable, Identifiable {
 
 /// `ProjectsStage`: what a card's right side shows in By project: the stage's symbol, or the task's date.
 public struct ProjectsStage: Decodable, Hashable, Sendable {
-    /// `today`, `soon`, `inbox`, `backlog`, `done`, or `date`.
+    /// `today`, `soon` (or `soonFar`, `soonNear` while split), `inbox`, `backlog`, `done`, or `date`.
     public let kind: String
     public let date: String?
     public let label: DueLabel?
