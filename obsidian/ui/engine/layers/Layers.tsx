@@ -101,6 +101,8 @@ export interface MenuLayerProps {
 	readonly onGone?: () => void;
 	/** A mouse's second press of a double click anywhere on the menu but its panel: whether it was taken, its click then reaching nothing. */
 	readonly onDoubleClick?: () => boolean;
+	/** Who the menu is of: another (a stack's card's own menu, opened by a click on it) counts its presses afresh. */
+	readonly of?: string;
 }
 
 
@@ -120,7 +122,7 @@ export interface MenuLayerProps {
  * goes back down into the task. Another page grows or shrinks the panel in place (`scrollWithin`). The parts open and
  * close together (Floating UI's transition status keeps them mounted while they fade, `LAYER_MS`).
  */
-export function MenuLayer({ open, onClose, escapes = true, root, reference, label, over, groups, panelClass, page, shape, keepWidth = false, onLift, onGone, onDoubleClick }: MenuLayerProps) {
+export function MenuLayer({ open, onClose, escapes = true, root, reference, label, over, groups, panelClass, page, shape, keepWidth = false, onLift, onGone, onDoubleClick, of }: MenuLayerProps) {
 	/** The panel under the copy: `blockIn` measures its groups. */
 	const panel = useRef<HTMLElement | null>(null);
 	/** The window less the phone's safe areas (`env(safe-area-inset-*)`, the plugin's `menuRoom`): every part stays inside it. */
@@ -136,6 +138,11 @@ export function MenuLayer({ open, onClose, escapes = true, root, reference, labe
 	 * selects nothing and its click reaches nothing, the backdrop's closing and the panel's buttons too.
 	 */
 	const firstPress = useRef(true);
+	const pressedOf = useRef(of);
+	if (pressedOf.current !== of) {
+		pressedOf.current = of;
+		firstPress.current = true;
+	}
 	const again = useRef(false);
 	const doubleClick = {
 		onMouseDownCapture: (event: ReactMouseEvent) => {
