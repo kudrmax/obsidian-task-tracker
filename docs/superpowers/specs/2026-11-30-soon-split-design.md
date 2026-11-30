@@ -1,0 +1,111 @@
+# Soon in two: «This month» and «This week»
+
+Status: asked by Max on 2026-11-30 («Пиши спеку, план и делай, без вопросов»). Plugin (phone and Mac) and the iPhone
+app, from the core once.
+
+## Why
+
+Max dumps tasks from Today into Soon and they never come back: in November 51 moves Today → undated Soon, 8 back to
+Today, 5 done; 20 of the 28 Soon tasks lay there a week and more. He does not send them on to Backlog either, because
+Backlog is a heap (0 → 40 tasks in a month, 7 came out). He already split Soon by hand: a short top for the coming days
+and a `### Not processed` section of 19 thoughts below it. The missing step is a layer between «this week» and
+«someday», so throwing a task out of Today is safe.
+
+Max keeps his words Inbox, Backlog, Soon, Today as the concepts; what the screen calls each column is a setting.
+
+## What Max sees
+
+1. **A setting splits Soon in one or two columns.** Settings → Section headings: a switch **Split Soon** (off by
+   default) and, under it, the two part names, **This month** and **This week** by default. Off: everything is exactly
+   as today. On: the Soon column becomes two columns side by side, This month on the left, This week on the right
+   (further from today is further left, as the ribbon reads from Inbox to the calendar).
+2. **Every column's name is a setting.** The same Section headings page names Inbox, Now, Soon, Backlog, Done and the
+   two Soon parts. Each name is used everywhere that place is named on screen: its column header, the wheel, the iPhone
+   tab bar, the place tiles of the menu and the quick entry, the By project stage marks and headers, search groups. The
+   day column keeps its day names (Today, Tomorrow, Mon 1). The names are also the file's headings (below), as today.
+3. **The ribbon, split on.** Two Columns (phone «Columns») shows two neighbouring columns of
+   `[Inbox/Backlog] [This month] [This week] [day list] [timeline]`, four positions: Inbox–This month,
+   This month–This week, This week–day, day–timeline. One swipe moves one position, never two. Every list position splits
+   the screen in half; the divider sets the day list against the calendar only at day–timeline. The wheel has one icon
+   more (This month and This week each have their own). The iPhone tab bar has the same places.
+4. **All columns (Mac), split on.** Inbox/Backlog, This month, This week, the day list and the timeline side by side,
+   four lists of one width, the divider between the day list and the timeline moving all four; in the middle all five
+   columns are equal. Nothing overflows a 1280-pt window: each list keeps at least its minimum width; a window too narrow
+   for four lists of the minimum plus the timeline's minimum shrinks the timeline first, never cuts a list.
+5. **Moving.** Every place where Soon is a target offers both parts when split: drag to either column or its header,
+   the menu's place tiles (Inbox, Backlog, This month, This week, Today), the quick entry's place tiles, the phone
+   capture's place list. Dragging between This month and This week moves the line between the two parts, keeping its
+   date, section and fields. The menu action that today sends a task «to Soon» sends it to This week.
+6. **Dated tasks** stay where Max sees them today: only in their day's column, never in either Soon column. When the
+   plugin itself dates a task into Soon (Tomorrow, Pick a date, a drop on another day, the copy of a repeat) the line goes
+   to This week, unless the task is already in This month (then it stays). When the day comes the task goes to Today as
+   now.
+7. **Sections** work inside each part as they do in any list (add, rename, move, the «No section» head); a section of
+   This month and one of This week with the same name are linked to Now's like any same-named sections.
+8. **By project** shows the stages Inbox, Backlog, This month, This week, Today, Done when split, each with its mark.
+9. **The agent program** (`obsidian-task-calendar`) answers `soon` with both parts in their names and gives every Soon
+   task its part; its help and skill say so.
+
+Split off is today's product byte for byte; the guarded behaviours (one swipe one place, Inbox and Soon halves) hold
+for every position, split or not.
+
+## The file
+
+Levels: `##` places, `###` the Soon parts, `####` the sections Max makes. Sections move from `###` to `####` in every
+place, split or not.
+
+```markdown
+## Now
+- [ ] Task
+#### Evening
+- [ ] Call mom
+
+## Soon
+### This week
+- [ ] Reply to Vanya
+#### Evening
+- [ ] Gym 📅 2026-12-02
+### This month
+- [ ] Start the blog
+#### Not processed
+- [ ] Think about events
+
+## Backlog
+```
+
+- The two part headings are the setting's names, matched like place names. Their order in the file is free; the plugin
+  writes a missing one at the end of `## Soon`.
+- Split on: tasks under `## Soon` above the first part heading belong to This week; the plugin never writes there.
+  A `###` under Soon that is not a part name is not a heading the plugin knows: its line is kept as text and its tasks
+  belong to the part above it (This week if none).
+- Split off: `###` part headings under Soon are kept as text, every Soon task belongs to Soon, wherever it lies.
+- `###` under any other place is kept as text; its tasks belong to the place, without a section.
+- **No automatic migration.** An old file's `###` sections read as described above (text, no section). Max's file is
+  moved once by hand: `###` → `####`, then the parts written (see the plan).
+- Projects (`## Projects`) keep their list; nothing there changes.
+
+## The core (what the frontends get)
+
+The UI decides nothing; every list of columns, stops, stages, tiles and names below comes ready from the core.
+
+- `settings.ts`: `sections` gains the two part names (`soonFar`, `soonNear`; defaults This month, This week) and a
+  switch `soonSplit` (default false).
+- A Soon part is a list of its own wherever a list is named: `soonFar` and `soonNear` join `inbox`, `backlog`, `soon`,
+  `now`, `done` in the column, drop, landing, entry place, capture and stage unions. Split off, only `soon` is offered;
+  split on, only the two parts (never `soon`). Which of them exist is decided once in the core and read by everyone
+  (the ribbon's strip and stops, `SHOWN_LISTS`, `ROW_LISTS`, the view layout's columns, the place tiles, the stages).
+- `listName` names every list from the settings; the wheel's and tab bar's words come from it too (no hard-coded
+  «Inbox / Soon / Now» in a frontend).
+- The view layout and the all-columns widths count the lists they get (three or four), never a fixed 3.
+- `swipeLanding` stays as it is; the ribbon paging works on however many stops the core gives.
+- The door only adds; old calls keep answering for split off. `docs/door.md` gets every new call.
+
+## Not now
+
+- Automatic return of snoozed tasks (dates on «Today → Soon»): a separate feature (Max, 2026-11-30).
+- More than two Soon parts.
+- A weekly review prompt that moves This month into This week.
+
+## Decisions
+
+(Agents add here what they decided, numbered, with who decided.)
