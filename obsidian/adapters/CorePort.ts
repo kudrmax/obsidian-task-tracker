@@ -9,7 +9,7 @@ import { type CorePortServices, CoreReads, type ScreenPlace } from "./CoreReads"
 import { CoreScreen } from "./CoreScreen";
 import { FullScreens } from "./FullScreens";
 
-export type { CorePortServices, MoreAssistant, ScreenPlace } from "./CoreReads";
+export type { CorePortServices, MoreAssistant, MorePlace, ScreenPlace } from "./CoreReads";
 
 const MAIN_NARROW: ScreenPlace = { wide: false, note: null };
 
