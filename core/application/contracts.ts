@@ -2488,7 +2488,8 @@ export type AssistantOutcome =
 	| { readonly kind: "failed"; readonly title: string; readonly words: string; readonly detail: string }
 	/**
 	 * Nothing is shown: stopped by Max; or, with `filtered`, the answer is on the screen already (Find by topic turned the
-	 * topic filter on, and `funnelView` draws it), so no popup either.
+	 * topic filter on, and `funnelView` draws it), so no popup either; or the answer is written on the task already (AI
+	 * first step: the card folds on the step it wrote).
 	 */
 	| { readonly kind: "stopped"; readonly filtered?: AssistantFiltered };
 
@@ -2612,10 +2613,15 @@ export type AssistantSetting =
 export interface AssistantService {
 	/**
 	 * The rows `place` offers now, their labels and icons for their state included; empty with no model here. `target`, what
-	 * the place is on (a task's menu: that task); left out, the place alone, as «⋯». `tasks`, the target's tasks as the
-	 * screen has them: an action on the tasks pressed on is offered only while one of them is open.
+	 * the place is on (a task's menu: that task); left out, the place alone, as «⋯».
 	 */
-	offers(place: AssistantPlace, target?: AssistantTarget, tasks?: readonly TaskItem[]): readonly AssistantOffer[];
+	offers(place: AssistantPlace, target?: AssistantTarget): readonly AssistantOffer[];
+	/**
+	 * The assistant's own rows of a task's menu (`task`) or of the picked tasks' (`selection`), `tasks` the target's as the
+	 * screen has them: `offers` but for an action the menu's table draws itself (AI first step), and none while no task of
+	 * the target is open.
+	 */
+	menuRows(place: "task" | "selection", target: AssistantTarget, tasks: readonly TaskItem[]): readonly AssistantOffer[];
 	/** Any run under way: «⋯» spins. */
 	readonly busy: boolean;
 	/**

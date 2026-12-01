@@ -4811,6 +4811,7 @@ ${key.title}`.toLowerCase();
   var COLUMNS = /* @__PURE__ */ new Set(["day", "soon", "soonFar", "soonNear", "inbox", "backlog"]);
   var FIRST_STEP_FROM = /* @__PURE__ */ new Set([...COLUMNS, "timeline"]);
   var fromOf = (ctx) => ctx.of.kind === "task" ? ctx.of.from : null;
+  var offersFirstStep = (ctx) => ctx.items.every((item) => item.can.firstStep) && FIRST_STEP_FROM.has(fromOf(ctx) ?? "full");
   function offersDay(ctx, days) {
     const date = addDays(ctx.today, days);
     return ctx.items.some((item) => item.can.postpone && item.day !== date);
@@ -4964,7 +4965,7 @@ ${key.title}`.toLowerCase();
       name: "Subtask",
       writes: "whole",
       places: {
-        taskMenu: { group: "rows", order: 1, offer: (ctx) => shown2(fromOf(ctx) !== "stack") },
+        taskMenu: { group: "rows", order: 2, offer: (ctx) => shown2(fromOf(ctx) !== "stack") },
         bulkMenu: { absent: ONE_TASK },
         field: { absent: "Enter, then Tab, types a subtask under the task just typed." },
         fullScreen: { group: "subtasks", order: 0, offer: always }
@@ -5004,17 +5005,27 @@ ${key.title}`.toLowerCase();
       name: "First step",
       writes: "whole",
       places: {
-        taskMenu: { group: "rows", order: 0, offer: (ctx) => shown2(ctx.items.every((item) => item.can.firstStep) && FIRST_STEP_FROM.has(fromOf(ctx) ?? "full")) },
+        taskMenu: { group: "rows", order: 0, offer: (ctx) => shown2(offersFirstStep(ctx)) },
         bulkMenu: { absent: ONE_TASK },
         field: { absent: NOT_WRITTEN },
         fullScreen: { absent: "The full screen's plus types the task's subtasks, its first step among them." }
+      }
+    },
+    aiFirstStep: {
+      name: "AI first step",
+      writes: "whole",
+      places: {
+        taskMenu: { group: "rows", order: 1, offer: (ctx) => shown2(ctx.assistant && offersFirstStep(ctx)) },
+        bulkMenu: { absent: ONE_TASK },
+        field: { absent: NOT_WRITTEN },
+        fullScreen: { absent: "It is in the menu of a card in a list or on the timeline, as First step is." }
       }
     },
     openFull: {
       name: "Open full screen",
       writes: "shown",
       places: {
-        taskMenu: { group: "rows", order: 2, offer: (ctx) => shown2(fromOf(ctx) !== "full") },
+        taskMenu: { group: "rows", order: 3, offer: (ctx) => shown2(fromOf(ctx) !== "full") },
         bulkMenu: { absent: ONE_TASK },
         field: { absent: NOT_WRITTEN },
         fullScreen: { absent: "The full screen already shows the task." }
@@ -5024,7 +5035,7 @@ ${key.title}`.toLowerCase();
       name: "Open in Obsidian",
       writes: "shown",
       places: {
-        taskMenu: { group: "rows", order: 3, offer: always },
+        taskMenu: { group: "rows", order: 4, offer: always },
         bulkMenu: { absent: ONE_TASK },
         field: { absent: NOT_WRITTEN },
         fullScreen: { absent: IN_THE_MENU }
@@ -5250,12 +5261,12 @@ ${key.title}`.toLowerCase();
     const holder = items.find((item) => item.repeatable) ?? items[0];
     return { repeat: sharedRule(items), repeatDay: holder?.repeatDay ?? today };
   }
-  function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = [], places = ENTRY_PLACES) {
+  function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = [], places = ENTRY_PLACES, assistant = false) {
     const sections = menuSections(items, offer, of);
     const statusFor = statusTasks(items, of, froms);
     const project = menuProject(items, projects);
     const moves = sharedMoves(items, today);
-    const ctx = { items, statusTasks: statusFor, of, today, sections, project, labels: labels.length };
+    const ctx = { items, statusTasks: statusFor, of, today, sections, project, labels: labels.length, assistant };
     const layout = menuLayout(ctx, statusFor, moves);
     const offered2 = offeredIds(layout);
     const edits = OLD_EDITS.filter((id) => offered2.has(id));
@@ -5281,8 +5292,8 @@ ${key.title}`.toLowerCase();
       remove: offered2.has("delete") ? { confirm: layout.some((g) => g.actions.some((a) => a.id === "delete" && a.asks)) } : null
     };
   }
-  function oneTaskMenu(item, today, labels, offer, from, projects = [], placement, places = ENTRY_PLACES) {
-    return taskMenu([item], today, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places);
+  function oneTaskMenu(item, today, labels, offer, from, projects = [], placement, places = ENTRY_PLACES, assistant = false) {
+    return taskMenu([item], today, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places, assistant);
   }
   function bulkMenuOf(items, today, labels, offer, projects = [], froms = [], placements = [], places = ENTRY_PLACES) {
     return taskMenu(items, today, labels, offer, { kind: "bulk" }, projects, froms, placements, places);
@@ -7351,13 +7362,14 @@ ${key.title}`.toLowerCase();
     return { slot: item.slot, open: item.open };
   }
   var TaskReads = class {
-    constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows, labelPrefixes = true) {
+    constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows, labelPrefixes = true, assistant = () => false) {
       this.rules = rules;
       this.settings = settings;
       this.clock = clock;
       this.source = source;
       this.rows = rows;
       this.labelPrefixes = labelPrefixes;
+      this.assistant = assistant;
       /** A funnel list's column title: its name; the day's list draws the day's own. */
       this.columnTitle = (list) => list === "day" ? null : this.listName(list);
     }
@@ -7796,7 +7808,7 @@ ${key.title}`.toLowerCase();
     }
     menu(item, from, screen) {
       const offer = menuOffer([from], screen, (column, date) => this.columnSections(column, date));
-      return oneTaskMenu(item, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()));
+      return oneTaskMenu(item, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()), this.assistant());
     }
     bulkMenu(picked2, screen) {
       const offer = menuOffer(picked2.map((p) => p.from), screen, (column, date) => this.columnSections(column, date));

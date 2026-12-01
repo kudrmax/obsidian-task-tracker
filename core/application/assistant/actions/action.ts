@@ -5,7 +5,7 @@ import type { AssistantPlace, TaskScope } from "../scope";
 import type { ActionOption } from "../options/option";
 import type { TaskLookup } from "../tasks";
 
-/** What an answer, read, comes to: a task with the model's note, a set of tasks, or why it names none. */
+/** What an answer, read, comes to: a task with the model's note, a set of tasks, a step to write, or why it names none. */
 export type ActionResult =
 	| { readonly kind: "task"; readonly taskId: string; readonly note: string }
 	/** The open tasks the answer names (`TaskItem.id`), in the order named; never empty. */
@@ -14,6 +14,8 @@ export type ActionResult =
 	| { readonly kind: "rewrites"; readonly rewrites: readonly Rewrite[] }
 	/** New subtasks for some of the tasks sent (`TaskItem.id`), in order, each task with the title it was sent with; never empty. */
 	| { readonly kind: "splits"; readonly splits: readonly Split[] }
+	/** A first step for the task pressed on (the target's), written as First step's text. */
+	| { readonly kind: "step"; readonly text: string }
 	/**
 	 * `badAnswer`: it names no task of the question. `gone`: its tasks were closed or removed while the model was thinking.
 	 * `none`: it names no task on purpose (an empty set): the action's `noneWords`.

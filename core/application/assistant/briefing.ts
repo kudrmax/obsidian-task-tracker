@@ -6,9 +6,10 @@ import type { TaskItem } from "../contracts";
 /**
  * How an action shows the model its tasks. `candidates`: only what Max can start now (`candidatesOf`), each with its
  * goals and the steps after it; for an action that chooses what to do. `tasks`: the tasks sent as they are, each open
- * subtask right after its task; for an action about the tasks pressed on.
+ * subtask right after its task; for an action about the tasks pressed on. `step`: the one task pressed on (the target), with
+ * the goals above it and every subtask it has, done ones too; for an action that names its next step (AI first step).
  */
-export type BriefingKind = "candidates" | "tasks";
+export type BriefingKind = "candidates" | "tasks" | "step";
 
 /** What a question tells the model of the tasks, and which task each ref names (`TaskItem.id`). Plain data. */
 export interface Briefing {
@@ -117,10 +118,40 @@ function stepOf(folded: TaskItem, step: TaskItem, top: TaskItem, goals: readonly
 
 /**
  * The briefing of `tasks` on `today`, the action's kind, without the tasks `kept` back: refs t1, t2… in the order sent.
- * `picked`, the ids pressed on (a `target` scope): each task sent says whether it is one, a subtask picked with its task too.
+ * `targetIds`: the tasks the button was pressed on (`step` reads the first, found at any depth of `tasks`; `tasks` marks
+ * each task sent as picked or not, a subtask picked with its task too, when the action's scope is the target's).
  */
-export function briefingOf(kind: BriefingKind, today: string, tasks: readonly TaskItem[], kept: KeptBack = NONE_KEPT, picked?: readonly string[]): Briefing {
-	return kind === "candidates" ? candidatesBriefing(today, tasks, kept) : tasksBriefing(today, tasks, kept, picked ? new Set(picked) : null);
+export function briefingOf(kind: BriefingKind, today: string, tasks: readonly TaskItem[], kept: KeptBack = NONE_KEPT, targetIds: readonly string[] = []): Briefing {
+	if (kind === "step") return stepBriefing(today, tasks, targetIds[0] ?? null);
+	return kind === "candidates" ? candidatesBriefing(today, tasks, kept) : tasksBriefing(today, tasks, kept, targetIds.length > 0 ? new Set(targetIds) : null);
+}
+
+/** A subtask as `step` sends it: its title, whether it is done (closed), and its own subtasks. */
+interface BriefedSubtask {
+	readonly title: string;
+	readonly done: boolean;
+	readonly subtasks: readonly BriefedSubtask[];
+}
+
+/** The open task `id` found among `tasks` at any depth, with the goals above it and all its subtasks; none for a task closed or gone. */
+function stepBriefing(today: string, tasks: readonly TaskItem[], id: string | null): Briefing {
+	const found = id === null ? null : withGoals(tasks, id, []);
+	if (!found?.item.open) return { input: JSON.stringify({ today }), refs: {} };
+	const { item, goals } = found;
+	const subtask = (sub: TaskItem): BriefedSubtask => ({ title: sub.title, done: !sub.open, subtasks: sub.allSubtasks.map(subtask) });
+	const { title, description, ...marks } = briefedGoal(item, today);
+	const top = goals[0] ?? item;
+	const task = { title, description, list: LIST_WORDS[top.list], inProgress: item.status === "inProgress", ...marks, goals: goals.map((goal) => briefedGoal(goal, today)), subtasks: item.allSubtasks.map(subtask) };
+	return { input: JSON.stringify({ today, task }), refs: { t1: item.id } };
+}
+
+function withGoals(items: readonly TaskItem[], id: string, goals: readonly TaskItem[]): { item: TaskItem; goals: readonly TaskItem[] } | null {
+	for (const item of items) {
+		if (item.id === id) return { item, goals };
+		const found = withGoals(item.subtasks, id, [...goals, item]);
+		if (found) return found;
+	}
+	return null;
 }
 
 /** Each open task of `tasks` with its open subtasks right after it, a task met twice sent once. */

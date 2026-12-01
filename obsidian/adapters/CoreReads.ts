@@ -38,13 +38,17 @@ export type MorePlace = "more" | "note";
  */
 export interface MoreAssistant {
 	/** The rows at `target`: «⋯» of the main screen (`more`) or of a project note's block (`note`), a task's menu (`task`), the picked tasks' (`selection`). */
-	offers(target: AssistantTarget, tasks?: readonly TaskItem[]): readonly AssistantOffer[];
+	offers(target: AssistantTarget): readonly AssistantOffer[];
+	/** A task's menu's or the picked tasks' own rows (the core's `menuRows`). */
+	menuRows(target: AssistantTarget & { readonly place: "task" | "selection" }, tasks: readonly TaskItem[]): readonly AssistantOffer[];
 	readonly busy: boolean;
 	onChange(listener: () => void): () => void;
 	/** A tap on a row: its run, with the text its field took (`input`), or Stop while it runs (the core's `AssistantService.tap`). */
 	tap(actionId: string, target: AssistantTarget, input?: string): void;
 	/** Whether Enter in a row's field runs it with `text` (the core's `AssistantService.acceptsInput`). */
 	acceptsInput(actionId: string, text: string): boolean;
+	/** A task menu's AI row (AI first step) pressed on the task `taskId` (`TaskItem.id`): its run, its failure shown when it comes. */
+	onTask(actionId: string, taskId: string): void;
 }
 
 /** Where a screen stands, for its view: on a wide screen or not, and the note whose block it is (null: the main screen). */

@@ -127,9 +127,11 @@ export class TaskServiceImpl implements TaskService {
 		identity: TaskIdentity = new TaskIdentity(),
 		/** The host draws the Rows view mode (`composeCore`'s `drawsRows`, Decision 176). */
 		drawsRows: boolean,
+		/** The assistant serves a model for a task's menu: AI first step is offered (`composeCore`); never where left out. */
+		assistant: () => boolean = () => false,
 	) {
 		this.rules = new TaskRules(settings, clock, identity, true, { list: () => legacyProjects.list(), ready: () => legacyProjects.ready?.() ?? true });
-		this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows);
+		this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows, true, assistant);
 		this.writes = new TaskWrites(this.rules, this.reads);
 		this.dropGesture();
 	}

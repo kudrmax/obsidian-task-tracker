@@ -25,8 +25,12 @@ export class AssistantAnswers implements MoreAssistant {
 		private readonly log: (detail: string) => void = (detail) => console.warn(`Task Calendar assistant: ${detail}`),
 	) {}
 
-	offers(target: AssistantTarget, tasks?: readonly TaskItem[]): readonly AssistantOffer[] {
-		return this.service.offers(target.place, target, tasks);
+	offers(target: AssistantTarget): readonly AssistantOffer[] {
+		return this.service.offers(target.place, target);
+	}
+
+	menuRows(target: AssistantTarget & { readonly place: "task" | "selection" }, tasks: readonly TaskItem[]): readonly AssistantOffer[] {
+		return this.service.menuRows(target.place, target, tasks);
 	}
 
 	get busy(): boolean {
@@ -40,6 +44,11 @@ export class AssistantAnswers implements MoreAssistant {
 	tap(actionId: string, target: AssistantTarget, input?: string): void {
 		const run = this.service.tap(actionId, target, input);
 		if (run) this.follow(run, actionId, target);
+	}
+
+	onTask(actionId: string, taskId: string): void {
+		const target: AssistantTarget = { place: "task", taskIds: [taskId] };
+		this.follow(this.service.press(actionId, target), actionId, target);
 	}
 
 	acceptsInput(actionId: string, text: string): boolean {

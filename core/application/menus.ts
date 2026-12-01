@@ -205,12 +205,12 @@ function repeatOf(items: readonly TaskItem[], today: LocalDate): MenuRepeatOf {
  * asks first. Which actions stand where is the table's (`TASK_ACTIONS`); `placements`, each task's place, light Pick a
  * date's list tiles.
  */
-export function taskMenu(items: readonly TaskItem[], today: LocalDate, labels: readonly LabelLevel[], offer: SectionOffer | null, of: MenuOf = A_LIST_CARD, projects: readonly ProjectChoice[] = [], froms: readonly MenuFrom[] = [], placements: readonly Placement[] = [], places: readonly GroupedList[] = ENTRY_PLACES): TaskMenuModel {
+export function taskMenu(items: readonly TaskItem[], today: LocalDate, labels: readonly LabelLevel[], offer: SectionOffer | null, of: MenuOf = A_LIST_CARD, projects: readonly ProjectChoice[] = [], froms: readonly MenuFrom[] = [], placements: readonly Placement[] = [], places: readonly GroupedList[] = ENTRY_PLACES, assistant = false): TaskMenuModel {
 	const sections = menuSections(items, offer, of);
 	const statusFor = statusTasks(items, of, froms);
 	const project = menuProject(items, projects);
 	const moves = sharedMoves(items, today);
-	const ctx: MenuContext = { items, statusTasks: statusFor, of, today, sections, project, labels: labels.length };
+	const ctx: MenuContext = { items, statusTasks: statusFor, of, today, sections, project, labels: labels.length, assistant };
 	const layout = menuLayout(ctx, statusFor, moves);
 	const offered = offeredIds(layout);
 	const edits = OLD_EDITS.filter((id) => offered.has(id));
@@ -237,9 +237,9 @@ export function taskMenu(items: readonly TaskItem[], today: LocalDate, labels: r
 	};
 }
 
-/** One task's menu: the table offers it only its own actions (`TaskMenuActionId`). */
-export function oneTaskMenu(item: TaskItem, today: LocalDate, labels: readonly LabelLevel[], offer: SectionOffer | null, from: MenuFrom, projects: readonly ProjectChoice[] = [], placement?: Placement, places: readonly GroupedList[] = ENTRY_PLACES): TaskMenuModel<TaskMenuActionId> {
-	return taskMenu([item], today, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places) as TaskMenuModel<TaskMenuActionId>;
+/** One task's menu: the table offers it only its own actions (`TaskMenuActionId`); `assistant`, a model is served for it (AI first step). */
+export function oneTaskMenu(item: TaskItem, today: LocalDate, labels: readonly LabelLevel[], offer: SectionOffer | null, from: MenuFrom, projects: readonly ProjectChoice[] = [], placement?: Placement, places: readonly GroupedList[] = ENTRY_PLACES, assistant = false): TaskMenuModel<TaskMenuActionId> {
+	return taskMenu([item], today, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places, assistant) as TaskMenuModel<TaskMenuActionId>;
 }
 
 /** The bulk menu: the table offers it only its own actions (`BulkActionId`). */

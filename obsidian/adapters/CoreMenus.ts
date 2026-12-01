@@ -16,6 +16,7 @@ const ACTION_OF: Readonly<Record<MenuAction["kind"], TaskActionId>> = {
 	newProject: "project",
 	delete: "delete",
 	row: "openInObsidian",
+	assistant: "aiFirstStep",
 };
 
 /** The action writes the menu's shown tasks (`statusTasks`), as its row of the core's layout says. */
@@ -35,7 +36,7 @@ async function repeatWrite(item: TaskItem, rule: RepeatRule | null, write: (rule
 }
 
 /** Where the assistant's row of a menu was pressed, and on which tasks. */
-function targetOf(items: readonly TaskItem[], many: boolean): AssistantTarget {
+function targetOf(items: readonly TaskItem[], many: boolean): AssistantTarget & { readonly place: "task" | "selection" } {
 	return { place: many ? "selection" : "task", taskIds: items.map((item) => item.id) };
 }
 
@@ -71,6 +72,7 @@ export class CoreMenus implements MenuPort {
 		const item = this.screen.item(id);
 		const model = item && this.screen.reader.menu(id, this.screen.coreFrom(item, from), this.screen.dateOf(dayOffset));
 		if (action.kind === "row") return this.open(id, item && (model?.statusTasks[0] ?? item), action.id);
+		if (action.kind === "assistant") return this.ask(item, action.id);
 		const [after] = await this.write(item ? [item] : [], model, action, "one");
 		return after ?? null;
 	}
@@ -90,7 +92,7 @@ export class CoreMenus implements MenuPort {
 
 	/** The assistant's rows the core offers for these tasks: a task's menu's (`task`), the picked tasks' (`selection`). */
 	private assistantRows(items: readonly TaskItem[], many: boolean): readonly MoreRow[] {
-		return (this.screen.core.more?.offers(targetOf(items, many), items) ?? []).map((offer) => ({ id: offer.actionId, label: offer.label, icon: offer.icon, running: offer.running, asks: offer.input?.placeholder ?? null }));
+		return (this.screen.core.more?.menuRows(targetOf(items, many), items) ?? []).map((offer) => ({ id: offer.actionId, label: offer.label, icon: offer.icon, running: offer.running, asks: offer.input?.placeholder ?? null }));
 	}
 
 	async actAll(ids: readonly string[], action: MenuAction, dayOffset: number): Promise<readonly (string | null)[]> {
@@ -180,6 +182,7 @@ export class CoreMenus implements MenuPort {
 		const keys = targets.map((item) => item.key);
 		switch (action.kind) {
 			case "row":
+			case "assistant":
 				return;
 			case "status":
 				await tasks.pickStatus(keys, action.id);
@@ -218,6 +221,12 @@ export class CoreMenus implements MenuPort {
 		const day = this.screen.dateOf(dayOffset);
 		const screen = this.screen.reader.screen(day);
 		return this.screen.core.tasks.bulkMenu(items.map((item) => ({ item, from: listCardMenuFrom(item) })), { today: this.screen.core.days.today(), day, offer: screen.offer, projects: screen.projectTree });
+	}
+
+	/** A task's AI row: the host runs it on the menu's own task and shows a failure when it comes; the answer writes itself. */
+	private ask(item: TaskItem | null, actionId: string): string | null {
+		if (item) this.screen.core.more?.onTask(actionId, item.id);
+		return item?.id ?? null;
 	}
 
 	/** A row that leaves the screen: the tasks file at the task's line, Apple's Calendar at the event. */

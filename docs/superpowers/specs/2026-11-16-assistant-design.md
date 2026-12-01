@@ -746,7 +746,7 @@ No Swift stage (R6).
 
 - **Lead:** both are rows of a task's menu (place `task`) and of the picked tasks' menu (`selection`), last before
   Delete, scope `target`; the picked tasks go in one question. The core offers them only while one of the target's tasks
-  is open (`offers(place, target, tasks)`): a done task's menu has neither.
+  is open (`menuRows(place, target, tasks)`, which also leaves out the rows the task-actions table draws itself, AI first step): a done task's menu has neither.
 - **Lead:** the answer is applied at once, all its writes one undo step, and told in a popup of its own kind, `note`
   (`AssistantOutcome`): markdown with what was written and what wasn't, and why. No preview to confirm: Max asked that
   «оно сделается», and Undo takes it back.

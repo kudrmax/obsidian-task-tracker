@@ -17,8 +17,9 @@ export interface ListedTasks {
 
 /**
  * Where the assistant reads the tasks from, and how it touches them: the task service, over the file it keeps. It writes only
- * through the calls a tap in a task's menu makes (`menu` to see the tile, `toggleLabel` to press it, `rename`), and the
- * description write of the answer's field (`addContext`), never its own write.
+ * through the calls a tap in a task's menu makes (`menu` to see the tile, `toggleLabel` to press it, `rename`), the
+ * description write of the answer's field (`addContext`), and First step's write for AI first step's answer (`firstStep`),
+ * never its own write.
  */
 export interface AssistantTasks {
 	listed(): Promise<ListedTasks>;
@@ -33,6 +34,8 @@ export interface AssistantTasks {
 	createSubtask(parent: TaskKey, draft: TaskDraft): Promise<void>;
 	/** The task's subtasks folded away under its card, or shown again (`TaskService.toggleCollapsed`). */
 	toggleCollapsed(key: TaskKey): Promise<void>;
+	/** AI first step's answer written as First step is (`TaskService.firstStep`): the task's first subtask, the task folded; one step to take back. */
+	firstStep(key: TaskKey, text: string): Promise<void>;
 	/** The tasks an answer found for Max's topic shown, the topic over them (`TaskService.setTopicFilter`), on the device. */
 	setTopicFilter(text: string, taskIds: readonly string[]): Promise<void>;
 }

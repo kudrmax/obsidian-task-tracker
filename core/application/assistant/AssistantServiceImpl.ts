@@ -22,6 +22,7 @@ import { MODEL_PROFILES } from "./models";
 import type { ModelProfile, SettingField } from "./models/profile";
 import { type ActionOption, optionValue } from "./options/option";
 import { CONTEXT_WORDS, failed, failureWords, goneWords, NO_MODEL_WORDS, PAGE_WORDS, STOPPED } from "./outcomes";
+import { TASK_ACTION_IDS } from "../taskActions";
 import { rewritten, splitDone } from "./answerWrites";
 import { type AssistantPlace, type AssistantTarget, tasksIn } from "./scope";
 import { type AssistantSteps, type AssistantTasks, drawnAnswer, type ListedTasks, TaskLookup } from "./tasks";
@@ -79,11 +80,15 @@ export class AssistantServiceImpl implements AssistantService {
 		return this.runs.size > 0;
 	}
 
-	offers(place: AssistantPlace, target: AssistantTarget = { place }, tasks?: readonly TaskItem[]): readonly AssistantOffer[] {
+	menuRows(place: "task" | "selection", target: AssistantTarget, tasks: readonly TaskItem[]): readonly AssistantOffer[] {
+		if (!tasks.some((task) => task.open)) return [];
+		return this.offers(place, target).filter((offer) => !(TASK_ACTION_IDS as readonly string[]).includes(offer.actionId));
+	}
+
+	offers(place: AssistantPlace, target: AssistantTarget = { place }): readonly AssistantOffer[] {
 		if (this.choice.chosen() === null) return [];
-		const someOpen = tasks === undefined || tasks.some((task) => task.open);
 		return this.actions
-			.filter((action) => action.places.includes(place) && (action.scope.kind !== "target" || someOpen))
+			.filter((action) => action.places.includes(place))
 			.map((action) => {
 				const running = this.runs.has(runKey(action.id, target));
 				return { actionId: action.id, label: running ? action.labels.running : action.labels.idle, icon: action.icon, running, input: action.input ? { placeholder: action.input.placeholder } : null };
@@ -165,8 +170,7 @@ export class AssistantServiceImpl implements AssistantService {
 		const listed = await this.tasks.listed();
 		const tasks = tasksIn(action.scope, target, listed);
 		const keepers = this.keepers(action);
-		const picked = action.scope.kind === "target" ? target.taskIds : undefined;
-		const briefing = briefingOf(action.briefing, listed.today, tasks, (task) => keepers.some((keeper) => keeper.keeps(task)), picked);
+		const briefing = briefingOf(action.briefing, listed.today, tasks, (task) => keepers.some((keeper) => keeper.keeps(task)), target.taskIds);
 		if (isEmptyBriefing(briefing)) {
 			const keptAll = keepers.length > 0 && !isEmptyBriefing(briefingOf(action.briefing, listed.today, tasks));
 			return keptAll ? failed(action, keepers[0].allKeptWords, "every open task is kept back") : failed(action, action.emptyWords, "no open tasks to send");
@@ -205,6 +209,13 @@ export class AssistantServiceImpl implements AssistantService {
 		if (result.kind === "task") {
 			run?.marking();
 			return this.answered(action, result.taskId, result.note, listed);
+		}
+		if (result.kind === "step") {
+			const task = tasks.find(prepared.target?.taskIds?.[0] ?? "");
+			if (!task?.open) return failed(action, goneWords(profile), `the task is closed or gone; answer: ${JSON.stringify(reply.answer)}`);
+			run?.marking();
+			await this.tasks.firstStep(task.key, result.text);
+			return { kind: "stopped" };
 		}
 		if (result.kind === "tasks") {
 			run?.marking();

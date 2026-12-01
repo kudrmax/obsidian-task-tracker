@@ -33,10 +33,12 @@ async function on(r: Rig, place: "task" | "selection", ...titles: string[]): Pro
 }
 
 describe("Rephrase (issue #84)", () => {
-	it("is a row of a task's menu and of the picked tasks', never of «⋯»", () => {
-		const { assistant } = rig();
-		expect(assistant.offers("task").map((offer) => [offer.actionId, offer.label])).toEqual([["rephrase", "Rephrase"], ["split", "Split into subtasks"]]);
-		expect(assistant.offers("selection").map((offer) => offer.actionId)).toEqual(["rephrase", "split"]);
+	it("is a row of a task's menu and of the picked tasks', never of «⋯»; AI first step stays the menu table's own", async () => {
+		const r = rig();
+		const { assistant } = r;
+		const rent = await task(r, "Pay rent");
+		expect(assistant.menuRows("task", { place: "task", taskIds: [rent.id] }, [rent]).map((offer) => [offer.actionId, offer.label])).toEqual([["rephrase", "Rephrase"], ["split", "Split into subtasks"]]);
+		expect(assistant.menuRows("selection", { place: "selection", taskIds: [rent.id] }, [rent]).map((offer) => offer.actionId)).toEqual(["rephrase", "split"]);
 		expect(assistant.offers("more").map((offer) => offer.actionId)).not.toContain("rephrase");
 	});
 
@@ -119,8 +121,8 @@ describe("Rephrase (issue #84)", () => {
 		const r = rig();
 		const closed = (await r.tasks.listed()).lists.done[0];
 		const open = await task(r, "Pay rent");
-		expect(r.assistant.offers("task", { place: "task", taskIds: [closed.id] }, [closed])).toEqual([]);
-		expect(r.assistant.offers("selection", { place: "selection", taskIds: [closed.id, open.id] }, [closed, open]).map((offer) => offer.actionId)).toEqual(["rephrase", "split"]);
+		expect(r.assistant.menuRows("task", { place: "task", taskIds: [closed.id] }, [closed])).toEqual([]);
+		expect(r.assistant.menuRows("selection", { place: "selection", taskIds: [closed.id, open.id] }, [closed, open]).map((offer) => offer.actionId)).toEqual(["rephrase", "split"]);
 	});
 
 	it("rewrites a subtask picked together with its task", async () => {
