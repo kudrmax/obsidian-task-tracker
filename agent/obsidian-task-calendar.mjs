@@ -1063,6 +1063,31 @@ function zoomLevelsOf(saved) {
   return levels.map((hourPx) => ({ hourPx }));
 }
 
+// core/application/assistant/actions/aiFirstStep.ts
+var aiFirstStep = {
+  id: "aiFirstStep",
+  places: ["task"],
+  labels: { idle: "AI first step", running: "Stop" },
+  icon: "sparkles",
+  title: "AI first step",
+  failureTitle: "Couldn't find a first step",
+  scope: { kind: "target" },
+  briefing: "tasks",
+  defaultPrompt: "You help me start a task I keep putting off. Below is the task, with its description and its open subtasks. Name one very small physical action that takes about two minutes and that I can do right now to get going: open, write, find, send, put — something my hands do, not a decision, a plan or «think about». It must be the very first move, so small it is easy to start; don't repeat a subtask that is already there. Don't invent facts about the task; judge by what is written. A description line that starts with «Контекст:» is context I added myself: take it as true. Answer with the step alone: a short imperative phrase in the language of the task, without a period at the end.",
+  answerSchema: {
+    type: "object",
+    properties: { step: { type: "string" } },
+    required: ["step"],
+    additionalProperties: false
+  },
+  emptyWords: "The task is closed or gone.",
+  read(answer2, _briefing, _tasks) {
+    const { step } = answer2 ?? {};
+    const text = typeof step === "string" ? step.trim() : "";
+    return text === "" ? { kind: "failed", why: "badAnswer" } : { kind: "step", text };
+  }
+};
+
 // core/domain/Repeat.ts
 function sameRule(a, b) {
   if (a === null || b === null) return a === b;
@@ -2918,6 +2943,7 @@ var always = () => "shown";
 var COLUMNS = /* @__PURE__ */ new Set(["day", "soon", "soonFar", "soonNear", "inbox", "backlog"]);
 var FIRST_STEP_FROM = /* @__PURE__ */ new Set([...COLUMNS, "timeline"]);
 var fromOf = (ctx) => ctx.of.kind === "task" ? ctx.of.from : null;
+var offersFirstStep = (ctx) => ctx.items.every((item) => item.can.firstStep) && FIRST_STEP_FROM.has(fromOf(ctx) ?? "full");
 function offersDay(ctx, days) {
   const date = addDays(ctx.today, days);
   return ctx.items.some((item) => item.can.postpone && item.day !== date);
@@ -3071,7 +3097,7 @@ var TASK_ACTIONS = {
     name: "Subtask",
     writes: "whole",
     places: {
-      taskMenu: { group: "rows", order: 1, offer: (ctx) => shown(fromOf(ctx) !== "stack") },
+      taskMenu: { group: "rows", order: 2, offer: (ctx) => shown(fromOf(ctx) !== "stack") },
       bulkMenu: { absent: ONE_TASK },
       field: { absent: "Enter, then Tab, types a subtask under the task just typed." },
       fullScreen: { group: "subtasks", order: 0, offer: always }
@@ -3111,17 +3137,27 @@ var TASK_ACTIONS = {
     name: "First step",
     writes: "whole",
     places: {
-      taskMenu: { group: "rows", order: 0, offer: (ctx) => shown(ctx.items.every((item) => item.can.firstStep) && FIRST_STEP_FROM.has(fromOf(ctx) ?? "full")) },
+      taskMenu: { group: "rows", order: 0, offer: (ctx) => shown(offersFirstStep(ctx)) },
       bulkMenu: { absent: ONE_TASK },
       field: { absent: NOT_WRITTEN },
       fullScreen: { absent: "The full screen's plus types the task's subtasks, its first step among them." }
+    }
+  },
+  aiFirstStep: {
+    name: "AI first step",
+    writes: "whole",
+    places: {
+      taskMenu: { group: "rows", order: 1, offer: (ctx) => shown(ctx.assistant && offersFirstStep(ctx)) },
+      bulkMenu: { absent: ONE_TASK },
+      field: { absent: NOT_WRITTEN },
+      fullScreen: { absent: "It is in the menu of a card in a list or on the timeline, as First step is." }
     }
   },
   openFull: {
     name: "Open full screen",
     writes: "shown",
     places: {
-      taskMenu: { group: "rows", order: 2, offer: (ctx) => shown(fromOf(ctx) !== "full") },
+      taskMenu: { group: "rows", order: 3, offer: (ctx) => shown(fromOf(ctx) !== "full") },
       bulkMenu: { absent: ONE_TASK },
       field: { absent: NOT_WRITTEN },
       fullScreen: { absent: "The full screen already shows the task." }
@@ -3131,7 +3167,7 @@ var TASK_ACTIONS = {
     name: "Open in Obsidian",
     writes: "shown",
     places: {
-      taskMenu: { group: "rows", order: 3, offer: always },
+      taskMenu: { group: "rows", order: 4, offer: always },
       bulkMenu: { absent: ONE_TASK },
       field: { absent: NOT_WRITTEN },
       fullScreen: { absent: IN_THE_MENU }
@@ -3374,12 +3410,12 @@ function repeatOf(items, today) {
   const holder = items.find((item) => item.repeatable) ?? items[0];
   return { repeat: sharedRule(items), repeatDay: holder?.repeatDay ?? today };
 }
-function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = [], places = ENTRY_PLACES) {
+function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = [], places = ENTRY_PLACES, assistant = false) {
   const sections = menuSections(items, offer, of);
   const statusFor = statusTasks(items, of, froms);
   const project = menuProject(items, projects);
   const moves = sharedMoves(items, today);
-  const ctx = { items, statusTasks: statusFor, of, today, sections, project, labels: labels.length };
+  const ctx = { items, statusTasks: statusFor, of, today, sections, project, labels: labels.length, assistant };
   const layout = menuLayout(ctx, statusFor, moves);
   const offered2 = offeredIds(layout);
   const edits = OLD_EDITS.filter((id) => offered2.has(id));
@@ -3405,8 +3441,8 @@ function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], 
     remove: offered2.has("delete") ? { confirm: layout.some((g) => g.actions.some((a) => a.id === "delete" && a.asks)) } : null
   };
 }
-function oneTaskMenu(item, today, labels, offer, from, projects = [], placement, places = ENTRY_PLACES) {
-  return taskMenu([item], today, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places);
+function oneTaskMenu(item, today, labels, offer, from, projects = [], placement, places = ENTRY_PLACES, assistant = false) {
+  return taskMenu([item], today, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places, assistant);
 }
 function bulkMenuOf(items, today, labels, offer, projects = [], froms = [], placements = [], places = ENTRY_PLACES) {
   return taskMenu(items, today, labels, offer, { kind: "bulk" }, projects, froms, placements, places);
@@ -4262,7 +4298,7 @@ function foundIn(refs, briefing, tasks) {
 }
 
 // core/application/assistant/actions/index.ts
-var ASSISTANT_ACTIONS = [bestTask, findByTopic];
+var ASSISTANT_ACTIONS = [bestTask, findByTopic, aiFirstStep];
 
 // core/application/assistant/briefing.ts
 var NONE_KEPT = () => false;
@@ -4596,6 +4632,13 @@ var AssistantServiceImpl = class {
     if (result.kind === "task") {
       run2?.marking();
       return this.answered(action, result.taskId, result.note, listed2);
+    }
+    if (result.kind === "step") {
+      const task = tasks.find(prepared.target?.taskIds?.[0] ?? "");
+      if (!task?.open) return failed(action, goneWords(profile), `the task is closed or gone; answer: ${JSON.stringify(reply.answer)}`);
+      run2?.marking();
+      await this.tasks.firstStep(task.key, result.text);
+      return { kind: "stopped" };
     }
     if (result.kind === "tasks") {
       run2?.marking();
@@ -9689,13 +9732,14 @@ function slotted(item) {
   return { slot: item.slot, open: item.open };
 }
 var TaskReads = class {
-  constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows, labelPrefixes = true) {
+  constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows, labelPrefixes = true, assistant = () => false) {
     this.rules = rules;
     this.settings = settings;
     this.clock = clock;
     this.source = source;
     this.rows = rows;
     this.labelPrefixes = labelPrefixes;
+    this.assistant = assistant;
     /** A funnel list's column title: its name; the day's list draws the day's own. */
     this.columnTitle = (list) => list === "day" ? null : this.listName(list);
   }
@@ -10134,7 +10178,7 @@ var TaskReads = class {
   }
   menu(item, from, screen) {
     const offer = menuOffer([from], screen, (column, date) => this.columnSections(column, date));
-    return oneTaskMenu(item, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()));
+    return oneTaskMenu(item, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()), this.assistant());
   }
   bulkMenu(picked2, screen) {
     const offer = menuOffer(picked2.map((p) => p.from), screen, (column, date) => this.columnSections(column, date));
@@ -10907,7 +10951,7 @@ var SnapshotReader = class _SnapshotReader {
 
 // core/application/TaskServiceImpl.ts
 var TaskServiceImpl = class {
-  constructor(store, settings, clock, history = null, legacyProjects = NO_PROJECTS, projectsScreenStore = memoryProjectsScreen(), identity = new TaskIdentity(), drawsRows) {
+  constructor(store, settings, clock, history = null, legacyProjects = NO_PROJECTS, projectsScreenStore = memoryProjectsScreen(), identity = new TaskIdentity(), drawsRows, assistant = () => false) {
     this.store = store;
     this.settings = settings;
     this.history = history;
@@ -10921,7 +10965,7 @@ var TaskServiceImpl = class {
     /** The document the topic's tasks were last followed in; null until the first read, which finds them again by their lines. */
     this.topicDoc = null;
     this.rules = new TaskRules(settings, clock, identity, true, { list: () => legacyProjects.list(), ready: () => legacyProjects.ready?.() ?? true });
-    this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows);
+    this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows, true, assistant);
     this.writes = new TaskWrites(this.rules, this.reads);
     this.dropGesture();
   }
@@ -11663,7 +11707,8 @@ var UndoHistory = class {
 function composeCore(ports) {
   const identity = new TaskIdentity();
   const undo = new UndoHistory(ports.tasksFile, identity);
-  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows);
+  const servesTask = () => assistant.offers("task").length > 0;
+  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask);
   const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
   const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker, ports.timers);
   const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });

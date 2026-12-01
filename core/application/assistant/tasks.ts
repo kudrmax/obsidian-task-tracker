@@ -17,7 +17,7 @@ export interface ListedTasks {
 /**
  * Where the assistant reads the tasks from, and how it touches them: the task service, over the file it keeps. It writes only
  * through the calls a tap in a task's menu makes (`menu` to see the tile, `toggleLabel` to press it), and the description
- * write of the answer's field (`addContext`), never its own write.
+ * write of the answer's field (`addContext`), and First step's write for AI first step's answer (`firstStep`), never its own write.
  */
 export interface AssistantTasks {
 	listed(): Promise<ListedTasks>;
@@ -26,6 +26,8 @@ export interface AssistantTasks {
 	toggleLabel(keys: readonly TaskKey[], name: string): Promise<readonly (TaskItem | null)[]>;
 	/** What Max says Claude missed, as a context line at the end of the task's description: the task service's description write, one step to take back; rejects for a task closed or gone. */
 	addContext(key: TaskKey, text: string): Promise<void>;
+	/** AI first step's answer written as First step is (`TaskService.firstStep`): the task's first subtask, the task folded; one step to take back. */
+	firstStep(key: TaskKey, text: string): Promise<void>;
 	/** The tasks an answer found for Max's topic shown, the topic over them (`TaskService.setTopicFilter`), on the device. */
 	setTopicFilter(text: string, taskIds: readonly string[]): Promise<void>;
 }

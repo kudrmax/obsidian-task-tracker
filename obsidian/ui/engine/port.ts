@@ -484,7 +484,9 @@ export type MenuAction =
 	| { readonly kind: "newProject"; readonly name: string }
 	| { readonly kind: "delete" }
 	/** A row that leaves the screen for another tab or app: Open in Obsidian (the tasks file at the task's line), Open in Calendar (an event's). */
-	| { readonly kind: "row"; readonly id: "openInObsidian" | "calendar" };
+	| { readonly kind: "row"; readonly id: "openInObsidian" | "calendar" }
+	/** A task's AI row (AI first step): the host asks the model about the task, and its answer is written as the row's own write is. */
+	| { readonly kind: "assistant"; readonly id: "aiFirstStep" };
 
 /**
  * What the screen is drawn in besides the day: the node of the projects' tree it is filtered by (null: every task), and
