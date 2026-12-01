@@ -1,5 +1,5 @@
 import type { AssistantOutcome } from "../contracts";
-import type { AssistantAction, Rewrite } from "./actions/action";
+import type { AssistantAction, Rewrite, Split } from "./actions/action";
 import { type AssistantTasks, TaskLookup } from "./tasks";
 
 /** Why a new title was not written: the task removed, closed or renamed by Max during the wait, a link in its title, or the write failed. */
@@ -47,6 +47,43 @@ async function renamed(rewrite: Rewrite, tasks: AssistantTasks): Promise<Kept | 
 	if (task.title !== rewrite.from) return "edited";
 	if (task.text !== task.title) return "links";
 	return (await tasks.rename(task.key, rewrite.to)) === null ? "failed" : null;
+}
+
+const ADDED = "Subtasks added. Undo takes them back.";
+const NOT_ADDED = "Not split:";
+const SPLIT_KEPT: Readonly<Record<"removed" | "closed" | "failed", string>> = { removed: KEPT_WORDS.removed, closed: KEPT_WORDS.closed, failed: "Couldn't add its subtasks." };
+
+/**
+ * The splits written: each task's subtasks added after the ones it has, in order, on the task as it now stands (a rename
+ * meanwhile changes nothing: nothing is overwritten); one deleted or closed during the wait gets none. The answer lists each
+ * task with its new subtasks, and the ones that got none, and why.
+ */
+export async function splitDone(action: AssistantAction, splits: readonly Split[], tasks: AssistantTasks): Promise<AssistantOutcome> {
+	const lines: string[] = [];
+	const kept: string[] = [];
+	const errors: string[] = [];
+	for (const split of splits) {
+		const why = await subtasksAdded(split, tasks).catch((error: unknown) => {
+			errors.push(`${split.title}: ${String(error)}`);
+			return "failed" as const;
+		});
+		const list = [`- **${escaped(split.title)}**`, ...split.subtasks.map((sub) => `  - ${escaped(sub)}`)];
+		if (why === null) lines.push(...list);
+		else kept.push(`- **${escaped(split.title)}** ${SPLIT_KEPT[why]}`);
+	}
+	const note = [...(lines.length > 0 ? [ADDED, "", ...lines] : []), ...(kept.length > 0 ? [...(lines.length > 0 ? [""] : []), NOT_ADDED, "", ...kept] : [])];
+	return { kind: "note", title: action.title, note: note.join("\n"), detail: errors.length > 0 ? errors.join("\n") : null };
+}
+
+/** One task's subtasks added, each read anew so its key is the file's: null once added, else why not. */
+async function subtasksAdded(split: Split, tasks: AssistantTasks): Promise<"removed" | "closed" | null> {
+	for (const [index, text] of split.subtasks.entries()) {
+		const task = new TaskLookup(await tasks.listed()).find(split.taskId);
+		if (task === null) return index === 0 ? "removed" : null;
+		if (!task.open) return index === 0 ? "closed" : null;
+		await tasks.createSubtask(task.key, { text, placement: { kind: "inbox" } });
+	}
+	return null;
 }
 
 /** A rewrite as a list item: the new title in bold, the old one struck under it, and why it wasn't written. */

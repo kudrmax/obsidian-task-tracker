@@ -35,8 +35,8 @@ async function on(r: Rig, place: "task" | "selection", ...titles: string[]): Pro
 describe("Rephrase (issue #84)", () => {
 	it("is a row of a task's menu and of the picked tasks', never of «⋯»", () => {
 		const { assistant } = rig();
-		expect(assistant.offers("task").map((offer) => [offer.actionId, offer.label])).toEqual([["rephrase", "Rephrase"]]);
-		expect(assistant.offers("selection").map((offer) => offer.actionId)).toEqual(["rephrase"]);
+		expect(assistant.offers("task").map((offer) => [offer.actionId, offer.label])).toEqual([["rephrase", "Rephrase"], ["split", "Split into subtasks"]]);
+		expect(assistant.offers("selection").map((offer) => offer.actionId)).toEqual(["rephrase", "split"]);
 		expect(assistant.offers("more").map((offer) => offer.actionId)).not.toContain("rephrase");
 	});
 

@@ -48,7 +48,7 @@ describe("the Assistant page", () => {
 			{ key: "model", label: "Model", kind: "choice", choices: ["sonnet", "opus", "haiku"], value: "haiku", note: null, hint: null },
 			{ key: "path", label: "Path to claude", kind: "text", choices: [], value: "", note: "Empty: found by itself", hint: "/opt/homebrew/bin/claude" },
 		]);
-		expect(page.prompts.map((p) => p.actionId)).toEqual(["bestTask", "findByTopic", "rephrase"]);
+		expect(page.prompts.map((p) => p.actionId)).toEqual(["bestTask", "findByTopic", "rephrase", "split"]);
 		expect(page.prompts[0]).toMatchObject({ actionId: "bestTask", title: "Best task", isDefault: true });
 		expect(page.prompts[0].prompt).toMatch(/^You help me choose/);
 	});

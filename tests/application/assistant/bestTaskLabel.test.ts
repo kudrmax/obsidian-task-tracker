@@ -119,6 +119,7 @@ describe("Best task marks its answer with the label set", () => {
 				addContext: (key, text) => tasks.addContext(key, text),
 				setTopicFilter: (text, ids) => tasks.setTopicFilter(text, ids),
 				rename: (key, text) => tasks.rename(key, text),
+				createSubtask: (parent, draft) => tasks.createSubtask(parent, draft),
 				menu: (item, from, screen) => tasks.menu(item, from, screen),
 				toggleLabel: async (keys, name) => {
 					pressStop();
@@ -145,6 +146,7 @@ describe("Best task marks its answer with the label set", () => {
 				addContext: (key, text) => tasks.addContext(key, text),
 				setTopicFilter: (text, ids) => tasks.setTopicFilter(text, ids),
 				rename: (key, text) => tasks.rename(key, text),
+				createSubtask: (parent, draft) => tasks.createSubtask(parent, draft),
 				menu: (item, from, screen) => tasks.menu(item, from, screen),
 				toggleLabel: async (keys, name) => {
 					fire();
@@ -170,6 +172,7 @@ describe("Best task marks its answer with the label set", () => {
 				addContext: (key, text) => tasks.addContext(key, text),
 				setTopicFilter: (text, ids) => tasks.setTopicFilter(text, ids),
 				rename: (key, text) => tasks.rename(key, text),
+				createSubtask: (parent, draft) => tasks.createSubtask(parent, draft),
 				menu: (item, from, screen) => tasks.menu(item, from, screen),
 				toggleLabel: () => Promise.reject(new Error("disk full")),
 			}),
@@ -192,6 +195,7 @@ describe("Best task marks its answer with the label set", () => {
 					addContext: (key, text) => tasks.addContext(key, text),
 					setTopicFilter: (text, ids) => tasks.setTopicFilter(text, ids),
 					rename: (key, text) => tasks.rename(key, text),
+					createSubtask: (parent, draft) => tasks.createSubtask(parent, draft),
 					menu: (item, from, screen) => tasks.menu(item, from, screen),
 					toggleLabel: async (keys, name) => {
 						marked = true;

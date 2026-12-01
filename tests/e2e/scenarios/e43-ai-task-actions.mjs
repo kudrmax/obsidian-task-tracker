@@ -8,10 +8,11 @@ import { menuButton, menuNow } from "../lib/menu.mjs";
  * page's own in memory, answered by the check.
  */
 export default {
-	name: "e30-rephrase",
-	features: ["Rephrase (issue #84)"],
+	name: "e43-ai-task-actions",
+	features: ["Rephrase (issue #84)", "Split into subtasks (issue #83)"],
 	platforms: ["desktop"],
-	async run(t) {
+	cases: ["rephrase", "split"],
+	async run(t, item) {
 		const click = async (p) => {
 			await t.input.click(p.x, p.y);
 			await t.sleep(400);
@@ -20,15 +21,27 @@ export default {
 		const title = (await t.oracle.cards("day"))[3];
 		await click(await cardBy(t, title, "day"));
 		const words = (await menuNow(t))?.words ?? [];
-		t.expect(words.includes("Rephrase") && words.indexOf("Rephrase") < words.lastIndexOf("Delete"), `the menu offers Rephrase before Delete: ${JSON.stringify(words)}`);
+		t.expect(words.includes("Rephrase") && words.includes("Split into subtasks") && words.indexOf("Split into subtasks") < words.lastIndexOf("Delete"), `the menu offers Rephrase and Split into subtasks before Delete: ${JSON.stringify(words)}`);
 		await t.shot("menu");
-		const row = await menuButton(t, "Rephrase");
+		const row = await menuButton(t, item === "split" ? "Split into subtasks" : "Rephrase");
 		if (!t.expect(row !== null, "Rephrase can be pressed")) return;
 		await click(row);
 		t.expect((await menuNow(t)) === null || !(await menuNow(t)).words.includes("Rephrase"), "the menu closes");
 		t.expect(await t.stand("assistantAsked()"), "the question waits for the model");
 		const sent = await t.stand("assistantCandidates()");
 		t.expect(sent[0] === title, `the menu's task is sent first: ${JSON.stringify(sent)}`);
+		if (item === "split") {
+			const steps = ["Найти квитанцию", "Оплатить в приложении банка"];
+			await t.stand(`answerSplit(${JSON.stringify({ [title]: steps })})`);
+			await t.sleep(900);
+			const note = await t.cdp.eval(`document.querySelector(".tc-panel.is-answer .tc-answer-note")?.textContent ?? ""`);
+			t.expect(steps.every((step) => note.includes(step)), `the popup lists the new subtasks: ${note}`);
+			await t.shot("split-answer");
+			const file = await t.file();
+			const at = file.split("\n").findIndex((line) => line.includes(title));
+			t.expect(file.split("\n").slice(at + 1).some((line) => line.trim() === "- [ ] Найти квитанцию"), "the subtasks are added under the task");
+			return;
+		}
 		const renamed = "Позвонить в банк → знаю срок";
 		await t.stand(`answerRephrase(${JSON.stringify({ [title]: renamed })})`);
 		await t.sleep(900);

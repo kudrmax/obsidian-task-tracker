@@ -1,3 +1,4 @@
+import type { TaskDraft } from "../../domain/Placement";
 import type { LocalDate } from "../../domain/Task";
 import type { MenuFrom, MenuScreen, PerSection, TaskCard, TaskItem, TaskKey, TaskMenuModel } from "../contracts";
 import { ownCard } from "../taskItems";
@@ -28,6 +29,8 @@ export interface AssistantTasks {
 	addContext(key: TaskKey, text: string): Promise<void>;
 	/** The task's title as typed, its labels kept (`TaskService.rename`): the task as it then stands, null when nothing was written. */
 	rename(key: TaskKey, text: string): Promise<TaskItem | null>;
+	/** A new last subtask of `parent` with the title `draft.text` (`TaskService.createSubtask`), one step to take back. */
+	createSubtask(parent: TaskKey, draft: TaskDraft): Promise<void>;
 	/** The tasks an answer found for Max's topic shown, the topic over them (`TaskService.setTopicFilter`), on the device. */
 	setTopicFilter(text: string, taskIds: readonly string[]): Promise<void>;
 }

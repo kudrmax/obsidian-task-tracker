@@ -2897,8 +2897,8 @@ function byName(list) {
 // core/application/placeChoices.ts
 var ENTRY_PLACES = ["inbox", "backlog", "soon", "now"];
 var SPLIT_ENTRY_PLACES = ["inbox", "backlog", "soonFar", "soonNear", "now"];
-function entryPlaces(split2) {
-  return split2 ? SPLIT_ENTRY_PLACES : ENTRY_PLACES;
+function entryPlaces(split3) {
+  return split3 ? SPLIT_ENTRY_PLACES : ENTRY_PLACES;
 }
 function listChoices(places, lists = ENTRY_PLACES) {
   return lists.map((kind) => ({ kind, on: places.length > 0 && places.every((place) => place.kind === kind) }));
@@ -3816,14 +3816,14 @@ function createSection(doc, column, group, before, name, groups, today, boundary
   const index = groupIndex(doc, list, group);
   const twin = groupIndex(doc, list, trimmed) >= 0;
   if (twin && below.length === 0) return doc;
-  let split2 = doc.splitGroup(list, index, trimmed, own);
-  if (twin) split2 = split2.mergeGroup(list, index + 1, split2.groups(list).findIndex((g) => g.index > 0 && g.index !== index + 1 && g.name === trimmed), "end");
+  let split3 = doc.splitGroup(list, index, trimmed, own);
+  if (twin) split3 = split3.mergeGroup(list, index + 1, split3.groups(list).findIndex((g) => g.index > 0 && g.index !== index + 1 && g.name === trimmed), "end");
   const date = column.kind === "day" ? column.date : null;
   return below.filter((e) => e.section !== list).reduce((current, entry, i) => {
     const target = current.groups(list)[groupIndex(current, list, trimmed)].entries;
     const first = own.length > 0 ? target[target.length - own.length] : null;
     return moveToGroup(current, current.tasks(entry.section)[entry.index - i], list, trimmed, first, today, date);
-  }, split2);
+  }, split3);
 }
 function moveGroupTo(doc, list, group, place) {
   const from = groupIndex(doc, list, group);
@@ -4261,6 +4261,20 @@ function foundIn(refs, briefing, tasks) {
   return open.length === 0 ? { kind: "failed", why: "gone" } : { kind: "tasks", taskIds: open };
 }
 
+// core/application/assistant/actions/picked.ts
+function sentTasks(briefing) {
+  const sent = /* @__PURE__ */ new Map();
+  const { tasks } = JSON.parse(briefing.input);
+  for (const task of tasks ?? []) {
+    const id = Object.prototype.hasOwnProperty.call(briefing.refs, task.ref) ? briefing.refs[task.ref] : void 0;
+    if (id !== void 0) sent.set(task.ref, { id, title: task.title, picked: task.parent === null });
+  }
+  return sent;
+}
+function oneLine2(text) {
+  return text.replace(/\s+/g, " ").trim();
+}
+
 // core/application/assistant/actions/rephrase.ts
 var rephrase = {
   id: "rephrase",
@@ -4307,12 +4321,6 @@ var rephrase = {
     return rewritesOf(tasks, briefing);
   }
 };
-function sentTasks(briefing) {
-  const sent = /* @__PURE__ */ new Map();
-  const { tasks } = JSON.parse(briefing.input);
-  for (const task of tasks ?? []) sent.set(task.ref, { title: task.title, picked: task.parent === null });
-  return sent;
-}
 function rewritesOf(answered, briefing) {
   const sent = sentTasks(briefing);
   const rewrites = [];
@@ -4320,19 +4328,76 @@ function rewritesOf(answered, briefing) {
     const { ref, title } = each ?? {};
     if (typeof ref !== "string" || typeof title !== "string") continue;
     const task = sent.get(ref);
-    const id = Object.prototype.hasOwnProperty.call(briefing.refs, ref) ? briefing.refs[ref] : void 0;
     const to = oneLine2(title);
-    if (!task?.picked || id === void 0 || to === "" || to === task.title || rewrites.some((rewrite) => rewrite.taskId === id)) continue;
-    rewrites.push({ taskId: id, from: task.title, to });
+    if (!task?.picked || to === "" || to === task.title || rewrites.some((rewrite) => rewrite.taskId === task.id)) continue;
+    rewrites.push({ taskId: task.id, from: task.title, to });
   }
   return rewrites.length === 0 ? { kind: "failed", why: "badAnswer" } : { kind: "rewrites", rewrites };
 }
-function oneLine2(text) {
-  return text.replace(/\s+/g, " ").trim();
+
+// core/application/assistant/actions/split.ts
+var MOST_SUBTASKS = 5;
+var split2 = {
+  id: "split",
+  places: ["task", "selection"],
+  labels: { idle: "Split into subtasks", running: "Stop" },
+  icon: "sparkles",
+  title: "Split into subtasks",
+  failureTitle: "Couldn't split into subtasks",
+  scope: { kind: "target" },
+  briefing: "tasks",
+  defaultPrompt: [
+    "You help me turn vague tasks into concrete steps.",
+    "Below are tasks I picked, each with its ref. A task whose parent is null is one I picked; the tasks after it that name a parent are the subtasks it already has.",
+    "For each picked task, write the 3 to 5 subtasks that, done in order, get it done. Each subtask is one concrete action I can physically do in one sitting and starts with a verb («Найти три отеля рядом с центром», «Сравнить цены», «Написать Ане про даты»); never a vague one («Подумать», «Разобраться», «Изучить вопрос»).",
+    "Its subtasks already there count: write only what is missing after them, never repeat or reword one of them. A picked task whose subtasks already cover it, or that is already one small concrete action that splitting would only make longer, is left out of the answer.",
+    "Keep my meaning and my scope: use what the title, its description, projects, labels and subtasks say. Never invent facts that aren't written: names, places, numbers, dates, prices, shops. A description line that starts with «Контекст:» is context I added myself: take it as true.",
+    "Keep each subtask short, under 60 characters when the meaning allows. Write in the language of the task and in my manner of writing; no full stop at the end, no numbering, no quotes, no emoji, no tags, no dates or times.",
+    "Answer with only the tasks you split, each with its ref and its new subtasks in the order to do them; an empty list when none needs splitting."
+  ].join("\n\n"),
+  answerSchema: {
+    type: "object",
+    properties: {
+      tasks: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { ref: { type: "string" }, subtasks: { type: "array", items: { type: "string" } } },
+          required: ["ref", "subtasks"],
+          additionalProperties: false
+        }
+      }
+    },
+    required: ["tasks"],
+    additionalProperties: false
+  },
+  emptyWords: "There is no open task to split.",
+  noneWords: "These tasks are concrete already: nothing to split.",
+  read(answer2, briefing) {
+    const { tasks } = answer2 ?? {};
+    if (!Array.isArray(tasks)) return { kind: "failed", why: "badAnswer" };
+    if (tasks.length === 0) return { kind: "failed", why: "none" };
+    return splitsOf(tasks, briefing);
+  }
+};
+function splitsOf(answered, briefing) {
+  const sent = sentTasks(briefing);
+  const { tasks: briefed } = JSON.parse(briefing.input);
+  const splits = [];
+  for (const each of answered) {
+    const { ref, subtasks } = each ?? {};
+    if (typeof ref !== "string" || !Array.isArray(subtasks)) continue;
+    const task = sent.get(ref);
+    if (!task?.picked || splits.some((done) => done.taskId === task.id)) continue;
+    const had = new Set(briefed.filter((sub) => sub.parent === ref).map((sub) => sub.title.toLowerCase()));
+    const fresh = [...new Set(subtasks.filter((sub) => typeof sub === "string").map(oneLine2))].filter((sub) => sub !== "" && !had.has(sub.toLowerCase()));
+    if (fresh.length > 0) splits.push({ taskId: task.id, title: task.title, subtasks: fresh.slice(0, MOST_SUBTASKS) });
+  }
+  return splits.length === 0 ? { kind: "failed", why: "badAnswer" } : { kind: "splits", splits };
 }
 
 // core/application/assistant/actions/index.ts
-var ASSISTANT_ACTIONS = [bestTask, findByTopic, rephrase];
+var ASSISTANT_ACTIONS = [bestTask, findByTopic, rephrase, split2];
 
 // core/application/assistant/briefing.ts
 var NONE_KEPT = () => false;
@@ -4511,7 +4576,7 @@ function optionValue(option, saved, settings) {
   return option.choices(settings).some((choice) => choice.value === saved) ? saved : null;
 }
 
-// core/application/assistant/rewrites.ts
+// core/application/assistant/answerWrites.ts
 var KEPT_WORDS = {
   removed: "The task was deleted meanwhile.",
   closed: "The task was closed meanwhile.",
@@ -4545,6 +4610,34 @@ async function renamed(rewrite, tasks) {
   if (task.title !== rewrite.from) return "edited";
   if (task.text !== task.title) return "links";
   return await tasks.rename(task.key, rewrite.to) === null ? "failed" : null;
+}
+var ADDED = "Subtasks added. Undo takes them back.";
+var NOT_ADDED = "Not split:";
+var SPLIT_KEPT = { removed: KEPT_WORDS.removed, closed: KEPT_WORDS.closed, failed: "Couldn't add its subtasks." };
+async function splitDone(action, splits, tasks) {
+  const lines = [];
+  const kept = [];
+  const errors = [];
+  for (const split3 of splits) {
+    const why = await subtasksAdded(split3, tasks).catch((error) => {
+      errors.push(`${split3.title}: ${String(error)}`);
+      return "failed";
+    });
+    const list = [`- **${escaped(split3.title)}**`, ...split3.subtasks.map((sub) => `  - ${escaped(sub)}`)];
+    if (why === null) lines.push(...list);
+    else kept.push(`- **${escaped(split3.title)}** ${SPLIT_KEPT[why]}`);
+  }
+  const note = [...lines.length > 0 ? [ADDED, "", ...lines] : [], ...kept.length > 0 ? [...lines.length > 0 ? [""] : [], NOT_ADDED, "", ...kept] : []];
+  return { kind: "note", title: action.title, note: note.join("\n"), detail: errors.length > 0 ? errors.join("\n") : null };
+}
+async function subtasksAdded(split3, tasks) {
+  for (const [index, text] of split3.subtasks.entries()) {
+    const task = new TaskLookup(await tasks.listed()).find(split3.taskId);
+    if (task === null) return index === 0 ? "removed" : null;
+    if (!task.open) return index === 0 ? "closed" : null;
+    await tasks.createSubtask(task.key, { text, placement: { kind: "inbox" } });
+  }
+  return null;
 }
 function item(rewrite, why) {
   const under = `~~${escaped(rewrite.from)}~~${why ? ` ${why}` : ""}`;
@@ -4720,6 +4813,10 @@ var AssistantServiceImpl = class {
     if (result.kind === "rewrites") {
       run2?.marking();
       return this.steps.together(() => rewritten(action, result.rewrites, this.tasks));
+    }
+    if (result.kind === "splits") {
+      run2?.marking();
+      return this.steps.together(() => splitDone(action, result.splits, this.tasks));
     }
     const answer2 = `answer: ${JSON.stringify(reply.answer)}`;
     if (result.why === "none") return { kind: "failed", title: action.title, words: action.noneWords ?? failureWords(profile, "badAnswer", this.assistant().timeoutSeconds), detail: `the answer names no task; ${answer2}` };
@@ -5215,40 +5312,40 @@ var LIST_SET = { day: true, soon: true, inbox: true, backlog: true, projects: tr
 var ENTRY_LISTS = Object.keys(LIST_SET);
 var FUNNEL_PLACES = ["inbox", "soon", "calendar"];
 var SPLIT_FUNNEL_PLACES = ["inbox", "soonFar", "soonNear", "calendar"];
-function funnelPlaces(split2) {
-  return split2 ? SPLIT_FUNNEL_PLACES : FUNNEL_PLACES;
+function funnelPlaces(split3) {
+  return split3 ? SPLIT_FUNNEL_PLACES : FUNNEL_PLACES;
 }
-function stepFunnel(from, shift, today, split2 = false) {
+function stepFunnel(from, shift, today, split3 = false) {
   if (from.mode === "calendar" && (shift > 0 || from.date !== today)) return { mode: "calendar", date: addDays(from.date, shift) };
   if (from.mode === "done") return shift > 0 ? { mode: "inbox", date: from.date } : null;
-  const places = funnelPlaces(split2);
-  const at = places.indexOf(placeOfSplit(from.mode, split2)) + shift;
+  const places = funnelPlaces(split3);
+  const at = places.indexOf(placeOfSplit(from.mode, split3)) + shift;
   return at >= 0 && at < places.length ? { mode: places[at], date: from.date } : null;
 }
-function placeOfSplit(place, split2) {
-  if (split2) return place === "soon" ? "soonNear" : place;
+function placeOfSplit(place, split3) {
+  if (split3) return place === "soon" ? "soonNear" : place;
   return place === "soonFar" || place === "soonNear" ? "soon" : place;
 }
-function funnelPlaceShowing(column, spot, split2 = false) {
-  const places = funnelPlaces(split2);
-  const shown3 = (place) => shownLists(place, split2);
-  const list = columnOfSplit(column, split2);
-  const at = spot === "done" ? "inbox" : placeOfSplit(spot, split2);
+function funnelPlaceShowing(column, spot, split3 = false) {
+  const places = funnelPlaces(split3);
+  const shown3 = (place) => shownLists(place, split3);
+  const list = columnOfSplit(column, split3);
+  const at = spot === "done" ? "inbox" : placeOfSplit(spot, split3);
   if (shown3(at).includes(list)) return at;
   const from = places.indexOf(at);
   const showing = places.filter((other) => shown3(other).includes(list));
   return showing.reduce((best, other) => Math.abs(places.indexOf(other) - from) < Math.abs(places.indexOf(best) - from) ? other : best);
 }
-function columnOfSplit(column, split2) {
-  if (split2) return column === "soon" ? "soonNear" : column;
+function columnOfSplit(column, split3) {
+  if (split3) return column === "soon" ? "soonNear" : column;
   return column === "soonFar" || column === "soonNear" ? "soon" : column;
 }
 var OLD_NUMBERS = { [-1]: "inbox", 0: "inbox", 1: "soon", 2: "calendar" };
-function funnelPlaceOf(saved, split2 = false) {
-  if (typeof saved === "number") return placeOfSplit(OLD_NUMBERS[saved] ?? "calendar", split2);
+function funnelPlaceOf(saved, split3 = false) {
+  if (typeof saved === "number") return placeOfSplit(OLD_NUMBERS[saved] ?? "calendar", split3);
   if (saved === "projects") return "inbox";
   const known = [...FUNNEL_PLACES, ...SPLIT_FUNNEL_PLACES];
-  return known.includes(saved) ? placeOfSplit(saved, split2) : "calendar";
+  return known.includes(saved) ? placeOfSplit(saved, split3) : "calendar";
 }
 var SHOWN_LISTS = { inbox: ["inbox", "backlog", "soon"], soon: ["soon", "day"], calendar: ["day"] };
 var SPLIT_SHOWN_LISTS = {
@@ -5257,9 +5354,9 @@ var SPLIT_SHOWN_LISTS = {
   soonNear: ["soonNear", "day"],
   calendar: ["day"]
 };
-function shownLists(place, split2) {
-  const table = split2 ? SPLIT_SHOWN_LISTS : SHOWN_LISTS;
-  return table[placeOfSplit(place, split2)] ?? [];
+function shownLists(place, split3) {
+  const table = split3 ? SPLIT_SHOWN_LISTS : SHOWN_LISTS;
+  return table[placeOfSplit(place, split3)] ?? [];
 }
 var SWIPE_FLICK_SPEED = 0.3;
 function swipeLanding(moved3, distance, speed) {
@@ -5868,15 +5965,15 @@ function allColumnsWidthAt(at, dividerWidth, lists = 3) {
 }
 
 // core/application/viewLayout.ts
-function soonColumns(split2) {
-  return split2 ? ["soonFar", "soonNear"] : ["soon"];
+function soonColumns(split3) {
+  return split3 ? ["soonFar", "soonNear"] : ["soon"];
 }
-function viewLayout(mode, note, title, split2 = false) {
+function viewLayout(mode, note, title, split3 = false) {
   const of = (lists) => lists.map((list) => ({ list, title: title(list) }));
   const timeline = note ? [] : [{ id: "timeline", lists: [], width: "rest" }];
   const lead = note ? "rest" : "list";
   const still = { mode, swipe: "none", divider: !note };
-  const soon = (width) => soonColumns(split2).map((list) => ({ id: list, lists: of([list]), width }));
+  const soon = (width) => soonColumns(split3).map((list) => ({ id: list, lists: of([list]), width }));
   if (mode === "twoColumns") {
     return {
       mode,
@@ -5893,7 +5990,7 @@ function viewLayout(mode, note, title, split2 = false) {
       columns: [{ id: "inbox", lists: of(["inbox", "backlog"]), width: "list" }, ...soon("list"), { id: "day", lists: of(["day"]), width: "list" }, ...timeline]
     };
   }
-  const rows = rowLists(split2);
+  const rows = rowLists(split3);
   if (mode === "rows") return { ...still, stack: { lists: rows, scrolls: !note }, columns: [{ id: "rows", lists: of(rows), width: lead }, ...timeline] };
   return { ...still, stack: null, columns: [{ id: "projects", lists: [{ list: "projects", title: null }], width: lead }, ...timeline] };
 }
@@ -5933,8 +6030,8 @@ var SUBPROJECTS_WORD = "Subprojects";
 var ICONS = { twoColumns: "columns-2", allColumns: "columns-4", rows: "rows-3", byProject: "folder-tree" };
 var ROW_LISTS = ["inbox", "backlog", "soon", "day"];
 var SPLIT_ROW_LISTS = ["inbox", "backlog", "soonFar", "soonNear", "day"];
-function rowLists(split2) {
-  return split2 ? SPLIT_ROW_LISTS : ROW_LISTS;
+function rowLists(split3) {
+  return split3 ? SPLIT_ROW_LISTS : ROW_LISTS;
 }
 function offered(ask) {
   const rows = ask.rows ? ["rows"] : [];
@@ -5951,9 +6048,9 @@ function viewContext(node, mode, note, subprojects = true) {
   const base = note ? ["note", mode] : ["screen", node, mode];
   return JSON.stringify(subprojects ? base : [...base, "own"]);
 }
-function viewPlates(node, mode, split2 = false) {
+function viewPlates(node, mode, split3 = false) {
   const plate = node !== null || mode === "rows" ? PROJECTS_WORDS.noTasks : null;
-  const parts = split2 ? { soonFar: plate, soonNear: plate } : {};
+  const parts = split3 ? { soonFar: plate, soonNear: plate } : {};
   return { inbox: plate, backlog: plate, soon: plate, ...parts, day: plate };
 }
 function viewChoice(state, ask) {
@@ -5982,10 +6079,10 @@ function viewChoice(state, ask) {
     subprojects
   };
 }
-function firstViewOf(state, wide, note, title, branches, rows, split2 = false) {
+function firstViewOf(state, wide, note, title, branches, rows, split3 = false) {
   const chosen = note ? "note" : state.selected === void 0 || state.selected === "all" ? null : state.selected;
   const node = !note && state.topic ? topicNode(state.topic, chosen) : chosen;
-  return viewChoice(state, { node, closed: chosen === "done", wide, note, title, branches: !note && branches, rows, split: split2 });
+  return viewChoice(state, { node, closed: chosen === "done", wide, note, title, branches: !note && branches, rows, split: split3 });
 }
 function toggledSubprojects(state) {
   return { ...state, subprojects: !subprojectsOn(state) };
@@ -5994,10 +6091,10 @@ function withMode(state, mode) {
   const { filteredView: _old, ...rest } = state;
   return { ...rest, view: mode };
 }
-function viewEntryLists(mode, spot, split2 = false) {
+function viewEntryLists(mode, spot, split3 = false) {
   if (mode === "byProject") return ["projects"];
-  if (mode === "twoColumns") return shownLists(spot === "done" ? "inbox" : placeOfSplit(spot, split2), split2);
-  return rowLists(split2);
+  if (mode === "twoColumns") return shownLists(spot === "done" ? "inbox" : placeOfSplit(spot, split3), split3);
+  return rowLists(split3);
 }
 
 // core/application/dayWords.ts
@@ -9762,26 +9859,26 @@ function noteProject(path, tree) {
 // core/application/funnelModel.ts
 var FUNNEL_WORDS = { calendar: "Calendar" };
 var STOP_COLUMNS = {
-  inbox: (split2) => ["inbox", split2 ? "soonFar" : "soon"],
+  inbox: (split3) => ["inbox", split3 ? "soonFar" : "soon"],
   soon: () => ["soon", "day"],
   soonFar: () => ["soonFar", "soonNear"],
   soonNear: () => ["soonNear", "day"],
   calendar: () => ["day", "timeline"]
 };
 function funnelModel(settings) {
-  const split2 = settings.soonSplit;
+  const split3 = settings.soonSplit;
   const s = settings.sections;
   const names = { inbox: s.inbox, backlog: s.backlog, soon: s.soon, soonFar: s.soonFar, soonNear: s.soonNear, now: s.now, done: s.done };
-  const places = funnelPlaces(split2);
-  const soon = soonColumns(split2);
-  const stops = places.map((place) => ({ place, columns: STOP_COLUMNS[place](split2), lists: shownLists(place, split2), halves: place !== "calendar" }));
+  const places = funnelPlaces(split3);
+  const soon = soonColumns(split3);
+  const stops = places.map((place) => ({ place, columns: STOP_COLUMNS[place](split3), lists: shownLists(place, split3), halves: place !== "calendar" }));
   const wheel = [
     { key: "inbox", name: names.inbox, shows: "inbox" },
     ...soon.map((list) => ({ key: list, name: names[list], shows: list })),
     { key: "now", name: names.now, shows: "day" },
     { key: "calendar", name: FUNNEL_WORDS.calendar, shows: null }
   ];
-  return { split: split2, places, strip: ["inbox", ...soon, "day", "timeline"], stops, wheel, names, calendar: FUNNEL_WORDS.calendar };
+  return { split: split3, places, strip: ["inbox", ...soon, "day", "timeline"], stops, wheel, names, calendar: FUNNEL_WORDS.calendar };
 }
 
 // core/application/TaskReads.ts
@@ -9982,12 +10079,12 @@ var TaskReads = class {
   titleDrops(date) {
     const title = (list, day2) => ({ kind: "title", list, date: day2 });
     const day = this.columnSections("day", date);
-    const split2 = this.split();
+    const split3 = this.split();
     return {
       day: day ? title(day.list, day.date) : { kind: "list", column: "day", before: null },
-      soon: title(split2 ? "soonNear" : "soon", null),
-      soonFar: title(split2 ? "soonFar" : "soon", null),
-      soonNear: title(split2 ? "soonNear" : "soon", null),
+      soon: title(split3 ? "soonNear" : "soon", null),
+      soonFar: title(split3 ? "soonFar" : "soon", null),
+      soonNear: title(split3 ? "soonNear" : "soon", null),
       inbox: title("inbox", null),
       backlog: title("backlog", null)
     };
@@ -12151,8 +12248,8 @@ var KEPT_TASK_NAMES = Object.keys(KEPT_TASKS);
 var oldSpot = (place) => place === "projects" ? "inbox" : place;
 var KEPT_RULES = {
   placeShowing: (column, place) => column === "projects" ? oldSpot(place) : funnelPlaceShowing(column, oldSpot(place)),
-  shownLists: (place, split2) => shownLists(place, split2 === true),
-  shownEntryLists: (place, split2) => place === "projects" ? ["projects"] : shownLists(place, split2 === true)
+  shownLists: (place, split3) => shownLists(place, split3 === true),
+  shownEntryLists: (place, split3) => place === "projects" ? ["projects"] : shownLists(place, split3 === true)
 };
 function boundaryOf2(c) {
   return c.rules.moment().boundary;
@@ -12320,8 +12417,8 @@ var REMINDERS = {
 };
 var CAPTURE_LISTS = ["inbox", "now", "soon", "backlog"];
 var SPLIT_CAPTURE_LISTS = ["inbox", "now", "soonNear", "soonFar", "backlog"];
-function capturedList(list, split2) {
-  if (split2) return list === "soon" ? "soonNear" : list;
+function capturedList(list, split3) {
+  if (split3) return list === "soon" ? "soonNear" : list;
   return list === "soonFar" || list === "soonNear" ? "soon" : list;
 }
 var CAPTURE = {

@@ -12,6 +12,8 @@ export type ActionResult =
 	| { readonly kind: "tasks"; readonly taskIds: readonly string[] }
 	/** New titles for some of the tasks sent (`TaskItem.id`), each with the title it was sent with; never empty. */
 	| { readonly kind: "rewrites"; readonly rewrites: readonly Rewrite[] }
+	/** New subtasks for some of the tasks sent (`TaskItem.id`), in order, each task with the title it was sent with; never empty. */
+	| { readonly kind: "splits"; readonly splits: readonly Split[] }
 	/**
 	 * `badAnswer`: it names no task of the question. `gone`: its tasks were closed or removed while the model was thinking.
 	 * `none`: it names no task on purpose (an empty set): the action's `noneWords`.
@@ -23,6 +25,13 @@ export interface Rewrite {
 	readonly taskId: string;
 	readonly from: string;
 	readonly to: string;
+}
+
+/** The subtasks a task gets, in order, and the title it had when it was sent (for the popup's words). */
+export interface Split {
+	readonly taskId: string;
+	readonly title: string;
+	readonly subtasks: readonly string[];
 }
 
 /** What Max types before an action runs: the field's placeholder, where the text goes in the prompt, and its name. */
