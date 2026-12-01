@@ -2483,7 +2483,8 @@ export type AssistantOutcome =
 	| { readonly kind: "failed"; readonly title: string; readonly words: string; readonly detail: string }
 	/**
 	 * Nothing is shown: stopped by Max; or, with `filtered`, the answer is on the screen already (Find by topic turned the
-	 * topic filter on, and `funnelView` draws it), so no popup either.
+	 * topic filter on, and `funnelView` draws it), so no popup either; or the answer is written on the task already (AI
+	 * first step: the card folds on the step it wrote).
 	 */
 	| { readonly kind: "stopped"; readonly filtered?: AssistantFiltered };
 

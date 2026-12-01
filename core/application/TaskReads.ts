@@ -161,6 +161,8 @@ export class TaskReads {
 		private readonly rows: boolean,
 		/** The titles drawn carry the labels' prefixes; the phone's door leaves them out (the app shows titles as written). */
 		private readonly labelPrefixes = true,
+		/** The assistant serves a model for a task's menu (AI first step); none where left out (the phone's door). */
+		private readonly assistant: () => boolean = () => false,
 	) {}
 
 	/** The projects of the tree read last, in its order: the Project page and the quick entry's Project button. */
@@ -667,7 +669,7 @@ export class TaskReads {
 
 	menu(item: TaskItem, from: MenuFrom, screen: MenuScreen): TaskMenuModel<TaskMenuActionId> {
 		const offer = menuOffer([from], screen, (column, date) => this.columnSections(column, date));
-		return oneTaskMenu(item, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()));
+		return oneTaskMenu(item, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()), this.assistant());
 	}
 
 	bulkMenu(picked: readonly PickedTask[], screen: MenuScreen): TaskMenuModel<BulkActionId> {

@@ -26,6 +26,7 @@ export type TaskActionId =
 	| "indent"
 	| "outdent"
 	| "firstStep"
+	| "aiFirstStep"
 	| "openFull"
 	| "openInObsidian"
 	| "delete";
@@ -55,6 +56,8 @@ export interface MenuContext {
 	readonly project: MenuProject;
 	/** How many labels the settings have. */
 	readonly labels: number;
+	/** The assistant serves a model here for a task's menu (its `offers("task")`): AI first step is offered. */
+	readonly assistant: boolean;
 }
 
 /** What the field knows when it decides: what it writes, where it stands, what it may do there. */
@@ -127,6 +130,9 @@ const COLUMNS: ReadonlySet<MenuFrom> = new Set<MenuFrom>(["day", "soon", "soonFa
 const FIRST_STEP_FROM: ReadonlySet<MenuFrom> = new Set<MenuFrom>([...COLUMNS, "timeline"]);
 
 const fromOf = (ctx: MenuContext): MenuFrom | null => (ctx.of.kind === "task" ? ctx.of.from : null);
+
+/** First step is offered, and AI first step with it: an open task, from a card of a list column or of the timeline. */
+const offersFirstStep = (ctx: MenuContext): boolean => ctx.items.every((item) => item.can.firstStep) && FIRST_STEP_FROM.has(fromOf(ctx) ?? "full");
 
 /** A day tile is offered while one of the tasks that may be put off doesn't stand on that day already. */
 function offersDay(ctx: MenuContext, days: number): boolean {
@@ -288,7 +294,7 @@ export const TASK_ACTIONS = {
 		name: "Subtask",
 		writes: "whole",
 		places: {
-			taskMenu: { group: "rows", order: 1, offer: (ctx) => shown(fromOf(ctx) !== "stack") },
+			taskMenu: { group: "rows", order: 2, offer: (ctx) => shown(fromOf(ctx) !== "stack") },
 			bulkMenu: { absent: ONE_TASK },
 			field: { absent: "Enter, then Tab, types a subtask under the task just typed." },
 			fullScreen: { group: "subtasks", order: 0, offer: always },
@@ -328,17 +334,27 @@ export const TASK_ACTIONS = {
 		name: "First step",
 		writes: "whole",
 		places: {
-			taskMenu: { group: "rows", order: 0, offer: (ctx) => shown(ctx.items.every((item) => item.can.firstStep) && FIRST_STEP_FROM.has(fromOf(ctx) ?? "full")) },
+			taskMenu: { group: "rows", order: 0, offer: (ctx) => shown(offersFirstStep(ctx)) },
 			bulkMenu: { absent: ONE_TASK },
 			field: { absent: NOT_WRITTEN },
 			fullScreen: { absent: "The full screen's plus types the task's subtasks, its first step among them." },
+		},
+	},
+	aiFirstStep: {
+		name: "AI first step",
+		writes: "whole",
+		places: {
+			taskMenu: { group: "rows", order: 1, offer: (ctx) => shown(ctx.assistant && offersFirstStep(ctx)) },
+			bulkMenu: { absent: ONE_TASK },
+			field: { absent: NOT_WRITTEN },
+			fullScreen: { absent: "It is in the menu of a card in a list or on the timeline, as First step is." },
 		},
 	},
 	openFull: {
 		name: "Open full screen",
 		writes: "shown",
 		places: {
-			taskMenu: { group: "rows", order: 2, offer: (ctx) => shown(fromOf(ctx) !== "full") },
+			taskMenu: { group: "rows", order: 3, offer: (ctx) => shown(fromOf(ctx) !== "full") },
 			bulkMenu: { absent: ONE_TASK },
 			field: { absent: NOT_WRITTEN },
 			fullScreen: { absent: "The full screen already shows the task." },
@@ -348,7 +364,7 @@ export const TASK_ACTIONS = {
 		name: "Open in Obsidian",
 		writes: "shown",
 		places: {
-			taskMenu: { group: "rows", order: 3, offer: always },
+			taskMenu: { group: "rows", order: 4, offer: always },
 			bulkMenu: { absent: ONE_TASK },
 			field: { absent: NOT_WRITTEN },
 			fullScreen: { absent: IN_THE_MENU },

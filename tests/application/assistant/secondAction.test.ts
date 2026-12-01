@@ -26,7 +26,8 @@ const firstStep: AssistantAction = {
 };
 
 describe("a second button, added in this file alone", () => {
-	const actions = [...ASSISTANT_ACTIONS, firstStep];
+	/** The task menu's own AI first step left out: this button stands in its place. */
+	const actions = [...ASSISTANT_ACTIONS.filter((action) => !action.places.includes("task")), firstStep];
 
 	it("is offered in its place only, and its places give what it reads", () => {
 		const { assistant } = rig({ actions });

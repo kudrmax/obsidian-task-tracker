@@ -203,6 +203,13 @@ export class AssistantServiceImpl implements AssistantService {
 			run?.marking();
 			return this.answered(action, result.taskId, result.note, listed);
 		}
+		if (result.kind === "step") {
+			const task = tasks.find(prepared.target?.taskIds?.[0] ?? "");
+			if (!task?.open) return failed(action, goneWords(profile), `the task is closed or gone; answer: ${JSON.stringify(reply.answer)}`);
+			run?.marking();
+			await this.tasks.firstStep(task.key, result.text);
+			return { kind: "stopped" };
+		}
 		if (result.kind === "tasks") {
 			run?.marking();
 			const topic = prepared.input ?? "";

@@ -45,6 +45,8 @@ export interface MoreAssistant {
 	tap(actionId: string, place: MorePlace, input?: string): void;
 	/** Whether Enter in a row's field runs it with `text` (the core's `AssistantService.acceptsInput`). */
 	acceptsInput(actionId: string, text: string): boolean;
+	/** A task menu's AI row (AI first step) pressed on the task `taskId` (`TaskItem.id`): its run, its failure shown when it comes. */
+	onTask(actionId: string, taskId: string): void;
 }
 
 /** Where a screen stands, for its view: on a wide screen or not, and the note whose block it is (null: the main screen). */
