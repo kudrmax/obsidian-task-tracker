@@ -872,8 +872,8 @@ export interface MenuPort {
 	bulkMenu(ids: readonly string[], dayOffset: number): TaskMenuModel;
 	/** Writes what was tapped in the bulk menu on every picked task, in one write; resolves to their ids as the file now has them (null for one gone). */
 	actAll(ids: readonly string[], action: MenuAction, dayOffset: number): Promise<readonly (string | null)[]>;
-	/** A tap on an assistant's row of the menu of `ids` (one task's, or the picked tasks' when `many`): its run starts, or stops while it runs; its answer comes as the host shows it. */
-	pressAssistant(id: string, ids: readonly string[], many: boolean): void;
+	/** A tap on an assistant's row of the menu of `ids` (one task's opened from `from`, or the picked tasks' when `many`) over the day `dayOffset`: its run starts on the tasks the menu shows (a folded card's step), or stops while it runs; its answer comes as the host shows it. */
+	pressAssistant(id: string, ids: readonly string[], many: boolean, from: MenuFrom, dayOffset: number): void;
 }
 
 /** The full-screen task: its levels, its notes, its subtasks' circles. */
