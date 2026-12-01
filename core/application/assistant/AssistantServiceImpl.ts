@@ -22,6 +22,7 @@ import { MODEL_PROFILES } from "./models";
 import type { ModelProfile, SettingField } from "./models/profile";
 import { type ActionOption, optionValue } from "./options/option";
 import { CONTEXT_WORDS, failed, failureWords, goneWords, NO_MODEL_WORDS, PAGE_WORDS, STOPPED } from "./outcomes";
+import { rewritten } from "./rewrites";
 import { type AssistantPlace, type AssistantTarget, tasksIn } from "./scope";
 import { type AssistantSteps, type AssistantTasks, drawnAnswer, type ListedTasks, TaskLookup } from "./tasks";
 
@@ -208,6 +209,10 @@ export class AssistantServiceImpl implements AssistantService {
 			const topic = prepared.input ?? "";
 			await this.tasks.setTopicFilter(topic, result.taskIds);
 			return { kind: "stopped", filtered: { title: action.title, topic, count: result.taskIds.length } };
+		}
+		if (result.kind === "rewrites") {
+			run?.marking();
+			return this.steps.together(() => rewritten(action, result.rewrites, this.tasks));
 		}
 		const answer = `answer: ${JSON.stringify(reply.answer)}`;
 		if (result.why === "none") return { kind: "failed", title: action.title, words: action.noneWords ?? failureWords(profile, "badAnswer", this.assistant().timeoutSeconds), detail: `the answer names no task; ${answer}` };

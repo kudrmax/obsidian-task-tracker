@@ -25,6 +25,8 @@ export interface StandApi {
 	answerAssistant(title: string | null, reason?: string): void;
 	/** Find by topic's question waiting answered with the tasks titled `titles`: the stand's model in memory. */
 	answerTopic(titles: readonly string[]): void;
+	/** Rephrase's question waiting answered: each task titled as a key gets the key's value as its new title. */
+	answerRephrase(titles: Readonly<Record<string, string>>): void;
 	/** Whether the assistant's question waits for its answer. */
 	assistantAsked(): boolean;
 	/** The titles the assistant's waiting question offers. */
@@ -38,6 +40,7 @@ export function standApi(source: StandSource, screens: () => readonly MountedScr
 	return {
 		answerAssistant: (title, reason = "It changes the most.") => (title === null ? model?.fail() : model?.answer(title, reason)),
 		answerTopic: (titles) => model?.answerTopic(titles),
+		answerRephrase: (titles) => model?.answerRephrase(titles),
 		assistantAsked: () => model?.asked ?? false,
 		assistantCandidates: () => model?.candidates() ?? [],
 		fileText: () => source.fileText(),

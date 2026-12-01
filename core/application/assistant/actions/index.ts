@@ -1,6 +1,7 @@
 import type { AssistantAction } from "./action";
 import { bestTask } from "./bestTask";
 import { findByTopic } from "./findByTopic";
+import { rephrase } from "./rephrase";
 
 /** Every button, in the order a place offers them. A new button is one entry here. */
-export const ASSISTANT_ACTIONS: readonly AssistantAction[] = [bestTask, findByTopic];
+export const ASSISTANT_ACTIONS: readonly AssistantAction[] = [bestTask, findByTopic, rephrase];

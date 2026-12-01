@@ -2479,6 +2479,11 @@ export type AssistantOutcome =
 			readonly detail: string | null;
 			readonly context: AssistantContext | null;
 	  }
+	/**
+	 * An answer whose writes are done and told in words (Rephrase's renames: each new title, and the ones not written and
+	 * why), `note` markdown drawn as a reason is. `detail`: a write that failed, for the console; null for none.
+	 */
+	| { readonly kind: "note"; readonly title: string; readonly note: string; readonly detail: string | null }
 	/** `detail` is for the console: the frontend writes it there. Also an answer that names nothing on purpose («Nothing matches this topic.»). */
 	| { readonly kind: "failed"; readonly title: string; readonly words: string; readonly detail: string }
 	/**

@@ -1,5 +1,5 @@
-import { keyId, listCardMenuFrom, RepeatPage as CoreRepeatPage, type RepeatRule, sectionNameEnd, StaleTaskError, type TaskActionId, type TaskItem, type TaskMenuModel as CoreMenuModel } from "../../core/application/contracts";
-import type { ListId, MenuAction, MenuFrom, MenuModel, MenuPort, RepeatChange, RepeatPage, ScreenData, SectionNameEnd, TaskMenuModel } from "../ui/engine/port";
+import { type AssistantTarget, keyId, listCardMenuFrom, RepeatPage as CoreRepeatPage, type RepeatRule, sectionNameEnd, StaleTaskError, type TaskActionId, type TaskItem, type TaskMenuModel as CoreMenuModel } from "../../core/application/contracts";
+import type { ListId, MenuAction, MenuFrom, MenuModel, MenuPort, MoreRow, RepeatChange, RepeatPage, ScreenData, SectionNameEnd, TaskMenuModel } from "../ui/engine/port";
 import type { CoreScreen } from "./CoreScreen";
 import { bulkMenuModelOf, menuModelOf, repeatPageEdited } from "./menuModel";
 
@@ -34,6 +34,11 @@ async function repeatWrite(item: TaskItem, rule: RepeatRule | null, write: (rule
 	await written;
 }
 
+/** Where the assistant's row of a menu was pressed, and on which tasks. */
+function targetOf(ids: readonly string[], many: boolean): AssistantTarget {
+	return { place: many ? "selection" : "task", taskIds: ids };
+}
+
 /** Whose menu a tap came from: one task's (its Repeat page writes as the core's `RepeatPage` says) or the picked tasks' (the core's `setRepeatAll`, one write). */
 type MenuOf = "one" | "picked";
 
@@ -57,7 +62,8 @@ export class CoreMenus implements MenuPort {
 		const row = screen.projectsList()?.rowOf(id);
 		const model = screen.reader.menu(item.id, row?.card?.menuFrom ?? screen.coreFrom(item, from), screen.dateOf(dayOffset));
 		if (!model) throw new Error(`no task ${id}`);
-		return menuModelOf(item, model, from === "calendar" ? item.subtasks.map((sub) => sub.id) : [], (list) => screen.core.tasks.listName(list), screen.core.days.today(), screen.core.days.firstDueDay());
+		const drawn = menuModelOf(item, model, from === "calendar" ? item.subtasks.map((sub) => sub.id) : [], (list) => screen.core.tasks.listName(list), screen.core.days.today(), screen.core.days.firstDueDay());
+		return { ...drawn, assistant: this.assistantRows([item.id], false) };
 	}
 
 	/** The core's ids stay through every write it makes (`TaskItem.id`): the task's own id, null once it is gone. */
@@ -72,7 +78,17 @@ export class CoreMenus implements MenuPort {
 	bulkMenu(ids: readonly string[], dayOffset: number): TaskMenuModel {
 		const items = this.screen.items(ids);
 		const { core } = this.screen;
-		return bulkMenuModelOf(items.length, this.coreBulkMenu(items, dayOffset), (list) => core.tasks.listName(list), core.days.today(), core.days.firstDueDay());
+		const drawn = bulkMenuModelOf(items.length, this.coreBulkMenu(items, dayOffset), (list) => core.tasks.listName(list), core.days.today(), core.days.firstDueDay());
+		return { ...drawn, assistant: this.assistantRows(items.map((item) => item.id), true) };
+	}
+
+	pressAssistant(id: string, ids: readonly string[], many: boolean): void {
+		this.screen.core.more?.tap(id, targetOf(ids, many));
+	}
+
+	/** The assistant's rows the core offers for these tasks: a task's menu's (`task`), the picked tasks' (`selection`). */
+	private assistantRows(ids: readonly string[], many: boolean): readonly MoreRow[] {
+		return (this.screen.core.more?.offers(targetOf(ids, many)) ?? []).map((offer) => ({ id: offer.actionId, label: offer.label, icon: offer.icon, running: offer.running, asks: offer.input?.placeholder ?? null }));
 	}
 
 	async actAll(ids: readonly string[], action: MenuAction, dayOffset: number): Promise<readonly (string | null)[]> {

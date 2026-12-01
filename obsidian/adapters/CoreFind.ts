@@ -53,7 +53,7 @@ export class CoreFind implements FindPort {
 	}
 
 	moreRows(): readonly MoreRow[] {
-		return (this.screen.core.more?.offers(this.place()) ?? []).map((offer) => ({ id: offer.actionId, label: offer.label, icon: offer.icon, running: offer.running, asks: offer.input?.placeholder ?? null }));
+		return (this.screen.core.more?.offers({ place: this.place() }) ?? []).map((offer) => ({ id: offer.actionId, label: offer.label, icon: offer.icon, running: offer.running, asks: offer.input?.placeholder ?? null }));
 	}
 
 	busy(): boolean {
@@ -61,7 +61,7 @@ export class CoreFind implements FindPort {
 	}
 
 	pressMore(id: string, input?: string): void {
-		this.screen.core.more?.tap(id, this.place(), input);
+		this.screen.core.more?.tap(id, { place: this.place() }, input);
 	}
 
 	acceptsInput(id: string, text: string): boolean {
@@ -76,6 +76,7 @@ export class CoreFind implements FindPort {
 	/** What an assistant's run came to in the engine's words (F264, F265): the chosen task's card as the list draws it; `field`, the answer's field for what the model missed. */
 	answerOf(outcome: Exclude<AssistantOutcome, { kind: "stopped" }>, field: AnswerField | null): Answer {
 		if (outcome.kind === "failed") return { kind: "failed", title: outcome.title, words: outcome.words };
+		if (outcome.kind === "note") return { kind: "note", title: outcome.title, words: outcome.note };
 		const face = this.screen.drawing.face(outcome.task, null);
 		const { over, title } = outcome.card;
 		return { kind: "task", title: outcome.title, face: { ...face, title: over ?? title, step: over === null ? null : title }, notice: outcome.notice, note: outcome.note, field };

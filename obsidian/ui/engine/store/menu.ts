@@ -125,6 +125,8 @@ export interface MenuActions {
 	liftMenu(lifted: boolean): void;
 	/** Open full screen in the menu: the menu closes and its task opens full screen (a subtask's goes a level in). */
 	openFullFromMenu(): void;
+	/** An assistant's row of a task's menu or of the picked tasks' (Rephrase): the menu closes (Select tasks ends) and the run starts on its tasks, or stops while it runs. */
+	pressAssistant(id: string): void;
 }
 
 /** The store's menu part, over its port and the store's one way to change and to write (`Kit`). */
@@ -202,6 +204,14 @@ export function menuSlice(kit: Kit<MenuPort & EntryPort & ScreenReads>, repeat: 
 			const many = layer.many;
 			afterClose(() => (many ? port.actAll(many, action, get().dayOffset) : port.act(layer.id, action, layer.from, get().dayOffset)));
 			if (many) get().clearPicks();
+		},
+		pressAssistant(id) {
+			const layer = menuNow();
+			if (!layer || layer.model.kind !== "task") return;
+			const many = layer.many;
+			set(closed(get()));
+			if (many) get().clearPicks();
+			port.pressAssistant(id, many ?? [layer.id], many !== null);
 		},
 		layerGone() {
 			const run = picked;

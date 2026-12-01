@@ -1,4 +1,4 @@
-import { type AssistantOffer, type CalendarEvent, type CalendarService, type Clock, type DayEvents, type DayChange, type DayService, type LocalDate, type ScreenReader, type ShownChange, type TaskService, type ProjectsNodeId, type UndoService, type FunnelView, type ProjectsRow, type CalendarPoll } from "../../core/application/contracts";
+import { type AssistantOffer, type AssistantTarget, type CalendarEvent, type CalendarService, type Clock, type DayEvents, type DayChange, type DayService, type LocalDate, type ScreenReader, type ShownChange, type TaskService, type ProjectsNodeId, type UndoService, type FunnelView, type ProjectsRow, type CalendarPoll } from "../../core/application/contracts";
 import type { ScreenContext, ProjectsData } from "../ui/engine/port";
 import type { CorePort } from "./CorePort";
 import { NO_PROJECTS, projectsDataOf } from "./projectsModel";
@@ -37,12 +37,12 @@ export type MorePlace = "more" | "note";
  * a row, which the host runs and whose answer it shows wherever Max is by then.
  */
 export interface MoreAssistant {
-	/** The rows of «⋯» at `place`: the main screen's (`more`) or a project note's block's (`note`). */
-	offers(place: MorePlace): readonly AssistantOffer[];
+	/** The rows at `target`: «⋯» of the main screen (`more`) or of a project note's block (`note`), a task's menu (`task`), the picked tasks' (`selection`). */
+	offers(target: AssistantTarget): readonly AssistantOffer[];
 	readonly busy: boolean;
 	onChange(listener: () => void): () => void;
-	/** A tap on a row of «⋯»: its run, with the text its field took (`input`), or Stop while it runs (the core's `AssistantService.tap`). */
-	tap(actionId: string, place: MorePlace, input?: string): void;
+	/** A tap on a row: its run, with the text its field took (`input`), or Stop while it runs (the core's `AssistantService.tap`). */
+	tap(actionId: string, target: AssistantTarget, input?: string): void;
 	/** Whether Enter in a row's field runs it with `text` (the core's `AssistantService.acceptsInput`). */
 	acceptsInput(actionId: string, text: string): boolean;
 }

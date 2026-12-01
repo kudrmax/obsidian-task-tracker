@@ -193,6 +193,13 @@ export class MemoryModel implements ModelTransport {
 		waiting.reply({ ok: true, answer: { taskRefs: candidatesOf(waiting.question).filter((task) => titles.includes(task.title)).map((task) => task.ref) } });
 	}
 
+	/** The waiting question of Rephrase answered: each sent task titled as a key of `titles` gets that key's value as its new title. */
+	answerRephrase(titles: Readonly<Record<string, string>>): void {
+		const waiting = this.take();
+		const tasks = candidatesOf(waiting.question).filter((task) => Object.prototype.hasOwnProperty.call(titles, task.title));
+		waiting.reply({ ok: true, answer: { tasks: tasks.map((task) => ({ ref: task.ref, title: titles[task.title] })) } });
+	}
+
 	/** The waiting question failed as an offline Claude fails. */
 	fail(): void {
 		this.take().reply({ ok: false, failure: { kind: "offline", detail: "the stand's model is offline" } });

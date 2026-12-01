@@ -10,11 +10,20 @@ export type ActionResult =
 	| { readonly kind: "task"; readonly taskId: string; readonly note: string }
 	/** The open tasks the answer names (`TaskItem.id`), in the order named; never empty. */
 	| { readonly kind: "tasks"; readonly taskIds: readonly string[] }
+	/** New titles for some of the tasks sent (`TaskItem.id`), each with the title it was sent with; never empty. */
+	| { readonly kind: "rewrites"; readonly rewrites: readonly Rewrite[] }
 	/**
 	 * `badAnswer`: it names no task of the question. `gone`: its tasks were closed or removed while the model was thinking.
 	 * `none`: it names no task on purpose (an empty set): the action's `noneWords`.
 	 */
 	| { readonly kind: "failed"; readonly why: "badAnswer" | "gone" | "none" };
+
+/** A task's new title, and the title it had when it was sent: the machinery renames it only while it still has that one. */
+export interface Rewrite {
+	readonly taskId: string;
+	readonly from: string;
+	readonly to: string;
+}
 
 /** What Max types before an action runs: the field's placeholder, where the text goes in the prompt, and its name. */
 export interface ActionInput {
