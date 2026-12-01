@@ -2619,7 +2619,8 @@ export interface AssistantService {
 	/**
 	 * The assistant's own rows of a task's menu (`task`) or of the picked tasks' (`selection`), `tasks` the target's as the
 	 * screen has them: `offers` but for an action the menu's table draws itself (AI first step), and none while no task of
-	 * the target is open.
+	 * the target is open. The target is the menu's shown tasks (`TaskMenuModel.statusTasks`): a folded card's rows work on
+	 * the step it shows, as Rename does (Max, issue #71), and pressing a row runs on those same tasks.
 	 */
 	menuRows(place: "task" | "selection", target: AssistantTarget, tasks: readonly TaskItem[]): readonly AssistantOffer[];
 	/** Any run under way: «⋯» spins. */

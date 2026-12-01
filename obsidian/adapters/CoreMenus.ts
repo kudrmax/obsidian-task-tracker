@@ -60,11 +60,10 @@ export class CoreMenus implements MenuPort {
 		const event = screen.shared.eventNamed(id);
 		if (event) return { kind: "event", title: event.title };
 		const item = screen.itemOf(id);
-		const row = screen.projectsList()?.rowOf(id);
-		const model = screen.reader.menu(item.id, row?.card?.menuFrom ?? screen.coreFrom(item, from), screen.dateOf(dayOffset));
+		const model = this.coreMenu(id, item, from, dayOffset);
 		if (!model) throw new Error(`no task ${id}`);
 		const drawn = menuModelOf(item, model, from === "calendar" ? item.subtasks.map((sub) => sub.id) : [], (list) => screen.core.tasks.listName(list), screen.core.days.today(), screen.core.days.firstDueDay());
-		return { ...drawn, assistant: this.assistantRows([item], false) };
+		return { ...drawn, assistant: this.assistantRows(model.statusTasks, false) };
 	}
 
 	/** The core's ids stay through every write it makes (`TaskItem.id`): the task's own id, null once it is gone. */
@@ -80,14 +79,27 @@ export class CoreMenus implements MenuPort {
 	bulkMenu(ids: readonly string[], dayOffset: number): TaskMenuModel {
 		const items = this.screen.items(ids);
 		const { core } = this.screen;
-		const drawn = bulkMenuModelOf(items.length, this.coreBulkMenu(items, dayOffset), (list) => core.tasks.listName(list), core.days.today(), core.days.firstDueDay());
-		return { ...drawn, assistant: this.assistantRows(items, true) };
+		const model = this.coreBulkMenu(items, dayOffset);
+		const drawn = bulkMenuModelOf(items.length, model, (list) => core.tasks.listName(list), core.days.today(), core.days.firstDueDay());
+		return { ...drawn, assistant: this.assistantRows(model.statusTasks, true) };
 	}
 
-	/** The engine's ids as the core knows them (a task drawn in two parts By project goes by its row's id): the run's key is the one its rows were offered with. */
-	pressAssistant(id: string, ids: readonly string[], many: boolean): void {
-		const items = many ? this.screen.items(ids) : [this.screen.item(ids[0])].filter((item): item is TaskItem => item !== null && item !== undefined);
+	/** The run's tasks are the menu's shown ones, as its rows were offered with (`statusTasks`: a folded card's step; Max, issue #71). */
+	pressAssistant(id: string, ids: readonly string[], many: boolean, from: MenuFrom, dayOffset: number): void {
+		const items = many ? this.coreBulkMenu(this.screen.items(ids), dayOffset).statusTasks : this.shownOf(ids[0], from, dayOffset);
 		if (items.length > 0) this.screen.core.more?.tap(id, targetOf(items, many));
+	}
+
+	/** The core's menu of one task opened from `from` (a task drawn in two parts By project goes by its row's card). */
+	private coreMenu(id: string, item: TaskItem, from: MenuFrom, dayOffset: number) {
+		const row = this.screen.projectsList()?.rowOf(id);
+		return this.screen.reader.menu(item.id, row?.card?.menuFrom ?? this.screen.coreFrom(item, from), this.screen.dateOf(dayOffset));
+	}
+
+	/** The tasks one task's menu shows (a folded card's step), none once it is gone. */
+	private shownOf(id: string, from: MenuFrom, dayOffset: number): readonly TaskItem[] {
+		const item = this.screen.item(id);
+		return item ? (this.coreMenu(id, item, from, dayOffset)?.statusTasks ?? [item]) : [];
 	}
 
 	/** The assistant's rows the core offers for these tasks: a task's menu's (`task`), the picked tasks' (`selection`). */

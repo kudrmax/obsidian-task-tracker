@@ -211,7 +211,7 @@ export function menuSlice(kit: Kit<MenuPort & EntryPort & ScreenReads>, repeat: 
 			const many = layer.many;
 			set(closed(get()));
 			if (many) get().clearPicks();
-			port.pressAssistant(id, many ?? [layer.id], many !== null);
+			port.pressAssistant(id, many ?? [layer.id], many !== null, layer.from, get().dayOffset);
 		},
 		layerGone() {
 			const run = picked;

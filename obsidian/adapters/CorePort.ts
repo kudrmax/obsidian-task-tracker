@@ -312,8 +312,8 @@ export class CorePort implements ScreenPort {
 	repeatEdit(page: RepeatPage, change: RepeatChange): RepeatPage | null {
 		return this.menus.repeatEdit(page, change);
 	}
-	pressAssistant(id: string, ids: readonly string[], many: boolean): void {
-		this.menus.pressAssistant(id, ids, many);
+	pressAssistant(id: string, ids: readonly string[], many: boolean, from: MenuFrom, dayOffset: number): void {
+		this.menus.pressAssistant(id, ids, many, from, dayOffset);
 	}
 
 	firstStepView(id: string, dayOffset: number): ScreenData {

@@ -11,12 +11,13 @@ export default {
 	name: "e43-ai-task-actions",
 	features: ["Rephrase (issue #84)", "Split into subtasks (issue #83)"],
 	platforms: ["desktop"],
-	cases: ["rephrase", "split"],
+	cases: ["rephrase", "split", "folded"],
 	async run(t, item) {
 		const click = async (p) => {
 			await t.input.click(p.x, p.y);
 			await t.sleep(400);
 		};
+		if (item === "folded") return foldedCard(t, click);
 		await t.setStop("soon");
 		const title = (await t.oracle.cards("day"))[3];
 		await click(await cardBy(t, title, "day"));
@@ -51,3 +52,28 @@ export default {
 		t.expect((await t.file()).includes(renamed), "the task is renamed in the file");
 	},
 };
+
+/** Max, issue #71 and 12-01: a folded card's Rephrase works on the step it shows, as Rename does, never on the task over it. */
+async function foldedCard(t, click) {
+	await t.cdp.eval(`(async () => { window.__tcStand.step("step-subtasks"); await new Promise((r) => setTimeout(r, 600)); return 1; })()`);
+	const cardOf = () =>
+		t.cdp.eval(`(() => {
+			const card = [...document.querySelectorAll(".tc-card[data-id]")].find((c) => (c.querySelector(".tc-card-over-text") ?? c.querySelector(".tc-card-title"))?.textContent === "Спланировать отпуск");
+			if (!card) return null;
+			const r = card.getBoundingClientRect();
+			const count = card.querySelector(".tc-count")?.getBoundingClientRect();
+			return { x: r.left + 24, y: r.top + r.height / 2, count: count ? { x: count.left + count.width / 2, y: count.top + count.height / 2 } : null };
+		})()`);
+	await click((await cardOf()).count);
+	await t.sleep(400);
+	await click(await cardOf());
+	const row = await menuButton(t, "Rephrase");
+	if (!t.expect(row !== null, "a folded card's menu offers Rephrase")) return;
+	await click(row);
+	const sent = await t.stand("assistantCandidates()");
+	t.expect(sent[0] === "Выбрать даты", `the shown step is sent, not the task over it: ${JSON.stringify(sent)}`);
+	await t.stand(`answerRephrase(${JSON.stringify({ "Выбрать даты": "Выбрать даты отпуска → даты в календаре" })})`);
+	await t.sleep(900);
+	const file = await t.file();
+	t.expect(file.includes("Выбрать даты отпуска → даты в календаре") && file.includes("Спланировать отпуск"), "the step is renamed, the task keeps its title");
+}

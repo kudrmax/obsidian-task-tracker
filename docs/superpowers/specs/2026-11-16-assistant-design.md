@@ -754,7 +754,7 @@ No Swift stage (R6).
   picked too. Unpicked subtasks are context only: Rephrase never renames one, Split never splits one.
 - **Lead:** Rephrase renames a task only while its title is the one sent: a rename by Max during the wait, a close or a
   delete keeps it as it is, and so does a title with a link (a new title would lose it); the popup names each with the
-  suggestion. On a folded card it renames the folded task (the menu's task), not its shown step.
+  suggestion. On a folded card it renames its shown step (the menu's `statusTasks`, as Rename does; Max, 12-01), not the folded task over it; Split likewise splits the shown step.
 - **Lead:** «→ result» is added only when the action doesn't show its end; never a restated or vague result. Tuned on
   sonnet with made-up tasks: the first prompt copied its own examples and added «→ записано» to everything.
 - **Lead:** Split adds after the subtasks a task has, at most five, none matching one it has (case aside), no due date
