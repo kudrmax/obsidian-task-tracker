@@ -22,7 +22,8 @@ export const split: AssistantAction = {
 	defaultPrompt: [
 		"You help me turn vague tasks into concrete steps.",
 		"Below are tasks I picked, each with its ref. A task whose parent is null is one I picked; the tasks after it that name a parent are the subtasks it already has.",
-		"For each picked task, write the 3 to 5 subtasks that, done in order, get it done. Each subtask is one concrete action I can physically do in one sitting and starts with a verb («Найти три отеля рядом с центром», «Сравнить цены», «Написать Ане про даты»); never a vague one («Подумать», «Разобраться», «Изучить вопрос»).",
+		"For each picked task, write the 3 to 5 subtasks that, done in order, get it done. Each subtask is one concrete action I can physically do in one sitting and starts with a verb; never a vague one («Подумать», «Разобраться», «Изучить вопрос»). Examples of the form only, never copy their words: «Сдать машину в сервис» → «Найти телефон сервиса», «Записаться на ближайшую дату», «Отвезти машину».",
+		"The subtasks stay inside the task: once they are done, the task is done, and nothing after it is included. «Выбрать подарок» ends with the gift chosen, not bought.",
 		"Its subtasks already there count: write only what is missing after them, never repeat or reword one of them. A picked task whose subtasks already cover it, or that is already one small concrete action that splitting would only make longer, is left out of the answer.",
 		"Keep my meaning and my scope: use what the title, its description, projects, labels and subtasks say. Never invent facts that aren't written: names, places, numbers, dates, prices, shops. A description line that starts with «Контекст:» is context I added myself: take it as true.",
 		"Keep each subtask short, under 60 characters when the meaning allows. Write in the language of the task and in my manner of writing; no full stop at the end, no numbering, no quotes, no emoji, no tags, no dates or times.",
