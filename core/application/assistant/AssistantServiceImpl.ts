@@ -163,7 +163,7 @@ export class AssistantServiceImpl implements AssistantService {
 		const listed = await this.tasks.listed();
 		const tasks = tasksIn(action.scope, target, listed);
 		const keepers = this.keepers(action);
-		const briefing = briefingOf(action.briefing, listed.today, tasks, (task) => keepers.some((keeper) => keeper.keeps(task)));
+		const briefing = briefingOf(action.briefing, listed.today, tasks, (task) => keepers.some((keeper) => keeper.keeps(task)), target.taskIds);
 		if (isEmptyBriefing(briefing)) {
 			const keptAll = keepers.length > 0 && !isEmptyBriefing(briefingOf(action.briefing, listed.today, tasks));
 			return keptAll ? failed(action, keepers[0].allKeptWords, "every open task is kept back") : failed(action, action.emptyWords, "no open tasks to send");

@@ -8,8 +8,14 @@ async function itemOf(r: Rig, title: string): Promise<TaskItem> {
 	return [...screen.inbox, ...screen.backlog, ...screen.soon, ...screen.day.list, ...screen.day.slotted].find((item) => item.title === title)!;
 }
 
-function sentTitles(r: Rig): string[] {
-	return (JSON.parse(r.transport.asked[0].question.input).tasks as { title: string }[]).map((task) => task.title);
+interface SentStep {
+	readonly title: string;
+	readonly goals: readonly { title: string }[];
+	readonly subtasks: readonly { title: string; done: boolean }[];
+}
+
+function sent(r: Rig): SentStep {
+	return JSON.parse(r.transport.asked[0].question.input).task as SentStep;
 }
 
 /** Max, issue #85: AI first step names one tiny physical action and writes it as First step does, at once. */
@@ -25,13 +31,36 @@ describe("AI first step", () => {
 		const task = await itemOf(r, "Write the offer");
 		const outcome = r.assistant.press("aiFirstStep", { place: "task", taskIds: [task.id] });
 		await settle();
-		expect(sentTitles(r)).toEqual(["Write the offer", "Find the template"]);
+		expect(sent(r)).toMatchObject({ title: "Write the offer", goals: [], subtasks: [{ title: "Find the template", done: false }, { title: "Old step", done: true }] });
 		r.transport.answer({ step: "  Открыть шаблон  " });
 		expect(await outcome).toEqual({ kind: "stopped" });
 		expect(r.store.text).toMatch(/- \[\/\] Write the offer .*\n\t- \[ \] Открыть шаблон\n\t- \[ \] Find the template/);
 		expect((await itemOf(r, "Write the offer")).collapsed).toBe(true);
 		await r.undo.undo();
 		expect(r.store.text).not.toContain("Открыть шаблон");
+	});
+
+	it("a subtask is sent with the goals above it", async () => {
+		const r = rig();
+		const offer = await itemOf(r, "Write the offer");
+		const template = offer.subtasks.find((sub) => sub.title === "Find the template")!;
+		const outcome = r.assistant.press("aiFirstStep", { place: "task", taskIds: [template.id] });
+		await settle();
+		expect(sent(r)).toMatchObject({ title: "Find the template", goals: [{ title: "Write the offer" }], subtasks: [] });
+		r.transport.answer({ step: "Спросить шаблон у коллеги." });
+		expect(await outcome).toEqual({ kind: "stopped" });
+		expect(r.store.text).toMatch(/\t- \[ \] Find the template.*\n\t\t- \[ \] Спросить шаблон у коллеги\n/);
+	});
+
+	it("a task that is one action already gets no step: NONE says so and writes nothing", async () => {
+		const r = rig();
+		const task = await itemOf(r, "Pay rent");
+		const before = r.store.text;
+		const outcome = r.assistant.press("aiFirstStep", { place: "task", taskIds: [task.id] });
+		await settle();
+		r.transport.answer({ step: "NONE" });
+		expect(await outcome).toMatchObject({ kind: "failed", title: "AI first step", words: "This task is a single step already: just do it." });
+		expect(r.store.text).toBe(before);
 	});
 
 	it("an empty step is a bad answer and writes nothing", async () => {
