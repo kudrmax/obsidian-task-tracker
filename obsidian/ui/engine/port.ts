@@ -909,8 +909,6 @@ export interface PicksPort {
 	pressedBeside(picks: Picks): Picks;
 	/** The picks once the card `id` is lifted (the core's `liftedPicks`): one not picked, outside Select tasks, lets the ⌘-picks go. */
 	liftedPicks(picks: Picks, id: string): Picks;
-	/** A tap on an assistant's row of the menu of `ids` (one task's, or the picked tasks' when `many`): its run starts, or stops while it runs; its answer comes as the host shows it. */
-	pressAssistant(id: string, ids: readonly string[], many: boolean): void;
 }
 
 /** The search, a found task brought into sight, and «⋯»'s assistant. */

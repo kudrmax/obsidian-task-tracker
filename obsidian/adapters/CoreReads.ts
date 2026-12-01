@@ -1,4 +1,4 @@
-import { type AssistantOffer, type AssistantTarget, type CalendarEvent, type CalendarService, type Clock, type DayEvents, type DayChange, type DayService, type LocalDate, type ScreenReader, type ShownChange, type TaskService, type ProjectsNodeId, type UndoService, type FunnelView, type ProjectsRow, type CalendarPoll } from "../../core/application/contracts";
+import { type AssistantOffer, type AssistantTarget, type TaskItem, type CalendarEvent, type CalendarService, type Clock, type DayEvents, type DayChange, type DayService, type LocalDate, type ScreenReader, type ShownChange, type TaskService, type ProjectsNodeId, type UndoService, type FunnelView, type ProjectsRow, type CalendarPoll } from "../../core/application/contracts";
 import type { ScreenContext, ProjectsData } from "../ui/engine/port";
 import type { CorePort } from "./CorePort";
 import { NO_PROJECTS, projectsDataOf } from "./projectsModel";
@@ -38,7 +38,7 @@ export type MorePlace = "more" | "note";
  */
 export interface MoreAssistant {
 	/** The rows at `target`: «⋯» of the main screen (`more`) or of a project note's block (`note`), a task's menu (`task`), the picked tasks' (`selection`). */
-	offers(target: AssistantTarget): readonly AssistantOffer[];
+	offers(target: AssistantTarget, tasks?: readonly TaskItem[]): readonly AssistantOffer[];
 	readonly busy: boolean;
 	onChange(listener: () => void): () => void;
 	/** A tap on a row: its run, with the text its field took (`input`), or Stop while it runs (the core's `AssistantService.tap`). */

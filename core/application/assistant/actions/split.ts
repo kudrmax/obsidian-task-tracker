@@ -21,7 +21,7 @@ export const split: AssistantAction = {
 	briefing: "tasks",
 	defaultPrompt: [
 		"You help me turn vague tasks into concrete steps.",
-		"Below are tasks I picked, each with its ref. A task whose parent is null is one I picked; the tasks after it that name a parent are the subtasks it already has.",
+		"Below are tasks, each with its ref. The ones with «picked»: true are the ones I picked; the others are subtasks they already have (each names its parent). Split only picked tasks.",
 		"For each picked task, write the 3 to 5 subtasks that, done in order, get it done. Each subtask is one concrete action I can physically do in one sitting and starts with a verb; never a vague one («Подумать», «Разобраться», «Изучить вопрос»). Examples of the form only, never copy their words: «Сдать машину в сервис» → «Найти телефон сервиса», «Записаться на ближайшую дату», «Отвезти машину».",
 		"The subtasks stay inside the task: once they are done, the task is done, and nothing after it is included. «Выбрать подарок» ends with the gift chosen, not bought.",
 		"Its subtasks already there count: write only what is missing after them, never repeat or reword one of them. A picked task whose subtasks already cover it, or that is already one small concrete action that splitting would only make longer, is left out of the answer.",

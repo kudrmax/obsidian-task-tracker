@@ -90,4 +90,17 @@ describe("Split into subtasks (issue #83)", () => {
 		expect(r.store.text).toContain("- [ ] Pay the rent 🗂️ Home\n\t- [ ] Открыть банк");
 		expect(r.store.text).not.toContain("Открыть ящик");
 	});
+
+	it("keeps a folded task folded, its card on the same next step", async () => {
+		const r = rig();
+		await r.tasks.toggleCollapsed((await task(r, "Call the bank")).key);
+		const outcome = r.assistant.press("split", await on(r, "Call the bank"));
+		await settle();
+		r.transport.answer({ tasks: [{ ref: refOf(r, "Call the bank"), subtasks: ["Найти номер банка"] }] });
+		await outcome;
+		const bank = await task(r, "Call the bank");
+		expect(bank.collapsed).toBe(true);
+		expect(bank.card.step?.title).toBe("Find the contract");
+		expect(bank.subtasks.map((sub) => sub.title)).toEqual(["Find the contract", "Найти номер банка"]);
+	});
 });

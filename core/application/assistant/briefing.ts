@@ -64,6 +64,8 @@ export interface BriefedTask extends BriefedGoal {
 	readonly list: BriefedCandidate["list"];
 	readonly inProgress: boolean;
 	readonly parent: string | null;
+	/** Sent for an action on the tasks pressed on (a `target` scope): whether this one is pressed on, or only context under one. */
+	readonly picked?: boolean;
 }
 
 /** A task kept from the model: it and every task under it are not sent. */
@@ -113,13 +115,16 @@ function stepOf(folded: TaskItem, step: TaskItem, top: TaskItem, goals: readonly
 	return { item: step, top, goals: [...goals, ...flat[at].above], after: flat.slice(at + 1).map((entry) => entry.item) };
 }
 
-/** The briefing of `tasks` on `today`, the action's kind, without the tasks `kept` back: refs t1, t2… in the order sent. */
-export function briefingOf(kind: BriefingKind, today: string, tasks: readonly TaskItem[], kept: KeptBack = NONE_KEPT): Briefing {
-	return kind === "candidates" ? candidatesBriefing(today, tasks, kept) : tasksBriefing(today, tasks, kept);
+/**
+ * The briefing of `tasks` on `today`, the action's kind, without the tasks `kept` back: refs t1, t2… in the order sent.
+ * `picked`, the ids pressed on (a `target` scope): each task sent says whether it is one, a subtask picked with its task too.
+ */
+export function briefingOf(kind: BriefingKind, today: string, tasks: readonly TaskItem[], kept: KeptBack = NONE_KEPT, picked?: readonly string[]): Briefing {
+	return kind === "candidates" ? candidatesBriefing(today, tasks, kept) : tasksBriefing(today, tasks, kept, picked ? new Set(picked) : null);
 }
 
 /** Each open task of `tasks` with its open subtasks right after it, a task met twice sent once. */
-function tasksBriefing(today: string, tasks: readonly TaskItem[], kept: KeptBack): Briefing {
+function tasksBriefing(today: string, tasks: readonly TaskItem[], kept: KeptBack, picked: ReadonlySet<string> | null): Briefing {
 	const briefed: BriefedTask[] = [];
 	const refs: Record<string, string> = {};
 	const seen = new Set<string>();
@@ -129,7 +134,7 @@ function tasksBriefing(today: string, tasks: readonly TaskItem[], kept: KeptBack
 		const ref = `t${briefed.length + 1}`;
 		refs[ref] = item.id;
 		const { title, description, ...marks } = briefedGoal(item, today);
-		briefed.push({ ref, title, list: LIST_WORDS[top.list], inProgress: item.status === "inProgress", ...marks, description, parent });
+		briefed.push({ ref, title, list: LIST_WORDS[top.list], inProgress: item.status === "inProgress", ...marks, description, parent, ...(picked ? { picked: picked.has(item.id) } : {}) });
 		for (const sub of item.subtasks) add(sub, top, ref);
 	};
 	for (const item of tasks) add(item, item, null);

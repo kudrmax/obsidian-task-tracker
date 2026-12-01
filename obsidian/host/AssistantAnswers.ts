@@ -1,4 +1,4 @@
-import type { AssistantContext, AssistantOffer, AssistantOutcome, AssistantService, AssistantTarget } from "../../core/application/contracts";
+import type { AssistantContext, AssistantOffer, AssistantOutcome, AssistantService, AssistantTarget, TaskItem } from "../../core/application/contracts";
 import type { CorePort, MoreAssistant } from "../adapters/CorePort";
 import { type AnswerHost, showAnswer } from "../ui/engine/mount";
 import type { AnswerField } from "../ui/engine/port";
@@ -25,8 +25,8 @@ export class AssistantAnswers implements MoreAssistant {
 		private readonly log: (detail: string) => void = (detail) => console.warn(`Task Calendar assistant: ${detail}`),
 	) {}
 
-	offers(target: AssistantTarget): readonly AssistantOffer[] {
-		return this.service.offers(target.place, target);
+	offers(target: AssistantTarget, tasks?: readonly TaskItem[]): readonly AssistantOffer[] {
+		return this.service.offers(target.place, target, tasks);
 	}
 
 	get busy(): boolean {

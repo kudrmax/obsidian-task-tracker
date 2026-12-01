@@ -35,8 +35,8 @@ async function repeatWrite(item: TaskItem, rule: RepeatRule | null, write: (rule
 }
 
 /** Where the assistant's row of a menu was pressed, and on which tasks. */
-function targetOf(ids: readonly string[], many: boolean): AssistantTarget {
-	return { place: many ? "selection" : "task", taskIds: ids };
+function targetOf(items: readonly TaskItem[], many: boolean): AssistantTarget {
+	return { place: many ? "selection" : "task", taskIds: items.map((item) => item.id) };
 }
 
 /** Whose menu a tap came from: one task's (its Repeat page writes as the core's `RepeatPage` says) or the picked tasks' (the core's `setRepeatAll`, one write). */
@@ -63,7 +63,7 @@ export class CoreMenus implements MenuPort {
 		const model = screen.reader.menu(item.id, row?.card?.menuFrom ?? screen.coreFrom(item, from), screen.dateOf(dayOffset));
 		if (!model) throw new Error(`no task ${id}`);
 		const drawn = menuModelOf(item, model, from === "calendar" ? item.subtasks.map((sub) => sub.id) : [], (list) => screen.core.tasks.listName(list), screen.core.days.today(), screen.core.days.firstDueDay());
-		return { ...drawn, assistant: this.assistantRows([item.id], false) };
+		return { ...drawn, assistant: this.assistantRows([item], false) };
 	}
 
 	/** The core's ids stay through every write it makes (`TaskItem.id`): the task's own id, null once it is gone. */
@@ -79,16 +79,18 @@ export class CoreMenus implements MenuPort {
 		const items = this.screen.items(ids);
 		const { core } = this.screen;
 		const drawn = bulkMenuModelOf(items.length, this.coreBulkMenu(items, dayOffset), (list) => core.tasks.listName(list), core.days.today(), core.days.firstDueDay());
-		return { ...drawn, assistant: this.assistantRows(items.map((item) => item.id), true) };
+		return { ...drawn, assistant: this.assistantRows(items, true) };
 	}
 
+	/** The engine's ids as the core knows them (a task drawn in two parts By project goes by its row's id): the run's key is the one its rows were offered with. */
 	pressAssistant(id: string, ids: readonly string[], many: boolean): void {
-		this.screen.core.more?.tap(id, targetOf(ids, many));
+		const items = many ? this.screen.items(ids) : [this.screen.item(ids[0])].filter((item): item is TaskItem => item !== null && item !== undefined);
+		if (items.length > 0) this.screen.core.more?.tap(id, targetOf(items, many));
 	}
 
 	/** The assistant's rows the core offers for these tasks: a task's menu's (`task`), the picked tasks' (`selection`). */
-	private assistantRows(ids: readonly string[], many: boolean): readonly MoreRow[] {
-		return (this.screen.core.more?.offers(targetOf(ids, many)) ?? []).map((offer) => ({ id: offer.actionId, label: offer.label, icon: offer.icon, running: offer.running, asks: offer.input?.placeholder ?? null }));
+	private assistantRows(items: readonly TaskItem[], many: boolean): readonly MoreRow[] {
+		return (this.screen.core.more?.offers(targetOf(items, many), items) ?? []).map((offer) => ({ id: offer.actionId, label: offer.label, icon: offer.icon, running: offer.running, asks: offer.input?.placeholder ?? null }));
 	}
 
 	async actAll(ids: readonly string[], action: MenuAction, dayOffset: number): Promise<readonly (string | null)[]> {

@@ -2612,9 +2612,10 @@ export type AssistantSetting =
 export interface AssistantService {
 	/**
 	 * The rows `place` offers now, their labels and icons for their state included; empty with no model here. `target`, what
-	 * the place is on (a task's menu: that task); left out, the place alone, as «⋯».
+	 * the place is on (a task's menu: that task); left out, the place alone, as «⋯». `tasks`, the target's tasks as the
+	 * screen has them: an action on the tasks pressed on is offered only while one of them is open.
 	 */
-	offers(place: AssistantPlace, target?: AssistantTarget): readonly AssistantOffer[];
+	offers(place: AssistantPlace, target?: AssistantTarget, tasks?: readonly TaskItem[]): readonly AssistantOffer[];
 	/** Any run under way: «⋯» spins. */
 	readonly busy: boolean;
 	/**

@@ -79,10 +79,11 @@ export class AssistantServiceImpl implements AssistantService {
 		return this.runs.size > 0;
 	}
 
-	offers(place: AssistantPlace, target: AssistantTarget = { place }): readonly AssistantOffer[] {
+	offers(place: AssistantPlace, target: AssistantTarget = { place }, tasks?: readonly TaskItem[]): readonly AssistantOffer[] {
 		if (this.choice.chosen() === null) return [];
+		const someOpen = tasks === undefined || tasks.some((task) => task.open);
 		return this.actions
-			.filter((action) => action.places.includes(place))
+			.filter((action) => action.places.includes(place) && (action.scope.kind !== "target" || someOpen))
 			.map((action) => {
 				const running = this.runs.has(runKey(action.id, target));
 				return { actionId: action.id, label: running ? action.labels.running : action.labels.idle, icon: action.icon, running, input: action.input ? { placeholder: action.input.placeholder } : null };
@@ -164,7 +165,8 @@ export class AssistantServiceImpl implements AssistantService {
 		const listed = await this.tasks.listed();
 		const tasks = tasksIn(action.scope, target, listed);
 		const keepers = this.keepers(action);
-		const briefing = briefingOf(action.briefing, listed.today, tasks, (task) => keepers.some((keeper) => keeper.keeps(task)));
+		const picked = action.scope.kind === "target" ? target.taskIds : undefined;
+		const briefing = briefingOf(action.briefing, listed.today, tasks, (task) => keepers.some((keeper) => keeper.keeps(task)), picked);
 		if (isEmptyBriefing(briefing)) {
 			const keptAll = keepers.length > 0 && !isEmptyBriefing(briefingOf(action.briefing, listed.today, tasks));
 			return keptAll ? failed(action, keepers[0].allKeptWords, "every open task is kept back") : failed(action, action.emptyWords, "no open tasks to send");

@@ -18,7 +18,7 @@ export const rephrase: AssistantAction = {
 	briefing: "tasks",
 	defaultPrompt: [
 		"You help me word my tasks so that each one is clear to start and clear to finish.",
-		"Below are tasks I picked, each with its ref. A task whose parent is null is one I picked; the tasks after it that name a parent are its subtasks, sent only so you know what it is about: never rewrite a subtask.",
+		"Below are tasks, each with its ref. The ones with «picked»: true are the ones I picked; the others are their subtasks (they name their parent), sent only so you know what a picked task is about: never rewrite a task that isn't picked.",
 		"A title is clear when it starts with a concrete verb, a thing I can physically do, and the verb itself says when it is done: «Купить молоко», «Записаться к стоматологу», «Отправить Ане договор», «Продать велосипед». A meeting, call or appointment with a time is clear too. Leave clear tasks out of the answer: when in doubt, leave it out.",
 		"A title is unclear when it has no verb («Отпуск», «Налоги»), when its verb is vague and never ends («Разобраться с…», «Подумать про…», «Заняться…», «Изучить…», «Поработать над…»), or when it can go on forever with no visible end.",
 		"Rewrite each unclear title as a concrete verb with its object. Only when that action still doesn't show when it ends, add « → » and the result I can see or check once it's done. Examples of the form only, never copy their words: «Спортзал» → «Отменить или продлить абонемент в зал»; «Диплом» → «Написать введение диплома → черновик отправлен научнику».",

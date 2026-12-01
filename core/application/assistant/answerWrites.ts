@@ -51,39 +51,66 @@ async function renamed(rewrite: Rewrite, tasks: AssistantTasks): Promise<Kept | 
 
 const ADDED = "Subtasks added. Undo takes them back.";
 const NOT_ADDED = "Not split:";
-const SPLIT_KEPT: Readonly<Record<"removed" | "closed" | "failed", string>> = { removed: KEPT_WORDS.removed, closed: KEPT_WORDS.closed, failed: "Couldn't add its subtasks." };
+type SplitKept = "removed" | "closed" | "failed";
+const SPLIT_KEPT: Readonly<Record<SplitKept, string>> = { removed: KEPT_WORDS.removed, closed: KEPT_WORDS.closed, failed: "Couldn't add its subtasks." };
+/** Some subtasks went in, then the task went or a write failed: how many. */
+const PART_ADDED = "Only {added} of {all} were added: {why}";
+
+/** How far a task's subtasks went in: how many, and why it stopped there (null: all of them). */
+interface Added {
+	readonly added: number;
+	readonly why: SplitKept | null;
+	readonly error: string | null;
+}
 
 /**
  * The splits written: each task's subtasks added after the ones it has, in order, on the task as it now stands (a rename
- * meanwhile changes nothing: nothing is overwritten); one deleted or closed during the wait gets none. The answer lists each
- * task with its new subtasks, and the ones that got none, and why.
+ * meanwhile changes nothing: nothing is overwritten); a folded task stays folded. One deleted or closed during the wait gets
+ * none. The answer lists each task with the subtasks that went in, and says what didn't and why.
  */
 export async function splitDone(action: AssistantAction, splits: readonly Split[], tasks: AssistantTasks): Promise<AssistantOutcome> {
 	const lines: string[] = [];
 	const kept: string[] = [];
 	const errors: string[] = [];
 	for (const split of splits) {
-		const why = await subtasksAdded(split, tasks).catch((error: unknown) => {
-			errors.push(`${split.title}: ${String(error)}`);
-			return "failed" as const;
-		});
-		const list = [`- **${escaped(split.title)}**`, ...split.subtasks.map((sub) => `  - ${escaped(sub)}`)];
-		if (why === null) lines.push(...list);
-		else kept.push(`- **${escaped(split.title)}** ${SPLIT_KEPT[why]}`);
+		const { added, why, error } = await subtasksAdded(split, tasks);
+		if (error !== null) errors.push(`${split.title}: ${error}`);
+		const head = `- **${escaped(split.title)}**`;
+		if (added === 0) {
+			kept.push(`${head} ${SPLIT_KEPT[why ?? "failed"]}`);
+			continue;
+		}
+		const part = why === null ? "" : ` ${PART_ADDED.replace("{added}", String(added)).replace("{all}", String(split.subtasks.length)).replace("{why}", SPLIT_KEPT[why])}`;
+		lines.push(`${head}${part}`, ...split.subtasks.slice(0, added).map((sub) => `  - ${escaped(sub)}`));
 	}
 	const note = [...(lines.length > 0 ? [ADDED, "", ...lines] : []), ...(kept.length > 0 ? [...(lines.length > 0 ? [""] : []), NOT_ADDED, "", ...kept] : [])];
 	return { kind: "note", title: action.title, note: note.join("\n"), detail: errors.length > 0 ? errors.join("\n") : null };
 }
 
-/** One task's subtasks added, each read anew so its key is the file's: null once added, else why not. */
-async function subtasksAdded(split: Split, tasks: AssistantTasks): Promise<"removed" | "closed" | null> {
-	for (const [index, text] of split.subtasks.entries()) {
+/**
+ * One task's subtasks added, the task read anew before each so its key is the file's. Adding a subtask unfolds its task
+ * (as the menu's Subtask on an unfolded card does); a task that was folded is folded again after the last one, so its card
+ * still shows its next step.
+ */
+async function subtasksAdded(split: Split, tasks: AssistantTasks): Promise<Added> {
+	let added = 0;
+	let folded: boolean | null = null;
+	const end = (why: SplitKept | null, error: string | null = null): Added => ({ added, why, error });
+	try {
+		for (const text of split.subtasks) {
+			const task = new TaskLookup(await tasks.listed()).find(split.taskId);
+			if (task === null) return end("removed");
+			if (!task.open) return end("closed");
+			folded ??= task.collapsed;
+			await tasks.createSubtask(task.key, { text, placement: { kind: "inbox" } });
+			added++;
+		}
 		const task = new TaskLookup(await tasks.listed()).find(split.taskId);
-		if (task === null) return index === 0 ? "removed" : null;
-		if (!task.open) return index === 0 ? "closed" : null;
-		await tasks.createSubtask(task.key, { text, placement: { kind: "inbox" } });
+		if (folded && task && !task.collapsed) await tasks.toggleCollapsed(task.key);
+		return end(null);
+	} catch (error) {
+		return end("failed", String(error));
 	}
-	return null;
 }
 
 /** A rewrite as a list item: the new title in bold, the old one struck under it, and why it wasn't written. */

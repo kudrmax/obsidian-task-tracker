@@ -114,4 +114,38 @@ describe("Rephrase (issue #84)", () => {
 		expect(r.store.text).toContain("- [ ] Call the bank today 📅 2026-11-20");
 		expect(r.store.text).toContain("- [ ] Пройти тур по Go → решены все упражнения 🗂️ Job");
 	});
+
+	it("is not offered on closed tasks alone", async () => {
+		const r = rig();
+		const closed = (await r.tasks.listed()).lists.done[0];
+		const open = await task(r, "Pay rent");
+		expect(r.assistant.offers("task", { place: "task", taskIds: [closed.id] }, [closed])).toEqual([]);
+		expect(r.assistant.offers("selection", { place: "selection", taskIds: [closed.id, open.id] }, [closed, open]).map((offer) => offer.actionId)).toEqual(["rephrase", "split"]);
+	});
+
+	it("rewrites a subtask picked together with its task", async () => {
+		const r = rig();
+		const outcome = r.assistant.press("rephrase", await on(r, "selection", "Call the bank", "Find the contract"));
+		await settle();
+		expect(sent(r).map((each) => [each.title, (each as SentTask & { picked: boolean }).picked])).toEqual([
+			["Call the bank", true],
+			["Find the contract", true],
+		]);
+		r.transport.answer({ tasks: [{ ref: refOf(r, "Find the contract"), title: "Найти договор с банком" }] });
+		await outcome;
+		expect(r.store.text).toContain("\t- [ ] Найти договор с банком");
+	});
+
+	it("leaves a title with a link as it is, its suggestion shown", async () => {
+		const r = rig();
+		await r.tasks.rename((await task(r, "Learn Go")).key, "Learn [[Go]]");
+		const target = await on(r, "task", "Learn Go");
+		const before = r.store.text;
+		const outcome = r.assistant.press("rephrase", target);
+		await settle();
+		r.transport.answer({ tasks: [{ ref: refOf(r, "Learn Go"), title: "Пройти тур по Go" }] });
+		const result = await outcome;
+		expect(result.kind === "note" && result.note).toContain("Its title has a link");
+		expect(r.store.text).toBe(before);
+	});
 });

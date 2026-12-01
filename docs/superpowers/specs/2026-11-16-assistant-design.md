@@ -741,3 +741,24 @@ No Swift stage (R6).
   his circle in Belgrade in 5 of 5. Several answers can be right (Max: the photos, the brainstorm, the coffee); what is
   wrong is a choice by how a task sounds. The time of day, Max's own priorities and the meaning of labels are not sent:
   Best task picks the task with the most impact, not what to do this minute, and must judge by meaning, not by marks.
+
+### Rephrase and Split into subtasks (issues #84, #83; 2026-12-01)
+
+- **Lead:** both are rows of a task's menu (place `task`) and of the picked tasks' menu (`selection`), last before
+  Delete, scope `target`; the picked tasks go in one question. The core offers them only while one of the target's tasks
+  is open (`offers(place, target, tasks)`): a done task's menu has neither.
+- **Lead:** the answer is applied at once, all its writes one undo step, and told in a popup of its own kind, `note`
+  (`AssistantOutcome`): markdown with what was written and what wasn't, and why. No preview to confirm: Max asked that
+  «оно сделается», and Undo takes it back.
+- **Lead:** the briefing marks the tasks pressed on (`picked`, from `target.taskIds`); a subtask picked with its task is
+  picked too. Unpicked subtasks are context only: Rephrase never renames one, Split never splits one.
+- **Lead:** Rephrase renames a task only while its title is the one sent: a rename by Max during the wait, a close or a
+  delete keeps it as it is, and so does a title with a link (a new title would lose it); the popup names each with the
+  suggestion. On a folded card it renames the folded task (the menu's task), not its shown step.
+- **Lead:** «→ result» is added only when the action doesn't show its end; never a restated or vague result. Tuned on
+  sonnet with made-up tasks: the first prompt copied its own examples and added «→ записано» to everything.
+- **Lead:** Split adds after the subtasks a task has, at most five, none matching one it has (case aside), no due date
+  of their own; a folded task is folded again, its card on the same step. A rename during the wait doesn't stop it
+  (nothing is overwritten); a close or delete does, and the popup says how many went in.
+- **Known:** the undo step is `UndoHistory.together`, global as for Best task: a write Max makes while the answer is
+  being written joins it.

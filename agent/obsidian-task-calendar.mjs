@@ -4267,7 +4267,7 @@ function sentTasks(briefing) {
   const { tasks } = JSON.parse(briefing.input);
   for (const task of tasks ?? []) {
     const id = Object.prototype.hasOwnProperty.call(briefing.refs, task.ref) ? briefing.refs[task.ref] : void 0;
-    if (id !== void 0) sent.set(task.ref, { id, title: task.title, picked: task.parent === null });
+    if (id !== void 0) sent.set(task.ref, { id, title: task.title, picked: task.picked ?? task.parent === null });
   }
   return sent;
 }
@@ -4287,7 +4287,7 @@ var rephrase = {
   briefing: "tasks",
   defaultPrompt: [
     "You help me word my tasks so that each one is clear to start and clear to finish.",
-    "Below are tasks I picked, each with its ref. A task whose parent is null is one I picked; the tasks after it that name a parent are its subtasks, sent only so you know what it is about: never rewrite a subtask.",
+    "Below are tasks, each with its ref. The ones with «picked»: true are the ones I picked; the others are their subtasks (they name their parent), sent only so you know what a picked task is about: never rewrite a task that isn't picked.",
     "A title is clear when it starts with a concrete verb, a thing I can physically do, and the verb itself says when it is done: «Купить молоко», «Записаться к стоматологу», «Отправить Ане договор», «Продать велосипед». A meeting, call or appointment with a time is clear too. Leave clear tasks out of the answer: when in doubt, leave it out.",
     "A title is unclear when it has no verb («Отпуск», «Налоги»), when its verb is vague and never ends («Разобраться с…», «Подумать про…», «Заняться…», «Изучить…», «Поработать над…»), or when it can go on forever with no visible end.",
     "Rewrite each unclear title as a concrete verb with its object. Only when that action still doesn't show when it ends, add « → » and the result I can see or check once it's done. Examples of the form only, never copy their words: «Спортзал» → «Отменить или продлить абонемент в зал»; «Диплом» → «Написать введение диплома → черновик отправлен научнику».",
@@ -4348,7 +4348,7 @@ var split2 = {
   briefing: "tasks",
   defaultPrompt: [
     "You help me turn vague tasks into concrete steps.",
-    "Below are tasks I picked, each with its ref. A task whose parent is null is one I picked; the tasks after it that name a parent are the subtasks it already has.",
+    "Below are tasks, each with its ref. The ones with «picked»: true are the ones I picked; the others are subtasks they already have (each names its parent). Split only picked tasks.",
     "For each picked task, write the 3 to 5 subtasks that, done in order, get it done. Each subtask is one concrete action I can physically do in one sitting and starts with a verb; never a vague one («Подумать», «Разобраться», «Изучить вопрос»). Examples of the form only, never copy their words: «Сдать машину в сервис» → «Найти телефон сервиса», «Записаться на ближайшую дату», «Отвезти машину».",
     "The subtasks stay inside the task: once they are done, the task is done, and nothing after it is included. «Выбрать подарок» ends with the gift chosen, not bought.",
     "Its subtasks already there count: write only what is missing after them, never repeat or reword one of them. A picked task whose subtasks already cover it, or that is already one small concrete action that splitting would only make longer, is left out of the answer.",
@@ -4433,10 +4433,10 @@ function stepOf(folded2, step, top, goals) {
   const at = flat.findIndex((entry) => entry.item.id === step.id);
   return { item: step, top, goals: [...goals, ...flat[at].above], after: flat.slice(at + 1).map((entry) => entry.item) };
 }
-function briefingOf(kind, today, tasks, kept = NONE_KEPT) {
-  return kind === "candidates" ? candidatesBriefing(today, tasks, kept) : tasksBriefing(today, tasks, kept);
+function briefingOf(kind, today, tasks, kept = NONE_KEPT, picked2) {
+  return kind === "candidates" ? candidatesBriefing(today, tasks, kept) : tasksBriefing(today, tasks, kept, picked2 ? new Set(picked2) : null);
 }
-function tasksBriefing(today, tasks, kept) {
+function tasksBriefing(today, tasks, kept, picked2) {
   const briefed = [];
   const refs = {};
   const seen = /* @__PURE__ */ new Set();
@@ -4446,7 +4446,7 @@ function tasksBriefing(today, tasks, kept) {
     const ref = `t${briefed.length + 1}`;
     refs[ref] = item2.id;
     const { title, description, ...marks } = briefedGoal(item2, today);
-    briefed.push({ ref, title, list: LIST_WORDS[top.list], inProgress: item2.status === "inProgress", ...marks, description, parent });
+    briefed.push({ ref, title, list: LIST_WORDS[top.list], inProgress: item2.status === "inProgress", ...marks, description, parent, ...picked2 ? { picked: picked2.has(item2.id) } : {} });
     for (const sub of item2.subtasks) add(sub, top, ref);
   };
   for (const item2 of tasks) add(item2, item2, null);
@@ -4615,30 +4615,44 @@ async function renamed(rewrite, tasks) {
 var ADDED = "Subtasks added. Undo takes them back.";
 var NOT_ADDED = "Not split:";
 var SPLIT_KEPT = { removed: KEPT_WORDS.removed, closed: KEPT_WORDS.closed, failed: "Couldn't add its subtasks." };
+var PART_ADDED = "Only {added} of {all} were added: {why}";
 async function splitDone(action, splits, tasks) {
   const lines = [];
   const kept = [];
   const errors = [];
   for (const split3 of splits) {
-    const why = await subtasksAdded(split3, tasks).catch((error) => {
-      errors.push(`${split3.title}: ${String(error)}`);
-      return "failed";
-    });
-    const list = [`- **${escaped(split3.title)}**`, ...split3.subtasks.map((sub) => `  - ${escaped(sub)}`)];
-    if (why === null) lines.push(...list);
-    else kept.push(`- **${escaped(split3.title)}** ${SPLIT_KEPT[why]}`);
+    const { added, why, error } = await subtasksAdded(split3, tasks);
+    if (error !== null) errors.push(`${split3.title}: ${error}`);
+    const head = `- **${escaped(split3.title)}**`;
+    if (added === 0) {
+      kept.push(`${head} ${SPLIT_KEPT[why ?? "failed"]}`);
+      continue;
+    }
+    const part2 = why === null ? "" : ` ${PART_ADDED.replace("{added}", String(added)).replace("{all}", String(split3.subtasks.length)).replace("{why}", SPLIT_KEPT[why])}`;
+    lines.push(`${head}${part2}`, ...split3.subtasks.slice(0, added).map((sub) => `  - ${escaped(sub)}`));
   }
   const note = [...lines.length > 0 ? [ADDED, "", ...lines] : [], ...kept.length > 0 ? [...lines.length > 0 ? [""] : [], NOT_ADDED, "", ...kept] : []];
   return { kind: "note", title: action.title, note: note.join("\n"), detail: errors.length > 0 ? errors.join("\n") : null };
 }
 async function subtasksAdded(split3, tasks) {
-  for (const [index, text] of split3.subtasks.entries()) {
+  let added = 0;
+  let folded2 = null;
+  const end = (why, error = null) => ({ added, why, error });
+  try {
+    for (const text of split3.subtasks) {
+      const task2 = new TaskLookup(await tasks.listed()).find(split3.taskId);
+      if (task2 === null) return end("removed");
+      if (!task2.open) return end("closed");
+      folded2 ??= task2.collapsed;
+      await tasks.createSubtask(task2.key, { text, placement: { kind: "inbox" } });
+      added++;
+    }
     const task = new TaskLookup(await tasks.listed()).find(split3.taskId);
-    if (task === null) return index === 0 ? "removed" : null;
-    if (!task.open) return index === 0 ? "closed" : null;
-    await tasks.createSubtask(task.key, { text, placement: { kind: "inbox" } });
+    if (folded2 && task && !task.collapsed) await tasks.toggleCollapsed(task.key);
+    return end(null);
+  } catch (error) {
+    return end("failed", String(error));
   }
-  return null;
 }
 function item(rewrite, why) {
   const under = `~~${escaped(rewrite.from)}~~${why ? ` ${why}` : ""}`;
@@ -4693,9 +4707,10 @@ var AssistantServiceImpl = class {
   get busy() {
     return this.runs.size > 0;
   }
-  offers(place, target = { place }) {
+  offers(place, target = { place }, tasks) {
     if (this.choice.chosen() === null) return [];
-    return this.actions.filter((action) => action.places.includes(place)).map((action) => {
+    const someOpen = tasks === void 0 || tasks.some((task) => task.open);
+    return this.actions.filter((action) => action.places.includes(place) && (action.scope.kind !== "target" || someOpen)).map((action) => {
       const running = this.runs.has(runKey(action.id, target));
       return { actionId: action.id, label: running ? action.labels.running : action.labels.idle, icon: action.icon, running, input: action.input ? { placeholder: action.input.placeholder } : null };
     });
@@ -4767,7 +4782,8 @@ var AssistantServiceImpl = class {
     const listed2 = await this.tasks.listed();
     const tasks = tasksIn(action.scope, target, listed2);
     const keepers = this.keepers(action);
-    const briefing = briefingOf(action.briefing, listed2.today, tasks, (task) => keepers.some((keeper) => keeper.keeps(task)));
+    const picked2 = action.scope.kind === "target" ? target.taskIds : void 0;
+    const briefing = briefingOf(action.briefing, listed2.today, tasks, (task) => keepers.some((keeper) => keeper.keeps(task)), picked2);
     if (isEmptyBriefing(briefing)) {
       const keptAll = keepers.length > 0 && !isEmptyBriefing(briefingOf(action.briefing, listed2.today, tasks));
       return keptAll ? failed(action, keepers[0].allKeptWords, "every open task is kept back") : failed(action, action.emptyWords, "no open tasks to send");

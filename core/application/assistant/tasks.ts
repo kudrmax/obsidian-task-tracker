@@ -31,6 +31,8 @@ export interface AssistantTasks {
 	rename(key: TaskKey, text: string): Promise<TaskItem | null>;
 	/** A new last subtask of `parent` with the title `draft.text` (`TaskService.createSubtask`), one step to take back. */
 	createSubtask(parent: TaskKey, draft: TaskDraft): Promise<void>;
+	/** The task's subtasks folded away under its card, or shown again (`TaskService.toggleCollapsed`). */
+	toggleCollapsed(key: TaskKey): Promise<void>;
 	/** The tasks an answer found for Max's topic shown, the topic over them (`TaskService.setTopicFilter`), on the device. */
 	setTopicFilter(text: string, taskIds: readonly string[]): Promise<void>;
 }
