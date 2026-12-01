@@ -2479,6 +2479,11 @@ export type AssistantOutcome =
 			readonly detail: string | null;
 			readonly context: AssistantContext | null;
 	  }
+	/**
+	 * An answer whose writes are done and told in words (Rephrase's renames: each new title, and the ones not written and
+	 * why), `note` markdown drawn as a reason is. `detail`: a write that failed, for the console; null for none.
+	 */
+	| { readonly kind: "note"; readonly title: string; readonly note: string; readonly detail: string | null }
 	/** `detail` is for the console: the frontend writes it there. Also an answer that names nothing on purpose («Nothing matches this topic.»). */
 	| { readonly kind: "failed"; readonly title: string; readonly words: string; readonly detail: string }
 	/**
@@ -2611,6 +2616,12 @@ export interface AssistantService {
 	 * the place is on (a task's menu: that task); left out, the place alone, as «⋯».
 	 */
 	offers(place: AssistantPlace, target?: AssistantTarget): readonly AssistantOffer[];
+	/**
+	 * The assistant's own rows of a task's menu (`task`) or of the picked tasks' (`selection`), `tasks` the target's as the
+	 * screen has them: `offers` but for an action the menu's table draws itself (AI first step), and none while no task of
+	 * the target is open.
+	 */
+	menuRows(place: "task" | "selection", target: AssistantTarget, tasks: readonly TaskItem[]): readonly AssistantOffer[];
 	/** Any run under way: «⋯» spins. */
 	readonly busy: boolean;
 	/**

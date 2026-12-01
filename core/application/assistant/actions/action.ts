@@ -10,6 +10,10 @@ export type ActionResult =
 	| { readonly kind: "task"; readonly taskId: string; readonly note: string }
 	/** The open tasks the answer names (`TaskItem.id`), in the order named; never empty. */
 	| { readonly kind: "tasks"; readonly taskIds: readonly string[] }
+	/** New titles for some of the tasks sent (`TaskItem.id`), each with the title it was sent with; never empty. */
+	| { readonly kind: "rewrites"; readonly rewrites: readonly Rewrite[] }
+	/** New subtasks for some of the tasks sent (`TaskItem.id`), in order, each task with the title it was sent with; never empty. */
+	| { readonly kind: "splits"; readonly splits: readonly Split[] }
 	/** A first step for the task pressed on (the target's), written as First step's text. */
 	| { readonly kind: "step"; readonly text: string }
 	/**
@@ -17,6 +21,20 @@ export type ActionResult =
 	 * `none`: it names no task on purpose (an empty set): the action's `noneWords`.
 	 */
 	| { readonly kind: "failed"; readonly why: "badAnswer" | "gone" | "none" };
+
+/** A task's new title, and the title it had when it was sent: the machinery renames it only while it still has that one. */
+export interface Rewrite {
+	readonly taskId: string;
+	readonly from: string;
+	readonly to: string;
+}
+
+/** The subtasks a task gets, in order, and the title it had when it was sent (for the popup's words). */
+export interface Split {
+	readonly taskId: string;
+	readonly title: string;
+	readonly subtasks: readonly string[];
+}
 
 /** What Max types before an action runs: the field's placeholder, where the text goes in the prompt, and its name. */
 export interface ActionInput {

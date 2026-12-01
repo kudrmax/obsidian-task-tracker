@@ -21,7 +21,7 @@ describe("«⋯»'s assistant rows by where the screen stands (issue #68, Decisi
 				more: (service) => {
 					const answers = new AssistantAnswers(service, () => new Promise(() => undefined));
 					const tap = answers.tap.bind(answers);
-					answers.tap = (id, place, input) => (taps.push({ id, place }), tap(id, place, input));
+					answers.tap = (id, target, input) => (taps.push({ id, place: target.place }), tap(id, target, input));
 					return answers;
 				},
 			},

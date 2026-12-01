@@ -438,6 +438,8 @@ export interface TaskMenuModel {
 	readonly subtasks: readonly string[];
 	/** The menu for several picked tasks: Delete's words, «Delete N tasks» (F140); absent, Delete. */
 	readonly deleteLabel?: string;
+	/** The assistant's rows for these tasks (Rephrase), last before Delete, or Stop while its run on them waits; none where no model is served. */
+	readonly assistant?: readonly MoreRow[];
 }
 
 /** An event's menu: its one row, Open in Calendar. */
@@ -554,7 +556,9 @@ export interface AnswerField {
 /** What an assistant's run came to, ready to draw (the core's `AssistantOutcome` but Stop, which shows nothing). */
 export type Answer =
 	| { readonly kind: "task"; readonly title: string; readonly face: CardFace; readonly notice: string | null; readonly note: string; readonly field: AnswerField | null }
-	| { readonly kind: "failed"; readonly title: string; readonly words: string };
+	| { readonly kind: "failed"; readonly title: string; readonly words: string }
+	/** An answer told in words alone, its writes done (Rephrase's renames): drawn as a failure is, but not as one. */
+	| { readonly kind: "note"; readonly title: string; readonly words: string };
 
 /** What a list's cards take besides a tap: picked (Select tasks, ⌘-click), carried, a new task typed among them. */
 export interface ListAbilities {
@@ -868,6 +872,8 @@ export interface MenuPort {
 	bulkMenu(ids: readonly string[], dayOffset: number): TaskMenuModel;
 	/** Writes what was tapped in the bulk menu on every picked task, in one write; resolves to their ids as the file now has them (null for one gone). */
 	actAll(ids: readonly string[], action: MenuAction, dayOffset: number): Promise<readonly (string | null)[]>;
+	/** A tap on an assistant's row of the menu of `ids` (one task's, or the picked tasks' when `many`): its run starts, or stops while it runs; its answer comes as the host shows it. */
+	pressAssistant(id: string, ids: readonly string[], many: boolean): void;
 }
 
 /** The full-screen task: its levels, its notes, its subtasks' circles. */

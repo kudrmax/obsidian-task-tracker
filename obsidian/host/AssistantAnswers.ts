@@ -1,5 +1,5 @@
-import type { AssistantContext, AssistantOffer, AssistantOutcome, AssistantService, AssistantTarget } from "../../core/application/contracts";
-import type { CorePort, MoreAssistant, MorePlace } from "../adapters/CorePort";
+import type { AssistantContext, AssistantOffer, AssistantOutcome, AssistantService, AssistantTarget, TaskItem } from "../../core/application/contracts";
+import type { CorePort, MoreAssistant } from "../adapters/CorePort";
 import { type AnswerHost, showAnswer } from "../ui/engine/mount";
 import type { AnswerField } from "../ui/engine/port";
 
@@ -25,8 +25,12 @@ export class AssistantAnswers implements MoreAssistant {
 		private readonly log: (detail: string) => void = (detail) => console.warn(`Task Calendar assistant: ${detail}`),
 	) {}
 
-	offers(place: MorePlace): readonly AssistantOffer[] {
-		return this.service.offers(place);
+	offers(target: AssistantTarget): readonly AssistantOffer[] {
+		return this.service.offers(target.place, target);
+	}
+
+	menuRows(target: AssistantTarget & { readonly place: "task" | "selection" }, tasks: readonly TaskItem[]): readonly AssistantOffer[] {
+		return this.service.menuRows(target.place, target, tasks);
 	}
 
 	get busy(): boolean {
@@ -37,9 +41,9 @@ export class AssistantAnswers implements MoreAssistant {
 		return this.service.onChange(listener);
 	}
 
-	tap(actionId: string, place: MorePlace, input?: string): void {
-		const run = this.service.tap(actionId, { place }, input);
-		if (run) this.follow(run, actionId, { place });
+	tap(actionId: string, target: AssistantTarget, input?: string): void {
+		const run = this.service.tap(actionId, target, input);
+		if (run) this.follow(run, actionId, target);
 	}
 
 	onTask(actionId: string, taskId: string): void {

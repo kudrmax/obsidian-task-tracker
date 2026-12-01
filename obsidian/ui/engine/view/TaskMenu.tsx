@@ -8,6 +8,7 @@ import { CardFace, type OnLink } from "./Card";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
 import { Row, RowGroup } from "./MenuRows";
+import { isIconName } from "../../shared/icons";
 import { MovingRow, MovingRows } from "./MovingRow";
 import { NewProjectRow, ProjectNameField, ProjectRows } from "./Projects";
 import { EntryField } from "./QuickAdd";
@@ -38,6 +39,8 @@ interface MenuSteps {
 	startFirstStep(): void;
 	pick(action: MenuAction): void;
 	actHere(action: MenuAction): void;
+	/** A tap on an assistant's row: the menu closes and its run starts on the menu's tasks, or stops. */
+	pressAssistant(id: string): void;
 	nameMenuProject(name: string): void;
 	menuRepeat(change: RepeatChange): void;
 	openFullFromMenu(): void;
@@ -238,7 +241,10 @@ export function taskGroups(layer: Menu, typing: boolean, model: TaskMenuModel, s
 		const look = lookOf(action);
 		return look ? [{ label: look.label, icon: look.icon, disabled: action.disabled, focus: layer.asked !== null && layer.asked === (action.status ?? (action.id === "delete" ? "delete" : null)), onPick: () => look.onPick(action, steps) }] : [];
 	};
+	/** The assistant's rows (Rephrase), last before Delete: drawn as «⋯»'s are, a spinning ring while its run on these tasks waits. */
+	const assistant = (model.assistant ?? []).length > 0 ? <RowGroup key="assistant" rows={(model.assistant ?? []).map((row) => ({ label: row.label, ...(row.running ? { busy: true } : isIconName(row.icon) ? { icon: row.icon } : {}), className: "tc-assistant-row", onPick: () => steps.pressAssistant(row.id) }))} /> : null;
 	for (const { group, actions } of model.layout) {
+		if (group === "remove" && assistant) groups.push(assistant);
 		switch (group) {
 			case "statuses":
 				if (asking !== null && asking !== "delete") groups.push(<Ask key={group} what={asking} title={model.statusTitle} onCancel={() => steps.ask(null)} onConfirm={() => pick({ kind: "status", id: asking })} />);
@@ -279,6 +285,7 @@ export function taskGroups(layer: Menu, typing: boolean, model: TaskMenuModel, s
 				break;
 		}
 	}
+	if (assistant && !model.layout.some(({ group }) => group === "remove")) groups.push(assistant);
 	return groups;
 }
 

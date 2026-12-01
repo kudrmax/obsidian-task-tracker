@@ -22,7 +22,7 @@ function sent(r: Rig): SentStep {
 describe("AI first step", () => {
 	it("is a row of a task's menu only, never of «⋯»", () => {
 		const { assistant } = rig();
-		expect(assistant.offers("task").map((offer) => offer.actionId)).toEqual(["aiFirstStep"]);
+		expect(assistant.offers("task").map((offer) => offer.actionId)).toEqual(["aiFirstStep", "rephrase", "split"]);
 		expect(assistant.offers("more").map((offer) => offer.actionId)).not.toContain("aiFirstStep");
 	});
 

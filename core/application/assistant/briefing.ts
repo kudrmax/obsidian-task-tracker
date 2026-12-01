@@ -65,6 +65,8 @@ export interface BriefedTask extends BriefedGoal {
 	readonly list: BriefedCandidate["list"];
 	readonly inProgress: boolean;
 	readonly parent: string | null;
+	/** Sent for an action on the tasks pressed on (a `target` scope): whether this one is pressed on, or only context under one. */
+	readonly picked?: boolean;
 }
 
 /** A task kept from the model: it and every task under it are not sent. */
@@ -116,11 +118,12 @@ function stepOf(folded: TaskItem, step: TaskItem, top: TaskItem, goals: readonly
 
 /**
  * The briefing of `tasks` on `today`, the action's kind, without the tasks `kept` back: refs t1, t2… in the order sent.
- * `targetIds`: the tasks the button was pressed on (`step` reads the first, found at any depth of `tasks`).
+ * `targetIds`: the tasks the button was pressed on (`step` reads the first, found at any depth of `tasks`; `tasks` marks
+ * each task sent as picked or not, a subtask picked with its task too, when the action's scope is the target's).
  */
 export function briefingOf(kind: BriefingKind, today: string, tasks: readonly TaskItem[], kept: KeptBack = NONE_KEPT, targetIds: readonly string[] = []): Briefing {
 	if (kind === "step") return stepBriefing(today, tasks, targetIds[0] ?? null);
-	return kind === "candidates" ? candidatesBriefing(today, tasks, kept) : tasksBriefing(today, tasks, kept);
+	return kind === "candidates" ? candidatesBriefing(today, tasks, kept) : tasksBriefing(today, tasks, kept, targetIds.length > 0 ? new Set(targetIds) : null);
 }
 
 /** A subtask as `step` sends it: its title, whether it is done (closed), and its own subtasks. */
@@ -152,7 +155,7 @@ function withGoals(items: readonly TaskItem[], id: string, goals: readonly TaskI
 }
 
 /** Each open task of `tasks` with its open subtasks right after it, a task met twice sent once. */
-function tasksBriefing(today: string, tasks: readonly TaskItem[], kept: KeptBack): Briefing {
+function tasksBriefing(today: string, tasks: readonly TaskItem[], kept: KeptBack, picked: ReadonlySet<string> | null): Briefing {
 	const briefed: BriefedTask[] = [];
 	const refs: Record<string, string> = {};
 	const seen = new Set<string>();
@@ -162,7 +165,7 @@ function tasksBriefing(today: string, tasks: readonly TaskItem[], kept: KeptBack
 		const ref = `t${briefed.length + 1}`;
 		refs[ref] = item.id;
 		const { title, description, ...marks } = briefedGoal(item, today);
-		briefed.push({ ref, title, list: LIST_WORDS[top.list], inProgress: item.status === "inProgress", ...marks, description, parent });
+		briefed.push({ ref, title, list: LIST_WORDS[top.list], inProgress: item.status === "inProgress", ...marks, description, parent, ...(picked ? { picked: picked.has(item.id) } : {}) });
 		for (const sub of item.subtasks) add(sub, top, ref);
 	};
 	for (const item of tasks) add(item, item, null);
