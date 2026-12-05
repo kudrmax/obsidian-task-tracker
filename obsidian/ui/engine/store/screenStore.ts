@@ -269,8 +269,8 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 				tick();
 				const offMinute = port.onMinute(tick);
 				return () => {
-					const live = get().entry;
-					if (live) port.entryEnded(live);
+					/** A field still open as the screen goes (the tab closed, the note left) keeps what was typed, as a tap elsewhere does (#90). */
+					if (get().entry) get().commitEntry(get().entryText, false);
 					off();
 					offToday();
 					offMinute();

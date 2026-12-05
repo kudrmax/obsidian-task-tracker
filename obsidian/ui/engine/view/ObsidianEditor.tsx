@@ -26,7 +26,8 @@ export interface ObsidianEditorProps {
 	readonly priority?: string | null;
 	/** Enter: the text as typed. Without it (notes), Enter is the editor's own: a new line, a list's next item. */
 	readonly onEnter?: (text: string) => void;
-	readonly onEscape: () => void;
+	/** Escape, with the text as typed then. */
+	readonly onEscape: (text: string) => void;
 	/** Tab, and Shift+Tab (`shift`): when given, the field takes them. */
 	readonly onTab?: (shift: boolean) => void;
 	/** ⌥Tab: the new task's field switches to a new section's name and back (the bar's New section). */
@@ -87,7 +88,7 @@ export function ObsidianEditor({ text, className, placeholder, priority = null, 
 			},
 			keys: [
 				...(handlers.current.onEnter ? [{ key: "Enter", run: ending(() => handlers.current.onEnter?.(editor.value)) }] : []),
-				{ key: "Escape", run: ending(() => handlers.current.onEscape()) },
+				{ key: "Escape", run: ending(() => handlers.current.onEscape(editor.value)) },
 				...(onTab ? [{ key: "Tab", run: () => handlers.current.onTab?.(false), shift: () => handlers.current.onTab?.(true) }] : []),
 				...(onArrow ? [{ key: "ArrowDown", run: () => handlers.current.onArrow?.(1) }, { key: "ArrowUp", run: () => handlers.current.onArrow?.(-1) }] : []),
 			],
