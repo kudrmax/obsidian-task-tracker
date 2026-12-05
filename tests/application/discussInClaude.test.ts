@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TaskItem } from "../../core/application/contracts";
 import type { Clock } from "../../core/application/ports";
 import type { DiscussHost } from "../../core/application/discussInClaude";
-import { claudeLink, discussPrompt } from "../../core/application/discussInClaude";
+import { claudeLink, discussPrompt, menuHandoffs } from "../../core/application/discussInClaude";
 import { TaskServiceImpl } from "../../core/application/TaskServiceImpl";
 import { DEFAULT_SETTINGS } from "../../core/settings";
 import { FakeSettingsStore } from "../fakes/FakeSettingsStore";
@@ -63,7 +63,7 @@ describe("Discuss in Claude's prompt", () => {
 		const { svc, screen, items } = setup();
 		const { call, water, trip, dentist, pack } = await items();
 		const picked = [dentist, pack, trip, water, call].map((item) => ({ item, from: "day" as const }));
-		expect(svc.bulkMenu(picked, await screen()).discuss?.prompt).toBe(
+		expect(svc.bulkMenu(picked, await screen()).handoffs[0]?.prompt).toBe(
 			[
 				"/unstick-tasks",
 				"",
@@ -89,7 +89,7 @@ describe("Discuss in Claude's prompt", () => {
 	it("says which task a subtask picked without its task belongs to", async () => {
 		const { svc, screen, items } = setup();
 		const { ann } = await items();
-		expect(svc.menu(ann, "soon", await screen()).discuss?.prompt).toBe(["/unstick-tasks", "", "1. Ask Ann", "   Where: Later", "   Part of: Pick a date"].join("\n"));
+		expect(svc.menu(ann, "soon", await screen()).handoffs[0]?.prompt).toBe(["/unstick-tasks", "", "1. Ask Ann", "   Where: Later", "   Part of: Pick a date"].join("\n"));
 	});
 });
 
@@ -134,7 +134,8 @@ describe("Discuss in Claude's row", () => {
 	it("is offered on a Mac while one of the menu's tasks is open, a model chosen or not, with the link and the prompt", async () => {
 		const { svc, screen, items } = setup(MAC, false);
 		const { call, old } = await items();
-		const discuss = svc.bulkMenu([{ item: old, from: "day" }, { item: call, from: "inbox" }], await screen()).discuss;
+		const discuss = svc.bulkMenu([{ item: old, from: "day" }, { item: call, from: "inbox" }], await screen()).handoffs[0];
+		expect(discuss?.id).toBe("unstick");
 		expect(discuss?.label).toBe("Discuss in Claude");
 		expect(discuss?.icon).toBe("sparkles");
 		expect(discuss?.link).toBe(claudeLink(MAC.folder!, discuss!.prompt));
@@ -143,23 +144,37 @@ describe("Discuss in Claude's row", () => {
 			["copy", "Copy prompt", "description"],
 		]);
 		expect(discuss?.copied).toBe("Prompt copied");
-		expect(setup(MAC, true).svc.menu(call, "inbox", await screen()).discuss).not.toBeNull();
+		expect(setup(MAC, true).svc.menu(call, "inbox", await screen()).handoffs).toHaveLength(1);
 	});
 
 	it("is not offered when every task is done, nor on the phone", async () => {
 		const { svc, screen, items } = setup();
 		const { old, call } = await items();
-		expect(svc.menu(old, "done", await screen()).discuss).toBeNull();
+		expect(svc.menu(old, "done", await screen()).handoffs).toEqual([]);
 		const phone = setup(null);
-		expect(phone.svc.menu((await phone.items()).call, "inbox", await screen())).toHaveProperty("discuss", null);
+		expect(phone.svc.menu((await phone.items()).call, "inbox", await screen())).toHaveProperty("handoffs", []);
 		expect(call.open).toBe(true);
 	});
 
 	it("offers only Copy prompt where the vault has no folder", async () => {
 		const noFolder = setup({ folder: null });
 		const { call } = await noFolder.items();
-		const discuss = noFolder.svc.menu(call, "inbox", await noFolder.screen()).discuss;
+		const discuss = noFolder.svc.menu(call, "inbox", await noFolder.screen()).handoffs[0];
 		expect(discuss?.link).toBeNull();
 		expect(discuss?.rows.map((row) => row.id)).toEqual(["copy"]);
+	});
+});
+
+describe("Hand-offs to Claude", () => {
+	it("an added hand-off is one more row with its own command over the same tasks", () => {
+		const item = { id: "a", open: true, title: "Call", key: { section: "inbox", index: 0, path: [] }, projects: [], labels: [], isSubtask: false, parentText: null, subtasks: [], collapsed: false, description: "" } as unknown as TaskItem;
+		const places = { placement: () => ({ kind: "inbox" }) as never, listName: () => "Inbox", today: T };
+		const extra = { id: "plan", label: "Plan in Claude", icon: "sparkles", command: "/plan-tasks" };
+		const handoffs = menuHandoffs([item], places, MAC, [{ id: "unstick", label: "Discuss in Claude", icon: "sparkles", command: "/unstick-tasks" }, extra]);
+		expect(handoffs.map((h) => [h.id, h.label, h.prompt.split("\n")[0]])).toEqual([
+			["unstick", "Discuss in Claude", "/unstick-tasks"],
+			["plan", "Plan in Claude", "/plan-tasks"],
+		]);
+		expect(handoffs[1].link).toBe(claudeLink(MAC.folder!, handoffs[1].prompt));
 	});
 });

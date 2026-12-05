@@ -4,7 +4,7 @@ import type { LabelLevel } from "../domain/Label";
 import { type LocalDate, nextProgress, REMINDER_KINDS, type SectionKey, type TaskStatus } from "../domain/Task";
 import { projectKey } from "../domain/Project";
 import { NO_PROJECT } from "./projects";
-import type { ColumnSections, DropColumn, MenuAction, MenuActionGroup, MenuDiscuss, MenuEditId, MenuGroupId, MenuFrom, MenuOpenId, MenuProject, MenuRepeatOf, ProjectRef, MenuScreen, MenuSections, MenuStatus, MenuStatusId, QuickMove, QuickMoveId, TaskItem, TaskKey, TaskMenuModel } from "./contracts";
+import type { ColumnSections, DropColumn, MenuAction, MenuActionGroup, MenuHandoff, MenuEditId, MenuGroupId, MenuFrom, MenuOpenId, MenuProject, MenuRepeatOf, ProjectRef, MenuScreen, MenuSections, MenuStatus, MenuStatusId, QuickMove, QuickMoveId, TaskItem, TaskKey, TaskMenuModel } from "./contracts";
 import type { Placement } from "../domain/Placement";
 import { type RepeatRule, sameRule } from "../domain/Repeat";
 import type { GroupedList } from "../domain/Lists";
@@ -205,7 +205,7 @@ function repeatOf(items: readonly TaskItem[], today: LocalDate): MenuRepeatOf {
  * asks first. Which actions stand where is the table's (`TASK_ACTIONS`); `placements`, each task's place, light Pick a
  * date's list tiles.
  */
-export function taskMenu(items: readonly TaskItem[], today: LocalDate, labels: readonly LabelLevel[], offer: SectionOffer | null, of: MenuOf = A_LIST_CARD, projects: readonly ProjectChoice[] = [], froms: readonly MenuFrom[] = [], placements: readonly Placement[] = [], places: readonly GroupedList[] = ENTRY_PLACES, assistant = false, discuss: MenuDiscuss | null = null): TaskMenuModel {
+export function taskMenu(items: readonly TaskItem[], today: LocalDate, labels: readonly LabelLevel[], offer: SectionOffer | null, of: MenuOf = A_LIST_CARD, projects: readonly ProjectChoice[] = [], froms: readonly MenuFrom[] = [], placements: readonly Placement[] = [], places: readonly GroupedList[] = ENTRY_PLACES, assistant = false, handoffs: readonly MenuHandoff[] = []): TaskMenuModel {
 	const sections = menuSections(items, offer, of);
 	const statusFor = statusTasks(items, of, froms);
 	const project = menuProject(items, projects);
@@ -234,18 +234,18 @@ export function taskMenu(items: readonly TaskItem[], today: LocalDate, labels: r
 		reminders: edits.includes("reminder") ? REMINDER_KINDS.map((kind) => ({ kind, checked: kind === items[0].reminder })) : [],
 		repeat: repeatRow(sharedRule(items)),
 		remove: offered.has("delete") ? { confirm: layout.some((g) => g.actions.some((a) => a.id === "delete" && a.asks)) } : null,
-		discuss,
+		handoffs,
 	};
 }
 
-/** One task's menu: the table offers it only its own actions (`TaskMenuActionId`); `assistant`, a model is served for it (AI first step); `discuss`, its Discuss in Claude. */
-export function oneTaskMenu(item: TaskItem, today: LocalDate, labels: readonly LabelLevel[], offer: SectionOffer | null, from: MenuFrom, projects: readonly ProjectChoice[] = [], placement?: Placement, places: readonly GroupedList[] = ENTRY_PLACES, assistant = false, discuss: MenuDiscuss | null = null): TaskMenuModel<TaskMenuActionId> {
-	return taskMenu([item], today, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places, assistant, discuss) as TaskMenuModel<TaskMenuActionId>;
+/** One task's menu: the table offers it only its own actions (`TaskMenuActionId`); `assistant`, a model is served for it (AI first step); `handoffs`, its hand-offs to Claude (Discuss in Claude). */
+export function oneTaskMenu(item: TaskItem, today: LocalDate, labels: readonly LabelLevel[], offer: SectionOffer | null, from: MenuFrom, projects: readonly ProjectChoice[] = [], placement?: Placement, places: readonly GroupedList[] = ENTRY_PLACES, assistant = false, handoffs: readonly MenuHandoff[] = []): TaskMenuModel<TaskMenuActionId> {
+	return taskMenu([item], today, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places, assistant, handoffs) as TaskMenuModel<TaskMenuActionId>;
 }
 
-/** The bulk menu: the table offers it only its own actions (`BulkActionId`); `discuss`, its Discuss in Claude. */
-export function bulkMenuOf(items: readonly TaskItem[], today: LocalDate, labels: readonly LabelLevel[], offer: SectionOffer | null, projects: readonly ProjectChoice[] = [], froms: readonly MenuFrom[] = [], placements: readonly Placement[] = [], places: readonly GroupedList[] = ENTRY_PLACES, discuss: MenuDiscuss | null = null): TaskMenuModel<BulkActionId> {
-	return taskMenu(items, today, labels, offer, { kind: "bulk" }, projects, froms, placements, places, false, discuss) as TaskMenuModel<BulkActionId>;
+/** The bulk menu: the table offers it only its own actions (`BulkActionId`); `handoffs`, its hand-offs to Claude (Discuss in Claude). */
+export function bulkMenuOf(items: readonly TaskItem[], today: LocalDate, labels: readonly LabelLevel[], offer: SectionOffer | null, projects: readonly ProjectChoice[] = [], froms: readonly MenuFrom[] = [], placements: readonly Placement[] = [], places: readonly GroupedList[] = ENTRY_PLACES, handoffs: readonly MenuHandoff[] = []): TaskMenuModel<BulkActionId> {
+	return taskMenu(items, today, labels, offer, { kind: "bulk" }, projects, froms, placements, places, false, handoffs) as TaskMenuModel<BulkActionId>;
 }
 
 /** The picked tasks a lifted one carries along: all but itself and those under another picked one, which go with it. */

@@ -64,7 +64,7 @@ stuck-task highlight of #79.
 1. **The limit counts the prompt, not the link.** Claude Desktop's own article («Open Claude Desktop with a link»)
    says the `q` text is cut at about 14 000 characters: the decoded prompt. So `PROMPT_LIMIT = 14 000` is on the prompt;
    Copy prompt gives the very same text.
-2. **The shape: a field of the menu model, not an assistant action.** `TaskMenuModel.discuss: MenuDiscuss | null`
+2. **The shape: a field of the menu model, not an assistant action.** `TaskMenuModel.discuss: MenuHandoff | null`
    (`core/application/discussInClaude.ts`), as `reminders` carries the Reminder page: `label`, `icon`, `prompt`, `link`,
    `rows` (Open in Claude, Copy prompt; only Copy without a link), `copied`. Not an `AssistantAction` (no run, no Stop, no
    model) and not a row of `TASK_ACTIONS` (the assistant's group is not the table's); the frontend draws it after the
@@ -89,12 +89,26 @@ stuck-task highlight of #79.
     hands a link of another app's scheme to macOS, which opens the app that registered it (Claude Desktop for
     `claude://`); `window.open` is left to Obsidian's own window handler, which is made for web pages. Where Electron is
     absent (never on the Mac), `openOutside` as before.
-11. **The engine's port carries the core's `MenuDiscuss` as it is** (`TaskMenuModel.discuss`, absent where the core gives
-    null), and a tap on a page row goes back as `MenuPort.discuss(discuss, row)`: the adapter hands `link` or `prompt` to
+11. **The engine's port carries the core's `MenuHandoff` as it is** (`TaskMenuModel.handoffs`, absent where the core gives
+    none), and a tap on a page row goes back as `MenuPort.handoff(handoff, row)`: the adapter hands `link` or `prompt` to
     the host's `opens` (`link`, `copy`), which opens it or copies it and says `copied` in an Obsidian notice. The store's
-    `pressDiscuss` closes the menu and ends Select tasks first, as the assistant's rows do.
+    `pressHandoff` closes the menu and ends Select tasks first, as the assistant's rows do.
 12. **The row is drawn as the assistant's rows are**, in their group after them, with the same row look; its page is
-    the menu's page `discuss`, drawn as Reminder's (the back row with the label, then the core's rows with their icons).
+    the menu's page `handoff:<id>`, drawn as Reminder's (the back row with the label, then the core's rows with their icons).
     No new CSS.
 13. **The stand opens and copies nothing**: its `opens` records `link <url>` and `copy <prompt>` (`standSource.opened`),
     and its core has no vault folder, so its page has only Copy prompt.
+14. **Discuss in Claude is one hand-off of a list** (`CLAUDE_HANDOFFS` in `core/application/discussInClaude.ts`), so
+    another skill can be handed the menu's tasks without touching the machinery. A hand-off is `{ id, label, icon,
+    command }`: the menu offers one row per entry (`TaskMenuModel.handoffs`, in the list's order, after the assistant's
+    rows), each with its own page (`handoff:<id>`), prompt (`command`, then the same task list) and link. Where and when
+    they are offered (the Mac, one open task) and the task list, the limit, the link and the page's rows are shared.
+
+## Adding a hand-off
+
+1. Put the skill in `skills/<name>/SKILL.md` and its line in `scripts/release.mjs`'s `IN_VAULT`, so the release copies
+   it into the vault.
+2. Add an entry to `CLAUDE_HANDOFFS`: `{ id: "<id>", label: "<row's words>", icon: "<an icon of obsidian/ui/shared>",
+   command: "/<name>" }`. Nothing in `obsidian/` changes: the row, its page, Open in Claude and Copy prompt come with it.
+3. A test of its prompt's first line, and its section in `docs/plugin/assistant.md`.
+

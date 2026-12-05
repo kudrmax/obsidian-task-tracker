@@ -3431,7 +3431,7 @@ function repeatOf(items, today) {
   const holder = items.find((item2) => item2.repeatable) ?? items[0];
   return { repeat: sharedRule(items), repeatDay: holder?.repeatDay ?? today };
 }
-function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = [], places = ENTRY_PLACES, assistant = false, discuss = null) {
+function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = [], places = ENTRY_PLACES, assistant = false, handoffs = []) {
   const sections = menuSections(items, offer, of);
   const statusFor = statusTasks(items, of, froms);
   const project = menuProject(items, projects);
@@ -3460,14 +3460,14 @@ function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], 
     reminders: edits.includes("reminder") ? REMINDER_KINDS.map((kind) => ({ kind, checked: kind === items[0].reminder })) : [],
     repeat: repeatRow(sharedRule(items)),
     remove: offered2.has("delete") ? { confirm: layout.some((g) => g.actions.some((a) => a.id === "delete" && a.asks)) } : null,
-    discuss
+    handoffs
   };
 }
-function oneTaskMenu(item2, today, labels, offer, from, projects = [], placement, places = ENTRY_PLACES, assistant = false, discuss = null) {
-  return taskMenu([item2], today, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places, assistant, discuss);
+function oneTaskMenu(item2, today, labels, offer, from, projects = [], placement, places = ENTRY_PLACES, assistant = false, handoffs = []) {
+  return taskMenu([item2], today, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places, assistant, handoffs);
 }
-function bulkMenuOf(items, today, labels, offer, projects = [], froms = [], placements = [], places = ENTRY_PLACES, discuss = null) {
-  return taskMenu(items, today, labels, offer, { kind: "bulk" }, projects, froms, placements, places, false, discuss);
+function bulkMenuOf(items, today, labels, offer, projects = [], froms = [], placements = [], places = ENTRY_PLACES, handoffs = []) {
+  return taskMenu(items, today, labels, offer, { kind: "bulk" }, projects, froms, placements, places, false, handoffs);
 }
 function carriedWith(lifted2, picked2) {
   const id = keyId(lifted2);
@@ -9850,11 +9850,10 @@ function snippetParts(text, found) {
 }
 
 // core/application/discussInClaude.ts
-var DISCUSS_COMMAND = "/unstick-tasks";
+var CLAUDE_HANDOFFS = [{ id: "unstick", label: "Discuss in Claude", icon: "sparkles", command: "/unstick-tasks" }];
+var DISCUSS_COMMAND = CLAUDE_HANDOFFS[0].command;
 var PROMPT_LIMIT = 14e3;
 var WORDS2 = {
-  label: "Discuss in Claude",
-  icon: "sparkles",
   open: { id: "open", label: "Open in Claude", icon: "openFile" },
   copy: { id: "copy", label: "Copy prompt", icon: "description" },
   copied: "Prompt copied",
@@ -9917,12 +9916,12 @@ function taskBlock(task, n, cut) {
 function moreLine(left) {
   return `${CUT}and ${left} more ${left === 1 ? "task" : "tasks"}`;
 }
-function discussPrompt(tasks, limit = PROMPT_LIMIT) {
+function discussPrompt(tasks, limit = PROMPT_LIMIT, command = DISCUSS_COMMAND) {
   const cut = tasks.map(() => false);
   const text = (count) => {
     const blocks = tasks.slice(0, count).map((task, i) => taskBlock(task, i + 1, cut[i]));
     const more = count < tasks.length ? [moreLine(tasks.length - count)] : [];
-    return [`${DISCUSS_COMMAND}
+    return [`${command}
 `, ...blocks, ...more].join("\n");
   };
   let whole = text(tasks.length);
@@ -9933,14 +9932,16 @@ function discussPrompt(tasks, limit = PROMPT_LIMIT) {
   for (let count = tasks.length - 1; count >= 1 && whole.length > limit; count--) whole = text(count);
   return whole.length > limit ? `${whole.slice(0, limit - CUT.length)}${CUT}` : whole;
 }
-function menuDiscuss(items, places, host) {
-  if (host === null) return null;
+function menuHandoffs(items, places, host, handoffs = CLAUDE_HANDOFFS) {
+  if (host === null) return [];
   const tasks = discussTasks(items, places);
-  if (tasks.length === 0) return null;
-  const prompt = discussPrompt(tasks);
-  const link = host.folder === null ? null : claudeLink(host.folder, prompt);
-  const rows = link === null ? [WORDS2.copy] : [WORDS2.open, WORDS2.copy];
-  return { label: WORDS2.label, icon: WORDS2.icon, prompt, link, rows, copied: WORDS2.copied };
+  if (tasks.length === 0) return [];
+  return handoffs.map(({ id, label, icon, command }) => {
+    const prompt = discussPrompt(tasks, PROMPT_LIMIT, command);
+    const link = host.folder === null ? null : claudeLink(host.folder, prompt);
+    const rows = link === null ? [WORDS2.copy] : [WORDS2.open, WORDS2.copy];
+    return { id, label, icon, prompt, link, rows, copied: WORDS2.copied };
+  });
 }
 
 // core/application/TimelineSpans.ts
@@ -10548,15 +10549,15 @@ var TaskReads = class {
   }
   menu(item2, from, screen) {
     const offer = menuOffer([from], screen, (column, date) => this.columnSections(column, date));
-    return oneTaskMenu(item2, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item2), entryPlaces(this.split()), this.assistant(), this.discuss([item2], screen.today));
+    return oneTaskMenu(item2, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item2), entryPlaces(this.split()), this.assistant(), this.handoffs([item2], screen.today));
   }
   bulkMenu(picked2, screen) {
     const offer = menuOffer(picked2.map((p) => p.from), screen, (column, date) => this.columnSections(column, date));
-    return bulkMenuOf(picked2.map((p) => p.item), screen.today, this.labelLevels(), offer, this.projectChoices(screen), picked2.map((p) => p.from), picked2.map((p) => this.placementOf(p.item)), entryPlaces(this.split()), this.discuss(picked2.map((p) => p.item), screen.today));
+    return bulkMenuOf(picked2.map((p) => p.item), screen.today, this.labelLevels(), offer, this.projectChoices(screen), picked2.map((p) => p.from), picked2.map((p) => this.placementOf(p.item)), entryPlaces(this.split()), this.handoffs(picked2.map((p) => p.item), screen.today));
   }
-  /** A menu's Discuss in Claude for its own tasks (a folded card's whole task), its places named as Max sees them. */
-  discuss(items, today) {
-    return menuDiscuss(items, { placement: (item2) => this.placementOf(item2), listName: (list) => this.listName(list), today }, this.discussHost());
+  /** A menu's hand-offs to Claude for its own tasks (a folded card's whole task), their places named as Max sees them. */
+  handoffs(items, today) {
+    return menuHandoffs(items, { placement: (item2) => this.placementOf(item2), listName: (list) => this.listName(list), today }, this.discussHost());
   }
   carried(lifted2, picked2) {
     return carriedWith(lifted2, picked2);

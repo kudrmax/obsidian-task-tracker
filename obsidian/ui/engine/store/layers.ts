@@ -25,8 +25,8 @@ export interface Anchor {
 
 export const NO_ANCHOR: Anchor = { element: null, look: null };
 
-/** A page of a task's menu: the menu itself, the month to pick a day in, the Reminder kinds, the projects and a new one's name, the Repeat page. */
-export type MenuPage = "menu" | "picker" | "reminders" | "projects" | "projectName" | "repeat" | "sections" | "discuss";
+/** A page of a task's menu: the menu itself, the month to pick a day in, the Reminder kinds, the projects and a new one's name, the Repeat page, a hand-off to Claude's (by its id). */
+export type MenuPage = "menu" | "picker" | "reminders" | "projects" | "projectName" | "repeat" | "sections" | `handoff:${string}`;
 
 /** What a menu asks before it acts (Won't do, Stop, Delete), in place of what was pressed. */
 export type Asking = MenuStatusId | "delete";
