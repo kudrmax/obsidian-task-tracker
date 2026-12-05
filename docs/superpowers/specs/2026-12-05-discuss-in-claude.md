@@ -61,4 +61,27 @@ stuck-task highlight of #79.
 
 ## Decisions
 
-(Filled in by the agents as they build.)
+1. **The limit counts the prompt, not the link.** Claude Desktop's own article («Open Claude Desktop with a link»)
+   says the `q` text is cut at about 14 000 characters: the decoded prompt. So `PROMPT_LIMIT = 14 000` is on the prompt;
+   Copy prompt gives the very same text.
+2. **The shape: a field of the menu model, not an assistant action.** `TaskMenuModel.discuss: MenuDiscuss | null`
+   (`core/application/discussInClaude.ts`), as `reminders` carries the Reminder page: `label`, `icon`, `prompt`, `link`,
+   `rows` (Open in Claude, Copy prompt; only Copy without a link), `copied`. Not an `AssistantAction` (no run, no Stop, no
+   model) and not a row of `TASK_ACTIONS` (the assistant's group is not the table's); the frontend draws it after the
+   assistant's rows, before Delete.
+3. **Desktop only by the host's `isPhone`.** `composeCore` offers it where `CorePorts.isPhone()` is false; the phone's door
+   never (its `discuss` is always null).
+4. **The vault's folder is a host port.** `CorePorts.vaultFolder?: () => string | null` (Obsidian: the file system
+   adapter's `getBasePath()`); null or left out: `link` null and only Copy prompt.
+5. **Only open tasks go into the prompt**, each once; the row is offered while at least one is open. A done task in the
+   picked ones is left out: there is nothing stuck about it.
+6. **Screen order:** Inbox, Backlog, This month, Soon, This week, Today, then the days by date; a place's tasks in file
+   order. `Where:` says Today for today, `Tue, 3 Nov` for another day (the year when not this one), else the list's name
+   from the settings.
+7. **Block form.** `Description:` and `Subtasks:` each on their own line, their lines under them indented six spaces;
+   a subtask's own subtasks three more. Projects as `project <name>` each, labels as `label X` / `labels X, Y`.
+8. **A subtask picked without its task** gets a line `Part of: <its task's title>` under `Where:`, so the conversation
+   knows what it belongs to.
+9. **Cutting:** descriptions of more than one line are cut to their first line with «…», the last task's first, then the
+   one before, until it fits; then the last tasks are left out with `…and N more tasks` (`…and 1 more task`). A first task
+   longer than the limit by itself is cut off at the limit with «…».
