@@ -2,7 +2,7 @@
 
 Max picks tasks he keeps not taking or not finishing and talks them over with Claude in Claude Desktop. The plugin
 doesn't run a model for this: it opens a new Claude Code session in the vault with a prompt ready, and the vault's
-skill `discuss-stuck-tasks` leads the conversation. Decided with Max on 2026-12-05 (thread «Обсудить #86»).
+skill `unstick-tasks` leads the conversation. Decided with Max on 2026-12-05 (thread «Обсудить #86»).
 
 ## What Max sees
 
@@ -22,7 +22,7 @@ skill `discuss-stuck-tasks` leads the conversation. Decided with Max on 2026-12-
 The core writes it from the tasks, plain text:
 
 ```
-/discuss-stuck-tasks
+/unstick-tasks
 
 1. <title>
    Where: <Inbox | Backlog | This month | This week | Soon | Today | <weekday, date>>[, project <name>…][, labels <…>]
@@ -46,8 +46,8 @@ or copies what it gets. No vault path (not a file system vault): only Copy promp
 
 ## The skill
 
-`skills/discuss-stuck-tasks/SKILL.md`, copied by `npm run release` into the vault's
-`.claude/skills/discuss-stuck-tasks/`, as the other skills. The conversation is the skill's: it finds the reason itself
+`skills/unstick-tasks/SKILL.md`, copied by `npm run release` into the vault's
+`.claude/skills/unstick-tasks/`, as the other skills. The conversation is the skill's: it finds the reason itself
 (no menu of reasons), asks only when the reason isn't plain, ends with «Причина / Сделать» per task. It never changes a
 file unless Max asks in so many words; then it edits by `agents.md`'s recipes.
 

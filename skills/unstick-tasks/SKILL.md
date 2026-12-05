@@ -1,6 +1,6 @@
 ---
-name: discuss-stuck-tasks
-description: A conversation with Max about tasks he keeps not taking or not finishing, opened from the Task Calendar plugin's «Discuss in Claude» button with the tasks listed. Finds out why each one is stuck and ends with a short list of what to change in each task. Use when a message starts with /discuss-stuck-tasks, or Max asks to talk through a specific task he keeps putting off.
+name: unstick-tasks
+description: A conversation with Max about tasks he keeps not taking or not finishing, opened from the Task Calendar plugin's «Discuss in Claude» button with the tasks listed. Finds out why each one is stuck and ends with a short list of what to change in each task. Use when a message starts with /unstick-tasks, or Max asks to talk through a specific task he keeps putting off.
 ---
 
 # Discuss stuck tasks
