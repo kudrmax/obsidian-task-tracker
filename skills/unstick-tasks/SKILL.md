@@ -3,7 +3,7 @@ name: unstick-tasks
 description: A conversation with Max about tasks he keeps not taking or not finishing, opened from the Task Calendar plugin's «Discuss in Claude» button with the tasks listed. Finds out why each one is stuck and ends with a short list of what to change in each task. Use when a message starts with /unstick-tasks, or Max asks to talk through a specific task he keeps putting off.
 ---
 
-# Discuss stuck tasks
+# Unstick tasks
 
 Max picked one or more tasks in Task Calendar and pressed «Discuss in Claude». Something is off with them: he doesn't
 take them, or takes them and doesn't finish. Your job is a short conversation that finds the real reason for each and
@@ -32,7 +32,9 @@ ends with concrete changes to the tasks.
   Follow his answer: the reason may be deeper than the wording.
 - First message: if there are several tasks, say in one line how you'll go (one by one, or some together: similar ones
   often share one reason). Give each obvious one as reason + fix, two lines at most. Then ask about the first unclear
-  one only. Never more than two questions in one message, across all tasks.
+  one only: the other unclear tasks wait their turn, don't ask about them yet. Never more than two questions in one
+  message, across all tasks, and a question is one sentence with one «?»: no «или…» chains, no follow-up questions
+  packed into it.
 - An obvious task needs no exchange, an unclear one one or two. With many tasks stay brief and go deep only where Max
   shows interest. A fix he let pass without objecting counts as agreed.
 - How Max works (this is how he works, not a list of reasons tasks get stuck):
