@@ -707,6 +707,32 @@ export interface MenuReminder {
 	readonly checked: boolean;
 }
 
+/** A row of Discuss in Claude's page: `open` opens `MenuDiscuss.link`, `copy` puts `MenuDiscuss.prompt` on the clipboard. */
+export interface MenuDiscussRow {
+	readonly id: "open" | "copy";
+	readonly label: string;
+	readonly icon: string;
+}
+
+/**
+ * Discuss in Claude (issue #86): a row of the assistant's group, last before Delete, whose page is `rows`. It runs no
+ * model: Open in Claude opens `link` (a new Claude Code session in the vault, `prompt` in its composer), Copy prompt
+ * copies `prompt` and shows `copied`; either closes the menu.
+ */
+export interface MenuDiscuss {
+	/** «Discuss in Claude»: the row and its page's back row. */
+	readonly label: string;
+	readonly icon: string;
+	/** The prompt for the menu's tasks (`/unstick-tasks`, then each task), at most `PROMPT_LIMIT` characters. */
+	readonly prompt: string;
+	/** `claude://code/new?folder=…&q=…`; null where the vault has no folder, and then `rows` has only Copy prompt. */
+	readonly link: string | null;
+	/** Open in Claude (with a `link`), then Copy prompt. */
+	readonly rows: readonly MenuDiscussRow[];
+	/** The notice after Copy prompt: «Prompt copied». */
+	readonly copied: string;
+}
+
 /** A row of the edit group. Project is in every menu, one task's and the bulk menu's, right after Section or where it would stand. */
 export type MenuEditId = "rename" | "reminder" | "description" | "repeat" | "section" | "project" | "subtask" | "firstStep";
 /** A task menu's groups: the statuses, the labels, the moves, the edit rows, Open full screen and Open in Obsidian, Delete. */
@@ -856,6 +882,8 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	readonly repeat: RepeatRow;
 	/** Delete, offered on every task (null: not offered); it asks first in one task's menu, the bulk menu's Delete N tasks writes at once. */
 	readonly remove: { readonly confirm: boolean } | null;
+	/** Discuss in Claude, drawn after the assistant's rows: on the Mac while one of the menu's tasks is open; null where not offered (the phone). */
+	readonly discuss: MenuDiscuss | null;
 }
 
 /** The tasks the screen shows for a day: its column and timeline, the other lists, their sections and what the menus offer. */
