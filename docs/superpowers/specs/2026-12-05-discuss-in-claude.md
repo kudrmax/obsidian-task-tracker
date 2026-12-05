@@ -85,3 +85,16 @@ stuck-task highlight of #79.
 9. **Cutting:** descriptions of more than one line are cut to their first line with «…», the last task's first, then the
    one before, until it fits; then the last tasks are left out with `…and N more tasks` (`…and 1 more task`). A first task
    longer than the limit by itself is cut off at the limit with «…».
+10. **The plugin opens the link through Electron's `shell.openExternal`** (`obsidian/infrastructure/TaskOpens.link`): it
+    hands a link of another app's scheme to macOS, which opens the app that registered it (Claude Desktop for
+    `claude://`); `window.open` is left to Obsidian's own window handler, which is made for web pages. Where Electron is
+    absent (never on the Mac), `openOutside` as before.
+11. **The engine's port carries the core's `MenuDiscuss` as it is** (`TaskMenuModel.discuss`, absent where the core gives
+    null), and a tap on a page row goes back as `MenuPort.discuss(discuss, row)`: the adapter hands `link` or `prompt` to
+    the host's `opens` (`link`, `copy`), which opens it or copies it and says `copied` in an Obsidian notice. The store's
+    `pressDiscuss` closes the menu and ends Select tasks first, as the assistant's rows do.
+12. **The row is drawn as the assistant's rows are**, in their group after them, with the same row look; its page is
+    the menu's page `discuss`, drawn as Reminder's (the back row with the label, then the core's rows with their icons).
+    No new CSS.
+13. **The stand opens and copies nothing**: its `opens` records `link <url>` and `copy <prompt>` (`standSource.opened`),
+    and its core has no vault folder, so its page has only Copy prompt.
