@@ -45,7 +45,7 @@ export interface EntryActions {
 	openEntry(at: Destination | null): void;
 	/** Opens a panel of the bar (null: closes it). */
 	showEntryPanel(panel: BarPanelKind | null): void;
-	/** Escape in the field: a panel open closes, and only it; else the field closes writing nothing (F181). */
+	/** Escape in the field: a panel open closes, and only it; else the field ends as a tap elsewhere ends it, what was typed written (F181, #90). */
 	escapeEntry(): void;
 	/** The field's text as typed. */
 	typeEntry(text: string): void;
@@ -116,10 +116,11 @@ export function entrySlice(kit: Kit<EntryPort & MenuPort & Pick<ScreenRules, "pl
 			set(opening({ kind: "panel", panel, repeat: panel === "repeat" ? (bar?.repeat ?? null) : null }));
 		},
 		escapeEntry() {
-			const { layers, entry } = get();
+			const { layers, entry, entryText } = get();
 			if (layerOf(layers, "panel")) return set(shutting("panel"));
-			get().openEntry(null);
-			if (entry?.renaming && !entry.stack) focusOn(entry.renaming);
+			if (!entry) return;
+			get().commitEntry(entryText, false);
+			if (entry.renaming && !entry.stack) focusOn(entry.renaming);
 		},
 		typeEntry(entryText) {
 			if (get().entryText !== entryText) set({ entryText });

@@ -26,7 +26,7 @@ const treeOf = async (t, title) => {
  * задачи»): a tap on a list card's counter folds the subtasks away (📁 in the file) and shows them again; a folded card is
  * two lines, the task's title small over its next step, and a tap anywhere on it opens the whole task's menu, whose status
  * tiles act on the shown step; First step folds the task in the same tap, its card's second line the field, Enter writing
- * the step first under the task, Escape writing nothing; on the calendar the block's line is the field.
+ * the step first under the task, Escape on an empty field writing nothing; on the calendar the block's line is the field.
  */
 export default {
 	name: "e29-fold-first-step",
@@ -96,7 +96,7 @@ export default {
 			await t.sleep(500);
 			t.expect(!(await shownTitles(t)).includes("Выбрать даты"), "its subtasks slide under the card");
 			await key("Escape", "Escape", 27);
-			t.expect(JSON.stringify(await treeOf(t, "Спланировать отпуск")) === JSON.stringify(before), "Escape writes nothing");
+			t.expect(JSON.stringify(await treeOf(t, "Спланировать отпуск")) === JSON.stringify(before), "Escape on an empty field writes nothing");
 			t.expect((await shownTitles(t)).includes("Выбрать даты") && !(await cardOf(t, "Спланировать отпуск"))?.field, "the card returns as it was, its subtasks back");
 		}
 
