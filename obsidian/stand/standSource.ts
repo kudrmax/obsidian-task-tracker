@@ -20,7 +20,7 @@ export interface StandSource {
 	/** The settings as the screen paints them. */
 	readonly paint: ScreenHostOptions["paint"];
 	fileText(): string;
-	/** What the screen opened elsewhere, in order: «line N» of the tasks file, «event <title>» in Calendar (the stand opens nothing). */
+	/** What the screen opened elsewhere, in order: «line N» of the tasks file, «event <title>» in Calendar, «link <url>», «copy <text>» (the stand opens and copies nothing). */
 	opened(): readonly string[];
 	/** New made-up tasks around now; `file` puts a given set instead. */
 	reset(file?: MockFile): void;
@@ -59,7 +59,12 @@ export async function standSource(device: DeviceViewKeys, onError: (error: unkno
 	const made = memoryCore(coreText(first, now), { now: clock }, {}, standEvents(first, now), undefined, assistant?.model.models);
 	const { core, file, events } = made;
 	const opened: string[] = [];
-	const opens = { line: (line: number) => void opened.push(`line ${line}`), event: (event: { readonly title: string }) => void opened.push(`event ${event.title}`) };
+	const opens = {
+		line: (line: number) => void opened.push(`line ${line}`),
+		event: (event: { readonly title: string }) => void opened.push(`event ${event.title}`),
+		link: (url: string) => void opened.push(`link ${url}`),
+		copy: (text: string) => void opened.push(`copy ${text}`),
+	};
 	const port = await CorePort.open({ ...core, ...(assistant && { more: assistant.more(core.assistant) }), clock: { now: clock }, onError, tasksFile: () => made.settings.get().tasksFile, opens });
 	return {
 		opened: () => opened,

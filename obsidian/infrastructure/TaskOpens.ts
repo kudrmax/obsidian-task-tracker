@@ -1,4 +1,4 @@
-import { type App, MarkdownView, Platform } from "obsidian";
+import { type App, MarkdownView, Notice, Platform } from "obsidian";
 import type { CalendarEvent } from "../../core/application/contracts";
 import { AppleCalendar } from "./AppleCalendar";
 import { openOutside } from "./OutsideLink";
@@ -40,4 +40,27 @@ export class TaskOpens {
 	event(event: CalendarEvent): void {
 		this.calendar.open(event);
 	}
+
+	link(url: string): void {
+		const shell = desktopShell();
+		if (shell) void shell.openExternal(url);
+		else openOutside(url, { isPhone: Platform.isIosApp, window });
+	}
+
+	copy(text: string, said: string): void {
+		navigator.clipboard.writeText(text).then(
+			() => new Notice(said),
+			(error: unknown) => new Notice(error instanceof Error ? error.message : String(error)),
+		);
+	}
+}
+
+/** Electron's shell hands a link of another app's scheme to macOS, which opens that app; only the desktop app has it. */
+function desktopShell(): ElectronShell | null {
+	if (!Platform.isDesktopApp) return null;
+	return (window as unknown as { require: (id: string) => { shell: ElectronShell } }).require("electron").shell;
+}
+
+interface ElectronShell {
+	openExternal(url: string): Promise<void>;
 }
