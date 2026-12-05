@@ -3431,7 +3431,7 @@ function repeatOf(items, today) {
   const holder = items.find((item2) => item2.repeatable) ?? items[0];
   return { repeat: sharedRule(items), repeatDay: holder?.repeatDay ?? today };
 }
-function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = [], places = ENTRY_PLACES, assistant = false) {
+function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = [], places = ENTRY_PLACES, assistant = false, discuss = null) {
   const sections = menuSections(items, offer, of);
   const statusFor = statusTasks(items, of, froms);
   const project = menuProject(items, projects);
@@ -3459,14 +3459,15 @@ function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], 
     subtaskOnStep: of.kind === "task" && COLUMNS2.has(of.from) && statusFor[0] !== items[0],
     reminders: edits.includes("reminder") ? REMINDER_KINDS.map((kind) => ({ kind, checked: kind === items[0].reminder })) : [],
     repeat: repeatRow(sharedRule(items)),
-    remove: offered2.has("delete") ? { confirm: layout.some((g) => g.actions.some((a) => a.id === "delete" && a.asks)) } : null
+    remove: offered2.has("delete") ? { confirm: layout.some((g) => g.actions.some((a) => a.id === "delete" && a.asks)) } : null,
+    discuss
   };
 }
-function oneTaskMenu(item2, today, labels, offer, from, projects = [], placement, places = ENTRY_PLACES, assistant = false) {
-  return taskMenu([item2], today, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places, assistant);
+function oneTaskMenu(item2, today, labels, offer, from, projects = [], placement, places = ENTRY_PLACES, assistant = false, discuss = null) {
+  return taskMenu([item2], today, labels, offer, { kind: "task", from }, projects, [], placement ? [placement] : [], places, assistant, discuss);
 }
-function bulkMenuOf(items, today, labels, offer, projects = [], froms = [], placements = [], places = ENTRY_PLACES) {
-  return taskMenu(items, today, labels, offer, { kind: "bulk" }, projects, froms, placements, places);
+function bulkMenuOf(items, today, labels, offer, projects = [], froms = [], placements = [], places = ENTRY_PLACES, discuss = null) {
+  return taskMenu(items, today, labels, offer, { kind: "bulk" }, projects, froms, placements, places, false, discuss);
 }
 function carriedWith(lifted2, picked2) {
   const id = keyId(lifted2);
@@ -9848,6 +9849,100 @@ function snippetParts(text, found) {
   return matchParts(ELLIPSIS + text.slice(cut), shifted);
 }
 
+// core/application/discussInClaude.ts
+var DISCUSS_COMMAND = "/unstick-tasks";
+var PROMPT_LIMIT = 14e3;
+var WORDS2 = {
+  label: "Discuss in Claude",
+  icon: "sparkles",
+  open: { id: "open", label: "Open in Claude", icon: "openFile" },
+  copy: { id: "copy", label: "Copy prompt", icon: "description" },
+  copied: "Prompt copied",
+  today: "Today"
+};
+var INDENT = "   ";
+var STEP_INDENT = "      ";
+var CUT = "…";
+var PLACE_ORDER = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 4, now: 5, date: 6 };
+var SECTION_ORDER2 = ["inbox", "backlog", "soonFar", "soon", "soonNear", "now", "done"];
+function claudeLink(folder, prompt) {
+  return `claude://code/new?folder=${encodeURIComponent(folder)}&q=${encodeURIComponent(prompt)}`;
+}
+function whereOf(placement, places) {
+  if (placement.kind === "now") return WORDS2.today;
+  if (placement.kind === "date") return dayTitle(placement.date, "other", places.today);
+  return places.listName(placement.kind);
+}
+function byFile(a, b) {
+  const section = SECTION_ORDER2.indexOf(a.key.section) - SECTION_ORDER2.indexOf(b.key.section);
+  if (section !== 0) return section;
+  if (a.key.index !== b.key.index) return a.key.index - b.key.index;
+  const depth = Math.min(a.key.path.length, b.key.path.length);
+  for (let i = 0; i < depth; i++) if (a.key.path[i] !== b.key.path[i]) return a.key.path[i] - b.key.path[i];
+  return a.key.path.length - b.key.path.length;
+}
+function discussTasks(items, places) {
+  const open = items.filter((item2, i) => item2.open && items.findIndex((other) => other.id === item2.id) === i);
+  const kept = open.filter((item2) => !open.some((other) => other !== item2 && isUnder(item2.key, other.key)));
+  const placed = kept.map((item2) => ({ item: item2, placement: places.placement(item2) }));
+  placed.sort((a, b) => {
+    const kind = PLACE_ORDER[a.placement.kind] - PLACE_ORDER[b.placement.kind];
+    if (kind !== 0) return kind;
+    const day = a.placement.kind === "date" && b.placement.kind === "date" ? a.placement.date < b.placement.date ? -1 : a.placement.date > b.placement.date ? 1 : 0 : 0;
+    return day !== 0 ? day : byFile(a.item, b.item);
+  });
+  return placed.map(({ item: item2, placement }) => ({ item: item2, where: whereOf(placement, places) }));
+}
+function descriptionLines2(item2) {
+  return (item2.description ?? "").split("\n").filter((line) => line.trim() !== "");
+}
+function stepLines(item2, next, depth = 0) {
+  return item2.subtasks.flatMap((sub) => [`${STEP_INDENT}${"   ".repeat(depth)}- ${sub.title}${sub.id === next?.id ? " (next)" : ""}`, ...stepLines(sub, next, depth + 1)]);
+}
+function taskBlock(task, n, cut) {
+  const { item: item2 } = task;
+  const where = [task.where, ...item2.projects.map((p) => `project ${p.name}`)];
+  if (item2.labels.length > 0) where.push(`${item2.labels.length === 1 ? "label" : "labels"} ${item2.labels.map((l) => l.name).join(", ")}`);
+  const lines = [`${n}. ${item2.title}`, `${INDENT}Where: ${where.join(", ")}`];
+  if (item2.isSubtask && item2.parentText !== null) lines.push(`${INDENT}Part of: ${plainText(item2.parentText)}`);
+  const description = descriptionLines2(item2);
+  if (description.length > 0) {
+    const shown3 = cut && description.length > 1 ? [`${description[0]}${CUT}`] : description;
+    lines.push(`${INDENT}Description:`, ...shown3.map((line) => `${STEP_INDENT}${line}`));
+  }
+  const steps = stepLines(item2, item2.collapsed ? item2.card.step : null);
+  if (steps.length > 0) lines.push(`${INDENT}Subtasks:`, ...steps);
+  return lines.join("\n");
+}
+function moreLine(left) {
+  return `${CUT}and ${left} more ${left === 1 ? "task" : "tasks"}`;
+}
+function discussPrompt(tasks, limit = PROMPT_LIMIT) {
+  const cut = tasks.map(() => false);
+  const text = (count) => {
+    const blocks = tasks.slice(0, count).map((task, i) => taskBlock(task, i + 1, cut[i]));
+    const more = count < tasks.length ? [moreLine(tasks.length - count)] : [];
+    return [`${DISCUSS_COMMAND}
+`, ...blocks, ...more].join("\n");
+  };
+  let whole = text(tasks.length);
+  for (let i = tasks.length - 1; i >= 0 && whole.length > limit; i--) {
+    cut[i] = true;
+    whole = text(tasks.length);
+  }
+  for (let count = tasks.length - 1; count >= 1 && whole.length > limit; count--) whole = text(count);
+  return whole.length > limit ? `${whole.slice(0, limit - CUT.length)}${CUT}` : whole;
+}
+function menuDiscuss(items, places, host) {
+  if (host === null) return null;
+  const tasks = discussTasks(items, places);
+  if (tasks.length === 0) return null;
+  const prompt = discussPrompt(tasks);
+  const link = host.folder === null ? null : claudeLink(host.folder, prompt);
+  const rows = link === null ? [WORDS2.copy] : [WORDS2.open, WORDS2.copy];
+  return { label: WORDS2.label, icon: WORDS2.icon, prompt, link, rows, copied: WORDS2.copied };
+}
+
 // core/application/TimelineSpans.ts
 function droppedSpan(start2, durationMin) {
   return clampSlot(start2, durationMin === null ? null : start2 + durationMin);
@@ -10006,7 +10101,7 @@ function slotted(item2) {
   return { slot: item2.slot, open: item2.open };
 }
 var TaskReads = class {
-  constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows, labelPrefixes = true, assistant = () => false) {
+  constructor(rules, settings, clock, source = NO_PROJECT_SOURCE, rows, labelPrefixes = true, assistant = () => false, discussHost = () => null) {
     this.rules = rules;
     this.settings = settings;
     this.clock = clock;
@@ -10014,6 +10109,7 @@ var TaskReads = class {
     this.rows = rows;
     this.labelPrefixes = labelPrefixes;
     this.assistant = assistant;
+    this.discussHost = discussHost;
     /** A funnel list's column title: its name; the day's list draws the day's own. */
     this.columnTitle = (list) => list === "day" ? null : this.listName(list);
   }
@@ -10452,11 +10548,15 @@ var TaskReads = class {
   }
   menu(item2, from, screen) {
     const offer = menuOffer([from], screen, (column, date) => this.columnSections(column, date));
-    return oneTaskMenu(item2, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item2), entryPlaces(this.split()), this.assistant());
+    return oneTaskMenu(item2, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item2), entryPlaces(this.split()), this.assistant(), this.discuss([item2], screen.today));
   }
   bulkMenu(picked2, screen) {
     const offer = menuOffer(picked2.map((p) => p.from), screen, (column, date) => this.columnSections(column, date));
-    return bulkMenuOf(picked2.map((p) => p.item), screen.today, this.labelLevels(), offer, this.projectChoices(screen), picked2.map((p) => p.from), picked2.map((p) => this.placementOf(p.item)), entryPlaces(this.split()));
+    return bulkMenuOf(picked2.map((p) => p.item), screen.today, this.labelLevels(), offer, this.projectChoices(screen), picked2.map((p) => p.from), picked2.map((p) => this.placementOf(p.item)), entryPlaces(this.split()), this.discuss(picked2.map((p) => p.item), screen.today));
+  }
+  /** A menu's Discuss in Claude for its own tasks (a folded card's whole task), its places named as Max sees them. */
+  discuss(items, today) {
+    return menuDiscuss(items, { placement: (item2) => this.placementOf(item2), listName: (list) => this.listName(list), today }, this.discussHost());
   }
   carried(lifted2, picked2) {
     return carriedWith(lifted2, picked2);
@@ -11225,7 +11325,7 @@ var SnapshotReader = class _SnapshotReader {
 
 // core/application/TaskServiceImpl.ts
 var TaskServiceImpl = class {
-  constructor(store, settings, clock, history = null, legacyProjects = NO_PROJECTS, projectsScreenStore = memoryProjectsScreen(), identity = new TaskIdentity(), drawsRows, assistant = () => false) {
+  constructor(store, settings, clock, history = null, legacyProjects = NO_PROJECTS, projectsScreenStore = memoryProjectsScreen(), identity = new TaskIdentity(), drawsRows, assistant = () => false, discussHost = () => null) {
     this.store = store;
     this.settings = settings;
     this.history = history;
@@ -11239,7 +11339,7 @@ var TaskServiceImpl = class {
     /** The document the topic's tasks were last followed in; null until the first read, which finds them again by their lines. */
     this.topicDoc = null;
     this.rules = new TaskRules(settings, clock, identity, true, { list: () => legacyProjects.list(), ready: () => legacyProjects.ready?.() ?? true });
-    this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows, true, assistant);
+    this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows, true, assistant, discussHost);
     this.writes = new TaskWrites(this.rules, this.reads);
     this.dropGesture();
   }
@@ -11982,7 +12082,7 @@ function composeCore(ports) {
   const identity = new TaskIdentity();
   const undo = new UndoHistory(ports.tasksFile, identity);
   const servesTask = () => assistant.offers("task").length > 0;
-  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask);
+  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask, () => ports.isPhone() ? null : { folder: ports.vaultFolder?.() ?? null });
   const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
   const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker, ports.timers);
   const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });
