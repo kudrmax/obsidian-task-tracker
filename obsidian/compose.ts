@@ -68,7 +68,7 @@ export function createServices(app: App, host: ServicesHost, settings: SettingsS
 		feeds: [googleFeed],
 		work,
 		isPhone: () => host.shortcuts.isPhone,
-		vaultFolder: () => (app.vault.adapter instanceof FileSystemAdapter ? app.vault.adapter.getBasePath() : null),
+		vaultFolder: () => (Platform.isDesktopApp && app.vault.adapter instanceof FileSystemAdapter ? app.vault.adapter.getBasePath() : null),
 		projects,
 		projectsScreen: new LocalProjectsScreenStore(app),
 		models: hostModels(app, host.pluginDir),
