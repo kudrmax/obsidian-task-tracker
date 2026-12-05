@@ -1,4 +1,5 @@
 import { firstStepProjects, firstStepScreen } from "./firstStepTyping";
+import type { DiscussHost } from "./discussInClaude";
 import type { TaskScreen } from "../domain/Days";
 import type { LocalDate, ReminderKind, SectionKey, Slot, TaskStatus } from "../domain/Task";
 import type { TaskDocument } from "../domain/TaskDocument";
@@ -129,9 +130,11 @@ export class TaskServiceImpl implements TaskService {
 		drawsRows: boolean,
 		/** The assistant serves a model for a task's menu: AI first step is offered (`composeCore`); never where left out. */
 		assistant: () => boolean = () => false,
+		/** Where Discuss in Claude opens Claude Code (`composeCore`); null where it runs none, as when left out. */
+		discussHost: () => DiscussHost | null = () => null,
 	) {
 		this.rules = new TaskRules(settings, clock, identity, true, { list: () => legacyProjects.list(), ready: () => legacyProjects.ready?.() ?? true });
-		this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows, true, assistant);
+		this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows, true, assistant, discussHost);
 		this.writes = new TaskWrites(this.rules, this.reads);
 		this.dropGesture();
 	}

@@ -23,10 +23,14 @@ export interface CorePortServices {
 	readonly more?: MoreAssistant;
 }
 
-/** The tasks file at a task's line (Open in Obsidian, F126), Apple's Calendar at an event (Open in Calendar). */
+/** The tasks file at a task's line (Open in Obsidian, F126), Apple's Calendar at an event (Open in Calendar), Discuss in Claude's link and prompt. */
 interface ScreenOpens {
 	line(line: number): void | Promise<void>;
 	event(event: CalendarEvent): void;
+	/** A link to another app (Discuss in Claude's `claude://`); absent where nothing opens one. */
+	link?(url: string): void;
+	/** `text` on the clipboard, then a notice saying `said`; absent where nothing copies. */
+	copy?(text: string, said: string): void;
 }
 
 /** Which «⋯» a row is in: the main screen's, or a project note's block's. */

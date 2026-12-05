@@ -2,7 +2,7 @@ import { memo, type ReactNode, useEffect, useMemo, useRef, useState } from "reac
 import type { IconName } from "../../shared/icons";
 import { MenuLayer, secondaryClick, useMenuFrom } from "../layers/Layers";
 import { monthGrid, monthOf, monthTitle } from "../layout/month";
-import type { ListPlaceId, MenuAction, MenuActionGroup, MenuStatusId, ReminderKind, RepeatChange, TaskMenuActionId, TaskMenuModel } from "../port";
+import type { ListPlaceId, MenuAction, MenuActionGroup, MenuDiscussRow, MenuStatusId, ReminderKind, RepeatChange, TaskMenuActionId, TaskMenuModel } from "../port";
 import { type Asking, type BlockLook, layerOf, type Menu, useScreen, useScreenApi } from "../store";
 import { CardFace, type OnLink } from "./Card";
 import { useHost } from "./host";
@@ -41,6 +41,8 @@ interface MenuSteps {
 	actHere(action: MenuAction): void;
 	/** A tap on an assistant's row: the menu closes and its run starts on the menu's tasks, or stops. */
 	pressAssistant(id: string): void;
+	/** A row of Discuss in Claude's page: the menu closes and the link opens or the prompt is copied. */
+	pressDiscuss(row: MenuDiscussRow["id"]): void;
 	nameMenuProject(name: string): void;
 	menuRepeat(change: RepeatChange): void;
 	openFullFromMenu(): void;
@@ -235,14 +237,23 @@ export function taskGroups(layer: Menu, typing: boolean, model: TaskMenuModel, s
 			<Row key="back" label="Reminder" icon="chevronLeft" className="tc-menu-back" lead onPick={() => steps.menuPage("menu")} />,
 			<RowGroup key="kinds" rows={model.reminders.map((r) => ({ label: REMINDER_NAMES[r.kind], icon: r.checked ? "check" : undefined, choice: true, quiet: r.kind === "none", onPick: () => pick({ kind: "reminder", reminder: r.kind }) }))} />,
 		];
+	if (layer.page === "discuss" && model.discuss)
+		return [
+			<Row key="back" label={model.discuss.label} icon="chevronLeft" className="tc-menu-back" lead onPick={() => steps.menuPage("menu")} />,
+			<RowGroup key="discuss" rows={model.discuss.rows.map((row) => ({ label: row.label, ...(isIconName(row.icon) ? { icon: row.icon } : {}), onPick: () => steps.pressDiscuss(row.id) }))} />,
+		];
 	const asking = layer.asking;
 	const groups: ReactNode[] = [];
 	const tile = (action: Offered) => {
 		const look = lookOf(action);
 		return look ? [{ label: look.label, icon: look.icon, disabled: action.disabled, focus: layer.asked !== null && layer.asked === (action.status ?? (action.id === "delete" ? "delete" : null)), onPick: () => look.onPick(action, steps) }] : [];
 	};
-	/** The assistant's rows (Rephrase), last before Delete: drawn as «⋯»'s are, a spinning ring while its run on these tasks waits. */
-	const assistant = (model.assistant ?? []).length > 0 ? <RowGroup key="assistant" rows={(model.assistant ?? []).map((row) => ({ label: row.label, ...(row.running ? { busy: true } : isIconName(row.icon) ? { icon: row.icon } : {}), className: "tc-assistant-row", onPick: () => steps.pressAssistant(row.id) }))} /> : null;
+	/** The assistant's rows (Rephrase) and Discuss in Claude, last before Delete: drawn as «⋯»'s are, a spinning ring while its run on these tasks waits. */
+	const assistantRows = [
+		...(model.assistant ?? []).map((row) => ({ label: row.label, ...(row.running ? { busy: true } : isIconName(row.icon) ? { icon: row.icon } : {}), className: "tc-assistant-row", onPick: () => steps.pressAssistant(row.id) })),
+		...(model.discuss ? [{ label: model.discuss.label, ...(isIconName(model.discuss.icon) ? { icon: model.discuss.icon } : {}), className: "tc-assistant-row", onPick: () => steps.menuPage("discuss") }] : []),
+	];
+	const assistant = assistantRows.length > 0 ? <RowGroup key="assistant" rows={assistantRows} /> : null;
 	for (const { group, actions } of model.layout) {
 		if (group === "remove" && assistant) groups.push(assistant);
 		switch (group) {

@@ -6,7 +6,7 @@ import { labelsPrefix } from "../domain/Label";
 import { backlogList, dayList, inboxList, slottedOn, soonWithoutDate } from "../domain/queries";
 import { FuzzyQuery, lettersApart, matchParts, plainDescription, snippetParts, type TextMatch } from "../domain/search";
 import { plainText } from "../domain/TaskText";
-import type { PerList, PerSection, SoonPart } from "./contracts";
+import type { MenuDiscuss, PerList, PerSection, SoonPart } from "./contracts";
 import { isOpen, isSoon, type LocalDate, type SectionKey, type Slot } from "../domain/Task";
 import { descriptionMarkdown } from "../domain/description";
 import { flatten, type TaskDocument, type TaskEntry } from "../domain/TaskDocument";
@@ -44,6 +44,7 @@ import type {
 import type { BulkActionId, TaskMenuActionId } from "./taskActions";
 import { draftMarksOf } from "./marks";
 import { bulkMenuOf, carriedWith, menuOffer, oneTaskMenu } from "./menus";
+import { type DiscussHost, menuDiscuss } from "./discussInClaude";
 import { listView, NO_SECTION_ID, offeredNames, type SectionOffer, shownSections } from "./sections";
 import { funnelRank, placeOfTask, type TaskPlace } from "./taskPlaces";
 import { samePlace } from "./taskKeys";
@@ -163,6 +164,8 @@ export class TaskReads {
 		private readonly labelPrefixes = true,
 		/** The assistant serves a model for a task's menu (AI first step); none where left out (the phone's door). */
 		private readonly assistant: () => boolean = () => false,
+		/** Where Discuss in Claude opens Claude Code; null where it runs none (the phone, the phone's door). */
+		private readonly discussHost: () => DiscussHost | null = () => null,
 	) {}
 
 	/** The projects of the tree read last, in its order: the Project page and the quick entry's Project button. */
@@ -669,12 +672,17 @@ export class TaskReads {
 
 	menu(item: TaskItem, from: MenuFrom, screen: MenuScreen): TaskMenuModel<TaskMenuActionId> {
 		const offer = menuOffer([from], screen, (column, date) => this.columnSections(column, date));
-		return oneTaskMenu(item, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()), this.assistant());
+		return oneTaskMenu(item, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()), this.assistant(), this.discuss([item], screen.today));
 	}
 
 	bulkMenu(picked: readonly PickedTask[], screen: MenuScreen): TaskMenuModel<BulkActionId> {
 		const offer = menuOffer(picked.map((p) => p.from), screen, (column, date) => this.columnSections(column, date));
-		return bulkMenuOf(picked.map((p) => p.item), screen.today, this.labelLevels(), offer, this.projectChoices(screen), picked.map((p) => p.from), picked.map((p) => this.placementOf(p.item)), entryPlaces(this.split()));
+		return bulkMenuOf(picked.map((p) => p.item), screen.today, this.labelLevels(), offer, this.projectChoices(screen), picked.map((p) => p.from), picked.map((p) => this.placementOf(p.item)), entryPlaces(this.split()), this.discuss(picked.map((p) => p.item), screen.today));
+	}
+
+	/** A menu's Discuss in Claude for its own tasks (a folded card's whole task), its places named as Max sees them. */
+	private discuss(items: readonly TaskItem[], today: LocalDate): MenuDiscuss | null {
+		return menuDiscuss(items, { placement: (item) => this.placementOf(item), listName: (list) => this.listName(list), today }, this.discussHost());
 	}
 
 	carried(lifted: TaskKey, picked: readonly TaskKey[]): readonly TaskKey[] {

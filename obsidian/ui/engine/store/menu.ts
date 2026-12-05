@@ -1,4 +1,4 @@
-import type { EntryPort, ListId, MenuAction, MenuFrom, MenuPort, RepeatChange, ScreenData, ScreenReads, SectionNameEnd } from "../port";
+import type { EntryPort, ListId, MenuAction, MenuDiscussRow, MenuFrom, MenuPort, RepeatChange, ScreenData, ScreenReads, SectionNameEnd } from "../port";
 import { share } from "./share";
 import { type Anchor, type Asking, type Layer, layerOf, type Menu, type MenuPage, menuLayer, NO_ANCHOR, restateLayer, shutLayer } from "./layers";
 import { type Kit, NO_ENTRY, type Screen } from "./kit";
@@ -127,6 +127,8 @@ export interface MenuActions {
 	openFullFromMenu(): void;
 	/** An assistant's row of a task's menu or of the picked tasks' (Rephrase): the menu closes (Select tasks ends) and the run starts on its tasks, or stops while it runs. */
 	pressAssistant(id: string): void;
+	/** A row of Discuss in Claude's page: the menu closes (Select tasks ends) and the host opens the link or copies the prompt. */
+	pressDiscuss(row: MenuDiscussRow["id"]): void;
 }
 
 /** The store's menu part, over its port and the store's one way to change and to write (`Kit`). */
@@ -212,6 +214,14 @@ export function menuSlice(kit: Kit<MenuPort & EntryPort & ScreenReads>, repeat: 
 			set(closed(get()));
 			if (many) get().clearPicks();
 			port.pressAssistant(id, many ?? [layer.id], many !== null, layer.from, get().dayOffset);
+		},
+		pressDiscuss(row) {
+			const layer = menuNow();
+			if (layer?.model.kind !== "task" || !layer.model.discuss) return;
+			const discuss = layer.model.discuss;
+			set(closed(get()));
+			if (layer.many) get().clearPicks();
+			port.discuss(discuss, row);
 		},
 		layerGone() {
 			const run = picked;

@@ -42,6 +42,11 @@ export interface CorePorts {
 	readonly models?: HostModels;
 	/** The host draws the Rows view mode: offered and kept only where it does (Decision 176): the iPhone app, not the plugin. */
 	readonly drawsRows: boolean;
+	/**
+	 * The vault's absolute folder, where Discuss in Claude opens a Claude Code session (Obsidian's file system adapter's
+	 * base path); null or left out for a vault without one: only Copy prompt. Never asked on the phone (`isPhone`).
+	 */
+	readonly vaultFolder?: () => string | null;
 	/** The conflict copies Sync left beside the tasks file and the file's saved history; none when left out. */
 	readonly conflictFiles?: ConflictFiles;
 }
@@ -65,7 +70,7 @@ export function composeCore(ports: CorePorts): Core {
 	const undo = new UndoHistory(ports.tasksFile, identity);
 	/** A task's menu offers AI first step while the assistant serves a model for it: asked of the assistant made below. */
 	const servesTask = (): boolean => assistant.offers("task").length > 0;
-	const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask);
+	const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask, () => (ports.isPhone() ? null : { folder: ports.vaultFolder?.() ?? null }));
 	const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
 	const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker, ports.timers);
 	const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });

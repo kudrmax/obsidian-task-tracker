@@ -1,4 +1,4 @@
-import { Notice, Platform, type App } from "obsidian";
+import { FileSystemAdapter, Notice, Platform, type App } from "obsidian";
 import { calendarPath } from "../core/application/calendarFile";
 import { composeCore, type Core } from "../core/application/composeCore";
 import { tasksFilePath } from "../core/application/documentText";
@@ -68,6 +68,7 @@ export function createServices(app: App, host: ServicesHost, settings: SettingsS
 		feeds: [googleFeed],
 		work,
 		isPhone: () => host.shortcuts.isPhone,
+		vaultFolder: () => (Platform.isDesktopApp && app.vault.adapter instanceof FileSystemAdapter ? app.vault.adapter.getBasePath() : null),
 		projects,
 		projectsScreen: new LocalProjectsScreenStore(app),
 		models: hostModels(app, host.pluginDir),
