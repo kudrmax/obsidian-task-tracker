@@ -131,7 +131,7 @@ TaskServiceImpl over the same text, as `tests/application/PhoneCalls.test.ts` ch
   `"On the 5th"`, `"Every 2 months on the 5th"`, `"Every 3 weeks after done"`; for a weekly schedule `value` is empty and
   `days` the weekdays (0 Monday) the row lights among the week's letters (`REPEAT_WORDS.weekdays[i].letter`); empty and
   null for no rule and in the bulk menu.
-- A menu's `discuss` (`MenuDiscuss`, Discuss in Claude, issue #86) is always `null` through the door: Claude Code runs on
+- A menu's `handoffs` (`MenuHandoff`, Discuss in Claude, issue #86) are always empty through the door: Claude Code runs on
   the Mac only, so the app never draws the row.
 - `tasks.createInPlace(text, place, repeat?, labels?, project?)` and `tasks.createWithId(…, project?)`:
   `project` is the task's own project (its name, `null` for none); a subtask's place takes none. The quick entry's

@@ -707,28 +707,30 @@ export interface MenuReminder {
 	readonly checked: boolean;
 }
 
-/** A row of Discuss in Claude's page: `open` opens `MenuDiscuss.link`, `copy` puts `MenuDiscuss.prompt` on the clipboard. */
-export interface MenuDiscussRow {
+/** A row of a hand-off's page: `open` opens `MenuHandoff.link`, `copy` puts `MenuHandoff.prompt` on the clipboard. */
+export interface MenuHandoffRow {
 	readonly id: "open" | "copy";
 	readonly label: string;
 	readonly icon: string;
 }
 
 /**
- * Discuss in Claude (issue #86): a row of the assistant's group, last before Delete, whose page is `rows`. It runs no
- * model: Open in Claude opens `link` (a new Claude Code session in the vault, `prompt` in its composer), Copy prompt
+ * A hand-off of the menu's tasks to Claude Code (`CLAUDE_HANDOFFS`; Discuss in Claude, issue #86): a row of the
+ * assistant's group, last before Delete, whose page is `rows`. It runs no model: Open in Claude opens `link` (a new Claude Code session in the vault, `prompt` in its composer), Copy prompt
  * copies `prompt` and shows `copied`; either closes the menu.
  */
-export interface MenuDiscuss {
+export interface MenuHandoff {
+	/** The hand-off's id in `CLAUDE_HANDOFFS`: its page's. */
+	readonly id: string;
 	/** «Discuss in Claude»: the row and its page's back row. */
 	readonly label: string;
 	readonly icon: string;
-	/** The prompt for the menu's tasks (`/unstick-tasks`, then each task), at most `PROMPT_LIMIT` characters. */
+	/** The prompt for the menu's tasks (the hand-off's command, then each task), at most `PROMPT_LIMIT` characters. */
 	readonly prompt: string;
 	/** `claude://code/new?folder=…&q=…`; null where the vault has no folder, and then `rows` has only Copy prompt. */
 	readonly link: string | null;
 	/** Open in Claude (with a `link`), then Copy prompt. */
-	readonly rows: readonly MenuDiscussRow[];
+	readonly rows: readonly MenuHandoffRow[];
 	/** The notice after Copy prompt: «Prompt copied». */
 	readonly copied: string;
 }
@@ -882,8 +884,8 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	readonly repeat: RepeatRow;
 	/** Delete, offered on every task (null: not offered); it asks first in one task's menu, the bulk menu's Delete N tasks writes at once. */
 	readonly remove: { readonly confirm: boolean } | null;
-	/** Discuss in Claude, drawn after the assistant's rows: on the Mac while one of the menu's tasks is open; null where not offered (the phone). */
-	readonly discuss: MenuDiscuss | null;
+	/** The hand-offs to Claude (Discuss in Claude), drawn after the assistant's rows: on the Mac while one of the menu's tasks is open; none where not offered (the phone). */
+	readonly handoffs: readonly MenuHandoff[];
 }
 
 /** The tasks the screen shows for a day: its column and timeline, the other lists, their sections and what the menus offer. */

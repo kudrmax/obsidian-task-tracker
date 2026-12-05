@@ -22,11 +22,11 @@ describe("Discuss in Claude (issue #86)", () => {
 		const { source, store, stop } = await screen();
 		const [a] = inbox(source.port);
 		store.getState().openMenu(a);
-		const discuss = menuModel(store)!.discuss!;
+		const discuss = menuModel(store)!.handoffs![0];
 		expect(discuss.label).toBe("Discuss in Claude");
 		expect(discuss.rows.map((row) => row.id)).toEqual(["copy"]);
-		store.getState().menuPage("discuss");
-		store.getState().pressDiscuss("copy");
+		store.getState().menuPage(`handoff:${discuss.id}`);
+		store.getState().pressHandoff(discuss.id, "copy");
 		expect(layerOf(store.getState().layers, "menu")).toBeNull();
 		expect(source.opened()).toEqual([`copy ${discuss.prompt}`]);
 		expect(discuss.prompt.startsWith("/unstick-tasks")).toBe(true);
@@ -39,8 +39,8 @@ describe("Discuss in Claude (issue #86)", () => {
 		store.getState().tapPick(a, "inbox", { mod: true, shift: false });
 		store.getState().tapPick(b, "inbox", { mod: true, shift: false });
 		store.getState().openBulk();
-		const discuss = menuModel(store)!.discuss!;
-		store.getState().pressDiscuss("copy");
+		const discuss = menuModel(store)!.handoffs![0];
+		store.getState().pressHandoff(discuss.id, "copy");
 		expect(store.getState().picked).toEqual([]);
 		expect(source.opened()).toEqual([`copy ${discuss.prompt}`]);
 		stop();

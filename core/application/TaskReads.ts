@@ -6,7 +6,7 @@ import { labelsPrefix } from "../domain/Label";
 import { backlogList, dayList, inboxList, slottedOn, soonWithoutDate } from "../domain/queries";
 import { FuzzyQuery, lettersApart, matchParts, plainDescription, snippetParts, type TextMatch } from "../domain/search";
 import { plainText } from "../domain/TaskText";
-import type { MenuDiscuss, PerList, PerSection, SoonPart } from "./contracts";
+import type { MenuHandoff, PerList, PerSection, SoonPart } from "./contracts";
 import { isOpen, isSoon, type LocalDate, type SectionKey, type Slot } from "../domain/Task";
 import { descriptionMarkdown } from "../domain/description";
 import { flatten, type TaskDocument, type TaskEntry } from "../domain/TaskDocument";
@@ -44,7 +44,7 @@ import type {
 import type { BulkActionId, TaskMenuActionId } from "./taskActions";
 import { draftMarksOf } from "./marks";
 import { bulkMenuOf, carriedWith, menuOffer, oneTaskMenu } from "./menus";
-import { type DiscussHost, menuDiscuss } from "./discussInClaude";
+import { type DiscussHost, menuHandoffs } from "./discussInClaude";
 import { listView, NO_SECTION_ID, offeredNames, type SectionOffer, shownSections } from "./sections";
 import { funnelRank, placeOfTask, type TaskPlace } from "./taskPlaces";
 import { samePlace } from "./taskKeys";
@@ -672,17 +672,17 @@ export class TaskReads {
 
 	menu(item: TaskItem, from: MenuFrom, screen: MenuScreen): TaskMenuModel<TaskMenuActionId> {
 		const offer = menuOffer([from], screen, (column, date) => this.columnSections(column, date));
-		return oneTaskMenu(item, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()), this.assistant(), this.discuss([item], screen.today));
+		return oneTaskMenu(item, screen.today, this.labelLevels(), offer, from, this.projectChoices(screen), this.placementOf(item), entryPlaces(this.split()), this.assistant(), this.handoffs([item], screen.today));
 	}
 
 	bulkMenu(picked: readonly PickedTask[], screen: MenuScreen): TaskMenuModel<BulkActionId> {
 		const offer = menuOffer(picked.map((p) => p.from), screen, (column, date) => this.columnSections(column, date));
-		return bulkMenuOf(picked.map((p) => p.item), screen.today, this.labelLevels(), offer, this.projectChoices(screen), picked.map((p) => p.from), picked.map((p) => this.placementOf(p.item)), entryPlaces(this.split()), this.discuss(picked.map((p) => p.item), screen.today));
+		return bulkMenuOf(picked.map((p) => p.item), screen.today, this.labelLevels(), offer, this.projectChoices(screen), picked.map((p) => p.from), picked.map((p) => this.placementOf(p.item)), entryPlaces(this.split()), this.handoffs(picked.map((p) => p.item), screen.today));
 	}
 
-	/** A menu's Discuss in Claude for its own tasks (a folded card's whole task), its places named as Max sees them. */
-	private discuss(items: readonly TaskItem[], today: LocalDate): MenuDiscuss | null {
-		return menuDiscuss(items, { placement: (item) => this.placementOf(item), listName: (list) => this.listName(list), today }, this.discussHost());
+	/** A menu's hand-offs to Claude for its own tasks (a folded card's whole task), their places named as Max sees them. */
+	private handoffs(items: readonly TaskItem[], today: LocalDate): readonly MenuHandoff[] {
+		return menuHandoffs(items, { placement: (item) => this.placementOf(item), listName: (list) => this.listName(list), today }, this.discussHost());
 	}
 
 	carried(lifted: TaskKey, picked: readonly TaskKey[]): readonly TaskKey[] {

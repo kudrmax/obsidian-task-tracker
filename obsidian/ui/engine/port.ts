@@ -440,24 +440,25 @@ export interface TaskMenuModel {
 	readonly deleteLabel?: string;
 	/** The assistant's rows for these tasks (Rephrase), last before Delete, or Stop while its run on them waits; none where no model is served. */
 	readonly assistant?: readonly MoreRow[];
-	/** Discuss in Claude (issue #86): its row after the assistant's, its page's rows; absent where it isn't offered (the phone). */
-	readonly discuss?: MenuDiscuss;
+	/** The hand-offs to Claude (Discuss in Claude, issue #86): each a row after the assistant's, its page's rows; absent where none is offered (the phone). */
+	readonly handoffs?: readonly MenuHandoff[];
 }
 
-/** A row of Discuss in Claude's page: `open` opens the link, `copy` copies the prompt (the core's `MenuDiscussRow`). */
-export interface MenuDiscussRow {
+/** A row of a hand-off's page: `open` opens the link, `copy` copies the prompt (the core's `MenuHandoffRow`). */
+export interface MenuHandoffRow {
 	readonly id: "open" | "copy";
 	readonly label: string;
 	readonly icon: string;
 }
 
-/** Discuss in Claude as the core offers it (the core's `MenuDiscuss`): the row's and the back row's words, the page's rows, and what they open or copy. */
-export interface MenuDiscuss {
+/** A hand-off to Claude as the core offers it (the core's `MenuHandoff`): its id, the row's and the back row's words, the page's rows, and what they open or copy. */
+export interface MenuHandoff {
+	readonly id: string;
 	readonly label: string;
 	readonly icon: string;
 	readonly prompt: string;
 	readonly link: string | null;
-	readonly rows: readonly MenuDiscussRow[];
+	readonly rows: readonly MenuHandoffRow[];
 	readonly copied: string;
 }
 
@@ -893,8 +894,8 @@ export interface MenuPort {
 	actAll(ids: readonly string[], action: MenuAction, dayOffset: number): Promise<readonly (string | null)[]>;
 	/** A tap on an assistant's row of the menu of `ids` (one task's opened from `from`, or the picked tasks' when `many`) over the day `dayOffset`: its run starts on the tasks the menu shows (a folded card's step), or stops while it runs; its answer comes as the host shows it. */
 	pressAssistant(id: string, ids: readonly string[], many: boolean, from: MenuFrom, dayOffset: number): void;
-	/** A row of Discuss in Claude's page: the host opens `discuss.link` (`open`) or copies `discuss.prompt` and says `discuss.copied` (`copy`). */
-	discuss(discuss: MenuDiscuss, row: MenuDiscussRow["id"]): void;
+	/** A row of a hand-off's page: the host opens `handoff.link` (`open`) or copies `handoff.prompt` and says `handoff.copied` (`copy`). */
+	handoff(handoff: MenuHandoff, row: MenuHandoffRow["id"]): void;
 }
 
 /** The full-screen task: its levels, its notes, its subtasks' circles. */

@@ -1,5 +1,5 @@
 import { type AssistantTarget, keyId, listCardMenuFrom, RepeatPage as CoreRepeatPage, type RepeatRule, sectionNameEnd, StaleTaskError, type TaskActionId, type TaskItem, type TaskMenuModel as CoreMenuModel } from "../../core/application/contracts";
-import type { ListId, MenuAction, MenuDiscuss, MenuDiscussRow, MenuFrom, MenuModel, MenuPort, MoreRow, RepeatChange, RepeatPage, ScreenData, SectionNameEnd, TaskMenuModel } from "../ui/engine/port";
+import type { ListId, MenuAction, MenuHandoff, MenuHandoffRow, MenuFrom, MenuModel, MenuPort, MoreRow, RepeatChange, RepeatPage, ScreenData, SectionNameEnd, TaskMenuModel } from "../ui/engine/port";
 import type { CoreScreen } from "./CoreScreen";
 import { bulkMenuModelOf, menuModelOf, repeatPageEdited } from "./menuModel";
 
@@ -63,7 +63,7 @@ export class CoreMenus implements MenuPort {
 		const model = this.coreMenu(id, item, from, dayOffset);
 		if (!model) throw new Error(`no task ${id}`);
 		const drawn = menuModelOf(item, model, from === "calendar" ? item.subtasks.map((sub) => sub.id) : [], (list) => screen.core.tasks.listName(list), screen.core.days.today(), screen.core.days.firstDueDay());
-		return { ...drawn, assistant: this.assistantRows(model.statusTasks, false), ...(model.discuss && { discuss: model.discuss }) };
+		return { ...drawn, assistant: this.assistantRows(model.statusTasks, false), ...(model.handoffs.length > 0 && { handoffs: model.handoffs }) };
 	}
 
 	/** The core's ids stay through every write it makes (`TaskItem.id`): the task's own id, null once it is gone. */
@@ -81,7 +81,7 @@ export class CoreMenus implements MenuPort {
 		const { core } = this.screen;
 		const model = this.coreBulkMenu(items, dayOffset);
 		const drawn = bulkMenuModelOf(items.length, model, (list) => core.tasks.listName(list), core.days.today(), core.days.firstDueDay());
-		return { ...drawn, assistant: this.assistantRows(model.statusTasks, true), ...(model.discuss && { discuss: model.discuss }) };
+		return { ...drawn, assistant: this.assistantRows(model.statusTasks, true), ...(model.handoffs.length > 0 && { handoffs: model.handoffs }) };
 	}
 
 	/** The run's tasks are the menu's shown ones, as its rows were offered with (`statusTasks`: a folded card's step; Max, issue #71). */
@@ -90,10 +90,10 @@ export class CoreMenus implements MenuPort {
 		if (items.length > 0) this.screen.core.more?.tap(id, targetOf(items, many));
 	}
 
-	discuss(discuss: MenuDiscuss, row: MenuDiscussRow["id"]): void {
+	handoff(handoff: MenuHandoff, row: MenuHandoffRow["id"]): void {
 		const { opens } = this.screen.core;
-		if (row === "open" && discuss.link !== null) opens.link?.(discuss.link);
-		if (row === "copy") opens.copy?.(discuss.prompt, discuss.copied);
+		if (row === "open" && handoff.link !== null) opens.link?.(handoff.link);
+		if (row === "copy") opens.copy?.(handoff.prompt, handoff.copied);
 	}
 
 	/** The core's menu of one task opened from `from` (a task drawn in two parts By project goes by its row's card). */

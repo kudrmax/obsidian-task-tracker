@@ -1,5 +1,5 @@
 import { DEFAULT_LIST_SHARE, type FunnelModel, SWIPE_FLICK_SPEED, type Zoom, zoomAfterPinch, DIVIDER_SNAP, dividerAt, type DividerStop, endsSelection, LIST_WIDTHS, layoutShareAt, layoutWidths, type LayoutWidths, levelsBetween, liftedPicks, subtreeEnd, listShareOf, type ListWidths, listWidths, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, screenCardFrom, screenListColumn, screenListDoes, setPicking, tapPick, treeWidths, type AssistantOutcome, type CalendarPoll, type UndoOutcome, undoNotice, type ViewChoice, type ViewLayout, type ViewMode } from "../../core/application/contracts";
-import type { Answer, FunnelList, FunnelPlace, FunnelSpot, AnswerField, CarryEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, FoundGroup, FullEntryAt, FullTask, LevelRange, ListAbilities, ListId, MenuAction, MenuDiscuss, MenuDiscussRow, MenuFrom, MenuModel, MoreRow, Now, PlaceId, ProjectsData, RenameStart, RepeatChange, RepeatPage, Revealed, ScreenContext, ScreenData, ScreenPort, SectionNameEnd, ShownList, TaskMenuModel, TreeLanding } from "../ui/engine/port";
+import type { Answer, FunnelList, FunnelPlace, FunnelSpot, AnswerField, CarryEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, FoundGroup, FullEntryAt, FullTask, LevelRange, ListAbilities, ListId, MenuAction, MenuHandoff, MenuHandoffRow, MenuFrom, MenuModel, MoreRow, Now, PlaceId, ProjectsData, RenameStart, RepeatChange, RepeatPage, Revealed, ScreenContext, ScreenData, ScreenPort, SectionNameEnd, ShownList, TaskMenuModel, TreeLanding } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
 import { CoreFind } from "./CoreFind";
 import { CoreMenus } from "./CoreMenus";
@@ -315,8 +315,8 @@ export class CorePort implements ScreenPort {
 	pressAssistant(id: string, ids: readonly string[], many: boolean, from: MenuFrom, dayOffset: number): void {
 		this.menus.pressAssistant(id, ids, many, from, dayOffset);
 	}
-	discuss(discuss: MenuDiscuss, row: MenuDiscussRow["id"]): void {
-		this.menus.discuss(discuss, row);
+	handoff(handoff: MenuHandoff, row: MenuHandoffRow["id"]): void {
+		this.menus.handoff(handoff, row);
 	}
 
 	firstStepView(id: string, dayOffset: number): ScreenData {

@@ -1,12 +1,28 @@
 import type { Placement } from "../domain/Placement";
 import type { LocalDate, SectionKey } from "../domain/Task";
-import type { MenuDiscuss, MenuDiscussRow, TaskItem } from "./contracts";
+import type { MenuHandoff, MenuHandoffRow, TaskItem } from "./contracts";
 import { plainText } from "../domain/TaskText";
 import { dayTitle } from "./dayLabels";
 import { isUnder } from "./taskKeys";
 
-/** The vault's skill that leads the conversation: the prompt's first line. */
-export const DISCUSS_COMMAND = "/unstick-tasks";
+/**
+ * A hand-off of the menu's tasks to Claude Code in the vault: a row of the menu (`label`, `icon`) whose page opens a new
+ * session with the tasks or copies them, the prompt starting with `command` (a vault skill's slash command, or any
+ * leading instruction). Another hand-off is one more entry of `CLAUDE_HANDOFFS`: the prompt, the link, the page and the
+ * frontends' rows come with it.
+ */
+export interface ClaudeHandoff {
+	readonly id: string;
+	readonly label: string;
+	readonly icon: string;
+	readonly command: string;
+}
+
+/** The hand-offs a task's menu and the picked tasks' menu offer, in this order, after the assistant's rows. */
+export const CLAUDE_HANDOFFS: readonly ClaudeHandoff[] = [{ id: "unstick", label: "Discuss in Claude", icon: "sparkles", command: "/unstick-tasks" }];
+
+/** Discuss in Claude's command: the vault's skill `unstick-tasks` leads the conversation. */
+export const DISCUSS_COMMAND = CLAUDE_HANDOFFS[0].command;
 
 /**
  * The most characters of a prompt: what Claude Desktop keeps of a link's `q` (the decoded text, «Open Claude Desktop
@@ -33,8 +49,6 @@ export interface DiscussPlaces {
 }
 
 const WORDS = {
-	label: "Discuss in Claude",
-	icon: "sparkles",
 	open: { id: "open", label: "Open in Claude", icon: "openFile" },
 	copy: { id: "copy", label: "Copy prompt", icon: "description" },
 	copied: "Prompt copied",
@@ -124,12 +138,12 @@ function moreLine(left: number): string {
  * descriptions are cut to their first line with «…», the last task's first; then the last tasks are left out, a line
  * «…and N more tasks» in their place. A first task longer than the limit alone is cut off at it.
  */
-export function discussPrompt(tasks: readonly DiscussTask[], limit = PROMPT_LIMIT): string {
+export function discussPrompt(tasks: readonly DiscussTask[], limit = PROMPT_LIMIT, command = DISCUSS_COMMAND): string {
 	const cut = tasks.map(() => false);
 	const text = (count: number) => {
 		const blocks = tasks.slice(0, count).map((task, i) => taskBlock(task, i + 1, cut[i]));
 		const more = count < tasks.length ? [moreLine(tasks.length - count)] : [];
-		return [`${DISCUSS_COMMAND}\n`, ...blocks, ...more].join("\n");
+		return [`${command}\n`, ...blocks, ...more].join("\n");
 	};
 	let whole = text(tasks.length);
 	for (let i = tasks.length - 1; i >= 0 && whole.length > limit; i--) {
@@ -141,15 +155,17 @@ export function discussPrompt(tasks: readonly DiscussTask[], limit = PROMPT_LIMI
 }
 
 /**
- * The menu's Discuss in Claude, its page ready: offered where Claude Code runs (`host`, null on the phone) while one of
- * the menu's tasks is open, whether a model is chosen or not. Open in Claude only with the vault's folder.
+ * The menu's hand-offs to Claude, each its page ready: offered where Claude Code runs (`host`, null on the phone) while
+ * one of the menu's tasks is open, whether a model is chosen or not. Open in Claude only with the vault's folder.
  */
-export function menuDiscuss(items: readonly TaskItem[], places: DiscussPlaces, host: DiscussHost | null): MenuDiscuss | null {
-	if (host === null) return null;
+export function menuHandoffs(items: readonly TaskItem[], places: DiscussPlaces, host: DiscussHost | null, handoffs: readonly ClaudeHandoff[] = CLAUDE_HANDOFFS): readonly MenuHandoff[] {
+	if (host === null) return [];
 	const tasks = discussTasks(items, places);
-	if (tasks.length === 0) return null;
-	const prompt = discussPrompt(tasks);
-	const link = host.folder === null ? null : claudeLink(host.folder, prompt);
-	const rows: readonly MenuDiscussRow[] = link === null ? [WORDS.copy] : [WORDS.open, WORDS.copy];
-	return { label: WORDS.label, icon: WORDS.icon, prompt, link, rows, copied: WORDS.copied };
+	if (tasks.length === 0) return [];
+	return handoffs.map(({ id, label, icon, command }) => {
+		const prompt = discussPrompt(tasks, PROMPT_LIMIT, command);
+		const link = host.folder === null ? null : claudeLink(host.folder, prompt);
+		const rows: readonly MenuHandoffRow[] = link === null ? [WORDS.copy] : [WORDS.open, WORDS.copy];
+		return { id, label, icon, prompt, link, rows, copied: WORDS.copied };
+	});
 }
