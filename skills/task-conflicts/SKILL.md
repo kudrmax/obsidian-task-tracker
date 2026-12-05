@@ -41,7 +41,7 @@ had then («13 ноября в 18:00»), not today.
 1. Run `conflicts`. No copies: tell Max there are none and stop.
 2. Every copy with `stale: true`: move it to Obsidian's trash (`.trash/` at the vault's root, keep its name; never
    delete it). No question.
-3. `apply`: make each change in the tasks file by the recipes of `docs/plugin/agents.md` («Как править»), using
+3. `apply`: make each change in the tasks file by the recipes of `agents.md` («Как править») in the skill `obsidian-task-calendar`'s folder, using
    `now`'s `ref` and `task <ref>`'s `stored` to find the task's line:
    - `done`: `[ ]` to `[x]` (`wontDo`: `[-]`); `reopened`: back to `[ ]`.
    - `moved`: the date, time or place `copy` has, by the recipe for that move.

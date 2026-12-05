@@ -67,6 +67,9 @@ const IN_VAULT = [
 	["agent/obsidian-task-calendar.mjs", "obsidian-task-calendar/obsidian-task-calendar.mjs"],
 	["skills/obsidian-task-calendar/SKILL.md", "obsidian-task-calendar/SKILL.md"],
 	["skills/task-conflicts/SKILL.md", "task-conflicts/SKILL.md"],
+	["skills/discuss-stuck-tasks/SKILL.md", "discuss-stuck-tasks/SKILL.md"],
+	// The recipes the skills edit the tasks file by: the plugin's own page, one source.
+	["docs/plugin/agents.md", "obsidian-task-calendar/agents.md"],
 ];
 for (const [from, to] of IN_VAULT) {
 	const target = path.join(SKILLS_DIR, to);
