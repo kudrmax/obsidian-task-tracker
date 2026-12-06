@@ -1,4 +1,3 @@
-import type { TaskDraft } from "../../domain/Placement";
 import type { LocalDate } from "../../domain/Task";
 import type { MenuFrom, MenuScreen, PerSection, TaskCard, TaskItem, TaskKey, TaskMenuModel } from "../contracts";
 import { ownCard } from "../taskItems";
@@ -30,10 +29,8 @@ export interface AssistantTasks {
 	addContext(key: TaskKey, text: string): Promise<void>;
 	/** The task's title as typed, its labels kept (`TaskService.rename`): the task as it then stands, null when nothing was written. */
 	rename(key: TaskKey, text: string): Promise<TaskItem | null>;
-	/** A new last subtask of `parent` with the title `draft.text` (`TaskService.createSubtask`), one step to take back. */
-	createSubtask(parent: TaskKey, draft: TaskDraft): Promise<void>;
-	/** The task's subtasks folded away under its card, or shown again (`TaskService.toggleCollapsed`). */
-	toggleCollapsed(key: TaskKey): Promise<void>;
+	/** New last subtasks of the task (`TaskService.addSubtasks`): a folded task folded again after the last; one step to take back. */
+	addSubtasks(key: TaskKey, texts: readonly string[]): Promise<TaskItem | null>;
 	/** AI first step's answer written as First step is (`TaskService.firstStep`): the task's first subtask, the task folded; one step to take back. */
 	firstStep(key: TaskKey, text: string): Promise<void>;
 	/** The tasks an answer found for Max's topic shown, the topic over them (`TaskService.setTopicFilter`), on the device. */

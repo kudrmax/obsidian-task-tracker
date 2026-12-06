@@ -1,5 +1,6 @@
 import { isOpen, type LocalDate, type ReminderKind, type Slot, type TaskStatus } from "../domain/Task";
 import type { TaskDocument } from "../domain/TaskDocument";
+import type { DescriptionEdit } from "../domain/description";
 import type {
 	CreatedTask,
 	ProjectsDrop,
@@ -338,6 +339,14 @@ export class TaskWrites {
 	rename(s: Snapshot, key: TaskKey, text: string): Write<TaskItem | null> {
 		if (!this.rules.renameChanges(s.doc, key, text)) return { operation: null, answer: () => null };
 		return { operation: this.rules.rename(key, text), answer: (change) => change && this.reads.itemAt(change.after, key, s.today) };
+	}
+
+	addSubtasks(s: Snapshot, key: TaskKey, texts: readonly string[]): Write<TaskItem | null> {
+		return { operation: this.rules.addSubtasks(key, texts), answer: (change) => change && this.reads.itemAt(change.after, key, s.today) };
+	}
+
+	editDescription(key: TaskKey, edit: DescriptionEdit): Write<void> {
+		return nothing(this.rules.editDescription(key, edit));
 	}
 
 	setDescription(key: TaskKey, markdown: string): Write<void> {

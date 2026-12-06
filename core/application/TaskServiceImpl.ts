@@ -3,6 +3,7 @@ import type { DiscussHost } from "./discussInClaude";
 import type { TaskScreen } from "../domain/Days";
 import type { LocalDate, ReminderKind, SectionKey, Slot, TaskStatus } from "../domain/Task";
 import type { TaskDocument } from "../domain/TaskDocument";
+import type { DescriptionEdit } from "../domain/description";
 import type { LabelLevel } from "../settings";
 import {
 	TasksFileMissingError,
@@ -625,9 +626,17 @@ export class TaskServiceImpl implements TaskService {
 		return this.run(this.writes.setDescription(key, markdown));
 	}
 
-	/** A context line at the end of the task's description, one step to take back (`AssistantTasks`). */
+	/** A context line at the end of the task's description, one step to take back (`AssistantTasks`): `editDescription`'s context case. */
 	addContext(key: TaskKey, text: string): Promise<void> {
-		return this.run(this.writes.addContext(key, text));
+		return this.editDescription(key, { kind: "context", text });
+	}
+
+	editDescription(key: TaskKey, edit: DescriptionEdit): Promise<void> {
+		return this.run(this.writes.editDescription(key, edit));
+	}
+
+	async addSubtasks(key: TaskKey, texts: readonly string[]): Promise<TaskItem | null> {
+		return this.run(this.writes.addSubtasks(await this.snapshot(), key, texts));
 	}
 
 	remove(key: TaskKey): Promise<void> {

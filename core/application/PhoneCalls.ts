@@ -549,6 +549,8 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	rename: (c, [key, text]) => c.run(c.writes.rename(KEPT(c), key as A, text as string)),
 	fullTree: (c, [item]) => c.reads.fullTree(item as A),
 	setDescription: (c, [key, markdown]) => c.run(c.writes.setDescription(key as A, markdown as string)),
+	editDescription: (c, [key, edit]) => c.run(c.writes.editDescription(key as A, edit as A)),
+	addSubtasks: (c, [key, texts]) => c.run(c.writes.addSubtasks(KEPT(c), key as A, texts as A)),
 	remove: (c, [key]) => c.run(c.writes.remove(key as A)),
 	lineOf: (c, [key]) => c.ask(c.reads.lineOfRead(key as A)),
 	find: (c, [key, text]) => c.reads.find(KEPT(c), key as A, text as string),
@@ -1123,7 +1125,7 @@ export type DoorCoverage = { readonly space: string; readonly host: readonly str
 export const DOOR_COVERAGE: Readonly<Record<string, DoorCoverage>> = {
 	TaskService: { space: "tasks", host: HOST_TASK_METHODS, own: KEPT_TASK_NAMES },
 	DayService: { space: "days", host: HOST_DAY_METHODS, own: ["stepScreen"] },
-	UndoService: { space: "history", host: ["onChange"] },
+	UndoService: { space: "history", host: ["onChange", "together"] },
 	CalendarService: { space: "calendars", host: HOST_CALENDAR_METHODS, own: PHONE_CALENDAR_METHODS },
 	SettingsService: { space: "settings", host: HOST_SETTINGS_METHODS },
 	ScreenSettingsStore: { space: "screenSettings", host: ["onChange"] },

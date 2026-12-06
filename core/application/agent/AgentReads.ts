@@ -4,6 +4,7 @@ import {
 	type CalendarService,
 	cardDue,
 	type Clock,
+	type DescriptionTrace,
 	type DayEvents,
 	type DayService,
 	labelTitle,
@@ -75,6 +76,10 @@ export interface AgentServices {
 	readonly conflictRules: ConflictRules;
 	/** The same answers over a text instead of the tasks file, at a moment: a conflict copy or a saved version, at its own time. */
 	readonly readerOf: (text: string, at: Date) => AgentReads;
+	/** The work trace's summary of a description (`descriptionTrace`), the core's own reading of its blocks. */
+	readonly traceOf: (description: string | null) => DescriptionTrace | null;
+	/** A title as an agent's memory compares it (`titleKey`). */
+	readonly titleKey: (title: string) => string;
 }
 
 /** The screen's project filter as the program is asked for it: a project by name (`--project`), or No project (`--no-project`). */
@@ -429,6 +434,7 @@ export class AgentReads {
 			labels: item.labels.map((label) => labelTitle(label.name)),
 			repeat: mapNull(item.repeat, repeatSentence),
 			description: item.description,
+			trace: mapNull(this.s.traceOf(item.description), (trace) => trace),
 			descHash: descHash(item.description ?? undefined),
 			progress: item.progress,
 			collapsed: item.collapsed,

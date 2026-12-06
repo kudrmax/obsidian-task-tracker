@@ -1,6 +1,6 @@
 import type { UndoOutcome, UndoService } from "./contracts";
 import type { TaskFileStore } from "./ports";
-import { UndoSteps, type UndoWay } from "./UndoSteps";
+import { type UndoState, UndoSteps, type UndoWay } from "./UndoSteps";
 import type { PatchIds } from "../domain/TextPatch";
 import type { TaskIdentity } from "./TaskIdentity";
 
@@ -14,16 +14,27 @@ interface Joined {
 
 /** The tasks file's changes the plugin made, kept while it runs: each step back takes one back over the file as it is now. */
 export class UndoHistory implements UndoService {
-	private readonly steps = new UndoSteps();
+	private readonly steps: UndoSteps;
 	private readonly listeners = new Set<() => void>();
 	/** While `together` runs: the writes joined so far, from the first one's before to the last one's after. */
 	private joined: { run: Joined | null } | null = null;
 
-	/** `identity`, the tasks' identity the task service keeps: a step gives each task it brings back the id it had. */
+	/**
+	 * `identity`, the tasks' identity the task service keeps: a step gives each task it brings back the id it had. `start`,
+	 * the steps a host kept (the agents' program's journaled pack); none when left out.
+	 */
 	constructor(
 		private readonly store: TaskFileStore,
 		private readonly identity: TaskIdentity | null = null,
-	) {}
+		start?: UndoState,
+	) {
+		this.steps = new UndoSteps(start);
+	}
+
+	/** The steps as plain data, as a host keeps them. */
+	get state(): UndoState {
+		return this.steps.state;
+	}
 
 	/** A change the plugin just made: a new step, and nothing left to do again. `ids`, who the tasks were on each side. */
 	record(before: string, after: string, ids?: PatchIds): void {

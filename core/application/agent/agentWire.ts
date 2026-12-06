@@ -45,6 +45,8 @@ export interface WireTask {
 	readonly description?: string;
 	/** 8 hex digits of the description as given here (`""` for none): `--desc` names the description read by it. Not on `--brief`. */
 	readonly descHash?: string;
+	/** The work trace of `work-on-task-with-agent` in its description: any dialog, how many results, where it stopped. Brief too. */
+	readonly trace?: { readonly dialogs?: true; readonly results?: number; readonly stopped?: string };
 	readonly progress?: { readonly done: number; readonly total: number };
 	readonly collapsed?: boolean;
 	readonly nextStep?: WireStep;

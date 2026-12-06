@@ -104,4 +104,12 @@ describe("refs", () => {
 		expect((await run(vault, ["task", "--brief", talk.ref])).answer.error.code).toBe("badArgument");
 		expect((await run(vault, ["search", "talk", "--brief"])).answer.groups[0].tasks[0]).not.toHaveProperty("subtasks");
 	});
+
+	it("trace: the core's reading of the work trace, on brief and full reads alike", async () => {
+		const vault = makeVault({ tasks: TASKS.replace("\tKeep it short.", "\tKeep it short.\n\t- Результаты:\n\t\t- [[Report - research]]\n\t- Остановился: the outline") });
+		for (const argv of [["all", "--brief"], ["all"]]) {
+			const report = (await run(vault, argv)).answer.tasks.find((t: { title: string }) => t.title === "Write report");
+			expect(report.trace).toEqual({ results: 1, stopped: "the outline" });
+		}
+	});
 });

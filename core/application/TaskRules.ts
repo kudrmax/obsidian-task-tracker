@@ -1,4 +1,5 @@
 import type { DayBoundary } from "../domain/DayBoundary";
+import type { DescriptionEdit } from "../domain/description";
 import { dayColumn } from "../domain/Days";
 import { normalize } from "../domain/normalize";
 import * as ops from "../domain/operations";
@@ -319,6 +320,13 @@ export class TaskRules {
 		return (doc) => ops.firstStep(doc, this.entryOf(doc, key), text);
 	}
 
+	/** New last subtasks of the task, in order, the task folded again when it was; null when every text is blank. */
+	addSubtasks(key: TaskKey, texts: readonly string[]): Operation | null {
+		const typed = texts.filter((text) => !this.isBlank(text));
+		if (typed.length === 0) return null;
+		return (doc, today) => ops.addSubtasks(doc, this.entryOf(doc, key), typed, today);
+	}
+
 	/** Subtask on a folded card: `text` the last subtask of the step it shows, the card still folded; null for a blank text. */
 	stepSubtask(key: TaskKey, text: string): Operation | null {
 		if (this.isBlank(text)) return null;
@@ -524,12 +532,17 @@ export class TaskRules {
 		return (doc) => ops.setDescription(doc, this.entryOf(doc, key), markdown);
 	}
 
-	/** A context line added at the end of an open task's description (`ops.addContext`); a closed task refuses it. */
+	/** A context line added at the end of an open task's description: `editDescription`'s context case. */
 	addContext(key: TaskKey, text: string): Operation {
+		return this.editDescription(key, { kind: "context", text });
+	}
+
+	/** The description edited by kind (`ops.editDescription`); a point, a context line or the trace only on an open task, a closed one refuses them. */
+	editDescription(key: TaskKey, edit: DescriptionEdit): Operation {
 		return (doc) => {
 			const entry = this.entryOf(doc, key);
-			if (!isOpen(entry.task.status)) throw new Error("the task is closed");
-			return ops.addContext(doc, entry, text);
+			if (edit.kind !== "own" && !isOpen(entry.task.status)) throw new Error("the task is closed");
+			return ops.editDescription(doc, entry, edit);
 		};
 	}
 

@@ -223,14 +223,98 @@
   }
   var CONTEXT_PREFIX = "Контекст: ";
   function contextLine(text) {
-    const joined = text.trim().replace(/\s+/g, " ");
-    return joined === "" ? null : `- ${CONTEXT_PREFIX}${joined}`;
+    const joined2 = text.trim().replace(/\s+/g, " ");
+    return joined2 === "" ? null : `- ${CONTEXT_PREFIX}${joined2}`;
   }
-  function withContext(markdown, text) {
-    const line = contextLine(text);
-    if (line === null) return null;
-    return markdown === null ? line : `${markdown}
-${line}`;
+  var TRACE_ITEMS = ["dialogs", "results", "stopped"];
+  var DIALOGS_LINE = "- Диалоги:";
+  var RESULTS_LINE = "- Результаты:";
+  var STOPPED_PREFIX = "- Остановился:";
+  var SUB_INDENT = "	";
+  function kindOf(head) {
+    if (head.trimEnd() === DIALOGS_LINE) return "dialogs";
+    if (head.trimEnd() === RESULTS_LINE) return "results";
+    if (head.startsWith(STOPPED_PREFIX)) return "stopped";
+    if (head.startsWith(`- ${CONTEXT_PREFIX}`)) return "context";
+    return "own";
+  }
+  function blocksOf(markdown) {
+    const blocks = [];
+    for (const line of markdown === null ? [] : markdown.split(/\r?\n/)) {
+      if (line.trim() === "") continue;
+      const top = indentOf(line) === "";
+      if (!top && blocks.length > 0) blocks[blocks.length - 1].lines.push(line);
+      else blocks.push({ lines: [line], kind: top ? kindOf(line) : "own" });
+    }
+    return blocks;
+  }
+  function joined(blocks) {
+    const lines = blocks.flatMap((block) => block.lines);
+    return lines.length === 0 ? null : lines.join("\n");
+  }
+  function oneLine2(text) {
+    return text.trim().replace(/\s+/g, " ");
+  }
+  function editedDescription(markdown, edit) {
+    const blocks = blocksOf(markdown);
+    const same = () => markdown;
+    switch (edit.kind) {
+      case "own": {
+        const own = blocksOf(markdownLines(edit.markdown).join("\n")).map((b) => ({ ...b, kind: "own" }));
+        const first = blocks.findIndex((b) => b.kind === "own");
+        const others = blocks.filter((b) => b.kind !== "own");
+        const at = first < 0 ? 0 : blocks.slice(0, first).filter((b) => b.kind !== "own").length;
+        return changed(markdown, joined([...others.slice(0, at), ...own, ...others.slice(at)]));
+      }
+      case "point": {
+        const text = oneLine2(edit.text);
+        if (text === "") return same();
+        const last = blocks.map((b) => b.kind).lastIndexOf("own");
+        const at = last < 0 ? 0 : last + 1;
+        return joined([...blocks.slice(0, at), { lines: [`- ${text}`], kind: "own" }, ...blocks.slice(at)]);
+      }
+      case "context": {
+        const line = contextLine(edit.text);
+        return line === null ? same() : joined([...blocks, { lines: [line], kind: "context" }]);
+      }
+      case "trace": {
+        let next = blocks;
+        if (edit.dialog !== void 0 && oneLine2(edit.dialog) !== "") next = withTraceLine(next, "dialogs", oneLine2(edit.dialog));
+        if (edit.result !== void 0 && oneLine2(edit.result) !== "") next = withTraceLine(next, "results", wrapped(oneLine2(edit.result)));
+        if (edit.stopped !== void 0 && oneLine2(edit.stopped) !== "") next = withStopped(next, oneLine2(edit.stopped));
+        return changed(markdown, joined(next));
+      }
+    }
+  }
+  function changed(markdown, edited) {
+    return joined(blocksOf(markdown)) === edited ? markdown : edited;
+  }
+  function wrapped(note) {
+    return /^\[\[.*\]\]$/.test(note) ? note : `[[${note}]]`;
+  }
+  function withTraceLine(blocks, item, value) {
+    const line = `${SUB_INDENT}- ${value}`;
+    const at = blocks.findIndex((b) => b.kind === item);
+    if (at >= 0) {
+      const block = blocks[at];
+      if (block.lines.slice(1).some((l) => l.trim() === `- ${value}`)) return [...blocks];
+      return [...blocks.slice(0, at), { ...block, lines: [...block.lines, line] }, ...blocks.slice(at + 1)];
+    }
+    return withTraceBlock(blocks, { kind: item, lines: [item === "dialogs" ? DIALOGS_LINE : RESULTS_LINE, line] });
+  }
+  function withStopped(blocks, text) {
+    const block = { kind: "stopped", lines: [`${STOPPED_PREFIX} ${text}`] };
+    const at = blocks.findIndex((b) => b.kind === "stopped");
+    if (at >= 0) return [...blocks.slice(0, at), block, ...blocks.slice(at + 1)];
+    return withTraceBlock(blocks, block);
+  }
+  function withTraceBlock(blocks, block) {
+    const later = TRACE_ITEMS.slice(TRACE_ITEMS.indexOf(block.kind) + 1);
+    const before = blocks.findIndex((b) => later.includes(b.kind));
+    const lastTrace = blocks.map((b) => TRACE_ITEMS.includes(b.kind)).lastIndexOf(true);
+    const context = blocks.findIndex((b) => b.kind === "context");
+    const at = before >= 0 ? before : lastTrace >= 0 ? lastTrace + 1 : context >= 0 ? context : blocks.length;
+    return [...blocks.slice(0, at), block, ...blocks.slice(at)];
   }
 
   // core/domain/Days.ts
@@ -463,8 +547,8 @@ ${line}`;
   function labelsPrefix(labels) {
     const prefixes = labels.map((label) => label.titlePrefix.trim()).filter((prefix) => prefix !== "");
     if (prefixes.length === 0) return "";
-    const joined = prefixes.reduce((line, prefix, i) => line + (emojiOnly(prefixes[i - 1]) && emojiOnly(prefix) ? "" : " ") + prefix);
-    return `${joined} `;
+    const joined2 = prefixes.reduce((line, prefix, i) => line + (emojiOnly(prefixes[i - 1]) && emojiOnly(prefix) ? "" : " ") + prefix);
+    return `${joined2} `;
   }
   function prefixedTitle(labels, title) {
     return labelsPrefix(labels) + title;
@@ -1297,15 +1381,15 @@ ${line}`;
     /** Each entry's own line written anew from its task, as the file's format has it now, even where its task reads the same. */
     rewrittenLines(entries, change = (task) => task) {
       const rows = [...this.rows];
-      let changed2 = false;
+      let changed3 = false;
       for (const entry of entries) {
         const line = this.spanOf(entry).line;
         const written = formatTaskLine({ indent: entry.indent, bullet: entry.bullet, task: change(entry.task) }, this.markers);
         if (written === rows[line].line) continue;
         rows[line] = { line: written, tag: rows[line].tag };
-        changed2 = true;
+        changed3 = true;
       }
-      return changed2 ? this.withRows(rows) : this;
+      return changed3 ? this.withRows(rows) : this;
     }
     /**
      * The first `### from` under `## Soon` (Soon split or whole) written `### to`, keeping who the line is: a part renamed in
@@ -2003,13 +2087,13 @@ ${line}`;
   function setProjectFolder(doc, name, folder) {
     if (folder && hasOwnTasks(doc, name)) return doc;
     const tree = doc.projectTree().withMissing(taskProjects(doc));
-    const changed2 = tree.withFolder(name, folder);
-    return changed2 === tree ? doc : doc.withProjectTree(changed2);
+    const changed3 = tree.withFolder(name, folder);
+    return changed3 === tree ? doc : doc.withProjectTree(changed3);
   }
   function setProjectNote(doc, name, note) {
     const tree = doc.projectTree().withMissing(taskProjects(doc));
-    const changed2 = tree.withNote(name, note);
-    return changed2 === tree ? doc : doc.withProjectTree(changed2);
+    const changed3 = tree.withNote(name, note);
+    return changed3 === tree ? doc : doc.withProjectTree(changed3);
   }
   function swappedProjects(projects, from, to) {
     if (from !== null && to !== null && projectKey(from) === projectKey(to)) return projects;
@@ -2125,9 +2209,10 @@ ${line}`;
   function setDescription(doc, entry, markdown) {
     return doc.setDescription(entry, markdown);
   }
-  function addContext(doc, entry, text) {
-    const markdown = withContext(descriptionMarkdown(entry), text);
-    return markdown === null ? doc : doc.setDescription(entry, markdown);
+  function editDescription(doc, entry, edit) {
+    const markdown = descriptionMarkdown(entry);
+    const edited = editedDescription(markdown, edit);
+    return edited === markdown ? doc : doc.setDescription(entry, edited ?? "");
   }
   function remove(doc, entry) {
     return doc.removeEntry(entry);
@@ -2173,6 +2258,11 @@ ${line}`;
     const inserted2 = doc.insertUnder(entry, newTask(text, marks), entry.subtasks[0] ?? null);
     const task = sameEntryIn(inserted2, entry);
     return patch(inserted2, task, { collapsed: true });
+  }
+  function addSubtasks(doc, entry, texts, today) {
+    let d = doc;
+    for (const text of texts) d = createSubtask(d, sameEntryIn(d, entry), { text, placement: { kind: "inbox" } }, today);
+    return entry.task.collapsed && d !== doc ? setCollapsed(d, sameEntryIn(d, entry), true) : d;
   }
   function stepSubtask(doc, entry, typedText) {
     const step = entry.task.collapsed ? nextStep(entry) : null;
@@ -2231,8 +2321,8 @@ ${line}`;
     }
     if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today, boundary);
     const same = samePlacement(placementOfEntry(entry, today), draft.placement);
-    const changed2 = { ...entry.task, ...draftMarks(entry.task, draft), ...same ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
-    const edited = doc.replace(entry, withDraftRepeat(changed2, draft, today, boundary));
+    const changed3 = { ...entry.task, ...draftMarks(entry.task, draft), ...same ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
+    const edited = doc.replace(entry, withDraftRepeat(changed3, draft, today, boundary));
     if (same || entry.section === section) return edited;
     return edited.moveEntry(sameEntryIn(edited, entry), section, "end");
   }
@@ -2868,6 +2958,215 @@ ${e.calendar}`;
     return keys.length === Object.keys(b).length && keys.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameJson(a[k], b[k]));
   }
 
+  // core/domain/TaskText.ts
+  var TOKEN_RE = new RegExp(
+    [
+      "(?<code>`[^`]*`)",
+      "(?<escape>\\\\.)",
+      "(?<embed>!\\[\\[[^\\]]*\\]\\]|!\\[[^\\]]*\\]\\([^)]*\\))",
+      "\\[\\[(?<wiki>[^\\[\\]|]+?)(?:\\|(?<alias>[^\\[\\]]+?))?\\]\\]",
+      "\\[(?<label>[^\\[\\]]+)\\]\\((?<href><[^>]+>|[^()\\s]+)\\)",
+      "(?<bare>https?://[^\\s<>]+)"
+    ].join("|"),
+    "gu"
+  );
+  var SCHEME_RE = /^[a-z][a-z\d+.-]*:/i;
+  var SAFE_SCHEME_RE = /^(?:https?|mailto|obsidian):/i;
+  var TRAILING_PUNCTUATION_RE = /[.,;:!?)\]}'"»]+$/u;
+  function textParts(text) {
+    const parts = [];
+    const pushText = (s) => {
+      if (s === "") return;
+      const last = parts[parts.length - 1];
+      if (last?.kind === "text") parts[parts.length - 1] = { kind: "text", text: last.text + s };
+      else parts.push({ kind: "text", text: s });
+    };
+    let at = 0;
+    for (const m of text.matchAll(TOKEN_RE)) {
+      const link = linkOf(m.groups);
+      if (!link) continue;
+      pushText(text.slice(at, m.index));
+      parts.push(link.part);
+      pushText(link.rest);
+      at = m.index + m[0].length;
+    }
+    pushText(text.slice(at));
+    return parts;
+  }
+  function plainText(text) {
+    return textParts(text).map((p) => p.kind === "text" ? p.text : p.label).join("");
+  }
+  function linkOf(g) {
+    if (g.wiki !== void 0) {
+      const target = g.wiki.trim();
+      return { part: { kind: "note", label: g.alias?.trim() || noteLabel(target), target }, rest: "" };
+    }
+    if (g.label !== void 0 && g.href !== void 0) {
+      const href = g.href.startsWith("<") ? g.href.slice(1, -1) : g.href;
+      if (!SCHEME_RE.test(href)) return { part: { kind: "note", label: g.label, target: decoded(href) }, rest: "" };
+      return SAFE_SCHEME_RE.test(href) ? { part: { kind: "url", label: g.label, target: href }, rest: "" } : null;
+    }
+    if (g.bare !== void 0) {
+      const rest = TRAILING_PUNCTUATION_RE.exec(g.bare)?.[0] ?? "";
+      const url = g.bare.slice(0, g.bare.length - rest.length);
+      return { part: { kind: "url", label: url, target: url }, rest };
+    }
+    return null;
+  }
+  function noteLabel(target) {
+    const [note, ...subpath] = target.split("#");
+    if (subpath.length === 0) return note;
+    return note === "" ? subpath.join(" > ") : [note, ...subpath].join(" > ");
+  }
+  function decoded(href) {
+    try {
+      return decodeURI(href);
+    } catch {
+      return href;
+    }
+  }
+
+  // core/domain/search.ts
+  var SNIPPET_LEAD = 24;
+  var ELLIPSIS = "…";
+  var SPACE_RE = /\s/;
+  var PUNCTUATION_RE = /[ -⁯⸀-⹿\\'!"#$%&()*+,\-./:;<=>?@[\]^_`{|}~]/;
+  var WORD_CHAR_RE = /[\p{L}\p{N}]/u;
+  var ACCENTS_RE = /[̀-ͯ]/g;
+  function foldedChar(char) {
+    const lower = char.toLowerCase();
+    const bare = lower.normalize("NFD").replace(ACCENTS_RE, "");
+    if (bare.length === 1) return bare;
+    return lower.length === 1 ? lower : char;
+  }
+  function lettersApart(a, b) {
+    const x = [...folded(a.trim())];
+    const y = [...folded(b.trim())];
+    let row = Array.from({ length: y.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= x.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= y.length; j++) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)));
+      row = next;
+    }
+    return row[y.length];
+  }
+  function folded(text) {
+    let out = "";
+    for (let i = 0; i < text.length; i++) out += foldedChar(text.charAt(i));
+    return out;
+  }
+  function insideWord(text, at) {
+    if (at === 0) return false;
+    const char = text.charAt(at);
+    const before = text.charAt(at - 1);
+    if (!WORD_CHAR_RE.test(char) || !WORD_CHAR_RE.test(before)) return false;
+    const startsCapital = char !== char.toLowerCase() && before === before.toLowerCase();
+    return !startsCapital;
+  }
+  var FuzzyQuery = class _FuzzyQuery {
+    constructor(length, words, letters2) {
+      this.length = length;
+      this.words = words;
+      this.letters = letters2;
+    }
+    /** Null for a query of spaces: it finds nothing. */
+    static of(query) {
+      const text = folded(query.trim());
+      if (text === "") return null;
+      const words = [];
+      let from = 0;
+      for (let i = 0; i < text.length; i++) {
+        const char = text.charAt(i);
+        if (!SPACE_RE.test(char) && !PUNCTUATION_RE.test(char)) continue;
+        if (from !== i) words.push(text.slice(from, i));
+        if (!SPACE_RE.test(char)) words.push(char);
+        from = i + 1;
+      }
+      if (from !== text.length) words.push(text.slice(from));
+      const letters2 = [...text].filter((char) => !SPACE_RE.test(char));
+      return new _FuzzyQuery(text.length, words, letters2);
+    }
+    /** The words in their order, failing that the letters in theirs. */
+    match(text) {
+      const lower = folded(text);
+      return this.matchPieces(this.words, text, lower, false) ?? this.matchPieces(this.letters, text, lower, true);
+    }
+    /** The words in their order only: letters scattered over a long text would find nearly anything. */
+    matchWords(text) {
+      return this.matchPieces(this.words, text, folded(text), false);
+    }
+    matchPieces(pieces, text, lower, letters2) {
+      if (pieces.length === 0) return null;
+      const found = [];
+      let at = 0;
+      let broken = 0;
+      for (const piece of pieces) {
+        const start = lower.indexOf(piece, at);
+        if (start < 0) return null;
+        const joined2 = letters2 && start === at;
+        if (!joined2 && insideWord(text, start)) broken++;
+        const last = found[found.length - 1];
+        if (last && last.end === start) last.end = start + piece.length;
+        else found.push({ start, end: start + piece.length });
+        at = start + piece.length;
+      }
+      return { score: this.score(found, broken, text.length), found };
+    }
+    /** Fewer pieces, fewer of them inside words, tighter, earlier and in a shorter text score higher. */
+    score(found, broken, textLength) {
+      const span = found[found.length - 1].end - found[0].start;
+      return -(found.length - 1) - broken / 10 - (span + 1 - this.length) / 100 - found[0].start / 1e3 - textLength / 1e4;
+    }
+  };
+  function matchParts(text, found) {
+    const parts = [];
+    let at = 0;
+    for (const piece of found) {
+      if (piece.start > at) parts.push({ text: text.slice(at, piece.start), match: false });
+      parts.push({ text: text.slice(piece.start, piece.end), match: true });
+      at = piece.end;
+    }
+    if (at < text.length) parts.push({ text: text.slice(at), match: false });
+    return parts;
+  }
+  var EMBED_RE = /!\[\[[^\]]*\]\]|!\[[^\]]*\]\([^)]*\)/g;
+  var BLOCK_MARK_RE = /^\s*(?:>\s?)*\s*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?)?/;
+  var LITERAL_RE = /`([^`]*)`|\\(.)/gu;
+  var EMPHASIS_RE = /(\*\*|~~|==|\*|(?<![\p{L}\p{N}])__|(?<![\p{L}\p{N}])_)(?=\S)(.+?)(?<=\S)\1(?![\p{L}\p{N}])/gu;
+  function withoutEmphasis(text) {
+    let out = text;
+    for (let before = ""; before !== out; ) {
+      before = out;
+      out = out.replace(EMPHASIS_RE, "$2");
+    }
+    return out;
+  }
+  function plainInline(text) {
+    let out = "";
+    let at = 0;
+    for (const m of text.matchAll(LITERAL_RE)) {
+      out += plainText(withoutEmphasis(text.slice(at, m.index)));
+      out += m[1] ?? m[2];
+      at = m.index + m[0].length;
+    }
+    return out + plainText(withoutEmphasis(text.slice(at)));
+  }
+  function plainDescription(markdown) {
+    return plainInline(
+      markdown.split("\n").map((line) => line.replace(BLOCK_MARK_RE, "")).join(" ").replace(EMBED_RE, "")
+    ).replace(/\s+/g, " ").trim();
+  }
+  function snippetParts(text, found) {
+    const first = found[0].start;
+    if (first <= SNIPPET_LEAD) return matchParts(text, found);
+    const tail = text.slice(first - SNIPPET_LEAD, first);
+    const space = tail.indexOf(" ");
+    const lead = space >= 0 && space < tail.length - 1 ? tail.slice(space + 1) : tail;
+    const cut = first - lead.length;
+    const shifted = found.map((piece) => ({ start: piece.start - cut + 1, end: piece.end - cut + 1 }));
+    return matchParts(ELLIPSIS + text.slice(cut), shifted);
+  }
+
   // core/application/taskKeys.ts
   function keyOf(entry) {
     return { section: entry.section, index: entry.index, path: entry.path, raw: entry.raw, id: entry.id };
@@ -2891,13 +3190,13 @@ ${e.calendar}`;
     return { ...item, collapsed: true, card: item.firstStepCard, block: FIELD_BLOCK };
   }
   function typedIn(items, id) {
-    let changed2 = false;
+    let changed3 = false;
     const next = items.map((item) => {
       const drawn = typedItem(item, id);
-      if (drawn !== item) changed2 = true;
+      if (drawn !== item) changed3 = true;
       return drawn;
     });
-    return changed2 ? next : items;
+    return changed3 ? next : items;
   }
   function typedItem(item, id) {
     if (keyId(item.key) === id) return typing(item);
@@ -3049,7 +3348,7 @@ ${e.calendar}`;
       removable: rule !== null
     });
   }
-  function changed(draft, change) {
+  function changed2(draft, change) {
     switch (change.what) {
       case "kind":
         return change.to === draft.kind ? null : { ...draft, kind: change.to };
@@ -3065,76 +3364,8 @@ ${e.calendar}`;
     }
   }
   function editRepeat(draft, change) {
-    const next = changed(draft, change);
+    const next = changed2(draft, change);
     return next && writable(next) ? draftOf(next) : null;
-  }
-
-  // core/domain/TaskText.ts
-  var TOKEN_RE = new RegExp(
-    [
-      "(?<code>`[^`]*`)",
-      "(?<escape>\\\\.)",
-      "(?<embed>!\\[\\[[^\\]]*\\]\\]|!\\[[^\\]]*\\]\\([^)]*\\))",
-      "\\[\\[(?<wiki>[^\\[\\]|]+?)(?:\\|(?<alias>[^\\[\\]]+?))?\\]\\]",
-      "\\[(?<label>[^\\[\\]]+)\\]\\((?<href><[^>]+>|[^()\\s]+)\\)",
-      "(?<bare>https?://[^\\s<>]+)"
-    ].join("|"),
-    "gu"
-  );
-  var SCHEME_RE = /^[a-z][a-z\d+.-]*:/i;
-  var SAFE_SCHEME_RE = /^(?:https?|mailto|obsidian):/i;
-  var TRAILING_PUNCTUATION_RE = /[.,;:!?)\]}'"»]+$/u;
-  function textParts(text) {
-    const parts = [];
-    const pushText = (s) => {
-      if (s === "") return;
-      const last = parts[parts.length - 1];
-      if (last?.kind === "text") parts[parts.length - 1] = { kind: "text", text: last.text + s };
-      else parts.push({ kind: "text", text: s });
-    };
-    let at = 0;
-    for (const m of text.matchAll(TOKEN_RE)) {
-      const link = linkOf(m.groups);
-      if (!link) continue;
-      pushText(text.slice(at, m.index));
-      parts.push(link.part);
-      pushText(link.rest);
-      at = m.index + m[0].length;
-    }
-    pushText(text.slice(at));
-    return parts;
-  }
-  function plainText(text) {
-    return textParts(text).map((p) => p.kind === "text" ? p.text : p.label).join("");
-  }
-  function linkOf(g) {
-    if (g.wiki !== void 0) {
-      const target = g.wiki.trim();
-      return { part: { kind: "note", label: g.alias?.trim() || noteLabel(target), target }, rest: "" };
-    }
-    if (g.label !== void 0 && g.href !== void 0) {
-      const href = g.href.startsWith("<") ? g.href.slice(1, -1) : g.href;
-      if (!SCHEME_RE.test(href)) return { part: { kind: "note", label: g.label, target: decoded(href) }, rest: "" };
-      return SAFE_SCHEME_RE.test(href) ? { part: { kind: "url", label: g.label, target: href }, rest: "" } : null;
-    }
-    if (g.bare !== void 0) {
-      const rest = TRAILING_PUNCTUATION_RE.exec(g.bare)?.[0] ?? "";
-      const url = g.bare.slice(0, g.bare.length - rest.length);
-      return { part: { kind: "url", label: url, target: url }, rest };
-    }
-    return null;
-  }
-  function noteLabel(target) {
-    const [note, ...subpath] = target.split("#");
-    if (subpath.length === 0) return note;
-    return note === "" ? subpath.join(" > ") : [note, ...subpath].join(" > ");
-  }
-  function decoded(href) {
-    try {
-      return decodeURI(href);
-    } catch {
-      return href;
-    }
   }
 
   // core/application/dayLabels.ts
@@ -7064,147 +7295,6 @@ ${key.title}`.toLowerCase();
     return whole >= bounds.min && whole <= bounds.max ? whole : null;
   }
 
-  // core/domain/search.ts
-  var SNIPPET_LEAD = 24;
-  var ELLIPSIS = "…";
-  var SPACE_RE = /\s/;
-  var PUNCTUATION_RE = /[ -⁯⸀-⹿\\'!"#$%&()*+,\-./:;<=>?@[\]^_`{|}~]/;
-  var WORD_CHAR_RE = /[\p{L}\p{N}]/u;
-  var ACCENTS_RE = /[̀-ͯ]/g;
-  function foldedChar(char) {
-    const lower = char.toLowerCase();
-    const bare = lower.normalize("NFD").replace(ACCENTS_RE, "");
-    if (bare.length === 1) return bare;
-    return lower.length === 1 ? lower : char;
-  }
-  function lettersApart(a, b) {
-    const x = [...folded(a.trim())];
-    const y = [...folded(b.trim())];
-    let row = Array.from({ length: y.length + 1 }, (_, j) => j);
-    for (let i = 1; i <= x.length; i++) {
-      const next = [i];
-      for (let j = 1; j <= y.length; j++) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)));
-      row = next;
-    }
-    return row[y.length];
-  }
-  function folded(text) {
-    let out = "";
-    for (let i = 0; i < text.length; i++) out += foldedChar(text.charAt(i));
-    return out;
-  }
-  function insideWord(text, at) {
-    if (at === 0) return false;
-    const char = text.charAt(at);
-    const before = text.charAt(at - 1);
-    if (!WORD_CHAR_RE.test(char) || !WORD_CHAR_RE.test(before)) return false;
-    const startsCapital = char !== char.toLowerCase() && before === before.toLowerCase();
-    return !startsCapital;
-  }
-  var FuzzyQuery = class _FuzzyQuery {
-    constructor(length, words, letters2) {
-      this.length = length;
-      this.words = words;
-      this.letters = letters2;
-    }
-    /** Null for a query of spaces: it finds nothing. */
-    static of(query) {
-      const text = folded(query.trim());
-      if (text === "") return null;
-      const words = [];
-      let from = 0;
-      for (let i = 0; i < text.length; i++) {
-        const char = text.charAt(i);
-        if (!SPACE_RE.test(char) && !PUNCTUATION_RE.test(char)) continue;
-        if (from !== i) words.push(text.slice(from, i));
-        if (!SPACE_RE.test(char)) words.push(char);
-        from = i + 1;
-      }
-      if (from !== text.length) words.push(text.slice(from));
-      const letters2 = [...text].filter((char) => !SPACE_RE.test(char));
-      return new _FuzzyQuery(text.length, words, letters2);
-    }
-    /** The words in their order, failing that the letters in theirs. */
-    match(text) {
-      const lower = folded(text);
-      return this.matchPieces(this.words, text, lower, false) ?? this.matchPieces(this.letters, text, lower, true);
-    }
-    /** The words in their order only: letters scattered over a long text would find nearly anything. */
-    matchWords(text) {
-      return this.matchPieces(this.words, text, folded(text), false);
-    }
-    matchPieces(pieces, text, lower, letters2) {
-      if (pieces.length === 0) return null;
-      const found = [];
-      let at = 0;
-      let broken = 0;
-      for (const piece of pieces) {
-        const start = lower.indexOf(piece, at);
-        if (start < 0) return null;
-        const joined = letters2 && start === at;
-        if (!joined && insideWord(text, start)) broken++;
-        const last = found[found.length - 1];
-        if (last && last.end === start) last.end = start + piece.length;
-        else found.push({ start, end: start + piece.length });
-        at = start + piece.length;
-      }
-      return { score: this.score(found, broken, text.length), found };
-    }
-    /** Fewer pieces, fewer of them inside words, tighter, earlier and in a shorter text score higher. */
-    score(found, broken, textLength) {
-      const span = found[found.length - 1].end - found[0].start;
-      return -(found.length - 1) - broken / 10 - (span + 1 - this.length) / 100 - found[0].start / 1e3 - textLength / 1e4;
-    }
-  };
-  function matchParts(text, found) {
-    const parts = [];
-    let at = 0;
-    for (const piece of found) {
-      if (piece.start > at) parts.push({ text: text.slice(at, piece.start), match: false });
-      parts.push({ text: text.slice(piece.start, piece.end), match: true });
-      at = piece.end;
-    }
-    if (at < text.length) parts.push({ text: text.slice(at), match: false });
-    return parts;
-  }
-  var EMBED_RE = /!\[\[[^\]]*\]\]|!\[[^\]]*\]\([^)]*\)/g;
-  var BLOCK_MARK_RE = /^\s*(?:>\s?)*\s*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?)?/;
-  var LITERAL_RE = /`([^`]*)`|\\(.)/gu;
-  var EMPHASIS_RE = /(\*\*|~~|==|\*|(?<![\p{L}\p{N}])__|(?<![\p{L}\p{N}])_)(?=\S)(.+?)(?<=\S)\1(?![\p{L}\p{N}])/gu;
-  function withoutEmphasis(text) {
-    let out = text;
-    for (let before = ""; before !== out; ) {
-      before = out;
-      out = out.replace(EMPHASIS_RE, "$2");
-    }
-    return out;
-  }
-  function plainInline(text) {
-    let out = "";
-    let at = 0;
-    for (const m of text.matchAll(LITERAL_RE)) {
-      out += plainText(withoutEmphasis(text.slice(at, m.index)));
-      out += m[1] ?? m[2];
-      at = m.index + m[0].length;
-    }
-    return out + plainText(withoutEmphasis(text.slice(at)));
-  }
-  function plainDescription(markdown) {
-    return plainInline(
-      markdown.split("\n").map((line) => line.replace(BLOCK_MARK_RE, "")).join(" ").replace(EMBED_RE, "")
-    ).replace(/\s+/g, " ").trim();
-  }
-  function snippetParts(text, found) {
-    const first = found[0].start;
-    if (first <= SNIPPET_LEAD) return matchParts(text, found);
-    const tail = text.slice(first - SNIPPET_LEAD, first);
-    const space = tail.indexOf(" ");
-    const lead = space >= 0 && space < tail.length - 1 ? tail.slice(space + 1) : tail;
-    const cut = first - lead.length;
-    const shifted = found.map((piece) => ({ start: piece.start - cut + 1, end: piece.end - cut + 1 }));
-    return matchParts(ELLIPSIS + text.slice(cut), shifted);
-  }
-
   // core/application/discussInClaude.ts
   var CLAUDE_HANDOFFS = [{ id: "unstick", label: "Discuss in Claude", icon: "sparkles", command: "/unstick-tasks" }];
   var DISCUSS_COMMAND = CLAUDE_HANDOFFS[0].command;
@@ -8101,8 +8191,8 @@ ${key.title}`.toLowerCase();
       const parsed = parseText(text, settings);
       const whole = parsed.ensureSections(sectionNames(settings));
       const doc = this.tidied(whole, at);
-      const changed2 = whole === parsed ? doc !== whole : this.tidied(parsed, at) !== parsed;
-      return { doc: this.identified(text, doc, () => doc), changed: changed2 };
+      const changed3 = whole === parsed ? doc !== whole : this.tidied(parsed, at) !== parsed;
+      return { doc: this.identified(text, doc, () => doc), changed: changed3 };
     }
     /** The text after `operation` on the document read and normalized; the result is normalized again. */
     change(text, operation, at = this.moment()) {
@@ -8256,6 +8346,12 @@ ${key.title}`.toLowerCase();
       if (this.isBlank(text)) return null;
       return (doc) => firstStep(doc, this.entryOf(doc, key), text);
     }
+    /** New last subtasks of the task, in order, the task folded again when it was; null when every text is blank. */
+    addSubtasks(key, texts) {
+      const typed2 = texts.filter((text) => !this.isBlank(text));
+      if (typed2.length === 0) return null;
+      return (doc, today) => addSubtasks(doc, this.entryOf(doc, key), typed2, today);
+    }
     /** Subtask on a folded card: `text` the last subtask of the step it shows, the card still folded; null for a blank text. */
     stepSubtask(key, text) {
       if (this.isBlank(text)) return null;
@@ -8339,13 +8435,13 @@ ${key.title}`.toLowerCase();
       if (cards.length === 0) return null;
       return (doc) => {
         if (isFolder(doc, to)) return doc;
-        const changed2 = /* @__PURE__ */ new Map();
+        const changed3 = /* @__PURE__ */ new Map();
         for (const card of cards) {
           const entry = projectHolder(doc, this.entryOf(doc, card.key));
-          const projects = changed2.get(entry.id)?.projects ?? entry.task.projects;
-          changed2.set(entry.id, { entry, projects: swappedProjects(projects, card.from, to) });
+          const projects = changed3.get(entry.id)?.projects ?? entry.task.projects;
+          changed3.set(entry.id, { entry, projects: swappedProjects(projects, card.from, to) });
         }
-        return doc.replaceAll([...changed2.values()].map(({ entry, projects }) => [entry, { ...entry.task, projects: uniqueNames(projects) }]));
+        return doc.replaceAll([...changed3.values()].map(({ entry, projects }) => [entry, { ...entry.task, projects: uniqueNames(projects) }]));
       };
     }
     /** A project made at `place` of the tree; null for a name of nothing. */
@@ -8431,12 +8527,16 @@ ${key.title}`.toLowerCase();
     setDescription(key, markdown) {
       return (doc) => setDescription(doc, this.entryOf(doc, key), markdown);
     }
-    /** A context line added at the end of an open task's description (`ops.addContext`); a closed task refuses it. */
+    /** A context line added at the end of an open task's description: `editDescription`'s context case. */
     addContext(key, text) {
+      return this.editDescription(key, { kind: "context", text });
+    }
+    /** The description edited by kind (`ops.editDescription`); a point, a context line or the trace only on an open task, a closed one refuses them. */
+    editDescription(key, edit) {
       return (doc) => {
         const entry = this.entryOf(doc, key);
-        if (!isOpen(entry.task.status)) throw new Error("the task is closed");
-        return addContext(doc, entry, text);
+        if (edit.kind !== "own" && !isOpen(entry.task.status)) throw new Error("the task is closed");
+        return editDescription(doc, entry, edit);
       };
     }
     remove(key) {
@@ -8624,8 +8724,8 @@ ${key.title}`.toLowerCase();
     }
     written(doc, operation, at, writes = true) {
       const { settings, today, boundary } = at;
-      const changed2 = operation(doc, today, settings, boundary);
-      const projected = changed2 === doc ? changed2 : this.projected(doc, changed2, settings);
+      const changed3 = operation(doc, today, settings, boundary);
+      const projected = changed3 === doc ? changed3 : this.projected(doc, changed3, settings);
       const after = normalize(projected, today, boundary, usablePresets(settings.groups.presets));
       const text = after.serialize();
       if (writes) this.identity?.wrote(text, after);
@@ -8940,6 +9040,12 @@ ${key.title}`.toLowerCase();
     rename(s, key, text) {
       if (!this.rules.renameChanges(s.doc, key, text)) return { operation: null, answer: () => null };
       return { operation: this.rules.rename(key, text), answer: (change) => change && this.reads.itemAt(change.after, key, s.today) };
+    }
+    addSubtasks(s, key, texts) {
+      return { operation: this.rules.addSubtasks(key, texts), answer: (change) => change && this.reads.itemAt(change.after, key, s.today) };
+    }
+    editDescription(key, edit) {
+      return nothing(this.rules.editDescription(key, edit));
     }
     setDescription(key, markdown) {
       return nothing(this.rules.setDescription(key, markdown));
@@ -9297,10 +9403,10 @@ ${key.title}`.toLowerCase();
       for (const line of lines) {
         if (!line.task) continue;
         const before = was.get(line.id);
-        const changed2 = before !== void 0 && before !== line.raw;
-        if (changed2 && !own) continue;
+        const changed3 = before !== void 0 && before !== line.raw;
+        if (changed3 && !own) continue;
         const kept = this.current.held?.[line.id] ?? [];
-        const all = changed2 ? [before, ...kept.filter((raw) => raw !== before)] : kept;
+        const all = changed3 ? [before, ...kept.filter((raw) => raw !== before)] : kept;
         if (all.length > 0) held[line.id] = all.slice(0, HELD);
       }
       this.current = { next, lines, ...Object.keys(held).length > 0 && { held } };
@@ -9655,6 +9761,8 @@ ${key.title}`.toLowerCase();
     rename: (c, [key, text]) => c.run(c.writes.rename(KEPT(c), key, text)),
     fullTree: (c, [item]) => c.reads.fullTree(item),
     setDescription: (c, [key, markdown]) => c.run(c.writes.setDescription(key, markdown)),
+    editDescription: (c, [key, edit]) => c.run(c.writes.editDescription(key, edit)),
+    addSubtasks: (c, [key, texts]) => c.run(c.writes.addSubtasks(KEPT(c), key, texts)),
     remove: (c, [key]) => c.run(c.writes.remove(key)),
     lineOf: (c, [key]) => c.ask(c.reads.lineOfRead(key)),
     find: (c, [key, text]) => c.reads.find(KEPT(c), key, text),

@@ -1,5 +1,6 @@
 import type { GroupName, LocalDate, ReminderKind, SectionKey, Slot, TaskStatus } from "../domain/Task";
 import type { RepeatRule } from "../domain/Repeat";
+import type { DescriptionEdit } from "../domain/description";
 import type { EndList, GroupedList, GroupPlace } from "../domain/Lists";
 import type { Placement, TaskDraft } from "../domain/Placement";
 import type { LabelColor, LabelLevel } from "../domain/Label";
@@ -1830,6 +1831,20 @@ export interface TaskService {
 	 * nothing, an empty one or `DESCRIPTION_TEMPLATE` alone takes it away. Blank lines go: they would end the task in the file.
 	 */
 	setDescription(key: TaskKey, markdown: string): Promise<void>;
+	/**
+	 * The description edited by kind (`DescriptionEdit`), one write: `own` replaces Max's own lines (the first own block's
+	 * place, the other own blocks go), `point` adds `- <text>` after them, `context` a context line last, `trace` the work
+	 * trace of `work-on-task-with-agent` (a dialog, a result note, where it stopped). Every other block stays line for line;
+	 * the result is written as `setDescription` writes it; an edit that changes nothing writes nothing. A point, a context
+	 * line or the trace on a closed task rejects.
+	 */
+	editDescription(key: TaskKey, edit: DescriptionEdit): Promise<void>;
+	/**
+	 * New last subtasks of the task, in order, in one write, as Add subtask writes each; a folded task is folded again after
+	 * the last, so its card still shows its next step. Blank texts are left out. The task as it then stands, its key
+	 * fresh; null when nothing was written.
+	 */
+	addSubtasks(key: TaskKey, texts: readonly string[]): Promise<TaskItem | null>;
 	remove(key: TaskKey): Promise<void>;
 	/** The task's line in the file, from 0, once the file is normalized: where Open in Obsidian puts the cursor. */
 	lineOf(key: TaskKey): Promise<number>;
@@ -2088,6 +2103,11 @@ export interface UndoService {
 	redo(): Promise<UndoOutcome>;
 	canUndo(): boolean;
 	canRedo(): boolean;
+	/**
+	 * The writes `work` makes, one step to take back: an action made of several writes. Only writes that follow each other
+	 * join; a change from outside in between closes the step so far.
+	 */
+	together<R>(work: () => Promise<R>): Promise<R>;
 	/** Fires when a step is added, taken back or done again. Returns the unsubscribe. */
 	onChange(listener: () => void): () => void;
 }
@@ -2461,6 +2481,8 @@ export interface SettingsService {
 /** The agents' program's answers (`Core.agent`), one method per command, in the program's words (agent CLI spec). */
 export type { AgentFilter, AgentReads, AgentServices, WeekAsk } from "./agent/AgentReads";
 export type { AgentErrorCode, WireAll, WireDay, WireError, WireHelp, WireList, WirePart, WirePlace, WireProject, WireProjectAnswer, WireProjects, WireSearch, WireSection, WireStatus, WireStep, WireTask, WireTaskAnswer, WireTime, WireWeek } from "./agent/agentWire";
+export type { DescriptionEdit, DescriptionTrace } from "../domain/description";
+export type { UndoState } from "./UndoSteps";
 
 import type { ModelQuestion, ModelReply } from "./assistant/model";
 import type { AssistantPlace, AssistantTarget } from "./assistant/scope";

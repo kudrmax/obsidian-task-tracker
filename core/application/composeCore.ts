@@ -2,7 +2,9 @@ import { CalendarServiceImpl } from "./CalendarServiceImpl";
 import { CALENDAR_SOURCES } from "./calendarFile";
 import { AssistantServiceImpl } from "./assistant/AssistantServiceImpl";
 import type { HostModels } from "./assistant/model";
-import type { AssistantService, CalendarService, CalendarSource, DayService, SettingsService, TaskService, UndoService, WorkCalendarSetup } from "./contracts";
+import type { AssistantService, CalendarService, CalendarSource, DayService, SettingsService, TaskService, UndoService, UndoState, WorkCalendarSetup } from "./contracts";
+import { descriptionTrace } from "../domain/description";
+import { titleKey } from "./taskKeys";
 import { SettingsServiceImpl } from "./SettingsServiceImpl";
 import { DayServiceImpl } from "./DayServiceImpl";
 import { AgentReads } from "./agent/AgentReads";
@@ -49,6 +51,8 @@ export interface CorePorts {
 	readonly vaultFolder?: () => string | null;
 	/** The conflict copies Sync left beside the tasks file and the file's saved history; none when left out. */
 	readonly conflictFiles?: ConflictFiles;
+	/** The undo steps a host kept, to start from (the agents' program's journaled pack, as the door's context); none when left out. */
+	readonly history?: UndoState;
 }
 
 /** The services every frontend talks to. */
@@ -62,12 +66,14 @@ export interface Core {
 	readonly settings: SettingsService;
 	/** The agents' program's answers, over these very services. */
 	readonly agent: AgentReads;
+	/** The undo steps as plain data, for a host that keeps them between runs. */
+	undoState(): UndoState;
 }
 
 /** The services over a host's ports: the one place they are put together, the calendars in the order they are read. */
 export function composeCore(ports: CorePorts): Core {
 	const identity = new TaskIdentity();
-	const undo = new UndoHistory(ports.tasksFile, identity);
+	const undo = new UndoHistory(ports.tasksFile, identity, ports.history);
 	/** A task's menu offers AI first step while the assistant serves a model for it: asked of the assistant made below. */
 	const servesTask = (): boolean => assistant.offers("task").length > 0;
 	const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask, () => (ports.isPhone() ? null : { folder: ports.vaultFolder?.() ?? null }));
@@ -89,7 +95,9 @@ export function composeCore(ports: CorePorts): Core {
 		conflictFiles: ports.conflictFiles ?? NO_CONFLICT_FILES,
 		conflictRules,
 		readerOf,
+		traceOf: descriptionTrace,
+		titleKey,
 	});
 	const settings = new SettingsServiceImpl(ports.settings, tasks);
-	return { tasks, days, undo, calendars, assistant, settings, agent };
+	return { tasks, days, undo, calendars, assistant, settings, agent, undoState: () => undo.state };
 }
