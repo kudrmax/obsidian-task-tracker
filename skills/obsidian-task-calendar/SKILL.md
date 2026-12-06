@@ -30,7 +30,9 @@ Max's labels.
 | projects | `projects` |
 | a project | `project <name>` (`--no-subprojects`, `--done` for its history) |
 | search | `search <text>` |
-| one task whole | `task <ref>` |
+| one task whole | `task <ref>` (`--history`: its history too) |
+| since when a task exists, how often it was carried over, when it was closed | `history <ref>` (`--days N`); `--history` on `all`, `today`, `task` |
+| what was done, and when | `done` (`--since <day>`, `--limit N`) |
 | Sync's conflict copies of the tasks file | `conflicts`: see the skill `task-conflicts` |
 
 `--brief` on the list commands, `project` and `search` drops descriptions and subtasks (`nextStep`, `progress`, `trace`,
@@ -78,6 +80,8 @@ where and how the plugin would put it. `help` has every option.
 | add a task | `add <text>` (Inbox's end); `--to backlog / soon / today / tomorrow / YYYY-MM-DD / +3`, `--section`, `--project`, `--label`, `--note`, `--time 18:00-19:00`, `--under <ref>` for a subtask |
 | subtasks, a first step | `subtasks <ref> <text> <text>…`; `first-step <ref> <text>` (folds the task to it) |
 | fold / unfold | `fold <ref>` / `unfold <ref>` |
+| put a task under another as its step, reorder steps | `nest <ref> <parent-ref>` (`--before <step-ref>`); a timed task: `time <ref> none` first |
+| take a step out of its task | `lift <step-ref> <place>` (`--section`) |
 | rename | `rename <ref> <text>` (give `text` when the task has one: it keeps the links) |
 | move | `move <ref> inbox / backlog / soon / <day>` (`--section`); a task on a time goes to a list only after `time <ref> none` |
 | a time, no date | `time <ref> 09:30-10:30` (`--day`), `time <ref> none`; `undate <ref>` |
@@ -86,7 +90,7 @@ where and how the plugin would put it. `help` has every option.
 | description | `note <ref> <text>`, `context <ref> <text>`, `describe <ref> <markdown> --desc <descHash>`, `trace <ref> --dialog / --result / --stopped` |
 | several at once | `apply <file>` or `apply -` (JSON `{ "steps": [ { "item", "do", "task", … } ] }` on stdin; `as`/`@name` for a task a step adds) |
 | take a write back | `undo <pack>`; `journal` lists the program's recent writes |
-| what Jarvis knows of tasks | `meta sync`, `meta set <ref> --minutes 20 --energy low --place home --who max`, `meta clear <ref>` |
+| what Jarvis knows of tasks | `meta sync`, `meta set <ref> --minutes 20 --energy low --place home --who max`, `meta clear <ref>`; `unknown` for any field Jarvis can't know; `--by max` for Max's own hint, which a guess never overwrites |
 
 - Texts are only text: a title, a step or a subtask holding a field's mark (the project mark, a `#label/…` tag, the
   date, time, repeat or fold mark) or starting with a checkbox is refused (`badArgument`, naming the option: `--project`,
@@ -104,6 +108,10 @@ where and how the plugin would put it. `help` has every option.
   since, nothing was written; offer the reverse change.
 - Writes of the program run one at a time per vault: `busy` means another run held it too long; nothing was written,
   run it again. `broken` in an answer names a program file that isn't valid JSON: a real write sets it aside.
+- `nest` and `lift` are the screen's own drag into and out of a card: refused (`notAllowed`) where the screen refuses.
+  Nesting takes the task's projects off (a step's projects are its task's) and opens a folded parent: `fold` after it.
+- History is read from the vault's git (its hourly backups), never guessed: a moment is `{ after, by }` between two
+  backups; `after: null` means «at least since `by`»; no git means `history: null` (unknown). `meta.seen` is not an age.
 - Nothing is ever deleted: there is no delete command; «не буду» is `status … wont-do`.
 - Never quote refs, pack ids, hashes or JSON field names to Max.
 - What the program can't do (a reminder, a repeat, deleting a task, renaming or moving a section, the projects' tree) is
