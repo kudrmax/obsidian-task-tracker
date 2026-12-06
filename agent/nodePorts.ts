@@ -1,5 +1,6 @@
 import { execFile, spawn } from "node:child_process";
-import { chmod, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { chmod, link, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import type { ConflictFiles, FileVersion } from "../core/application/agent/conflictWire";
@@ -192,6 +193,30 @@ export class JsonFile {
 		}
 	}
 
+	/**
+	 * The file made with `text` only when there is none: written whole to a hidden temp file and linked to its name, which
+	 * fails when the name is taken, so whoever reads it reads the whole text. False when another has it.
+	 */
+	async claim(text: string): Promise<boolean> {
+		await mkdir(dirname(this.path), { recursive: true });
+		const temp = tempOf(this.path);
+		try {
+			await writeFile(temp, text, "utf8");
+			await link(temp, this.path);
+			return true;
+		} catch (e) {
+			if ((e as { code?: string }).code === "EEXIST") return false;
+			throw e;
+		} finally {
+			await unlink(temp).catch(() => undefined);
+		}
+	}
+
+	/** The file removed only while it still has `text`: a claim is let go by its own holder alone. */
+	async removeIf(text: string): Promise<void> {
+		if ((await textOf(this.path)) === text) await unlink(this.path).catch(() => undefined);
+	}
+
 	/** The file renamed to `name` beside it, kept for Max to look at. */
 	async setAside(name: string): Promise<void> {
 		await rename(this.path, join(dirname(this.path), name));
@@ -208,6 +233,91 @@ export class JsonFile {
 			await this.setAside(name);
 			return name;
 		}
+	}
+}
+
+/** Another run of the program holds the vault's lock longer than a write waits: the write answers `busy`, nothing written. */
+export class LockBusyError extends Error {
+	readonly code = "busy";
+
+	constructor(message: string) {
+		super(message);
+		this.name = "LockBusyError";
+	}
+}
+
+/** What a lock file holds: who holds it, since when (the machine's milliseconds), and its own token. */
+interface LockHolder {
+	readonly pid: number;
+	readonly host: string;
+	readonly at: number;
+	readonly token: string;
+}
+
+/**
+ * One program write at a time in a vault (Decision 34): `Jarvis/.lock`, claimed whole or not at all (`JsonFile.claim`),
+ * held from a write's first read through the tasks file, the journal and the metadata, and let go by its holder. A lock
+ * whose run is gone (its process ended on this machine, or older than `stale`) is taken over; a live one is waited for
+ * up to `wait`, then the write answers `busy`. The name is hidden: Sync carries it to no other Mac.
+ */
+export class ProgramLock {
+	constructor(
+		private readonly file: JsonFile,
+		private readonly wait: number,
+		private readonly stale: number,
+	) {}
+
+	async hold<T>(work: () => Promise<T>): Promise<T> {
+		const mine = JSON.stringify({ pid: process.pid, host: hostname(), at: Date.now(), token: `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}` } satisfies LockHolder);
+		const until = Date.now() + this.wait;
+		for (;;) {
+			if (await this.file.claim(mine)) break;
+			const held = await this.file.read();
+			if (held === null) continue;
+			if (this.gone(held)) {
+				await this.file.removeIf(held);
+				continue;
+			}
+			if (Date.now() >= until) throw new LockBusyError(`another run of the program is writing this vault (${this.who(held)}): nothing was written; try again in a moment`);
+			await new Promise((resolve) => setTimeout(resolve, 20 + Math.random() * 30));
+		}
+		try {
+			return await work();
+		} finally {
+			await this.file.removeIf(mine);
+		}
+	}
+
+	/** The holder's run is over: its process ended on this machine, or it holds longer than any write takes; unreadable counts as over. */
+	private gone(text: string): boolean {
+		const holder = holderOf(text);
+		if (holder === null) return true;
+		if (holder.host === hostname() && !alive(holder.pid)) return true;
+		return Date.now() - holder.at > this.stale;
+	}
+
+	private who(text: string): string {
+		const holder = holderOf(text);
+		return holder === null ? "Jarvis/.lock" : `Jarvis/.lock, process ${holder.pid} on ${holder.host} since ${new Date(holder.at).toISOString()}`;
+	}
+}
+
+function holderOf(text: string): LockHolder | null {
+	try {
+		const parsed = JSON.parse(text) as LockHolder;
+		return typeof parsed?.pid === "number" && typeof parsed.host === "string" && typeof parsed.at === "number" ? parsed : null;
+	} catch {
+		return null;
+	}
+}
+
+/** A process of this machine still running. */
+function alive(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (e) {
+		return (e as { code?: string }).code === "EPERM";
 	}
 }
 

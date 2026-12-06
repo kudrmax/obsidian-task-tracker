@@ -191,6 +191,7 @@ export type AgentErrorCode =
 	| "undoConflict"
 	| "unknownPack"
 	| "nothingToUndo"
+	| "busy"
 	| "failed";
 
 /** Where in a pack a failure is: the item's number and the step's index from 0. */

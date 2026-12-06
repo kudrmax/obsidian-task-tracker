@@ -11,7 +11,7 @@ import { tasksFilePath } from "../core/application/documentText";
 import { SETTINGS_FILE } from "../core/application/PhoneDoor";
 import { type Clock, type SettingsStore, systemClock, type TaskFileStore } from "../core/application/ports";
 import { type AgentProgram, type ProgramOptions, runProgram, type WireBroken } from "./main";
-import { calendarFileAt, GitConflictFiles, JsonFile, NO_NOTES, NO_TICKS, nodeTimers, ReadOnlyTaskFile, type Replace, renameReplace, runProjectsScreen, settingsAt, VaultTaskFile } from "./nodePorts";
+import { calendarFileAt, GitConflictFiles, JsonFile, NO_NOTES, NO_TICKS, nodeTimers, ProgramLock, ReadOnlyTaskFile, type Replace, renameReplace, runProjectsScreen, settingsAt, VaultTaskFile } from "./nodePorts";
 
 /** Where the program reads and writes: the vault, the Subprojects tick, the clock (the system's; a test's fixed one), how the tasks file is replaced. */
 export interface AgentHost {
@@ -23,6 +23,8 @@ export interface AgentHost {
 	readonly stdin?: () => Promise<string>;
 	/** The moment between a write's run and its commit: nothing on Node; a test changes the disk there, as Sync may. */
 	readonly beforeCommit?: () => Promise<void>;
+	/** How long a write waits for another run's lock, in milliseconds: `LOCK_WAIT`; a test's shorter one. */
+	readonly lockWait?: number;
 }
 
 /** The vault the program reads when none is named and it sits in no vault. */
@@ -33,6 +35,11 @@ export const PROGRAM_FOLDER = "Jarvis";
 
 /** What a read, a dry run or a failed write says of a broken program file. */
 const LEFT_BROKEN = "unreadable JSON: left as it is; the next real write sets it aside beside it and starts afresh";
+
+/** How long a write waits for another run of the program to finish its write. */
+const LOCK_WAIT = 20_000;
+/** A lock held longer than this is a run that died without letting go: no write takes nearly so long. */
+const LOCK_STALE = 60_000;
 
 /** How many times a write runs again over a file changed while it ran, before it answers `fileChanged`. */
 const TRIES = 3;
@@ -87,6 +94,9 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 	const metaFile = new JsonFile(join(host.vault, PROGRAM_FOLDER, "meta.json"));
 	const journalFile = new JsonFile(join(host.vault, PROGRAM_FOLDER, "journal.json"));
 	const clock = host.clock ?? systemClock;
+	/** One write at a time per vault: held by every real write and `meta` command, never by a read or a dry run. */
+	const lock = new ProgramLock(new JsonFile(join(host.vault, PROGRAM_FOLDER, ".lock")), host.lockWait ?? LOCK_WAIT, LOCK_STALE);
+	const locked = <T>(dryRun: boolean, work: () => Promise<T>): Promise<T> => (dryRun ? work() : lock.hold(work));
 
 	/**
 	 * The program's files found broken in this run, by name: a read, a dry run or a failed write only says so (`note`); a
@@ -125,32 +135,34 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 	};
 
 	/** A `meta` command over the read-only tasks file: the metadata saved once at its end, only when it changed. */
-	const meta = async <A>(dryRun: boolean, work: (writes: AgentWrites, stored: MetaFile | null) => Promise<MetaOutcome<A>>): Promise<A> => {
-		const now = await stored(metaFile, "meta.json", metaFrom);
-		const outcome = await work(coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agentWrites, now);
-		if (!dryRun && outcome.meta !== null) await save(metaFile, "meta.json", outcome.meta);
-		return outcome.answer;
-	};
+	const meta = <A>(dryRun: boolean, work: (writes: AgentWrites, stored: MetaFile | null) => Promise<MetaOutcome<A>>): Promise<A> =>
+		locked(dryRun, async () => {
+			const now = await stored(metaFile, "meta.json", metaFrom);
+			const outcome = await work(coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agentWrites, now);
+			if (!dryRun && outcome.meta !== null) await save(metaFile, "meta.json", outcome.meta);
+			return outcome.answer;
+		});
 
 	const journalNow = (): Promise<Journal | null> => stored(journalFile, "journal.json", AgentWrites.journalFrom);
 
 	/** One write command: composed afresh and run again while the disk changed under it; the journal saved after the commit. */
-	const writing = async <A>(dryRun: boolean, work: (compose: (history?: UndoState) => Core, journal: Journal | null) => Promise<WriteOutcome<A>>): Promise<A> => {
-		for (let tries = 0; tries < TRIES; tries++) {
-			const journal = await journalNow();
-			let file: VaultTaskFile | null = null;
-			let core: Core | null = null;
-			const compose = (history?: UndoState) => (core = coreOver(host, settings, tasksPath, (file = new VaultTaskFile(path, host.replace ?? renameReplace)), history));
-			const outcome = await work(compose, journal);
-			if (dryRun || file === null) return outcome.answer;
-			await host.beforeCommit?.();
-			if ((await (file as VaultTaskFile).commit()) === "stale") continue;
-			if (outcome.journal !== null) await save(journalFile, "journal.json", outcome.journal);
-			await carry(outcome.moves, (core as unknown as Core).agentWrites);
-			return outcome.answer;
-		}
-		throw new AgentError("fileChanged", `the tasks file kept changing while the program wrote it (${TRIES} tries): read again`);
-	};
+	const writing = <A>(dryRun: boolean, work: (compose: (history?: UndoState) => Core, journal: Journal | null) => Promise<WriteOutcome<A>>): Promise<A> =>
+		locked(dryRun, async () => {
+			for (let tries = 0; tries < TRIES; tries++) {
+				const journal = await journalNow();
+				let file: VaultTaskFile | null = null;
+				let core: Core | null = null;
+				const compose = (history?: UndoState) => (core = coreOver(host, settings, tasksPath, (file = new VaultTaskFile(path, host.replace ?? renameReplace)), history));
+				const outcome = await work(compose, journal);
+				if (dryRun || file === null) return outcome.answer;
+				await host.beforeCommit?.();
+				if ((await (file as VaultTaskFile).commit()) === "stale") continue;
+				if (outcome.journal !== null) await save(journalFile, "journal.json", outcome.journal);
+				await carry(outcome.moves, (core as unknown as Core).agentWrites);
+				return outcome.answer;
+			}
+			throw new AgentError("fileChanged", `the tasks file kept changing while the program wrote it (${TRIES} tries): read again`);
+		});
 
 	return {
 		reads,
@@ -183,7 +195,7 @@ async function readStdin(): Promise<string> {
 }
 
 /** The program's composition for the options a command line gives. */
-export function agentFor(clock?: Clock, vault: string = DEFAULT_VAULT, more: Pick<AgentHost, "replace" | "stdin" | "beforeCommit"> = {}): (options: ProgramOptions) => Promise<AgentProgram> {
+export function agentFor(clock?: Clock, vault: string = DEFAULT_VAULT, more: Pick<AgentHost, "replace" | "stdin" | "beforeCommit" | "lockWait"> = {}): (options: ProgramOptions) => Promise<AgentProgram> {
 	return (options) => composeProgram({ vault: options.vault ?? vault, subprojects: options.subprojects, ...(clock && { clock }), ...more });
 }
 

@@ -132,6 +132,7 @@ const CODES: ReadonlySet<string> = new Set<AgentErrorCode>([
 	"undoConflict",
 	"unknownPack",
 	"nothingToUndo",
+	"busy",
 ]);
 
 /** Runs one command: argv turned into a call of the program, the answer printed as one JSON object. */
