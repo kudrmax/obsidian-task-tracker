@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
+import { IN_VAULT, insideSkills } from "./in-vault.mjs";
 
 const ASSETS = ["main.js", "manifest.json", "styles.css"];
 
@@ -30,6 +31,10 @@ function json(file) {
 
 const notes = process.argv[2];
 if (!notes) fail('no release notes: npm run release -- "<what changed>"');
+// What goes into the vault stays in its skills folder: never into Jarvis/, Max's memory and the program's files.
+for (const [, to] of IN_VAULT) {
+	if (!insideSkills(to)) fail(`${to} is outside the vault's skills folder`);
+}
 
 if (git("rev-parse", "--abbrev-ref", "HEAD") !== "master") fail("not on master");
 if (git("status", "--porcelain") !== "") fail("uncommitted changes");
@@ -63,14 +68,6 @@ console.log(`\nReleased ${version}: the assets on GitHub are this build.`);
 
 // The agents' program and its skills live in the vault, so an agent that sees only the vault (Cowork) has them; Sync carries them to every Mac.
 const SKILLS_DIR = path.join(homedir(), "Obsidian", ".claude", "skills");
-const IN_VAULT = [
-	["agent/obsidian-task-calendar.mjs", "obsidian-task-calendar/obsidian-task-calendar.mjs"],
-	["skills/obsidian-task-calendar/SKILL.md", "obsidian-task-calendar/SKILL.md"],
-	["skills/task-conflicts/SKILL.md", "task-conflicts/SKILL.md"],
-	["skills/unstick-tasks/SKILL.md", "unstick-tasks/SKILL.md"],
-	// The recipes the skills edit the tasks file by: the plugin's own page, one source.
-	["docs/plugin/agents.md", "obsidian-task-calendar/agents.md"],
-];
 for (const [from, to] of IN_VAULT) {
 	const target = path.join(SKILLS_DIR, to);
 	mkdirSync(path.dirname(target), { recursive: true });
