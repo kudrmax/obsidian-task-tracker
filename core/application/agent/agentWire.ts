@@ -28,6 +28,8 @@ export interface WireStep {
 export interface WireTask {
 	readonly ref: string;
 	readonly title: string;
+	/** The title as the file writes it, its links whole: only when it differs from `title`; what `rename` is given to keep a link. */
+	readonly text?: string;
 	readonly status: WireStatus;
 	readonly place?: WirePlace;
 	readonly date?: LocalDate;
@@ -41,6 +43,8 @@ export interface WireTask {
 	readonly labels?: readonly string[];
 	readonly repeat?: string;
 	readonly description?: string;
+	/** 8 hex digits of the description as given here (`""` for none): `--desc` names the description read by it. Not on `--brief`. */
+	readonly descHash?: string;
 	readonly progress?: { readonly done: number; readonly total: number };
 	readonly collapsed?: boolean;
 	readonly nextStep?: WireStep;
@@ -220,8 +224,17 @@ export function present<T extends object>(value: T): T {
 /** A ref's shape: `t` and 8 hex digits, or 16 for tasks of one file whose 8 would be alike. */
 const REF_RE = /^t(?:[0-9a-f]{8}|[0-9a-f]{16})$/;
 
-/** The text a ref hashes: the task's key, its id left out (it lives only while one run of the core does). */
-function keyText(key: TaskKey): string {
+/**
+ * The text a short ref hashes: the task's section, the raw lines of its parents from the top-level task down (none for a
+ * task), and its own line. No index and no subtask path: a ref survives tasks added or moved above it and siblings added
+ * above a subtask, and goes stale when its own line or a parent's changed. The id is left out (it lives one run).
+ */
+function keyText(key: TaskKey, parents: readonly string[]): string {
+	return JSON.stringify([key.section, parents, key.raw]);
+}
+
+/** The whole key, its index and path in it: what a long ref hashes, for tasks whose short refs are alike. */
+function wholeText(key: TaskKey): string {
 	return JSON.stringify([key.section, key.index, key.path, key.raw]);
 }
 
@@ -235,14 +248,14 @@ function fnv1a(text: string, basis: number): string {
 const BASIS = 0x811c9dc5;
 const SECOND_BASIS = 0x050c5d1f;
 
-/** A task's short ref: `t` and 8 hex digits of its key's hash. */
-export function shortRef(key: TaskKey): string {
-	return `t${fnv1a(keyText(key), BASIS)}`;
+/** A task's short ref: `t` and 8 hex digits of the hash of its section, its parents' lines (none for a task) and its line. */
+export function shortRef(key: TaskKey, parents: readonly string[] = []): string {
+	return `t${fnv1a(keyText(key, parents), BASIS)}`;
 }
 
-/** A task's long ref, for tasks whose short refs are alike: 16 hex digits, two hashes of the key. */
+/** A task's long ref, for tasks whose short refs are alike: 16 hex digits, two hashes of the whole key. */
 function longRef(key: TaskKey): string {
-	return `t${fnv1a(keyText(key), BASIS)}${fnv1a(keyText(key), SECOND_BASIS)}`;
+	return `t${fnv1a(wholeText(key), BASIS)}${fnv1a(wholeText(key), SECOND_BASIS)}`;
 }
 
 /** Text of a ref's shape (it may still name no task of the file). */
@@ -250,32 +263,51 @@ export function isRef(text: string): boolean {
 	return REF_RE.test(text);
 }
 
+/** A description's hash as the wire gives it (`""` for none): 8 hex digits of FNV-1a, what `--desc` names it by. */
+export function descHash(description: string | undefined): string {
+	return fnv1a(description ?? "", BASIS);
+}
+
+/** Where a key stands: its section, index and path, its line left out. */
+function placeText(section: string, index: number, path: readonly number[]): string {
+	return JSON.stringify([section, index, path]);
+}
+
 /**
  * The refs of every task and subtask of one file as read: short, but long for every task whose short ref another task of
- * the file has too, so a ref never names two tasks. A ref resolves to the key it was made of.
+ * the file has too, so a ref never names two tasks. A ref resolves to the key it was made of. A subtask's parents are
+ * read from the keys of the same read: the same section and index, each shorter path.
  */
 export class RefBook {
 	private readonly byKey = new Map<string, string>();
 	private readonly byRef = new Map<string, TaskKey>();
+	private readonly rawAt = new Map<string, string>();
 
 	constructor(keys: readonly TaskKey[]) {
+		for (const key of keys) this.rawAt.set(placeText(key.section, key.index, key.path), key.raw);
+		const shorts = keys.map((key) => shortRef(key, this.parentsOf(key)));
 		const counts = new Map<string, number>();
-		for (const key of keys) counts.set(shortRef(key), (counts.get(shortRef(key)) ?? 0) + 1);
-		for (const key of keys) {
-			const ref = counts.get(shortRef(key))! > 1 ? longRef(key) : shortRef(key);
-			this.byKey.set(keyText(key), ref);
+		for (const ref of shorts) counts.set(ref, (counts.get(ref) ?? 0) + 1);
+		keys.forEach((key, i) => {
+			const ref = counts.get(shorts[i])! > 1 ? longRef(key) : shorts[i];
+			this.byKey.set(wholeText(key), ref);
 			this.byRef.set(ref, key);
-		}
+		});
 	}
 
 	/** The task's ref; a key of no task of the file gets its short one. */
 	refOf(key: TaskKey): string {
-		return this.byKey.get(keyText(key)) ?? shortRef(key);
+		return this.byKey.get(wholeText(key)) ?? shortRef(key, this.parentsOf(key));
 	}
 
 	/** The key a ref names in this file; null for none. */
 	keyOf(ref: string): TaskKey | null {
 		return this.byRef.get(ref) ?? null;
+	}
+
+	/** The lines of a key's parents, the top-level task first; a parent the book lacks is left out. */
+	private parentsOf(key: TaskKey): string[] {
+		return key.path.flatMap((_, depth) => this.rawAt.get(placeText(key.section, key.index, key.path.slice(0, depth))) ?? []);
 	}
 }
 

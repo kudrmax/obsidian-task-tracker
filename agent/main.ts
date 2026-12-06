@@ -25,6 +25,7 @@ interface Parsed {
 	readonly pretty: boolean;
 	readonly days?: number;
 	readonly done: boolean;
+	readonly brief: boolean;
 }
 
 class UsageError extends Error {
@@ -37,6 +38,8 @@ class UsageError extends Error {
 }
 
 const FILTERED = new Set(["today", "day", "week", "soon", "inbox", "backlog", "all"]);
+/** The reads that answer lists of tasks: `--brief` gives them without descriptions and subtasks. */
+const BRIEF = new Set([...FILTERED, "project", "search"]);
 const CODES: ReadonlySet<string> = new Set<AgentErrorCode>(["tasksFileMissing", "unknownCommand", "badArgument", "unknownProject", "staleTask", "unknownTask"]);
 
 /** Runs one command: argv turned into a call of the program's answers, the answer printed as one JSON object. */
@@ -53,7 +56,7 @@ export async function runProgram(argv: readonly string[], agentFor: AgentFor): P
 }
 
 function answer(agent: AgentReads, p: Parsed): Promise<unknown> {
-	const filter: AgentFilter = { ...(p.project !== undefined && { project: p.project }), ...(p.noProject && { noProject: true }) };
+	const filter: AgentFilter = { ...(p.project !== undefined && { project: p.project }), ...(p.noProject && { noProject: true }), ...(p.brief && { brief: true }) };
 	switch (p.command) {
 		case "today":
 			return none(p) ?? agent.today(filter);
@@ -73,9 +76,9 @@ function answer(agent: AgentReads, p: Parsed): Promise<unknown> {
 		case "projects":
 			return none(p) ?? agent.projects();
 		case "project":
-			return agent.project(all(p, "a project's name"), p.done);
+			return agent.project(all(p, "a project's name"), p.done, p.brief);
 		case "search":
-			return agent.search(all(p, "the text to search"));
+			return agent.search(all(p, "the text to search"), p.brief);
 		case "task":
 			return agent.task(one(p, "a task's ref"));
 		case "conflicts":
@@ -115,7 +118,7 @@ function parse(argv: readonly string[]): Parsed {
 			const value = argv[++i];
 			if (value === undefined) throw new UsageError("badArgument", `${arg} takes a value`);
 			values.set(arg, value);
-		} else if (["--pretty", "--no-subprojects", "--no-project", "--done"].includes(arg)) flags.add(arg);
+		} else if (["--pretty", "--no-subprojects", "--no-project", "--done", "--brief"].includes(arg)) flags.add(arg);
 		else throw new UsageError("badArgument", `no option ${arg}; run help`);
 	}
 	const command = words.shift() ?? "help";
@@ -130,11 +133,13 @@ function parse(argv: readonly string[]): Parsed {
 		pretty: flags.has("--pretty"),
 		...(days !== undefined && { days: /^\d+$/.test(days) ? Number(days) : Number.NaN }),
 		done: flags.has("--done"),
+		brief: flags.has("--brief"),
 	};
 	if ((parsed.project !== undefined || parsed.noProject) && !FILTERED.has(command)) throw new UsageError("badArgument", `${command} takes no project filter`);
 	if (parsed.noSubprojects && parsed.project === undefined && command !== "project") throw new UsageError("badArgument", "--no-subprojects goes with --project or project");
 	if (days !== undefined && command !== "week") throw new UsageError("badArgument", "--days goes with week");
 	if (parsed.done && command !== "project") throw new UsageError("badArgument", "--done goes with project");
+	if (parsed.brief && !BRIEF.has(command)) throw new UsageError("badArgument", `${command} takes no --brief`);
 	return parsed;
 }
 

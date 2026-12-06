@@ -8269,7 +8269,10 @@ function present(value) {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => !empty(v)));
 }
 var REF_RE = /^t(?:[0-9a-f]{8}|[0-9a-f]{16})$/;
-function keyText2(key) {
+function keyText2(key, parents) {
+  return JSON.stringify([key.section, parents, key.raw]);
+}
+function wholeText(key) {
   return JSON.stringify([key.section, key.index, key.path, key.raw]);
 }
 function fnv1a(text, basis) {
@@ -8279,34 +8282,47 @@ function fnv1a(text, basis) {
 }
 var BASIS = 2166136261;
 var SECOND_BASIS = 84696351;
-function shortRef(key) {
-  return `t${fnv1a(keyText2(key), BASIS)}`;
+function shortRef(key, parents = []) {
+  return `t${fnv1a(keyText2(key, parents), BASIS)}`;
 }
 function longRef(key) {
-  return `t${fnv1a(keyText2(key), BASIS)}${fnv1a(keyText2(key), SECOND_BASIS)}`;
+  return `t${fnv1a(wholeText(key), BASIS)}${fnv1a(wholeText(key), SECOND_BASIS)}`;
 }
 function isRef(text) {
   return REF_RE.test(text);
+}
+function descHash(description) {
+  return fnv1a(description ?? "", BASIS);
+}
+function placeText(section, index, path) {
+  return JSON.stringify([section, index, path]);
 }
 var RefBook = class {
   constructor(keys) {
     this.byKey = /* @__PURE__ */ new Map();
     this.byRef = /* @__PURE__ */ new Map();
+    this.rawAt = /* @__PURE__ */ new Map();
+    for (const key of keys) this.rawAt.set(placeText(key.section, key.index, key.path), key.raw);
+    const shorts = keys.map((key) => shortRef(key, this.parentsOf(key)));
     const counts2 = /* @__PURE__ */ new Map();
-    for (const key of keys) counts2.set(shortRef(key), (counts2.get(shortRef(key)) ?? 0) + 1);
-    for (const key of keys) {
-      const ref = counts2.get(shortRef(key)) > 1 ? longRef(key) : shortRef(key);
-      this.byKey.set(keyText2(key), ref);
+    for (const ref of shorts) counts2.set(ref, (counts2.get(ref) ?? 0) + 1);
+    keys.forEach((key, i) => {
+      const ref = counts2.get(shorts[i]) > 1 ? longRef(key) : shorts[i];
+      this.byKey.set(wholeText(key), ref);
       this.byRef.set(ref, key);
-    }
+    });
   }
   /** The task's ref; a key of no task of the file gets its short one. */
   refOf(key) {
-    return this.byKey.get(keyText2(key)) ?? shortRef(key);
+    return this.byKey.get(wholeText(key)) ?? shortRef(key, this.parentsOf(key));
   }
   /** The key a ref names in this file; null for none. */
   keyOf(ref) {
     return this.byRef.get(ref) ?? null;
+  }
+  /** The lines of a key's parents, the top-level task first; a parent the book lacks is left out. */
+  parentsOf(key) {
+    return key.path.flatMap((_, depth) => this.rawAt.get(placeText(key.section, key.index, key.path.slice(0, depth))) ?? []);
   }
 };
 function utf8(text) {
@@ -8332,20 +8348,22 @@ var AgentReads = class {
     this.s = s;
     /** The refs of the file's tasks, made once the file is read (`needFile`). */
     this.book = new RefBook([]);
+    /** The command asked `--brief`: set by each command as it starts (`needFile`). */
+    this.brief = false;
   }
   /** Today as Max sees it at Now–calendar. */
   async today(filter = {}) {
-    await this.needFile();
+    await this.needFile(filter.brief);
     return this.dayOf(this.s.days.today(), await this.nodeOf(filter));
   }
   /** The day the words name: `YYYY-MM-DD`, `today`, `tomorrow`, `yesterday`, `+N`, `-N`. */
   async day(words, filter = {}) {
-    await this.needFile();
+    await this.needFile(filter.brief);
     return this.dayOf(this.dayNamed(words), await this.nodeOf(filter));
   }
   /** This week or the next, Monday to Sunday; or N days (7 by default) from a day, today when none is named. */
   async week(ask = {}, filter = {}) {
-    await this.needFile();
+    await this.needFile(filter.brief);
     const node = await this.nodeOf(filter);
     const whole = ask.which === "this" || ask.which === "next";
     if (whole && ask.count !== void 0) throw new AgentError("badArgument", "--days goes with a day, not with this or next: a week is Monday to Sunday");
@@ -8367,7 +8385,7 @@ var AgentReads = class {
   }
   /** Every open task once, flat, in the funnel's order. */
   async all(filter = {}) {
-    await this.needFile();
+    await this.needFile(filter.brief);
     const open = await this.s.tasks.openTasks(await this.nodeOf(filter));
     return { tasks: open.map(({ item: item2, place }) => this.wire(item2, place)) };
   }
@@ -8382,8 +8400,8 @@ var AgentReads = class {
     };
   }
   /** The project By project: its own tasks, then a part per subproject; with `done`, its closed tasks too. */
-  async project(name, done = false) {
-    await this.needFile();
+  async project(name, done = false, brief = false) {
+    await this.needFile(brief);
     const node = await this.projectNode(name);
     const view = await this.s.tasks.projectsScreen(node);
     const row = view.rows.find((r) => r.node === view.selected);
@@ -8392,8 +8410,8 @@ var AgentReads = class {
     return { project: { name: view.title, folder: row?.project?.folder ?? false, status: row?.status ?? "waiting" }, parts };
   }
   /** The plugin's search, Done included, best first, each found task with where Max sees it. */
-  async search(query) {
-    await this.needFile();
+  async search(query, brief = false) {
+    await this.needFile(brief);
     const groups = await this.s.tasks.search(query);
     const found = [];
     for (const group of groups) found.push({ list: SEARCH_LIST[group.list], tasks: await this.placed(group.hits.map((hit) => hit.item)) });
@@ -8539,7 +8557,7 @@ var AgentReads = class {
   }
   /** A list in its sections; Soon split in its parts, the far one first, each in its sections. */
   async list(list, filter) {
-    await this.needFile();
+    await this.needFile(filter.brief);
     const screen = await this.s.tasks.screen(this.s.days.today(), await this.nodeOf(filter));
     const funnel = this.s.tasks.funnel();
     if (list !== "soon" || !funnel.split) return { list, sections: await this.sections(this.s.tasks.columnView(screen, list).groups) };
@@ -8574,15 +8592,17 @@ var AgentReads = class {
   wire(item2, place, ridesOn) {
     const date = "date" in place ? place.date : null;
     const step = item2.card.step;
-    const { ref, title, status, ...own } = this.subtask(item2, step, false, ridesOn ?? date ?? void 0, true);
+    const { ref, title, text, status, ...own } = this.subtask(item2, step, false, ridesOn ?? date ?? void 0, true);
+    const { description: _description, descHash: _descHash, subtasks: _subtasks, ...brief } = own;
     return present({
       ref,
       title,
+      text,
       status,
       place: WIRE_PLACE[place.kind],
       date,
       due: cardDue(item2, date)?.date,
-      ...own,
+      ...this.brief ? brief : own,
       part: mapNull(this.s.tasks.soonPart(item2), (part2) => this.s.tasks.listName(part2)),
       projects: item2.projects.map((project) => project.name),
       nextStep: mapNull(step, (s) => ({ ref: this.book.refOf(s.key), title: s.title, path: pathTo(item2.subtasks, s.id) }))
@@ -8597,6 +8617,7 @@ var AgentReads = class {
     return present({
       ref: this.book.refOf(item2.key),
       title: item2.title,
+      text: item2.text === item2.title ? void 0 : item2.text,
       status: STATUS[item2.status],
       time: mapNull(
         item2.slot,
@@ -8613,6 +8634,7 @@ var AgentReads = class {
       labels: item2.labels.map((label) => labelTitle(label.name)),
       repeat: mapNull(item2.repeat, repeatSentence),
       description: item2.description,
+      descHash: descHash(item2.description ?? void 0),
       progress: item2.progress,
       collapsed: item2.collapsed,
       subtasks: subs.map((sub) => present({ ...this.subtask(sub, step, all2, ridesOn), next: mapNull(step, (s) => s.id === sub.id) }))
@@ -8654,7 +8676,8 @@ var AgentReads = class {
     return match.node;
   }
   /** The tasks file is there: without it, every command says so (an empty file is no error). */
-  async needFile() {
+  async needFile(brief = false) {
+    this.brief = brief;
     const screen = await this.s.tasks.screen(this.s.days.today());
     if (screen.missing) throw new AgentError("tasksFileMissing", `no tasks file at ${JSON.stringify(this.s.screenSettings.get().tasksFile)} in the vault`);
     const open = (await this.s.tasks.openTasks()).map((t) => t.item);
@@ -12859,6 +12882,7 @@ var UsageError = class extends Error {
   }
 };
 var FILTERED = /* @__PURE__ */ new Set(["today", "day", "week", "soon", "inbox", "backlog", "all"]);
+var BRIEF = /* @__PURE__ */ new Set([...FILTERED, "project", "search"]);
 var CODES = /* @__PURE__ */ new Set(["tasksFileMissing", "unknownCommand", "badArgument", "unknownProject", "staleTask", "unknownTask"]);
 async function runProgram(argv, agentFor2) {
   let pretty = argv.includes("--pretty");
@@ -12872,7 +12896,7 @@ async function runProgram(argv, agentFor2) {
   }
 }
 function answer(agent, p) {
-  const filter = { ...p.project !== void 0 && { project: p.project }, ...p.noProject && { noProject: true } };
+  const filter = { ...p.project !== void 0 && { project: p.project }, ...p.noProject && { noProject: true }, ...p.brief && { brief: true } };
   switch (p.command) {
     case "today":
       return none(p) ?? agent.today(filter);
@@ -12892,9 +12916,9 @@ function answer(agent, p) {
     case "projects":
       return none(p) ?? agent.projects();
     case "project":
-      return agent.project(all(p, "a project's name"), p.done);
+      return agent.project(all(p, "a project's name"), p.done, p.brief);
     case "search":
-      return agent.search(all(p, "the text to search"));
+      return agent.search(all(p, "the text to search"), p.brief);
     case "task":
       return agent.task(one2(p, "a task's ref"));
     case "conflicts":
@@ -12928,7 +12952,7 @@ function parse(argv) {
       const value = argv[++i];
       if (value === void 0) throw new UsageError("badArgument", `${arg} takes a value`);
       values.set(arg, value);
-    } else if (["--pretty", "--no-subprojects", "--no-project", "--done"].includes(arg)) flags.add(arg);
+    } else if (["--pretty", "--no-subprojects", "--no-project", "--done", "--brief"].includes(arg)) flags.add(arg);
     else throw new UsageError("badArgument", `no option ${arg}; run help`);
   }
   const command = words.shift() ?? "help";
@@ -12942,12 +12966,14 @@ function parse(argv) {
     noSubprojects: flags.has("--no-subprojects"),
     pretty: flags.has("--pretty"),
     ...days !== void 0 && { days: /^\d+$/.test(days) ? Number(days) : Number.NaN },
-    done: flags.has("--done")
+    done: flags.has("--done"),
+    brief: flags.has("--brief")
   };
   if ((parsed.project !== void 0 || parsed.noProject) && !FILTERED.has(command)) throw new UsageError("badArgument", `${command} takes no project filter`);
   if (parsed.noSubprojects && parsed.project === void 0 && command !== "project") throw new UsageError("badArgument", "--no-subprojects goes with --project or project");
   if (days !== void 0 && command !== "week") throw new UsageError("badArgument", "--days goes with week");
   if (parsed.done && command !== "project") throw new UsageError("badArgument", "--done goes with project");
+  if (parsed.brief && !BRIEF.has(command)) throw new UsageError("badArgument", `${command} takes no --brief`);
   return parsed;
 }
 function errorOf(e) {

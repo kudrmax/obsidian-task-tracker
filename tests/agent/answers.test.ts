@@ -6,11 +6,11 @@ import { makeVault, NOW, run, SETTINGS, T } from "./vault";
  * agent sees»): each answer in the program's words, computed by the core the screens draw from.
  */
 
-/** The answer without its refs, which are opaque: what the words say. */
+/** The answer without its refs and description hashes, which are opaque: what the words say. */
 function words(value: unknown): unknown {
 	if (Array.isArray(value)) return value.map(words);
 	if (value === null || typeof value !== "object") return value;
-	return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "ref").map(([key, v]) => [key, words(v)]));
+	return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "ref" && key !== "descHash").map(([key, v]) => [key, words(v)]));
 }
 
 const titles = (tasks: readonly { title: string }[]) => tasks.map((t) => t.title);

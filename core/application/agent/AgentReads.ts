@@ -33,6 +33,7 @@ import {
 	AgentError,
 	clockTime,
 	defined,
+	descHash,
 	isRef,
 	localMoment,
 	mapNull,
@@ -80,6 +81,8 @@ export interface AgentServices {
 export interface AgentFilter {
 	readonly project?: string;
 	readonly noProject?: boolean;
+	/** `--brief`: each task without its description and subtasks (`nextStep`, `progress`, `trace` and `meta` stay). */
+	readonly brief?: boolean;
 }
 
 /** Which days `week` answers: this week or the next, Monday to Sunday; or `count` days from a day the words name (today when left out). */
@@ -114,24 +117,26 @@ const ASSISTANT_LABEL_MEANING: Readonly<Record<string, string>> = {
 export class AgentReads {
 	/** The refs of the file's tasks, made once the file is read (`needFile`). */
 	private book = new RefBook([]);
+	/** The command asked `--brief`: set by each command as it starts (`needFile`). */
+	private brief = false;
 
 	constructor(private readonly s: AgentServices) {}
 
 	/** Today as Max sees it at Now–calendar. */
 	async today(filter: AgentFilter = {}): Promise<WireDay> {
-		await this.needFile();
+		await this.needFile(filter.brief);
 		return this.dayOf(this.s.days.today(), await this.nodeOf(filter));
 	}
 
 	/** The day the words name: `YYYY-MM-DD`, `today`, `tomorrow`, `yesterday`, `+N`, `-N`. */
 	async day(words: string, filter: AgentFilter = {}): Promise<WireDay> {
-		await this.needFile();
+		await this.needFile(filter.brief);
 		return this.dayOf(this.dayNamed(words), await this.nodeOf(filter));
 	}
 
 	/** This week or the next, Monday to Sunday; or N days (7 by default) from a day, today when none is named. */
 	async week(ask: WeekAsk = {}, filter: AgentFilter = {}): Promise<WireWeek> {
-		await this.needFile();
+		await this.needFile(filter.brief);
 		const node = await this.nodeOf(filter);
 		const whole = ask.which === "this" || ask.which === "next";
 		if (whole && ask.count !== undefined) throw new AgentError("badArgument", "--days goes with a day, not with this or next: a week is Monday to Sunday");
@@ -157,7 +162,7 @@ export class AgentReads {
 
 	/** Every open task once, flat, in the funnel's order. */
 	async all(filter: AgentFilter = {}): Promise<WireAll> {
-		await this.needFile();
+		await this.needFile(filter.brief);
 		const open = await this.s.tasks.openTasks(await this.nodeOf(filter));
 		return { tasks: open.map(({ item, place }) => this.wire(item, place)) };
 	}
@@ -174,8 +179,8 @@ export class AgentReads {
 	}
 
 	/** The project By project: its own tasks, then a part per subproject; with `done`, its closed tasks too. */
-	async project(name: string, done = false): Promise<WireProjectAnswer> {
-		await this.needFile();
+	async project(name: string, done = false, brief = false): Promise<WireProjectAnswer> {
+		await this.needFile(brief);
 		const node = await this.projectNode(name);
 		const view = await this.s.tasks.projectsScreen(node);
 		const row = view.rows.find((r) => r.node === view.selected);
@@ -185,8 +190,8 @@ export class AgentReads {
 	}
 
 	/** The plugin's search, Done included, best first, each found task with where Max sees it. */
-	async search(query: string): Promise<WireSearch> {
-		await this.needFile();
+	async search(query: string, brief = false): Promise<WireSearch> {
+		await this.needFile(brief);
 		const groups = await this.s.tasks.search(query);
 		const found = [];
 		for (const group of groups) found.push({ list: SEARCH_LIST[group.list], tasks: await this.placed(group.hits.map((hit) => hit.item)) });
@@ -342,7 +347,7 @@ export class AgentReads {
 
 	/** A list in its sections; Soon split in its parts, the far one first, each in its sections. */
 	private async list(list: "soon" | "inbox" | "backlog", filter: AgentFilter): Promise<WireList> {
-		await this.needFile();
+		await this.needFile(filter.brief);
 		const screen = await this.s.tasks.screen(this.s.days.today(), await this.nodeOf(filter));
 		const funnel = this.s.tasks.funnel();
 		if (list !== "soon" || !funnel.split) return { list, sections: await this.sections(this.s.tasks.columnView(screen, list).groups) };
@@ -382,15 +387,17 @@ export class AgentReads {
 	private wire(item: TaskItem, place: TaskPlace, ridesOn?: LocalDate): WireTask {
 		const date = "date" in place ? place.date : null;
 		const step = item.card.step;
-		const { ref, title, status, ...own } = this.subtask(item, step, false, ridesOn ?? date ?? undefined, true);
+		const { ref, title, text, status, ...own } = this.subtask(item, step, false, ridesOn ?? date ?? undefined, true);
+		const { description: _description, descHash: _descHash, subtasks: _subtasks, ...brief } = own;
 		return present({
 			ref,
 			title,
+			text,
 			status,
 			place: WIRE_PLACE[place.kind],
 			date,
 			due: cardDue(item, date)?.date,
-			...own,
+			...(this.brief ? brief : own),
 			part: mapNull(this.s.tasks.soonPart(item), (part) => this.s.tasks.listName(part)),
 			projects: item.projects.map((project) => project.name),
 			nextStep: mapNull(step, (s): WireStep => ({ ref: this.book.refOf(s.key), title: s.title, path: pathTo(item.subtasks, s.id) })),
@@ -406,6 +413,7 @@ export class AgentReads {
 		return present({
 			ref: this.book.refOf(item.key),
 			title: item.title,
+			text: item.text === item.title ? undefined : item.text,
 			status: STATUS[item.status],
 			time: mapNull(item.slot, (slot) =>
 				defined({
@@ -421,6 +429,7 @@ export class AgentReads {
 			labels: item.labels.map((label) => labelTitle(label.name)),
 			repeat: mapNull(item.repeat, repeatSentence),
 			description: item.description,
+			descHash: descHash(item.description ?? undefined),
 			progress: item.progress,
 			collapsed: item.collapsed,
 			subtasks: subs.map((sub) => present({ ...this.subtask(sub, step, all, ridesOn), next: mapNull(step, (s) => s.id === sub.id) })),
@@ -469,7 +478,8 @@ export class AgentReads {
 	}
 
 	/** The tasks file is there: without it, every command says so (an empty file is no error). */
-	private async needFile(): Promise<void> {
+	private async needFile(brief = false): Promise<void> {
+		this.brief = brief;
 		const screen = await this.s.tasks.screen(this.s.days.today());
 		if (screen.missing) throw new AgentError("tasksFileMissing", `no tasks file at ${JSON.stringify(this.s.screenSettings.get().tasksFile)} in the vault`);
 		const open = (await this.s.tasks.openTasks()).map((t) => t.item);
