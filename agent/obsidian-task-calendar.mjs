@@ -6802,7 +6802,8 @@ var NOT_ALLOWED = {
   folder: "a folder only holds projects: no task is given one"
 };
 var NOTHING = {
-  same: "nothing to write: the task already is so"
+  same: "nothing to write: the task already is so",
+  moved: "only the task's line moved in the file: nothing on the screen changed"
 };
 var AgentWrites = class {
   constructor(s) {
@@ -7010,10 +7011,12 @@ var AgentWrites = class {
     const id = idOf(step.task, named.task);
     const item2 = await this.itemOf({ id });
     const before = await this.s.reads.taskAt(item2.key);
+    const was = await this.s.text();
     const note = await this.write(step, item2);
     const after = await this.wired(id);
     const changed4 = changedFields(before, after);
-    return { do: step.do, task: after?.ref ?? before.ref, changed: changed4, ...changed4.length === 0 && { note: note ?? NOTHING.same }, before, after };
+    const moved3 = changed4.length === 0 && await this.s.text() !== was;
+    return { do: step.do, task: after?.ref ?? before.ref, changed: changed4, ...changed4.length === 0 && { note: moved3 ? NOTHING.moved : note ?? NOTHING.same }, before, after };
   }
   /** A new task where the step says, as the quick entry writes it there: its id. */
   async add(step, under) {

@@ -142,6 +142,17 @@ describe("refusals", () => {
 		expect(tasksOf(vault)).toBe(WRITE_TASKS);
 	});
 
+	it("a write that only moves the task's line says so: changed [] with the moved note, a pack", async () => {
+		const vault = makeVault({ tasks: WRITE_TASKS });
+		await run(vault, ["add", "Timed today", "--time", "18:00-19:00"]);
+		const timed = (await run(vault, ["search", "Timed today"])).answer.groups[0].tasks[0];
+		const was = tasksOf(vault);
+		const { answer } = await run(vault, ["move", timed.ref, "soon"]);
+		expect(answer.items[0].steps[0]).toMatchObject({ changed: [], note: "only the task's line moved in the file: nothing on the screen changed" });
+		expect(answer).toHaveProperty("pack");
+		expect(tasksOf(vault)).not.toBe(was);
+	});
+
 	it("time none on a task on no time writes nothing: changed [] with a note, no pack", async () => {
 		const vault = makeVault({ tasks: WRITE_TASKS });
 		const r = await refs(vault);

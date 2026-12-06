@@ -80,6 +80,7 @@ const NOT_ALLOWED = {
 
 const NOTHING = {
 	same: "nothing to write: the task already is so",
+	moved: "only the task's line moved in the file: nothing on the screen changed",
 };
 
 /** A task named by a step: by its id for this run, found again after every write. */
@@ -315,10 +316,12 @@ export class AgentWrites {
 		const id = idOf(step.task, named.task)!;
 		const item = await this.itemOf({ id });
 		const before = (await this.s.reads.taskAt(item.key))!;
+		const was = await this.s.text();
 		const note = await this.write(step, item);
 		const after = await this.wired(id);
 		const changed = changedFields(before, after);
-		return { do: step.do, task: after?.ref ?? before.ref, changed, ...(changed.length === 0 && { note: note ?? NOTHING.same }), before, after };
+		const moved = changed.length === 0 && (await this.s.text()) !== was;
+		return { do: step.do, task: after?.ref ?? before.ref, changed, ...(changed.length === 0 && { note: moved ? NOTHING.moved : (note ?? NOTHING.same) }), before, after };
 	}
 
 	/** A new task where the step says, as the quick entry writes it there: its id. */
