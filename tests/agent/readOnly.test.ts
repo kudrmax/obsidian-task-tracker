@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ReadOnlyTaskFile, settingsAt } from "../../agent/nodePorts";
@@ -41,6 +41,9 @@ const COMMANDS: readonly (readonly string[])[] = [
 	["help"],
 	["today", "--no-project"],
 	["conflicts"],
+	["all", "--brief"],
+	["journal"],
+	["help"],
 ];
 
 /** Every command of the program, each reading the vault afresh: far past vitest's 5 s on a busy machine. */
@@ -49,6 +52,9 @@ const EVERY_COMMAND_MS = 30_000;
 describe("every command", () => {
 	it("leaves the tasks file, data.json and the calendars as they were, byte for byte", { timeout: EVERY_COMMAND_MS }, async () => {
 		const vault = makeVault({ tasks: UNTIDY });
+		mkdirSync(join(vault, "Jarvis"));
+		writeFileSync(join(vault, "Jarvis", "meta.json"), JSON.stringify({ version: 2, tasks: { "Overdue": { seen: "2026-11-01", minutes: 5 }, "Gone long ago": { seen: "2026-10-01" } } }));
+		writeFileSync(join(vault, "Jarvis", "journal.json"), JSON.stringify({ version: 1, packs: [] }));
 		const before = snapshotOf(vault);
 		for (const argv of COMMANDS) {
 			const { code } = await run(vault, argv);

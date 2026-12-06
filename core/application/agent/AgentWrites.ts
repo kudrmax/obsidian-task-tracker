@@ -16,6 +16,7 @@ import {
 	labelTitle,
 	type LocalDate,
 } from "../contracts";
+import { AgentMeta, type MetaAsk, type MetaFile, metaFields, NO_META, type WireMetaSet, type WireMetaSync } from "./agentMeta";
 import type { AgentReads } from "./AgentReads";
 import { AgentError, descHash, type PackPlace, textHash, type WireTask } from "./agentWire";
 import type {
@@ -47,6 +48,14 @@ export interface AgentWriteServices {
 	readonly text: () => Promise<string | null>;
 	/** The undo steps as plain data: the pack's step is the last one done. */
 	readonly undoState: () => UndoState;
+	/** A title as an agent's memory compares it (`titleKey`). */
+	readonly titleKey: (title: string) => string;
+}
+
+/** A `meta` command's outcome: the answer, and the metadata to save (null: unchanged). */
+export interface MetaOutcome<A> {
+	readonly answer: A;
+	readonly meta: MetaFile | null;
 }
 
 /** The packs the journal keeps: an evening of packs. */
@@ -153,6 +162,63 @@ export class AgentWrites {
 		if (!Number.isInteger(limit) || limit < 1) throw new AgentError("badArgument", "--limit takes a whole number from 1");
 		const packs = [...(journal?.packs ?? [])].reverse().slice(0, limit);
 		return { packs: packs.map(({ id, at, items, undone }) => ({ id, at, items, ...(undone !== undefined && { undone }) })) };
+	}
+
+	/** `meta sync`: Jarvis's metadata brought up to the open tasks, and the tasks it lacks or holds stale. */
+	async metaSync(stored: MetaFile | null, limit?: number): Promise<MetaOutcome<WireMetaSync>> {
+		const open = await this.openTasks();
+		const { meta, answer } = this.metaOver(stored).sync(open, this.s.days.today(), limit);
+		return { answer, meta: changedMeta(stored, meta.data) };
+	}
+
+	/** `meta set`: the fields given on each task's entry, recorded for its next step today. */
+	async metaSet(stored: MetaFile | null, asks: readonly MetaAsk[]): Promise<MetaOutcome<WireMetaSet>> {
+		if (asks.length === 0) throw new AgentError("badArgument", "meta set takes at least one task");
+		const open = await this.openTasks();
+		let meta = this.metaOver(stored);
+		const named: WireTask[] = [];
+		for (const ask of asks) {
+			const task = await this.metaTask(ask.task, open);
+			meta = meta.set(task, open, metaFields(ask as unknown as Readonly<Record<string, unknown>>), this.s.days.today());
+			named.push(task);
+		}
+		return { answer: this.metaAnswer(meta, named, open), meta: changedMeta(stored, meta.data) };
+	}
+
+	/** `meta clear`: the task's four fields gone, `seen` kept. */
+	async metaClear(stored: MetaFile | null, ref: string): Promise<MetaOutcome<WireMetaSet>> {
+		const open = await this.openTasks();
+		const task = await this.metaTask(ref, open);
+		const meta = this.metaOver(stored).clear(task, open);
+		return { answer: this.metaAnswer(meta, [task], open), meta: changedMeta(stored, meta.data) };
+	}
+
+	/** The metadata with the program's renames carried (`TitleMove`): null when nothing moved. */
+	carried(stored: MetaFile, moves: readonly TitleMove[]): MetaFile | null {
+		return changedMeta(stored, this.metaOver(stored).carried(moves).data);
+	}
+
+	private metaOver(stored: MetaFile | null): AgentMeta {
+		return new AgentMeta(stored ?? NO_META, this.s.titleKey);
+	}
+
+	/** The open top-level tasks, in `all`'s order, brief. */
+	private async openTasks(): Promise<readonly WireTask[]> {
+		return (await this.s.reads.all({ brief: true })).tasks;
+	}
+
+	/** The open top-level task a ref names: a subtask is `badArgument` (a step is described on its task), a closed task `notAllowed`. */
+	private async metaTask(ref: string, open: readonly WireTask[]): Promise<WireTask> {
+		const found = open.find((task) => task.ref === ref.trim());
+		if (found !== undefined) return found;
+		const key = await this.s.reads.keyOfRef(ref);
+		if (key.path.length > 0) throw new AgentError("badArgument", "a subtask is a step: its estimates go on its task (meta set <the task's ref>)");
+		throw new AgentError("notAllowed", "the task is closed: metadata is kept for open tasks only");
+	}
+
+	private metaAnswer(meta: AgentMeta, named: readonly WireTask[], open: readonly WireTask[]): WireMetaSet {
+		const joined = meta.joined(open);
+		return { tasks: named.map((task) => ({ ref: task.ref, title: task.title, meta: joined.get(task.ref)! })) };
 	}
 
 	/** The step a pack's id names, to compose the core with: no id `badArgument`, none in the journal `unknownPack`, taken back already `nothingToUndo`. */
@@ -527,6 +593,11 @@ export class AgentWrites {
 const LIST_PLACEMENT: Readonly<Record<GroupedList, Placement>> = { inbox: { kind: "inbox" }, backlog: { kind: "backlog" }, soon: { kind: "soon" }, soonFar: { kind: "soonFar" }, soonNear: { kind: "soonNear" }, now: { kind: "now" } };
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** The metadata when it differs from what was stored (none stored counts as different: the first command creates the file); else null. */
+function changedMeta(stored: MetaFile | null, next: MetaFile): MetaFile | null {
+	return stored !== null && JSON.stringify(stored) === JSON.stringify(next) ? null : next;
+}
 
 function notAllowed(why: keyof typeof NOT_ALLOWED): AgentError {
 	return new AgentError("notAllowed", NOT_ALLOWED[why]);

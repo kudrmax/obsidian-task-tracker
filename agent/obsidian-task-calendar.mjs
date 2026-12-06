@@ -6636,6 +6636,164 @@ var TasksFileMissingError = class extends Error {
   }
 };
 
+// core/application/agent/agentMeta.ts
+var ENERGY = ["low", "medium", "high"];
+var PLACES = ["home", "computer", "phone", "city", "anywhere"];
+var WHO = ["max", "agent"];
+var MOST_MINUTES = 600;
+var META_SYNC_LIMIT = 15;
+var NO_META = { version: 2, tasks: {} };
+function metaFrom(text) {
+  if (text === null) return null;
+  const parsed = JSON.parse(text);
+  if (parsed?.version !== 2 || parsed.tasks === null || typeof parsed.tasks !== "object") throw new Error("not Jarvis's metadata");
+  return parsed;
+}
+function metaFields(ask) {
+  const fields = {};
+  if (ask.minutes !== void 0) {
+    const minutes = Number(ask.minutes);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > MOST_MINUTES) throw new AgentError("badArgument", `--minutes takes a whole number from 1 to ${MOST_MINUTES}`);
+    fields.minutes = minutes;
+  }
+  const word = (name, words) => {
+    if (ask[name] === void 0) return void 0;
+    if (!words.includes(ask[name])) throw new AgentError("badArgument", `--${name} takes ${words.join(", ")}`);
+    return ask[name];
+  };
+  const energy = word("energy", ENERGY);
+  const place = word("place", PLACES);
+  const who = word("who", WHO);
+  if (energy) fields.energy = energy;
+  if (place) fields.place = place;
+  if (who) fields.who = who;
+  if (Object.keys(fields).length === 0) throw new AgentError("badArgument", "meta set takes --minutes, --energy, --place or --who");
+  return fields;
+}
+var AgentMeta = class _AgentMeta {
+  constructor(file, titleKey2) {
+    this.file = file;
+    this.titleKey = titleKey2;
+  }
+  get data() {
+    return this.file;
+  }
+  /** The stored key of the entry for a title, any case and spacing; none when there is no entry. */
+  keyOf(title) {
+    const key = this.titleKey(title);
+    return Object.keys(this.file.tasks).find((stored) => this.titleKey(stored) === key);
+  }
+  /** The titles' keys that two or more of these open tasks have. */
+  duplicated(open) {
+    const counts2 = /* @__PURE__ */ new Map();
+    for (const task of open) counts2.set(this.titleKey(task.title), (counts2.get(this.titleKey(task.title)) ?? 0) + 1);
+    return new Set([...counts2].filter(([, n]) => n > 1).map(([key]) => key));
+  }
+  /** The metadata a read joins on each open top-level task of a title no other has, by ref. */
+  joined(open) {
+    const twice = this.duplicated(open);
+    const joined2 = /* @__PURE__ */ new Map();
+    for (const task of open) {
+      if (twice.has(this.titleKey(task.title))) continue;
+      const key = this.keyOf(task.title);
+      if (key !== void 0) joined2.set(task.ref, this.wire(this.file.tasks[key], task));
+    }
+    return joined2;
+  }
+  wire(entry, task) {
+    const { seen, minutes, energy, place, who } = entry;
+    return { ...minutes !== void 0 && { minutes }, ...energy && { energy }, ...place && { place }, ...who && { who }, seen, ...this.isStale(entry, task) && { stale: true } };
+  }
+  /** The estimates were set for another step than the one the task shows now (done, a new first step, a rename). */
+  isStale(entry, task) {
+    return entry.step !== void 0 && this.titleKey(entry.step) !== this.titleKey(stepOf(task));
+  }
+  /**
+   * Keys of one title merged (the earliest `seen`, the newest estimates); every open task of a title no other has and no
+   * entry registered, seen today; the entries of titles no open task has removed. Then the tasks whose four fields are not
+   * all set, or stale, in `open`'s order, at most `limit`.
+   */
+  sync(open, today, limit = META_SYNC_LIMIT) {
+    if (!Number.isInteger(limit) || limit < 1) throw new AgentError("badArgument", "--limit takes a whole number from 1");
+    const titles = new Map(open.map((task) => [this.titleKey(task.title), task.title]));
+    const groups = /* @__PURE__ */ new Map();
+    for (const stored of Object.keys(this.file.tasks)) groups.set(this.titleKey(stored), [...groups.get(this.titleKey(stored)) ?? [], stored]);
+    const tasks = {};
+    let merged = 0;
+    let removed2 = 0;
+    for (const [key, stored] of groups) {
+      if (!titles.has(key)) {
+        removed2 += stored.length;
+        continue;
+      }
+      merged += stored.length - 1;
+      const entries = stored.map((k) => this.file.tasks[k]);
+      const seen = entries.map((e) => e.seen).sort()[0];
+      const newest = [...entries].sort((a, b) => (b.set ?? "").localeCompare(a.set ?? ""))[0];
+      tasks[titles.get(key)] = { ...newest, seen };
+    }
+    const twice = this.duplicated(open);
+    let registered = 0;
+    const kept = new _AgentMeta({ version: 2, tasks }, this.titleKey);
+    for (const task of open) {
+      if (twice.has(this.titleKey(task.title)) || kept.keyOf(task.title) !== void 0) continue;
+      tasks[task.title] = { seen: today };
+      registered++;
+    }
+    const next = new _AgentMeta({ version: 2, tasks }, this.titleKey);
+    const wanted = open.flatMap((task) => {
+      if (twice.has(this.titleKey(task.title))) return [];
+      const entry = tasks[next.keyOf(task.title)];
+      const why = next.isStale(entry, task) ? "stale" : [entry.minutes, entry.energy, entry.place, entry.who].some((v) => v === void 0) ? "missing" : null;
+      return why === null ? [] : [{ ...task, why }];
+    });
+    const duplicates = [...new Set(open.filter((task) => twice.has(this.titleKey(task.title))).map((task) => task.title))];
+    return { meta: next, answer: { registered, merged, removed: removed2, tasks: wanted.slice(0, limit), more: Math.max(0, wanted.length - limit), duplicates } };
+  }
+  /** The fields given set on the task's entry, recorded for its step today; a new entry is seen today. */
+  set(task, open, fields, today) {
+    this.needUnique(task, open);
+    const key = this.keyOf(task.title);
+    const entry = { ...key === void 0 ? { seen: today } : this.file.tasks[key], ...fields, step: stepOf(task), set: today };
+    return this.with(key, task.title, entry);
+  }
+  /** The four fields gone, `seen` kept. */
+  clear(task, open) {
+    this.needUnique(task, open);
+    const key = this.keyOf(task.title);
+    if (key === void 0) return this;
+    const { seen } = this.file.tasks[key];
+    return this.with(key, task.title, { seen });
+  }
+  /**
+   * The program's renames carried: an entry moves to its task's new title, never over another task's entry (a title an
+   * entry has already keeps it; both tasks then fall under `duplicates`).
+   */
+  carried(moves) {
+    let meta2 = this;
+    for (const move of moves) {
+      const from = meta2.keyOf(move.from);
+      const there = meta2.keyOf(move.to);
+      if (from === void 0 || there !== void 0 && there !== from) continue;
+      const { [from]: entry, ...rest } = meta2.file.tasks;
+      meta2 = new _AgentMeta({ version: 2, tasks: { ...rest, [move.to]: entry } }, this.titleKey);
+    }
+    return meta2;
+  }
+  needUnique(task, open) {
+    if (this.duplicated(open).has(this.titleKey(task.title))) throw new AgentError("notAllowed", "two open tasks have this title: metadata goes on neither; rename one first");
+  }
+  with(key, title, entry) {
+    const tasks = { ...this.file.tasks };
+    if (key !== void 0) delete tasks[key];
+    tasks[title] = entry;
+    return new _AgentMeta({ version: 2, tasks }, this.titleKey);
+  }
+};
+function stepOf(task) {
+  return task.nextStep?.title ?? task.title;
+}
+
 // core/application/agent/AgentWrites.ts
 var JOURNAL_PACKS = 50;
 var JOURNAL_SHOWN = 10;
@@ -6722,6 +6880,55 @@ var AgentWrites = class {
     if (!Number.isInteger(limit) || limit < 1) throw new AgentError("badArgument", "--limit takes a whole number from 1");
     const packs = [...journal?.packs ?? []].reverse().slice(0, limit);
     return { packs: packs.map(({ id, at, items, undone }) => ({ id, at, items, ...undone !== void 0 && { undone } })) };
+  }
+  /** `meta sync`: Jarvis's metadata brought up to the open tasks, and the tasks it lacks or holds stale. */
+  async metaSync(stored, limit) {
+    const open = await this.openTasks();
+    const { meta: meta2, answer: answer2 } = this.metaOver(stored).sync(open, this.s.days.today(), limit);
+    return { answer: answer2, meta: changedMeta(stored, meta2.data) };
+  }
+  /** `meta set`: the fields given on each task's entry, recorded for its next step today. */
+  async metaSet(stored, asks) {
+    if (asks.length === 0) throw new AgentError("badArgument", "meta set takes at least one task");
+    const open = await this.openTasks();
+    let meta2 = this.metaOver(stored);
+    const named = [];
+    for (const ask of asks) {
+      const task = await this.metaTask(ask.task, open);
+      meta2 = meta2.set(task, open, metaFields(ask), this.s.days.today());
+      named.push(task);
+    }
+    return { answer: this.metaAnswer(meta2, named, open), meta: changedMeta(stored, meta2.data) };
+  }
+  /** `meta clear`: the task's four fields gone, `seen` kept. */
+  async metaClear(stored, ref) {
+    const open = await this.openTasks();
+    const task = await this.metaTask(ref, open);
+    const meta2 = this.metaOver(stored).clear(task, open);
+    return { answer: this.metaAnswer(meta2, [task], open), meta: changedMeta(stored, meta2.data) };
+  }
+  /** The metadata with the program's renames carried (`TitleMove`): null when nothing moved. */
+  carried(stored, moves) {
+    return changedMeta(stored, this.metaOver(stored).carried(moves).data);
+  }
+  metaOver(stored) {
+    return new AgentMeta(stored ?? NO_META, this.s.titleKey);
+  }
+  /** The open top-level tasks, in `all`'s order, brief. */
+  async openTasks() {
+    return (await this.s.reads.all({ brief: true })).tasks;
+  }
+  /** The open top-level task a ref names: a subtask is `badArgument` (a step is described on its task), a closed task `notAllowed`. */
+  async metaTask(ref, open) {
+    const found = open.find((task) => task.ref === ref.trim());
+    if (found !== void 0) return found;
+    const key = await this.s.reads.keyOfRef(ref);
+    if (key.path.length > 0) throw new AgentError("badArgument", "a subtask is a step: its estimates go on its task (meta set <the task's ref>)");
+    throw new AgentError("notAllowed", "the task is closed: metadata is kept for open tasks only");
+  }
+  metaAnswer(meta2, named, open) {
+    const joined2 = meta2.joined(open);
+    return { tasks: named.map((task) => ({ ref: task.ref, title: task.title, meta: joined2.get(task.ref) })) };
   }
   /** The step a pack's id names, to compose the core with: no id `badArgument`, none in the journal `unknownPack`, taken back already `nothingToUndo`. */
   static packToUndo(journal, id) {
@@ -7068,6 +7275,9 @@ var AgentWrites = class {
 };
 var LIST_PLACEMENT = { inbox: { kind: "inbox" }, backlog: { kind: "backlog" }, soon: { kind: "soon" }, soonFar: { kind: "soonFar" }, soonNear: { kind: "soonNear" }, now: { kind: "now" } };
 var pad23 = (n) => String(n).padStart(2, "0");
+function changedMeta(stored, next) {
+  return stored !== null && JSON.stringify(stored) === JSON.stringify(next) ? null : next;
+}
 function notAllowed(why) {
   return new AgentError("notAllowed", NOT_ALLOWED[why]);
 }
@@ -7791,7 +8001,7 @@ function candidatesOf(tasks, kept = NONE_KEPT) {
     if (!item2.open || kept(item2)) return;
     const step = item2.collapsed ? item2.card.step : null;
     if (step) {
-      const candidate = stepOf(item2, step, top, goals);
+      const candidate = stepOf2(item2, step, top, goals);
       if (!kept(step) && !candidate.goals.some(kept)) add(candidate);
     } else if (item2.subtasks.length === 0) add({ item: item2, top, goals, after: [] });
     else for (const sub of item2.subtasks) walk(sub, top, [...goals, item2]);
@@ -7799,7 +8009,7 @@ function candidatesOf(tasks, kept = NONE_KEPT) {
   for (const item2 of tasks) walk(item2, item2, []);
   return found;
 }
-function stepOf(folded2, step, top, goals) {
+function stepOf2(folded2, step, top, goals) {
   const flat = [];
   const flatten2 = (item2, above) => {
     flat.push({ item: item2, above });
@@ -9081,6 +9291,8 @@ var AgentReads = class {
     this.book = new RefBook([]);
     /** The command asked `--brief`: set by each command as it starts (`needFile`). */
     this.brief = false;
+    /** Jarvis's metadata of the open top-level tasks, by ref, made once the file is read (`needFile`). */
+    this.joined = /* @__PURE__ */ new Map();
   }
   /** Today as Max sees it at Now–calendar. */
   async today(filter = {}) {
@@ -9353,7 +9565,8 @@ var AgentReads = class {
       ...this.brief ? brief : own,
       part: mapNull(this.s.tasks.soonPart(item2), (part2) => this.s.tasks.listName(part2)),
       projects: item2.projects.map((project) => project.name),
-      nextStep: mapNull(step, (s) => ({ ref: this.book.refOf(s.key), title: s.title, path: pathTo(item2.subtasks, s.id) }))
+      nextStep: mapNull(step, (s) => ({ ref: this.book.refOf(s.key), title: s.title, path: pathTo(item2.subtasks, s.id) })),
+      meta: item2.open ? this.joined.get(ref) : void 0
     });
   }
   /**
@@ -9429,8 +9642,20 @@ var AgentReads = class {
     this.brief = brief;
     const screen = await this.s.tasks.screen(this.s.days.today());
     if (screen.missing) throw new AgentError("tasksFileMissing", `no tasks file at ${JSON.stringify(this.s.screenSettings.get().tasksFile)} in the vault`);
-    const open = (await this.s.tasks.openTasks()).map((t) => t.item);
+    const placed2 = await this.s.tasks.openTasks();
+    const open = placed2.map((t) => t.item);
     this.book = new RefBook(everyTask([...open, ...screen.done]).map((item2) => item2.key));
+    this.joined = /* @__PURE__ */ new Map();
+    const meta2 = await this.metaFile();
+    if (meta2 !== null) this.joined = new AgentMeta(meta2, this.s.titleKey).joined(placed2.map(({ item: item2, place }) => this.wire(item2, place)));
+  }
+  /** The metadata as stored; none without the file, or when it is broken (the next `meta` command sets it aside). */
+  async metaFile() {
+    try {
+      return metaFrom(await this.s.metaText?.() ?? null);
+    } catch {
+      return null;
+    }
   }
 };
 function withoutRefs(task) {
@@ -9487,6 +9712,9 @@ var HELP_COMMANDS = [
   { command: "apply <file | -> [--skip-stale]", answers: "a pack: { steps: [ { do, task?, item?, as?, …the command's options by name } ] }, all written at once or not at all, one undo step; --skip-stale leaves out the items whose task changed since the read" },
   { command: "undo <pack>", answers: "takes back that pack (the id a write answered), whatever came since kept; undoConflict when its lines changed since: nothing written" },
   { command: "journal [--limit N]", answers: "the last packs the program wrote, newest first: id, time, what each item did, undone" },
+  { command: "meta sync [--limit N]", answers: "Jarvis's metadata brought up to the open tasks (Jarvis/meta.json): new titles registered (seen today), entries of titles no open task has removed; the tasks whose estimates are missing or stale (set for another step), at most N (15), in all's order; duplicates: titles two open tasks share, which get none" },
+  { command: "meta set <ref> [--minutes N] [--energy low|medium|high] [--place home|computer|phone|city|anywhere] [--who max|agent] / meta set -", answers: "the next step's estimates on an open task (- reads a JSON list [{ task, minutes?, energy?, place?, who? }], one save)" },
+  { command: "meta clear <ref>", answers: "the task's estimates gone, seen kept" },
   { command: "help", answers: "this" }
 ];
 var HELP_OPTIONS = [
@@ -12773,7 +13001,7 @@ function composeCore(ports) {
   const assistant = new AssistantServiceImpl({ tasks, steps: undo, settings: ports.settings, timers: ports.timers, models: ports.models });
   const legacy = ports.projects ?? NO_PROJECTS;
   const conflictRules = new SyncConflicts(new TaskRules(ports.settings, ports.clock, null, false, { list: () => legacy.list(), ready: () => legacy.ready?.() ?? true }));
-  const readerOf = (text, at) => composeCore({ ...ports, tasksFile: new TextTaskFile(text), storedTasks: async () => text, clock: { now: () => at }, conflictFiles: void 0 }).agent;
+  const readerOf = (text, at) => composeCore({ ...ports, tasksFile: new TextTaskFile(text), storedTasks: async () => text, clock: { now: () => at }, conflictFiles: void 0, agentMeta: void 0 }).agent;
   const agent = new AgentReads({
     tasks,
     days,
@@ -12786,10 +13014,11 @@ function composeCore(ports) {
     conflictRules,
     readerOf,
     traceOf: descriptionTrace,
-    titleKey
+    titleKey,
+    ...ports.agentMeta && { metaText: ports.agentMeta }
   });
   const settings = new SettingsServiceImpl(ports.settings, tasks);
-  const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state });
+  const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state, titleKey });
   return { tasks, days, undo, calendars, assistant, settings, agent, agentWrites, undoState: () => undo.state };
 }
 
@@ -13546,7 +13775,7 @@ var UsageError = class extends Error {
     this.code = code;
   }
 };
-var VALUED = ["--vault", "--project", "--days", "--to", "--section", "--under", "--time", "--label", "--note", "--day", "--desc", "--dialog", "--result", "--stopped", "--limit"];
+var VALUED = ["--vault", "--project", "--days", "--to", "--section", "--under", "--time", "--label", "--note", "--day", "--desc", "--dialog", "--result", "--stopped", "--limit", "--minutes", "--energy", "--place", "--who"];
 var FLAGS = ["--pretty", "--no-subprojects", "--no-project", "--done", "--brief", "--dry-run", "--skip-stale", "--off", "--new"];
 var ANY = ["--vault", "--pretty"];
 var WRITES = {
@@ -13584,7 +13813,8 @@ var OTHERS = {
   help: [],
   apply: ["--dry-run", "--skip-stale"],
   undo: ["--dry-run"],
-  journal: ["--limit"]
+  journal: ["--limit"],
+  meta: ["--limit", "--minutes", "--energy", "--place", "--who", "--dry-run"]
 };
 var PROGRAM_COMMANDS = [...Object.keys(OTHERS), ...Object.keys(WRITES)];
 var STEP_TEXTS = ["task", "as", "text", "to", "section", "under", "time", "day", "note", "status", "name", "markdown", "desc", "dialog", "result", "stopped"];
@@ -13621,7 +13851,7 @@ async function answer(program, p) {
   const agent = program.reads;
   const value = (option) => p.values.get(option)?.[0];
   const filter = { ...value("--project") !== void 0 && { project: value("--project") }, ...p.flags.has("--no-project") && { noProject: true }, ...p.flags.has("--brief") && { brief: true } };
-  if (p.command in WRITES) return program.apply([stepOf2(p)], { dryRun: p.flags.has("--dry-run") });
+  if (p.command in WRITES) return program.apply([stepOf3(p)], { dryRun: p.flags.has("--dry-run") });
   switch (p.command) {
     case "today":
       return none(p) ?? agent.today(filter);
@@ -13657,6 +13887,8 @@ async function answer(program, p) {
     case "undo":
       if (p.words.length > 1) throw new UsageError("badArgument", "undo takes one pack's id");
       return program.undo(p.words[0], p.flags.has("--dry-run"));
+    case "meta":
+      return meta(program, p);
     case "journal": {
       none(p);
       const limit = value("--limit");
@@ -13666,7 +13898,44 @@ async function answer(program, p) {
       throw new UsageError("unknownCommand", `no command ${JSON.stringify(p.command)}; run help`);
   }
 }
-function stepOf2(p) {
+async function meta(program, p) {
+  const [sub, ...rest] = p.words;
+  const dryRun = p.flags.has("--dry-run");
+  const value = (option) => p.values.get(option)?.[0];
+  const fields = ["--minutes", "--energy", "--place", "--who"].filter((option) => value(option) !== void 0);
+  if (sub !== "set" && fields.length > 0) throw new UsageError("badArgument", `${fields[0]} goes with meta set`);
+  if (sub !== "sync" && value("--limit") !== void 0) throw new UsageError("badArgument", "--limit goes with meta sync");
+  switch (sub) {
+    case "sync": {
+      if (rest.length > 0) throw new UsageError("badArgument", "meta sync takes no words");
+      const limit = value("--limit");
+      return program.metaSync(limit === void 0 ? void 0 : /^\d+$/.test(limit) ? Number(limit) : Number.NaN, dryRun);
+    }
+    case "set": {
+      if (rest.length !== 1) throw new UsageError("badArgument", "meta set takes a task's ref, or - for a JSON list on the standard input");
+      if (rest[0] === "-") {
+        if (fields.length > 0) throw new UsageError("badArgument", "meta set - takes its fields from the list");
+        let asks;
+        try {
+          asks = JSON.parse(await program.input("-"));
+        } catch {
+          throw new UsageError("badArgument", 'meta set - reads a JSON list: [ { "task": "t…", "minutes": 15 } ]');
+        }
+        if (!Array.isArray(asks) || asks.some((ask2) => ask2 === null || typeof ask2 !== "object" || typeof ask2.task !== "string")) throw new UsageError("badArgument", "meta set - reads a JSON list of { task, minutes?, energy?, place?, who? }");
+        return program.metaSet(asks, dryRun);
+      }
+      const ask = { task: rest[0] };
+      for (const option of fields) ask[option.slice(2)] = value(option);
+      return program.metaSet([ask], dryRun);
+    }
+    case "clear":
+      if (rest.length !== 1) throw new UsageError("badArgument", "meta clear takes a task's ref");
+      return program.metaClear(rest[0], dryRun);
+    default:
+      throw new UsageError("badArgument", "meta takes sync, set or clear");
+  }
+}
+function stepOf3(p) {
   const command = p.command;
   const shape = WRITES[command];
   const words = [...p.words];
@@ -14057,7 +14326,7 @@ function vaultOf(program) {
   }
   return DEFAULT_VAULT;
 }
-function coreOver(host, settings, tasksPath, tasksFile, history) {
+function coreOver(host, settings, tasksPath, tasksFile, history, agentMeta) {
   return composeCore({
     tasksFile,
     storedTasks: () => tasksFile.stored(),
@@ -14074,16 +14343,45 @@ function coreOver(host, settings, tasksPath, tasksFile, history) {
     /** The program answers as the plugin's screen reads, which has no Rows (Decision 176). */
     drawsRows: false,
     conflictFiles: new GitConflictFiles(host.vault, tasksPath),
-    ...history && { history }
+    ...history && { history },
+    ...agentMeta && { agentMeta }
   });
 }
 async function composeProgram(host) {
   const settings = await settingsAt(join2(host.vault, SETTINGS_FILE));
   const tasksPath = tasksFilePath(settings.get());
   const path = tasksPath === null ? null : join2(host.vault, tasksPath);
-  const reads = coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agent;
+  const metaFile = new JsonFile(join2(host.vault, PROGRAM_FOLDER, "meta.json"));
+  const reads = coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path), void 0, () => metaFile.read()).agent;
   const journalFile = new JsonFile(join2(host.vault, PROGRAM_FOLDER, "journal.json"));
   const clock = host.clock ?? systemClock;
+  const metaNow = async () => {
+    try {
+      return metaFrom(await metaFile.read());
+    } catch {
+      await metaFile.setAside(`meta (broken ${stamp(clock.now())}).json`);
+      return null;
+    }
+  };
+  const carry = async (moves, writes) => {
+    if (moves.length === 0) return;
+    let stored;
+    try {
+      stored = metaFrom(await metaFile.read());
+    } catch {
+      return;
+    }
+    const carried = stored === null ? null : writes.carried(stored, moves);
+    if (carried !== null) await metaFile.write(`${JSON.stringify(carried, null, "	")}
+`);
+  };
+  const meta2 = async (dryRun, work) => {
+    const stored = await metaNow();
+    const outcome = await work(coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agentWrites, stored);
+    if (!dryRun && outcome.meta !== null) await metaFile.write(`${JSON.stringify(outcome.meta, null, "	")}
+`);
+    return outcome.answer;
+  };
   const journalNow = async () => {
     try {
       return AgentWrites.journalFrom(await journalFile.read());
@@ -14096,13 +14394,15 @@ async function composeProgram(host) {
     for (let tries = 0; tries < TRIES; tries++) {
       const journal = await journalNow();
       let file = null;
-      const compose = (history) => coreOver(host, settings, tasksPath, file = new VaultTaskFile(path, host.replace ?? renameReplace), history);
+      let core = null;
+      const compose = (history) => core = coreOver(host, settings, tasksPath, file = new VaultTaskFile(path, host.replace ?? renameReplace), history);
       const outcome = await work(compose, journal);
       if (dryRun || file === null) return outcome.answer;
       await host.beforeCommit?.();
       if (await file.commit() === "stale") continue;
       if (outcome.journal !== null) await journalFile.write(`${JSON.stringify(outcome.journal, null, "	")}
 `);
+      await carry(outcome.moves, core.agentWrites);
       return outcome.answer;
     }
     throw new AgentError("fileChanged", `the tasks file kept changing while the program wrote it (${TRIES} tries): read again`);
@@ -14115,6 +14415,9 @@ async function composeProgram(host) {
       return compose({ done: [pack.step], undone: [] }).agentWrites.undo(pack, journal, dryRun);
     }),
     journal: async (limit) => coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agentWrites.journal(await journalNow(), limit),
+    metaSync: (limit, dryRun) => meta2(dryRun, (writes, stored) => writes.metaSync(stored, limit)),
+    metaSet: (asks, dryRun) => meta2(dryRun, (writes, stored) => writes.metaSet(stored, asks)),
+    metaClear: (ref, dryRun) => meta2(dryRun, (writes, stored) => writes.metaClear(stored, ref)),
     input: (source) => source === "-" ? (host.stdin ?? readStdin)() : readFile2(source, "utf8")
   };
 }

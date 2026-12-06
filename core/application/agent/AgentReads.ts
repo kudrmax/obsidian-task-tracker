@@ -19,6 +19,7 @@ import {
 	type TaskStatus,
 } from "../contracts";
 import type { LocalDate, ReminderKind, TaskKey, TaskPlace } from "../contracts";
+import { AgentMeta, metaFrom, type MetaFile, type WireMeta } from "./agentMeta";
 import {
 	BASE_WINDOW_DAYS,
 	type ConflictChange,
@@ -80,6 +81,8 @@ export interface AgentServices {
 	readonly traceOf: (description: string | null) => DescriptionTrace | null;
 	/** A title as an agent's memory compares it (`titleKey`). */
 	readonly titleKey: (title: string) => string;
+	/** `Jarvis/meta.json` as stored, joined on the reads; none for the writes, which answer no metadata. */
+	readonly metaText?: () => Promise<string | null>;
 }
 
 /** The screen's project filter as the program is asked for it: a project by name (`--project`), or No project (`--no-project`). */
@@ -124,6 +127,8 @@ export class AgentReads {
 	private book = new RefBook([]);
 	/** The command asked `--brief`: set by each command as it starts (`needFile`). */
 	private brief = false;
+	/** Jarvis's metadata of the open top-level tasks, by ref, made once the file is read (`needFile`). */
+	private joined: ReadonlyMap<string, WireMeta> = new Map();
 
 	constructor(private readonly s: AgentServices) {}
 
@@ -426,6 +431,7 @@ export class AgentReads {
 			part: mapNull(this.s.tasks.soonPart(item), (part) => this.s.tasks.listName(part)),
 			projects: item.projects.map((project) => project.name),
 			nextStep: mapNull(step, (s): WireStep => ({ ref: this.book.refOf(s.key), title: s.title, path: pathTo(item.subtasks, s.id) })),
+			meta: item.open ? this.joined.get(ref) : undefined,
 		}) as WireTask;
 	}
 
@@ -508,8 +514,21 @@ export class AgentReads {
 		this.brief = brief;
 		const screen = await this.s.tasks.screen(this.s.days.today());
 		if (screen.missing) throw new AgentError("tasksFileMissing", `no tasks file at ${JSON.stringify(this.s.screenSettings.get().tasksFile)} in the vault`);
-		const open = (await this.s.tasks.openTasks()).map((t) => t.item);
+		const placed = await this.s.tasks.openTasks();
+		const open = placed.map((t) => t.item);
 		this.book = new RefBook(everyTask([...open, ...screen.done]).map((item) => item.key));
+		this.joined = new Map();
+		const meta = await this.metaFile();
+		if (meta !== null) this.joined = new AgentMeta(meta, this.s.titleKey).joined(placed.map(({ item, place }) => this.wire(item, place)));
+	}
+
+	/** The metadata as stored; none without the file, or when it is broken (the next `meta` command sets it aside). */
+	private async metaFile(): Promise<MetaFile | null> {
+		try {
+			return metaFrom((await this.s.metaText?.()) ?? null);
+		} catch {
+			return null;
+		}
 	}
 }
 
@@ -574,6 +593,9 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{ command: "apply <file | -> [--skip-stale]", answers: "a pack: { steps: [ { do, task?, item?, as?, …the command's options by name } ] }, all written at once or not at all, one undo step; --skip-stale leaves out the items whose task changed since the read" },
 	{ command: "undo <pack>", answers: "takes back that pack (the id a write answered), whatever came since kept; undoConflict when its lines changed since: nothing written" },
 	{ command: "journal [--limit N]", answers: "the last packs the program wrote, newest first: id, time, what each item did, undone" },
+	{ command: "meta sync [--limit N]", answers: "Jarvis's metadata brought up to the open tasks (Jarvis/meta.json): new titles registered (seen today), entries of titles no open task has removed; the tasks whose estimates are missing or stale (set for another step), at most N (15), in all's order; duplicates: titles two open tasks share, which get none" },
+	{ command: "meta set <ref> [--minutes N] [--energy low|medium|high] [--place home|computer|phone|city|anywhere] [--who max|agent] / meta set -", answers: "the next step's estimates on an open task (- reads a JSON list [{ task, minutes?, energy?, place?, who? }], one save)" },
+	{ command: "meta clear <ref>", answers: "the task's estimates gone, seen kept" },
 	{ command: "help", answers: "this" },
 ];
 

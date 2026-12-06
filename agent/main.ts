@@ -1,4 +1,4 @@
-import type { AgentErrorCode, AgentFilter, AgentReads, PackRun, WireError, WireJournal, WirePackAnswer, WireUndoAnswer, WriteCommand, WriteStep } from "../core/application/contracts";
+import type { AgentErrorCode, AgentFilter, AgentReads, MetaAsk, PackRun, WireError, WireJournal, WireMetaSet, WireMetaSync, WirePackAnswer, WireUndoAnswer, WriteCommand, WriteStep } from "../core/application/contracts";
 
 /** What the program is run with, besides the command: the vault (none: the default) and the Subprojects tick. */
 export interface ProgramOptions {
@@ -18,6 +18,9 @@ export interface AgentProgram {
 	apply(steps: readonly WriteStep[], run: PackRun): Promise<WirePackAnswer>;
 	undo(pack: string | undefined, dryRun: boolean): Promise<WireUndoAnswer>;
 	journal(limit?: number): Promise<WireJournal>;
+	metaSync(limit: number | undefined, dryRun: boolean): Promise<WireMetaSync>;
+	metaSet(asks: readonly MetaAsk[], dryRun: boolean): Promise<WireMetaSet>;
+	metaClear(ref: string, dryRun: boolean): Promise<WireMetaSet>;
 	/** The text of a file, or of the standard input for `-`. */
 	input(source: string): Promise<string>;
 }
@@ -44,7 +47,7 @@ class UsageError extends Error {
 }
 
 /** Every option that takes a value; `--project` and `--label` may come more than once. */
-const VALUED = ["--vault", "--project", "--days", "--to", "--section", "--under", "--time", "--label", "--note", "--day", "--desc", "--dialog", "--result", "--stopped", "--limit"];
+const VALUED = ["--vault", "--project", "--days", "--to", "--section", "--under", "--time", "--label", "--note", "--day", "--desc", "--dialog", "--result", "--stopped", "--limit", "--minutes", "--energy", "--place", "--who"];
 const FLAGS = ["--pretty", "--no-subprojects", "--no-project", "--done", "--brief", "--dry-run", "--skip-stale", "--off", "--new"];
 /** What every command takes. */
 const ANY = ["--vault", "--pretty"];
@@ -91,6 +94,7 @@ const OTHERS: Readonly<Record<string, readonly string[]>> = {
 	apply: ["--dry-run", "--skip-stale"],
 	undo: ["--dry-run"],
 	journal: ["--limit"],
+	meta: ["--limit", "--minutes", "--energy", "--place", "--who", "--dry-run"],
 };
 
 /** Every command the program runs: what `help` lists, and nothing else. */
@@ -171,6 +175,8 @@ async function answer(program: AgentProgram, p: Parsed): Promise<unknown> {
 		case "undo":
 			if (p.words.length > 1) throw new UsageError("badArgument", "undo takes one pack's id");
 			return program.undo(p.words[0], p.flags.has("--dry-run"));
+		case "meta":
+			return meta(program, p);
 		case "journal": {
 			none(p);
 			const limit = value("--limit");
@@ -178,6 +184,45 @@ async function answer(program: AgentProgram, p: Parsed): Promise<unknown> {
 		}
 		default:
 			throw new UsageError("unknownCommand", `no command ${JSON.stringify(p.command)}; run help`);
+	}
+}
+
+/** `meta sync [--limit N]`, `meta set <ref> [--minutes N] [--energy E] [--place P] [--who W]` or `meta set -`, `meta clear <ref>`. */
+async function meta(program: AgentProgram, p: Parsed): Promise<unknown> {
+	const [sub, ...rest] = p.words;
+	const dryRun = p.flags.has("--dry-run");
+	const value = (option: string) => p.values.get(option)?.[0];
+	const fields = ["--minutes", "--energy", "--place", "--who"].filter((option) => value(option) !== undefined);
+	if (sub !== "set" && fields.length > 0) throw new UsageError("badArgument", `${fields[0]} goes with meta set`);
+	if (sub !== "sync" && value("--limit") !== undefined) throw new UsageError("badArgument", "--limit goes with meta sync");
+	switch (sub) {
+		case "sync": {
+			if (rest.length > 0) throw new UsageError("badArgument", "meta sync takes no words");
+			const limit = value("--limit");
+			return program.metaSync(limit === undefined ? undefined : /^\d+$/.test(limit) ? Number(limit) : Number.NaN, dryRun);
+		}
+		case "set": {
+			if (rest.length !== 1) throw new UsageError("badArgument", "meta set takes a task's ref, or - for a JSON list on the standard input");
+			if (rest[0] === "-") {
+				if (fields.length > 0) throw new UsageError("badArgument", "meta set - takes its fields from the list");
+				let asks: unknown;
+				try {
+					asks = JSON.parse(await program.input("-"));
+				} catch {
+					throw new UsageError("badArgument", "meta set - reads a JSON list: [ { \"task\": \"t…\", \"minutes\": 15 } ]");
+				}
+				if (!Array.isArray(asks) || asks.some((ask) => ask === null || typeof ask !== "object" || typeof (ask as { task?: unknown }).task !== "string")) throw new UsageError("badArgument", "meta set - reads a JSON list of { task, minutes?, energy?, place?, who? }");
+				return program.metaSet(asks as MetaAsk[], dryRun);
+			}
+			const ask: Record<string, unknown> = { task: rest[0] };
+			for (const option of fields) ask[option.slice(2)] = value(option);
+			return program.metaSet([ask as unknown as MetaAsk], dryRun);
+		}
+		case "clear":
+			if (rest.length !== 1) throw new UsageError("badArgument", "meta clear takes a task's ref");
+			return program.metaClear(rest[0], dryRun);
+		default:
+			throw new UsageError("badArgument", "meta takes sync, set or clear");
 	}
 }
 

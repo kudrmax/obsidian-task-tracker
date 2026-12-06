@@ -5,7 +5,8 @@ import { dirname, join } from "node:path";
 import { AgentError } from "../core/application/agent/agentWire";
 import { AgentWrites } from "../core/application/agent/AgentWrites";
 import { type Core, composeCore } from "../core/application/composeCore";
-import type { AgentReads, Journal, UndoState, WriteOutcome } from "../core/application/contracts";
+import { metaFrom } from "../core/application/agent/agentMeta";
+import type { AgentReads, Journal, MetaFile, MetaOutcome, UndoState, WriteOutcome } from "../core/application/contracts";
 import { tasksFilePath } from "../core/application/documentText";
 import { SETTINGS_FILE } from "../core/application/PhoneDoor";
 import { type Clock, type SettingsStore, systemClock, type TaskFileStore } from "../core/application/ports";
@@ -43,7 +44,7 @@ export function vaultOf(program: string | undefined): string {
 }
 
 /** The core over the vault's files and a tasks file store; `history`, the undo steps to start from. */
-function coreOver(host: AgentHost, settings: SettingsStore, tasksPath: string | null, tasksFile: TaskFileStore & { stored(): Promise<string | null> }, history?: UndoState): Core {
+function coreOver(host: AgentHost, settings: SettingsStore, tasksPath: string | null, tasksFile: TaskFileStore & { stored(): Promise<string | null> }, history?: UndoState, agentMeta?: () => Promise<string | null>): Core {
 	return composeCore({
 		tasksFile,
 		storedTasks: () => tasksFile.stored(),
@@ -61,6 +62,7 @@ function coreOver(host: AgentHost, settings: SettingsStore, tasksPath: string | 
 		drawsRows: false,
 		conflictFiles: new GitConflictFiles(host.vault, tasksPath),
 		...(history && { history }),
+		...(agentMeta && { agentMeta }),
 	});
 }
 
@@ -79,9 +81,41 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 	const settings = await settingsAt(join(host.vault, SETTINGS_FILE));
 	const tasksPath = tasksFilePath(settings.get());
 	const path = tasksPath === null ? null : join(host.vault, tasksPath);
-	const reads = coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agent;
+	const metaFile = new JsonFile(join(host.vault, PROGRAM_FOLDER, "meta.json"));
+	const reads = coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path), undefined, () => metaFile.read()).agent;
 	const journalFile = new JsonFile(join(host.vault, PROGRAM_FOLDER, "journal.json"));
 	const clock = host.clock ?? systemClock;
+
+	/** The metadata as stored for a `meta` command; a broken file set aside, and a fresh start. */
+	const metaNow = async (): Promise<MetaFile | null> => {
+		try {
+			return metaFrom(await metaFile.read());
+		} catch {
+			await metaFile.setAside(`meta (broken ${stamp(clock.now())}).json`);
+			return null;
+		}
+	};
+
+	/** The program's renames carried in the metadata, when there is any to carry (a broken file is left for a `meta` command). */
+	const carry = async (moves: readonly { readonly from: string; readonly to: string }[], writes: AgentWrites): Promise<void> => {
+		if (moves.length === 0) return;
+		let stored: MetaFile | null;
+		try {
+			stored = metaFrom(await metaFile.read());
+		} catch {
+			return;
+		}
+		const carried = stored === null ? null : writes.carried(stored, moves);
+		if (carried !== null) await metaFile.write(`${JSON.stringify(carried, null, "\t")}\n`);
+	};
+
+	/** A `meta` command over the read-only tasks file: the metadata saved once at its end, only when it changed. */
+	const meta = async <A>(dryRun: boolean, work: (writes: AgentWrites, stored: MetaFile | null) => Promise<MetaOutcome<A>>): Promise<A> => {
+		const stored = await metaNow();
+		const outcome = await work(coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agentWrites, stored);
+		if (!dryRun && outcome.meta !== null) await metaFile.write(`${JSON.stringify(outcome.meta, null, "\t")}\n`);
+		return outcome.answer;
+	};
 
 	const journalNow = async (): Promise<Journal | null> => {
 		try {
@@ -97,12 +131,14 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 		for (let tries = 0; tries < TRIES; tries++) {
 			const journal = await journalNow();
 			let file: VaultTaskFile | null = null;
-			const compose = (history?: UndoState) => coreOver(host, settings, tasksPath, (file = new VaultTaskFile(path, host.replace ?? renameReplace)), history);
+			let core: Core | null = null;
+			const compose = (history?: UndoState) => (core = coreOver(host, settings, tasksPath, (file = new VaultTaskFile(path, host.replace ?? renameReplace)), history));
 			const outcome = await work(compose, journal);
 			if (dryRun || file === null) return outcome.answer;
 			await host.beforeCommit?.();
 			if ((await (file as VaultTaskFile).commit()) === "stale") continue;
 			if (outcome.journal !== null) await journalFile.write(`${JSON.stringify(outcome.journal, null, "\t")}\n`);
+			await carry(outcome.moves, (core as unknown as Core).agentWrites);
 			return outcome.answer;
 		}
 		throw new AgentError("fileChanged", `the tasks file kept changing while the program wrote it (${TRIES} tries): read again`);
@@ -117,6 +153,9 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 				return compose({ done: [pack.step], undone: [] }).agentWrites.undo(pack, journal!, dryRun);
 			}),
 		journal: async (limit) => coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agentWrites.journal(await journalNow(), limit),
+		metaSync: (limit, dryRun) => meta(dryRun, (writes, stored) => writes.metaSync(stored, limit)),
+		metaSet: (asks, dryRun) => meta(dryRun, (writes, stored) => writes.metaSet(stored, asks)),
+		metaClear: (ref, dryRun) => meta(dryRun, (writes, stored) => writes.metaClear(stored, ref)),
 		input: (source) => (source === "-" ? (host.stdin ?? readStdin)() : readFile(source, "utf8")),
 	};
 }

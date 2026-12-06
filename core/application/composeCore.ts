@@ -54,6 +54,8 @@ export interface CorePorts {
 	readonly conflictFiles?: ConflictFiles;
 	/** The undo steps a host kept, to start from (the agents' program's journaled pack, as the door's context); none when left out. */
 	readonly history?: UndoState;
+	/** `Jarvis/meta.json` as stored, which the agents' program's reads join on the tasks; none when left out. */
+	readonly agentMeta?: () => Promise<string | null>;
 }
 
 /** The services every frontend talks to. */
@@ -86,7 +88,7 @@ export function composeCore(ports: CorePorts): Core {
 	const assistant = new AssistantServiceImpl({ tasks, steps: undo, settings: ports.settings, timers: ports.timers, models: ports.models });
 	const legacy = ports.projects ?? NO_PROJECTS;
 	const conflictRules = new SyncConflicts(new TaskRules(ports.settings, ports.clock, null, false, { list: () => legacy.list(), ready: () => legacy.ready?.() ?? true }));
-	const readerOf = (text: string, at: Date) => composeCore({ ...ports, tasksFile: new TextTaskFile(text), storedTasks: async () => text, clock: { now: () => at }, conflictFiles: undefined }).agent;
+	const readerOf = (text: string, at: Date) => composeCore({ ...ports, tasksFile: new TextTaskFile(text), storedTasks: async () => text, clock: { now: () => at }, conflictFiles: undefined, agentMeta: undefined }).agent;
 	const agent = new AgentReads({
 		tasks,
 		days,
@@ -100,8 +102,9 @@ export function composeCore(ports: CorePorts): Core {
 		readerOf,
 		traceOf: descriptionTrace,
 		titleKey,
+		...(ports.agentMeta && { metaText: ports.agentMeta }),
 	});
 	const settings = new SettingsServiceImpl(ports.settings, tasks);
-	const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state });
+	const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state, titleKey });
 	return { tasks, days, undo, calendars, assistant, settings, agent, agentWrites, undoState: () => undo.state };
 }
