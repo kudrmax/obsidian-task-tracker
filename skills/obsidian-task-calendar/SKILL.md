@@ -1,13 +1,13 @@
 ---
 name: obsidian-task-calendar
-description: Reads Max's tasks from his Obsidian plugin Task Calendar as JSON, in the plugin's own product words, with the read-only program next to this file. Use for ANY question about Max's tasks, plans, days, week, Inbox, Soon, Backlog, projects or what he is doing — «проанализируй мой день», «что у меня сегодня / завтра / на следующей неделе», «разбери бэклог по проекту X», «что в инбоксе», «какие задачи в процессе», «что повторяется», «найди задачу про …». Never parse `TODOs Tasks.md` yourself to read tasks, and don't use the Obsidian CLI for them.
+description: Reads and changes Max's tasks in his Obsidian plugin Task Calendar, in the plugin's own product words, with the program next to this file (JSON answers; writes go through the plugin's own core, with undo). Use for ANY question about Max's tasks or change to them, plans, days, week, Inbox, Soon, Backlog, projects or what he is doing — «проанализируй мой день», «что у меня сегодня / завтра / на следующей неделе», «разбери бэклог по проекту X», «что в инбоксе», «какие задачи в процессе», «что повторяется», «найди задачу про …», «добавь задачу», «перенеси на пятницу», «отмени». Never parse or edit `TODOs Tasks.md` yourself, and don't use the Obsidian CLI for tasks.
 ---
 
 # Max's tasks: `obsidian-task-calendar.mjs`
 
-A read-only program over the plugin's own core, kept here in the vault's `.claude/skills/obsidian-task-calendar/`: the
-same lists, days and places Max sees on his screen. It finds the vault it sits in by itself and never changes anything.
-The plugin's release puts the current version here; never edit or copy it.
+A program over the plugin's own core, kept here in the vault's `.claude/skills/obsidian-task-calendar/`: the same
+lists, days and places Max sees on his screen, and the same writes the plugin's menus make. It finds the vault it sits
+in by itself; reads never change a file. The plugin's release puts the current version here; never edit or copy it.
 
 Run it with Node from the vault's root folder; it prints one JSON object (`--pretty` for indented):
 
@@ -32,6 +32,9 @@ Max's labels.
 | search | `search <text>` |
 | one task whole | `task <ref>` |
 | Sync's conflict copies of the tasks file | `conflicts`: see the skill `task-conflicts` |
+
+`--brief` on the list commands, `project` and `search` drops descriptions and subtasks (`nextStep`, `progress`, `trace`,
+`meta` stay): read everything brief, then `task <ref>` for depth.
 
 `--project <name>` (or `--no-project`) filters `today`, `day`, `week`, `soon`, `inbox`, `backlog`, `all` exactly like
 choosing the project in the plugin's panel. An unknown name answers `unknownProject` with `candidates`: ask Max or take
@@ -64,3 +67,44 @@ Every task has `place`: where Max sees it, never where the file stores it.
 - A description line starting «Контекст:» is what Max himself wrote about the task: trust it over a guess from the title.
 - Order inside a list is Max's own; don't re-sort and don't present a sort as his.
 - Never quote `ref`s, file sections or JSON field names to Max.
+
+## Changing the tasks
+
+**Write only by the program, never edit the tasks file.** Each write command is the plugin's own call: the line lands
+where and how the plugin would put it. `help` has every option.
+
+| Request | Command |
+|---|---|
+| add a task | `add <text>` (Inbox's end); `--to backlog / soon / today / tomorrow / YYYY-MM-DD / +3`, `--section`, `--project`, `--label`, `--note`, `--time 18:00-19:00`, `--under <ref>` for a subtask |
+| subtasks, a first step | `subtasks <ref> <text> <text>…`; `first-step <ref> <text>` (folds the task to it) |
+| fold / unfold | `fold <ref>` / `unfold <ref>` |
+| rename | `rename <ref> <text>` (give `text` when the task has one: it keeps the links) |
+| move | `move <ref> inbox / backlog / soon / <day>` (`--section`); a task on a time goes to a list only after `time <ref> none` |
+| a time, no date | `time <ref> 09:30-10:30` (`--day`), `time <ref> none`; `undate <ref>` |
+| status | `status <ref> open / in-progress / done / wont-do` (a folded task's step: its `nextStep.ref`) |
+| section, label, project | `section <ref> <name>`, `label <ref> <name> [--off]`, `assign <ref> <project> [--off / --new]` |
+| description | `note <ref> <text>`, `context <ref> <text>`, `describe <ref> <markdown> --desc <descHash>`, `trace <ref> --dialog / --result / --stopped` |
+| several at once | `apply <file>` or `apply -` (JSON `{ "steps": [ { "item", "do", "task", … } ] }` on stdin; `as`/`@name` for a task a step adds) |
+| take a write back | `undo <pack>`; `journal` lists the program's recent writes |
+| what Jarvis knows of tasks | `meta sync`, `meta set <ref> --minutes 20 --energy low --place home --who max`, `meta clear <ref>` |
+
+- Texts are only text: a title, a step or a subtask holding a field's mark (the project mark, a `#label/…` tag, the
+  date, time, repeat or fold mark) or starting with a checkbox is refused (`badArgument`, naming the option: `--project`,
+  `--label`, `--to`, `--time`, `fold`, `status`); a description (`--note`, `describe`, `note`, `context`) takes no
+  checkbox line: make steps by `subtasks`. Links, wikilinks, URLs and ordinary #tags are fine.
+- Read first, then write with the refs of that read. `staleTask` means the task changed since: read again, never guess.
+- `--dry-run` on any write answers the same and writes nothing: run a pack Max hasn't seen this way first.
+- `describe` and `trace --stopped` replace text: pass `--desc` with the `descHash` of your last read.
+- A write answers `changed`, `before`, `after` per task: tell Max from that, in one line, what changed.
+- A pack is written whole or not at all; an error names its `item` and `step`. `--skip-stale` skips the items whose task
+  changed and writes the rest.
+- Every write answers `pack`. «Отмени» → `undo` with the pack id this conversation was given; someone else's only after
+  Max picked it from `journal`. A pack undoes while its lines and their neighbours are unchanged since, so packs that
+  touched adjacent lines (two adds in a row at one list's end) undo newest first. `undoConflict`: those lines changed
+  since, nothing was written; offer the reverse change.
+- Writes of the program run one at a time per vault: `busy` means another run held it too long; nothing was written,
+  run it again. `broken` in an answer names a program file that isn't valid JSON: a real write sets it aside.
+- Nothing is ever deleted: there is no delete command; «не буду» is `status … wont-do`.
+- Never quote refs, pack ids, hashes or JSON field names to Max.
+- What the program can't do (a reminder, a repeat, deleting a task, renaming or moving a section, the projects' tree) is
+  in `agents.md` next to this file, «Правка руками». A new section it can: `section <ref> <name> --new`.

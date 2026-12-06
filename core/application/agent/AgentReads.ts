@@ -4,6 +4,7 @@ import {
 	type CalendarService,
 	cardDue,
 	type Clock,
+	type DescriptionTrace,
 	type DayEvents,
 	type DayService,
 	labelTitle,
@@ -18,6 +19,7 @@ import {
 	type TaskStatus,
 } from "../contracts";
 import type { LocalDate, ReminderKind, TaskKey, TaskPlace } from "../contracts";
+import { AgentMeta, metaFrom, type MetaFile, type WireMeta } from "./agentMeta";
 import {
 	BASE_WINDOW_DAYS,
 	type ConflictChange,
@@ -33,10 +35,12 @@ import {
 	AgentError,
 	clockTime,
 	defined,
+	descHash,
 	isRef,
 	localMoment,
 	mapNull,
 	present,
+	type ReadTask,
 	RefBook,
 	type WireAll,
 	type WireCalendars,
@@ -74,12 +78,22 @@ export interface AgentServices {
 	readonly conflictRules: ConflictRules;
 	/** The same answers over a text instead of the tasks file, at a moment: a conflict copy or a saved version, at its own time. */
 	readonly readerOf: (text: string, at: Date) => AgentReads;
+	/** The work trace's summary of a description (`descriptionTrace`), the core's own reading of its blocks. */
+	readonly traceOf: (description: string | null) => DescriptionTrace | null;
+	/** A title as an agent's memory compares it (`titleKey`). */
+	readonly titleKey: (title: string) => string;
+	/** The link opening a new Claude Code session in a folder with a prompt, cut as Discuss in Claude cuts it (`promptLink`). */
+	readonly promptLink: (folder: string, prompt: string) => { readonly link: string; readonly cut: boolean };
+	/** `Jarvis/meta.json` as stored, joined on the reads; none for the writes, which answer no metadata. */
+	readonly metaText?: () => Promise<string | null>;
 }
 
 /** The screen's project filter as the program is asked for it: a project by name (`--project`), or No project (`--no-project`). */
 export interface AgentFilter {
 	readonly project?: string;
 	readonly noProject?: boolean;
+	/** `--brief`: each task without its description and subtasks (`nextStep`, `progress`, `trace` and `meta` stay). */
+	readonly brief?: boolean;
 }
 
 /** Which days `week` answers: this week or the next, Monday to Sunday; or `count` days from a day the words name (today when left out). */
@@ -114,24 +128,28 @@ const ASSISTANT_LABEL_MEANING: Readonly<Record<string, string>> = {
 export class AgentReads {
 	/** The refs of the file's tasks, made once the file is read (`needFile`). */
 	private book = new RefBook([]);
+	/** The command asked `--brief`: set by each command as it starts (`needFile`). */
+	private brief = false;
+	/** Jarvis's metadata of the open top-level tasks, by ref, made once the file is read (`needFile`). */
+	private joined: ReadonlyMap<string, WireMeta> = new Map();
 
 	constructor(private readonly s: AgentServices) {}
 
 	/** Today as Max sees it at Now–calendar. */
 	async today(filter: AgentFilter = {}): Promise<WireDay> {
-		await this.needFile();
+		await this.needFile(filter.brief);
 		return this.dayOf(this.s.days.today(), await this.nodeOf(filter));
 	}
 
 	/** The day the words name: `YYYY-MM-DD`, `today`, `tomorrow`, `yesterday`, `+N`, `-N`. */
 	async day(words: string, filter: AgentFilter = {}): Promise<WireDay> {
-		await this.needFile();
+		await this.needFile(filter.brief);
 		return this.dayOf(this.dayNamed(words), await this.nodeOf(filter));
 	}
 
 	/** This week or the next, Monday to Sunday; or N days (7 by default) from a day, today when none is named. */
 	async week(ask: WeekAsk = {}, filter: AgentFilter = {}): Promise<WireWeek> {
-		await this.needFile();
+		await this.needFile(filter.brief);
 		const node = await this.nodeOf(filter);
 		const whole = ask.which === "this" || ask.which === "next";
 		if (whole && ask.count !== undefined) throw new AgentError("badArgument", "--days goes with a day, not with this or next: a week is Monday to Sunday");
@@ -157,7 +175,7 @@ export class AgentReads {
 
 	/** Every open task once, flat, in the funnel's order. */
 	async all(filter: AgentFilter = {}): Promise<WireAll> {
-		await this.needFile();
+		await this.needFile(filter.brief);
 		const open = await this.s.tasks.openTasks(await this.nodeOf(filter));
 		return { tasks: open.map(({ item, place }) => this.wire(item, place)) };
 	}
@@ -174,8 +192,8 @@ export class AgentReads {
 	}
 
 	/** The project By project: its own tasks, then a part per subproject; with `done`, its closed tasks too. */
-	async project(name: string, done = false): Promise<WireProjectAnswer> {
-		await this.needFile();
+	async project(name: string, done = false, brief = false): Promise<WireProjectAnswer> {
+		await this.needFile(brief);
 		const node = await this.projectNode(name);
 		const view = await this.s.tasks.projectsScreen(node);
 		const row = view.rows.find((r) => r.node === view.selected);
@@ -185,8 +203,8 @@ export class AgentReads {
 	}
 
 	/** The plugin's search, Done included, best first, each found task with where Max sees it. */
-	async search(query: string): Promise<WireSearch> {
-		await this.needFile();
+	async search(query: string, brief = false): Promise<WireSearch> {
+		await this.needFile(brief);
 		const groups = await this.s.tasks.search(query);
 		const found = [];
 		for (const group of groups) found.push({ list: SEARCH_LIST[group.list], tasks: await this.placed(group.hits.map((hit) => hit.item)) });
@@ -219,6 +237,32 @@ export class AgentReads {
 			if (text !== null) copies.push(await this.conflictCopy(copy, text, now));
 		}
 		return { tasksFile, copies };
+	}
+
+	/** The `claude://` link opening a new Claude Code dialog in the vault with `prompt` in its composer; `cut` when it was too long. */
+	claudeLink(prompt: string, vault: string): { readonly link: string; readonly cut?: true } {
+		if (prompt.trim() === "") throw new AgentError("blank", "the prompt is blank: pipe the brief on the standard input");
+		const { link, cut } = this.s.promptLink(vault, prompt.trim());
+		return { link, ...(cut && { cut: true as const }) };
+	}
+
+	/** The tasks file is there (`tasksFileMissing` without it), its refs made. */
+	ready(): Promise<void> {
+		return this.needFile();
+	}
+
+	/**
+	 * The key a ref names in the file as it reads now: `unknownTask` for text not of a ref's shape, `staleTask` for a ref of
+	 * no task of the file (its line, its section or a parent's line changed since the read).
+	 */
+	async keyOfRef(ref: string): Promise<TaskKey> {
+		await this.needFile();
+		const text = ref.trim();
+		if (!isRef(text)) throw new AgentError("unknownTask", `not a task's ref: ${JSON.stringify(ref)}; take one from an answer of the program`);
+		const key = this.book.keyOf(text);
+		const item = key === null ? null : await this.s.tasks.find(key, "");
+		if (item === null) throw new AgentError("staleTask", "the task is no longer where the ref says: the file or the day changed, read again");
+		return item.key;
 	}
 
 	/** The task the key names, whole, as `task` answers it; null when there is none. */
@@ -310,7 +354,8 @@ export class AgentReads {
 			}),
 		);
 		return {
-			program: "obsidian-task-calendar: Max's tasks as the Task Calendar screen shows them, read only. Every answer is one JSON object; a failure is { error: { code, message, candidates? } } with exit code 1.",
+			program:
+				"obsidian-task-calendar: Max's tasks as the Task Calendar screen shows them, read and written through the plugin's own core. Every answer is one JSON object; a failure is { error: { code, message, candidates?, item?, step? } } with exit code 1.",
 			commands: HELP_COMMANDS,
 			options: HELP_OPTIONS,
 			places: HELP_PLACES,
@@ -342,7 +387,7 @@ export class AgentReads {
 
 	/** A list in its sections; Soon split in its parts, the far one first, each in its sections. */
 	private async list(list: "soon" | "inbox" | "backlog", filter: AgentFilter): Promise<WireList> {
-		await this.needFile();
+		await this.needFile(filter.brief);
 		const screen = await this.s.tasks.screen(this.s.days.today(), await this.nodeOf(filter));
 		const funnel = this.s.tasks.funnel();
 		if (list !== "soon" || !funnel.split) return { list, sections: await this.sections(this.s.tasks.columnView(screen, list).groups) };
@@ -382,18 +427,21 @@ export class AgentReads {
 	private wire(item: TaskItem, place: TaskPlace, ridesOn?: LocalDate): WireTask {
 		const date = "date" in place ? place.date : null;
 		const step = item.card.step;
-		const { ref, title, status, ...own } = this.subtask(item, step, false, ridesOn ?? date ?? undefined, true);
+		const { ref, title, text, status, ...own } = this.subtask(item, step, false, ridesOn ?? date ?? undefined, true);
+		const { description: _description, descHash: _descHash, subtasks: _subtasks, ...brief } = own;
 		return present({
 			ref,
 			title,
+			text,
 			status,
 			place: WIRE_PLACE[place.kind],
 			date,
 			due: cardDue(item, date)?.date,
-			...own,
+			...(this.brief ? brief : own),
 			part: mapNull(this.s.tasks.soonPart(item), (part) => this.s.tasks.listName(part)),
 			projects: item.projects.map((project) => project.name),
 			nextStep: mapNull(step, (s): WireStep => ({ ref: this.book.refOf(s.key), title: s.title, path: pathTo(item.subtasks, s.id) })),
+			meta: this.joined.get(ref),
 		}) as WireTask;
 	}
 
@@ -406,6 +454,7 @@ export class AgentReads {
 		return present({
 			ref: this.book.refOf(item.key),
 			title: item.title,
+			text: item.text === item.title ? undefined : item.text,
 			status: STATUS[item.status],
 			time: mapNull(item.slot, (slot) =>
 				defined({
@@ -421,6 +470,8 @@ export class AgentReads {
 			labels: item.labels.map((label) => labelTitle(label.name)),
 			repeat: mapNull(item.repeat, repeatSentence),
 			description: item.description,
+			trace: mapNull(this.s.traceOf(item.description), (trace) => trace),
+			descHash: descHash(item.description ?? undefined),
 			progress: item.progress,
 			collapsed: item.collapsed,
 			subtasks: subs.map((sub) => present({ ...this.subtask(sub, step, all, ridesOn), next: mapNull(step, (s) => s.id === sub.id) })),
@@ -469,11 +520,25 @@ export class AgentReads {
 	}
 
 	/** The tasks file is there: without it, every command says so (an empty file is no error). */
-	private async needFile(): Promise<void> {
+	private async needFile(brief = false): Promise<void> {
+		this.brief = brief;
 		const screen = await this.s.tasks.screen(this.s.days.today());
 		if (screen.missing) throw new AgentError("tasksFileMissing", `no tasks file at ${JSON.stringify(this.s.screenSettings.get().tasksFile)} in the vault`);
-		const open = (await this.s.tasks.openTasks()).map((t) => t.item);
-		this.book = new RefBook(everyTask([...open, ...screen.done]).map((item) => item.key));
+		const placed = await this.s.tasks.openTasks();
+		const open = placed.map((t) => t.item);
+		this.book = new RefBook(readTasks([...open, ...screen.done]));
+		this.joined = new Map();
+		const meta = await this.metaFile();
+		if (meta !== null) this.joined = new AgentMeta(meta, this.s.titleKey).joined(placed.map(({ item, place }) => this.wire(item, place)));
+	}
+
+	/** The metadata as stored; none without the file, or when it is broken (the next `meta` command sets it aside). */
+	private async metaFile(): Promise<MetaFile | null> {
+		try {
+			return metaFrom((await this.s.metaText?.()) ?? null);
+		} catch {
+			return null;
+		}
 	}
 }
 
@@ -488,8 +553,9 @@ function withoutRefs(task: WireTask): WireTask {
 }
 
 /** Every task and subtask of these, at every depth, closed ones too. */
-function everyTask(items: readonly TaskItem[]): TaskItem[] {
-	return items.flatMap((item) => [item, ...everyTask(item.allSubtasks)]);
+/** Every task and subtask with its parents' lines as the read found them, the top-level task's first. */
+function readTasks(items: readonly TaskItem[], parents: readonly string[] = []): ReadTask[] {
+	return items.flatMap((item) => [{ key: item.key, parents }, ...readTasks(item.allSubtasks, [...parents, item.key.raw])]);
 }
 
 /** The titles from below a task down to its subtask `id`, that one last; none when it is not among them. */
@@ -519,6 +585,29 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 		answers:
 			"the conflict copies Obsidian Sync left beside the tasks file, oldest first: each with its device and time (at), the saved version it started from (base, null without a history), stale when it changed nothing since; apply: its changes to tasks the file left alone since the base, ask: its changes to tasks the file changed too, or every difference when base is null; each change with the task's title, what changed (added, removed, done, reopened, moved, edited, subtasks), the task in base, copy and now (the tasks file) as task answers it or null, and the copy's lines",
 	},
+	{ command: "add <text…> [--to <place>] [--section <name>] [--under <ref>] [--time HH:MM[-HH:MM]] [--project <name>]… [--label <name>]… [--note <markdown>]", answers: "a new task where the quick entry puts it: the end of Inbox by default, of a section with --section; --under: the last subtask of a task; --time: on the timeline of --to's day (today when left out); the text is only text: a field's mark in it (a project, a label tag, a date, a time, a repeat, the fold mark, a leading checkbox) is refused, naming the option to use; --note takes no checkbox line" },
+	{ command: "rename <ref> <text…>", answers: "the title as typed, labels kept; give text (the title with its links whole) to keep a link" },
+	{ command: "first-step <ref> <text…>", answers: "a new first subtask; the task folds to show it" },
+	{ command: "subtasks <ref> <text> [<text>…]", answers: "new last subtasks in order, each argument one; a folded task stays folded" },
+	{ command: "fold <ref> / unfold <ref>", answers: "the card shows its next step / all its subtasks" },
+	{ command: "move <ref> <place> [--section <name>]", answers: "a list (inbox, backlog, soon, soon-far, soon-near, a Soon part's name): there as it is, never a task on a time (time <ref> none first); a day: due that day, no time; --section: into that section's end" },
+	{ command: "time <ref> HH:MM[-HH:MM] [--day <day>] / time <ref> none", answers: "on the timeline (the task's own day, else today) / off it, its date kept" },
+	{ command: "undate <ref>", answers: "the due date goes (not today's)" },
+	{ command: "status <ref> open|in-progress|done|wont-do", answers: "the status of exactly that task (a folded task's step: its nextStep.ref); a repeat's done writes its next copy" },
+	{ command: "section <ref> <name>|none [--new]", answers: "into a section of its own list, or out of every one; a name the list lacks only with --new, which takes the section of that name in any case when there is one" },
+	{ command: "label <ref> <name> [--off]", answers: "the label on / off" },
+	{ command: "assign <ref> <project> [--off] [--new] / assign <ref> none", answers: "a project added / taken off / made and given / every one taken off" },
+	{ command: "describe <ref> <markdown> --desc <hash>", answers: "the task's own description lines replaced (the work trace and Контекст lines kept); --desc: its descHash as last read" },
+	{ command: "note <ref> <text…> [--desc <hash>]", answers: "one point added after the task's own description lines" },
+	{ command: "context <ref> <text…> [--desc <hash>]", answers: "a Контекст line, last" },
+	{ command: "trace <ref> [--dialog <link>] [--result <note>] [--stopped <text> --desc <hash>]", answers: "the work trace of work-on-task-with-agent: a dialog link, a result note, where the work stopped" },
+	{ command: "apply <file | -> [--skip-stale]", answers: "a pack: { steps: [ { do, task?, item?, as?, …the command's options by name } ] }, all written at once or not at all, one undo step; --skip-stale leaves out the items whose task changed since the read" },
+	{ command: "undo <pack>", answers: "takes back that pack (the id a write answered), whatever came since kept; undoConflict when its lines changed since: nothing written" },
+	{ command: "journal [--limit N]", answers: "the last packs the program wrote, newest first: id, time, what each item did, undone" },
+	{ command: "meta sync [--limit N]", answers: "Jarvis's metadata brought up to the open tasks (Jarvis/meta.json): new titles registered (seen today), entries of titles no open task has removed; the tasks whose estimates are missing or stale (set for another step), at most N (15), in all's order; duplicates: titles two open tasks share, which get none" },
+	{ command: "meta set <ref> [--minutes N] [--energy low|medium|high] [--place home|computer|phone|city|anywhere] [--who max|agent] / meta set -", answers: "the next step's estimates on an open task (- reads a JSON list [{ task, minutes?, energy?, place?, who? }], one save)" },
+	{ command: "meta clear <ref>", answers: "the task's estimates gone, seen kept" },
+	{ command: "claude-link", answers: "{ link, cut? }: the claude:// link that opens a new Claude Code dialog in this vault with the prompt read from the standard input; cut when the prompt was over the link's limit (shorten it and ask again)" },
 	{ command: "help", answers: "this" },
 ];
 
@@ -527,6 +616,8 @@ const HELP_OPTIONS: WireHelp["options"] = [
 	{ option: "--project <name>", means: "on today, day, week, soon, inbox, backlog, all: the screen's project filter, subprojects included; an unknown name is unknownProject with the closest names" },
 	{ option: "--no-subprojects", means: "with --project or project: the project's own tasks alone" },
 	{ option: "--no-project", means: "the panel's No project: the tasks without a project" },
+	{ option: "--brief", means: "on today, day, week, soon, inbox, backlog, all, project, search: each task without description and subtasks (nextStep, progress, trace stay)" },
+	{ option: "--dry-run", means: "on every write, apply and undo: answers what it would write, writes nothing" },
 	{ option: "--pretty", means: "indented JSON" },
 ];
 
@@ -552,6 +643,8 @@ const HELP_NOTES: readonly string[] = [
 	"time.startsAt is the full moment: a day runs from dayStart to dayStart next morning, so a slot after midnight belongs to the night before. time.passed: the task rides the now line (an open task of today whose start has passed).",
 	"A folded task (collapsed) shows its nextStep on its card and its timeline block, the task's own title small above it; Done closes the step. subtasks lists the open subtasks, the step marked next.",
 	"With Soon split in two, every task lying in Soon has part: This month (later, the left column) or This week (sooner, the right one), a dated one too; a task the plugin dates into Soon goes to This week unless it is in This month.",
-	"A ref names a task for task <ref>; refs go stale when the file or the day changes: read again.",
-	"Never parse the tasks file to read: ask the program. Writing is by docs/plugin/agents.md's recipes; task <ref>'s stored is for that only.",
+	"A ref names a task by its line, its section and its parents' lines: it survives other tasks' changes and goes stale when its own task (or a parent) changed: read again.",
+	"Never parse or edit the tasks file: read and write by the program. A write answers pack (the id undo takes), and for each step what changed with the task before and after (after carries the fresh ref).",
+	"In a pack, each step finds its task by the step before: one task may be named in any number of steps; @name names a task an earlier add made (as).",
+	"Every write writes today's tidy too (tidied), as the plugin does.",
 ];

@@ -181,6 +181,16 @@ TaskServiceImpl over the same text, as `tests/application/PhoneCalls.test.ts` ch
   it has, and the task folds (`📁`); a blank text writes nothing (`tasks` comes back unchanged); one undo step. While
   the field is open, draw `item.firstStepCard`: a folded card, `over` the task's own title, its step line the field.
   Example: `tasks.firstStep(item.key, "Find the forms")`.
+- `tasks.addSubtasks(key, texts)`: new last subtasks of the task, in order, in one write (one undo step), each as Add
+  subtask writes it; a folded task is folded again after the last, so its card still shows its next step; blank texts
+  are left out. Answers the task as it then stands, its key fresh, or null when nothing was written. Example:
+  `tasks.addSubtasks(item.key, ["Call the bank", "Find the contract"])`.
+- `tasks.editDescription(key, edit)`: the description edited by kind, one write, every other block line for line:
+  `{ kind: "own", markdown }` replaces Max's own lines, `{ kind: "point", text }` adds `- <text>` after them,
+  `{ kind: "context", text }` a `- Контекст: …` line last, `{ kind: "trace", dialog?, result?, stopped? }` the work
+  trace of `work-on-task-with-agent` (`- Диалоги:` / `- Результаты:` / `- Остановился: …`). A point, a context line or
+  the trace on a closed task fails. Example: `tasks.editDescription(item.key, { kind: "point", text: "Ask about the
+  deadline" })`.
 - `tasks.firstStepScreen(view, key)` and `tasks.firstStepProjects(view, key)`: the screen as drawn from the First step
   tap until the field closes. Hand in the `ScreenView` (or `ProjectsView`) being drawn and the task's key; the answer
   is that view with the task, wherever it stands and at any depth, folded (`collapsed` true, so its subtask rows leave

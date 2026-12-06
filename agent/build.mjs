@@ -1,4 +1,4 @@
-// Builds `agent/obsidian-task-calendar.mjs`, the agents' read-only command line program over the core, for Node.
+// Builds `agent/obsidian-task-calendar.mjs`, the agents' command line program over the core (reads and writes), for Node.
 // `node agent/build.mjs --stdout` prints it instead: the tests compare it with the committed one.
 import esbuild from "esbuild";
 import { chmod, writeFile } from "node:fs/promises";

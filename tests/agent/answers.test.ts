@@ -6,11 +6,11 @@ import { makeVault, NOW, run, SETTINGS, T } from "./vault";
  * agent sees»): each answer in the program's words, computed by the core the screens draw from.
  */
 
-/** The answer without its refs, which are opaque: what the words say. */
+/** The answer without its refs and description hashes, which are opaque: what the words say. */
 function words(value: unknown): unknown {
 	if (Array.isArray(value)) return value.map(words);
 	if (value === null || typeof value !== "object") return value;
-	return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "ref").map(([key, v]) => [key, words(v)]));
+	return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "ref" && key !== "descHash").map(([key, v]) => [key, words(v)]));
 }
 
 const titles = (tasks: readonly { title: string }[]) => tasks.map((t) => t.title);
@@ -359,7 +359,7 @@ describe("help and failures", () => {
 	it("help: the commands, the words, Max's labels in their order, and what the assistant's labels mean", async () => {
 		const { answer, code } = await run(makeVault(), ["help"]);
 		expect(code).toBe(0);
-		expect(answer.commands.map((c: { command: string }) => c.command.split(" ")[0])).toEqual(["today", "day", "week", "soon", "inbox", "backlog", "all", "projects", "project", "search", "task", "conflicts", "help"]);
+		expect(answer.commands.map((c: { command: string }) => c.command.split(" ")[0])).toEqual(["today", "day", "week", "soon", "inbox", "backlog", "all", "projects", "project", "search", "task", "conflicts", "add", "rename", "first-step", "subtasks", "fold", "move", "time", "undate", "status", "section", "label", "assign", "describe", "note", "context", "trace", "apply", "undo", "journal", "meta", "meta", "meta", "claude-link", "help"]);
 		expect(answer.places.map((p: { place: string }) => p.place)).toEqual(["inbox", "backlog", "soon", "today", "day", "done"]);
 		expect(answer.places[4].means).toMatch(/never in Soon/);
 		expect(answer).not.toHaveProperty("priorities");

@@ -2,10 +2,15 @@ import { CalendarServiceImpl } from "./CalendarServiceImpl";
 import { CALENDAR_SOURCES } from "./calendarFile";
 import { AssistantServiceImpl } from "./assistant/AssistantServiceImpl";
 import type { HostModels } from "./assistant/model";
-import type { AssistantService, CalendarService, CalendarSource, DayService, SettingsService, TaskService, UndoService, WorkCalendarSetup } from "./contracts";
+import type { AssistantService, CalendarService, CalendarSource, DayService, SettingsService, TaskService, UndoService, UndoState, WorkCalendarSetup } from "./contracts";
+import { descriptionTrace } from "../domain/description";
+import { titleKey } from "./taskKeys";
+import { typedStructure } from "./typedText";
+import { promptLink } from "./discussInClaude";
 import { SettingsServiceImpl } from "./SettingsServiceImpl";
 import { DayServiceImpl } from "./DayServiceImpl";
 import { AgentReads } from "./agent/AgentReads";
+import { AgentWrites } from "./agent/AgentWrites";
 import { type ConflictFiles, NO_CONFLICT_FILES } from "./agent/conflictWire";
 import { ScreenSettingsImpl } from "./ScreenSettingsImpl";
 import type { EventFeed, EventFile } from "./EventSource";
@@ -49,6 +54,10 @@ export interface CorePorts {
 	readonly vaultFolder?: () => string | null;
 	/** The conflict copies Sync left beside the tasks file and the file's saved history; none when left out. */
 	readonly conflictFiles?: ConflictFiles;
+	/** The undo steps a host kept, to start from (the agents' program's journaled pack, as the door's context); none when left out. */
+	readonly history?: UndoState;
+	/** `Jarvis/meta.json` as stored, which the agents' program's reads join on the tasks; none when left out. */
+	readonly agentMeta?: () => Promise<string | null>;
 }
 
 /** The services every frontend talks to. */
@@ -62,12 +71,16 @@ export interface Core {
 	readonly settings: SettingsService;
 	/** The agents' program's answers, over these very services. */
 	readonly agent: AgentReads;
+	/** The agents' program's writes, through these very services. */
+	readonly agentWrites: AgentWrites;
+	/** The undo steps as plain data, for a host that keeps them between runs. */
+	undoState(): UndoState;
 }
 
 /** The services over a host's ports: the one place they are put together, the calendars in the order they are read. */
 export function composeCore(ports: CorePorts): Core {
 	const identity = new TaskIdentity();
-	const undo = new UndoHistory(ports.tasksFile, identity);
+	const undo = new UndoHistory(ports.tasksFile, identity, ports.history);
 	/** A task's menu offers AI first step while the assistant serves a model for it: asked of the assistant made below. */
 	const servesTask = (): boolean => assistant.offers("task").length > 0;
 	const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask, () => (ports.isPhone() ? null : { folder: ports.vaultFolder?.() ?? null }));
@@ -77,7 +90,7 @@ export function composeCore(ports: CorePorts): Core {
 	const assistant = new AssistantServiceImpl({ tasks, steps: undo, settings: ports.settings, timers: ports.timers, models: ports.models });
 	const legacy = ports.projects ?? NO_PROJECTS;
 	const conflictRules = new SyncConflicts(new TaskRules(ports.settings, ports.clock, null, false, { list: () => legacy.list(), ready: () => legacy.ready?.() ?? true }));
-	const readerOf = (text: string, at: Date) => composeCore({ ...ports, tasksFile: new TextTaskFile(text), storedTasks: async () => text, clock: { now: () => at }, conflictFiles: undefined }).agent;
+	const readerOf = (text: string, at: Date) => composeCore({ ...ports, tasksFile: new TextTaskFile(text), storedTasks: async () => text, clock: { now: () => at }, conflictFiles: undefined, agentMeta: undefined }).agent;
 	const agent = new AgentReads({
 		tasks,
 		days,
@@ -89,7 +102,12 @@ export function composeCore(ports: CorePorts): Core {
 		conflictFiles: ports.conflictFiles ?? NO_CONFLICT_FILES,
 		conflictRules,
 		readerOf,
+		traceOf: descriptionTrace,
+		promptLink,
+		titleKey,
+		...(ports.agentMeta && { metaText: ports.agentMeta }),
 	});
 	const settings = new SettingsServiceImpl(ports.settings, tasks);
-	return { tasks, days, undo, calendars, assistant, settings, agent };
+	const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state, titleKey, typedStructure: (text, as) => typedStructure(text, ports.settings.get(), as) });
+	return { tasks, days, undo, calendars, assistant, settings, agent, agentWrites, undoState: () => undo.state };
 }

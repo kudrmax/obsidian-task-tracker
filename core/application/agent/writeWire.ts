@@ -1,0 +1,132 @@
+import type { UndoState } from "../contracts";
+import type { WireTask } from "./agentWire";
+
+/** The write commands of the program, each a step of a pack. */
+export type WriteCommand = "add" | "rename" | "first-step" | "subtasks" | "fold" | "unfold" | "move" | "time" | "undate" | "status" | "section" | "label" | "assign" | "describe" | "note" | "context" | "trace";
+
+/** A status as a write names it. */
+export type WriteStatus = "open" | "in-progress" | "done" | "wont-do";
+
+/**
+ * One step of a pack: a write command's name and its arguments by its options' names (Jarvis spec, «Packs»). `task`: the
+ * ref of the task it writes, or `@name` of a task an earlier `add` made (`as`). `item`: the number of Max's proposal it
+ * belongs to.
+ */
+export interface WriteStep {
+	readonly do: WriteCommand;
+	readonly task?: string;
+	readonly item?: number;
+	readonly as?: string;
+	readonly text?: string;
+	readonly texts?: readonly string[];
+	readonly to?: string;
+	readonly section?: string;
+	readonly under?: string;
+	readonly time?: string;
+	readonly day?: string;
+	readonly project?: readonly string[];
+	readonly label?: readonly string[];
+	readonly note?: string;
+	readonly status?: string;
+	readonly name?: string;
+	readonly off?: boolean;
+	readonly new?: boolean;
+	readonly markdown?: string;
+	readonly desc?: string;
+	readonly dialog?: string;
+	readonly result?: string;
+	readonly stopped?: string;
+}
+
+/** How a pack is run: `skipStale` leaves out an item whose task changed since the read; `dryRun` writes nothing. */
+export interface PackRun {
+	readonly skipStale?: boolean;
+	readonly dryRun?: boolean;
+}
+
+/** The wire fields a step's `changed` names. */
+export type WireField = "title" | "status" | "place" | "date" | "due" | "time" | "section" | "part" | "labels" | "projects" | "description" | "subtasks" | "collapsed" | "nextStep";
+
+/** One step as written: the task before and after (`after` with its fresh ref; none before an `add`), and what changed. */
+export interface WireStepAnswer {
+	readonly do: WriteCommand;
+	readonly task: string;
+	readonly as?: string;
+	readonly changed: readonly WireField[];
+	readonly note?: string;
+	readonly before?: WireTask;
+	readonly after: WireTask | null;
+}
+
+export interface WireItemAnswer {
+	readonly item?: number;
+	readonly steps: readonly WireStepAnswer[];
+}
+
+export interface WireSkipped {
+	readonly item: number;
+	readonly error?: { readonly code: string; readonly message: string };
+	/** Left out because it names a task an item left out (that item's number) would have made. */
+	readonly after?: number;
+}
+
+/** What a write answers: the pack's id (none for a dry run or a pack that changed nothing), each item's steps, the items left out. */
+export interface WirePackAnswer {
+	readonly pack?: string;
+	readonly dryRun: boolean;
+	readonly tidied?: true;
+	readonly items: readonly WireItemAnswer[];
+	readonly skipped?: readonly WireSkipped[];
+}
+
+/** One changed block of the pack's undo step, as the journal keeps it: text only, no ids. */
+export type JournalHunk = UndoState["done"][number][number];
+
+/** A step as the journal sums it up: the task's title after it, its top-level title before when that changed. */
+export interface JournalStep {
+	readonly do: WriteCommand;
+	readonly title: string;
+	readonly was?: string;
+	readonly changed: readonly WireField[];
+}
+
+export interface JournalPack {
+	readonly id: string;
+	readonly at: string;
+	readonly items: readonly { readonly item?: number; readonly steps: readonly JournalStep[] }[];
+	readonly step: readonly JournalHunk[];
+	readonly undone?: string;
+}
+
+/** `Jarvis/journal.json`: the program's last packs, newest last. */
+export interface Journal {
+	readonly version: 1;
+	readonly packs: readonly JournalPack[];
+}
+
+/** What `undo` answers. */
+export interface WireUndoAnswer {
+	readonly undone: string;
+	readonly at: string;
+	readonly dryRun: boolean;
+	readonly items: JournalPack["items"];
+	readonly tidied?: true;
+}
+
+/** What `journal` answers: the last packs, newest first. */
+export interface WireJournal {
+	readonly packs: readonly { readonly id: string; readonly at: string; readonly items: JournalPack["items"]; readonly undone?: string }[];
+}
+
+/** A top-level title the program changed: the metadata's entry goes with it. */
+export interface TitleMove {
+	readonly from: string;
+	readonly to: string;
+}
+
+/** A write run's outcome for the host: the answer, the journal to save (null: unchanged), the titles moved. */
+export interface WriteOutcome<A> {
+	readonly answer: A;
+	readonly journal: Journal | null;
+	readonly moves: readonly TitleMove[];
+}

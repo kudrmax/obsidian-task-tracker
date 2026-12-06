@@ -1,3 +1,4 @@
+import { foldedText } from "../domain/search";
 import type { TaskEntry } from "../domain/TaskDocument";
 import type { TaskKey } from "./contracts";
 
@@ -24,4 +25,12 @@ export function keyId(key: TaskKey): string {
 /** `a` sits under `b`, at any depth. */
 export function isUnder(a: TaskKey, b: TaskKey): boolean {
 	return a.section === b.section && a.index === b.index && b.path.length < a.path.length && b.path.every((i, k) => a.path[k] === i);
+}
+
+/**
+ * A title as an agent's memory compares it (`TaskItem.title`, links as their words): whitespace runs one space, trimmed,
+ * case and accents aside («ё» is «е»). Two titles of one key are the same task to it.
+ */
+export function titleKey(title: string): string {
+	return foldedText(title.replace(/\s+/g, " ").trim());
 }

@@ -1,4 +1,4 @@
-import type { AgentErrorCode, AgentFilter, AgentReads, WireError } from "../core/application/contracts";
+import type { AgentErrorCode, AgentFilter, AgentReads, MetaAsk, PackRun, WireError, WireJournal, WireMetaSet, WireMetaSync, WirePackAnswer, WireUndoAnswer, WriteCommand, WriteStep } from "../core/application/contracts";
 
 /** What the program is run with, besides the command: the vault (none: the default) and the Subprojects tick. */
 export interface ProgramOptions {
@@ -12,19 +12,40 @@ export interface ProgramOutput {
 	readonly code: 0 | 1;
 }
 
-/** The program's answers over the vault the options name. */
-export type AgentFor = (options: ProgramOptions) => Promise<AgentReads>;
+/** The program over one vault: its reads, its writes through the core, and what `-` or a file name gives it to read. */
+export interface AgentProgram {
+	readonly reads: AgentReads;
+	apply(steps: readonly WriteStep[], run: PackRun): Promise<WirePackAnswer>;
+	undo(pack: string | undefined, dryRun: boolean): Promise<WireUndoAnswer>;
+	journal(limit?: number): Promise<WireJournal>;
+	metaSync(limit: number | undefined, dryRun: boolean): Promise<WireMetaSync>;
+	metaSet(asks: readonly MetaAsk[], dryRun: boolean): Promise<WireMetaSet>;
+	metaClear(ref: string, dryRun: boolean): Promise<WireMetaSet>;
+	/** The text of a file, or of the standard input for `-`. */
+	input(source: string): Promise<string>;
+	/** The vault the program runs in: where `claude-link` opens a dialog. */
+	readonly vault: string;
+	/** The program's own files (`Jarvis/journal.json`, `Jarvis/meta.json`) this run found broken, and what became of them. */
+	broken(): readonly WireBroken[];
+}
+
+/** A program file found broken: left as it is (`note`), or set aside by a real write under another name (`setAside`). */
+export interface WireBroken {
+	readonly file: string;
+	readonly note?: string;
+	readonly setAside?: string;
+}
+
+/** The program over the vault the options name. */
+export type AgentFor = (options: ProgramOptions) => Promise<AgentProgram>;
 
 interface Parsed {
 	readonly command: string;
 	readonly words: readonly string[];
 	readonly vault: string | null;
-	readonly project?: string;
-	readonly noProject: boolean;
-	readonly noSubprojects: boolean;
+	readonly values: ReadonlyMap<string, readonly string[]>;
+	readonly flags: ReadonlySet<string>;
 	readonly pretty: boolean;
-	readonly days?: number;
-	readonly done: boolean;
 }
 
 class UsageError extends Error {
@@ -36,32 +57,118 @@ class UsageError extends Error {
 	}
 }
 
-const FILTERED = new Set(["today", "day", "week", "soon", "inbox", "backlog", "all"]);
-const CODES: ReadonlySet<string> = new Set<AgentErrorCode>(["tasksFileMissing", "unknownCommand", "badArgument", "unknownProject", "staleTask", "unknownTask"]);
+/** Every option that takes a value; `--project` and `--label` may come more than once. */
+const VALUED = ["--vault", "--project", "--days", "--to", "--section", "--under", "--time", "--label", "--note", "--day", "--desc", "--dialog", "--result", "--stopped", "--limit", "--minutes", "--energy", "--place", "--who"];
+const FLAGS = ["--pretty", "--no-subprojects", "--no-project", "--done", "--brief", "--dry-run", "--skip-stale", "--off", "--new"];
+/** What every command takes. */
+const ANY = ["--vault", "--pretty"];
 
-/** Runs one command: argv turned into a call of the program's answers, the answer printed as one JSON object. */
+/**
+ * Each write command: the options it takes (besides `--vault`, `--pretty`, `--dry-run`) and how its words make a step:
+ * `ref` first, then the rest as one text (`text`), each word a text (`texts`), or none.
+ */
+const WRITES: Readonly<Record<WriteCommand, { readonly options: readonly string[]; readonly words: "text" | "texts" | "none"; readonly ref: boolean; readonly field?: keyof WriteStep }>> = {
+	add: { options: ["--to", "--section", "--under", "--time", "--project", "--label", "--note"], words: "text", ref: false },
+	rename: { options: [], words: "text", ref: true },
+	"first-step": { options: [], words: "text", ref: true },
+	subtasks: { options: [], words: "texts", ref: true },
+	fold: { options: [], words: "none", ref: true },
+	unfold: { options: [], words: "none", ref: true },
+	move: { options: ["--section"], words: "text", ref: true, field: "to" },
+	time: { options: ["--day"], words: "text", ref: true, field: "time" },
+	undate: { options: [], words: "none", ref: true },
+	status: { options: [], words: "text", ref: true, field: "status" },
+	section: { options: ["--new"], words: "text", ref: true, field: "name" },
+	label: { options: ["--off"], words: "text", ref: true, field: "name" },
+	assign: { options: ["--off", "--new"], words: "text", ref: true, field: "name" },
+	describe: { options: ["--desc"], words: "text", ref: true, field: "markdown" },
+	note: { options: ["--desc"], words: "text", ref: true },
+	context: { options: ["--desc"], words: "text", ref: true },
+	trace: { options: ["--dialog", "--result", "--stopped", "--desc"], words: "none", ref: true },
+};
+
+/** The options of each read and of the commands around the writes. */
+const OTHERS: Readonly<Record<string, readonly string[]>> = {
+	today: ["--project", "--no-project", "--no-subprojects", "--brief"],
+	day: ["--project", "--no-project", "--no-subprojects", "--brief"],
+	week: ["--project", "--no-project", "--no-subprojects", "--brief", "--days"],
+	soon: ["--project", "--no-project", "--no-subprojects", "--brief"],
+	inbox: ["--project", "--no-project", "--no-subprojects", "--brief"],
+	backlog: ["--project", "--no-project", "--no-subprojects", "--brief"],
+	all: ["--project", "--no-project", "--no-subprojects", "--brief"],
+	projects: [],
+	project: ["--no-subprojects", "--done", "--brief"],
+	search: ["--brief"],
+	task: [],
+	conflicts: [],
+	help: [],
+	apply: ["--dry-run", "--skip-stale"],
+	undo: ["--dry-run"],
+	journal: ["--limit"],
+	meta: ["--limit", "--minutes", "--energy", "--place", "--who", "--dry-run"],
+	"claude-link": [],
+};
+
+/** Every command the program runs: what `help` lists, and nothing else. */
+export const PROGRAM_COMMANDS: readonly string[] = [...Object.keys(OTHERS), ...Object.keys(WRITES)];
+
+/** A pack step's arguments: texts, lists of texts, flags and the item's number. */
+const STEP_TEXTS: readonly (keyof WriteStep)[] = ["task", "as", "text", "to", "section", "under", "time", "day", "note", "status", "name", "markdown", "desc", "dialog", "result", "stopped"];
+const STEP_LISTS: readonly (keyof WriteStep)[] = ["texts", "project", "label"];
+const STEP_FLAGS: readonly (keyof WriteStep)[] = ["off", "new"];
+
+const CODES: ReadonlySet<string> = new Set<AgentErrorCode>([
+	"tasksFileMissing",
+	"unknownCommand",
+	"badArgument",
+	"unknownProject",
+	"unknownSection",
+	"unknownLabel",
+	"staleTask",
+	"unknownTask",
+	"notAllowed",
+	"blank",
+	"fileChanged",
+	"undoConflict",
+	"unknownPack",
+	"nothingToUndo",
+	"busy",
+]);
+
+/** Runs one command: argv turned into a call of the program, the answer printed as one JSON object. */
 export async function runProgram(argv: readonly string[], agentFor: AgentFor): Promise<ProgramOutput> {
 	let pretty = argv.includes("--pretty");
+	let program: AgentProgram | null = null;
+	/** The answer with the broken program files the run found, when it found any. */
+	const told = (value: unknown): unknown => {
+		const broken = program?.broken() ?? [];
+		return broken.length > 0 && value !== null && typeof value === "object" && !Array.isArray(value) ? { ...value, broken } : value;
+	};
 	try {
 		const parsed = parse(argv);
 		pretty = parsed.pretty;
-		const agent = await agentFor({ vault: parsed.vault, subprojects: !parsed.noSubprojects });
-		return { text: json(await answer(agent, parsed), pretty), code: 0 };
+		program = await agentFor({ vault: parsed.vault, subprojects: !parsed.flags.has("--no-subprojects") });
+		return { text: json(told(await answer(program, parsed)), pretty), code: 0 };
 	} catch (e) {
-		return { text: json(errorOf(e), pretty), code: 1 };
+		return { text: json(told(errorOf(e)), pretty), code: 1 };
 	}
 }
 
-function answer(agent: AgentReads, p: Parsed): Promise<unknown> {
-	const filter: AgentFilter = { ...(p.project !== undefined && { project: p.project }), ...(p.noProject && { noProject: true }) };
+async function answer(program: AgentProgram, p: Parsed): Promise<unknown> {
+	const agent = program.reads;
+	const value = (option: string) => p.values.get(option)?.[0];
+	const filter: AgentFilter = { ...(value("--project") !== undefined && { project: value("--project") }), ...(p.flags.has("--no-project") && { noProject: true }), ...(p.flags.has("--brief") && { brief: true }) };
+	if (p.command in WRITES) return program.apply([stepOf(p)], { dryRun: p.flags.has("--dry-run") });
 	switch (p.command) {
 		case "today":
 			return none(p) ?? agent.today(filter);
 		case "day":
 			return agent.day(one(p, "a day: YYYY-MM-DD, today, tomorrow, yesterday, +N or -N"), filter);
-		case "week":
+		case "week": {
 			if (p.words.length > 1) throw new UsageError("badArgument", "week takes this, next or a day");
-			return agent.week({ ...(p.words[0] !== undefined && { which: p.words[0] }), ...(p.days !== undefined && { count: p.days }) }, filter);
+			const days = value("--days");
+			return agent.week({ ...(p.words[0] !== undefined && { which: p.words[0] }), ...(days !== undefined && { count: /^\d+$/.test(days) ? Number(days) : Number.NaN }) }, filter);
+		}
 		case "soon":
 			return none(p) ?? agent.soon(filter);
 		case "inbox":
@@ -73,18 +180,127 @@ function answer(agent: AgentReads, p: Parsed): Promise<unknown> {
 		case "projects":
 			return none(p) ?? agent.projects();
 		case "project":
-			return agent.project(all(p, "a project's name"), p.done);
+			return agent.project(all(p, "a project's name"), p.flags.has("--done"), p.flags.has("--brief"));
 		case "search":
-			return agent.search(all(p, "the text to search"));
+			return agent.search(all(p, "the text to search"), p.flags.has("--brief"));
 		case "task":
 			return agent.task(one(p, "a task's ref"));
 		case "conflicts":
 			return none(p) ?? agent.conflicts();
 		case "help":
 			return agent.help();
+		case "apply":
+			return program.apply(packOf(await program.input(one(p, "a pack: a JSON file, or - for the standard input"))), { dryRun: p.flags.has("--dry-run"), skipStale: p.flags.has("--skip-stale") });
+		case "undo":
+			if (p.words.length > 1) throw new UsageError("badArgument", "undo takes one pack's id");
+			return program.undo(p.words[0], p.flags.has("--dry-run"));
+		case "meta":
+			return meta(program, p);
+		case "claude-link":
+			none(p);
+			return agent.claudeLink(await program.input("-"), program.vault);
+		case "journal": {
+			none(p);
+			const limit = value("--limit");
+			return program.journal(limit === undefined ? undefined : /^\d+$/.test(limit) ? Number(limit) : Number.NaN);
+		}
 		default:
 			throw new UsageError("unknownCommand", `no command ${JSON.stringify(p.command)}; run help`);
 	}
+}
+
+/** `meta sync [--limit N]`, `meta set <ref> [--minutes N] [--energy E] [--place P] [--who W]` or `meta set -`, `meta clear <ref>`. */
+async function meta(program: AgentProgram, p: Parsed): Promise<unknown> {
+	const [sub, ...rest] = p.words;
+	const dryRun = p.flags.has("--dry-run");
+	const value = (option: string) => p.values.get(option)?.[0];
+	const fields = ["--minutes", "--energy", "--place", "--who"].filter((option) => value(option) !== undefined);
+	if (sub !== "set" && fields.length > 0) throw new UsageError("badArgument", `${fields[0]} goes with meta set`);
+	if (sub !== "sync" && value("--limit") !== undefined) throw new UsageError("badArgument", "--limit goes with meta sync");
+	switch (sub) {
+		case "sync": {
+			if (rest.length > 0) throw new UsageError("badArgument", "meta sync takes no words");
+			const limit = value("--limit");
+			return program.metaSync(limit === undefined ? undefined : /^\d+$/.test(limit) ? Number(limit) : Number.NaN, dryRun);
+		}
+		case "set": {
+			if (rest.length !== 1) throw new UsageError("badArgument", "meta set takes a task's ref, or - for a JSON list on the standard input");
+			if (rest[0] === "-") {
+				if (fields.length > 0) throw new UsageError("badArgument", "meta set - takes its fields from the list");
+				let asks: unknown;
+				try {
+					asks = JSON.parse(await program.input("-"));
+				} catch {
+					throw new UsageError("badArgument", "meta set - reads a JSON list: [ { \"task\": \"t…\", \"minutes\": 15 } ]");
+				}
+				if (!Array.isArray(asks) || asks.some((ask) => ask === null || typeof ask !== "object" || typeof (ask as { task?: unknown }).task !== "string")) throw new UsageError("badArgument", "meta set - reads a JSON list of { task, minutes?, energy?, place?, who? }");
+				return program.metaSet(asks as MetaAsk[], dryRun);
+			}
+			const ask: Record<string, unknown> = { task: rest[0] };
+			for (const option of fields) ask[option.slice(2)] = value(option);
+			return program.metaSet([ask as unknown as MetaAsk], dryRun);
+		}
+		case "clear":
+			if (rest.length !== 1) throw new UsageError("badArgument", "meta clear takes a task's ref");
+			return program.metaClear(rest[0], dryRun);
+		default:
+			throw new UsageError("badArgument", "meta takes sync, set or clear");
+	}
+}
+
+/** A write command's words and options as one step of a pack. */
+function stepOf(p: Parsed): WriteStep {
+	const command = p.command as WriteCommand;
+	const shape = WRITES[command];
+	const words = [...p.words];
+	const task = shape.ref ? words.shift() : undefined;
+	if (shape.ref && task === undefined) throw new UsageError("badArgument", `${command} takes a task's ref first`);
+	if (shape.words === "none" && words.length > 0) throw new UsageError("badArgument", `${command} takes no words after the ref: ${words.join(" ")}`);
+	if (shape.words !== "none" && words.length === 0) throw new UsageError("badArgument", `${command} takes a text after ${shape.ref ? "the ref" : "the command"}`);
+	const text = words.join(" ");
+	const value = (option: string) => p.values.get(option)?.[0];
+	const list = (option: string) => p.values.get(option);
+	const step: Record<string, unknown> = { do: command, task };
+	if (shape.words === "texts") step.texts = words;
+	else if (shape.words === "text") step[shape.field ?? "text"] = text;
+	const options: Readonly<Record<string, keyof WriteStep>> = { "--to": "to", "--section": "section", "--under": "under", "--time": "time", "--note": "note", "--day": "day", "--desc": "desc", "--dialog": "dialog", "--result": "result", "--stopped": "stopped" };
+	for (const [option, field] of Object.entries(options)) if (value(option) !== undefined) step[field] = value(option);
+	if (list("--project")) step.project = list("--project");
+	if (list("--label")) step.label = list("--label");
+	if (p.flags.has("--off")) step.off = true;
+	if (p.flags.has("--new")) step.new = true;
+	return Object.fromEntries(Object.entries(step).filter(([, v]) => v !== undefined)) as unknown as WriteStep;
+}
+
+/** A pack's JSON: `{ steps: [...] }`, each step a write command's name and its arguments by name; anything else names the step. */
+function packOf(text: string): WriteStep[] {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(text);
+	} catch {
+		throw new UsageError("badArgument", "the pack is not JSON: { \"steps\": [ { \"do\": \"rename\", \"task\": \"t…\", \"text\": \"…\" } ] }");
+	}
+	const steps = (parsed as { steps?: unknown })?.steps;
+	if (!Array.isArray(steps)) throw new UsageError("badArgument", "the pack has no steps: { \"steps\": [ … ] }");
+	return steps.map((step, i) => {
+		const bad = (what: string) => new UsageError("badArgument", `step ${i}: ${what}`);
+		if (step === null || typeof step !== "object" || Array.isArray(step)) throw bad("not an object");
+		const fields = step as Record<string, unknown>;
+		if (typeof fields.do !== "string" || !(fields.do in WRITES)) throw bad(`do ${JSON.stringify(fields.do)} is no write command`);
+		for (const [field, v] of Object.entries(fields)) {
+			if (field === "do") continue;
+			if (field === "item") {
+				if (!Number.isInteger(v) || (v as number) < 1) throw bad("item takes a whole number from 1");
+			} else if (STEP_TEXTS.includes(field as keyof WriteStep)) {
+				if (typeof v !== "string") throw bad(`${field} takes a text`);
+			} else if (STEP_LISTS.includes(field as keyof WriteStep)) {
+				if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) throw bad(`${field} takes a list of texts`);
+			} else if (STEP_FLAGS.includes(field as keyof WriteStep)) {
+				if (typeof v !== "boolean") throw bad(`${field} takes true or false`);
+			} else throw bad(`no argument ${field}`);
+		}
+		return fields as unknown as WriteStep;
+	});
 }
 
 /** A command that takes no words. */
@@ -107,42 +323,36 @@ function all(p: Parsed, what: string): string {
 function parse(argv: readonly string[]): Parsed {
 	const words: string[] = [];
 	const flags = new Set<string>();
-	const values = new Map<string, string>();
+	const values = new Map<string, string[]>();
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
-		if (!arg.startsWith("--")) words.push(arg);
-		else if (["--vault", "--project", "--days"].includes(arg)) {
+		if (!arg.startsWith("--") || arg === "--") words.push(arg);
+		else if (VALUED.includes(arg)) {
 			const value = argv[++i];
 			if (value === undefined) throw new UsageError("badArgument", `${arg} takes a value`);
-			values.set(arg, value);
-		} else if (["--pretty", "--no-subprojects", "--no-project", "--done"].includes(arg)) flags.add(arg);
+			values.set(arg, [...(values.get(arg) ?? []), value]);
+		} else if (FLAGS.includes(arg)) flags.add(arg);
 		else throw new UsageError("badArgument", `no option ${arg}; run help`);
 	}
 	const command = words.shift() ?? "help";
-	const days = values.get("--days");
-	const parsed: Parsed = {
-		command,
-		words,
-		vault: values.get("--vault") ?? null,
-		...(values.has("--project") && { project: values.get("--project")! }),
-		noProject: flags.has("--no-project"),
-		noSubprojects: flags.has("--no-subprojects"),
-		pretty: flags.has("--pretty"),
-		...(days !== undefined && { days: /^\d+$/.test(days) ? Number(days) : Number.NaN }),
-		done: flags.has("--done"),
-	};
-	if ((parsed.project !== undefined || parsed.noProject) && !FILTERED.has(command)) throw new UsageError("badArgument", `${command} takes no project filter`);
-	if (parsed.noSubprojects && parsed.project === undefined && command !== "project") throw new UsageError("badArgument", "--no-subprojects goes with --project or project");
-	if (days !== undefined && command !== "week") throw new UsageError("badArgument", "--days goes with week");
-	if (parsed.done && command !== "project") throw new UsageError("badArgument", "--done goes with project");
-	return parsed;
+	const allowed = command in WRITES ? [...WRITES[command as WriteCommand].options, "--dry-run"] : OTHERS[command];
+	if (allowed !== undefined) {
+		const given = [...values.keys(), ...flags];
+		const stray = given.find((option) => !ANY.includes(option) && !allowed.includes(option));
+		if (stray !== undefined) throw new UsageError("badArgument", `${command} takes no ${stray}; run help`);
+	}
+	for (const [option, list] of values) if (list.length > 1 && !(option === "--label" || (option === "--project" && command === "add"))) throw new UsageError("badArgument", `${option} once`);
+	if (flags.has("--no-subprojects") && !values.has("--project") && command !== "project") throw new UsageError("badArgument", "--no-subprojects goes with --project or project");
+	return { command, words, vault: values.get("--vault")?.[0] ?? null, values, flags, pretty: flags.has("--pretty") };
 }
 
 function errorOf(e: unknown): WireError {
 	const code = (e as { code?: unknown }).code;
 	const message = e instanceof Error ? e.message : String(e);
 	const candidates = (e as { candidates?: readonly string[] }).candidates;
-	if (typeof code === "string" && CODES.has(code)) return { error: { code: code as AgentErrorCode, message, ...(candidates !== undefined && { candidates }) } };
+	const place = (e as { place?: { item?: number; step?: number } }).place;
+	const detail = (e as { detail?: Readonly<Record<string, unknown>> }).detail;
+	if (typeof code === "string" && CODES.has(code)) return { error: { code: code as AgentErrorCode, message, ...(candidates !== undefined && { candidates }), ...place, ...detail } };
 	return { error: { code: "failed", message } };
 }
 

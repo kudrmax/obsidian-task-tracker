@@ -3,69 +3,118 @@
 
 // agent/compose.ts
 import { existsSync, realpathSync } from "node:fs";
+import { readFile as readFile2 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname as dirname2, join as join2 } from "node:path";
+import { dirname as dirname2, join as join2, resolve } from "node:path";
 
-// core/application/CalendarPolling.ts
-var CalendarPolling = class {
-  constructor(deps) {
-    this.deps = deps;
-    this.timer = null;
-    this.running = null;
-    this.started = false;
-    this.missed = false;
-    this.lastAt = -Infinity;
+// core/application/agent/agentWire.ts
+var AgentError = class extends Error {
+  constructor(code, message, candidates, place, detail) {
+    super(message);
+    this.code = code;
+    this.candidates = candidates;
+    this.place = place;
+    this.detail = detail;
+    this.name = "AgentError";
   }
-  /** The view opens with a fetch of its own. */
-  start() {
-    this.started = true;
-    this.lastAt = this.deps.now();
-    this.schedule();
-  }
-  stop() {
-    this.started = false;
-    this.cancel();
-  }
-  /** Always fetches: Refresh now. */
-  refresh() {
-    this.schedule();
-    this.running ??= this.deps.refresh().finally(() => {
-      this.running = null;
-      this.lastAt = this.deps.now();
-      this.missed = false;
+};
+var HOUR = 60;
+var DAY_HOURS = 24;
+var pad2 = (n) => String(n).padStart(2, "0");
+function clockTime(minutes) {
+  return `${pad2(Math.floor(minutes / HOUR) % DAY_HOURS)}:${pad2(minutes % HOUR)}`;
+}
+function localMoment(at) {
+  return `${at.getFullYear()}-${pad2(at.getMonth() + 1)}-${pad2(at.getDate())}T${pad2(at.getHours())}:${pad2(at.getMinutes())}`;
+}
+function mapNull(value, map) {
+  return value === null || value === void 0 ? void 0 : map(value);
+}
+function defined(value) {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== void 0 && v !== null));
+}
+function present(value) {
+  const empty = (v) => v === void 0 || v === null || v === false || v === "" || Array.isArray(v) && v.length === 0;
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => !empty(v)));
+}
+var REF_RE = /^t(?:[0-9a-f]{8}|[0-9a-f]{16})$/;
+function keyText(key, parents) {
+  return JSON.stringify([key.section, parents, key.raw]);
+}
+function wholeText(key) {
+  return JSON.stringify([key.section, key.index, key.path, key.raw]);
+}
+function fnv1a(text, basis) {
+  let hash = basis >>> 0;
+  for (const byte of utf8(text)) hash = Math.imul(hash ^ byte, 16777619) >>> 0;
+  return hash.toString(16).padStart(8, "0");
+}
+var BASIS = 2166136261;
+var SECOND_BASIS = 84696351;
+function shortRef(key, parents = []) {
+  return `t${fnv1a(keyText(key, parents), BASIS)}`;
+}
+function longRef(key) {
+  return `t${fnv1a(wholeText(key), BASIS)}${fnv1a(wholeText(key), SECOND_BASIS)}`;
+}
+function isRef(text) {
+  return REF_RE.test(text);
+}
+function textHash(text) {
+  return fnv1a(text, BASIS);
+}
+function descHash(description) {
+  return textHash(description ?? "");
+}
+var RefBook = class {
+  constructor(tasks) {
+    this.byKey = /* @__PURE__ */ new Map();
+    this.byRef = /* @__PURE__ */ new Map();
+    const shorts = tasks.map(({ key, parents }) => shortRef(key, parents));
+    const counts2 = /* @__PURE__ */ new Map();
+    for (const ref of shorts) counts2.set(ref, (counts2.get(ref) ?? 0) + 1);
+    tasks.forEach(({ key }, i) => {
+      const ref = counts2.get(shorts[i]) > 1 ? longRef(key) : shorts[i];
+      this.byKey.set(wholeText(key), ref);
+      this.byRef.set(ref, key);
     });
-    return this.running;
   }
-  /** The window got the focus or the app came to the front: a fetch, unless the last one is recent. */
-  wake() {
-    if (this.deps.hidden()) {
-      this.missed = true;
-      return;
-    }
-    const ms = this.deps.intervalMs();
-    if (ms > 0 && this.deps.now() - this.lastAt < ms / 2) return;
-    void this.refresh();
+  /** The task's ref; a key the read did not find gets the short ref of its own line. */
+  refOf(key) {
+    return this.byKey.get(wholeText(key)) ?? shortRef(key);
   }
-  /** The view is on screen again: the tick it missed is fetched now. */
-  catchUp() {
-    if (this.missed && !this.deps.hidden()) void this.refresh();
+  /** The key a ref names in this file; null for none. */
+  keyOf(ref) {
+    return this.byRef.get(ref) ?? null;
   }
-  tick() {
-    this.timer = null;
-    if (this.deps.hidden()) {
-      this.missed = true;
-      this.schedule();
-    } else void this.refresh();
-  }
-  schedule() {
-    this.cancel();
-    const ms = this.deps.intervalMs();
-    if (this.started && ms > 0) this.timer = this.deps.timers.set(() => this.tick(), ms);
-  }
-  cancel() {
-    if (this.timer !== null) this.deps.timers.clear(this.timer);
-    this.timer = null;
-  }
+};
+function utf8(text) {
+  return [...unescape(encodeURIComponent(text))].map((ch) => ch.charCodeAt(0));
+}
+
+// core/domain/Task.ts
+function isSoon(section) {
+  return section === "soon" || section === "soonFar" || section === "soonNear";
+}
+function isOpen(status) {
+  return status === "todo" || status === "inProgress";
+}
+function nextProgress(statuses) {
+  return statuses.every((status) => status === "inProgress") ? "todo" : "inProgress";
+}
+function sameSlot(a, b) {
+  return a !== null && b !== null && a.date === b.date && a.start === b.start && a.end === b.end;
+}
+var REMINDER_KINDS = ["live", "notification", "alarm", "none"];
+var DEFAULT_REMINDER = "live";
+function canRemind(slot) {
+  return slot !== null;
+}
+var STATUS_CHARS = {
+  todo: " ",
+  inProgress: "/",
+  done: "x",
+  cancelled: "-"
 };
 
 // core/domain/LocalDate.ts
@@ -74,14 +123,14 @@ var TIME_RE = /^(\d{2}):(\d{2})$/;
 var DAY_MS = 864e5;
 var HOUR_MINUTES = 60;
 var MINUTES_PER_DAY = 1440;
-function pad2(n) {
+function pad22(n) {
   return n < 10 ? `0${n}` : String(n);
 }
 function formatUtc(d) {
-  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+  return `${d.getUTCFullYear()}-${pad22(d.getUTCMonth() + 1)}-${pad22(d.getUTCDate())}`;
 }
 function localDateOf(d) {
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  return `${d.getFullYear()}-${pad22(d.getMonth() + 1)}-${pad22(d.getDate())}`;
 }
 function isValidLocalDate(s) {
   const m = DATE_RE.exec(s);
@@ -99,7 +148,7 @@ function addMonths(date, n) {
   const index = year * 12 + (month - 1) + n;
   const y = Math.floor(index / 12);
   const m = index - y * 12 + 1;
-  return `${String(y).padStart(4, "0")}-${pad2(m)}-${pad2(Math.min(day, daysInMonth(y, m)))}`;
+  return `${String(y).padStart(4, "0")}-${pad22(m)}-${pad22(Math.min(day, daysInMonth(y, m)))}`;
 }
 var MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 function isLeapYear(year) {
@@ -128,7 +177,7 @@ function utcMs(date) {
   return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 }
 function minutesToHHMM(minutes) {
-  return `${pad2(Math.floor(minutes / 60))}:${pad2(minutes % 60)}`;
+  return `${pad22(Math.floor(minutes / 60))}:${pad22(minutes % 60)}`;
 }
 function parseHHMM(s) {
   const m = TIME_RE.exec(s);
@@ -139,975 +188,6 @@ function parseHHMM(s) {
   const total = hours * HOUR_MINUTES + minutes;
   return total > MINUTES_PER_DAY ? null : total;
 }
-
-// core/application/dayLabels.ts
-var WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-var WORDS = { today: "Today", tomorrow: "Tomorrow", yesterday: "Yesterday" };
-function dayTitle(date, relation, today) {
-  if (relation !== "other") return WORDS[relation];
-  const { year, month, day } = partsOf(date);
-  const base = `${WEEKDAYS[weekdayOf(date)]}, ${day} ${MONTHS[month - 1]}`;
-  return year === partsOf(today).year ? base : `${base} ${year}`;
-}
-function dayMonth(date) {
-  const { month, day } = partsOf(date);
-  return `${day} ${MONTHS[month - 1]}`;
-}
-function dueLabel(date) {
-  const { month, day } = partsOf(date);
-  return { day: String(day), month: MONTHS[month - 1].toUpperCase() };
-}
-
-// core/application/sourceWords.ts
-function alertText(tone) {
-  if (tone === "old") return "Out of date";
-  if (tone === "broken") return "Refresh failed";
-  return "";
-}
-function dayWords(alert) {
-  return { alert: alertText(alert), notInUse: "Not in use", notInUseNote: "The timeline takes a calendar from these only when the files above go out of date." };
-}
-var NAMES = { google: { name: "Google Calendar", short: "Google" }, iphone: { name: "iPhone calendars", short: "iPhone" }, work: { name: "Work calendar", short: "Work" } };
-function problemText(problem) {
-  switch (problem.kind) {
-    case "loggedOut":
-      return "not logged in";
-    case "fileMissing":
-      return "file missing";
-    case "unreadable":
-      return "file unreadable";
-    case "noAnswer":
-      return `no answer in ${problem.seconds} s`;
-    case "failed":
-      return shortFailure(problem.detail);
-  }
-}
-var FAILURE_CHARS = 40;
-function shortFailure(detail) {
-  const head = detail.replace(/:\s*[{[<][\s\S]*$/, "").trim();
-  const line = head.split(/\r?\n/)[0].trim();
-  return line.length <= FAILURE_CHARS ? line : `${line.slice(0, FAILURE_CHARS - 1)}…`;
-}
-function sourceWords(status) {
-  const names = NAMES[status.source];
-  const at = status.updatedAt;
-  const date = status.updatedDate === null ? "" : dayMonth(status.updatedDate);
-  const relative = !at ? "" : status.updatedDay === "today" ? "today" : status.updatedDay === "yesterday" ? "yesterday" : date;
-  const clock = at ? minutesToHHMM(at.getHours() * 60 + at.getMinutes()) : "";
-  const time = !at ? "" : status.updatedDay === "today" ? clock : status.updatedDay === "yesterday" ? `Yesterday ${clock}` : `${date} ${clock}`;
-  const sub = status.problem ? problemText(status.problem) : status.kind === "exported" ? `Exported from ${status.detail ?? "file"}` : at ? `Updated ${relative}` : "Not updated yet";
-  return { name: names.name, short: names.short, sub, time, alert: alertText(status.tone) };
-}
-
-// core/domain/Task.ts
-function isSoon(section) {
-  return section === "soon" || section === "soonFar" || section === "soonNear";
-}
-function isOpen(status) {
-  return status === "todo" || status === "inProgress";
-}
-function nextProgress(statuses) {
-  return statuses.every((status) => status === "inProgress") ? "todo" : "inProgress";
-}
-function sameSlot(a, b) {
-  return a !== null && b !== null && a.date === b.date && a.start === b.start && a.end === b.end;
-}
-var REMINDER_KINDS = ["live", "notification", "alarm", "none"];
-var DEFAULT_REMINDER = "live";
-function canRemind(slot) {
-  return slot !== null;
-}
-var STATUS_CHARS = {
-  todo: " ",
-  inProgress: "/",
-  done: "x",
-  cancelled: "-"
-};
-
-// core/domain/Days.ts
-function dayColumn(day, today, soon = "soon") {
-  if (day === today) return { list: "now", date: null, sections: true };
-  return day > today ? { list: soon, date: day, sections: true } : { list: "now", date: day, sections: false };
-}
-function placementOfDay(day, today) {
-  return day === today ? { kind: "now" } : { kind: "date", date: day };
-}
-function dayOfPlacement(placement, today) {
-  if (placement.kind === "now") return today;
-  return placement.kind === "date" ? placement.date : null;
-}
-function dayOfTask(section, task, today, boundary) {
-  if (task.slot) return boundary.dayOfSlot(task.slot);
-  return section === "now" ? today : task.dueDate;
-}
-function canPostpone(section) {
-  return section !== "done";
-}
-function canRemoveDue(dueDate, today) {
-  return dueDate !== null && dueDate !== today;
-}
-function taskScreen(section, day) {
-  if (section === "done" || section === "inbox" || section === "backlog") return { kind: "list", list: section };
-  if (day !== null) return { kind: "day", date: day };
-  return { kind: "list", list: isSoon(section) ? section : "soon" };
-}
-function dayRelation(date, today) {
-  if (date === today) return "today";
-  if (date === addDays(today, 1)) return "tomorrow";
-  return date === addDays(today, -1) ? "yesterday" : "other";
-}
-
-// core/application/calendarChoice.ts
-var keyText = (key) => `${key.account}
-${key.title}`.toLowerCase();
-var PHONE_ACCOUNT = "iPhone";
-var apart = (title) => `${PHONE_ACCOUNT} · ${title}`;
-var GOOGLE_ORDER = ["google", "iphone", "work"];
-var OTHER_ORDER = ["iphone", "work"];
-var CalendarChoice = class {
-  constructor(files, hidden, staleAfterMs, now) {
-    this.files = files;
-    this.staleAfterMs = staleAfterMs;
-    this.now = now;
-    this.googleEmail = files.get("google")?.calendars.find((c) => c.account !== null)?.account ?? null;
-    const phone = files.get("iphone")?.calendars ?? [];
-    const google = this.googleEmail === null ? null : phoneGoogleAccount(files.get("google").calendars, phone);
-    this.phoneGoogleIds = new Set(
-      phone.filter((c) => google !== null && phoneAccountOf(c) === google).flatMap((c) => c.calendarId === null ? [] : [c.calendarId])
-    );
-    this.hidden = new Set(hidden.map(keyText));
-  }
-  known() {
-    const found = /* @__PURE__ */ new Map();
-    for (const source of GOOGLE_ORDER) {
-      for (const calendar of this.files.get(source)?.calendars ?? []) {
-        const key = this.keyOf(source, calendar);
-        const text = keyText(key);
-        if (found.has(text)) continue;
-        const name = source === "work" && key.title === apart(calendar.title) ? calendar.title : key.title;
-        found.set(text, { key, accountName: key.account === "" ? PHONE_ACCOUNT : key.account, name, color: calendar.color, google: source === "google" || this.isGoogle(key) });
-      }
-    }
-    return [...found.values()].sort(
-      (a, b) => Number(b.google) - Number(a.google) || byAccount(a.key.account, b.key.account) || textOrder(a.key.title, b.key.title)
-    );
-  }
-  day(start2, end) {
-    const events = [];
-    const used = /* @__PURE__ */ new Set();
-    let stale = false;
-    for (const calendar of this.known()) {
-      if (this.hidden.has(keyText(calendar.key))) continue;
-      const source = this.sourceFor(calendar, start2);
-      if (source === null) continue;
-      const file = this.files.get(source);
-      used.add(source);
-      if (!this.fresh(file)) stale = true;
-      const text = keyText(calendar.key);
-      events.push(...file.events.filter((e) => keyText(this.keyOf(source, calendarOf(e))) === text && e.start < end && e.end > start2));
-    }
-    return { events: events.sort((a, b) => a.start.getTime() - b.start.getTime()), used, stale };
-  }
-  sourceFor(calendar, day) {
-    const text = keyText(calendar.key);
-    const candidates = (calendar.google ? GOOGLE_ORDER : OTHER_ORDER).filter((source) => {
-      const file = this.files.get(source);
-      return file !== void 0 && covers(file, day) && file.calendars.some((c) => keyText(this.keyOf(source, c)) === text);
-    });
-    const fresh = candidates.find((source) => this.fresh(this.files.get(source)));
-    if (fresh) return fresh;
-    return candidates.reduce(
-      (best, source) => best === null || this.files.get(source).exportedAt > this.files.get(best).exportedAt ? source : best,
-      null
-    );
-  }
-  fresh(file) {
-    return this.now.getTime() - file.exportedAt.getTime() <= this.staleAfterMs;
-  }
-  isGoogle(key) {
-    return this.googleEmail !== null && key.account === this.googleEmail;
-  }
-  /** The calendar a file's row or event belongs to, the same across the files. */
-  keyOf(source, ref) {
-    if (source === "work") return this.scriptableKey(ref);
-    if (source === "iphone" && ref.calendarId !== null && this.phoneGoogleIds.has(ref.calendarId)) return { account: this.googleEmail, title: ref.title };
-    return { account: ref.account ?? "", title: ref.title };
-  }
-  /** Scriptable knows no account: the phone's calendar with the same id, else the only calendar so titled, else its own. */
-  scriptableKey(ref) {
-    const phone = this.files.get("iphone")?.calendars.find((c) => ref.calendarId !== null && c.calendarId === ref.calendarId);
-    if (phone) return this.keyOf("iphone", phone);
-    const titled = /* @__PURE__ */ new Map();
-    for (const source of ["google", "iphone"]) {
-      for (const c of this.files.get(source)?.calendars ?? []) {
-        if (c.title !== ref.title) continue;
-        const key = this.keyOf(source, c);
-        titled.set(keyText(key), key);
-      }
-    }
-    if (titled.size === 1) return [...titled.values()][0];
-    return { account: "", title: titled.size === 0 ? ref.title : apart(ref.title) };
-  }
-};
-function phoneAccountOf(calendar) {
-  return calendar.sourceId ? `id:${calendar.sourceId}` : `name:${calendar.account ?? ""}`;
-}
-function phoneGoogleAccount(google, phone) {
-  const titles = new Set(google.map((c) => c.title.toLowerCase()));
-  const shared = /* @__PURE__ */ new Map();
-  for (const calendar of phone) {
-    if (!titles.has(calendar.title.toLowerCase())) continue;
-    const account = phoneAccountOf(calendar);
-    shared.set(account, (shared.get(account) ?? 0) + 1);
-  }
-  const ranked = [...shared.entries()].sort((a, b) => b[1] - a[1]);
-  if (ranked.length === 0 || ranked[1]?.[1] === ranked[0][1]) return null;
-  return ranked[0][0];
-}
-function byAccount(a, b) {
-  if (a === b) return 0;
-  if (a === "") return 1;
-  if (b === "") return -1;
-  return textOrder(a, b);
-}
-function textOrder(a, b) {
-  const x = letters(a);
-  const y = letters(b);
-  if (x !== y) return x < y ? -1 : 1;
-  return a === b ? 0 : a < b ? -1 : 1;
-}
-function letters(name) {
-  return name.toLowerCase().replace(/ё/g, "е");
-}
-function calendarOf(e) {
-  return { title: e.calendar, account: e.account, calendarId: e.calendarId };
-}
-function covers(file, day) {
-  if (file.from !== null && file.to !== null) return file.from <= day && day < file.to;
-  if (file.events.length === 0) return false;
-  const first = Math.min(...file.events.map((e) => e.start.getTime()));
-  const last = Math.max(...file.events.map((e) => e.end.getTime()));
-  const dayEnd = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
-  return first < dayEnd && day.getTime() <= last;
-}
-
-// core/domain/DayBoundary.ts
-var HOUR_MINUTES2 = 60;
-var DAY_HOURS = MINUTES_PER_DAY / HOUR_MINUTES2;
-var MIN_SLOT_MINUTES = 5;
-function clampSlot(start2, end) {
-  const duration = end === null ? null : end - start2;
-  const latest = MINUTES_PER_DAY - (duration ?? MIN_SLOT_MINUTES);
-  const moved3 = Math.min(latest, Math.max(0, start2));
-  return { start: moved3, end: duration === null ? null : moved3 + duration };
-}
-var DayBoundary = class _DayBoundary {
-  static {
-    this.MIDNIGHT = new _DayBoundary(0);
-  }
-  constructor(startHour) {
-    const hour = Math.floor(startHour);
-    this.startHour = hour >= 0 && hour < DAY_HOURS ? hour : 0;
-  }
-  get startMinute() {
-    return this.startHour * HOUR_MINUTES2;
-  }
-  dayOf(at) {
-    return this.dayOfClock(localDateOf(at), at.getHours() * HOUR_MINUTES2 + at.getMinutes());
-  }
-  dayOfSlot(slot) {
-    return this.dayOfClock(slot.date, slot.start);
-  }
-  /** Minutes from the start of `day` to `at`; negative before it, past 1440 after it. */
-  offsetOf(day, at) {
-    return this.offsetOfClock(day, localDateOf(at), at.getHours() * HOUR_MINUTES2 + at.getMinutes());
-  }
-  /** Minutes from the start of `day` to `start` and to `end`, cut at the day's edges: an event that began before it or ends after it. */
-  clipToDay(day, start2, end) {
-    return { start: Math.max(0, this.offsetOf(day, start2)), end: Math.min(MINUTES_PER_DAY, this.offsetOf(day, end)) };
-  }
-  /** Minutes from the start of `day` to the start and the end of `slot`. */
-  spanOf(slot, day) {
-    const start2 = this.offsetOfClock(day, slot.date, slot.start);
-    return { start: start2, end: slot.end === null ? null : start2 + slot.end - slot.start };
-  }
-  /** The slot that takes the minutes from `start` to `end` past the start of `day`, at the clock's date and time. */
-  slotAt(day, start2, end) {
-    const clock = this.startMinute + start2;
-    const nextDay = clock >= MINUTES_PER_DAY;
-    const slotStart = nextDay ? clock - MINUTES_PER_DAY : clock;
-    return { date: nextDay ? addDays(day, 1) : day, start: slotStart, end: end === null ? null : slotStart + end - start2 };
-  }
-  /** The clock hour the `index`-th hour line of a day stands at. */
-  hourAt(index) {
-    return (this.startHour + index) % DAY_HOURS;
-  }
-  /** Minutes from the start of a day to `hour` o'clock in it. */
-  offsetOfHour(hour) {
-    return (hour - this.startHour + DAY_HOURS) % DAY_HOURS * HOUR_MINUTES2;
-  }
-  /** The slot moved and cut to lie within its day and last at least `stepMinutes`; one without a duration starts a step before the day ends. */
-  clamp(slot, stepMinutes) {
-    const day = this.dayOfClock(slot.date, Math.max(0, slot.start));
-    const span = this.spanOf(slot, day);
-    if (span.end === null) return this.slotAt(day, Math.max(0, Math.min(span.start, MINUTES_PER_DAY - stepMinutes)), null);
-    let { start: start2, end } = span;
-    if (start2 < 0) {
-      end -= start2;
-      start2 = 0;
-    }
-    end = Math.min(Math.max(end, stepMinutes), MINUTES_PER_DAY);
-    start2 = Math.max(0, Math.min(start2, end - stepMinutes));
-    return this.slotAt(day, start2, end);
-  }
-  dayOfClock(date, minutes) {
-    return minutes < this.startMinute ? addDays(date, -1) : date;
-  }
-  offsetOfClock(day, date, minutes) {
-    return daysBetween(day, date) * MINUTES_PER_DAY + minutes - this.startMinute;
-  }
-};
-
-// core/application/calendarDays.ts
-function localTime(date, plusDays, hour) {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(y, m - 1, d + plusDays, hour);
-}
-var DayWindow = class {
-  constructor(date, boundary) {
-    this.timedStart = localTime(date, 0, boundary.startHour);
-    this.timedEnd = localTime(date, 1, boundary.startHour);
-    this.dateStart = localTime(date, 0, 0);
-    this.dateEnd = localTime(date, 1, 0);
-  }
-  /** What to choose the events from: both spans. */
-  get fetchStart() {
-    return this.dateStart;
-  }
-  get fetchEnd() {
-    return this.timedEnd;
-  }
-  shows(e) {
-    return e.allDay ? this.touches(e, this.dateStart, this.dateEnd) : this.touches(e, this.timedStart, this.timedEnd);
-  }
-  touches(e, start2, end) {
-    const overlaps = e.start < end && e.end > start2;
-    const startsInside = e.start >= start2 && e.start < end;
-    return overlaps || e.allDay && startsInside;
-  }
-};
-var CalendarDays = class {
-  constructor(choice, boundary) {
-    this.choice = choice;
-    this.boundary = boundary;
-  }
-  day(date) {
-    const span = new DayWindow(date, this.boundary);
-    const chosen = this.choice.day(span.fetchStart, span.fetchEnd);
-    return { ...chosen, events: chosen.events.filter((e) => span.shows(e)) };
-  }
-  /** The timed events that overlap `from`–`to`, each as the day showing it has it, once each, by start. */
-  timedBetween(from, to) {
-    const found = /* @__PURE__ */ new Map();
-    for (let date = this.boundary.dayOf(from); new DayWindow(date, this.boundary).timedStart < to; date = addDays(date, 1)) {
-      for (const e of this.day(date).events) {
-        if (!e.allDay && e.start < to && e.end > from && !found.has(e.id)) found.set(e.id, e);
-      }
-    }
-    return [...found.values()].sort((a, b) => a.start.getTime() - b.start.getTime());
-  }
-};
-
-// core/application/calendarMigration.ts
-function migratedHidden(settings, known, googleIds2) {
-  const checked = new Set(settings.google.calendarIds.map((id) => googleIds2.get(id)).filter((t) => t !== void 0));
-  const googleChoice = settings.google.calendarIds.length > 0 && googleIds2.size > 0;
-  const named = settings.workCalendarTitles.map((t) => t.trim().toLowerCase()).filter((t) => t !== "");
-  return known.filter((c) => c.google ? googleChoice && !checked.has(c.key.title) : named.length > 0 && !named.includes(c.key.title.toLowerCase())).map((c) => c.key);
-}
-function hiddenNow(settings, known, google) {
-  return settings.calendarsMigrated ? [...settings.hiddenCalendars] : migratedHidden(settings, known, googleIds(google));
-}
-function googleIds(google) {
-  return new Map((google?.calendars ?? []).flatMap((c) => c.calendarId === null ? [] : [[c.calendarId, c.title]]));
-}
-
-// core/application/shownCalendars.ts
-var MINUTE_MS = 6e4;
-var ShownCalendars = class {
-  constructor(files, settings, now) {
-    this.files = files;
-    this.settings = settings;
-    this.now = now;
-  }
-  /** Every calendar the files hold, hidden or not. */
-  known() {
-    return this.choice([]).known();
-  }
-  /** The calendars the settings hide, the old choice carried over until it is. */
-  hidden() {
-    return hiddenNow(this.settings, this.known(), this.files.get("google"));
-  }
-  /** The calendar's days, cut at the day's start, of the calendars shown. */
-  days() {
-    return new CalendarDays(this.choice(this.hidden()), new DayBoundary(this.settings.dayStartHour));
-  }
-  choice(hidden) {
-    return new CalendarChoice(this.files, hidden, this.settings.staleAfterMinutes * MINUTE_MS, this.now);
-  }
-};
-
-// core/application/googleLogin.ts
-function googleLoggedIn(settings) {
-  return settings.google.refreshToken !== "";
-}
-
-// core/application/calendarDay.ts
-var KINDS = { google: "synced", iphone: "exported", work: "exported" };
-var MINUTE_MS2 = 6e4;
-var LOGGED_OUT = { kind: "loggedOut" };
-var WINDOW_ORDER = ["google", "iphone", "work"];
-var NO_DAY_EVENTS = { events: [], allDay: [], timed: [], statuses: [], stale: false, alert: "none", words: dayWords("none") };
-var ALERTS = ["none", "old", "broken"];
-function alertOf(tone) {
-  return tone === "old" || tone === "broken" ? tone : "none";
-}
-var CalendarDay = class {
-  constructor(reading, settings, now) {
-    this.reading = reading;
-    this.settings = settings;
-    this.now = now;
-  }
-  /** The day's events as the screen shows them; staleness counts from now. */
-  events(date) {
-    const chosen = this.shown().days().day(date);
-    const events = chosen.events;
-    const shown3 = (name) => events.filter((e) => e.source === name).length;
-    const statuses = [...this.reading.sources].sort((a, b) => WINDOW_ORDER.indexOf(a) - WINDOW_ORDER.indexOf(b)).map((source) => this.status(source, shown3(source), chosen.used.has(source)));
-    const inUse = statuses.filter((s) => s.used);
-    const alert = inUse.map((s) => alertOf(s.tone)).reduce((worst, a) => ALERTS.indexOf(a) > ALERTS.indexOf(worst) ? a : worst, "none");
-    return {
-      events,
-      allDay: events.filter((e) => e.allDay),
-      timed: events.filter((e) => !e.allDay),
-      statuses: [...inUse, ...statuses.filter((s) => !s.used)],
-      stale: chosen.stale,
-      alert,
-      words: dayWords(alert)
-    };
-  }
-  /** The timed events of the calendars shown that overlap `from`–`to`: the phone's meetings. */
-  timedBetween(from, to) {
-    return this.shown().days().timedBetween(from, to);
-  }
-  /** The event is over by the clock: it is drawn grey. */
-  isPast(event) {
-    return event.end.getTime() <= this.now.getTime();
-  }
-  /** Every calendar the files list, Google's first, each once; whether each is shown. */
-  known() {
-    const hidden = new Set(this.hidden().map(keyText));
-    return this.shown().known().map((c) => ({ account: c.key.account, title: c.key.title, accountName: c.accountName, name: c.name, color: c.color, shown: !hidden.has(keyText(c.key)) }));
-  }
-  /** The settings that show or hide one calendar. */
-  shownChange(account, title, shown3) {
-    const others = this.hidden().filter((k) => k.account !== account || k.title !== title);
-    return { hiddenCalendars: shown3 ? others : [...others, { account, title }], calendarsMigrated: true };
-  }
-  /** On the phone, once both Google's and the phone's files are there: the old choice becomes the list of hidden calendars; null when not now. */
-  carryOver(canMigrate) {
-    const google = this.reading.files.get("google");
-    const withIds = google !== void 0 && google.calendars.some((c) => c.calendarId !== null);
-    if (this.settings.calendarsMigrated || !canMigrate || !withIds || !this.reading.files.has("iphone")) return null;
-    return { hiddenCalendars: this.hidden(), calendarsMigrated: true };
-  }
-  hidden() {
-    return this.shown().hidden();
-  }
-  shown() {
-    return new ShownCalendars(this.reading.files, this.settings, this.now);
-  }
-  status(source, shown3, used) {
-    const problem = this.problem(source);
-    const file = this.reading.files.get(source);
-    const updatedAt = file?.exportedAt ?? null;
-    const old = this.isOld(updatedAt);
-    const tone = toneOf(used, old, problem !== null);
-    const facts = {
-      source,
-      kind: KINDS[source],
-      problem,
-      updatedAt,
-      updatedDay: updatedAt === null ? null : this.relationOf(updatedAt),
-      updatedDate: updatedAt === null ? null : localDateOf(updatedAt),
-      detail: this.reading.fed(source) ? null : file?.device ?? null,
-      tone
-    };
-    return { ...facts, events: shown3, stale: problem !== null || old, used, words: sourceWords(facts) };
-  }
-  /** Google logged out says so, whatever its file: there is none to fetch, or what is left of an old login. */
-  problem(source) {
-    if (source === "google" && !googleLoggedIn(this.settings)) return LOGGED_OUT;
-    return this.reading.problem(source);
-  }
-  /** How the calendar date of `at` stands to the clock's: a moment's today and yesterday are calendar days, not the plugin's day. */
-  relationOf(at) {
-    return dayRelation(localDateOf(at), localDateOf(this.now));
-  }
-  isOld(updatedAt) {
-    if (updatedAt === null) return true;
-    return this.now.getTime() - updatedAt.getTime() > this.settings.staleAfterMinutes * MINUTE_MS2;
-  }
-};
-function toneOf(used, old, problem) {
-  if (!used) return "spare";
-  if (!old) return "plain";
-  return problem ? "broken" : "old";
-}
-
-// core/application/EventSource.ts
-var SourceProblemError = class extends Error {
-  constructor(problem, message) {
-    super(message);
-    this.problem = problem;
-    this.name = "SourceProblemError";
-  }
-};
-
-// core/application/CalendarServiceImpl.ts
-var SECOND_MS = 1e3;
-var ANSWER_TIMEOUT_MS = 15e3;
-function problemOf(e) {
-  if (e instanceof SourceProblemError) return e.problem;
-  return { kind: "failed", detail: e instanceof Error ? e.message : String(e) };
-}
-var CalendarServiceImpl = class {
-  constructor(files, feeds, clock, settings, timers, work, migration) {
-    this.files = files;
-    this.feeds = feeds;
-    this.clock = clock;
-    this.settings = settings;
-    this.timers = timers;
-    this.work = work;
-    this.migration = migration;
-    this.lastRead = /* @__PURE__ */ new Map();
-    this.fileProblems = /* @__PURE__ */ new Map();
-    this.feedProblems = /* @__PURE__ */ new Map();
-  }
-  async known() {
-    await this.readFiles();
-    return this.day().known();
-  }
-  async setShown(account, title, shown3) {
-    await this.settings.update(this.day().shownChange(account, title, shown3));
-  }
-  events(date, reason) {
-    const cached = this.cached(date);
-    if (reason === "refresh") return { cached, fresh: () => this.eventsOn(date) };
-    if (reason === "peek" && cached) return { cached, fresh: null };
-    return { cached, fresh: () => this.eventsAround(date) };
-  }
-  isPast(event) {
-    return this.day().isPast(event);
-  }
-  keepFresh(screen) {
-    const polling = new CalendarPolling({
-      refresh: () => screen.refresh(),
-      intervalMs: () => this.settings.get().google.refreshSeconds * SECOND_MS,
-      hidden: () => screen.hidden(),
-      now: () => this.clock.now().getTime(),
-      timers: this.timers
-    });
-    polling.start();
-    return {
-      wake: () => polling.wake(),
-      catchUp: () => polling.catchUp(),
-      refreshNow: () => {
-        this.work.export();
-        return polling.refresh();
-      },
-      stop: () => polling.stop()
-    };
-  }
-  onChange(listener) {
-    const offs = this.files.map((f) => f.onChange(listener));
-    return () => offs.forEach((off) => off());
-  }
-  /** Refreshes the feeds, forced, then reads the files. */
-  async eventsOn(date) {
-    await this.refreshFeeds(true);
-    await this.readFiles();
-    return this.dayOf(date);
-  }
-  /** The files as they are; a feed due for a refresh runs behind, and its file's change redraws the day. */
-  async eventsAround(date) {
-    void this.refreshFeeds(false);
-    await this.readFiles();
-    return this.dayOf(date);
-  }
-  /** Any day from the files as last read, null before the first read. Staleness counts from now: a file written yesterday shows its orange dot today. */
-  cached(date) {
-    return this.lastRead.size === 0 && this.fileProblems.size === 0 ? null : this.dayOf(date);
-  }
-  refreshFeeds(force) {
-    return Promise.all(
-      this.feeds.map(
-        (feed) => this.answerWithin(feed.refresh(force), ANSWER_TIMEOUT_MS).then(
-          () => this.feedProblems.delete(feed.name),
-          (e) => this.feedProblems.set(feed.name, problemOf(e))
-        )
-      )
-    ).then(() => void 0);
-  }
-  readFiles() {
-    return Promise.all(
-      this.files.map(
-        (file) => file.read().then(
-          (read) => {
-            this.lastRead.set(file.name, read);
-            this.fileProblems.delete(file.name);
-          },
-          (e) => this.fileProblems.set(file.name, problemOf(e))
-        )
-      )
-    ).then(() => this.carryOver());
-  }
-  /** Once, on the phone, when both Google's and the phone's files are there: the old choice becomes the list of hidden calendars. */
-  async carryOver() {
-    const carried = this.day().carryOver(this.migration.canMigrate());
-    if (carried) await this.settings.update(carried);
-  }
-  /** The calendars' rules over the files as last read, at the clock's moment. */
-  day() {
-    const reading = {
-      sources: this.files.map((f) => f.name),
-      files: this.lastRead,
-      problem: (source) => this.fileProblems.get(source) ?? this.feedProblems.get(source) ?? null,
-      fed: (source) => this.feeds.some((f) => f.name === source)
-    };
-    return new CalendarDay(reading, this.settings.get(), this.clock.now());
-  }
-  answerWithin(answer2, ms) {
-    let timer;
-    const silence = new Promise((_, reject) => {
-      timer = this.timers.set(() => reject(new SourceProblemError({ kind: "noAnswer", seconds: ms / SECOND_MS }, `no answer in ${ms / SECOND_MS} s`)), ms);
-    });
-    return Promise.race([answer2, silence]).finally(() => {
-      if (timer !== void 0) this.timers.clear(timer);
-    });
-  }
-  dayOf(date) {
-    return this.day().events(date);
-  }
-};
-
-// core/domain/IsoMoment.ts
-var ISO = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
-var MINUTE_MS3 = 6e4;
-function isoMoment(text) {
-  const m = ISO.exec(text.trim());
-  if (!m) return new Date(Number.NaN);
-  const [, y, mo, d, h, mi, s, fraction, zone] = m;
-  const ms = fraction === void 0 ? 0 : Math.floor(Number(`0.${fraction}`) * 1e3);
-  const fields = [Number(y), Number(mo) - 1, Number(d), Number(h ?? 0), Number(mi ?? 0), Number(s ?? 0), ms];
-  if (!valid(fields)) return new Date(Number.NaN);
-  if (h === void 0) return new Date(Date.UTC(...fields));
-  if (zone === void 0) return new Date(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6]);
-  return new Date(Date.UTC(...fields) - offsetMinutes(zone) * MINUTE_MS3);
-}
-function valid([, month, day, hour, minute, second]) {
-  return month <= 11 && day >= 1 && day <= 31 && hour <= 24 && minute <= 59 && second <= 59;
-}
-function offsetMinutes(zone) {
-  if (zone === "Z") return 0;
-  const digits = zone.slice(1).replace(":", "");
-  const minutes = Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2));
-  return zone.startsWith("-") ? -minutes : minutes;
-}
-
-// core/application/calendarFile.ts
-var GOOGLE_CALENDAR_FILE = "calendar/google.json";
-var IPHONE_CALENDAR_FILE = "calendar/iphone.json";
-var CALENDAR_SOURCES = ["google", "iphone", "work"];
-function calendarPath(source, settings) {
-  if (source === "google") return GOOGLE_CALENDAR_FILE;
-  if (source === "iphone") return IPHONE_CALENDAR_FILE;
-  return settings.workCalendarFile;
-}
-var dateOrNull = (text) => text ? isoMoment(text) : null;
-function readCalendarFile(text, source) {
-  const content = fileContent(text);
-  const events = (content.events ?? []).map((e) => ({
-    id: e.id,
-    title: e.title,
-    start: isoMoment(e.start),
-    end: isoMoment(e.end),
-    allDay: e.allDay,
-    calendar: e.calendar,
-    color: e.color ?? null,
-    source,
-    account: e.account ?? null,
-    calendarId: e.calendarId ?? null
-  }));
-  const listed2 = content.calendars ?? eventCalendars(content.events ?? []);
-  return {
-    events,
-    calendars: listed2.map((c) => ({ title: c.calendar, account: c.account ?? null, calendarId: c.calendarId ?? null, color: c.color ?? null, ...c.sourceId ? { sourceId: c.sourceId } : {} })),
-    exportedAt: isoMoment(content.exportedAt),
-    device: content.device ?? null,
-    from: dateOrNull(content.from),
-    to: dateOrNull(content.to),
-    validUntil: dateOrNull(content.validUntil)
-  };
-}
-function fileContent(text) {
-  let value;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    throw unreadable("not JSON");
-  }
-  if (!isObject(value)) throw unreadable("not an object");
-  if (typeof value.exportedAt !== "string" || Number.isNaN(isoMoment(value.exportedAt).getTime())) throw unreadable("no exportedAt");
-  if (!listOf(value.events, (e) => typeof e.start === "string" && typeof e.end === "string" && typeof e.calendar === "string")) throw unreadable("events");
-  if (!listOf(value.calendars, (c) => typeof c.calendar === "string")) throw unreadable("calendars");
-  return value;
-}
-function unreadable(why) {
-  return new SourceProblemError({ kind: "unreadable" }, `calendar file unreadable: ${why}`);
-}
-function isObject(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function listOf(value, row) {
-  return value === void 0 || value === null || Array.isArray(value) && value.every((r) => isObject(r) && row(r));
-}
-function eventCalendars(events) {
-  const seen = /* @__PURE__ */ new Map();
-  for (const e of events) {
-    const key = `${e.account ?? ""}
-${e.calendarId ?? ""}
-${e.calendar}`;
-    if (!seen.has(key)) seen.set(key, { calendar: e.calendar, calendarId: e.calendarId ?? null, account: e.account ?? null, color: e.color ?? null });
-  }
-  return [...seen.values()];
-}
-var IPHONE_FRESH_MS = 10 * 6e4;
-
-// core/domain/Color.ts
-var PRIORITY_COLORS = ["red", "orange", "yellow", "green", "teal", "blue"];
-function isPresetColor(color) {
-  return PRIORITY_COLORS.includes(color);
-}
-function usableColor(color) {
-  return isPresetColor(color) || hexColor(color) === color;
-}
-var HEX_RE = /^#?([0-9a-f]{6})$/i;
-function hexColor(text) {
-  const m = HEX_RE.exec(text.trim());
-  return m ? `#${m[1].toUpperCase()}` : null;
-}
-
-// core/domain/Label.ts
-var CLEAR_COLOR = "clear";
-var LABEL_SWATCHES = [...PRIORITY_COLORS, CLEAR_COLOR];
-function labelTitle(name) {
-  return name.replace(/_/g, " ");
-}
-function labelNameOf(title) {
-  return title.trim().replace(/\s+/g, "_");
-}
-function usableLabelName(name) {
-  return /^[^\s#]+$/.test(name);
-}
-function usableLabels(labels) {
-  return labels.filter((label, i) => usableLabelName(label.name) && labels.findIndex((l) => l.name === label.name) === i);
-}
-function sameLabels(a, b) {
-  return a.length === b.length && a.every((label, i) => label.name === b[i].name && label.color === b[i].color && label.titlePrefix === b[i].titlePrefix);
-}
-var EMOJI_ONLY = new RegExp("^(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}|[0-9#*]\\uFE0F?\\u20E3|\\p{Emoji_Modifier}|[\\u200D\\uFE0E\\uFE0F\\u{E0020}-\\u{E007F}])+$", "u");
-var HAS_EMOJI = new RegExp("\\p{Extended_Pictographic}|\\p{Regional_Indicator}|\\u20E3", "u");
-function emojiOnly(text) {
-  return EMOJI_ONLY.test(text) && HAS_EMOJI.test(text);
-}
-function labelsPrefix(labels) {
-  const prefixes = labels.map((label) => label.titlePrefix.trim()).filter((prefix) => prefix !== "");
-  if (prefixes.length === 0) return "";
-  const joined = prefixes.reduce((line, prefix, i) => line + (emojiOnly(prefixes[i - 1]) && emojiOnly(prefix) ? "" : " ") + prefix);
-  return `${joined} `;
-}
-function prefixedTitle(labels, title) {
-  return labelsPrefix(labels) + title;
-}
-function usableLabelTag(tag) {
-  return /^[^\s#/]+$/.test(tag);
-}
-function escapeRegExp(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-function labelsOfText(text, tag, names) {
-  if (!usableLabelTag(tag) || names.length === 0) return { labels: [], text };
-  const labels = [];
-  const rest = text.replace(new RegExp(`(^|\\s)#${escapeRegExp(tag)}/(\\S+)(?=\\s|$)`, "g"), (whole, space, name) => {
-    if (!names.includes(name)) return whole;
-    if (!labels.includes(name)) labels.push(name);
-    return space;
-  });
-  return labels.length === 0 ? { labels, text } : { labels, text: rest.replace(/\s{2,}/g, " ").trim() };
-}
-function renamedLabelTags(text, tag, from, to) {
-  if (!usableLabelTag(tag)) return text;
-  return text.replace(new RegExp(`(^|\\s)#${escapeRegExp(tag)}/${escapeRegExp(from)}(?=\\s|$)`, "g"), (_, space) => `${space}#${tag}/${to}`);
-}
-function labelTags(tag, labels) {
-  return labels.map((name) => ` #${tag}/${name}`).join("");
-}
-
-// core/settings.ts
-var DEFAULT_RESULT_MARK = "🎯";
-var LABEL_PAINTS = ["stripes", "blend"];
-var CARD_HEIGHTS = { min: 28, max: 40 };
-var CARD_GAPS = { min: 0, max: 10 };
-var DEFAULT_CARD_SIZE = { height: 35, gap: 2 };
-var DEFAULT_ZOOM_LEVELS = [{ hourPx: 28 }, { hourPx: 56 }, { hourPx: 112 }, { hourPx: 224 }];
-var ASSISTANT_TIMEOUTS = { min: 10, max: 600 };
-var DEFAULT_SETTINGS = {
-  tasksFile: "TODOs Tasks.md",
-  sections: { inbox: "Inbox", now: "Now", soon: "Soon", backlog: "Backlog", done: "Done", soonFar: "This month", soonNear: "This week" },
-  soonSplit: false,
-  dueDateMarker: "📅",
-  slotMarker: "⏰",
-  alarmSlotMarker: "🚨",
-  liveSlotMarker: "📌",
-  silentSlotMarker: "🔕",
-  repeatMarker: "🔁",
-  collapsedMarker: "📁",
-  workCalendarFile: "calendar/work.json",
-  workCalendarTitles: [],
-  hiddenCalendars: [],
-  calendarsMigrated: false,
-  google: { clientId: "", clientSecret: "", refreshToken: "", calendarIds: [], refreshSeconds: 60 },
-  longPressMs: 250,
-  scrollToHour: 9,
-  dayStartHour: 5,
-  staleAfterMinutes: 180,
-  resultMark: DEFAULT_RESULT_MARK,
-  labelTag: "label",
-  labels: [],
-  labelPaint: LABEL_PAINTS[0],
-  cardHeight: DEFAULT_CARD_SIZE.height,
-  cardGap: DEFAULT_CARD_SIZE.gap,
-  zoomLevels: DEFAULT_ZOOM_LEVELS,
-  projectTag: "#project",
-  groups: { presets: ["Morning", "Afternoon", "Evening"], ungrouped: "No section" },
-  assistant: { model: "claude", timeoutSeconds: 120, prompts: {}, models: {}, options: {} }
-};
-function settingsFrom(saved) {
-  const { priorities: _dropped, ...s } = saved ?? {};
-  return {
-    ...DEFAULT_SETTINGS,
-    ...s,
-    sections: { ...DEFAULT_SETTINGS.sections, ...s.sections ?? {} },
-    google: { ...DEFAULT_SETTINGS.google, ...s.google ?? {} },
-    groups: { ...DEFAULT_SETTINGS.groups, ...s.groups ?? {} },
-    soonSplit: s.soonSplit === true,
-    labels: labelsOf(s.labels),
-    labelPaint: labelPaintOf(s.labelPaint),
-    resultMark: typeof s.resultMark === "string" ? s.resultMark : DEFAULT_SETTINGS.resultMark,
-    cardHeight: sizeOf(s.cardHeight, CARD_HEIGHTS, DEFAULT_SETTINGS.cardHeight),
-    cardGap: sizeOf(s.cardGap, CARD_GAPS, DEFAULT_SETTINGS.cardGap),
-    zoomLevels: zoomLevelsOf(saved),
-    assistant: assistantOf(s.assistant)
-  };
-}
-function assistantOf(saved) {
-  const fallback = DEFAULT_SETTINGS.assistant;
-  if (!isRecord(saved)) return fallback;
-  return {
-    model: typeof saved.model === "string" ? saved.model : fallback.model,
-    timeoutSeconds: sizeOf(saved.timeoutSeconds, ASSISTANT_TIMEOUTS, fallback.timeoutSeconds),
-    prompts: stringsOf(saved.prompts),
-    models: mapsOf(saved.models),
-    options: mapsOf(saved.options)
-  };
-}
-function mapsOf(saved) {
-  if (!isRecord(saved)) return {};
-  return Object.fromEntries(Object.entries(saved).filter(([, inner]) => isRecord(inner)).map(([key, inner]) => [key, stringsOf(inner)]));
-}
-function isRecord(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-function stringsOf(saved) {
-  if (!isRecord(saved)) return {};
-  return Object.fromEntries(Object.entries(saved).filter((entry) => typeof entry[1] === "string"));
-}
-function sizeOf(saved, bounds, fallback) {
-  if (typeof saved !== "number" || !Number.isFinite(saved)) return fallback;
-  return Math.min(bounds.max, Math.max(bounds.min, Math.round(saved)));
-}
-function labelsOf(saved) {
-  if (!Array.isArray(saved)) return DEFAULT_SETTINGS.labels;
-  return saved.map((label) => ({ ...label, titlePrefix: typeof label.titlePrefix === "string" ? label.titlePrefix : "" }));
-}
-function labelPaintOf(saved) {
-  return LABEL_PAINTS.find((paint) => paint === saved) ?? DEFAULT_SETTINGS.labelPaint;
-}
-function zoomLevelsOf(saved) {
-  const kept = saved !== null && typeof saved === "object" ? saved.zoomLevels : void 0;
-  if (!Array.isArray(kept) || kept.length === 0) return [...DEFAULT_ZOOM_LEVELS];
-  const levels = kept.map((level) => level !== null && typeof level === "object" ? level.hourPx : void 0);
-  if (!levels.every((hourPx) => typeof hourPx === "number" && Number.isFinite(hourPx) && hourPx > 0)) return [...DEFAULT_ZOOM_LEVELS];
-  return levels.map((hourPx) => ({ hourPx }));
-}
-
-// core/application/assistant/actions/aiFirstStep.ts
-var NONE = "NONE";
-var aiFirstStep = {
-  id: "aiFirstStep",
-  places: ["task"],
-  labels: { idle: "AI first step", running: "Stop" },
-  icon: "sparkles",
-  title: "AI first step",
-  failureTitle: "Couldn't find a first step",
-  scope: { kind: "all" },
-  briefing: "step",
-  defaultPrompt: `You help me get going on one of my tasks. Below is the task: its title, its description, the goals above it (what it is for), its projects, its due date, and its subtasks (done ones are behind me). Name the one first step to take now.
-
-A good first step moves the task itself forward: once it is done, the task is visibly closer to its result. Prefer an action with a result outside my head: send, call, book, compare, buy, measure, save, do one piece of the work. Writing something down counts only when the writing is itself the decision or the work (an outline of the talk, the text of an ad). Opening an app or a site, looking up a phone number, counting, «preparing», «thinking about» or noting what to say are not steps: they only get ready to act.
-
-How to choose it:
-- If something is unclear, the step settles the one unknown that decides the rest, in concrete terms: diagnose what is broken, find out which document is needed.
-- It is the first step, not a later one: don't jump ahead to what only makes sense once that unknown is settled.
-- For a choice, never choose among options that aren't written: when there are none yet, the step is to find two or three real ones, or to narrow the search to them.
-- For a big or vague task, the step is one real piece of it that takes 5–15 minutes, not a plan of it.
-- Open subtasks (done: false) are steps I already have. The new step must differ from every one of them: what makes the first open one doable now, or the move it lacks.
-- If the task is already a single concrete action and there is nothing to add before it (a call whose reason is written, a reply), answer exactly NONE instead of repeating it.
-- Use the due date only to judge urgency; never put a date into the step.
-- Use only what is written: name no app, service, site, brand, level, number or place I didn't write.
-
-Example. Task «Разобраться со страховкой машины», nothing else written. Bad: «Открыть сайт страховой» (a ritual), «Оплатить новый полис» (jumps ahead). Good: «Найти в полисе, когда он кончается» — it settles the unknown that decides the rest.
-
-A description line that starts with «Контекст:» is context I added myself: take it as true.
-
-Answer with the step alone, phrased like my tasks: in the language of the task, starting with a verb in the infinitive, one verb and one object, at most 10 words; no colon (not even before a list), no parentheses, no examples, no list longer than three, no period at the end. Or exactly NONE.`,
-  answerSchema: {
-    type: "object",
-    properties: { step: { type: "string" } },
-    required: ["step"],
-    additionalProperties: false
-  },
-  emptyWords: "The task is closed or gone.",
-  noneWords: "This task is a single step already: just do it.",
-  read(answer2) {
-    const { step } = answer2 ?? {};
-    const text = typeof step === "string" ? step.trim().replace(/\.$/, "") : "";
-    if (text === NONE) return { kind: "failed", why: "none" };
-    return text === "" ? { kind: "failed", why: "badAnswer" } : { kind: "step", text };
-  }
-};
 
 // core/domain/Repeat.ts
 function sameRule(a, b) {
@@ -1269,174 +349,429 @@ var Repeat = class _Repeat {
   }
 };
 
-// core/application/repeatWords.ts
-function capital(text) {
-  return text.charAt(0).toUpperCase() + text.slice(1);
+// core/domain/RepeatDraft.ts
+var KINDS = ["schedule", "afterDone"];
+var UNITS = ["day", "week", "month"];
+function repeatDay(taskDay, today) {
+  return taskDay ?? today;
 }
-function onTheDay(rule) {
-  return capital(repeatParts(rule).on ?? "");
+function ruleOf({ kind, every, unit, days, dayOfMonth }) {
+  const schedule = kind === "schedule";
+  return { kind, every, unit, days: schedule && unit === "week" ? days : [], dayOfMonth: schedule && unit === "month" ? dayOfMonth : null, from: null };
 }
-function repeatValue(rule) {
-  const { every, on, days, afterDone } = repeatParts(rule);
-  if (afterDone) return `${capital(every)} after done`;
-  if (days) return null;
-  if (on) return rule.every === 1 ? capital(on) : `${capital(every)} ${on}`;
-  return capital(every);
+function writable(state) {
+  return Repeat.problemWith(Repeat.anchored(ruleOf(state), state.day)) === null;
 }
-function repeatSentence(rule) {
-  const { every, on } = repeatParts(rule);
-  return repeatValue(rule) ?? `${capital(every)} ${on}`;
+function detailOf({ kind, unit }) {
+  if (kind !== "schedule") return null;
+  return unit === "week" ? "weekdays" : unit === "month" ? "monthDay" : null;
 }
-var REPEAT_WORDS = {
-  kinds: { schedule: "Schedule", afterDone: "After done" },
-  every: "Every",
-  units: { day: "days", week: "weeks", month: "months" },
-  weekdays: [
-    { short: "Mon", name: "Monday", letter: "M" },
-    { short: "Tue", name: "Tuesday", letter: "T" },
-    { short: "Wed", name: "Wednesday", letter: "W" },
-    { short: "Thu", name: "Thursday", letter: "T" },
-    { short: "Fri", name: "Friday", letter: "F" },
-    { short: "Sat", name: "Saturday", letter: "S" },
-    { short: "Sun", name: "Sunday", letter: "S" }
-  ],
-  remove: "Remove repeat"
+function draftOf(state) {
+  return { ...state, kinds: KINDS, units: UNITS, detail: detailOf(state), can: { fewer: writable({ ...state, every: state.every - 1 }) }, rule: ruleOf(state) };
+}
+function repeatDraft(day, rule) {
+  return draftOf({
+    kind: rule?.kind ?? "schedule",
+    every: rule?.every ?? 1,
+    unit: rule?.unit ?? "week",
+    days: rule && rule.days.length > 0 ? rule.days : [weekdayOf(day)],
+    dayOfMonth: rule?.dayOfMonth ?? partsOf(day).day,
+    day,
+    removable: rule !== null
+  });
+}
+function changed(draft, change2) {
+  switch (change2.what) {
+    case "kind":
+      return change2.to === draft.kind ? null : { ...draft, kind: change2.to };
+    case "unit":
+      return change2.to === draft.unit ? null : { ...draft, unit: change2.to };
+    case "every":
+      return { ...draft, every: draft.every + change2.by };
+    case "weekday": {
+      if (draft.detail !== "weekdays") return null;
+      const on = draft.days.includes(change2.day);
+      return { ...draft, days: on ? draft.days.filter((d) => d !== change2.day) : [...draft.days, change2.day].sort((a, b) => a - b) };
+    }
+  }
+}
+function editRepeat(draft, change2) {
+  const next = changed(draft, change2);
+  return next && writable(next) ? draftOf(next) : null;
+}
+
+// core/domain/DayBoundary.ts
+var HOUR_MINUTES2 = 60;
+var DAY_HOURS2 = MINUTES_PER_DAY / HOUR_MINUTES2;
+var MIN_SLOT_MINUTES = 5;
+function clampSlot(start2, end) {
+  const duration = end === null ? null : end - start2;
+  const latest = MINUTES_PER_DAY - (duration ?? MIN_SLOT_MINUTES);
+  const moved3 = Math.min(latest, Math.max(0, start2));
+  return { start: moved3, end: duration === null ? null : moved3 + duration };
+}
+var DayBoundary = class _DayBoundary {
+  static {
+    this.MIDNIGHT = new _DayBoundary(0);
+  }
+  constructor(startHour) {
+    const hour = Math.floor(startHour);
+    this.startHour = hour >= 0 && hour < DAY_HOURS2 ? hour : 0;
+  }
+  get startMinute() {
+    return this.startHour * HOUR_MINUTES2;
+  }
+  dayOf(at) {
+    return this.dayOfClock(localDateOf(at), at.getHours() * HOUR_MINUTES2 + at.getMinutes());
+  }
+  dayOfSlot(slot) {
+    return this.dayOfClock(slot.date, slot.start);
+  }
+  /** Minutes from the start of `day` to `at`; negative before it, past 1440 after it. */
+  offsetOf(day, at) {
+    return this.offsetOfClock(day, localDateOf(at), at.getHours() * HOUR_MINUTES2 + at.getMinutes());
+  }
+  /** Minutes from the start of `day` to `start` and to `end`, cut at the day's edges: an event that began before it or ends after it. */
+  clipToDay(day, start2, end) {
+    return { start: Math.max(0, this.offsetOf(day, start2)), end: Math.min(MINUTES_PER_DAY, this.offsetOf(day, end)) };
+  }
+  /** Minutes from the start of `day` to the start and the end of `slot`. */
+  spanOf(slot, day) {
+    const start2 = this.offsetOfClock(day, slot.date, slot.start);
+    return { start: start2, end: slot.end === null ? null : start2 + slot.end - slot.start };
+  }
+  /** The slot that takes the minutes from `start` to `end` past the start of `day`, at the clock's date and time. */
+  slotAt(day, start2, end) {
+    const clock = this.startMinute + start2;
+    const nextDay = clock >= MINUTES_PER_DAY;
+    const slotStart = nextDay ? clock - MINUTES_PER_DAY : clock;
+    return { date: nextDay ? addDays(day, 1) : day, start: slotStart, end: end === null ? null : slotStart + end - start2 };
+  }
+  /** The clock hour the `index`-th hour line of a day stands at. */
+  hourAt(index) {
+    return (this.startHour + index) % DAY_HOURS2;
+  }
+  /** Minutes from the start of a day to `hour` o'clock in it. */
+  offsetOfHour(hour) {
+    return (hour - this.startHour + DAY_HOURS2) % DAY_HOURS2 * HOUR_MINUTES2;
+  }
+  /** The slot moved and cut to lie within its day and last at least `stepMinutes`; one without a duration starts a step before the day ends. */
+  clamp(slot, stepMinutes) {
+    const day = this.dayOfClock(slot.date, Math.max(0, slot.start));
+    const span = this.spanOf(slot, day);
+    if (span.end === null) return this.slotAt(day, Math.max(0, Math.min(span.start, MINUTES_PER_DAY - stepMinutes)), null);
+    let { start: start2, end } = span;
+    if (start2 < 0) {
+      end -= start2;
+      start2 = 0;
+    }
+    end = Math.min(Math.max(end, stepMinutes), MINUTES_PER_DAY);
+    start2 = Math.max(0, Math.min(start2, end - stepMinutes));
+    return this.slotAt(day, start2, end);
+  }
+  dayOfClock(date, minutes) {
+    return minutes < this.startMinute ? addDays(date, -1) : date;
+  }
+  offsetOfClock(day, date, minutes) {
+    return daysBetween(day, date) * MINUTES_PER_DAY + minutes - this.startMinute;
+  }
 };
-function repeatRow(rule) {
-  if (rule === null) return { value: "", days: null };
-  return { value: repeatValue(rule) ?? "", days: repeatParts(rule).days };
-}
 
-// core/domain/Project.ts
-var PROJECT_MARKER = "🗂️";
-var MARK_RE = /(^|\s+)\u{1F5C2}\u{FE0F}?(?=\s|$)/gu;
-var LINK_RE = /^\s+\[\[([^[\]|#]+?)(?:#[^[\]|]*)?(?:\|[^[\]]*)?\]\](?=\s|$)/u;
-function escapeRegExp2(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-function stopsRe(stops) {
-  const words = ["🗂️?", ...stops.filter((s) => s !== "").map(escapeRegExp2)];
-  return new RegExp(`\\s+(?:(?:${words.join("|")})(?=\\s|$)|#\\S)`, "u");
-}
-var stopCache = /* @__PURE__ */ new Map();
-function stopOf(stops) {
-  const key = stops.join("\0");
-  let re = stopCache.get(key);
-  if (!re) stopCache.set(key, re = stopsRe(stops));
-  return re;
-}
-function projectsOfText(text, stops = []) {
-  const names = [];
-  let rest = "";
+// core/domain/TaskText.ts
+var TOKEN_RE = new RegExp(
+  [
+    "(?<code>`[^`]*`)",
+    "(?<escape>\\\\.)",
+    "(?<embed>!\\[\\[[^\\]]*\\]\\]|!\\[[^\\]]*\\]\\([^)]*\\))",
+    "\\[\\[(?<wiki>[^\\[\\]|]+?)(?:\\|(?<alias>[^\\[\\]]+?))?\\]\\]",
+    "\\[(?<label>[^\\[\\]]+)\\]\\((?<href><[^>]+>|[^()\\s]+)\\)",
+    "(?<bare>https?://[^\\s<>]+)"
+  ].join("|"),
+  "gu"
+);
+var SCHEME_RE = /^[a-z][a-z\d+.-]*:/i;
+var SAFE_SCHEME_RE = /^(?:https?|mailto|obsidian):/i;
+var TRAILING_PUNCTUATION_RE = /[.,;:!?)\]}'"»]+$/u;
+function textParts(text) {
+  const parts = [];
+  const pushText = (s) => {
+    if (s === "") return;
+    const last = parts[parts.length - 1];
+    if (last?.kind === "text") parts[parts.length - 1] = { kind: "text", text: last.text + s };
+    else parts.push({ kind: "text", text: s });
+  };
   let at = 0;
-  const marks = [...text.matchAll(MARK_RE)];
-  if (marks.length === 0) return { projects: [], text };
-  for (let i = 0; i < marks.length; i++) {
-    const mark = marks[i];
-    const start2 = mark.index;
-    if (start2 < at) continue;
-    rest += text.slice(at, start2);
-    const from = start2 + mark[0].length;
-    const link = LINK_RE.exec(text.slice(from));
-    if (link) {
-      names.push(projectName(link[1]));
-      at = from + link[0].length;
-      continue;
-    }
-    const tail = text.slice(from);
-    const stop2 = stopOf(stops).exec(tail);
-    const end = stop2 ? from + stop2.index : text.length;
-    names.push(text.slice(from, end).trim());
-    at = end;
+  for (const m of text.matchAll(TOKEN_RE)) {
+    const link2 = linkOf(m.groups);
+    if (!link2) continue;
+    pushText(text.slice(at, m.index));
+    parts.push(link2.part);
+    pushText(link2.rest);
+    at = m.index + m[0].length;
   }
-  rest += text.slice(at);
-  return { projects: uniqueNames(names), text: rest.trim() };
+  pushText(text.slice(at));
+  return parts;
 }
-function uniqueNames(names) {
-  const seen = /* @__PURE__ */ new Set();
-  const unique = [];
-  for (const name of names) {
-    const key = projectKey(name);
-    if (name === "" || seen.has(key)) continue;
-    seen.add(key);
-    unique.push(name);
+function plainText(text) {
+  return textParts(text).map((p) => p.kind === "text" ? p.text : p.label).join("");
+}
+function linkOf(g) {
+  if (g.wiki !== void 0) {
+    const target = g.wiki.trim();
+    return { part: { kind: "note", label: g.alias?.trim() || noteLabel(target), target }, rest: "" };
   }
-  return unique;
+  if (g.label !== void 0 && g.href !== void 0) {
+    const href = g.href.startsWith("<") ? g.href.slice(1, -1) : g.href;
+    if (!SCHEME_RE.test(href)) return { part: { kind: "note", label: g.label, target: decoded(href) }, rest: "" };
+    return SAFE_SCHEME_RE.test(href) ? { part: { kind: "url", label: g.label, target: href }, rest: "" } : null;
+  }
+  if (g.bare !== void 0) {
+    const rest = TRAILING_PUNCTUATION_RE.exec(g.bare)?.[0] ?? "";
+    const url = g.bare.slice(0, g.bare.length - rest.length);
+    return { part: { kind: "url", label: url, target: url }, rest };
+  }
+  return null;
 }
-function projectFields(names) {
-  return names.map((name) => ` ${PROJECT_MARKER} ${name}`).join("");
+function noteLabel(target) {
+  const [note, ...subpath] = target.split("#");
+  if (subpath.length === 0) return note;
+  return note === "" ? subpath.join(" > ") : [note, ...subpath].join(" > ");
 }
-function projectName(link) {
-  const last = link.split("/").pop() ?? link;
-  return last.replace(/\.md$/i, "").trim();
-}
-var DEFAULT_STOPS = ["📅", "⏰", "🚨", "📌", "🔕", "🔁", "📁"];
-function cleanProjectName(typed2, stops = DEFAULT_STOPS) {
-  const marks = stops.filter((m) => m !== "").map(escapeRegExp2);
-  const fields = marks.length === 0 ? null : new RegExp(`(^|\\s)(?:${marks.join("|")})(?=\\s|$)`, "gu");
-  const name = (fields ? typed2.replace(fields, "$1") : typed2).replace(/[\u{1F5C2}\u{1F5C3}]\u{FE0F}?/gu, " ").replace(/[[\]]/g, "").replace(/(^|\s)#(?=\S)/g, "$1").replace(/\s+/g, " ").trim();
-  return name === "" ? null : name;
-}
-function projectKey(name) {
-  return name.normalize("NFC").toLowerCase();
-}
-function namesProject(names, name) {
-  const key = projectKey(name);
-  return names.some((n) => projectKey(n) === key);
-}
-function inProject(name, zone) {
-  if (name === null || zone === null) return name === zone;
-  return projectKey(name) === projectKey(zone);
+function decoded(href) {
+  try {
+    return decodeURI(href);
+  } catch {
+    return href;
+  }
 }
 
-// core/domain/NoteTags.ts
-function noteTags(text) {
-  const { properties, body } = split(text);
-  return [...properties === null ? [] : propertyTags(properties), ...bodyTags(body)];
+// core/domain/search.ts
+var SNIPPET_LEAD = 24;
+var ELLIPSIS = "…";
+var SPACE_RE = /\s/;
+var PUNCTUATION_RE = /[ -⁯⸀-⹿\\'!"#$%&()*+,\-./:;<=>?@[\]^_`{|}~]/;
+var WORD_CHAR_RE = /[\p{L}\p{N}]/u;
+var ACCENTS_RE = /[̀-ͯ]/g;
+function foldedChar(char) {
+  const lower = char.toLowerCase();
+  const bare2 = lower.normalize("NFD").replace(ACCENTS_RE, "");
+  if (bare2.length === 1) return bare2;
+  return lower.length === 1 ? lower : char;
 }
-var FENCE = /^\s*(```|~~~)/;
-var INLINE_CODE = /`[^`]*`/g;
-var BODY_TAG = /(?<=^|\s)#([^\s!"#$%&'()*+,.:;<=>?@^`{|}~[\]\\]+)/gm;
-function split(text) {
-  const lines = text.split("\n").map((line) => line.replace(/\r$/, ""));
-  if (lines[0]?.trim() !== "---") return { properties: null, body: text };
-  const end = lines.findIndex((line, i) => i > 0 && line.trim() === "---");
-  if (end < 0) return { properties: null, body: text };
-  return { properties: lines.slice(1, end).join("\n"), body: lines.slice(end + 1).join("\n") };
+function foldedText(text) {
+  return folded(text);
 }
-function propertyTags(yaml) {
-  const lines = yaml.split("\n");
-  const found = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const colon = line.indexOf(":");
-    if (colon < 0 || /^\s/.test(line)) continue;
-    const key = line.slice(0, colon).trim().toLowerCase();
-    if (key !== "tags" && key !== "tag") continue;
-    const value = line.slice(colon + 1).trim();
-    if (value === "") {
-      while (i + 1 < lines.length && lines[i + 1].trim().startsWith("-")) found.push(lines[++i].trim().slice(1));
-    } else {
-      const inner = value.startsWith("[") && value.endsWith("]") ? value.slice(1, -1) : value;
-      found.push(...inner.split(/[,\s]+/));
-    }
+function lettersApart(a, b) {
+  const x = [...folded(a.trim())];
+  const y = [...folded(b.trim())];
+  let row = Array.from({ length: y.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= x.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= y.length; j++) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)));
+    row = next;
   }
-  return found.map(cleanTag).filter((tag) => tag !== "").map((tag) => `#${tag}`);
+  return row[y.length];
 }
-function cleanTag(raw) {
-  return raw.trim().replace(/^["']+|["']+$/g, "").trim().replace(/^#/, "");
+function folded(text) {
+  let out = "";
+  for (let i = 0; i < text.length; i++) out += foldedChar(text.charAt(i));
+  return out;
 }
-function bodyTags(body) {
-  let fenced = false;
-  const kept = [];
-  for (const line of body.split("\n")) {
-    if (FENCE.test(line)) {
-      fenced = !fenced;
-      continue;
-    }
-    if (!fenced) kept.push(line.replace(/\r$/, "").replace(INLINE_CODE, " "));
+function insideWord(text, at) {
+  if (at === 0) return false;
+  const char = text.charAt(at);
+  const before = text.charAt(at - 1);
+  if (!WORD_CHAR_RE.test(char) || !WORD_CHAR_RE.test(before)) return false;
+  const startsCapital = char !== char.toLowerCase() && before === before.toLowerCase();
+  return !startsCapital;
+}
+var FuzzyQuery = class _FuzzyQuery {
+  constructor(length, words, letters2) {
+    this.length = length;
+    this.words = words;
+    this.letters = letters2;
   }
-  return [...kept.join("\n").matchAll(BODY_TAG)].map((m) => m[1]).filter((tag) => !/^\d+$/.test(tag)).map((tag) => `#${tag}`);
+  /** Null for a query of spaces: it finds nothing. */
+  static of(query) {
+    const text = folded(query.trim());
+    if (text === "") return null;
+    const words = [];
+    let from = 0;
+    for (let i = 0; i < text.length; i++) {
+      const char = text.charAt(i);
+      if (!SPACE_RE.test(char) && !PUNCTUATION_RE.test(char)) continue;
+      if (from !== i) words.push(text.slice(from, i));
+      if (!SPACE_RE.test(char)) words.push(char);
+      from = i + 1;
+    }
+    if (from !== text.length) words.push(text.slice(from));
+    const letters2 = [...text].filter((char) => !SPACE_RE.test(char));
+    return new _FuzzyQuery(text.length, words, letters2);
+  }
+  /** The words in their order, failing that the letters in theirs. */
+  match(text) {
+    const lower = folded(text);
+    return this.matchPieces(this.words, text, lower, false) ?? this.matchPieces(this.letters, text, lower, true);
+  }
+  /** The words in their order only: letters scattered over a long text would find nearly anything. */
+  matchWords(text) {
+    return this.matchPieces(this.words, text, folded(text), false);
+  }
+  matchPieces(pieces, text, lower, letters2) {
+    if (pieces.length === 0) return null;
+    const found = [];
+    let at = 0;
+    let broken = 0;
+    for (const piece of pieces) {
+      const start2 = lower.indexOf(piece, at);
+      if (start2 < 0) return null;
+      const joined2 = letters2 && start2 === at;
+      if (!joined2 && insideWord(text, start2)) broken++;
+      const last = found[found.length - 1];
+      if (last && last.end === start2) last.end = start2 + piece.length;
+      else found.push({ start: start2, end: start2 + piece.length });
+      at = start2 + piece.length;
+    }
+    return { score: this.score(found, broken, text.length), found };
+  }
+  /** Fewer pieces, fewer of them inside words, tighter, earlier and in a shorter text score higher. */
+  score(found, broken, textLength) {
+    const span = found[found.length - 1].end - found[0].start;
+    return -(found.length - 1) - broken / 10 - (span + 1 - this.length) / 100 - found[0].start / 1e3 - textLength / 1e4;
+  }
+};
+function matchParts(text, found) {
+  const parts = [];
+  let at = 0;
+  for (const piece of found) {
+    if (piece.start > at) parts.push({ text: text.slice(at, piece.start), match: false });
+    parts.push({ text: text.slice(piece.start, piece.end), match: true });
+    at = piece.end;
+  }
+  if (at < text.length) parts.push({ text: text.slice(at), match: false });
+  return parts;
+}
+var EMBED_RE = /!\[\[[^\]]*\]\]|!\[[^\]]*\]\([^)]*\)/g;
+var BLOCK_MARK_RE = /^\s*(?:>\s?)*\s*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?)?/;
+var LITERAL_RE = /`([^`]*)`|\\(.)/gu;
+var EMPHASIS_RE = /(\*\*|~~|==|\*|(?<![\p{L}\p{N}])__|(?<![\p{L}\p{N}])_)(?=\S)(.+?)(?<=\S)\1(?![\p{L}\p{N}])/gu;
+function withoutEmphasis(text) {
+  let out = text;
+  for (let before = ""; before !== out; ) {
+    before = out;
+    out = out.replace(EMPHASIS_RE, "$2");
+  }
+  return out;
+}
+function plainInline(text) {
+  let out = "";
+  let at = 0;
+  for (const m of text.matchAll(LITERAL_RE)) {
+    out += plainText(withoutEmphasis(text.slice(at, m.index)));
+    out += m[1] ?? m[2];
+    at = m.index + m[0].length;
+  }
+  return out + plainText(withoutEmphasis(text.slice(at)));
+}
+function plainDescription(markdown) {
+  return plainInline(
+    markdown.split("\n").map((line) => line.replace(BLOCK_MARK_RE, "")).join(" ").replace(EMBED_RE, "")
+  ).replace(/\s+/g, " ").trim();
+}
+function snippetParts(text, found) {
+  const first = found[0].start;
+  if (first <= SNIPPET_LEAD) return matchParts(text, found);
+  const tail = text.slice(first - SNIPPET_LEAD, first);
+  const space = tail.indexOf(" ");
+  const lead = space >= 0 && space < tail.length - 1 ? tail.slice(space + 1) : tail;
+  const cut = first - lead.length;
+  const shifted = found.map((piece) => ({ start: piece.start - cut + 1, end: piece.end - cut + 1 }));
+  return matchParts(ELLIPSIS + text.slice(cut), shifted);
+}
+
+// core/application/taskKeys.ts
+function keyOf(entry) {
+  return { section: entry.section, index: entry.index, path: entry.path, raw: entry.raw, id: entry.id };
+}
+function samePlace(a, b) {
+  return a.section === b.section && a.index === b.index && a.path.length === b.path.length && a.path.every((i, k) => b.path[k] === i);
+}
+function sameLine(a, b) {
+  return a.raw === b.raw;
+}
+function keyId(key) {
+  return `${key.section}:${key.index}:${key.path.join(".")}:${key.raw}`;
+}
+function isUnder(a, b) {
+  return a.section === b.section && a.index === b.index && b.path.length < a.path.length && b.path.every((i, k) => a.path[k] === i);
+}
+function titleKey(title) {
+  return foldedText(title.replace(/\s+/g, " ").trim());
+}
+
+// core/application/nesting.ts
+function levelRange(cards, index, group) {
+  const prev = cards[index - 1] && cards[index - 1].group === group ? cards[index - 1] : void 0;
+  const next = cards[index] && cards[index].group === group ? cards[index] : void 0;
+  return { min: next?.level ?? 0, max: prev ? prev.level + 1 : 0 };
+}
+function fitLevel(cards, place) {
+  const { min, max } = levelRange(cards, place.index, place.group);
+  return { ...place, level: Math.max(min, Math.min(max, place.level)) };
+}
+function shiftLevel(cards, place, delta) {
+  const level = place.level + delta;
+  const { min, max } = levelRange(cards, place.index, place.group);
+  return level >= min && level <= max ? { ...place, level } : null;
+}
+function placeOfGap(cards, place) {
+  const next = cards[place.index] && cards[place.index].group === place.group ? cards[place.index] : void 0;
+  const before = next && next.level === place.level ? next.key : null;
+  if (place.level === 0) return { kind: "task", group: place.group, before };
+  let parent = place.index - 1;
+  while (cards[parent].level !== place.level - 1) parent--;
+  return { kind: "subtask", parent: cards[parent].key, before };
+}
+function gapOfPlace(cards, place) {
+  const at = (key) => cards.findIndex((card) => samePlace(card.key, key));
+  const before = place.before ? at(place.before) : -1;
+  if (before >= 0) return { kind: "gap", index: before, level: cards[before].level, group: cards[before].group };
+  const parent = place.kind === "subtask" ? at(place.parent) : -1;
+  if (parent >= 0) {
+    let end = parent + 1;
+    while (end < cards.length && cards[end].level > cards[parent].level) end++;
+    return { kind: "gap", index: end, level: cards[parent].level + 1, group: cards[parent].group };
+  }
+  const group = place.kind === "task" ? place.group : null;
+  let last = cards.length - 1;
+  while (last >= 0 && cards[last].group !== group) last--;
+  return { kind: "gap", index: last >= 0 ? last + 1 : group === null ? 0 : cards.length, level: 0, group };
+}
+function sameGap(a, b) {
+  return a.index === b.index && a.group === b.group;
+}
+function gapAt(cards, index, level, passed, headers) {
+  const above = index > 0 ? cards[index - 1].group : headers ? null : cards[0]?.group ?? null;
+  const group = passed.length > 0 ? passed[passed.length - 1] : above;
+  return fitLevel(cards, { kind: "gap", index, level: Math.round(level), group });
+}
+function placeOfDrop(cards, place, home) {
+  if (home && sameGap(place, home) && place.level === home.level) return null;
+  return placeOfGap(cards, place);
+}
+function groupPlaceOf(groups, lifted2, slot) {
+  if (slot === lifted2 || slot === lifted2 + 1) return null;
+  return slot >= groups.length ? "end" : { before: groups[slot] };
+}
+function subtreeEnd(levels, at) {
+  const depth = (index) => levels[index] ?? -1;
+  let end = at + 1;
+  while (end < levels.length && depth(end) > depth(at)) end++;
+  return end;
+}
+function levelsBetween(above, below) {
+  const cards = [...above === null ? [] : [{ level: above, group: null }], ...below === null ? [] : [{ level: below, group: null }]];
+  return levelRange(cards, above === null ? 0 : 1, null);
 }
 
 // core/domain/description.ts
@@ -1474,14 +809,291 @@ function markdownLines(markdown) {
 }
 var CONTEXT_PREFIX = "Контекст: ";
 function contextLine(text) {
-  const joined = text.trim().replace(/\s+/g, " ");
-  return joined === "" ? null : `- ${CONTEXT_PREFIX}${joined}`;
+  const joined2 = text.trim().replace(/\s+/g, " ");
+  return joined2 === "" ? null : `- ${CONTEXT_PREFIX}${joined2}`;
 }
-function withContext(markdown, text) {
-  const line = contextLine(text);
-  if (line === null) return null;
-  return markdown === null ? line : `${markdown}
-${line}`;
+var TRACE_ITEMS = ["dialogs", "results", "stopped"];
+var DIALOGS_LINE = "- Диалоги:";
+var RESULTS_LINE = "- Результаты:";
+var STOPPED_PREFIX = "- Остановился:";
+var SUB_INDENT = "	";
+function kindOf(head) {
+  if (head.trimEnd() === DIALOGS_LINE) return "dialogs";
+  if (head.trimEnd() === RESULTS_LINE) return "results";
+  if (head.startsWith(STOPPED_PREFIX)) return "stopped";
+  if (head.startsWith(`- ${CONTEXT_PREFIX}`)) return "context";
+  return "own";
+}
+function blocksOf(markdown) {
+  const blocks = [];
+  for (const line of markdown === null ? [] : markdown.split(/\r?\n/)) {
+    if (line.trim() === "") continue;
+    const top = indentOf(line) === "";
+    if (!top && blocks.length > 0) blocks[blocks.length - 1].lines.push(line);
+    else blocks.push({ lines: [line], kind: top ? kindOf(line) : "own" });
+  }
+  return blocks;
+}
+function joined(blocks) {
+  const lines = blocks.flatMap((block) => block.lines);
+  return lines.length === 0 ? null : lines.join("\n");
+}
+function oneLine(text) {
+  return text.trim().replace(/\s+/g, " ");
+}
+function editedDescription(markdown, edit) {
+  const blocks = blocksOf(markdown);
+  const same3 = () => markdown;
+  switch (edit.kind) {
+    case "own": {
+      const own = blocksOf(markdownLines(edit.markdown).join("\n")).map((b) => ({ ...b, kind: "own" }));
+      const first = blocks.findIndex((b) => b.kind === "own");
+      const others = blocks.filter((b) => b.kind !== "own");
+      const at = first < 0 ? 0 : blocks.slice(0, first).filter((b) => b.kind !== "own").length;
+      return changed2(markdown, joined([...others.slice(0, at), ...own, ...others.slice(at)]));
+    }
+    case "point": {
+      const text = oneLine(edit.text);
+      if (text === "") return same3();
+      const last = blocks.map((b) => b.kind).lastIndexOf("own");
+      const at = last < 0 ? 0 : last + 1;
+      return joined([...blocks.slice(0, at), { lines: [`- ${text}`], kind: "own" }, ...blocks.slice(at)]);
+    }
+    case "context": {
+      const line = contextLine(edit.text);
+      return line === null ? same3() : joined([...blocks, { lines: [line], kind: "context" }]);
+    }
+    case "trace": {
+      let next = blocks;
+      if (edit.dialog !== void 0 && oneLine(edit.dialog) !== "") next = withTraceLine(next, "dialogs", oneLine(edit.dialog));
+      if (edit.result !== void 0 && oneLine(edit.result) !== "") next = withTraceLine(next, "results", wrapped(oneLine(edit.result)));
+      if (edit.stopped !== void 0 && oneLine(edit.stopped) !== "") next = withStopped(next, oneLine(edit.stopped));
+      return changed2(markdown, joined(next));
+    }
+  }
+}
+function changed2(markdown, edited2) {
+  return joined(blocksOf(markdown)) === edited2 ? markdown : edited2;
+}
+function wrapped(note) {
+  return /^\[\[.*\]\]$/.test(note) ? note : `[[${note}]]`;
+}
+function withTraceLine(blocks, item2, value) {
+  const line = `${SUB_INDENT}- ${value}`;
+  const at = blocks.findIndex((b) => b.kind === item2);
+  if (at >= 0) {
+    const block = blocks[at];
+    if (block.lines.slice(1).some((l) => l.trim() === `- ${value}`)) return [...blocks];
+    return [...blocks.slice(0, at), { ...block, lines: [...block.lines, line] }, ...blocks.slice(at + 1)];
+  }
+  return withTraceBlock(blocks, { kind: item2, lines: [item2 === "dialogs" ? DIALOGS_LINE : RESULTS_LINE, line] });
+}
+function withStopped(blocks, text) {
+  const block = { kind: "stopped", lines: [`${STOPPED_PREFIX} ${text}`] };
+  const at = blocks.findIndex((b) => b.kind === "stopped");
+  if (at >= 0) return [...blocks.slice(0, at), block, ...blocks.slice(at + 1)];
+  return withTraceBlock(blocks, block);
+}
+function withTraceBlock(blocks, block) {
+  const later = TRACE_ITEMS.slice(TRACE_ITEMS.indexOf(block.kind) + 1);
+  const before = blocks.findIndex((b) => later.includes(b.kind));
+  const lastTrace = blocks.map((b) => TRACE_ITEMS.includes(b.kind)).lastIndexOf(true);
+  const context = blocks.findIndex((b) => b.kind === "context");
+  const at = before >= 0 ? before : lastTrace >= 0 ? lastTrace + 1 : context >= 0 ? context : blocks.length;
+  return [...blocks.slice(0, at), block, ...blocks.slice(at)];
+}
+function descriptionTrace(markdown) {
+  const blocks = blocksOf(markdown);
+  const dialogs = blocks.filter((b) => b.kind === "dialogs").some((b) => b.lines.length > 1);
+  const results = blocks.filter((b) => b.kind === "results").reduce((n, b) => n + b.lines.length - 1, 0);
+  const stopped = blocks.find((b) => b.kind === "stopped")?.lines[0].slice(STOPPED_PREFIX.length).trim();
+  if (!blocks.some((b) => TRACE_ITEMS.includes(b.kind))) return null;
+  return { ...dialogs && { dialogs: true }, ...results > 0 && { results }, ...stopped !== void 0 && stopped !== "" && { stopped } };
+}
+
+// core/domain/Days.ts
+function dayColumn(day, today, soon = "soon") {
+  if (day === today) return { list: "now", date: null, sections: true };
+  return day > today ? { list: soon, date: day, sections: true } : { list: "now", date: day, sections: false };
+}
+function placementOfDay(day, today) {
+  return day === today ? { kind: "now" } : { kind: "date", date: day };
+}
+function dayOfPlacement(placement, today) {
+  if (placement.kind === "now") return today;
+  return placement.kind === "date" ? placement.date : null;
+}
+function dayOfTask(section, task, today, boundary) {
+  if (task.slot) return boundary.dayOfSlot(task.slot);
+  return section === "now" ? today : task.dueDate;
+}
+function canPostpone(section) {
+  return section !== "done";
+}
+function canRemoveDue(dueDate, today) {
+  return dueDate !== null && dueDate !== today;
+}
+function taskScreen(section, day) {
+  if (section === "done" || section === "inbox" || section === "backlog") return { kind: "list", list: section };
+  if (day !== null) return { kind: "day", date: day };
+  return { kind: "list", list: isSoon(section) ? section : "soon" };
+}
+function dayRelation(date, today) {
+  if (date === today) return "today";
+  if (date === addDays(today, 1)) return "tomorrow";
+  return date === addDays(today, -1) ? "yesterday" : "other";
+}
+
+// core/domain/Color.ts
+var PRIORITY_COLORS = ["red", "orange", "yellow", "green", "teal", "blue"];
+function isPresetColor(color) {
+  return PRIORITY_COLORS.includes(color);
+}
+function usableColor(color) {
+  return isPresetColor(color) || hexColor(color) === color;
+}
+var HEX_RE = /^#?([0-9a-f]{6})$/i;
+function hexColor(text) {
+  const m = HEX_RE.exec(text.trim());
+  return m ? `#${m[1].toUpperCase()}` : null;
+}
+
+// core/domain/Label.ts
+var CLEAR_COLOR = "clear";
+var LABEL_SWATCHES = [...PRIORITY_COLORS, CLEAR_COLOR];
+function labelTitle(name) {
+  return name.replace(/_/g, " ");
+}
+function labelNameOf(title) {
+  return title.trim().replace(/\s+/g, "_");
+}
+function usableLabelName(name) {
+  return /^[^\s#]+$/.test(name);
+}
+function usableLabels(labels) {
+  return labels.filter((label, i) => usableLabelName(label.name) && labels.findIndex((l) => l.name === label.name) === i);
+}
+function sameLabels(a, b) {
+  return a.length === b.length && a.every((label, i) => label.name === b[i].name && label.color === b[i].color && label.titlePrefix === b[i].titlePrefix);
+}
+var EMOJI_ONLY = new RegExp("^(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}|[0-9#*]\\uFE0F?\\u20E3|\\p{Emoji_Modifier}|[\\u200D\\uFE0E\\uFE0F\\u{E0020}-\\u{E007F}])+$", "u");
+var HAS_EMOJI = new RegExp("\\p{Extended_Pictographic}|\\p{Regional_Indicator}|\\u20E3", "u");
+function emojiOnly(text) {
+  return EMOJI_ONLY.test(text) && HAS_EMOJI.test(text);
+}
+function labelsPrefix(labels) {
+  const prefixes = labels.map((label) => label.titlePrefix.trim()).filter((prefix) => prefix !== "");
+  if (prefixes.length === 0) return "";
+  const joined2 = prefixes.reduce((line, prefix, i) => line + (emojiOnly(prefixes[i - 1]) && emojiOnly(prefix) ? "" : " ") + prefix);
+  return `${joined2} `;
+}
+function prefixedTitle(labels, title) {
+  return labelsPrefix(labels) + title;
+}
+function usableLabelTag(tag) {
+  return /^[^\s#/]+$/.test(tag);
+}
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function labelsOfText(text, tag, names) {
+  if (!usableLabelTag(tag) || names.length === 0) return { labels: [], text };
+  const labels = [];
+  const rest = text.replace(new RegExp(`(^|\\s)#${escapeRegExp(tag)}/(\\S+)(?=\\s|$)`, "g"), (whole, space, name) => {
+    if (!names.includes(name)) return whole;
+    if (!labels.includes(name)) labels.push(name);
+    return space;
+  });
+  return labels.length === 0 ? { labels, text } : { labels, text: rest.replace(/\s{2,}/g, " ").trim() };
+}
+function renamedLabelTags(text, tag, from, to) {
+  if (!usableLabelTag(tag)) return text;
+  return text.replace(new RegExp(`(^|\\s)#${escapeRegExp(tag)}/${escapeRegExp(from)}(?=\\s|$)`, "g"), (_, space) => `${space}#${tag}/${to}`);
+}
+function labelTags(tag, labels) {
+  return labels.map((name) => ` #${tag}/${name}`).join("");
+}
+
+// core/domain/Project.ts
+var PROJECT_MARKER = "🗂️";
+var MARK_RE = /(^|\s+)\u{1F5C2}\u{FE0F}?(?=\s|$)/gu;
+var LINK_RE = /^\s+\[\[([^[\]|#]+?)(?:#[^[\]|]*)?(?:\|[^[\]]*)?\]\](?=\s|$)/u;
+function escapeRegExp2(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function stopsRe(stops) {
+  const words = ["🗂️?", ...stops.filter((s) => s !== "").map(escapeRegExp2)];
+  return new RegExp(`\\s+(?:(?:${words.join("|")})(?=\\s|$)|#\\S)`, "u");
+}
+var stopCache = /* @__PURE__ */ new Map();
+function stopOf(stops) {
+  const key = stops.join("\0");
+  let re = stopCache.get(key);
+  if (!re) stopCache.set(key, re = stopsRe(stops));
+  return re;
+}
+function projectsOfText(text, stops = []) {
+  const names = [];
+  let rest = "";
+  let at = 0;
+  const marks = [...text.matchAll(MARK_RE)];
+  if (marks.length === 0) return { projects: [], text };
+  for (let i = 0; i < marks.length; i++) {
+    const mark = marks[i];
+    const start2 = mark.index;
+    if (start2 < at) continue;
+    rest += text.slice(at, start2);
+    const from = start2 + mark[0].length;
+    const link2 = LINK_RE.exec(text.slice(from));
+    if (link2) {
+      names.push(projectName(link2[1]));
+      at = from + link2[0].length;
+      continue;
+    }
+    const tail = text.slice(from);
+    const stop2 = stopOf(stops).exec(tail);
+    const end = stop2 ? from + stop2.index : text.length;
+    names.push(text.slice(from, end).trim());
+    at = end;
+  }
+  rest += text.slice(at);
+  return { projects: uniqueNames(names), text: rest.trim() };
+}
+function uniqueNames(names) {
+  const seen = /* @__PURE__ */ new Set();
+  const unique = [];
+  for (const name of names) {
+    const key = projectKey(name);
+    if (name === "" || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(name);
+  }
+  return unique;
+}
+function projectFields(names) {
+  return names.map((name) => ` ${PROJECT_MARKER} ${name}`).join("");
+}
+function projectName(link2) {
+  const last = link2.split("/").pop() ?? link2;
+  return last.replace(/\.md$/i, "").trim();
+}
+var DEFAULT_STOPS = ["📅", "⏰", "🚨", "📌", "🔕", "🔁", "📁"];
+function cleanProjectName(typed2, stops = DEFAULT_STOPS) {
+  const marks = stops.filter((m) => m !== "").map(escapeRegExp2);
+  const fields = marks.length === 0 ? null : new RegExp(`(^|\\s)(?:${marks.join("|")})(?=\\s|$)`, "gu");
+  const name = (fields ? typed2.replace(fields, "$1") : typed2).replace(/[\u{1F5C2}\u{1F5C3}]\u{FE0F}?/gu, " ").replace(/[[\]]/g, "").replace(/(^|\s)#(?=\S)/g, "$1").replace(/\s+/g, " ").trim();
+  return name === "" ? null : name;
+}
+function projectKey(name) {
+  return name.normalize("NFC").toLowerCase();
+}
+function namesProject(names, name) {
+  const key = projectKey(name);
+  return names.some((n) => projectKey(n) === key);
+}
+function inProject(name, zone) {
+  if (name === null || zone === null) return name === zone;
+  return projectKey(name) === projectKey(zone);
 }
 
 // core/domain/TaskLine.ts
@@ -1876,17 +1488,17 @@ function treeSpan(lines) {
     let end = heading + 1;
     while (end < lines.length && !LIST_END_RE.test(lines[end])) end++;
     const items2 = [];
-    let bare = true;
+    let bare2 = true;
     for (let i = heading + 1; i < end; i++) {
       if (ITEM_RE.test(lines[i]) && !isTaskLine(lines[i])) items2.push(i);
-      else if (lines[i].trim() !== "") bare = false;
+      else if (lines[i].trim() !== "") bare2 = false;
     }
-    sections.push({ heading, end, items: items2, bare });
+    sections.push({ heading, end, items: items2, bare: bare2 });
   });
   if (sections.length === 0) return { heading: null, end: lines.length, items: [], own: [], extra: [], unit: DEFAULT_UNIT };
   const [first, ...extra] = sections;
   const items = sections.flatMap((s) => s.items);
-  return { heading: first.heading, end: first.end, items, own: first.items, extra: extra.map(({ heading, end, bare }) => ({ heading, end, bare })), unit: unitOf(items.map((i) => ITEM_RE.exec(lines[i])[1])) };
+  return { heading: first.heading, end: first.end, items, own: first.items, extra: extra.map(({ heading, end, bare: bare2 }) => ({ heading, end, bare: bare2 })), unit: unitOf(items.map((i) => ITEM_RE.exec(lines[i])[1])) };
 }
 function unitOf(indents) {
   for (let i = 1; i < indents.length; i++) {
@@ -2206,15 +1818,15 @@ var TaskDocument = class _TaskDocument {
   /** Each entry's own line written anew from its task, as the file's format has it now, even where its task reads the same. */
   rewrittenLines(entries, change2 = (task) => task) {
     const rows = [...this.rows];
-    let changed3 = false;
+    let changed4 = false;
     for (const entry of entries) {
       const line = this.spanOf(entry).line;
       const written = formatTaskLine({ indent: entry.indent, bullet: entry.bullet, task: change2(entry.task) }, this.markers);
       if (written === rows[line].line) continue;
       rows[line] = { line: written, tag: rows[line].tag };
-      changed3 = true;
+      changed4 = true;
     }
-    return changed3 ? this.withRows(rows) : this;
+    return changed4 ? this.withRows(rows) : this;
   }
   /**
    * The first `### from` under `## Soon` (Soon split or whole) written `### to`, keeping who the line is: a part renamed in
@@ -2770,6 +2382,63 @@ var TaskDocument = class _TaskDocument {
   }
 };
 
+// core/domain/queries.ts
+function slottedOnDate(entry, date, boundary) {
+  return entry.task.slot !== null && boundary.dayOfSlot(entry.task.slot) === date;
+}
+function listed(doc) {
+  return [...doc.tasks("now"), ...doc.soonKeys().flatMap((key) => doc.tasks(key))];
+}
+function dayList(doc, date, today, boundary = DayBoundary.MIDNIGHT) {
+  const shown3 = (e) => date === today ? e.section === "now" || e.task.dueDate === date : e.task.dueDate === date;
+  return listed(doc).filter((e) => shown3(e) && !slottedOnDate(e, date, boundary));
+}
+function slottedOn(doc, date, boundary = DayBoundary.MIDNIGHT) {
+  const start2 = (e) => boundary.spanOf(e.task.slot, date).start;
+  return listed(doc).filter((e) => slottedOnDate(e, date, boundary)).sort((a, b) => start2(a) - start2(b));
+}
+function openSlotted(doc) {
+  return listed(doc).filter((e) => e.task.slot !== null && isOpen(e.task.status));
+}
+function soonWithoutDate(doc, list = "soon") {
+  const own = doc.tasks(list);
+  const above = list === "soonNear" ? doc.tasks("soon") : [];
+  return [...above, ...own].filter((e) => e.task.dueDate === null && e.task.slot === null);
+}
+function inboxList(doc) {
+  return doc.tasks("inbox");
+}
+function backlogList(doc) {
+  return doc.tasks("backlog");
+}
+function repeatable(entry) {
+  return isOpen(entry.task.status);
+}
+function columnList(column, today, soon = "soon") {
+  if (column.kind !== "day") return column.kind;
+  const day = dayColumn(column.date, today, soon);
+  return day.sections ? day.list : null;
+}
+function columnGroups(doc, column, today, boundary = DayBoundary.MIDNIGHT) {
+  const list = columnList(column, today, doc.daySoon());
+  if (list === null) return [];
+  const shown3 = column.kind === "day" ? dayList(doc, column.date, today, boundary) : column.kind === "soon" || column.kind === "soonFar" || column.kind === "soonNear" ? soonWithoutDate(doc, column.kind) : doc.tasks(list);
+  const groups = doc.groups(list);
+  const ungrouped = ungroupedIndex(groups);
+  const others = shown3.filter((e) => e.section !== list);
+  return groups.map((g) => ({ list, index: g.index, name: g.name, entries: [...g.index === ungrouped ? others : [], ...shown3.filter((e) => e.section === list && g.entries.includes(e))] })).filter((g, i) => g.entries.length > 0 || groups[i].heading && g.name !== null && groups[i].entries.length === 0);
+}
+
+// core/domain/NextStep.ts
+function nextStep(entry) {
+  let step = null;
+  for (let at = entry; ; ) {
+    const open = at.subtasks.find((sub) => isOpen(sub.task.status));
+    if (!open) return step;
+    step = at = open;
+  }
+}
+
 // core/domain/ProjectWrites.ts
 var LEGACY_RESULT_MARK = "🎯";
 function taskProjects(doc) {
@@ -2855,13 +2524,13 @@ function isFolder(doc, name) {
 function setProjectFolder(doc, name, folder) {
   if (folder && hasOwnTasks(doc, name)) return doc;
   const tree = doc.projectTree().withMissing(taskProjects(doc));
-  const changed3 = tree.withFolder(name, folder);
-  return changed3 === tree ? doc : doc.withProjectTree(changed3);
+  const changed4 = tree.withFolder(name, folder);
+  return changed4 === tree ? doc : doc.withProjectTree(changed4);
 }
 function setProjectNote(doc, name, note) {
   const tree = doc.projectTree().withMissing(taskProjects(doc));
-  const changed3 = tree.withNote(name, note);
-  return changed3 === tree ? doc : doc.withProjectTree(changed3);
+  const changed4 = tree.withNote(name, note);
+  return changed4 === tree ? doc : doc.withProjectTree(changed4);
 }
 function swappedProjects(projects, from, to) {
   if (from !== null && to !== null && projectKey(from) === projectKey(to)) return projects;
@@ -2873,6 +2542,474 @@ function swappedProjects(projects, from, to) {
 }
 function projectHolder(doc, entry) {
   return entry.path.length === 0 ? entry : doc.find(entry.section, entry.index, []);
+}
+
+// core/domain/TaskTitle.ts
+var LINE_BREAK = /\s*(?:\r\n|[\n\r\u2028\u2029])\s*/gu;
+function oneLine2(text) {
+  return text.replace(LINE_BREAK, " ");
+}
+var LINE_MARKERS = /^(?:(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?|\[.\]\s+|#{1,6}\s+|>\s*)+/u;
+function taskTitle(text) {
+  return oneLine2(text).trim().replace(LINE_MARKERS, "").trim();
+}
+
+// core/domain/operations.ts
+var HOUR_MINUTES3 = 60;
+var MINUTE_MS = 6e4;
+function newTask(text, patch2 = {}) {
+  return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, labels: [], projects: [], collapsed: false, children: [], ...patch2 };
+}
+function dayOf(task, boundary) {
+  return task.dueDate ?? (task.slot ? boundary.dayOfSlot(task.slot) : null);
+}
+function isUndated(section) {
+  return section === "inbox" || section === "backlog";
+}
+function listSection(doc, date, today) {
+  return date === today ? "now" : doc.datedSoon();
+}
+function patch(doc, entry, changes) {
+  return doc.replace(entry, { ...entry.task, ...changes });
+}
+function sameEntryIn(doc, entry) {
+  return doc.find(entry.section, entry.index, entry.path);
+}
+function samePlace2(a, b) {
+  return a.section === b.section && a.index === b.index && a.path.length === b.path.length && a.path.every((i, k) => b.path[k] === i);
+}
+function leavingItsTask(operation) {
+  return (doc, entry, ...rest) => {
+    if (entry.path.length === 0) return operation(doc, entry, ...rest);
+    const moved3 = doc.moveEntry(entry, entry.section, "end");
+    const ungrouped = moved3.groups(entry.section)[ungroupedIndex(moved3.groups(entry.section))].entries;
+    return operation(moved3, ungrouped[ungrouped.length - 1], ...rest);
+  };
+}
+function moveInto(doc, entry, section, index, today) {
+  if (section !== "now" || entry.task.dueDate === today) return doc.moveEntry(entry, section, index);
+  const dated = patch(doc, entry, { dueDate: today });
+  return dated.moveEntry(sameEntryIn(dated, entry), section, index);
+}
+function createInList(doc, date, today, text) {
+  return doc.insert(listSection(doc, date, today), "end", newTask(text, { dueDate: date }));
+}
+function createInSoon(doc, text) {
+  return doc.insert(doc.datedSoon(), "end", newTask(text));
+}
+function createInSlot(doc, slot, text, marks, today, boundary) {
+  const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
+  return doc.insert(listSection(doc, boundary.dayOfSlot(clamped), today), "end", newTask(text, { slot: clamped, ...marks }));
+}
+function createAtTime(doc, date, today, start2, text, boundary = DayBoundary.MIDNIGHT) {
+  return createInSlot(doc, { date, start: start2, end: null }, text, { labels: [] }, today, boundary);
+}
+function setStatus(doc, entry, status) {
+  return patch(doc, entry, { status, statusChar: STATUS_CHARS[status] });
+}
+function anchoredRepeat(rule, date) {
+  return Repeat.of(Repeat.anchored(rule, date));
+}
+function setRepeat(doc, entry, rule, today, boundary = DayBoundary.MIDNIGHT) {
+  return doc.replace(entry, repeated(entry.task, rule, today, boundary));
+}
+function repeated(task, rule, today, boundary) {
+  if (rule === null) return { ...task, repeat: null };
+  const day = dayOf(task, boundary);
+  if (day !== null) return { ...task, repeat: anchoredRepeat(rule, day) };
+  const first = rule.kind === "schedule" ? Repeat.of({ ...rule, every: 1, from: null }).first(today) : null;
+  if (first === null) return { ...task, repeat: Repeat.of(rule) };
+  return { ...task, repeat: anchoredRepeat(rule, first), dueDate: first };
+}
+function withRepeat(task, rule, today, boundary) {
+  return rule ? repeated(task, rule, today, boundary) : task;
+}
+function withDraftRepeat(task, draft, today, boundary) {
+  return draft.repeat === void 0 ? task : repeated(task, draft.repeat, today, boundary);
+}
+function stop(doc, entry) {
+  return patch(doc, entry, { repeat: null, status: "done", statusChar: STATUS_CHARS.done });
+}
+function setDueDate(doc, entry, date) {
+  return patch(doc, entry, { dueDate: date });
+}
+function setLabels(doc, entry, labels) {
+  return patch(doc, entry, { labels });
+}
+function setProjects(doc, entry, projects) {
+  if (entry.path.length > 0) return doc;
+  return patch(doc, entry, { projects: uniqueNames(projects) });
+}
+function withProject(projects, name, on) {
+  const others = projects.filter((p) => projectKey(p) !== projectKey(name));
+  return on ? [...others, ...namesProject(projects, name) ? [projects.find((p) => projectKey(p) === projectKey(name))] : [name]] : others;
+}
+function setReminder(doc, entry, reminder) {
+  return patch(doc, entry, { reminder });
+}
+function rename(doc, entry, text) {
+  return patch(doc, entry, typed(text, entry.task.labels));
+}
+function toggleDone(doc, entry) {
+  return setStatus(doc, entry, isOpen(entry.task.status) ? "done" : "todo");
+}
+function setDescription(doc, entry, markdown) {
+  return doc.setDescription(entry, markdown);
+}
+function editDescription(doc, entry, edit) {
+  const markdown = descriptionMarkdown(entry);
+  const edited2 = editedDescription(markdown, edit);
+  return edited2 === markdown ? doc : doc.setDescription(entry, edited2 ?? "");
+}
+function remove(doc, entry) {
+  return doc.removeEntry(entry);
+}
+function moveBefore(doc, entry, before, date, today) {
+  if (before === null) return moveInto(doc, entry, listSection(doc, date, today), "end", today);
+  if (samePlace2(before, entry)) return doc;
+  return moveInto(doc, entry, before.section, before.index, today);
+}
+function hasOpenSubtask(entry) {
+  return entry.subtasks.some((sub) => isOpen(sub.task.status));
+}
+function setCollapsed(doc, entry, collapsed) {
+  if (collapsed && !hasOpenSubtask(entry)) return doc;
+  return patch(doc, entry, { collapsed });
+}
+function unfoldAbove(doc, entry) {
+  const folded2 = entry.path.map((_, depth) => doc.find(entry.section, entry.index, entry.path.slice(0, depth))).filter((above) => above.task.collapsed);
+  return doc.replaceAll(folded2.map((above) => [above, { ...above.task, collapsed: false }]));
+}
+function intoUnfolded(doc, parent, operation) {
+  if (!parent.task.collapsed) return operation(doc, (entry) => entry);
+  const opened = patch(doc, parent, { collapsed: false });
+  return operation(opened, (entry) => sameEntryIn(opened, entry));
+}
+function nest(doc, entry, parent, before) {
+  if (before && samePlace2(before, entry)) return doc;
+  return intoUnfolded(doc, parent, (d, same3) => d.nestEntry(same3(entry), same3(parent), before && same3(before)));
+}
+function subtaskDueDate(placement, inherited, today) {
+  if (samePlacement(placement, inherited)) return null;
+  if (placement.kind === "now") return today;
+  return placement.kind === "date" ? placement.date : null;
+}
+function createSubtask(doc, parent, draft, today) {
+  const dueDate = subtaskDueDate(draft.placement, placementOfEntry(parent, today), today);
+  const { text, ...marks } = typed(draft.text, draft.labels ?? []);
+  const task = newTask(text, { dueDate, ...marks });
+  return intoUnfolded(doc, parent, (d, same3) => d.insertUnder(same3(parent), task));
+}
+function firstStep(doc, entry, typedText) {
+  const { text, ...marks } = typed(typedText, []);
+  const inserted2 = doc.insertUnder(entry, newTask(text, marks), entry.subtasks[0] ?? null);
+  const task = sameEntryIn(inserted2, entry);
+  return patch(inserted2, task, { collapsed: true });
+}
+function addSubtasks(doc, entry, texts, today) {
+  let d = doc;
+  for (const text of texts) d = createSubtask(d, sameEntryIn(d, entry), { text, placement: { kind: "inbox" } }, today);
+  return entry.task.collapsed && d !== doc ? setCollapsed(d, sameEntryIn(d, entry), true) : d;
+}
+function stepSubtask(doc, entry, typedText) {
+  const step = entry.task.collapsed ? nextStep(entry) : null;
+  if (!step) return doc;
+  const { text, ...marks } = typed(typedText, []);
+  return doc.insertUnder(step, newTask(text, marks));
+}
+function placeOnTimeline(doc, entry, slot, today, boundary = DayBoundary.MIDNIGHT) {
+  const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
+  if (boundary.dayOfSlot(clamped) === today || entry.section !== "now") return patch(doc, entry, { slot: clamped });
+  const slotted2 = patch(doc, entry, { slot: clamped, dueDate: entry.task.dueDate === today ? null : entry.task.dueDate });
+  return slotted2.moveEntry(sameEntryIn(slotted2, entry), doc.datedSoon(), "end");
+}
+function clearSlot(doc, entry) {
+  return patch(doc, entry, { slot: null });
+}
+function snoozedSlot(slot, now, minutes) {
+  const at = new Date(now.getTime() + minutes * MINUTE_MS);
+  const start2 = at.getHours() * HOUR_MINUTES3 + at.getMinutes();
+  return { date: localDateOf(at), start: start2, end: slot.end === null ? null : start2 + (slot.end - slot.start) };
+}
+function toList(doc, entry, date, today) {
+  return date === today ? moveInto(doc, entry, "now", "end", today) : setDueDate(doc, entry, date);
+}
+function placementOfEntry(entry, today) {
+  if (entry.task.dueDate === today) return { kind: "now" };
+  if (entry.task.dueDate !== null) return { kind: "date", date: entry.task.dueDate };
+  if (entry.section === "inbox" || entry.section === "backlog") return { kind: entry.section };
+  return isSoon(entry.section) ? { kind: entry.section } : { kind: "now" };
+}
+function samePlacement(a, b) {
+  return a.kind === b.kind && (a.kind !== "date" || b.kind !== "date" || a.date === b.date);
+}
+function placementTarget(doc, placement, today, from) {
+  switch (placement.kind) {
+    case "inbox":
+    case "backlog":
+      return { section: placement.kind, dueDate: null };
+    case "soon":
+      return { section: doc.datedSoon(), dueDate: null };
+    case "soonFar":
+    case "soonNear":
+      return { section: doc.soonSplit() ? placement.kind : "soon", dueDate: null };
+    case "now":
+      return { section: "now", dueDate: today };
+    case "date":
+      return { section: placement.date <= today ? "now" : doc.datedSoon(from), dueDate: placement.date };
+  }
+}
+function placeTask(doc, entry, draft, today, slot, boundary = DayBoundary.MIDNIGHT) {
+  const { section, dueDate } = placementTarget(doc, draft.placement, today, entry?.section ?? null);
+  const unsorted = isUndated(section);
+  if (entry === null) {
+    const { text, ...marks } = typed(draft.text, draft.labels ?? []);
+    return doc.insert(section, "end", withDraftRepeat(newTask(text, { dueDate, slot: unsorted ? null : slot ?? null, ...marks, projects: draftProjects(doc, draft, []) ?? [] }), draft, today, boundary));
+  }
+  if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today, boundary);
+  const same3 = samePlacement(placementOfEntry(entry, today), draft.placement);
+  const changed4 = { ...entry.task, ...draftMarks(entry.task, draft), ...same3 ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
+  const edited2 = doc.replace(entry, withDraftRepeat(changed4, draft, today, boundary));
+  if (same3 || entry.section === section) return edited2;
+  return edited2.moveEntry(sameEntryIn(edited2, entry), section, "end");
+}
+function sendTo(doc, entry, placement, today) {
+  if (entry.path.length > 0 || samePlacement(placementOfEntry(entry, today), placement)) return doc;
+  const { section, dueDate } = placementTarget(doc, placement, today, entry.section);
+  const edited2 = doc.replace(entry, { ...entry.task, dueDate, ...isUndated(section) ? { slot: null } : {} });
+  return entry.section === section ? edited2 : edited2.moveEntry(sameEntryIn(edited2, entry), section, "end");
+}
+function placeSubtask(doc, entry, draft, today, boundary) {
+  const current = placementOfEntry(entry, today);
+  const dueDate = samePlacement(current, draft.placement) ? entry.task.dueDate : subtaskDueDate(draft.placement, current, today);
+  return doc.replace(entry, withDraftRepeat({ ...entry.task, ...draftMarks(entry.task, draft), dueDate }, draft, today, boundary));
+}
+function typed(text, labels) {
+  return { text: taskTitle(text), labels };
+}
+function draftMarks(task, draft) {
+  return typed(draft.text, draft.labels ?? task.labels);
+}
+function draftProjects(doc, draft, had) {
+  const named = draft.projects !== void 0 ? draft.projects : draft.project === void 0 ? void 0 : draft.project === null ? [] : [draft.project];
+  return named === void 0 ? void 0 : uniqueNames(named.filter((name) => namesProject(had, name) || !isFolder(doc, name)));
+}
+function toEnd(doc, entry, section) {
+  const prepared = isUndated(section) ? patch(doc, entry, { dueDate: null, slot: null }) : doc;
+  return prepared.moveEntry(sameEntryIn(prepared, entry), section, "end");
+}
+function toSoon(doc, entry, date, today) {
+  const undated = setDueDate(doc, entry, null);
+  return date === today ? undated.moveEntry(sameEntryIn(undated, entry), doc.datedSoon(), "end") : undated;
+}
+function putOff(doc, entry, date, today) {
+  const postponed = patch(doc, entry, { dueDate: date, slot: null });
+  const section = date <= today ? "now" : doc.datedSoon(entry.section);
+  return entry.section === section ? postponed : postponed.moveEntry(sameEntryIn(postponed, entry), section, "end");
+}
+function groupIndex(doc, list, name) {
+  const groups = doc.groups(list);
+  return name === null ? ungroupedIndex(groups) : groups.findIndex((g) => g.index > 0 && g.name === name);
+}
+function usablePresets(presets) {
+  const trimmed = presets.map((p) => p.trim());
+  return trimmed.filter((p, i) => p !== "" && trimmed.indexOf(p) === i);
+}
+function presetPlace(groups, name, presets) {
+  const rank = (g) => g.index > 0 && g.name !== null ? presets.indexOf(g.name) : -1;
+  const own = presets.indexOf(name);
+  const earlier = groups.filter((g) => rank(g) >= 0 && rank(g) < own);
+  if (earlier.length > 0) return earlier[earlier.length - 1].index + 1;
+  const later = groups.find((g) => rank(g) > own);
+  return later ? later.index : groups.length;
+}
+function enteringList(list, today, date) {
+  if (list === "now") return { dueDate: today, slot: null };
+  return { dueDate: isSoon(list) && date !== null && date > today ? date : null, slot: null };
+}
+function staysFar(doc, entry, list, today, date) {
+  return entry.path.length === 0 && entry.section === "soonFar" && list === "soonNear" && doc.soonSplit() && date !== null && date > today;
+}
+function moveToGroup(doc, entry, list, group, before, today, date = null) {
+  if (before !== null && entry.path.length === 0 && before.section === entry.section && before.index === entry.index) return doc;
+  if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
+  const entered = patch(doc, entry, enteringList(list, today, date));
+  return entered.moveEntry(sameEntryIn(entered, entry), list, positionIn(entered, list, group, before));
+}
+function reorder(doc, entry, group, before) {
+  if (before !== null && samePlace2(before, entry)) return doc;
+  const list = entry.section;
+  if (list === "done") return doc;
+  return doc.moveEntry(entry, list, positionIn(doc, list, group, before));
+}
+function positionIn(doc, list, group, before) {
+  if (before !== null && before.section === list) return before.index;
+  return group === null ? "end" : { endOf: groupIndex(doc, list, group) };
+}
+function createInPlace(doc, typedText, place, today, boundary, repeat, labels = [], own) {
+  const { text, ...marks } = typed(typedText, labels);
+  const projects = uniqueNames(own ?? []);
+  switch (place.kind) {
+    case "subtask":
+      return intoUnfolded(
+        doc,
+        place.parent,
+        (d, same3) => d.insertUnder(same3(place.parent), withRepeat(newTask(text, marks), repeat, today, boundary), place.before && same3(place.before))
+      );
+    case "slot": {
+      const made = createInSlot(doc, place.slot, text, { ...marks, projects }, today, boundary);
+      const inserted2 = repeat ? made.insertedSince(doc) : void 0;
+      return repeat && inserted2 ? setRepeat(made, inserted2, repeat, today, boundary) : made;
+    }
+    case "list": {
+      const { list, before } = place;
+      const dueDate = list === "now" ? place.date ?? today : enteringList(list, today, place.date).dueDate;
+      const task = withRepeat(newTask(text, { dueDate, ...marks, projects }), repeat, today, boundary);
+      return doc.insert(list, positionIn(doc, list, place.group, before), task);
+    }
+  }
+}
+function createGroup(doc, entry, list, name, groups, today, date = null) {
+  const trimmed = name.trim();
+  if (trimmed === "") return doc;
+  if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
+  if (trimmed === groups.ungrouped) return moveToGroup(doc, entry, list, null, null, today, date);
+  if (groupIndex(doc, list, trimmed) >= 0) return moveToGroup(doc, entry, list, trimmed, null, today, date);
+  const presets = usablePresets(groups.presets);
+  const at = presets.includes(trimmed) ? presetPlace(doc.groups(list), trimmed, presets) : doc.groups(list).length;
+  const added = doc.addGroup(list, trimmed, at);
+  return moveToGroup(added, sameEntryIn(added, entry), list, trimmed, null, today, date);
+}
+function createSection(doc, column, group, before, name, groups, today, boundary = DayBoundary.MIDNIGHT) {
+  const list = columnList(column, today, doc.daySoon());
+  const trimmed = name.trim();
+  if (list === null || trimmed === "" || trimmed === groups.ungrouped || trimmed === group) return doc;
+  const shown3 = columnGroups(doc, column, today, boundary).find((g) => g.name === group)?.entries ?? [];
+  const at = before === null ? shown3.length : shown3.findIndex((e) => samePlace2(e, before));
+  if (at < 0) throw new Error(`Not a task the column shows in its group: ${before.raw}`);
+  const below = shown3.slice(at);
+  const own = below.filter((e) => e.section === list);
+  const index = groupIndex(doc, list, group);
+  const twin = groupIndex(doc, list, trimmed) >= 0;
+  if (twin && below.length === 0) return doc;
+  let split3 = doc.splitGroup(list, index, trimmed, own);
+  if (twin) split3 = split3.mergeGroup(list, index + 1, split3.groups(list).findIndex((g) => g.index > 0 && g.index !== index + 1 && g.name === trimmed), "end");
+  const date = column.kind === "day" ? column.date : null;
+  return below.filter((e) => e.section !== list).reduce((current, entry, i) => {
+    const target = current.groups(list)[groupIndex(current, list, trimmed)].entries;
+    const first = own.length > 0 ? target[target.length - own.length] : null;
+    return moveToGroup(current, current.tasks(entry.section)[entry.index - i], list, trimmed, first, today, date);
+  }, split3);
+}
+function moveGroupTo(doc, list, group, place) {
+  const from = groupIndex(doc, list, group);
+  const before = place === "end" ? doc.groups(list).length : groupIndex(doc, list, place.before);
+  if (before === from) return doc;
+  if (before > 0) return doc.moveGroup(list, from, before);
+  const moved3 = doc.moveGroup(list, from, 1);
+  return doc.groups(list)[0].entries.length === 0 ? moved3 : moved3.moveGroup(list, 0, 2);
+}
+function renameGroup(doc, list, from, to, ungrouped) {
+  const name = to.trim();
+  if (name === "" || name === from) return doc;
+  if (name === ungrouped) return removeGroup(doc, list, from);
+  return doc.renameGroup(list, groupIndex(doc, list, from), name);
+}
+function removeGroup(doc, list, name) {
+  return doc.mergeGroup(list, groupIndex(doc, list, name), ungroupedIndex(doc.groups(list)), "end");
+}
+var setSlot = leavingItsTask(placeOnTimeline);
+var moveToList = leavingItsTask(toList);
+var moveToSoon = leavingItsTask(toSoon);
+var postpone = leavingItsTask(putOff);
+var moveToEnd = leavingItsTask(toEnd);
+
+// core/application/repeatWords.ts
+function capital(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+function onTheDay(rule) {
+  return capital(repeatParts(rule).on ?? "");
+}
+function repeatValue(rule) {
+  const { every, on, days, afterDone } = repeatParts(rule);
+  if (afterDone) return `${capital(every)} after done`;
+  if (days) return null;
+  if (on) return rule.every === 1 ? capital(on) : `${capital(every)} ${on}`;
+  return capital(every);
+}
+function repeatSentence(rule) {
+  const { every, on } = repeatParts(rule);
+  return repeatValue(rule) ?? `${capital(every)} ${on}`;
+}
+var REPEAT_WORDS = {
+  kinds: { schedule: "Schedule", afterDone: "After done" },
+  every: "Every",
+  units: { day: "days", week: "weeks", month: "months" },
+  weekdays: [
+    { short: "Mon", name: "Monday", letter: "M" },
+    { short: "Tue", name: "Tuesday", letter: "T" },
+    { short: "Wed", name: "Wednesday", letter: "W" },
+    { short: "Thu", name: "Thursday", letter: "T" },
+    { short: "Fri", name: "Friday", letter: "F" },
+    { short: "Sat", name: "Saturday", letter: "S" },
+    { short: "Sun", name: "Sunday", letter: "S" }
+  ],
+  remove: "Remove repeat"
+};
+function repeatRow(rule) {
+  if (rule === null) return { value: "", days: null };
+  return { value: repeatValue(rule) ?? "", days: repeatParts(rule).days };
+}
+
+// core/domain/NoteTags.ts
+function noteTags(text) {
+  const { properties, body } = split(text);
+  return [...properties === null ? [] : propertyTags(properties), ...bodyTags(body)];
+}
+var FENCE = /^\s*(```|~~~)/;
+var INLINE_CODE = /`[^`]*`/g;
+var BODY_TAG = /(?<=^|\s)#([^\s!"#$%&'()*+,.:;<=>?@^`{|}~[\]\\]+)/gm;
+function split(text) {
+  const lines = text.split("\n").map((line) => line.replace(/\r$/, ""));
+  if (lines[0]?.trim() !== "---") return { properties: null, body: text };
+  const end = lines.findIndex((line, i) => i > 0 && line.trim() === "---");
+  if (end < 0) return { properties: null, body: text };
+  return { properties: lines.slice(1, end).join("\n"), body: lines.slice(end + 1).join("\n") };
+}
+function propertyTags(yaml) {
+  const lines = yaml.split("\n");
+  const found = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const colon = line.indexOf(":");
+    if (colon < 0 || /^\s/.test(line)) continue;
+    const key = line.slice(0, colon).trim().toLowerCase();
+    if (key !== "tags" && key !== "tag") continue;
+    const value = line.slice(colon + 1).trim();
+    if (value === "") {
+      while (i + 1 < lines.length && lines[i + 1].trim().startsWith("-")) found.push(lines[++i].trim().slice(1));
+    } else {
+      const inner = value.startsWith("[") && value.endsWith("]") ? value.slice(1, -1) : value;
+      found.push(...inner.split(/[,\s]+/));
+    }
+  }
+  return found.map(cleanTag).filter((tag) => tag !== "").map((tag) => `#${tag}`);
+}
+function cleanTag(raw) {
+  return raw.trim().replace(/^["']+|["']+$/g, "").trim().replace(/^#/, "");
+}
+function bodyTags(body) {
+  let fenced = false;
+  const kept = [];
+  for (const line of body.split("\n")) {
+    if (FENCE.test(line)) {
+      fenced = !fenced;
+      continue;
+    }
+    if (!fenced) kept.push(line.replace(/\r$/, "").replace(INLINE_CODE, " "));
+  }
+  return [...kept.join("\n").matchAll(BODY_TAG)].map((m) => m[1]).filter((tag) => !/^\d+$/.test(tag)).map((tag) => `#${tag}`);
 }
 
 // core/application/projects.ts
@@ -2888,26 +3025,26 @@ function projectTreeOf(doc) {
 var ProjectIndex = class {
   constructor(tree) {
     this.tree = tree;
-    this.byKey = new Map(tree.all().map((placed) => [projectKey(placed.node.name), placed]));
+    this.byKey = new Map(tree.all().map((placed2) => [projectKey(placed2.node.name), placed2]));
   }
   /** The project named `name` as a card shows it (`mark`); a name the tree lacks stands at its top; null for none. */
   refOf(name, mark = true) {
     if (name === null) return null;
-    const placed = this.byKey.get(projectKey(name));
-    if (!placed) return { name, path: [name], note: null, canOpenNote: false, mark, folder: false };
-    return refOfPlaced(placed, mark);
+    const placed2 = this.byKey.get(projectKey(name));
+    if (!placed2) return { name, path: [name], note: null, canOpenNote: false, mark, folder: false };
+    return refOfPlaced(placed2, mark);
   }
   /** Every project of the tree, in its order. */
   known() {
-    return this.tree.all().map((placed) => refOfPlaced(placed, true));
+    return this.tree.all().map((placed2) => refOfPlaced(placed2, true));
   }
   placed() {
     return this.tree.all();
   }
 };
-function refOfPlaced(placed, mark = true) {
-  const { name, note, folder } = placed.node;
-  return { name, path: placed.path, note, canOpenNote: note !== null, mark, folder };
+function refOfPlaced(placed2, mark = true) {
+  const { name, note, folder } = placed2.node;
+  return { name, path: placed2.path, note, canOpenNote: note !== null, mark, folder };
 }
 function bareTag(tag) {
   return tag.trim().replace(/^#/, "").toLowerCase();
@@ -2917,15 +3054,15 @@ function hasProjectTag(tags, tag) {
   return wanted !== "" && tags.some((t) => bareTag(t) === wanted);
 }
 function projectNotesOf(notes, tag) {
-  return byName(notes.filter((note) => hasProjectTag(note.tags, tag)).map(({ name, path, link }) => ({ name, path, link })));
+  return byName(notes.filter((note) => hasProjectTag(note.tags, tag)).map(({ name, path, link: link2 }) => ({ name, path, link: link2 })));
 }
 function projectNotesOfTexts(notes, tag) {
   const names = /* @__PURE__ */ new Map();
   for (const note of notes) names.set(projectKey(nameOfPath(note.path)), (names.get(projectKey(nameOfPath(note.path))) ?? 0) + 1);
   const read = [...notes].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0).map((note) => {
     const name = nameOfPath(note.path);
-    const link = (names.get(projectKey(name)) ?? 0) > 1 ? note.path.replace(/\.md$/i, "") : name;
-    return { name, path: note.path, link, tags: note.tags ?? noteTags(note.text ?? "") };
+    const link2 = (names.get(projectKey(name)) ?? 0) > 1 ? note.path.replace(/\.md$/i, "") : name;
+    return { name, path: note.path, link: link2, tags: note.tags ?? noteTags(note.text ?? "") };
   });
   return projectNotesOf(read, tag);
 }
@@ -3294,23 +3431,6 @@ function sectionChoice(tasks, offer) {
   return { names: offer.lists[list] ?? [], current: first.group, ungrouped: offer.ungrouped };
 }
 
-// core/application/taskKeys.ts
-function keyOf(entry) {
-  return { section: entry.section, index: entry.index, path: entry.path, raw: entry.raw, id: entry.id };
-}
-function samePlace(a, b) {
-  return a.section === b.section && a.index === b.index && a.path.length === b.path.length && a.path.every((i, k) => b.path[k] === i);
-}
-function sameLine(a, b) {
-  return a.raw === b.raw;
-}
-function keyId(key) {
-  return `${key.section}:${key.index}:${key.path.join(".")}:${key.raw}`;
-}
-function isUnder(a, b) {
-  return a.section === b.section && a.index === b.index && b.path.length < a.path.length && b.path.every((i, k) => a.path[k] === i);
-}
-
 // core/application/menus.ts
 function labelOn(items, name) {
   return items.length > 0 && items.every((item2) => item2.labels.some((label) => label.name === name));
@@ -3475,556 +3595,6 @@ function carriedWith(lifted2, picked2) {
   return picked2.filter((key) => keyId(key) !== id && !picked2.some((other) => other !== key && isUnder(key, other)));
 }
 
-// core/domain/queries.ts
-function slottedOnDate(entry, date, boundary) {
-  return entry.task.slot !== null && boundary.dayOfSlot(entry.task.slot) === date;
-}
-function listed(doc) {
-  return [...doc.tasks("now"), ...doc.soonKeys().flatMap((key) => doc.tasks(key))];
-}
-function dayList(doc, date, today, boundary = DayBoundary.MIDNIGHT) {
-  const shown3 = (e) => date === today ? e.section === "now" || e.task.dueDate === date : e.task.dueDate === date;
-  return listed(doc).filter((e) => shown3(e) && !slottedOnDate(e, date, boundary));
-}
-function slottedOn(doc, date, boundary = DayBoundary.MIDNIGHT) {
-  const start2 = (e) => boundary.spanOf(e.task.slot, date).start;
-  return listed(doc).filter((e) => slottedOnDate(e, date, boundary)).sort((a, b) => start2(a) - start2(b));
-}
-function openSlotted(doc) {
-  return listed(doc).filter((e) => e.task.slot !== null && isOpen(e.task.status));
-}
-function soonWithoutDate(doc, list = "soon") {
-  const own = doc.tasks(list);
-  const above = list === "soonNear" ? doc.tasks("soon") : [];
-  return [...above, ...own].filter((e) => e.task.dueDate === null && e.task.slot === null);
-}
-function inboxList(doc) {
-  return doc.tasks("inbox");
-}
-function backlogList(doc) {
-  return doc.tasks("backlog");
-}
-function repeatable(entry) {
-  return isOpen(entry.task.status);
-}
-function columnList(column, today, soon = "soon") {
-  if (column.kind !== "day") return column.kind;
-  const day = dayColumn(column.date, today, soon);
-  return day.sections ? day.list : null;
-}
-function columnGroups(doc, column, today, boundary = DayBoundary.MIDNIGHT) {
-  const list = columnList(column, today, doc.daySoon());
-  if (list === null) return [];
-  const shown3 = column.kind === "day" ? dayList(doc, column.date, today, boundary) : column.kind === "soon" || column.kind === "soonFar" || column.kind === "soonNear" ? soonWithoutDate(doc, column.kind) : doc.tasks(list);
-  const groups = doc.groups(list);
-  const ungrouped = ungroupedIndex(groups);
-  const others = shown3.filter((e) => e.section !== list);
-  return groups.map((g) => ({ list, index: g.index, name: g.name, entries: [...g.index === ungrouped ? others : [], ...shown3.filter((e) => e.section === list && g.entries.includes(e))] })).filter((g, i) => g.entries.length > 0 || groups[i].heading && g.name !== null && groups[i].entries.length === 0);
-}
-
-// core/domain/NextStep.ts
-function nextStep(entry) {
-  let step = null;
-  for (let at = entry; ; ) {
-    const open = at.subtasks.find((sub) => isOpen(sub.task.status));
-    if (!open) return step;
-    step = at = open;
-  }
-}
-
-// core/domain/TaskTitle.ts
-var LINE_BREAK = /\s*(?:\r\n|[\n\r\u2028\u2029])\s*/gu;
-function oneLine(text) {
-  return text.replace(LINE_BREAK, " ");
-}
-var LINE_MARKERS = /^(?:(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?|\[.\]\s+|#{1,6}\s+|>\s*)+/u;
-function taskTitle(text) {
-  return oneLine(text).trim().replace(LINE_MARKERS, "").trim();
-}
-
-// core/domain/operations.ts
-var HOUR_MINUTES3 = 60;
-var MINUTE_MS4 = 6e4;
-function newTask(text, patch2 = {}) {
-  return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, labels: [], projects: [], collapsed: false, children: [], ...patch2 };
-}
-function dayOf(task, boundary) {
-  return task.dueDate ?? (task.slot ? boundary.dayOfSlot(task.slot) : null);
-}
-function isUndated(section) {
-  return section === "inbox" || section === "backlog";
-}
-function listSection(doc, date, today) {
-  return date === today ? "now" : doc.datedSoon();
-}
-function patch(doc, entry, changes) {
-  return doc.replace(entry, { ...entry.task, ...changes });
-}
-function sameEntryIn(doc, entry) {
-  return doc.find(entry.section, entry.index, entry.path);
-}
-function samePlace2(a, b) {
-  return a.section === b.section && a.index === b.index && a.path.length === b.path.length && a.path.every((i, k) => b.path[k] === i);
-}
-function leavingItsTask(operation) {
-  return (doc, entry, ...rest) => {
-    if (entry.path.length === 0) return operation(doc, entry, ...rest);
-    const moved3 = doc.moveEntry(entry, entry.section, "end");
-    const ungrouped = moved3.groups(entry.section)[ungroupedIndex(moved3.groups(entry.section))].entries;
-    return operation(moved3, ungrouped[ungrouped.length - 1], ...rest);
-  };
-}
-function moveInto(doc, entry, section, index, today) {
-  if (section !== "now" || entry.task.dueDate === today) return doc.moveEntry(entry, section, index);
-  const dated = patch(doc, entry, { dueDate: today });
-  return dated.moveEntry(sameEntryIn(dated, entry), section, index);
-}
-function createInList(doc, date, today, text) {
-  return doc.insert(listSection(doc, date, today), "end", newTask(text, { dueDate: date }));
-}
-function createInSoon(doc, text) {
-  return doc.insert(doc.datedSoon(), "end", newTask(text));
-}
-function createInSlot(doc, slot, text, marks, today, boundary) {
-  const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
-  return doc.insert(listSection(doc, boundary.dayOfSlot(clamped), today), "end", newTask(text, { slot: clamped, ...marks }));
-}
-function createAtTime(doc, date, today, start2, text, boundary = DayBoundary.MIDNIGHT) {
-  return createInSlot(doc, { date, start: start2, end: null }, text, { labels: [] }, today, boundary);
-}
-function setStatus(doc, entry, status) {
-  return patch(doc, entry, { status, statusChar: STATUS_CHARS[status] });
-}
-function anchoredRepeat(rule, date) {
-  return Repeat.of(Repeat.anchored(rule, date));
-}
-function setRepeat(doc, entry, rule, today, boundary = DayBoundary.MIDNIGHT) {
-  return doc.replace(entry, repeated(entry.task, rule, today, boundary));
-}
-function repeated(task, rule, today, boundary) {
-  if (rule === null) return { ...task, repeat: null };
-  const day = dayOf(task, boundary);
-  if (day !== null) return { ...task, repeat: anchoredRepeat(rule, day) };
-  const first = rule.kind === "schedule" ? Repeat.of({ ...rule, every: 1, from: null }).first(today) : null;
-  if (first === null) return { ...task, repeat: Repeat.of(rule) };
-  return { ...task, repeat: anchoredRepeat(rule, first), dueDate: first };
-}
-function withRepeat(task, rule, today, boundary) {
-  return rule ? repeated(task, rule, today, boundary) : task;
-}
-function withDraftRepeat(task, draft, today, boundary) {
-  return draft.repeat === void 0 ? task : repeated(task, draft.repeat, today, boundary);
-}
-function stop(doc, entry) {
-  return patch(doc, entry, { repeat: null, status: "done", statusChar: STATUS_CHARS.done });
-}
-function setDueDate(doc, entry, date) {
-  return patch(doc, entry, { dueDate: date });
-}
-function setLabels(doc, entry, labels) {
-  return patch(doc, entry, { labels });
-}
-function setProjects(doc, entry, projects) {
-  if (entry.path.length > 0) return doc;
-  return patch(doc, entry, { projects: uniqueNames(projects) });
-}
-function withProject(projects, name, on) {
-  const others = projects.filter((p) => projectKey(p) !== projectKey(name));
-  return on ? [...others, ...namesProject(projects, name) ? [projects.find((p) => projectKey(p) === projectKey(name))] : [name]] : others;
-}
-function setReminder(doc, entry, reminder) {
-  return patch(doc, entry, { reminder });
-}
-function rename(doc, entry, text) {
-  return patch(doc, entry, typed(text, entry.task.labels));
-}
-function toggleDone(doc, entry) {
-  return setStatus(doc, entry, isOpen(entry.task.status) ? "done" : "todo");
-}
-function setDescription(doc, entry, markdown) {
-  return doc.setDescription(entry, markdown);
-}
-function addContext(doc, entry, text) {
-  const markdown = withContext(descriptionMarkdown(entry), text);
-  return markdown === null ? doc : doc.setDescription(entry, markdown);
-}
-function remove(doc, entry) {
-  return doc.removeEntry(entry);
-}
-function moveBefore(doc, entry, before, date, today) {
-  if (before === null) return moveInto(doc, entry, listSection(doc, date, today), "end", today);
-  if (samePlace2(before, entry)) return doc;
-  return moveInto(doc, entry, before.section, before.index, today);
-}
-function hasOpenSubtask(entry) {
-  return entry.subtasks.some((sub) => isOpen(sub.task.status));
-}
-function setCollapsed(doc, entry, collapsed) {
-  if (collapsed && !hasOpenSubtask(entry)) return doc;
-  return patch(doc, entry, { collapsed });
-}
-function unfoldAbove(doc, entry) {
-  const folded2 = entry.path.map((_, depth) => doc.find(entry.section, entry.index, entry.path.slice(0, depth))).filter((above) => above.task.collapsed);
-  return doc.replaceAll(folded2.map((above) => [above, { ...above.task, collapsed: false }]));
-}
-function intoUnfolded(doc, parent, operation) {
-  if (!parent.task.collapsed) return operation(doc, (entry) => entry);
-  const opened = patch(doc, parent, { collapsed: false });
-  return operation(opened, (entry) => sameEntryIn(opened, entry));
-}
-function nest(doc, entry, parent, before) {
-  if (before && samePlace2(before, entry)) return doc;
-  return intoUnfolded(doc, parent, (d, same3) => d.nestEntry(same3(entry), same3(parent), before && same3(before)));
-}
-function subtaskDueDate(placement, inherited, today) {
-  if (samePlacement(placement, inherited)) return null;
-  if (placement.kind === "now") return today;
-  return placement.kind === "date" ? placement.date : null;
-}
-function createSubtask(doc, parent, draft, today) {
-  const dueDate = subtaskDueDate(draft.placement, placementOfEntry(parent, today), today);
-  const { text, ...marks } = typed(draft.text, draft.labels ?? []);
-  const task = newTask(text, { dueDate, ...marks });
-  return intoUnfolded(doc, parent, (d, same3) => d.insertUnder(same3(parent), task));
-}
-function firstStep(doc, entry, typedText) {
-  const { text, ...marks } = typed(typedText, []);
-  const inserted2 = doc.insertUnder(entry, newTask(text, marks), entry.subtasks[0] ?? null);
-  const task = sameEntryIn(inserted2, entry);
-  return patch(inserted2, task, { collapsed: true });
-}
-function stepSubtask(doc, entry, typedText) {
-  const step = entry.task.collapsed ? nextStep(entry) : null;
-  if (!step) return doc;
-  const { text, ...marks } = typed(typedText, []);
-  return doc.insertUnder(step, newTask(text, marks));
-}
-function placeOnTimeline(doc, entry, slot, today, boundary = DayBoundary.MIDNIGHT) {
-  const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
-  if (boundary.dayOfSlot(clamped) === today || entry.section !== "now") return patch(doc, entry, { slot: clamped });
-  const slotted2 = patch(doc, entry, { slot: clamped, dueDate: entry.task.dueDate === today ? null : entry.task.dueDate });
-  return slotted2.moveEntry(sameEntryIn(slotted2, entry), doc.datedSoon(), "end");
-}
-function clearSlot(doc, entry) {
-  return patch(doc, entry, { slot: null });
-}
-function snoozedSlot(slot, now, minutes) {
-  const at = new Date(now.getTime() + minutes * MINUTE_MS4);
-  const start2 = at.getHours() * HOUR_MINUTES3 + at.getMinutes();
-  return { date: localDateOf(at), start: start2, end: slot.end === null ? null : start2 + (slot.end - slot.start) };
-}
-function toList(doc, entry, date, today) {
-  return date === today ? moveInto(doc, entry, "now", "end", today) : setDueDate(doc, entry, date);
-}
-function placementOfEntry(entry, today) {
-  if (entry.task.dueDate === today) return { kind: "now" };
-  if (entry.task.dueDate !== null) return { kind: "date", date: entry.task.dueDate };
-  if (entry.section === "inbox" || entry.section === "backlog") return { kind: entry.section };
-  return isSoon(entry.section) ? { kind: entry.section } : { kind: "now" };
-}
-function samePlacement(a, b) {
-  return a.kind === b.kind && (a.kind !== "date" || b.kind !== "date" || a.date === b.date);
-}
-function placementTarget(doc, placement, today, from) {
-  switch (placement.kind) {
-    case "inbox":
-    case "backlog":
-      return { section: placement.kind, dueDate: null };
-    case "soon":
-      return { section: doc.datedSoon(), dueDate: null };
-    case "soonFar":
-    case "soonNear":
-      return { section: doc.soonSplit() ? placement.kind : "soon", dueDate: null };
-    case "now":
-      return { section: "now", dueDate: today };
-    case "date":
-      return { section: placement.date <= today ? "now" : doc.datedSoon(from), dueDate: placement.date };
-  }
-}
-function placeTask(doc, entry, draft, today, slot, boundary = DayBoundary.MIDNIGHT) {
-  const { section, dueDate } = placementTarget(doc, draft.placement, today, entry?.section ?? null);
-  const unsorted = isUndated(section);
-  if (entry === null) {
-    const { text, ...marks } = typed(draft.text, draft.labels ?? []);
-    return doc.insert(section, "end", withDraftRepeat(newTask(text, { dueDate, slot: unsorted ? null : slot ?? null, ...marks, projects: draftProjects(doc, draft, []) ?? [] }), draft, today, boundary));
-  }
-  if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today, boundary);
-  const same3 = samePlacement(placementOfEntry(entry, today), draft.placement);
-  const changed3 = { ...entry.task, ...draftMarks(entry.task, draft), ...same3 ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
-  const edited2 = doc.replace(entry, withDraftRepeat(changed3, draft, today, boundary));
-  if (same3 || entry.section === section) return edited2;
-  return edited2.moveEntry(sameEntryIn(edited2, entry), section, "end");
-}
-function sendTo(doc, entry, placement, today) {
-  if (entry.path.length > 0 || samePlacement(placementOfEntry(entry, today), placement)) return doc;
-  const { section, dueDate } = placementTarget(doc, placement, today, entry.section);
-  const edited2 = doc.replace(entry, { ...entry.task, dueDate, ...isUndated(section) ? { slot: null } : {} });
-  return entry.section === section ? edited2 : edited2.moveEntry(sameEntryIn(edited2, entry), section, "end");
-}
-function placeSubtask(doc, entry, draft, today, boundary) {
-  const current = placementOfEntry(entry, today);
-  const dueDate = samePlacement(current, draft.placement) ? entry.task.dueDate : subtaskDueDate(draft.placement, current, today);
-  return doc.replace(entry, withDraftRepeat({ ...entry.task, ...draftMarks(entry.task, draft), dueDate }, draft, today, boundary));
-}
-function typed(text, labels) {
-  return { text: taskTitle(text), labels };
-}
-function draftMarks(task, draft) {
-  return typed(draft.text, draft.labels ?? task.labels);
-}
-function draftProjects(doc, draft, had) {
-  const named = draft.projects !== void 0 ? draft.projects : draft.project === void 0 ? void 0 : draft.project === null ? [] : [draft.project];
-  return named === void 0 ? void 0 : uniqueNames(named.filter((name) => namesProject(had, name) || !isFolder(doc, name)));
-}
-function toEnd(doc, entry, section) {
-  const prepared = isUndated(section) ? patch(doc, entry, { dueDate: null, slot: null }) : doc;
-  return prepared.moveEntry(sameEntryIn(prepared, entry), section, "end");
-}
-function toSoon(doc, entry, date, today) {
-  const undated = setDueDate(doc, entry, null);
-  return date === today ? undated.moveEntry(sameEntryIn(undated, entry), doc.datedSoon(), "end") : undated;
-}
-function putOff(doc, entry, date, today) {
-  const postponed = patch(doc, entry, { dueDate: date, slot: null });
-  const section = date <= today ? "now" : doc.datedSoon(entry.section);
-  return entry.section === section ? postponed : postponed.moveEntry(sameEntryIn(postponed, entry), section, "end");
-}
-function groupIndex(doc, list, name) {
-  const groups = doc.groups(list);
-  return name === null ? ungroupedIndex(groups) : groups.findIndex((g) => g.index > 0 && g.name === name);
-}
-function usablePresets(presets) {
-  const trimmed = presets.map((p) => p.trim());
-  return trimmed.filter((p, i) => p !== "" && trimmed.indexOf(p) === i);
-}
-function presetPlace(groups, name, presets) {
-  const rank = (g) => g.index > 0 && g.name !== null ? presets.indexOf(g.name) : -1;
-  const own = presets.indexOf(name);
-  const earlier = groups.filter((g) => rank(g) >= 0 && rank(g) < own);
-  if (earlier.length > 0) return earlier[earlier.length - 1].index + 1;
-  const later = groups.find((g) => rank(g) > own);
-  return later ? later.index : groups.length;
-}
-function enteringList(list, today, date) {
-  if (list === "now") return { dueDate: today, slot: null };
-  return { dueDate: isSoon(list) && date !== null && date > today ? date : null, slot: null };
-}
-function staysFar(doc, entry, list, today, date) {
-  return entry.path.length === 0 && entry.section === "soonFar" && list === "soonNear" && doc.soonSplit() && date !== null && date > today;
-}
-function moveToGroup(doc, entry, list, group, before, today, date = null) {
-  if (before !== null && entry.path.length === 0 && before.section === entry.section && before.index === entry.index) return doc;
-  if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
-  const entered = patch(doc, entry, enteringList(list, today, date));
-  return entered.moveEntry(sameEntryIn(entered, entry), list, positionIn(entered, list, group, before));
-}
-function reorder(doc, entry, group, before) {
-  if (before !== null && samePlace2(before, entry)) return doc;
-  const list = entry.section;
-  if (list === "done") return doc;
-  return doc.moveEntry(entry, list, positionIn(doc, list, group, before));
-}
-function positionIn(doc, list, group, before) {
-  if (before !== null && before.section === list) return before.index;
-  return group === null ? "end" : { endOf: groupIndex(doc, list, group) };
-}
-function createInPlace(doc, typedText, place, today, boundary, repeat, labels = [], own) {
-  const { text, ...marks } = typed(typedText, labels);
-  const projects = uniqueNames(own ?? []);
-  switch (place.kind) {
-    case "subtask":
-      return intoUnfolded(
-        doc,
-        place.parent,
-        (d, same3) => d.insertUnder(same3(place.parent), withRepeat(newTask(text, marks), repeat, today, boundary), place.before && same3(place.before))
-      );
-    case "slot": {
-      const made = createInSlot(doc, place.slot, text, { ...marks, projects }, today, boundary);
-      const inserted2 = repeat ? made.insertedSince(doc) : void 0;
-      return repeat && inserted2 ? setRepeat(made, inserted2, repeat, today, boundary) : made;
-    }
-    case "list": {
-      const { list, before } = place;
-      const dueDate = list === "now" ? place.date ?? today : enteringList(list, today, place.date).dueDate;
-      const task = withRepeat(newTask(text, { dueDate, ...marks, projects }), repeat, today, boundary);
-      return doc.insert(list, positionIn(doc, list, place.group, before), task);
-    }
-  }
-}
-function createGroup(doc, entry, list, name, groups, today, date = null) {
-  const trimmed = name.trim();
-  if (trimmed === "") return doc;
-  if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
-  if (trimmed === groups.ungrouped) return moveToGroup(doc, entry, list, null, null, today, date);
-  if (groupIndex(doc, list, trimmed) >= 0) return moveToGroup(doc, entry, list, trimmed, null, today, date);
-  const presets = usablePresets(groups.presets);
-  const at = presets.includes(trimmed) ? presetPlace(doc.groups(list), trimmed, presets) : doc.groups(list).length;
-  const added = doc.addGroup(list, trimmed, at);
-  return moveToGroup(added, sameEntryIn(added, entry), list, trimmed, null, today, date);
-}
-function createSection(doc, column, group, before, name, groups, today, boundary = DayBoundary.MIDNIGHT) {
-  const list = columnList(column, today, doc.daySoon());
-  const trimmed = name.trim();
-  if (list === null || trimmed === "" || trimmed === groups.ungrouped || trimmed === group) return doc;
-  const shown3 = columnGroups(doc, column, today, boundary).find((g) => g.name === group)?.entries ?? [];
-  const at = before === null ? shown3.length : shown3.findIndex((e) => samePlace2(e, before));
-  if (at < 0) throw new Error(`Not a task the column shows in its group: ${before.raw}`);
-  const below = shown3.slice(at);
-  const own = below.filter((e) => e.section === list);
-  const index = groupIndex(doc, list, group);
-  const twin = groupIndex(doc, list, trimmed) >= 0;
-  if (twin && below.length === 0) return doc;
-  let split3 = doc.splitGroup(list, index, trimmed, own);
-  if (twin) split3 = split3.mergeGroup(list, index + 1, split3.groups(list).findIndex((g) => g.index > 0 && g.index !== index + 1 && g.name === trimmed), "end");
-  const date = column.kind === "day" ? column.date : null;
-  return below.filter((e) => e.section !== list).reduce((current, entry, i) => {
-    const target = current.groups(list)[groupIndex(current, list, trimmed)].entries;
-    const first = own.length > 0 ? target[target.length - own.length] : null;
-    return moveToGroup(current, current.tasks(entry.section)[entry.index - i], list, trimmed, first, today, date);
-  }, split3);
-}
-function moveGroupTo(doc, list, group, place) {
-  const from = groupIndex(doc, list, group);
-  const before = place === "end" ? doc.groups(list).length : groupIndex(doc, list, place.before);
-  if (before === from) return doc;
-  if (before > 0) return doc.moveGroup(list, from, before);
-  const moved3 = doc.moveGroup(list, from, 1);
-  return doc.groups(list)[0].entries.length === 0 ? moved3 : moved3.moveGroup(list, 0, 2);
-}
-function renameGroup(doc, list, from, to, ungrouped) {
-  const name = to.trim();
-  if (name === "" || name === from) return doc;
-  if (name === ungrouped) return removeGroup(doc, list, from);
-  return doc.renameGroup(list, groupIndex(doc, list, from), name);
-}
-function removeGroup(doc, list, name) {
-  return doc.mergeGroup(list, groupIndex(doc, list, name), ungroupedIndex(doc.groups(list)), "end");
-}
-var setSlot = leavingItsTask(placeOnTimeline);
-var moveToList = leavingItsTask(toList);
-var moveToSoon = leavingItsTask(toSoon);
-var postpone = leavingItsTask(putOff);
-var moveToEnd = leavingItsTask(toEnd);
-
-// core/domain/RepeatDraft.ts
-var KINDS2 = ["schedule", "afterDone"];
-var UNITS = ["day", "week", "month"];
-function repeatDay(taskDay, today) {
-  return taskDay ?? today;
-}
-function ruleOf({ kind, every, unit, days, dayOfMonth }) {
-  const schedule = kind === "schedule";
-  return { kind, every, unit, days: schedule && unit === "week" ? days : [], dayOfMonth: schedule && unit === "month" ? dayOfMonth : null, from: null };
-}
-function writable(state) {
-  return Repeat.problemWith(Repeat.anchored(ruleOf(state), state.day)) === null;
-}
-function detailOf({ kind, unit }) {
-  if (kind !== "schedule") return null;
-  return unit === "week" ? "weekdays" : unit === "month" ? "monthDay" : null;
-}
-function draftOf(state) {
-  return { ...state, kinds: KINDS2, units: UNITS, detail: detailOf(state), can: { fewer: writable({ ...state, every: state.every - 1 }) }, rule: ruleOf(state) };
-}
-function repeatDraft(day, rule) {
-  return draftOf({
-    kind: rule?.kind ?? "schedule",
-    every: rule?.every ?? 1,
-    unit: rule?.unit ?? "week",
-    days: rule && rule.days.length > 0 ? rule.days : [weekdayOf(day)],
-    dayOfMonth: rule?.dayOfMonth ?? partsOf(day).day,
-    day,
-    removable: rule !== null
-  });
-}
-function changed(draft, change2) {
-  switch (change2.what) {
-    case "kind":
-      return change2.to === draft.kind ? null : { ...draft, kind: change2.to };
-    case "unit":
-      return change2.to === draft.unit ? null : { ...draft, unit: change2.to };
-    case "every":
-      return { ...draft, every: draft.every + change2.by };
-    case "weekday": {
-      if (draft.detail !== "weekdays") return null;
-      const on = draft.days.includes(change2.day);
-      return { ...draft, days: on ? draft.days.filter((d) => d !== change2.day) : [...draft.days, change2.day].sort((a, b) => a - b) };
-    }
-  }
-}
-function editRepeat(draft, change2) {
-  const next = changed(draft, change2);
-  return next && writable(next) ? draftOf(next) : null;
-}
-
-// core/domain/TaskText.ts
-var TOKEN_RE = new RegExp(
-  [
-    "(?<code>`[^`]*`)",
-    "(?<escape>\\\\.)",
-    "(?<embed>!\\[\\[[^\\]]*\\]\\]|!\\[[^\\]]*\\]\\([^)]*\\))",
-    "\\[\\[(?<wiki>[^\\[\\]|]+?)(?:\\|(?<alias>[^\\[\\]]+?))?\\]\\]",
-    "\\[(?<label>[^\\[\\]]+)\\]\\((?<href><[^>]+>|[^()\\s]+)\\)",
-    "(?<bare>https?://[^\\s<>]+)"
-  ].join("|"),
-  "gu"
-);
-var SCHEME_RE = /^[a-z][a-z\d+.-]*:/i;
-var SAFE_SCHEME_RE = /^(?:https?|mailto|obsidian):/i;
-var TRAILING_PUNCTUATION_RE = /[.,;:!?)\]}'"»]+$/u;
-function textParts(text) {
-  const parts = [];
-  const pushText = (s) => {
-    if (s === "") return;
-    const last = parts[parts.length - 1];
-    if (last?.kind === "text") parts[parts.length - 1] = { kind: "text", text: last.text + s };
-    else parts.push({ kind: "text", text: s });
-  };
-  let at = 0;
-  for (const m of text.matchAll(TOKEN_RE)) {
-    const link = linkOf(m.groups);
-    if (!link) continue;
-    pushText(text.slice(at, m.index));
-    parts.push(link.part);
-    pushText(link.rest);
-    at = m.index + m[0].length;
-  }
-  pushText(text.slice(at));
-  return parts;
-}
-function plainText(text) {
-  return textParts(text).map((p) => p.kind === "text" ? p.text : p.label).join("");
-}
-function linkOf(g) {
-  if (g.wiki !== void 0) {
-    const target = g.wiki.trim();
-    return { part: { kind: "note", label: g.alias?.trim() || noteLabel(target), target }, rest: "" };
-  }
-  if (g.label !== void 0 && g.href !== void 0) {
-    const href = g.href.startsWith("<") ? g.href.slice(1, -1) : g.href;
-    if (!SCHEME_RE.test(href)) return { part: { kind: "note", label: g.label, target: decoded(href) }, rest: "" };
-    return SAFE_SCHEME_RE.test(href) ? { part: { kind: "url", label: g.label, target: href }, rest: "" } : null;
-  }
-  if (g.bare !== void 0) {
-    const rest = TRAILING_PUNCTUATION_RE.exec(g.bare)?.[0] ?? "";
-    const url = g.bare.slice(0, g.bare.length - rest.length);
-    return { part: { kind: "url", label: url, target: url }, rest };
-  }
-  return null;
-}
-function noteLabel(target) {
-  const [note, ...subpath] = target.split("#");
-  if (subpath.length === 0) return note;
-  return note === "" ? subpath.join(" > ") : [note, ...subpath].join(" > ");
-}
-function decoded(href) {
-  try {
-    return decodeURI(href);
-  } catch {
-    return href;
-  }
-}
-
 // core/application/marks.ts
 var MOST_CARD_COLORS = 4;
 function markColors(labels) {
@@ -4123,7 +3693,10 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
       fold: hasOpenSubtask(entry),
       resize: entry.task.slot !== null,
       setProject: entry.path.length === 0,
-      firstStep: open
+      firstStep: open,
+      move: entry.path.length === 0 && entry.section !== "done",
+      toList: entry.path.length === 0 && entry.section !== "done" && entry.task.slot === null,
+      annotate: open
     },
     card: cardOf(own, step, cardColors),
     block: blockOf(own, step),
@@ -4138,6 +3711,3997 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
     parentKey: parent ? keyOf(parent) : null
   };
 }
+
+// core/application/fullTree.ts
+function unfolded(items) {
+  return items.map((item2) => ({ ...item2, collapsed: false, card: ownCard(item2), subtasks: unfolded(item2.allSubtasks) }));
+}
+function rowsOf2(items, level, rows) {
+  for (const item2 of items) {
+    const at = rows.length;
+    rows.push({ item: item2, level, newSubtask: { index: at + 1, level: level + 1 } });
+    rowsOf2(item2.subtasks, level + 1, rows);
+    rows[at] = { ...rows[at], newSubtask: { index: rows.length, level: level + 1 } };
+  }
+}
+function fullTree(task) {
+  const subtasks = unfolded(task.allSubtasks);
+  const rows = [];
+  rowsOf2(subtasks, 0, rows);
+  return { task, subtasks, rows, newSubtask: { index: rows.length, level: 0 }, project: task.project };
+}
+
+// core/application/screenPlaces.ts
+var LIST_SET = { day: true, soon: true, inbox: true, backlog: true, projects: true, soonFar: true, soonNear: true };
+var ENTRY_LISTS = Object.keys(LIST_SET);
+var FUNNEL_PLACES = ["inbox", "soon", "calendar"];
+var SPLIT_FUNNEL_PLACES = ["inbox", "soonFar", "soonNear", "calendar"];
+function funnelPlaces(split3) {
+  return split3 ? SPLIT_FUNNEL_PLACES : FUNNEL_PLACES;
+}
+function stepFunnel(from, shift, today, split3 = false) {
+  if (from.mode === "calendar" && (shift > 0 || from.date !== today)) return { mode: "calendar", date: addDays(from.date, shift) };
+  if (from.mode === "done") return shift > 0 ? { mode: "inbox", date: from.date } : null;
+  const places = funnelPlaces(split3);
+  const at = places.indexOf(placeOfSplit(from.mode, split3)) + shift;
+  return at >= 0 && at < places.length ? { mode: places[at], date: from.date } : null;
+}
+function placeOfSplit(place, split3) {
+  if (split3) return place === "soon" ? "soonNear" : place;
+  return place === "soonFar" || place === "soonNear" ? "soon" : place;
+}
+function funnelPlaceShowing(column, spot, split3 = false) {
+  const places = funnelPlaces(split3);
+  const shown3 = (place) => shownLists(place, split3);
+  const list = columnOfSplit(column, split3);
+  const at = spot === "done" ? "inbox" : placeOfSplit(spot, split3);
+  if (shown3(at).includes(list)) return at;
+  const from = places.indexOf(at);
+  const showing = places.filter((other) => shown3(other).includes(list));
+  return showing.reduce((best, other) => Math.abs(places.indexOf(other) - from) < Math.abs(places.indexOf(best) - from) ? other : best);
+}
+function columnOfSplit(column, split3) {
+  if (split3) return column === "soon" ? "soonNear" : column;
+  return column === "soonFar" || column === "soonNear" ? "soon" : column;
+}
+var OLD_NUMBERS = { [-1]: "inbox", 0: "inbox", 1: "soon", 2: "calendar" };
+function funnelPlaceOf(saved, split3 = false) {
+  if (typeof saved === "number") return placeOfSplit(OLD_NUMBERS[saved] ?? "calendar", split3);
+  if (saved === "projects") return "inbox";
+  const known = [...FUNNEL_PLACES, ...SPLIT_FUNNEL_PLACES];
+  return known.includes(saved) ? placeOfSplit(saved, split3) : "calendar";
+}
+var SHOWN_LISTS = { inbox: ["inbox", "backlog", "soon"], soon: ["soon", "day"], calendar: ["day"] };
+var SPLIT_SHOWN_LISTS = {
+  inbox: ["inbox", "backlog", "soonFar"],
+  soonFar: ["soonFar", "soonNear"],
+  soonNear: ["soonNear", "day"],
+  calendar: ["day"]
+};
+function shownLists(place, split3) {
+  const table = split3 ? SPLIT_SHOWN_LISTS : SHOWN_LISTS;
+  return table[placeOfSplit(place, split3)] ?? [];
+}
+var SWIPE_FLICK_SPEED = 0.3;
+function swipeLanding(moved3, distance, speed) {
+  if (moved3 === 0) return 0;
+  const shift = moved3 > 0 ? 1 : -1;
+  if (Math.abs(speed) >= SWIPE_FLICK_SPEED) return Math.sign(speed) === shift ? shift : 0;
+  return Math.abs(moved3) * 2 >= distance ? shift : 0;
+}
+
+// core/application/newTaskPlaces.ts
+function sameKey(a, b) {
+  return a === null || b === null ? a === b : keyId(a) === keyId(b);
+}
+function samePlacement2(a, b) {
+  if (a === void 0 || b === void 0) return a === b;
+  return a.kind === b.kind && (a.kind !== "date" || b.kind === "date" && a.date === b.date);
+}
+function sameNewPlace(a, b) {
+  switch (a.kind) {
+    case "list":
+      return b.kind === "list" && a.list === b.list && a.group === b.group && a.date === b.date && sameKey(a.before, b.before);
+    case "day":
+      return b.kind === "day" && a.date === b.date && a.group === b.group && sameKey(a.before, b.before);
+    case "subtask":
+      return b.kind === "subtask" && sameKey(a.parent, b.parent) && sameKey(a.before, b.before);
+    case "slot":
+      return b.kind === "slot" && sameSlot(a.slot, b.slot);
+    case "projects":
+      return b.kind === "projects" && a.group === b.group && a.node === b.node && sameKey(a.before, b.before) && samePlacement2(a.placement, b.placement);
+  }
+}
+
+// core/application/projectsEntry.ts
+function projectsEntryLook(view) {
+  if (!view) return { cards: [], sections: [], parts: [] };
+  const cards = view.sections.flatMap((section) => section.rows.map((row) => ({ key: row.item.key, id: row.item.id, level: row.level, group: section.group })));
+  const own = view.newTask;
+  const first = own === null ? -1 : Math.max(0, view.sections.findIndex((s) => s.newTask !== null && sameNewTask(s.newTask, own)));
+  const plusPart = first < 0 ? -1 : view.sections.findIndex((s, i) => i >= first && s.newTask !== null);
+  return {
+    cards,
+    sections: view.sections.map((section) => section.group),
+    parts: view.sections.map((section, i) => ({ group: section.group, newTask: section.newTask, plus: i === plusPart, end: endOf(section) }))
+  };
+}
+function sameNewTask(a, b) {
+  const project = a.project === null || b.project === null ? a.project === b.project : projectKey(a.project) === projectKey(b.project);
+  return project && sameNewPlace(a.place, b.place);
+}
+var STAGE_RANK = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 3, date: 3, today: 4, done: 5 };
+var LIST_RANK = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 3, now: 4 };
+function endOf(section) {
+  const place = section.newTask?.place;
+  if (!place || place.kind !== "list") return null;
+  const rank = place.date !== void 0 ? STAGE_RANK.date : LIST_RANK[place.list];
+  return section.cards.find((card) => card.stage !== null && STAGE_RANK[card.stage.kind] > rank)?.item.key ?? null;
+}
+function placementOfNewTask(newTask2) {
+  const place = newTask2?.place;
+  if (!place || place.kind !== "list") return null;
+  return place.date ? { kind: "date", date: place.date } : { kind: place.list };
+}
+function targetOf(section, placement, today, doc) {
+  if (placement) {
+    if (placement.kind === "soon") return { list: doc.daySoon(), date: null };
+    if (placement.kind !== "date") return { list: placement.kind, date: null };
+    const { list, date } = dayColumn(placement.date, today, doc.daySoon());
+    return { list, date };
+  }
+  const place = section.newTask?.place;
+  if (!place || place.kind !== "list") throw new StaleTaskError();
+  return { list: place.list, date: place.date ?? null };
+}
+function listOf(item2) {
+  return item2.list === "done" ? null : item2.list;
+}
+function projectsNewPlace(view, doc, entryOf, place, today) {
+  const section = view.sections.find((s) => s.group === place.group);
+  if (!section || !section.newTask && !place.placement) throw new StaleTaskError();
+  const { list, date } = targetOf(section, place.placement, today, doc);
+  const at = place.before === null ? section.cards.length : section.cards.findIndex((card) => samePlace(card.item.key, place.before));
+  if (at < 0) throw new StaleTaskError();
+  const dated = date === null ? {} : { date };
+  const above = section.cards.slice(0, at).filter((card) => listOf(card.item) === list).pop();
+  if (above) {
+    const entry = entryOf(above.item.key);
+    const next = doc.tasks(list).find((other) => other.index > entry.index && other.group === entry.group);
+    return { kind: "list", list, group: entry.group, before: next ? keyOf(next) : null, ...dated };
+  }
+  const below = section.cards.slice(at).find((card) => listOf(card.item) === list);
+  if (below) {
+    const entry = entryOf(below.item.key);
+    return { kind: "list", list, group: entry.group, before: keyOf(entry), ...dated };
+  }
+  return { kind: "list", list, group: null, before: null, ...dated };
+}
+
+// core/application/QuickEntry.ts
+function zoneIndex(sections, zone) {
+  return sections.indexOf(zone.group);
+}
+function entryAt(drawing, place, section) {
+  const { cards, sections } = drawing;
+  if (!sections.some((name) => name !== null)) return place.index <= cards.length ? { kind: "in", section: 0, card: place.index, keepsPlate: true } : { kind: "end" };
+  const at = zoneIndex(sections, place);
+  if (at < 0) return place.group === null ? { kind: "top" } : { kind: "end" };
+  const start2 = cards.findIndex((card2) => zoneIndex(sections, card2) >= at);
+  const from = start2 < 0 ? cards.length : start2;
+  let end = from;
+  while (end < cards.length && cards[end].group === place.group) end++;
+  const card = place.index >= from && place.index <= end ? place.index : end;
+  return { kind: "in", section: at, card, keepsPlate: section };
+}
+function stackEntry(state, task) {
+  if (!state || state.spot.kind !== "stack") return null;
+  const { rows, newSubtask } = fullTree(task);
+  const renaming = state.renaming;
+  if (renaming) {
+    if (samePlace(renaming.key, task.key)) return { at: { kind: "title" }, pending: [] };
+    const index = rows.findIndex((row) => samePlace(row.item.key, renaming.key));
+    return index < 0 ? null : { at: { kind: "row", index, level: rows[index].level }, pending: [] };
+  }
+  const parent = state.spot.parent;
+  const place = samePlace(parent, task.key) ? newSubtask : rows.find((row) => samePlace(row.item.key, parent))?.newSubtask;
+  if (!place) return null;
+  return { at: { kind: "new", index: place.index, level: place.level }, pending: state.pending.map(({ text }) => ({ text, level: place.level })) };
+}
+function keptLabels(item2, draft) {
+  const names = draft.labels;
+  return names === void 0 ? item2.labels : item2.labels.filter((label) => names.includes(label.name));
+}
+function emptySession() {
+  return { field: null, runs: {}, jobs: [], next: 0 };
+}
+function listSpot(spot) {
+  return spot.kind === "list" ? spot : null;
+}
+function keepsField(column) {
+  return column === "projects";
+}
+var QuickEntry = class {
+  constructor(tasks, look, session = emptySession(), emit = () => void 0, queued = () => void 0) {
+    this.tasks = tasks;
+    this.look = look;
+    this.session = session;
+    this.emit = emit;
+    this.queued = queued;
+    /** What the field may do, kept while it only changes its text or marks, which do not change where it may go. Not state: worked out again. */
+    this.shifts = null;
+  }
+  get state() {
+    const field = this.session.field;
+    if (!field) return null;
+    const task = !field.section;
+    const typed2 = this.tasks.draftMarks(field.labels);
+    const marks = task ? typed2 : { ...typed2, tint: null, colors: [] };
+    const shownPlace2 = task ? this.shownPlace(field) : null;
+    const run2 = this.run(field.run);
+    const shifts = this.mayShift(field);
+    const ctx = {
+      task,
+      renaming: field.rename?.item ?? null,
+      topLevel: this.topLevel(field),
+      place: shownPlace2 !== null,
+      labels: marks.tiles.labels.length,
+      indents: task && listSpot(run2.spot) !== null,
+      ...shifts,
+      maySection: this.maySection(field)
+    };
+    const bar = this.bar(fieldActions(ctx), field, marks);
+    const offered2 = new Set(bar.flatMap((group) => group.actions.map((action) => action.id)));
+    const place = offered2.has("pickDate") ? shownPlace2 : null;
+    return {
+      bar,
+      description: field.description ?? null,
+      spot: run2.spot,
+      text: field.text,
+      labels: field.labels,
+      repeat: field.repeat,
+      pending: run2.pending.map(({ text, level }) => ({ text, level })),
+      renaming: field.rename ? faced(field.rename) : null,
+      indents: offered2.has("indent") || offered2.has("outdent"),
+      ...shifts,
+      section: offered2.has("newSection") ? field.section : null,
+      marks,
+      markable: offered2.has("label"),
+      place,
+      places: placeChoices(place, entryPlaces(this.tasks.funnel?.().split === true)),
+      repeatable: offered2.has("repeat"),
+      repeatDay: repeatDay(place && this.tasks.dayOfPlacement(place), this.look.today()),
+      renamed: this.renamed,
+      project: offered2.has("project") ? this.projectButton(field.projects ?? []) : null,
+      locksPanel: true
+    };
+  }
+  /** The table's bar for the field, each button lit while what it sets is set. */
+  bar(groups, field, marks) {
+    const lit = {
+      newSection: field.section,
+      outdent: false,
+      indent: false,
+      label: marks.labels.length > 0,
+      project: (field.projects ?? []).length > 0,
+      repeat: field.repeat !== null,
+      description: field.description != null,
+      pickDate: false
+    };
+    return groups.map(({ group, actions }) => ({ group, actions: actions.map(({ id, disabled }) => ({ id, disabled, lit: lit[id] })) }));
+  }
+  /** The field writes a task of the top level: in a list at its first level, in a slot, or a rename of one. */
+  topLevel(field) {
+    const { spot } = this.run(field.run);
+    if (field.rename) return !field.rename.item.isSubtask;
+    if (spot.kind === "stack") return false;
+    return spot.kind === "slot" || spot.place.level === 0;
+  }
+  projectButton(links) {
+    return entryProjects(links, this.tasks.projects?.() ?? []);
+  }
+  /** Every rename entered and not yet written, in the order entered, whether the field is still open or not. */
+  get renamed() {
+    return this.session.jobs.flatMap((job) => job.kind === "rename" ? [{ id: job.item.id, key: job.item.key, text: job.draft.text, title: prefixedTitle(keptLabels(job.item, job.draft), plainText(job.draft.text)) }] : []);
+  }
+  /** The renamed task, whose card every list hides while the rename is open, wherever the field stands (§4.8). */
+  get renaming() {
+    const rename3 = this.session.field?.rename;
+    return rename3 ? rename3.face ?? rename3.item.key : null;
+  }
+  /** What `column`'s list draws for the field: its gap, the texts waiting before it, and whether it is a section's name; null when it stands elsewhere. */
+  /**
+   * What `column`'s list draws for the field: none when it stands elsewhere. `drawn` is what the list is about to draw
+   * (the look's cards and sections when left out); `at` is where among them the field stands.
+   */
+  listEntry(column, drawn) {
+    const drawing = drawn ?? { cards: this.look.cards(column), sections: this.look.sections(column) };
+    const state = this.state;
+    const list = state && listSpot(state.spot);
+    if (!state || !list || list.column !== column) return null;
+    const section = state.section === true;
+    return { place: list.place, pending: state.pending, section, at: entryAt(drawing, list.place, section) };
+  }
+  /** Where `task`'s full screen draws the field: none unless it stands in the stack of `task` or one of its subtasks. */
+  stackEntry(task) {
+    return stackEntry(this.state, task);
+  }
+  /** Where a task's full screen types under `parent` or renames it: the stack of its subtasks there, whatever list shows it. */
+  stackSpot(parent) {
+    return { kind: "stack", parent };
+  }
+  /** A double click on a list's free room: the field after the last card, in the last section, at the top level. */
+  openAtEnd(column) {
+    this.open(this.endOf(column));
+  }
+  /**
+   * The plus tapped: the end of the part a shown list's plus types in (the Projects list's), else of the day column while
+   * it shows, else of the first list shown (the window's left: Inbox, or This month beside This week), else of Inbox. A shown list that writes by parts with no part taking the plus (Done) opens nothing. Whether
+   * a field opened, as `plusOpens` said before the tap.
+   */
+  openFromPlus() {
+    const at = this.plusSpot();
+    if (at) this.open(at);
+    return at !== null;
+  }
+  /** A tap on the plus opens a field: false on a screen whose list writes by parts and has none that takes the plus (Done). */
+  plusOpens() {
+    return this.plusSpot() !== null;
+  }
+  plusSpot() {
+    const shown3 = this.look.shown();
+    for (const column of shown3) {
+      const part2 = this.parts(column).find((p) => p.plus);
+      if (part2) return this.spotIn(column, { kind: "task", group: part2.group, before: null });
+    }
+    if (shown3.some(keepsField)) return null;
+    return this.endOf(shown3.includes("day") ? "day" : shown3.find((column) => column !== "projects") ?? "inbox");
+  }
+  /** The No tasks plate of empty section `group` tapped: the field of a new task in it. */
+  openIn(column, group) {
+    this.openAt(column, { kind: "task", group, before: null });
+  }
+  /** The plus let go at `place` of list `column` (the Projects list's `projectsPlace` drop): the field of a new task there. */
+  openAt(column, place) {
+    this.open(this.spotIn(column, place));
+  }
+  spotIn(column, asked) {
+    const part2 = asked.kind === "task" ? this.parts(column).find((p) => p.group === asked.group && p.newTask !== null) : void 0;
+    const place = part2 && asked.kind === "task" ? { ...asked, before: part2.end } : asked;
+    const gap = gapOfPlace(this.look.cards(column), place);
+    return { kind: "list", column, place: place.kind === "task" ? { ...gap, level: 0 } : gap };
+  }
+  /** A long tap on the timeline's free room let go: the field of a new task in that slot. */
+  openSlot(slot) {
+    this.open({ kind: "slot", slot });
+  }
+  /** The plus came to rest on `column` (null: off the lists) with `result`: the field opens where the drop showed; false where it opens nowhere. */
+  openAtDrop(column, result) {
+    const place = result && column ? placeOfDrop2(result) : null;
+    if (column && place) this.open({ kind: "list", column, place: gapOfPlace(this.look.cards(column), place) });
+    else if (result?.kind === "time") this.openSlot(this.tasks.newSlot(this.look.day(), result.start));
+    else return false;
+    return true;
+  }
+  /** Where a new subtask of `parent` is typed: last among its subtasks in the list that shows it, else last in its menu's stack. */
+  subtaskSpot(parent) {
+    const found = this.find(parent);
+    const holder = found ? null : this.holder(parent);
+    if (holder) {
+      const card = this.look.cards(holder.column)[holder.index];
+      return { kind: "list", column: holder.column, place: gapOfPlace(this.look.cards(holder.column), { kind: "subtask", parent: card.key, before: null }), unfold: parent };
+    }
+    if (!found) return { kind: "stack", parent };
+    return { kind: "list", column: found.column, place: gapOfPlace(this.look.cards(found.column), { kind: "subtask", parent, before: null }) };
+  }
+  /**
+   * Where `item` is renamed: right before its card in the list that shows it, in its card's section of its project's part
+   * where the list is grouped by project; else, opened from a menu's stack, there; else
+   * over its card on the timeline; null when it shows nowhere the field can stand.
+   */
+  renameSpot(item2, inStack) {
+    const found = this.find(item2.key) ?? (inStack ? null : this.holder(item2.key));
+    if (found) {
+      const card = this.look.cards(found.column)[found.index];
+      return { kind: "list", column: found.column, place: { kind: "gap", index: found.index, level: card.level, group: card.group } };
+    }
+    if (inStack) return { kind: "stack", parent: item2.key };
+    const slot = item2.slot ?? item2.drawnOn?.slot ?? null;
+    return slot ? { kind: "slot", slot } : null;
+  }
+  /**
+   * The card a list shows a task folded away in, when it has none of its own: the deepest card of a task it sits under
+   * (a folded result's, whose card shows its step).
+   */
+  holder(key) {
+    let best = null;
+    for (const column of this.lookOrder()) {
+      this.look.cards(column).forEach((card, index) => {
+        const k = card.key;
+        const holds = k.section === key.section && k.index === key.index && k.path.length < key.path.length && k.path.every((i, n) => key.path[n] === i);
+        if (holds && (best === null || k.path.length > best.depth)) best = { column, index, depth: k.path.length };
+      });
+      if (best) return best;
+    }
+    return best;
+  }
+  /** The card the field renaming `item` at `spot` stands in place of when the task has no card of its own there. */
+  faceOf(item2, spot) {
+    if (spot.kind === "list") {
+      if (this.find(item2.key)) return void 0;
+      const card = this.look.cards(spot.column)[spot.place.index];
+      return card ? { ...card.key, ...(card.id ?? card.key.id) !== void 0 && { id: card.id ?? card.key.id } } : void 0;
+    }
+    return spot.kind === "slot" && item2.slot === null && item2.drawnOn ? item2.drawnOn.key : void 0;
+  }
+  /** A field at `spot`; one already open is finished first, as by a tap elsewhere. A rename's spot is the gap right before its own card. */
+  open(given, renaming) {
+    if (this.session.field) this.save(this.session.field);
+    const unfold = given.kind === "list" && !renaming ? given.unfold : void 0;
+    const spot = given.kind === "list" ? { kind: "list", column: given.column, place: given.place } : given;
+    const face = renaming ? this.faceOf(renaming, spot) : void 0;
+    const rename3 = renaming ? { item: renaming, home: this.newRun(spot), moved: false, ...face && { face } } : null;
+    const projects = renaming ? renaming.projects.map((p) => p.name) : namesOf(this.partProject(spot));
+    const run2 = this.newRun(spot);
+    this.reset({ run: run2, text: renaming?.text ?? "", labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename: rename3, section: false, projects });
+    if (unfold) this.queue(run2, { id: this.jobId(), kind: "unfold", run: run2, key: unfold });
+  }
+  /**
+   * The field's project becomes this one alone (its name; null: No project, none at all); the field stays where it is. A
+   * folder is not taken (the field keeps its projects), unless the renamed task carries it already.
+   */
+  setProject(name) {
+    const field = this.session.field;
+    if (!field || !this.mayTake(field, name)) return;
+    this.reset({ ...field, projects: namesOf(name) }, true);
+  }
+  /**
+   * A project of the Project button's page tapped, as on the menu's page: on beside the field's others, or off when the
+   * field has it. A folder is not taken, unless the renamed task carries it already.
+   */
+  toggleProject(name) {
+    const field = this.session.field;
+    if (!field) return;
+    const own = field.projects ?? [];
+    const has2 = own.some((p) => inProject(p, name));
+    if (!has2 && !this.mayTake(field, name)) return;
+    this.reset({ ...field, projects: has2 ? own.filter((p) => !inProject(p, name)) : [...own, name] }, true);
+  }
+  /**
+   * Description on the bar: the line under the title opens for the caret, holding a renamed task's own description, else
+   * empty; one open stays as it is. Only where the bar offers it.
+   */
+  openDescription() {
+    const field = this.session.field;
+    if (!field || field.description != null || !this.offers("description")) return;
+    this.reset({ ...field, description: field.rename?.item.description ?? "" }, true);
+  }
+  /** The description's line typed: its text, written with the title by Enter or a tap away. */
+  typeDescription(text) {
+    const field = this.session.field;
+    if (field && field.description != null) this.reset({ ...field, description: text }, true);
+  }
+  /** Whether the bar offers `id` now. */
+  offers(id) {
+    return this.state?.bar.some((group) => group.actions.some((action) => action.id === id)) ?? false;
+  }
+  /** A project the field may take: none, any but a folder, or a folder the renamed task carries already. */
+  mayTake(field, name) {
+    const held = field.rename?.item.projects.some((p) => inProject(p.name, name)) ?? false;
+    return held || !isFolderRef(name, this.tasks.projects?.() ?? []);
+  }
+  type(text) {
+    const field = this.session.field;
+    if (field) this.reset({ ...field, text }, true);
+  }
+  setLabels(labels) {
+    const field = this.session.field;
+    if (field) this.reset({ ...field, labels }, true);
+  }
+  /** A label's tile tapped: on when the task is not written with it, else off. */
+  toggleLabel(name) {
+    const state = this.state;
+    if (!state) return;
+    const chosen = state.marks.labels.map((l) => l.name);
+    this.setLabels(chosen.includes(name) ? chosen.filter((n) => n !== name) : [...chosen, name]);
+  }
+  setRepeat(rule) {
+    const field = this.session.field;
+    if (field) this.reset({ ...field, repeat: rule }, true);
+  }
+  indent(delta) {
+    const place = this.shifted(delta);
+    const field = this.session.field;
+    const run2 = field && this.run(field.run);
+    const list = run2 && listSpot(run2.spot);
+    if (!place || !run2 || !list) return;
+    run2.spot = { ...list, place };
+    this.shifts = null;
+    this.changed();
+  }
+  /**
+   * The field switches between a task and a section's name. A section stands between tasks of the top level: the field
+   * goes there, past the subtasks of the task above it.
+   */
+  toggleSection() {
+    const field = this.session.field;
+    const list = field && listSpot(this.run(field.run).spot);
+    if (!field || !list || !this.maySection(field)) return;
+    const section = !field.section;
+    const run2 = section && list.place.level > 0 ? this.newRun({ ...list, place: this.topLevelAfter(list.column, list.place) }) : field.run;
+    this.reset({ ...field, run: run2, section });
+  }
+  enter() {
+    const field = this.session.field;
+    if (!field) return;
+    if (field.rename) this.enterRename(field, field.rename);
+    else if (field.section) this.enterSection(field);
+    else if (this.blank(field.text)) this.enterBlank();
+    else this.enterTask(field);
+  }
+  /** A tap elsewhere: the text is kept as by Enter, and the field closes. */
+  blur() {
+    const field = this.session.field;
+    if (!field) return;
+    this.save(field);
+    this.reset(null);
+  }
+  /** The field's own text goes; what Enter already sent is still written. */
+  escape() {
+    this.reset(null);
+  }
+  /**
+   * A place chosen in the bar: the field goes to the end of that place's column at once, a renamed task with it. What it
+   * answers: the column, and the day the day column must open when the place is another day than it shows; null when
+   * the place is the one the field already has, which changes nothing.
+   */
+  choosePlace(placement) {
+    const field = this.session.field;
+    if (!field) return null;
+    const shown3 = this.shownPlace(field);
+    if (shown3 && samePlacement(shown3, placement)) return null;
+    const rename3 = field.rename && { ...field.rename, moved: true };
+    const list = listSpot(this.run(field.run).spot);
+    if (list && keepsField(list.column)) {
+      this.reset({ ...field, rename: rename3, placement });
+      return { column: list.column, day: null };
+    }
+    const column = placement.kind === "now" || placement.kind === "date" ? "day" : placement.kind;
+    this.reset({ ...field, rename: rename3, run: this.newRun(this.endOf(column)) });
+    const day = this.tasks.dayOfPlacement(placement);
+    return { column, day: day === null || day === this.look.day() ? null : day };
+  }
+  /** The field, its text and marks, at the end of `column`; what was entered at the old spot is still written there. */
+  moveToEnd(column) {
+    const field = this.session.field;
+    if (field) this.reset({ ...field, run: this.newRun(this.endOf(column)) });
+  }
+  /**
+   * Where a task written in `column` goes: a list's place, the day column's on the day it shows, or a place of the
+   * Projects list, which the service reads off the screen when it writes (`placement`: the one chosen in the bar there).
+   */
+  placeOf(column, result, placement) {
+    if (result.kind === "subtask") return { kind: "subtask", parent: result.parent, before: result.before };
+    const { group, before } = result;
+    switch (column) {
+      case "projects": {
+        const node = this.look.filter?.()?.node;
+        return { kind: "projects", group, before, ...placement && { placement }, ...node !== void 0 && { node } };
+      }
+      case "day":
+        return { kind: "day", date: this.look.day(), group, before };
+      default:
+        return { kind: "list", list: column, group, before };
+    }
+  }
+  /** A slot of the field. */
+  slotPlace(slot) {
+    return { kind: "slot", slot };
+  }
+  job(id) {
+    const job = this.session.jobs.find((j) => j.id === id);
+    if (!job) throw new Error(`Task Calendar: no entry job ${id}`);
+    return job;
+  }
+  /**
+   * The service call job `id` is, read when the lists show every write before it: a task at the level it was entered at,
+   * as far as the cards then allow, with the field's project (a subtask's is its parent's: none); a rename by the key the
+   * lists give the task then; a section at the top level where the field stood. Null when it is nothing to write. A slot
+   * takes no rule.
+   */
+  call(id) {
+    const job = this.job(id);
+    switch (job.kind) {
+      case "create": {
+        const { line } = job;
+        const { spot } = this.run(job.run);
+        job.landing = null;
+        switch (spot.kind) {
+          case "slot":
+            return { method: "createInPlace", args: withDescription([line.text, this.slotPlace(spot.slot), line.repeat, line.labels, projectArg(line.projects)], line) };
+          case "stack":
+            return { method: "createInPlace", args: withDescription([line.text, { kind: "subtask", parent: spot.parent, before: null }, line.repeat, line.labels], line) };
+          case "list": {
+            const cards = this.look.cards(spot.column);
+            const place = fitLevel(cards, { ...spot.place, level: line.level });
+            job.landing = spot.column;
+            const at = this.placeOf(spot.column, placeOfGap(cards, place), line.placement);
+            const filter = this.look.filter?.()?.node ?? null;
+            if (at.kind === "subtask") return { method: "createInPlace", args: withDescription([line.text, at, line.repeat, line.labels], line) };
+            return { method: "createInPlace", args: withDescription(filter !== null && at.kind !== "projects" ? [line.text, at, line.repeat, line.labels, projectArg(line.projects), filter] : [line.text, at, line.repeat, line.labels, projectArg(line.projects)], line) };
+          }
+        }
+        break;
+      }
+      case "rename":
+        return { method: "edit", args: [this.keyAt(job.home, job.item), job.draft] };
+      case "unfold":
+        return { method: "unfoldAbove", args: [job.key] };
+      case "section": {
+        const at = this.placeOf(job.column, placeOfGap(this.look.cards(job.column), { ...job.place, level: 0 }));
+        return at.kind === "list" || at.kind === "day" ? { method: "createSection", args: [job.name, at] } : null;
+      }
+    }
+  }
+  /**
+   * A task job's line is written and the lists are about to draw it (`coming`: the cards each column draws then). It
+   * leaves the queue, and the places at or past its card move down, in the very drawing that shows its card: where the
+   * lists draw the task the file holds (`created`, the key the write gave), which its rules may have put elsewhere.
+   */
+  /** `created`: the task the write made, its key, or with its id (`createWithId`), which finds its card whatever wrote since. */
+  shown(id, created, coming) {
+    const job = this.job(id);
+    if (job.kind !== "create") return;
+    const held = this.session.field?.run ?? null;
+    const was = held === null ? null : this.run(held).spot;
+    if (job.landing && created) this.landed(job.landing, created, coming(job.landing));
+    this.run(job.run).pending.shift();
+    job.shown = true;
+    this.shifts = null;
+    const now = this.session.field?.run ?? null;
+    if (held !== null && (held === job.run || now !== held || this.run(held)?.spot !== was)) this.emit(this.state, true);
+  }
+  /** A task job ended without its line shown (its write failed): the line stops waiting under the cards. */
+  unshown(id) {
+    const job = this.job(id);
+    if (job.kind !== "create" || job.shown) return;
+    this.run(job.run).pending.shift();
+    this.shifts = null;
+    if (job.run === this.session.field?.run) this.changed();
+  }
+  /** Job `id` ended, written or not: its spot no longer follows the cards for it. */
+  done(id) {
+    const job = this.job(id);
+    if (job.kind === "unfold") this.unfolded(job);
+    this.release(job.kind === "rename" ? job.home : job.run);
+    this.session.jobs.splice(this.session.jobs.indexOf(job), 1);
+  }
+  /**
+   * The lists show the task unfolded: the field typing its subtask goes last among its subtasks there. Still folded away
+   * (the write failed), the field closes rather than type a subtask of the card it stood under.
+   */
+  unfolded(job) {
+    const run2 = this.run(job.run);
+    if (!run2 || this.session.field?.run !== job.run) return;
+    const at = this.find(job.key);
+    if (!at) return this.reset(null);
+    run2.spot = { kind: "list", column: at.column, place: gapOfPlace(this.look.cards(at.column), { kind: "subtask", parent: job.key, before: null }) };
+    this.shifts = null;
+    this.changed();
+  }
+  run(id) {
+    return this.session.runs[id];
+  }
+  newRun(spot) {
+    const id = `r${this.session.next++}`;
+    this.session.runs[id] = { spot, pending: [], holds: 0 };
+    return id;
+  }
+  hold(id) {
+    this.run(id).holds++;
+  }
+  release(id) {
+    const run2 = this.run(id);
+    if (!run2) return;
+    run2.holds--;
+    if (run2.holds <= 0) delete this.session.runs[id];
+  }
+  maySection(field) {
+    const list = listSpot(this.run(field.run).spot);
+    return !field.rename && list !== null && this.look.sectioned(list.column);
+  }
+  /** The gap of the top level at or after `place` in its section: past the subtasks it stands among. */
+  topLevelAfter(column, place) {
+    const cards = this.look.cards(column);
+    let index = place.index;
+    while (index < cards.length && cards[index].group === place.group && cards[index].level > 0) index++;
+    return { ...place, index, level: 0 };
+  }
+  mayShift(field) {
+    const list = listSpot(this.run(field.run).spot);
+    if (field.rename || field.section || !list) return { canIndent: false, canOutdent: false };
+    const cards = this.look.cards(list.column);
+    const { spot } = this.run(field.run);
+    const kept = this.shifts;
+    if (kept?.cards === cards && kept.spot === spot) return { canIndent: kept.indent, canOutdent: kept.outdent };
+    const shifts = { cards, spot, indent: this.shiftedRun(field.run, cards, 1) !== null, outdent: this.shiftedRun(field.run, cards, -1) !== null };
+    this.shifts = shifts;
+    return { canIndent: shifts.indent, canOutdent: shifts.outdent };
+  }
+  /** The place button: a subtask's field, new or renamed, has none, nor does one off the lists. */
+  shownPlace(field) {
+    const list = listSpot(this.run(field.run).spot);
+    if (!list) return null;
+    if (field.rename) return field.rename.item.isSubtask ? null : this.placement(field);
+    if (list.place.level > 0) return null;
+    return field.placement ?? this.listPlacement(list);
+  }
+  /** Where a renamed task goes: where it was, until a place is chosen in the bar. */
+  placement(field) {
+    if (field.placement) return field.placement;
+    const item2 = field.rename?.item ?? null;
+    const list = listSpot(this.run(field.run).spot);
+    if (list && (field.rename?.moved || !item2)) return this.listPlacement(list);
+    return item2 ? this.tasks.placementOf(item2) : this.columnPlacement("day");
+  }
+  /** Where a new task at `spot` goes: its column's place, or what its part writes where the list decides that itself. */
+  listPlacement(spot) {
+    if (spot.column !== "projects") return this.columnPlacement(spot.column);
+    return placementOfNewTask(this.partAt(spot)?.newTask ?? null) ?? { kind: "inbox" };
+  }
+  columnPlacement(column) {
+    return column === "day" ? this.tasks.placementOfDay(this.look.day()) : { kind: column };
+  }
+  parts(column) {
+    return this.look.parts?.(column) ?? [];
+  }
+  /** The part a list spot stands in, where its list decides what a new task writes. */
+  partAt(spot) {
+    return this.parts(spot.column).find((part2) => part2.group === spot.place.group) ?? null;
+  }
+  /** The project a new task's field opened at `spot` starts with: its part's, where the list has parts; elsewhere the filter's; none without one. */
+  partProject(spot) {
+    const list = listSpot(spot);
+    if (list && this.parts(list.column).length > 0) return this.partAt(list)?.newTask?.project ?? null;
+    return this.look.filter?.()?.project ?? null;
+  }
+  /** The lists a task is looked for in: the shown ones first, then every other the entry knows. */
+  lookOrder() {
+    const shown3 = this.look.shown();
+    return [...shown3, ...ENTRY_LISTS.filter((c) => !shown3.includes(c))];
+  }
+  /** After the last card, in the last section, at the top level; with `project`, of that project's part where the list draws one. */
+  endOf(column) {
+    const sections = this.look.sections(column);
+    const group = sections.length > 0 ? sections[sections.length - 1] : null;
+    return { kind: "list", column, place: { kind: "gap", index: this.look.cards(column).length, level: 0, group } };
+  }
+  find(key) {
+    for (const column of this.lookOrder()) {
+      const index = this.look.cards(column).findIndex((card) => samePlace(card.key, key));
+      if (index >= 0) return { column, index };
+    }
+    return null;
+  }
+  /** Saved, then a new line under the task; a blank text cancels the rename. */
+  enterRename(field, rename3) {
+    const list = listSpot(this.run(field.run).spot);
+    if (this.blank(field.text)) this.reset(null);
+    else {
+      this.saveRename(field, rename3);
+      const under = list && !rename3.face && this.under(list, rename3.item);
+      this.reset(under ? { run: this.newRun(under), text: "", labels: [], repeat: null, rename: null, section: false, projects: namesOf(this.partProject(under)) } : null);
+    }
+  }
+  /** The section goes to the queue and the field closes; a blank name writes nothing. */
+  enterSection(field) {
+    this.createSection(field);
+    this.reset(null);
+  }
+  /** As in Obsidian: a level shallower, and the end of the entry where it can go no shallower. */
+  enterBlank() {
+    if (this.shifted(-1)) this.indent(-1);
+    else this.reset(null);
+  }
+  /** The task goes to the queue; the next field opens at once, without labels or a repeat. A slot takes one task only. */
+  enterTask(field) {
+    this.create(field);
+    const ends = this.run(field.run).spot.kind === "slot";
+    this.reset(ends ? null : { ...field, text: "", labels: [], repeat: null, description: null });
+  }
+  /** The field becomes `field` (none: closed); the runs it stands on are held while it does. `sameShifts`: only its text or marks changed. */
+  reset(field, sameShifts = false) {
+    const old = this.session.field;
+    for (const run2 of runsOf(field)) this.hold(run2);
+    for (const run2 of runsOf(old)) this.release(run2);
+    this.session.field = field;
+    if (!sameShifts) this.shifts = null;
+    this.changed();
+  }
+  save(field) {
+    if (field.section) return this.createSection(field);
+    if (this.blank(field.text)) return;
+    if (field.rename) this.saveRename(field, field.rename);
+    else this.create(field);
+  }
+  /** Edits by the key the lists give the task when the job runs: the one read at the open may have gone stale. The task's own rule and labels, the same in the field, are left as the file has them. */
+  saveRename(field, { item: item2, home }) {
+    const own = item2.projects.map((p) => p.name);
+    const projects = field.projects === void 0 || sameProjects(own, field.projects) ? {} : { projects: field.projects };
+    const description = field.description != null && field.description !== (item2.description ?? "") ? field.description : null;
+    const draft = { text: field.text, placement: this.placement(field), ...!sameNames(field.labels, item2.labels.map((l) => l.name)) && { labels: field.labels }, ...!sameRule(field.repeat, item2.repeat) && { repeat: field.repeat }, ...projects, ...description !== null && { description } };
+    this.queue(home, { id: this.jobId(), kind: "rename", home, item: item2, draft });
+  }
+  /** `#### name` queued where the field stands; always at the top level. */
+  createSection(field) {
+    const name = field.text.trim();
+    const list = listSpot(this.run(field.run).spot);
+    if (name === "" || !list) return;
+    this.queue(field.run, { id: this.jobId(), kind: "section", run: field.run, name, column: list.column, place: list.place });
+  }
+  /** The renamed task's key as the lists show it now: the card at its place while that is still it. */
+  keyAt(home, item2) {
+    const run2 = this.run(home);
+    const list = run2 && listSpot(run2.spot);
+    if (!list) return item2.key;
+    const card = this.look.cards(list.column)[list.place.index];
+    return card && sameLine(card.key, item2.key) ? card.key : item2.key;
+  }
+  /** The field's text queued at its run, waiting under the cards until the lists show it written. */
+  create(field) {
+    const run2 = this.run(field.run);
+    const line = { text: field.text, labels: field.labels, repeat: field.repeat, level: listSpot(run2.spot)?.place.level ?? 0, projects: field.projects ?? [], description: typedDescription(field.description), ...field.placement && { placement: field.placement } };
+    run2.pending.push(line);
+    this.queue(field.run, { id: this.jobId(), kind: "create", run: field.run, line });
+  }
+  /** A job for `run`, which keeps following the cards that land until the job is done. */
+  queue(run2, job) {
+    this.hold(run2);
+    this.session.jobs.push(job);
+    this.queued(job);
+  }
+  jobId() {
+    return `j${this.session.next++}`;
+  }
+  /**
+   * The places at or past the created task's card move down, when `column` is to show it among `cards`. A key gone stale
+   * because another write or a sync landed between the create and this read finds no card: the field then stays where it
+   * is, as for a task put elsewhere.
+   */
+  landed(column, created, cards) {
+    const key = "key" in created ? created.key : created;
+    const id = "key" in created ? created.id : created.id;
+    const index = cards.findIndex((card) => {
+      const own = card.id ?? card.key.id;
+      return id !== void 0 && own !== void 0 ? own === id : samePlace(card.key, key) && sameLine(card.key, key);
+    });
+    if (index < 0) return;
+    for (const run2 of Object.values(this.session.runs)) {
+      const list = listSpot(run2.spot);
+      if (!list || list.column !== column || list.place.index < index) continue;
+      run2.spot = { ...list, place: { ...list.place, index: list.place.index + 1 } };
+    }
+  }
+  /** Right under a renamed task at its level, or its first subtask when it shows some: nothing may stand between a task and them. */
+  under(spot, item2) {
+    const { place } = spot;
+    const shown3 = item2.subtasks.length > 0 && !item2.collapsed;
+    return { ...spot, place: { ...place, index: place.index + 1, level: place.level + (shown3 ? 1 : 0) } };
+  }
+  /** The field's place a level deeper or shallower; null when the cards around forbid it, or the field does not move (a rename, a slot, a stack). */
+  shifted(delta) {
+    const field = this.session.field;
+    const list = field && listSpot(this.run(field.run).spot);
+    if (!field || field.rename || !list) return null;
+    return this.shiftedRun(field.run, this.look.cards(list.column), delta);
+  }
+  /** The run's place a level deeper or shallower, bound by `cards` with the texts entered there standing in before it. */
+  shiftedRun(id, cards, delta) {
+    const run2 = this.run(id);
+    const list = listSpot(run2.spot);
+    if (!list) return null;
+    const { place } = list;
+    const unwritten = run2.pending.map((line) => ({ level: line.level, group: place.group }));
+    const shown3 = [...cards.slice(0, place.index), ...unwritten, ...cards.slice(place.index)];
+    const shifted = shiftLevel(shown3, { ...place, index: place.index + unwritten.length }, delta);
+    return shifted && { ...place, level: shifted.level };
+  }
+  blank(text) {
+    return this.tasks.isBlank(text);
+  }
+  changed() {
+    this.emit(this.state);
+  }
+};
+function placeOfDrop2(result) {
+  switch (result.kind) {
+    case "list":
+      return { kind: "task", group: null, before: result.before };
+    case "group":
+      return { kind: "task", group: result.group, before: result.before };
+    case "nest":
+      return { kind: "subtask", parent: result.parent, before: result.before };
+    case "place":
+      return result.place ?? { kind: "task", group: null, before: null };
+    default:
+      return null;
+  }
+}
+function entryProject(link2, known) {
+  return entryProjects(namesOf(link2), known);
+}
+function entryProjects(links, known) {
+  const refs = links.flatMap((link2) => refOf(link2, known) ?? []);
+  return { page: projectPage([refs], known.map((project) => ({ project, depth: project.path.length - 1 }))), lit: links.length > 0 };
+}
+function namesOf(link2) {
+  return link2 === null ? [] : [link2];
+}
+function projectArg(projects) {
+  if (!projects || projects.length === 0) return null;
+  return projects.length === 1 ? projects[0] : projects;
+}
+function withDescription(args, line) {
+  if (!line.description) return args;
+  return [args[0], args[1], args[2], args[3], args[4] ?? null, args[5] ?? null, line.description];
+}
+function typedDescription(text) {
+  return text != null && text.trim() !== "" ? text : null;
+}
+function sameProjects(a, b) {
+  return a.length === b.length && a.every((name, i) => inProject(name, b[i]));
+}
+function isFolderRef(name, known) {
+  return name !== null && known.some((ref) => ref.folder && projectKey(ref.name) === projectKey(name));
+}
+function refOf(link2, known) {
+  if (link2 === null) return null;
+  const name = projectName(link2);
+  return known.find((ref) => projectKey(ref.name) === projectKey(name)) ?? { name, path: [name], note: null, canOpenNote: false, mark: true, folder: false };
+}
+function faced(rename3) {
+  const { item: item2, face } = rename3;
+  return face ? { ...item2, key: face, id: face.id ?? item2.id } : item2;
+}
+function runsOf(field) {
+  if (!field) return [];
+  return field.rename ? [field.run, field.rename.home] : [field.run];
+}
+function sameNames(a, b) {
+  return a.length === b.length && a.every((name, i) => name === b[i]);
+}
+
+// core/application/stackedRows.ts
+function stackedRows(wanted, room, least2) {
+  if (wanted.length === 0) return [];
+  const asked = wanted.map((height) => Math.max(height, least2));
+  if (asked.reduce((sum, height) => sum + height, 0) <= room) return asked;
+  const heights = [...asked];
+  let left = Math.max(room, least2 * asked.length);
+  const open = asked.map((_, i) => i).sort((a, b) => asked[a] - asked[b]);
+  while (open.length > 0) {
+    const share = left / open.length;
+    const first = open[0];
+    if (asked[first] > share) {
+      for (const i of open) heights[i] = share;
+      return heights;
+    }
+    heights[first] = asked[first];
+    left -= asked[first];
+    open.shift();
+  }
+  return heights;
+}
+function stackedLists(lists, room, fade) {
+  const wanted = lists.map((list) => list.wanted);
+  if (wanted.reduce((sum, height) => sum + height, 0) <= room) return wanted;
+  const least2 = lists.map((list) => Math.min(list.wanted, (list.stops[0] ?? list.wanted) + fade));
+  const heights = stackedRows(wanted, room, 0).map((height, i) => Math.max(least2[i], snapped(lists[i], height, fade)));
+  let left = room - heights.reduce((sum, height) => sum + height, 0);
+  for (; ; ) {
+    const steps = lists.map((list, i) => grown(list, heights[i], fade) - heights[i]);
+    const next = steps.reduce((best, step, i) => step > 0 && step <= left && (best < 0 || step < steps[best]) ? i : best, -1);
+    if (next < 0) return heights;
+    heights[next] += steps[next];
+    left -= steps[next];
+  }
+}
+function snapped(list, height, fade) {
+  if (height >= list.wanted) return list.wanted;
+  return list.stops.map((stop2) => stop2 + fade).filter((end) => end <= height && end < list.wanted).pop() ?? 0;
+}
+function grown(list, height, fade) {
+  const end = list.stops.map((stop2) => stop2 + fade).find((at) => at > height) ?? list.wanted;
+  return Math.min(end, list.wanted);
+}
+
+// core/application/listWidth.ts
+var LIST_WIDTHS = { min: 110, max: 280 };
+var DEFAULT_LIST_SHARE = 0.5;
+function listWidths(share, viewWidth, dividerWidth) {
+  const columns = viewWidth - dividerWidth;
+  const max = Math.max(LIST_WIDTHS.max, columns - LIST_WIDTHS.min);
+  return { width: Math.min(max, Math.max(LIST_WIDTHS.min, share * columns)), min: LIST_WIDTHS.min, max, center: columns / 2 };
+}
+function listShareOf(width, viewWidth, dividerWidth) {
+  return width / (viewWidth - dividerWidth);
+}
+function treeWidths(viewWidth, dividerWidth) {
+  return listWidths(0, viewWidth, dividerWidth);
+}
+var DIVIDER_SNAP = { distance: 8, slowSpeed: 0.08 };
+function dividerAt(wanted, widths, speed) {
+  const reachable = widths.center >= widths.min && widths.center <= widths.max;
+  const snapped2 = reachable && speed < DIVIDER_SNAP.slowSpeed && Math.abs(wanted - widths.center) <= DIVIDER_SNAP.distance;
+  const width = snapped2 ? widths.center : Math.round(wanted);
+  return { width: Math.min(widths.max, Math.max(widths.min, width)), snapped: snapped2 };
+}
+function allColumnsWidths(share, viewWidth, dividerWidth, lists = 3) {
+  const room = viewWidth - lists * dividerWidth;
+  const max = Math.max(LIST_WIDTHS.min, (room - LIST_WIDTHS.min) / lists);
+  const width = Math.min(max, Math.max(LIST_WIDTHS.min, share * room / (1 + (lists - 1) * share)));
+  return { width, min: LIST_WIDTHS.min, max, center: room / (lists + 1) };
+}
+function allColumnsShare(width, viewWidth, dividerWidth, lists = 3) {
+  const timeline = viewWidth - lists * dividerWidth - lists * width;
+  return width + timeline > 0 ? width / (width + timeline) : 0.5;
+}
+function allColumnsDividerAt(width, dividerWidth, lists = 3) {
+  return lists * width + (lists - 1) * dividerWidth;
+}
+function allColumnsWidthAt(at, dividerWidth, lists = 3) {
+  return (at - (lists - 1) * dividerWidth) / lists;
+}
+
+// core/application/dayLabels.ts
+var WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+var WORDS = { today: "Today", tomorrow: "Tomorrow", yesterday: "Yesterday" };
+function dayTitle(date, relation, today) {
+  if (relation !== "other") return WORDS[relation];
+  const { year, month, day } = partsOf(date);
+  const base = `${WEEKDAYS[weekdayOf(date)]}, ${day} ${MONTHS[month - 1]}`;
+  return year === partsOf(today).year ? base : `${base} ${year}`;
+}
+function dayMonth(date) {
+  const { month, day } = partsOf(date);
+  return `${day} ${MONTHS[month - 1]}`;
+}
+function dueLabel(date) {
+  const { month, day } = partsOf(date);
+  return { day: String(day), month: MONTHS[month - 1].toUpperCase() };
+}
+
+// core/application/projectsLift.ts
+function originOf(item2) {
+  if (item2.list === "done") return null;
+  if (item2.slot !== null) return "timeline";
+  if (item2.list === "now" || isSoon(item2.list) && item2.dueDate !== null) return "day";
+  return item2.list;
+}
+function liftedOf(item2) {
+  return { id: item2.id, list: item2.list, origin: originOf(item2) };
+}
+function dropOf(item2, from) {
+  return { key: item2.key, from, lifted: liftedOf(item2) };
+}
+
+// core/application/taskPlaces.ts
+function placeOfScreen(screen, today) {
+  if (screen.kind === "list") return { kind: screen.list };
+  return { kind: screen.date === today ? "today" : "day", date: screen.date };
+}
+function placeOfTask(section, task, open, today, boundary) {
+  if (!open) return { kind: "done" };
+  return placeOfScreen(taskScreen(section, dayOfTask(section, task, today, boundary)), today);
+}
+function funnelRank(place) {
+  const ranks = { inbox: "0", backlog: "1", soon: "2", soonFar: "21", soonNear: "22", today: "3", day: "4", done: "5" };
+  return "date" in place ? `${ranks[place.kind]}${place.date}` : ranks[place.kind];
+}
+
+// core/application/topicFilter.ts
+var TOPIC_PREFIX = "topic:";
+var NODE_AFTER = "|";
+function topicNode(topic, node) {
+  return `${TOPIC_PREFIX}${topic.run}${NODE_AFTER}${node ?? "all"}`;
+}
+function isTopicNode(filter) {
+  return typeof filter === "string" && filter.startsWith(TOPIC_PREFIX);
+}
+function baseNode(filter) {
+  if (!isTopicNode(filter)) return filter;
+  const at = filter.indexOf(NODE_AFTER);
+  return at < 0 ? "all" : filter.slice(at + 1);
+}
+function topicFound(filter, state) {
+  if (!isTopicNode(filter) || !state.topic) return null;
+  return new Set(state.topic.found.map((task) => task.id));
+}
+function topicShows(found) {
+  return (entry) => flatten([entry]).some((each) => found.has(each.id));
+}
+function topicStarted(state, text, ids, doc) {
+  const found = tasksOf(doc, ids);
+  const words = text.trim();
+  if (found.length === 0 || words === "") return topicCleared(state);
+  return { ...state, topic: { text: words, run: (state.topic?.run ?? 0) + 1, found } };
+}
+function topicCleared(state) {
+  if (state.topic === void 0) return state;
+  const { topic: _gone, ...rest } = state;
+  return rest;
+}
+function topicFollowed(state, before, after) {
+  if (!state.topic) return state;
+  const old = new Set(flatten(before.allTasks()).map((entry) => entry.id));
+  const made = flatten(after.allTasks()).filter((entry) => !old.has(entry.id));
+  const known = new Set(state.topic.found.map((task) => task.id));
+  const joined2 = [...state.topic.found, ...made.filter((entry) => !known.has(entry.id)).map(taskOf)];
+  return withFound(state, linesIn(joined2, after));
+}
+function topicLines(state, doc) {
+  return state.topic ? withFound(state, linesIn(state.topic.found, doc)) : state;
+}
+function topicRestored(state, doc) {
+  if (!state.topic) return state;
+  const lines = new Set(state.topic.found.map((task) => task.line));
+  const found = flatten(doc.allTasks()).filter((entry) => lines.has(lineOf(entry))).map(taskOf);
+  if (found.length === 0) return topicCleared(state);
+  return withFound(state, found);
+}
+function withFound(state, found) {
+  const topic = state.topic;
+  const same3 = found.length === topic.found.length && found.every((task, i) => task.id === topic.found[i].id && task.line === topic.found[i].line);
+  return same3 ? state : { ...state, topic: { ...topic, found } };
+}
+function linesIn(found, doc) {
+  const all2 = new Map(flatten(doc.allTasks()).map((entry) => [entry.id, entry]));
+  return found.map((task) => {
+    const entry = all2.get(task.id);
+    return entry ? taskOf(entry) : task;
+  });
+}
+function tasksOf(doc, ids) {
+  const wanted = new Set(ids);
+  return flatten(doc.allTasks()).filter((entry) => wanted.has(entry.id)).map(taskOf);
+}
+function taskOf(entry) {
+  return { id: entry.id, line: lineOf(entry) };
+}
+function lineOf(entry) {
+  return entry.raw.trim();
+}
+
+// core/application/projectsScreen.ts
+var PROJECTS_WORDS = {
+  all: "All",
+  none: NO_PROJECT,
+  done: "Done",
+  today: "Today",
+  byProject: "By project",
+  byStage: "By stage",
+  noTasks: "No tasks",
+  rename: "Rename",
+  note: "Note",
+  attach: "Attach note…",
+  detach: "Detach",
+  folder: "Folder",
+  folderReason: "Has tasks of its own",
+  deleteProject: "Delete project",
+  deleteMessage: "Its tasks stay; they just lose this project.",
+  deleteConfirm: "Delete",
+  deleteCancel: "Cancel"
+};
+var PROJECT_PREFIX = "project:";
+function projectNodeOf(name) {
+  return `${PROJECT_PREFIX}${name}`;
+}
+function projectOfNode(node) {
+  const base = baseNode(node);
+  return base.startsWith(PROJECT_PREFIX) ? base.slice(PROJECT_PREFIX.length) : null;
+}
+function sameNode(a, b) {
+  const x = projectOfNode(a);
+  const y = projectOfNode(b);
+  return x !== null && y !== null ? projectKey(x) === projectKey(y) : a === b;
+}
+function tasksOf2(doc) {
+  return doc.allTasks();
+}
+function shownOf(input, doc) {
+  const all2 = tasksOf2(doc);
+  return input.shows ? all2.filter(input.shows) : all2;
+}
+function counts(entry) {
+  return isOpen(entry.task.status) ? entry.section !== "done" : true;
+}
+var statusesOf = /* @__PURE__ */ new WeakMap();
+function projectStatuses(tree, doc) {
+  const ofDoc = statusesOf.get(doc) ?? /* @__PURE__ */ new WeakMap();
+  statusesOf.set(doc, ofDoc);
+  const known = ofDoc.get(tree);
+  if (known) return known;
+  const byProject = tasksByProject(doc);
+  const statuses = /* @__PURE__ */ new Map();
+  const visit = (node) => {
+    const children = node.children.map(visit);
+    const key = projectKey(node.name);
+    const own = byProject.get(key) ?? [];
+    const total = own.length + children.reduce((sum, child) => sum + child.tasks, 0);
+    const status = own.some((e) => isOpen(e.task.status)) || children.some((c) => c.status === "active") ? "active" : total === 0 || children.some((c) => c.status !== "done") ? "waiting" : "done";
+    statuses.set(key, status);
+    return { status, tasks: total };
+  };
+  tree.roots.forEach(visit);
+  ofDoc.set(tree, statuses);
+  return statuses;
+}
+function tasksByProject(doc) {
+  const byProject = /* @__PURE__ */ new Map();
+  for (const entry of tasksOf2(doc)) {
+    if (!counts(entry)) continue;
+    for (const key of new Set(entry.task.projects.map(projectKey))) {
+      const own = byProject.get(key);
+      if (own) own.push(entry);
+      else byProject.set(key, [entry]);
+    }
+  }
+  return byProject;
+}
+function subprojectsOn(state) {
+  return state.subprojects !== false;
+}
+function selectedNode(state, tree) {
+  return chosenNode(state, tree) ?? "all";
+}
+function chosenNode(state, tree) {
+  return filterNode(state.selected, tree);
+}
+function filterNode(node, tree) {
+  const base = node === null || node === void 0 ? node : baseNode(node);
+  return base === "all" ? null : nodeIn(base, tree);
+}
+function nodeIn(filter, tree) {
+  if (filter === null || filter === void 0) return null;
+  const node = baseNode(filter);
+  const name = projectOfNode(node);
+  if (name === null) return node === "all" || node === "none" || node === "done" ? node : null;
+  const found = tree.find(name);
+  return found ? projectNodeOf(found.node.name) : null;
+}
+function isFolded(state, name) {
+  return (state.folded ?? []).some((node) => sameNode(node, projectNodeOf(name)));
+}
+function projectsView(input) {
+  const { tree, state } = input;
+  const statuses = input.doc ? projectStatuses(tree, input.doc) : /* @__PURE__ */ new Map();
+  const statusOf3 = (name2) => statuses.get(projectKey(name2)) ?? "waiting";
+  const fixed = input.node === void 0 ? null : nodeIn(input.node, tree);
+  const selected2 = fixed ?? selectedNode(state, tree);
+  const rows = treeRows(tree, state, selected2, statusOf3, (node) => input.doc !== null && nodeReorders(node, statusOf3), hasLooseOpen(input.doc));
+  const parts = input.doc ? sectionsOf(input, input.doc, selected2, statusOf3) : [];
+  const name = projectOfNode(selected2);
+  const placed2 = name === null ? null : tree.find(name);
+  return {
+    rows,
+    selected: selected2,
+    title: placed2 ? placed2.node.name : selected2 === "none" ? PROJECTS_WORDS.none : selected2 === "done" ? PROJECTS_WORDS.done : PROJECTS_WORDS.all,
+    menu: placed2 ? projectMenu(refOfPlaced(placed2, false), input.doc !== null && hasOwnTasks(input.doc, placed2.node.name)) : null,
+    sections: parts,
+    newTask: selected2 === "done" || placed2 !== null && (placed2.node.folder || statusOf3(placed2.node.name) === "done") ? null : inInbox(placed2?.node.name ?? null),
+    emptyLabel: PROJECTS_WORDS.noTasks,
+    missing: input.doc === null,
+    reorders: input.doc !== null && nodeReorders(selected2, statusOf3)
+  };
+}
+function panelRows(tree, doc, state) {
+  const statuses = doc ? projectStatuses(tree, doc) : /* @__PURE__ */ new Map();
+  const statusOf3 = (name) => statuses.get(projectKey(name)) ?? "waiting";
+  return treeRows(tree, state, selectedNode(state, tree), statusOf3, (node) => doc !== null && nodeReorders(node, statusOf3), hasLooseOpen(doc));
+}
+function hasLooseOpen(doc) {
+  return doc !== null && tasksOf2(doc).some((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
+}
+function nodeHeader(filter, tree, doc) {
+  const node = baseNode(filter);
+  const name = projectOfNode(node);
+  const placed2 = name === null ? null : tree.find(name);
+  if (!placed2) return { title: node === "none" ? PROJECTS_WORDS.none : node === "done" ? PROJECTS_WORDS.done : PROJECTS_WORDS.all, menu: null, project: null, closed: node === "done" };
+  const done = doc !== null && projectStatuses(tree, doc).get(projectKey(placed2.node.name)) === "done";
+  return {
+    title: placed2.node.name,
+    menu: projectMenu(refOfPlaced(placed2, false), doc !== null && hasOwnTasks(doc, placed2.node.name)),
+    project: placed2.node.folder || done ? null : placed2.node.name,
+    closed: done
+  };
+}
+function cleared(state) {
+  if (state.selected === void 0) return state;
+  const { selected: _gone, ...rest } = state;
+  return rest;
+}
+function everyFilterCleared(state) {
+  return topicCleared(cleared(state));
+}
+function filterCleared(state) {
+  return state.topic ? topicCleared(state) : cleared(state);
+}
+function nodeReorders(node, statusOf3) {
+  const name = projectOfNode(node);
+  return node !== "done" && !(name !== null && statusOf3(name) === "done");
+}
+function projectMenu(project, ownTasks) {
+  const locked = !project.folder && ownTasks;
+  return {
+    project,
+    renameLabel: PROJECTS_WORDS.rename,
+    noteLabel: PROJECTS_WORDS.note,
+    note: project.note === null ? null : { link: project.note, name: projectName(project.note.split("|")[0].split("#")[0]) },
+    attachLabel: PROJECTS_WORDS.attach,
+    detachLabel: PROJECTS_WORDS.detach,
+    folder: { label: PROJECTS_WORDS.folder, on: project.folder, disabled: locked, reason: locked ? PROJECTS_WORDS.folderReason : null },
+    delete: {
+      label: PROJECTS_WORDS.deleteProject,
+      title: `Delete “${project.name}”?`,
+      message: PROJECTS_WORDS.deleteMessage,
+      confirm: PROJECTS_WORDS.deleteConfirm,
+      cancel: PROJECTS_WORDS.deleteCancel,
+      destructive: true
+    }
+  };
+}
+function inInbox(project) {
+  return { place: { kind: "list", list: "inbox", group: null, before: null }, project };
+}
+function treeRows(tree, state, selected2, statusOf3, reorders, looseOpen) {
+  const row = (fields) => ({ ...fields, opensOnHover: fields.acceptsTask && !fields.selected && reorders(fields.node) });
+  const rows = [row(fixedRow("all", PROJECTS_WORDS.all, selected2, false, false))];
+  const walk = (nodes, path, depth, done) => {
+    for (const node of nodes) {
+      if (statusOf3(node.name) === "done" !== done) continue;
+      const branch = node.children.filter((child) => statusOf3(child.name) === "done" === done);
+      const folded2 = branch.length > 0 && isFolded(state, node.name);
+      const own = [...path, node.name];
+      const status = statusOf3(node.name);
+      rows.push(row({
+        node: projectNodeOf(node.name),
+        kind: "project",
+        title: node.name,
+        depth,
+        tile: depth === 0,
+        waiting: status === "waiting",
+        muted: status !== "active",
+        status,
+        selected: sameNode(selected2, projectNodeOf(node.name)),
+        hasBranch: branch.length > 0,
+        folded: folded2,
+        project: refOfPlaced({ node, path: own }, false),
+        acceptsTask: !node.folder,
+        canLift: !done,
+        unfoldsOnHover: folded2
+      }));
+      if (!folded2) walk(node.children, own, depth + 1, done);
+    }
+  };
+  walk(tree.roots, [], 0, false);
+  rows.push(row({ ...fixedRow("none", PROJECTS_WORDS.none, selected2, false, true), muted: !looseOpen }));
+  const doneTops = doneRoots(tree, statusOf3);
+  const open = state.doneOpen === true;
+  rows.push(row({ ...fixedRow("done", PROJECTS_WORDS.done, selected2, doneTops.length > 0, false), folded: doneTops.length > 0 && !open }));
+  if (open) for (const top of doneTops) walkDone(top, rows, state, selected2, statusOf3, 1, row);
+  return rows;
+}
+function doneRoots(tree, statusOf3) {
+  return tree.all().filter((placed2) => {
+    if (statusOf3(placed2.node.name) !== "done") return false;
+    const parent = placed2.path.length > 1 ? placed2.path[placed2.path.length - 2] : null;
+    return parent === null || statusOf3(parent) !== "done";
+  });
+}
+function walkDone(placed2, rows, state, selected2, statusOf3, depth, row) {
+  const { node, path } = placed2;
+  const folded2 = node.children.length > 0 && isFolded(state, node.name);
+  rows.push(row({
+    node: projectNodeOf(node.name),
+    kind: "project",
+    title: node.name,
+    depth,
+    tile: false,
+    waiting: false,
+    muted: true,
+    status: statusOf3(node.name),
+    selected: sameNode(selected2, projectNodeOf(node.name)),
+    hasBranch: node.children.length > 0,
+    folded: folded2,
+    project: refOfPlaced(placed2, false),
+    acceptsTask: !node.folder,
+    canLift: false,
+    unfoldsOnHover: folded2
+  }));
+  if (!folded2) for (const child of node.children) walkDone({ node: child, path: [...path, child.name] }, rows, state, selected2, statusOf3, depth + 1, row);
+}
+function fixedRow(node, title, selected2, hasBranch, acceptsTask) {
+  return { node, kind: node, title, depth: 0, tile: true, waiting: false, muted: node !== "all", status: null, selected: selected2 === node, hasBranch, folded: false, project: null, acceptsTask, canLift: false, unfoldsOnHover: false };
+}
+var STAGE_ORDER = ["inbox", "backlog", "soon", "soonFar", "soonNear", "today", "done"];
+function stageOf(entry) {
+  if (!isOpen(entry.task.status) || entry.section === "done") return "done";
+  return entry.section === "now" ? "today" : entry.section;
+}
+function stageMark(entry, today, boundary) {
+  const place = placeOfTask(entry.section, entry.task, stageOf(entry) !== "done", today, boundary);
+  if (place.kind === "day") return { kind: "date", date: place.date, label: dueLabel(place.date) };
+  return { kind: place.kind };
+}
+function menuFromOf(entry) {
+  if (entry.section === "now") return "day";
+  return entry.section;
+}
+function tasksNaming(input, doc, name, closed) {
+  return shownOf(input, doc).filter((entry) => namesProject(entry.task.projects, name) && (closed ? stageOf(entry) === "done" : stageOf(entry) !== "done"));
+}
+function byStage(entries) {
+  const rank = (entry) => STAGE_ORDER.indexOf(stageOf(entry));
+  return entries.map((entry, i) => ({ entry, i })).sort((a, b) => rank(a.entry) - rank(b.entry) || a.i - b.i).map(({ entry }) => entry);
+}
+function cardOf2(input, entry, from) {
+  const item2 = input.item(entry);
+  return {
+    item: item2,
+    stage: stageMark(entry, input.today, input.boundary),
+    from,
+    drop: dropOf(item2, from),
+    menuFrom: menuFromOf(entry),
+    canDrop: item2.open
+  };
+}
+function sectionsOf(input, doc, selected2, statusOf3) {
+  const name = projectOfNode(selected2);
+  const placed2 = name === null ? null : input.tree.find(name);
+  if (placed2) return projectSections(input, doc, placed2, statusOf3);
+  if (selected2 === "done") return doneSections(input, doc, statusOf3);
+  if (selected2 === "none") {
+    const loose = shownOf(input, doc).filter((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
+    return shown2([part("none", null, [], 0, byStage(loose).map((e) => cardOf2(input, e, null)), inInbox(null))], true);
+  }
+  return allSections(input, doc, statusOf3);
+}
+function allSections(input, doc, statusOf3) {
+  const open = shownOf(input, doc).filter((entry) => stageOf(entry) !== "done");
+  const tops = input.tree.roots.filter((node) => statusOf3(node.name) !== "done").map((node) => input.tree.find(node.name));
+  const parts = tops.map((top) => {
+    const branch = input.tree.all().filter((p) => p.path.length >= 1 && projectKey(p.path[0]) === projectKey(top.node.name) && statusOf3(p.node.name) !== "done").map((p) => p.node.name);
+    const cards = byStage(open.filter((entry) => branch.some((name) => namesProject(entry.task.projects, name)))).map((entry) => {
+      const by = entry.task.projects.find((p) => namesProject(branch, p));
+      return cardOf2(input, entry, by === void 0 ? top.node.name : input.tree.find(by)?.node.name ?? by);
+    });
+    return projectPart(`project:${top.node.name}`, top, top.path, 0, cards, inInbox(top.node.name));
+  });
+  const loose = byStage(open.filter((entry) => entry.task.projects.length === 0)).map((e) => cardOf2(input, e, null));
+  return shown2([...parts, part("none", PROJECTS_WORDS.none, [], 0, loose, inInbox(null))], true);
+}
+function projectHistory(input, node) {
+  const name = projectOfNode(node);
+  const placed2 = name === null ? null : input.tree.find(name);
+  if (!placed2 || !input.doc) return [];
+  const statuses = projectStatuses(input.tree, input.doc);
+  const statusOf3 = (project) => statuses.get(projectKey(project)) ?? "waiting";
+  if (statusOf3(placed2.node.name) === "done") return [];
+  return projectSections(input, input.doc, placed2, statusOf3, true);
+}
+function projectSections(input, doc, placed2, statusOf3, history = false) {
+  const closed = history || statusOf3(placed2.node.name) === "done";
+  const top = placed2.path.length;
+  const whole = subprojectsOn(input.state) || placed2.node.folder;
+  const branch = whole ? input.tree.all().filter((p) => p.path.length > top && p.path.slice(0, top).every((n, i) => projectKey(n) === projectKey(placed2.path[i])) && (closed || statusOf3(p.node.name) !== "done")) : [];
+  const write = (project) => closed ? null : inInbox(project);
+  const own = projectPart(OWN, { ...placed2, title: null }, [], 0, byStage(tasksNaming(input, doc, placed2.node.name, closed)).map((e) => cardOf2(input, e, placed2.node.name)), write(placed2.node.name));
+  const subs = branch.map((p) => projectPart(`project:${p.node.name}`, p, p.path.slice(top), p.path.length - top, byStage(tasksNaming(input, doc, p.node.name, closed)).map((e) => cardOf2(input, e, p.node.name)), write(p.node.name)));
+  return shown2([own, ...subs], !closed);
+}
+function doneSections(input, doc, statusOf3) {
+  const done = input.tree.all().filter((p) => statusOf3(p.node.name) === "done");
+  return shown2(done.map((p) => part(`project:${p.node.name}`, p.node.name, p.path, p.path.length, tasksNaming(input, doc, p.node.name, true).map((e) => cardOf2(input, e, p.node.name)), null)), false);
+}
+var OWN = "own";
+function part(key, title, path, depth, cards, newTask2, takes2 = true) {
+  const drawn = cards.map((card) => ({ id: `${key}/${card.item.id}`, ...card }));
+  const rows = drawn.flatMap((card) => [{ id: card.id, item: card.item, level: 0, card, drop: card.drop }, ...subtaskRows(key, card.item, 1, card.from)]);
+  const header = title !== null;
+  return { key, group: header ? key : null, title, header, opens: header, takes: takes2, empty: drawn.length === 0, plate: false, path, depth, cards: drawn, rows, newTask: newTask2 };
+}
+function projectPart(key, placed2, path, depth, cards, newTask2) {
+  const { folder, name } = placed2.node;
+  if (folder && cards.length === 0) return null;
+  return part(key, placed2.title === null ? null : name, path, depth, cards, folder ? null : newTask2, !folder);
+}
+function subtaskRows(key, item2, level, from) {
+  if (item2.collapsed) return [];
+  return item2.subtasks.flatMap((sub) => [{ id: `${key}/${sub.id}`, item: sub, level, card: null, drop: dropOf(sub, from) }, ...subtaskRows(key, sub, level + 1, from)]);
+}
+function shown2(sections, open) {
+  const parts = sections.filter((s) => s !== null);
+  const kept = open ? parts : parts.filter((s) => !s.empty);
+  const untitledAbove = (i) => kept.slice(0, i).some((s) => !s.header && s.takes);
+  return kept.map((s, i) => ({ ...s, plate: s.empty && (s.header || kept.length === 1), opens: s.header && !untitledAbove(i) }));
+}
+function tapped(state, tree, node) {
+  if (node === "all") return cleared(state);
+  const selected2 = chosenNode(state, tree);
+  if (selected2 === null || !sameNode(selected2, node)) return { ...state, selected: node };
+  if (node === "done") return { ...state, doneOpen: !(state.doneOpen ?? false) };
+  const name = projectOfNode(node);
+  if (name === null || !tree.find(name)?.node.children.length) return state;
+  return withFold(state, name, !isFolded(state, name));
+}
+function picked(state, tree, node, wide) {
+  const next = tapped(state, tree, node);
+  const chose = next.selected !== state.selected || node === "all";
+  return !wide && chose && next.panelOpen ? { ...next, panelOpen: false } : next;
+}
+function unfolded2(state, node) {
+  if (node === "done") return state.doneOpen ? state : { ...state, doneOpen: true };
+  const name = projectOfNode(node);
+  return name === null || !isFolded(state, name) ? state : withFold(state, name, false);
+}
+function hovered(state, tree, doc, rows, node) {
+  const row = rows.find((r) => sameNode(r.node, node));
+  if (!row) return state;
+  const open = row.unfoldsOnHover ? unfolded2(state, row.node) : state;
+  return row.opensOnHover ? selected(open, tree, doc, row.node) : open;
+}
+function selected(state, tree, doc, node) {
+  if (node === "all") return cleared(state);
+  const name = projectOfNode(node);
+  const found = name === null ? null : tree.find(name);
+  if (name !== null && !found) return state;
+  let next = { ...state, selected: found ? projectNodeOf(found.node.name) : node };
+  if (!found) return next;
+  for (const above of found.path.slice(0, -1)) next = withFold(next, above, false);
+  if (doc && projectStatuses(tree, doc).get(projectKey(found.node.name)) === "done") next = { ...next, doneOpen: true };
+  return next;
+}
+function withFold(state, name, folded2) {
+  const others = (state.folded ?? []).filter((node) => !sameNode(node, projectNodeOf(name)));
+  return { ...state, folded: folded2 ? [...others, projectNodeOf(name)] : others };
+}
+function renamedIn(state, from, to) {
+  const carry = (node) => sameNode(node, projectNodeOf(from)) ? projectNodeOf(to) : node;
+  return { ...state, ...state.selected !== void 0 && { selected: carry(state.selected) }, ...state.folded && { folded: state.folded.map(carry) } };
+}
+function liveRows(rows, lifted2) {
+  const none2 = rows.findIndex((row) => row.kind === "none");
+  const end = none2 < 0 ? rows.length : none2;
+  const kept = [];
+  let skipping = null;
+  for (let i = 0; i < end; i++) {
+    const row = rows[i];
+    if (row.kind !== "project") continue;
+    if (skipping !== null && row.depth > skipping) continue;
+    skipping = null;
+    if (lifted2 && sameNode(row.node, lifted2)) {
+      skipping = row.depth;
+      continue;
+    }
+    kept.push({ row, index: i });
+  }
+  return { rows: kept.map((k) => k.row), at: (gap) => kept.filter((k) => k.index < Math.min(gap, end)).length };
+}
+function projectsLevels(rows, gap, lifted2) {
+  const live = liveRows(rows, lifted2);
+  const i = live.at(gap);
+  const above = live.rows[i - 1];
+  const below = live.rows[i];
+  return { min: below ? below.depth : 0, max: above ? above.depth + 1 : 0 };
+}
+function projectsGap(rows, gap, depth, lifted2) {
+  const live = liveRows(rows, lifted2);
+  const i = live.at(gap);
+  const { min, max } = projectsLevels(rows, gap, lifted2);
+  const level = Math.max(min, Math.min(max, Math.round(depth)));
+  let parent = null;
+  for (let k = i - 1; k >= 0 && level > 0; k--) {
+    if (live.rows[k].depth === level - 1) {
+      parent = live.rows[k].title;
+      break;
+    }
+  }
+  const below = live.rows[i];
+  const place = { parent, before: below && below.depth === level ? below.title : null };
+  const now = lifted2 ? standing(rows, lifted2) : null;
+  return { place, depth: level, moves: now === null || now.parent !== place.parent || now.before !== place.before };
+}
+function standing(rows, node) {
+  const end = rows.findIndex((row) => row.kind === "none");
+  const tree = rows.slice(0, end < 0 ? rows.length : end).filter((row) => row.kind === "project");
+  const at = tree.findIndex((row) => sameNode(row.node, node));
+  if (at < 0) return null;
+  const depth = tree[at].depth;
+  const parent = depth === 0 ? null : tree.slice(0, at).reverse().find((row) => row.depth === depth - 1)?.title ?? null;
+  const next = tree.slice(at + 1).find((row) => row.depth <= depth);
+  return { parent, before: next && next.depth === depth ? next.title : null };
+}
+var PROJECTS_HOVER_MS = 600;
+var PROJECTS_INDENT = 12;
+function projectsDrop(rows, gap, shift, lifted2) {
+  const own = lifted2 ? rows.find((row) => sameNode(row.node, lifted2))?.depth : void 0;
+  const live = liveRows(rows, lifted2);
+  const above = live.rows[live.at(gap) - 1];
+  const base = own ?? above?.depth ?? 0;
+  return projectsGap(rows, gap, base + Math.round(shift / PROJECTS_INDENT), lifted2);
+}
+
+// core/application/viewModes.ts
+var VIEW_WORDS = {
+  twoColumns: "Two columns",
+  columns: "Columns",
+  allColumns: "All columns",
+  rows: "Rows",
+  byProject: "By project"
+};
+var SUBPROJECTS_WORD = "Subprojects";
+var ICONS = { twoColumns: "columns-2", allColumns: "columns-4", rows: "rows-3", byProject: "folder-tree" };
+var ROW_LISTS = ["inbox", "backlog", "soon", "day"];
+var SPLIT_ROW_LISTS = ["inbox", "backlog", "soonFar", "soonNear", "day"];
+function rowLists(split3) {
+  return split3 ? SPLIT_ROW_LISTS : ROW_LISTS;
+}
+function offered(ask) {
+  const rows = ask.rows ? ["rows"] : [];
+  if (ask.note) return [...rows, "byProject"];
+  return ["twoColumns", ...ask.wide ? ["allColumns"] : [], ...rows, "byProject"];
+}
+function defaultMode(ask) {
+  return ask.note ? offered(ask)[0] : "twoColumns";
+}
+function keptMode(state, ask) {
+  return ask.note ? state.noteView : state.view;
+}
+function viewContext(node, mode, note, subprojects = true) {
+  const base = note ? ["note", mode] : ["screen", node, mode];
+  return JSON.stringify(subprojects ? base : [...base, "own"]);
+}
+function viewPlates(node, mode, split3 = false) {
+  const plate = node !== null || mode === "rows" ? PROJECTS_WORDS.noTasks : null;
+  const parts = split3 ? { soonFar: plate, soonNear: plate } : {};
+  return { inbox: plate, backlog: plate, soon: plate, ...parts, day: plate };
+}
+function viewChoice(state, ask) {
+  const modes = offered(ask);
+  const kept = keptMode(state, ask);
+  const chosen = kept !== void 0 && modes.includes(kept) ? kept : defaultMode(ask);
+  const mode = ask.closed && ask.node !== null ? "byProject" : chosen;
+  const label = (m) => m === "twoColumns" && !ask.wide ? VIEW_WORDS.columns : VIEW_WORDS[m];
+  const options = modes.map((m) => ({ mode: m, label: label(m), icon: ICONS[m], checked: m === chosen }));
+  const plates = viewPlates(ask.node, mode, ask.split === true);
+  const ribbon = mode === "twoColumns" && !ask.note;
+  const subprojects = ask.branches ? { label: SUBPROJECTS_WORD, checked: subprojectsOn(state) } : null;
+  return {
+    mode,
+    chosen,
+    modes: options,
+    icon: ICONS[chosen],
+    wheel: mode === "twoColumns",
+    ribbon,
+    source: mode === "byProject" ? "projectsScreen" : "screen",
+    rows: mode === "rows" ? rowLists(ask.split === true) : [],
+    emptyLabel: PROJECTS_WORDS.noTasks,
+    plates,
+    layout: viewLayout(mode, ask.note, ask.title, ask.split === true),
+    context: viewContext(ask.node, mode, ask.note, subprojects?.checked ?? true),
+    subprojects
+  };
+}
+function firstViewOf(state, wide, note, title, branches, rows, split3 = false) {
+  const chosen = note ? "note" : state.selected === void 0 || state.selected === "all" ? null : state.selected;
+  const node = !note && state.topic ? topicNode(state.topic, chosen) : chosen;
+  return viewChoice(state, { node, closed: chosen === "done", wide, note, title, branches: !note && branches, rows, split: split3 });
+}
+function toggledSubprojects(state) {
+  return { ...state, subprojects: !subprojectsOn(state) };
+}
+function withMode(state, mode) {
+  const { filteredView: _old, ...rest } = state;
+  return { ...rest, view: mode };
+}
+function viewEntryLists(mode, spot, split3 = false) {
+  if (mode === "byProject") return ["projects"];
+  if (mode === "twoColumns") return shownLists(spot === "done" ? "inbox" : placeOfSplit(spot, split3), split3);
+  return rowLists(split3);
+}
+
+// core/application/viewLayout.ts
+function soonColumns(split3) {
+  return split3 ? ["soonFar", "soonNear"] : ["soon"];
+}
+function viewLayout(mode, note, title, split3 = false) {
+  const of = (lists) => lists.map((list) => ({ list, title: title(list) }));
+  const timeline = note ? [] : [{ id: "timeline", lists: [], width: "rest" }];
+  const lead = note ? "rest" : "list";
+  const still = { mode, swipe: "none", divider: !note };
+  const soon = (width) => soonColumns(split3).map((list) => ({ id: list, lists: of([list]), width }));
+  if (mode === "twoColumns") {
+    return {
+      mode,
+      swipe: "pages",
+      divider: true,
+      stack: null,
+      columns: [{ id: "inbox", lists: of(["inbox", "backlog"]), width: "half" }, ...soon("half"), { id: "day", lists: of(["day"]), width: "list" }, ...timeline]
+    };
+  }
+  if (mode === "allColumns") {
+    return {
+      ...still,
+      stack: null,
+      columns: [{ id: "inbox", lists: of(["inbox", "backlog"]), width: "list" }, ...soon("list"), { id: "day", lists: of(["day"]), width: "list" }, ...timeline]
+    };
+  }
+  const rows = rowLists(split3);
+  if (mode === "rows") return { ...still, stack: { lists: rows, scrolls: !note }, columns: [{ id: "rows", lists: of(rows), width: lead }, ...timeline] };
+  return { ...still, stack: null, columns: [{ id: "projects", lists: [{ list: "projects", title: null }], width: lead }, ...timeline] };
+}
+function layoutWidths(layout, share, viewWidth, dividerWidth) {
+  if (layout.swipe === "pages") return null;
+  if (!layout.divider) return { widths: layout.columns.map(() => viewWidth / layout.columns.length), divider: null };
+  if (layout.mode === "allColumns") {
+    const lists = layout.columns.length - 1;
+    const all2 = allColumnsWidths(share, viewWidth, dividerWidth, lists);
+    const at = (width) => allColumnsDividerAt(width, dividerWidth, lists);
+    return {
+      widths: [...Array(lists).fill(all2.width), Math.max(0, viewWidth - lists * dividerWidth - lists * all2.width)],
+      divider: { width: at(all2.width), min: at(all2.min), max: at(all2.max), center: at(all2.center) }
+    };
+  }
+  const list = listWidths(share, viewWidth, dividerWidth);
+  return { widths: [list.width, viewWidth - dividerWidth - list.width], divider: list };
+}
+function layoutShareAt(layout, at, viewWidth, dividerWidth) {
+  if (layout.swipe === "pages" || !layout.divider) return null;
+  if (layout.mode === "allColumns") {
+    const lists = layout.columns.length - 1;
+    return allColumnsShare(allColumnsWidthAt(at, dividerWidth, lists), viewWidth, dividerWidth, lists);
+  }
+  return listShareOf(at, viewWidth, dividerWidth);
+}
+
+// core/application/projectsCarry.ts
+function panelReason(state) {
+  if (state.panelOpen === true) return "button";
+  if (state.carry?.revealed === true) return "carry";
+  if (state.naming === true) return "naming";
+  return null;
+}
+function carryStarted(state, start2, wide, tree) {
+  const carry = { keys: start2.keys, ...start2.cards && { cards: start2.cards }, ...start2.plus && { plus: true }, under: chosenNode(state, tree), wide };
+  return { ...state, carry };
+}
+function sameNode2(a, b) {
+  const x = projectOfNode(a);
+  const y = projectOfNode(b);
+  return x !== null && y !== null ? projectKey(x) === projectKey(y) : a === b;
+}
+function least(a, b) {
+  return a === null ? b : b === null ? a : Math.min(a, b);
+}
+function carriedAt(state, at, now, tree, doc) {
+  const carry = state.carry;
+  if (!carry) return { state, wait: null };
+  let next = state;
+  let wait = null;
+  let edgeSince;
+  let revealed = carry.revealed === true;
+  const carries2 = carry.keys.length > 0 || carry.plus === true;
+  if (at.edge && !carry.wide && carries2 && panelReason(state) === null) {
+    const since = carry.edgeSince ?? now;
+    if (now - since >= PROJECTS_HOVER_MS) revealed = true;
+    else {
+      edgeSince = since;
+      wait = PROJECTS_HOVER_MS - (now - since);
+    }
+  }
+  next = { ...next, carry: { ...withoutTimes(carry), ...revealed && { revealed: true }, ...edgeSince !== void 0 && { edgeSince } } };
+  const shows = panelReason(next) !== null;
+  if (at.node === null || !shows) return { state: next, wait };
+  const rows = panelRows(tree, doc, next);
+  const row = rows.find((r) => sameNode2(r.node, at.node));
+  const acts = row !== void 0 && (row.unfoldsOnHover || carry.plus !== true && row.opensOnHover);
+  const over = carry.over && sameNode2(carry.over.node, at.node) ? carry.over : { node: at.node, since: now, done: false };
+  if (!over.done && acts) {
+    if (now - over.since >= PROJECTS_HOVER_MS) {
+      const moved3 = carry.plus === true ? unfolded2(next, row.node) : hovered(next, tree, doc, rows, row.node);
+      return { state: { ...moved3, carry: { ...moved3.carry, over: { ...over, done: true } } }, wait };
+    }
+    wait = least(wait, PROJECTS_HOVER_MS - (now - over.since));
+  }
+  return { state: { ...next, carry: { ...next.carry, over } }, wait };
+}
+function withoutTimes(carry) {
+  const { edgeSince: _edge, over: _over, revealed: _revealed, ...rest } = carry;
+  return rest;
+}
+function carryEnded(state, how, tree, doc) {
+  const carry = state.carry;
+  const { carry: _gone, ...rest } = state;
+  let next = how === "naming" ? { ...rest, naming: true } : rest;
+  if (!carry || how !== "nowhere") return next;
+  const now = chosenNode(next, tree);
+  if (carry.under === null) return now === null ? next : cleared(next);
+  if (now !== null && sameNode2(now, carry.under)) return next;
+  next = selected(next, tree, doc, carry.under);
+  return next;
+}
+function gestureGone(state) {
+  if (state.carry === void 0 && state.naming === void 0) return state;
+  const { carry, naming: _naming, selected: now, ...rest } = state;
+  const under = carry ? carry.under : now ?? null;
+  return under === null ? rest : { ...rest, selected: under };
+}
+function endsSelection(end) {
+  return end === "dropped";
+}
+function nameEnded(state) {
+  if (state.naming !== true) return state;
+  const { naming: _gone, ...rest } = state;
+  return rest;
+}
+
+// core/application/wholeCard.ts
+function wholeWidth(card, room) {
+  if (card.textWidth <= card.titleWidth - card.fade) return null;
+  const missing = Math.ceil(card.textWidth - card.titleWidth);
+  const widest = room.width - 2 * room.margin;
+  const width = Math.max(card.width, Math.min(card.width + missing, widest));
+  return { width, cut: width < card.width + missing };
+}
+function grownStart(start2, size, grown2, room, margin) {
+  const end = Math.max(start2 + size, room - margin);
+  return Math.max(Math.min(start2, margin), Math.min(start2, end - grown2));
+}
+
+// core/application/SectionNameEntry.ts
+function sectionNameEnd(ended, event, text) {
+  if (ended) return { ended: true };
+  return { ended: true, end: { name: event === "enter" ? text : null } };
+}
+
+// core/application/screenLists.ts
+var COLUMN_DOES = { pick: true, carry: true, type: true, titleDrop: true };
+var DOES = {
+  day: COLUMN_DOES,
+  soon: COLUMN_DOES,
+  soonFar: COLUMN_DOES,
+  soonNear: COLUMN_DOES,
+  inbox: COLUMN_DOES,
+  backlog: COLUMN_DOES,
+  done: { pick: false, carry: false, type: false, titleDrop: false },
+  projects: { pick: true, carry: true, type: true, titleDrop: false }
+};
+function screenListDoes(list) {
+  return DOES[list];
+}
+function screenListColumn(list) {
+  return list === "done" || list === "projects" ? null : list;
+}
+function screenCardFrom(list, item2) {
+  if (list === "projects" && item2) return listCardMenuFrom(item2);
+  return screenListColumn(list) ?? "done";
+}
+function foundDrawsDone(screen) {
+  return screen.kind === "list" && screen.list === "done";
+}
+function searchShowsPaths(node) {
+  return node !== null;
+}
+
+// core/application/screenWords.ts
+function missingFileWords(path) {
+  return { text: `No tasks file at ${path}`, create: "Create file" };
+}
+function tasksCount(count) {
+  return count === 1 ? "1 task" : `${count} tasks`;
+}
+function pickedWords(count) {
+  return { title: tasksCount(count), deleteLabel: `Delete ${tasksCount(count)}` };
+}
+
+// core/application/RepeatPage.ts
+function repeatPageEnd(own, held) {
+  if (held === null) return null;
+  if (held.rule === null) return own === null ? null : held;
+  return sameRule(held.rule, own) ? null : held;
+}
+
+// core/application/DescriptionDraft.ts
+var DESCRIPTION_PAUSE_MS = 600;
+function descriptionOpen(description) {
+  return { state: { file: description, typed: false }, text: description ?? DESCRIPTION_TEMPLATE };
+}
+function descriptionTyped(state) {
+  return { ...state, typed: true };
+}
+function descriptionSave(state, text) {
+  const write = state.typed;
+  return { state: { file: write && text !== void 0 ? text : state.file, typed: false }, write };
+}
+function descriptionRead(state, description, editor) {
+  const elsewhere = description !== state.file;
+  if (!elsewhere || editor.focused || editor.pending) return { state: { ...state, file: description }, replace: null };
+  return { state: { file: description, typed: false }, replace: description ?? DESCRIPTION_TEMPLATE };
+}
+
+// core/application/cardDue.ts
+function cardDue(item2, day) {
+  const date = item2.dueDate !== null && item2.dueDate !== day ? item2.dueDate : null;
+  const repeats = item2.repeat !== null;
+  return date === null && !repeats ? null : { date, repeats };
+}
+
+// core/application/paints.ts
+var PRESET_INK = {
+  red: { dark: "#FF453A", light: "#FF3B30" },
+  orange: { dark: "#FF9F0A", light: "#FF9500" },
+  yellow: { dark: "#FFD60A", light: "#FFCC00" },
+  green: { dark: "#30D158", light: "#34C759" },
+  teal: { dark: "#40C8E0", light: "#30B0C7" },
+  blue: { dark: "#0A84FF", light: "#007AFF" }
+};
+var THEMES = {
+  dark: { card: [28, 28, 30], share: 0.26, pole: [255, 255, 255] },
+  light: { card: [242, 242, 247], share: 0.16, pole: [0, 0, 0] }
+};
+var GREY = [142, 142, 147];
+var META_GREY_SHARE = 0.5;
+var SEARCH_STEPS = 24;
+var rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+var hexOf = (c) => `#${c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+var mix = (a, b, share) => a.map((v, i) => v + (b[i] - v) * share);
+var linear = (v) => v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4;
+var luminance = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+function contrast(a, b) {
+  const [high, low] = [luminance(rgbOf(a)), luminance(rgbOf(b))].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+}
+function inkOf(color, theme) {
+  return isPresetColor(color) ? PRESET_INK[color][theme] : color;
+}
+function shadesOf(color, theme) {
+  const { card, share, pole } = THEMES[theme];
+  const ink = rgbOf(inkOf(color, theme));
+  const fill = hexOf(mix(card, ink, share));
+  const target = contrast(hexOf(GREY), hexOf(card));
+  const half = mix(ink, GREY, META_GREY_SHARE);
+  let [low, high] = [0, 1];
+  for (let step = 0; step < SEARCH_STEPS; step++) {
+    const mid = (low + high) / 2;
+    if (contrast(hexOf(mix(half, pole, mid)), fill) < target) low = mid;
+    else high = mid;
+  }
+  return { ink: hexOf(ink), fill, meta: hexOf(mix(half, pole, high)) };
+}
+var EVENT_BG_ALPHA = 0.22;
+var WORK_BG_ALPHA = 0.24;
+var TEXT_MIX = 0.5;
+var WHITE = 255;
+var LIGHT_BRIGHT_LUMINANCE = 0.33;
+var LIGHT_BG_ALPHA = { deep: 0.13, bright: 0.16 };
+var LIGHT_TEXT_SCALE = { deep: 0.72, bright: 0.6 };
+function channels(hex) {
+  const h = hex.replace("#", "");
+  const full = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
+  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+}
+var toHex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+var gammaLinear = (v) => Math.pow(v / WHITE, 2.2);
+var gammaLuminance = ([r, g, b]) => 0.2126 * gammaLinear(r) + 0.7152 * gammaLinear(g) + 0.0722 * gammaLinear(b);
+var SOURCE_COLORS = { google: "#4285F4", iphone: "#0A84FF", work: "#0A84FF" };
+function eventHex(event) {
+  return event.color ?? SOURCE_COLORS[event.source];
+}
+function bgAlphaFor(source) {
+  return source === "work" ? WORK_BG_ALPHA : EVENT_BG_ALPHA;
+}
+function eventColors(hex, bgAlpha = EVENT_BG_ALPHA, theme = "dark") {
+  const rgb = channels(hex);
+  const [r, g, b] = rgb;
+  if (theme === "light") {
+    const kind = gammaLuminance(rgb) < LIGHT_BRIGHT_LUMINANCE ? "deep" : "bright";
+    return { bg: `rgba(${r}, ${g}, ${b}, ${LIGHT_BG_ALPHA[kind]})`, bar: toHex(rgb), text: toHex(rgb.map((v) => v * LIGHT_TEXT_SCALE[kind])) };
+  }
+  return {
+    bg: `rgba(${r}, ${g}, ${b}, ${bgAlpha})`,
+    bar: toHex(rgb),
+    text: toHex(rgb.map((v) => v + (WHITE - v) * TEXT_MIX))
+  };
+}
+var PAST_SHARES = {
+  dark: { lift: 0.015, ink: 0.125 },
+  light: { lift: 0.012, ink: 0.1 }
+};
+function pastEventPaint(ground, text, theme) {
+  const [from, to] = [channels(ground), channels(text)];
+  const towards = (share) => toHex(from.map((v, i) => v + (to[i] - v) * share));
+  const { lift, ink } = PAST_SHARES[theme];
+  return { bg: towards(lift), bar: towards(ink), text: towards(ink) };
+}
+
+// core/application/eventLevels.ts
+function eventLevels(spans) {
+  const order = spans.map((span, index) => ({ span, index })).sort((a, b) => a.span.start - b.span.start || b.span.end - a.span.end);
+  const levels = new Array(spans.length);
+  const placed2 = [];
+  for (const { span, index } of order) {
+    const under = placed2.filter((p) => p.start <= span.start && span.start < p.end).pop();
+    const level = under ? under.level + 1 : 0;
+    levels[index] = { level, layer: placed2.length };
+    placed2.push({ ...span, level });
+  }
+  return levels;
+}
+
+// core/settings.ts
+var DEFAULT_RESULT_MARK = "🎯";
+var LABEL_PAINTS = ["stripes", "blend"];
+var CARD_HEIGHTS = { min: 28, max: 40 };
+var CARD_GAPS = { min: 0, max: 10 };
+var DEFAULT_CARD_SIZE = { height: 35, gap: 2 };
+var DEFAULT_ZOOM_LEVELS = [{ hourPx: 28 }, { hourPx: 56 }, { hourPx: 112 }, { hourPx: 224 }];
+var ASSISTANT_TIMEOUTS = { min: 10, max: 600 };
+var DEFAULT_SETTINGS = {
+  tasksFile: "TODOs Tasks.md",
+  sections: { inbox: "Inbox", now: "Now", soon: "Soon", backlog: "Backlog", done: "Done", soonFar: "This month", soonNear: "This week" },
+  soonSplit: false,
+  dueDateMarker: "📅",
+  slotMarker: "⏰",
+  alarmSlotMarker: "🚨",
+  liveSlotMarker: "📌",
+  silentSlotMarker: "🔕",
+  repeatMarker: "🔁",
+  collapsedMarker: "📁",
+  workCalendarFile: "calendar/work.json",
+  workCalendarTitles: [],
+  hiddenCalendars: [],
+  calendarsMigrated: false,
+  google: { clientId: "", clientSecret: "", refreshToken: "", calendarIds: [], refreshSeconds: 60 },
+  longPressMs: 250,
+  scrollToHour: 9,
+  dayStartHour: 5,
+  staleAfterMinutes: 180,
+  resultMark: DEFAULT_RESULT_MARK,
+  labelTag: "label",
+  labels: [],
+  labelPaint: LABEL_PAINTS[0],
+  cardHeight: DEFAULT_CARD_SIZE.height,
+  cardGap: DEFAULT_CARD_SIZE.gap,
+  zoomLevels: DEFAULT_ZOOM_LEVELS,
+  projectTag: "#project",
+  groups: { presets: ["Morning", "Afternoon", "Evening"], ungrouped: "No section" },
+  assistant: { model: "claude", timeoutSeconds: 120, prompts: {}, models: {}, options: {} }
+};
+function settingsFrom(saved) {
+  const { priorities: _dropped, ...s } = saved ?? {};
+  return {
+    ...DEFAULT_SETTINGS,
+    ...s,
+    sections: { ...DEFAULT_SETTINGS.sections, ...s.sections ?? {} },
+    google: { ...DEFAULT_SETTINGS.google, ...s.google ?? {} },
+    groups: { ...DEFAULT_SETTINGS.groups, ...s.groups ?? {} },
+    soonSplit: s.soonSplit === true,
+    labels: labelsOf(s.labels),
+    labelPaint: labelPaintOf(s.labelPaint),
+    resultMark: typeof s.resultMark === "string" ? s.resultMark : DEFAULT_SETTINGS.resultMark,
+    cardHeight: sizeOf(s.cardHeight, CARD_HEIGHTS, DEFAULT_SETTINGS.cardHeight),
+    cardGap: sizeOf(s.cardGap, CARD_GAPS, DEFAULT_SETTINGS.cardGap),
+    zoomLevels: zoomLevelsOf(saved),
+    assistant: assistantOf(s.assistant)
+  };
+}
+function assistantOf(saved) {
+  const fallback = DEFAULT_SETTINGS.assistant;
+  if (!isRecord(saved)) return fallback;
+  return {
+    model: typeof saved.model === "string" ? saved.model : fallback.model,
+    timeoutSeconds: sizeOf(saved.timeoutSeconds, ASSISTANT_TIMEOUTS, fallback.timeoutSeconds),
+    prompts: stringsOf(saved.prompts),
+    models: mapsOf(saved.models),
+    options: mapsOf(saved.options)
+  };
+}
+function mapsOf(saved) {
+  if (!isRecord(saved)) return {};
+  return Object.fromEntries(Object.entries(saved).filter(([, inner]) => isRecord(inner)).map(([key, inner]) => [key, stringsOf(inner)]));
+}
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function stringsOf(saved) {
+  if (!isRecord(saved)) return {};
+  return Object.fromEntries(Object.entries(saved).filter((entry) => typeof entry[1] === "string"));
+}
+function sizeOf(saved, bounds, fallback) {
+  if (typeof saved !== "number" || !Number.isFinite(saved)) return fallback;
+  return Math.min(bounds.max, Math.max(bounds.min, Math.round(saved)));
+}
+function labelsOf(saved) {
+  if (!Array.isArray(saved)) return DEFAULT_SETTINGS.labels;
+  return saved.map((label) => ({ ...label, titlePrefix: typeof label.titlePrefix === "string" ? label.titlePrefix : "" }));
+}
+function labelPaintOf(saved) {
+  return LABEL_PAINTS.find((paint) => paint === saved) ?? DEFAULT_SETTINGS.labelPaint;
+}
+function zoomLevelsOf(saved) {
+  const kept = saved !== null && typeof saved === "object" ? saved.zoomLevels : void 0;
+  if (!Array.isArray(kept) || kept.length === 0) return [...DEFAULT_ZOOM_LEVELS];
+  const levels = kept.map((level) => level !== null && typeof level === "object" ? level.hourPx : void 0);
+  if (!levels.every((hourPx) => typeof hourPx === "number" && Number.isFinite(hourPx) && hourPx > 0)) return [...DEFAULT_ZOOM_LEVELS];
+  return levels.map((hourPx) => ({ hourPx }));
+}
+
+// core/application/timelineZoom.ts
+var DEFAULT_ZOOM_HOUR = 56;
+function parseZoomLevels(text) {
+  const levels = [];
+  for (const part2 of text.split(",")) {
+    const m = /^\s*(\d+)\s*(?::\s*\d+\s*)?$/.exec(part2);
+    if (!m) return null;
+    const hourPx = Number(m[1]);
+    if (hourPx <= 0) return null;
+    levels.push({ hourPx });
+  }
+  return levels.length > 0 ? levels : null;
+}
+function formatZoomLevels(levels) {
+  return levels.map((l) => String(l.hourPx)).join(", ");
+}
+function levelsFor(wholeDayPx, levels) {
+  const closer2 = [...levels].sort((a, b) => a.hourPx - b.hourPx).slice(1).filter((level) => level.hourPx > wholeDayPx);
+  return [{ hourPx: wholeDayPx }, ...closer2];
+}
+var MINUTES_PER_HOUR = 60;
+function gridAt(hourPx, measures) {
+  const px = (minutes) => minutes / MINUTES_PER_HOUR * hourPx;
+  const labels = measures.divisions.find((minutes) => px(minutes) >= measures.labelGap) ?? MINUTES_PER_HOUR;
+  const ticks = px(measures.tickMinutes) >= measures.tickGap;
+  return { labels, lines: ticks ? measures.tickMinutes : labels };
+}
+function gridMarks(grid, dayHours) {
+  const marks = [];
+  for (let minutes = grid.lines; minutes < dayHours * MINUTES_PER_HOUR; minutes += grid.lines) {
+    const minute = minutes % MINUTES_PER_HOUR;
+    if (minute === 0) continue;
+    marks.push({ minute: minutes, label: minute % grid.labels === 0 ? `:${String(minute).padStart(2, "0")}` : null });
+  }
+  return marks;
+}
+function wholeDayOr(wholeDayPx, levels) {
+  return wholeDayPx ?? Math.min(...levels.map((level) => level.hourPx));
+}
+function zoomAfterPinch(hourPx, wholeDayPx, levels) {
+  return hourPx <= levelsFor(wholeDayOr(wholeDayPx, levels), levels)[0].hourPx ? "wholeDay" : hourPx;
+}
+function zoomShown(saved, wholeDayPx, levels) {
+  const ends = levelsFor(wholeDayOr(wholeDayPx, levels), levels);
+  const [min, max] = [ends[0].hourPx, ends[ends.length - 1].hourPx];
+  if (saved === "wholeDay") return min;
+  const hourPx = typeof saved === "number" && Number.isFinite(saved) && saved > 0 ? saved : DEFAULT_ZOOM_HOUR;
+  return Math.min(max, Math.max(min, hourPx));
+}
+function labelHidesNearNow(y, nowY, lift, pillHeight) {
+  return nowY !== null && Math.abs(y - nowY) < lift + pillHeight / 2;
+}
+
+// core/application/listDrop.ts
+function levelAt(x, list, indent) {
+  return indent > 0 ? (x - (list.left + list.width / 2)) / indent : 0;
+}
+function carriedMiddle(y, grabPx, cardHeight) {
+  return y - grabPx + cardHeight / 2;
+}
+function gapUnder(header) {
+  return { kind: "gap", index: 0, level: 0, group: header };
+}
+function headerOfPlace(place) {
+  return place.group;
+}
+function orderOf(heads, group) {
+  return heads.findIndex((h) => sameGap(gapUnder(h.group), gapUnder(group)));
+}
+function noSectionBelow(heads) {
+  return heads.some((head, i) => i > 0 && head.group === null);
+}
+function opensList(head, i, heads) {
+  return i === 0 && (head.opens === true || noSectionBelow(heads));
+}
+function placeAt(cards, y, level, shift, room, heads = [], held = null, hysteresis = 0) {
+  const at = (finger) => rawPlaceAt(cards, finger, level, shift, room, heads);
+  const place = at(y);
+  if (!held || hysteresis <= 0 || sameGap(place, held)) return place;
+  if (!sameGap(at(y - hysteresis), held) && !sameGap(at(y + hysteresis), held)) return place;
+  return fitLevel(cards, { ...held, level: Math.round(level) });
+}
+function rawPlaceAt(cards, y, level, shift, gap, heads) {
+  const top = (i) => cards[i].top + (gap && i >= gap.index ? shift : 0);
+  const headAfterGap = (h) => gap !== null && (h.firstCard > gap.index || h.firstCard === gap.index && orderOf(heads, h.group) > orderOf(heads, headerOfPlace(gap)));
+  const headEdge = (h, i) => h.top + (headAfterGap(h) ? shift : 0) + (i === 0 && h.group !== null ? h.height : h.height / 2);
+  const index = cards.filter((c, i) => y > top(i) + c.height / 2).length;
+  const passed = heads.filter((head, i) => head.firstCard === index && (opensList(head, i, heads) || y > headEdge(head, i))).map((head) => head.group);
+  return gapAt(cards, index, level, passed, heads.length > 0);
+}
+function branchOf(levels, index) {
+  const level = levels[index];
+  if (level <= 0) return null;
+  const goesOn = (l) => levels.slice(index + 1).find((next) => next <= l) === l;
+  return { last: !goesOn(level), through: Array.from({ length: level - 1 }, (_, k) => goesOn(k + 1)) };
+}
+function gapBranch(cards, gap) {
+  const levels = cards.map((card) => card.level);
+  levels.splice(gap.index, 0, gap.level);
+  return branchOf(levels, gap.index);
+}
+
+// core/application/timelineStack.ts
+var MINUTES_PER_HOUR2 = 60;
+var STACK_SLACK = 0.5;
+function overlayLeft(level, insets) {
+  return level === 0 ? insets.itemInset : level * insets.overlayInset;
+}
+function stackTasks(tasks, events, hourPx, card, insets) {
+  const head = card.height;
+  const y = (minutes) => minutes / MINUTES_PER_HOUR2 * hourPx;
+  const eventsUnder = (top, bottom) => events.filter((e) => top < y(e.end) && bottom > y(e.start));
+  const order = tasks.map((task, index) => ({ task, index })).sort((a, b) => a.task.start - b.task.start || a.index - b.index);
+  const boxes = new Array(tasks.length);
+  const bodies = [];
+  let previous = null;
+  let headBottom = -Infinity;
+  for (const { task, index } of order) {
+    const natural = y(task.start) + insets.itemInset;
+    const top = Math.max(natural, headBottom + card.gap);
+    const height = task.end === null ? head : Math.max(head, y(task.end) - insets.itemInset - top);
+    headBottom = top + head;
+    const parent = bodies.filter((b) => top < b.bottom && top + head > b.top).pop();
+    const under = eventsUnder(top, top + height);
+    const overlay = !!parent || under.length > 0;
+    const eventLeft = under.length ? overlayLeft(Math.max(...under.map((e) => e.level)) + 1, insets) : insets.itemInset;
+    const left = Math.max(parent ? parent.left + insets.overlayInset : insets.itemInset, eventLeft);
+    if (height > head) bodies.push({ top: top + head, bottom: top + height, left });
+    const stacked = top - natural > STACK_SLACK;
+    if (stacked && previous) previous.stacked = true;
+    const hiddenDuration = task.end !== null && y(task.end - task.start) - insets.itemGap < head;
+    previous = boxes[index] = { top, height, left, overlay, stacked, hiddenDuration };
+  }
+  return boxes;
+}
+function durationParts(minutes) {
+  if (minutes < MINUTES_PER_HOUR2) return [String(minutes), "MIN"];
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR2);
+  const rest = minutes % MINUTES_PER_HOUR2;
+  return [rest ? `${hours}:${pad(rest)}` : String(hours), "H"];
+}
+function timeParts(minutes) {
+  return [String(Math.floor(minutes / MINUTES_PER_HOUR2)), pad(minutes % MINUTES_PER_HOUR2)];
+}
+function pad(n) {
+  return String(n).padStart(2, "0");
+}
+function stackCorner(box, slotStart, span) {
+  if (box.stacked) return timeParts(slotStart);
+  if (box.hiddenDuration && span.end !== null) return durationParts(span.end - span.start);
+  return null;
+}
+
+// core/application/drops.ts
+function readDrop(to, sections) {
+  if (to.kind !== "place") return to;
+  return listDrop(to.column, to.place, to.place ? sections(to.column) : null);
+}
+function listDrop(column, place, sections) {
+  if (!place) return { kind: "list", column, before: null };
+  if (place.kind === "subtask") return { kind: "nest", parent: place.parent, before: place.before };
+  if (sections) return { kind: "group", list: sections.list, date: sections.date, group: place.group, before: place.before };
+  return { kind: "list", column, before: place.before };
+}
+function acceptsDrop(target, origins) {
+  switch (target) {
+    case "timeline":
+      return origins.length <= 1;
+    case "day":
+      return true;
+    case "soon":
+    case "soonFar":
+    case "soonNear":
+      return origins.every((from) => from !== "timeline");
+    case "inbox":
+    case "backlog":
+      return origins.every((from) => from === "inbox" || from === "backlog" || from === "soon" || from === "soonFar" || from === "soonNear" || from === "new");
+  }
+}
+function dropTarget(to, parentOrigin) {
+  switch (to.kind) {
+    case "time":
+      return "timeline";
+    case "clearSlot":
+      return "day";
+    case "list":
+    case "place":
+      return to.column;
+    case "group":
+    case "title":
+      return to.list === "now" || to.date !== null ? "day" : to.list;
+    case "nest":
+      return parentOrigin(to.parent);
+  }
+}
+function takesDrop(origins, to, parentOrigin) {
+  const target = dropTarget(to, parentOrigin);
+  return target !== null && acceptsDrop(target, origins);
+}
+function placesInGap(column, from, grouped) {
+  return from === "new" || from === column || grouped;
+}
+function dropMove(from, to, day) {
+  switch (to.kind) {
+    case "time":
+      return { kind: "toTime", from, start: to.start, day };
+    case "clearSlot":
+      return { kind: "clearSlot" };
+    case "group":
+      return { kind: "moveToGroup", list: to.list, group: to.group, before: to.before, date: to.date ?? void 0 };
+    case "title":
+      return { kind: "moveToGroup", list: to.list, group: null, before: null, date: to.date ?? void 0 };
+    case "nest":
+      return { kind: "nest", parent: to.parent, before: to.before };
+    case "list":
+      if (from === "timeline") return { kind: "clearSlot", place: { before: to.before, date: day } };
+      if (to.column === "day") return from === "day" ? { kind: "moveBefore", before: to.before, date: day } : { kind: "moveToList", date: day };
+      if (to.column === "soonFar" || to.column === "soonNear") return { kind: "moveToGroup", list: to.column, group: null, before: to.before };
+      if (to.before) return { kind: "moveBefore", before: to.before, date: day };
+      return from === "day" ? { kind: "moveToSoon", date: day } : { kind: "moveToEnd", section: to.column };
+  }
+}
+function dropMoves(tasks, to, day) {
+  if (tasks.length === 1) return { kind: "one", key: tasks[0].key, move: dropMove(tasks[0].from, to, day) };
+  const steps = tasks.flatMap(({ key, from }) => {
+    const move = dropMove(from, to, day);
+    return move.kind === "toTime" || move.kind === "clearSlot" ? [] : [{ key, change: move }];
+  });
+  return { kind: "many", steps };
+}
+
+// core/application/picks.ts
+var NO_PICKS = { picking: false, picked: [], anchor: null };
+function togglePick(picks, id) {
+  if (picks.picked.includes(id)) return { ...picks, picked: picks.picked.filter((other) => other !== id), anchor: null };
+  return { ...picks, picked: [...picks.picked, id], anchor: id };
+}
+function pickRun(picks, id, cards) {
+  const from = picks.anchor === null ? -1 : cards.indexOf(picks.anchor);
+  const to = cards.indexOf(id);
+  if (from < 0 || to < 0) return togglePick(picks, id);
+  const run2 = cards.slice(Math.min(from, to), Math.max(from, to) + 1).filter((other) => other !== id && !picks.picked.includes(other));
+  return { ...picks, picked: [...picks.picked, ...run2, ...picks.picked.includes(id) ? [] : [id]], anchor: id };
+}
+function tapPick(picks, id, from, cards, keys) {
+  const pickable = canPick(from);
+  if (pickable && keys.shift && !keys.mod) return { took: true, picks: pickRun(picks, id, cards), opens: null };
+  if (picks.picking) return { took: true, picks: pickable ? togglePick(picks, id) : picks, opens: null };
+  if (pickable && keys.mod) return { took: true, picks: togglePick(picks, id), opens: null };
+  if (picks.picked.includes(id) && picks.picked.length > 1) return { took: true, picks, opens: "bulk" };
+  return { took: false, picks: NO_PICKS, opens: "own" };
+}
+function setPicking(picks, on) {
+  return on ? { ...picks, picking: true } : NO_PICKS;
+}
+function pressedBeside(picks) {
+  return picks.picking ? picks : NO_PICKS;
+}
+function liftedPicks(picks, id) {
+  return picks.picking || picks.picked.includes(id) ? picks : NO_PICKS;
+}
+
+// core/application/projectsDrop.ts
+var COLUMN_OF = { now: "day", soon: "soon", soonFar: "soonFar", soonNear: "soonNear", inbox: "inbox", backlog: "backlog" };
+function listOf2(item2) {
+  return item2.list === "done" ? null : item2.list;
+}
+function carriedOf(item2) {
+  return { id: item2.id, list: item2.list, origin: originOf(item2), shown: true };
+}
+function shownItem(view, key) {
+  for (const section of view.sections) for (const row of section.rows) if (samePlace(row.item.key, key)) return row.item;
+  return null;
+}
+function carriedIn(view, card) {
+  const item2 = shownItem(view, card.key);
+  if (item2) return carriedOf(item2);
+  if (!card.lifted) throw new StaleTaskError();
+  return { ...card.lifted, shown: false };
+}
+function carriedInFile(view, entry, card) {
+  const item2 = shownItem(view, card.key);
+  if (item2) return carriedOf(item2);
+  if (!card.lifted) throw new StaleTaskError();
+  return { id: entry.id, list: entry.section, origin: originOf({ list: entry.section, slot: entry.task.slot, dueDate: entry.task.dueDate }), shown: false };
+}
+function planOf(view, carried, place) {
+  const section = view.sections.find((s) => s.group === place.group);
+  if (!section) throw new StaleTaskError();
+  const at = place.before === null ? section.cards.length : section.cards.findIndex((card) => samePlace(card.item.key, place.before));
+  if (at < 0) throw new StaleTaskError();
+  const kept = (card) => !carried.some((item2) => item2.id === card.item.id);
+  const above = section.cards.slice(0, at).filter(kept).pop();
+  const below = section.cards.slice(at).find(kept);
+  const anchors = [...above ? [{ kind: "after", item: above.item }] : [], ...below ? [{ kind: "before", item: below.item }] : []];
+  const anchor = anchors.find((a) => enters(carried, targetList(a))) ?? anchors[0] ?? { kind: "empty", list: null };
+  return { anchor, project: partProject(view, section) };
+}
+function enters(carried, target) {
+  if (target === null) return true;
+  const moving = carried.filter((item2) => listOf2(item2) !== target).map((item2) => item2.origin);
+  return moving.length === 0 || moving.every((origin) => origin !== null) && acceptsDrop(COLUMN_OF[target], moving);
+}
+function targetList(anchor) {
+  return anchor.kind === "empty" ? anchor.list : listOf2(anchor.item);
+}
+function projectsTakes(view, cards, place) {
+  if (!view.reorders) return false;
+  if (place.kind === "subtask") return nestsUnder(view, place.parent);
+  return takes(view, cards.map((card) => carriedIn(view, card)), place);
+}
+function projectsPlusTakes(view, place) {
+  if (place.kind === "subtask") return view.reorders && nestsUnder(view, place.parent);
+  return view.sections.find((s) => s.group === place.group)?.newTask != null;
+}
+function projectsPlusPlace(view, place) {
+  if (!projectsPlusTakes(view, place)) return null;
+  if (place.kind === "subtask") return place;
+  const section = view.sections.find((s) => s.group === place.group);
+  return { kind: "task", group: place.group, before: endOf(section) };
+}
+function takes(view, carried, place) {
+  if (!(view.sections.find((s) => s.group === place.group)?.takes ?? true)) return false;
+  return enters(carried, targetList(planOf(view, carried, place).anchor));
+}
+function nestsUnder(view, key) {
+  for (const section of view.sections) {
+    const at = section.rows.findIndex((row) => samePlace(row.item.key, key));
+    if (at < 0) continue;
+    const top = section.rows.slice(0, at + 1).reverse().find((row) => row.level === 0);
+    return section.takes && !(top?.item.projects.some((p) => p.folder) ?? false);
+  }
+  return false;
+}
+function projectsDropSteps(view, doc, entryOf, cards, place, today) {
+  if (!view.reorders) throw new StaleTaskError();
+  if (place.kind === "subtask") {
+    if (!nestsUnder(view, place.parent)) return [];
+    return cards.map((card) => ({ key: card.key, change: { kind: "nest", parent: place.parent, before: place.before } }));
+  }
+  const carried = cards.map((card) => carriedInFile(view, entryOf(card.key), card));
+  if (!takes(view, carried, place)) return [];
+  const plan = planOf(view, carried, place);
+  const { anchor } = plan;
+  const target = targetList(anchor);
+  const dropped = new Set(cards.map((card) => entryOf(card.key).id));
+  const spot = target === null ? null : spotOf(doc, anchor, target, entryOf, dropped);
+  return cards.flatMap((card, i) => {
+    const item2 = carried[i];
+    const moves = [];
+    if (spot !== null && target !== null) {
+      if (listOf2(item2) === target) moves.push({ key: card.key, change: { kind: "reorder", group: spot.group, before: spot.before } });
+      else {
+        const move = dropMove(item2.origin, { kind: "group", list: target, date: null, group: spot.group, before: spot.before }, today);
+        if (move.kind === "toTime" || move.kind === "clearSlot") throw new StaleTaskError();
+        moves.push({ key: card.key, change: move });
+      }
+    }
+    const project = projectFor(view, plan, item2);
+    if (project !== void 0 && !sameProject(card.from, project)) moves.push({ key: card.key, change: { kind: "swapProject", from: card.from, to: project } });
+    return moves;
+  });
+}
+function spotOf(doc, anchor, list, entryOf, dropped) {
+  if (anchor.kind === "empty") return { group: null, before: null };
+  const entry = entryOf(anchor.item.key);
+  if (anchor.kind === "before") return { group: entry.group, before: keyOf(entry) };
+  const next = doc.tasks(list).find((other) => other.index > entry.index && other.group === entry.group && !dropped.has(other.id));
+  return { group: entry.group, before: next ? keyOf(next) : null };
+}
+function projectFor(_view, plan, _item) {
+  return plan.project;
+}
+function partProject(view, section) {
+  return section.group === null ? projectOfNode(view.selected) : projectOfNode(section.key);
+}
+function sameProject(a, b) {
+  return a === null || b === null ? a === b : projectKey(a) === projectKey(b);
+}
+function projectsLandingOf(view, id, group) {
+  const parts = [...view.sections.filter((s) => group !== void 0 && s.group === group), ...view.sections.filter((s) => group === void 0 || s.group !== group)];
+  for (const section of parts) {
+    const index = section.cards.findIndex((card) => card.item.id === id);
+    if (index >= 0) {
+      const card = section.cards[index];
+      return { kind: "card", id, item: card.item, card: card.id, section: section.key, index };
+    }
+  }
+  for (const section of parts) {
+    const rowAt = section.rows.findIndex((row2) => row2.level > 0 && row2.item.id === id);
+    if (rowAt < 0) continue;
+    const row = section.rows[rowAt];
+    const parent = section.rows.slice(0, rowAt).reverse().find((r) => r.level === row.level - 1);
+    return { kind: "subtask", id, item: row.item, parent: parent.item.id, index: parent.item.subtasks.findIndex((sub) => sub.id === id) };
+  }
+  return { kind: "away", id, item: null };
+}
+
+// core/application/undoNotice.ts
+function undoNotice(step, outcome) {
+  if (outcome !== "conflict") return null;
+  return step === "undo" ? "Can’t undo: the tasks file changed" : "Can’t redo: the tasks file changed";
+}
+
+// core/application/sourceWords.ts
+function alertText(tone) {
+  if (tone === "old") return "Out of date";
+  if (tone === "broken") return "Refresh failed";
+  return "";
+}
+function dayWords(alert) {
+  return { alert: alertText(alert), notInUse: "Not in use", notInUseNote: "The timeline takes a calendar from these only when the files above go out of date." };
+}
+var NAMES = { google: { name: "Google Calendar", short: "Google" }, iphone: { name: "iPhone calendars", short: "iPhone" }, work: { name: "Work calendar", short: "Work" } };
+function problemText(problem) {
+  switch (problem.kind) {
+    case "loggedOut":
+      return "not logged in";
+    case "fileMissing":
+      return "file missing";
+    case "unreadable":
+      return "file unreadable";
+    case "noAnswer":
+      return `no answer in ${problem.seconds} s`;
+    case "failed":
+      return shortFailure(problem.detail);
+  }
+}
+var FAILURE_CHARS = 40;
+function shortFailure(detail) {
+  const head = detail.replace(/:\s*[{[<][\s\S]*$/, "").trim();
+  const line = head.split(/\r?\n/)[0].trim();
+  return line.length <= FAILURE_CHARS ? line : `${line.slice(0, FAILURE_CHARS - 1)}…`;
+}
+function sourceWords(status) {
+  const names = NAMES[status.source];
+  const at = status.updatedAt;
+  const date = status.updatedDate === null ? "" : dayMonth(status.updatedDate);
+  const relative = !at ? "" : status.updatedDay === "today" ? "today" : status.updatedDay === "yesterday" ? "yesterday" : date;
+  const clock = at ? minutesToHHMM(at.getHours() * 60 + at.getMinutes()) : "";
+  const time = !at ? "" : status.updatedDay === "today" ? clock : status.updatedDay === "yesterday" ? `Yesterday ${clock}` : `${date} ${clock}`;
+  const sub = status.problem ? problemText(status.problem) : status.kind === "exported" ? `Exported from ${status.detail ?? "file"}` : at ? `Updated ${relative}` : "Not updated yet";
+  return { name: names.name, short: names.short, sub, time, alert: alertText(status.tone) };
+}
+
+// core/application/calendarChoice.ts
+var keyText2 = (key) => `${key.account}
+${key.title}`.toLowerCase();
+var PHONE_ACCOUNT = "iPhone";
+var apart = (title) => `${PHONE_ACCOUNT} · ${title}`;
+var GOOGLE_ORDER = ["google", "iphone", "work"];
+var OTHER_ORDER = ["iphone", "work"];
+var CalendarChoice = class {
+  constructor(files, hidden, staleAfterMs, now) {
+    this.files = files;
+    this.staleAfterMs = staleAfterMs;
+    this.now = now;
+    this.googleEmail = files.get("google")?.calendars.find((c) => c.account !== null)?.account ?? null;
+    const phone = files.get("iphone")?.calendars ?? [];
+    const google = this.googleEmail === null ? null : phoneGoogleAccount(files.get("google").calendars, phone);
+    this.phoneGoogleIds = new Set(
+      phone.filter((c) => google !== null && phoneAccountOf(c) === google).flatMap((c) => c.calendarId === null ? [] : [c.calendarId])
+    );
+    this.hidden = new Set(hidden.map(keyText2));
+  }
+  known() {
+    const found = /* @__PURE__ */ new Map();
+    for (const source of GOOGLE_ORDER) {
+      for (const calendar of this.files.get(source)?.calendars ?? []) {
+        const key = this.keyOf(source, calendar);
+        const text = keyText2(key);
+        if (found.has(text)) continue;
+        const name = source === "work" && key.title === apart(calendar.title) ? calendar.title : key.title;
+        found.set(text, { key, accountName: key.account === "" ? PHONE_ACCOUNT : key.account, name, color: calendar.color, google: source === "google" || this.isGoogle(key) });
+      }
+    }
+    return [...found.values()].sort(
+      (a, b) => Number(b.google) - Number(a.google) || byAccount(a.key.account, b.key.account) || textOrder(a.key.title, b.key.title)
+    );
+  }
+  day(start2, end) {
+    const events = [];
+    const used = /* @__PURE__ */ new Set();
+    let stale = false;
+    for (const calendar of this.known()) {
+      if (this.hidden.has(keyText2(calendar.key))) continue;
+      const source = this.sourceFor(calendar, start2);
+      if (source === null) continue;
+      const file = this.files.get(source);
+      used.add(source);
+      if (!this.fresh(file)) stale = true;
+      const text = keyText2(calendar.key);
+      events.push(...file.events.filter((e) => keyText2(this.keyOf(source, calendarOf(e))) === text && e.start < end && e.end > start2));
+    }
+    return { events: events.sort((a, b) => a.start.getTime() - b.start.getTime()), used, stale };
+  }
+  sourceFor(calendar, day) {
+    const text = keyText2(calendar.key);
+    const candidates = (calendar.google ? GOOGLE_ORDER : OTHER_ORDER).filter((source) => {
+      const file = this.files.get(source);
+      return file !== void 0 && covers(file, day) && file.calendars.some((c) => keyText2(this.keyOf(source, c)) === text);
+    });
+    const fresh = candidates.find((source) => this.fresh(this.files.get(source)));
+    if (fresh) return fresh;
+    return candidates.reduce(
+      (best, source) => best === null || this.files.get(source).exportedAt > this.files.get(best).exportedAt ? source : best,
+      null
+    );
+  }
+  fresh(file) {
+    return this.now.getTime() - file.exportedAt.getTime() <= this.staleAfterMs;
+  }
+  isGoogle(key) {
+    return this.googleEmail !== null && key.account === this.googleEmail;
+  }
+  /** The calendar a file's row or event belongs to, the same across the files. */
+  keyOf(source, ref) {
+    if (source === "work") return this.scriptableKey(ref);
+    if (source === "iphone" && ref.calendarId !== null && this.phoneGoogleIds.has(ref.calendarId)) return { account: this.googleEmail, title: ref.title };
+    return { account: ref.account ?? "", title: ref.title };
+  }
+  /** Scriptable knows no account: the phone's calendar with the same id, else the only calendar so titled, else its own. */
+  scriptableKey(ref) {
+    const phone = this.files.get("iphone")?.calendars.find((c) => ref.calendarId !== null && c.calendarId === ref.calendarId);
+    if (phone) return this.keyOf("iphone", phone);
+    const titled = /* @__PURE__ */ new Map();
+    for (const source of ["google", "iphone"]) {
+      for (const c of this.files.get(source)?.calendars ?? []) {
+        if (c.title !== ref.title) continue;
+        const key = this.keyOf(source, c);
+        titled.set(keyText2(key), key);
+      }
+    }
+    if (titled.size === 1) return [...titled.values()][0];
+    return { account: "", title: titled.size === 0 ? ref.title : apart(ref.title) };
+  }
+};
+function phoneAccountOf(calendar) {
+  return calendar.sourceId ? `id:${calendar.sourceId}` : `name:${calendar.account ?? ""}`;
+}
+function phoneGoogleAccount(google, phone) {
+  const titles = new Set(google.map((c) => c.title.toLowerCase()));
+  const shared = /* @__PURE__ */ new Map();
+  for (const calendar of phone) {
+    if (!titles.has(calendar.title.toLowerCase())) continue;
+    const account = phoneAccountOf(calendar);
+    shared.set(account, (shared.get(account) ?? 0) + 1);
+  }
+  const ranked = [...shared.entries()].sort((a, b) => b[1] - a[1]);
+  if (ranked.length === 0 || ranked[1]?.[1] === ranked[0][1]) return null;
+  return ranked[0][0];
+}
+function byAccount(a, b) {
+  if (a === b) return 0;
+  if (a === "") return 1;
+  if (b === "") return -1;
+  return textOrder(a, b);
+}
+function textOrder(a, b) {
+  const x = letters(a);
+  const y = letters(b);
+  if (x !== y) return x < y ? -1 : 1;
+  return a === b ? 0 : a < b ? -1 : 1;
+}
+function letters(name) {
+  return name.toLowerCase().replace(/ё/g, "е");
+}
+function calendarOf(e) {
+  return { title: e.calendar, account: e.account, calendarId: e.calendarId };
+}
+function covers(file, day) {
+  if (file.from !== null && file.to !== null) return file.from <= day && day < file.to;
+  if (file.events.length === 0) return false;
+  const first = Math.min(...file.events.map((e) => e.start.getTime()));
+  const last = Math.max(...file.events.map((e) => e.end.getTime()));
+  const dayEnd = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+  return first < dayEnd && day.getTime() <= last;
+}
+
+// core/application/calendarDays.ts
+function localTime(date, plusDays, hour) {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y, m - 1, d + plusDays, hour);
+}
+var DayWindow = class {
+  constructor(date, boundary) {
+    this.timedStart = localTime(date, 0, boundary.startHour);
+    this.timedEnd = localTime(date, 1, boundary.startHour);
+    this.dateStart = localTime(date, 0, 0);
+    this.dateEnd = localTime(date, 1, 0);
+  }
+  /** What to choose the events from: both spans. */
+  get fetchStart() {
+    return this.dateStart;
+  }
+  get fetchEnd() {
+    return this.timedEnd;
+  }
+  shows(e) {
+    return e.allDay ? this.touches(e, this.dateStart, this.dateEnd) : this.touches(e, this.timedStart, this.timedEnd);
+  }
+  touches(e, start2, end) {
+    const overlaps = e.start < end && e.end > start2;
+    const startsInside = e.start >= start2 && e.start < end;
+    return overlaps || e.allDay && startsInside;
+  }
+};
+var CalendarDays = class {
+  constructor(choice, boundary) {
+    this.choice = choice;
+    this.boundary = boundary;
+  }
+  day(date) {
+    const span = new DayWindow(date, this.boundary);
+    const chosen = this.choice.day(span.fetchStart, span.fetchEnd);
+    return { ...chosen, events: chosen.events.filter((e) => span.shows(e)) };
+  }
+  /** The timed events that overlap `from`–`to`, each as the day showing it has it, once each, by start. */
+  timedBetween(from, to) {
+    const found = /* @__PURE__ */ new Map();
+    for (let date = this.boundary.dayOf(from); new DayWindow(date, this.boundary).timedStart < to; date = addDays(date, 1)) {
+      for (const e of this.day(date).events) {
+        if (!e.allDay && e.start < to && e.end > from && !found.has(e.id)) found.set(e.id, e);
+      }
+    }
+    return [...found.values()].sort((a, b) => a.start.getTime() - b.start.getTime());
+  }
+};
+
+// core/application/calendarMigration.ts
+function migratedHidden(settings, known, googleIds2) {
+  const checked = new Set(settings.google.calendarIds.map((id) => googleIds2.get(id)).filter((t) => t !== void 0));
+  const googleChoice = settings.google.calendarIds.length > 0 && googleIds2.size > 0;
+  const named = settings.workCalendarTitles.map((t) => t.trim().toLowerCase()).filter((t) => t !== "");
+  return known.filter((c) => c.google ? googleChoice && !checked.has(c.key.title) : named.length > 0 && !named.includes(c.key.title.toLowerCase())).map((c) => c.key);
+}
+function hiddenNow(settings, known, google) {
+  return settings.calendarsMigrated ? [...settings.hiddenCalendars] : migratedHidden(settings, known, googleIds(google));
+}
+function googleIds(google) {
+  return new Map((google?.calendars ?? []).flatMap((c) => c.calendarId === null ? [] : [[c.calendarId, c.title]]));
+}
+
+// core/application/shownCalendars.ts
+var MINUTE_MS2 = 6e4;
+var ShownCalendars = class {
+  constructor(files, settings, now) {
+    this.files = files;
+    this.settings = settings;
+    this.now = now;
+  }
+  /** Every calendar the files hold, hidden or not. */
+  known() {
+    return this.choice([]).known();
+  }
+  /** The calendars the settings hide, the old choice carried over until it is. */
+  hidden() {
+    return hiddenNow(this.settings, this.known(), this.files.get("google"));
+  }
+  /** The calendar's days, cut at the day's start, of the calendars shown. */
+  days() {
+    return new CalendarDays(this.choice(this.hidden()), new DayBoundary(this.settings.dayStartHour));
+  }
+  choice(hidden) {
+    return new CalendarChoice(this.files, hidden, this.settings.staleAfterMinutes * MINUTE_MS2, this.now);
+  }
+};
+
+// core/application/googleLogin.ts
+function googleLoggedIn(settings) {
+  return settings.google.refreshToken !== "";
+}
+
+// core/application/calendarDay.ts
+var KINDS2 = { google: "synced", iphone: "exported", work: "exported" };
+var MINUTE_MS3 = 6e4;
+var LOGGED_OUT = { kind: "loggedOut" };
+var WINDOW_ORDER = ["google", "iphone", "work"];
+var NO_DAY_EVENTS = { events: [], allDay: [], timed: [], statuses: [], stale: false, alert: "none", words: dayWords("none") };
+var ALERTS = ["none", "old", "broken"];
+function alertOf(tone) {
+  return tone === "old" || tone === "broken" ? tone : "none";
+}
+var CalendarDay = class {
+  constructor(reading, settings, now) {
+    this.reading = reading;
+    this.settings = settings;
+    this.now = now;
+  }
+  /** The day's events as the screen shows them; staleness counts from now. */
+  events(date) {
+    const chosen = this.shown().days().day(date);
+    const events = chosen.events;
+    const shown3 = (name) => events.filter((e) => e.source === name).length;
+    const statuses = [...this.reading.sources].sort((a, b) => WINDOW_ORDER.indexOf(a) - WINDOW_ORDER.indexOf(b)).map((source) => this.status(source, shown3(source), chosen.used.has(source)));
+    const inUse = statuses.filter((s) => s.used);
+    const alert = inUse.map((s) => alertOf(s.tone)).reduce((worst, a) => ALERTS.indexOf(a) > ALERTS.indexOf(worst) ? a : worst, "none");
+    return {
+      events,
+      allDay: events.filter((e) => e.allDay),
+      timed: events.filter((e) => !e.allDay),
+      statuses: [...inUse, ...statuses.filter((s) => !s.used)],
+      stale: chosen.stale,
+      alert,
+      words: dayWords(alert)
+    };
+  }
+  /** The timed events of the calendars shown that overlap `from`–`to`: the phone's meetings. */
+  timedBetween(from, to) {
+    return this.shown().days().timedBetween(from, to);
+  }
+  /** The event is over by the clock: it is drawn grey. */
+  isPast(event) {
+    return event.end.getTime() <= this.now.getTime();
+  }
+  /** Every calendar the files list, Google's first, each once; whether each is shown. */
+  known() {
+    const hidden = new Set(this.hidden().map(keyText2));
+    return this.shown().known().map((c) => ({ account: c.key.account, title: c.key.title, accountName: c.accountName, name: c.name, color: c.color, shown: !hidden.has(keyText2(c.key)) }));
+  }
+  /** The settings that show or hide one calendar. */
+  shownChange(account, title, shown3) {
+    const others = this.hidden().filter((k) => k.account !== account || k.title !== title);
+    return { hiddenCalendars: shown3 ? others : [...others, { account, title }], calendarsMigrated: true };
+  }
+  /** On the phone, once both Google's and the phone's files are there: the old choice becomes the list of hidden calendars; null when not now. */
+  carryOver(canMigrate) {
+    const google = this.reading.files.get("google");
+    const withIds = google !== void 0 && google.calendars.some((c) => c.calendarId !== null);
+    if (this.settings.calendarsMigrated || !canMigrate || !withIds || !this.reading.files.has("iphone")) return null;
+    return { hiddenCalendars: this.hidden(), calendarsMigrated: true };
+  }
+  hidden() {
+    return this.shown().hidden();
+  }
+  shown() {
+    return new ShownCalendars(this.reading.files, this.settings, this.now);
+  }
+  status(source, shown3, used) {
+    const problem = this.problem(source);
+    const file = this.reading.files.get(source);
+    const updatedAt = file?.exportedAt ?? null;
+    const old = this.isOld(updatedAt);
+    const tone = toneOf(used, old, problem !== null);
+    const facts = {
+      source,
+      kind: KINDS2[source],
+      problem,
+      updatedAt,
+      updatedDay: updatedAt === null ? null : this.relationOf(updatedAt),
+      updatedDate: updatedAt === null ? null : localDateOf(updatedAt),
+      detail: this.reading.fed(source) ? null : file?.device ?? null,
+      tone
+    };
+    return { ...facts, events: shown3, stale: problem !== null || old, used, words: sourceWords(facts) };
+  }
+  /** Google logged out says so, whatever its file: there is none to fetch, or what is left of an old login. */
+  problem(source) {
+    if (source === "google" && !googleLoggedIn(this.settings)) return LOGGED_OUT;
+    return this.reading.problem(source);
+  }
+  /** How the calendar date of `at` stands to the clock's: a moment's today and yesterday are calendar days, not the plugin's day. */
+  relationOf(at) {
+    return dayRelation(localDateOf(at), localDateOf(this.now));
+  }
+  isOld(updatedAt) {
+    if (updatedAt === null) return true;
+    return this.now.getTime() - updatedAt.getTime() > this.settings.staleAfterMinutes * MINUTE_MS3;
+  }
+};
+function toneOf(used, old, problem) {
+  if (!used) return "spare";
+  if (!old) return "plain";
+  return problem ? "broken" : "old";
+}
+
+// core/application/contracts.ts
+var StaleTaskError = class extends Error {
+  constructor() {
+    super("stale task");
+    this.code = "staleTask";
+    this.name = "StaleTaskError";
+  }
+};
+var TasksFileMissingError = class extends Error {
+  constructor(path) {
+    super(`tasks file missing: ${path}`);
+    this.path = path;
+    this.code = "tasksFileMissing";
+    this.name = "TasksFileMissingError";
+  }
+};
+
+// core/application/agent/agentMeta.ts
+var ENERGY = ["low", "medium", "high"];
+var PLACES = ["home", "computer", "phone", "city", "anywhere"];
+var WHO = ["max", "agent"];
+var MOST_MINUTES = 600;
+var META_SYNC_LIMIT = 15;
+var NO_META = { version: 2, tasks: {} };
+function metaFrom(text) {
+  if (text === null) return null;
+  const parsed = JSON.parse(text);
+  if (parsed?.version !== 2 || parsed.tasks === null || typeof parsed.tasks !== "object") throw new Error("not Jarvis's metadata");
+  return parsed;
+}
+function metaFields(ask) {
+  const fields = {};
+  if (ask.minutes !== void 0) {
+    const minutes = Number(ask.minutes);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > MOST_MINUTES) throw new AgentError("badArgument", `--minutes takes a whole number from 1 to ${MOST_MINUTES}`);
+    fields.minutes = minutes;
+  }
+  const word = (name, words) => {
+    if (ask[name] === void 0) return void 0;
+    if (!words.includes(ask[name])) throw new AgentError("badArgument", `--${name} takes ${words.join(", ")}`);
+    return ask[name];
+  };
+  const energy = word("energy", ENERGY);
+  const place = word("place", PLACES);
+  const who = word("who", WHO);
+  if (energy) fields.energy = energy;
+  if (place) fields.place = place;
+  if (who) fields.who = who;
+  if (Object.keys(fields).length === 0) throw new AgentError("badArgument", "meta set takes --minutes, --energy, --place or --who");
+  return fields;
+}
+var AgentMeta = class _AgentMeta {
+  constructor(file, titleKey2) {
+    this.file = file;
+    this.titleKey = titleKey2;
+  }
+  get data() {
+    return this.file;
+  }
+  /** The stored key of the entry for a title, any case and spacing; none when there is no entry. */
+  keyOf(title) {
+    const key = this.titleKey(title);
+    return Object.keys(this.file.tasks).find((stored) => this.titleKey(stored) === key);
+  }
+  /** The titles' keys that two or more of these open tasks have. */
+  duplicated(open) {
+    const counts2 = /* @__PURE__ */ new Map();
+    for (const task of open) counts2.set(this.titleKey(task.title), (counts2.get(this.titleKey(task.title)) ?? 0) + 1);
+    return new Set([...counts2].filter(([, n]) => n > 1).map(([key]) => key));
+  }
+  /** The metadata a read joins on each open top-level task of a title no other has, by ref. */
+  joined(open) {
+    const twice = this.duplicated(open);
+    const joined2 = /* @__PURE__ */ new Map();
+    for (const task of open) {
+      if (twice.has(this.titleKey(task.title))) continue;
+      const key = this.keyOf(task.title);
+      if (key !== void 0) joined2.set(task.ref, this.wire(this.file.tasks[key], task));
+    }
+    return joined2;
+  }
+  wire(entry, task) {
+    const { seen, minutes, energy, place, who } = entry;
+    return { ...minutes !== void 0 && { minutes }, ...energy && { energy }, ...place && { place }, ...who && { who }, seen, ...this.isStale(entry, task) && { stale: true } };
+  }
+  /** The estimates were set for another step than the one the task shows now (done, a new first step, a rename). */
+  isStale(entry, task) {
+    return entry.step !== void 0 && this.titleKey(entry.step) !== this.titleKey(stepOf(task));
+  }
+  /**
+   * Keys of one title merged (the earliest `seen`, the newest estimates); every open task of a title no other has and no
+   * entry registered, seen today; the entries of titles no open task has removed. Then the tasks whose four fields are not
+   * all set, or stale, in `open`'s order, at most `limit`.
+   */
+  sync(open, today, limit = META_SYNC_LIMIT) {
+    if (!Number.isInteger(limit) || limit < 1) throw new AgentError("badArgument", "--limit takes a whole number from 1");
+    const titles = new Map(open.map((task) => [this.titleKey(task.title), task.title]));
+    const groups = /* @__PURE__ */ new Map();
+    for (const stored of Object.keys(this.file.tasks)) groups.set(this.titleKey(stored), [...groups.get(this.titleKey(stored)) ?? [], stored]);
+    const tasks = {};
+    let merged = 0;
+    let removed2 = 0;
+    for (const [key, stored] of groups) {
+      if (!titles.has(key)) {
+        removed2 += stored.length;
+        continue;
+      }
+      merged += stored.length - 1;
+      const entries = stored.map((k) => this.file.tasks[k]);
+      const seen = entries.map((e) => e.seen).sort()[0];
+      const newest = [...entries].sort((a, b) => (b.set ?? "") > (a.set ?? "") ? 1 : (b.set ?? "") < (a.set ?? "") ? -1 : 0)[0];
+      tasks[titles.get(key)] = { ...newest, seen };
+    }
+    const twice = this.duplicated(open);
+    let registered = 0;
+    const kept = new _AgentMeta({ version: 2, tasks }, this.titleKey);
+    for (const task of open) {
+      if (twice.has(this.titleKey(task.title)) || kept.keyOf(task.title) !== void 0) continue;
+      tasks[task.title] = { seen: today };
+      registered++;
+    }
+    const next = new _AgentMeta({ version: 2, tasks }, this.titleKey);
+    const wanted = open.flatMap((task) => {
+      if (twice.has(this.titleKey(task.title))) return [];
+      const entry = tasks[next.keyOf(task.title)];
+      const why = next.isStale(entry, task) ? "stale" : [entry.minutes, entry.energy, entry.place, entry.who].some((v) => v === void 0) ? "missing" : null;
+      return why === null ? [] : [{ ...task, why }];
+    });
+    const duplicates = [...new Set(open.filter((task) => twice.has(this.titleKey(task.title))).map((task) => task.title))];
+    return { meta: next, answer: { registered, merged, removed: removed2, tasks: wanted.slice(0, limit), more: Math.max(0, wanted.length - limit), duplicates } };
+  }
+  /** The fields given set on the task's entry, recorded for its step today; a new entry is seen today. */
+  set(task, open, fields, today) {
+    this.needUnique(task, open);
+    const key = this.keyOf(task.title);
+    const entry = { ...key === void 0 ? { seen: today } : this.file.tasks[key], ...fields, step: stepOf(task), set: today };
+    return this.with(key, task.title, entry);
+  }
+  /** The four fields gone, `seen` kept. */
+  clear(task, open) {
+    this.needUnique(task, open);
+    const key = this.keyOf(task.title);
+    if (key === void 0) return this;
+    const { seen } = this.file.tasks[key];
+    return this.with(key, task.title, { seen });
+  }
+  /**
+   * The program's renames carried: an entry moves to its task's new title, never over another task's entry (a title an
+   * entry has already keeps it; both tasks then fall under `duplicates`).
+   */
+  carried(moves) {
+    let meta2 = this;
+    for (const move of moves) {
+      const from = meta2.keyOf(move.from);
+      const there = meta2.keyOf(move.to);
+      if (from === void 0 || there !== void 0 && there !== from) continue;
+      const { [from]: entry, ...rest } = meta2.file.tasks;
+      meta2 = new _AgentMeta({ version: 2, tasks: { ...rest, [move.to]: entry } }, this.titleKey);
+    }
+    return meta2;
+  }
+  needUnique(task, open) {
+    if (this.duplicated(open).has(this.titleKey(task.title))) throw new AgentError("notAllowed", "two open tasks have this title: metadata goes on neither; rename one first");
+  }
+  with(key, title, entry) {
+    const tasks = { ...this.file.tasks };
+    if (key !== void 0) delete tasks[key];
+    tasks[title] = entry;
+    return new _AgentMeta({ version: 2, tasks }, this.titleKey);
+  }
+};
+function carriable(moves, open, titleKey2) {
+  const owners = /* @__PURE__ */ new Map();
+  const count = (title, by) => owners.set(titleKey2(title), (owners.get(titleKey2(title)) ?? 0) + by);
+  for (const title of open) count(title, 1);
+  return moves.filter((move) => {
+    const one3 = owners.get(titleKey2(move.from)) === 1;
+    count(move.from, -1);
+    count(move.to, 1);
+    return one3;
+  });
+}
+function stepOf(task) {
+  return task.nextStep?.title ?? task.title;
+}
+
+// core/application/agent/AgentWrites.ts
+var JOURNAL_PACKS = 50;
+var JOURNAL_SHOWN = 10;
+var STATUS = { open: "todo", "in-progress": "inProgress", done: "done", "wont-do": "cancelled" };
+var FIELDS = ["title", "status", "place", "date", "due", "time", "section", "part", "labels", "projects", "description", "subtasks", "collapsed", "nextStep"];
+var NOT_ALLOWED = {
+  move: "a subtask stands under its task, a closed task lies in Done: name the task, or reopen it first",
+  toList: "the task stands on the timeline: a list takes no time; take its time off first (time <ref> none), then move it",
+  removeDue: "the task has no due date the core takes off (today's stays)",
+  setProject: "a subtask's projects are its task's: assign the task",
+  firstStep: "a closed task gets no first step",
+  fold: "a task without an open subtask has nothing to fold",
+  annotate: "the task is closed: reopen it first",
+  folder: "a folder only holds projects: no task is given one"
+};
+var USE_INSTEAD = {
+  project: "a project goes by --project (add) or assign, never in the text",
+  label: "a label goes by --label (add) or label, never in the text",
+  date: "a date goes by --to <day> (add) or move, never in the text",
+  time: "a time goes by --time (add) or time, never in the text",
+  repeat: "the program sets no repeat: set it in the plugin; never in the text",
+  fold: "folding goes by fold or unfold, never in the text",
+  status: "a status goes by status, never in the text",
+  checkbox: "a checkbox line is a subtask: make it by subtasks (or first-step), never in a description"
+};
+var NOTHING = {
+  same: "nothing to write: the task already is so",
+  moved: "only the task's line moved in the file: nothing on the screen changed"
+};
+var AgentWrites = class {
+  constructor(s) {
+    this.s = s;
+  }
+  /** A pack of steps (a single command is a pack of one): what each did, the journal with it, the titles it moved. */
+  async apply(steps, run2, journal) {
+    const tidied = await this.tidy();
+    this.checkShape(steps);
+    const named = /* @__PURE__ */ new Map();
+    const skipped = /* @__PURE__ */ new Map();
+    for (const [i, step] of steps.entries()) {
+      if (step.item !== void 0 && skipped.has(step.item)) continue;
+      try {
+        named.set(i, await this.resolve(step));
+      } catch (e) {
+        if (run2.skipStale && step.item !== void 0 && e instanceof AgentError && e.code === "staleTask") skipped.set(step.item, { item: step.item, error: { code: e.code, message: e.message } });
+        else throw placed(e, step, i);
+      }
+    }
+    this.skipDependents(steps, skipped);
+    const before = await this.s.text();
+    const aliases = /* @__PURE__ */ new Map();
+    const answers = [];
+    const moves = [];
+    await this.s.undo.together(async () => {
+      for (const [i, step] of steps.entries()) {
+        if (step.item !== void 0 && skipped.has(step.item)) continue;
+        try {
+          const open = step.do === "rename" ? (await this.openTasks()).map((task) => task.title) : [];
+          const answer3 = await this.step(step, named.get(i) ?? {}, aliases);
+          answers.push({ step, answer: answer3 });
+          moves.push(...carriable(movedTitle(answer3), open, this.s.titleKey));
+        } catch (e) {
+          throw placed(e, step, i);
+        }
+      }
+    });
+    const wrote = await this.s.text() !== before;
+    const items = itemsOf(answers);
+    const id = wrote && !run2.dryRun ? this.packId(this.packStep(), journal) : void 0;
+    const answer2 = {
+      ...id !== void 0 && { pack: id },
+      dryRun: run2.dryRun ?? false,
+      ...tidied && { tidied: true },
+      items,
+      ...skipped.size > 0 && { skipped: [...skipped.values()] }
+    };
+    if (id === void 0) return { answer: answer2, journal: null, moves: run2.dryRun ? moves : [] };
+    const pack = { id, at: this.moment(), items: items.map((item2) => ({ ...item2.item !== void 0 && { item: item2.item }, steps: item2.steps.map(journalStep) })), step: this.packStep() };
+    return { answer: answer2, journal: { version: 1, packs: [...journal?.packs ?? [], pack].slice(-JOURNAL_PACKS) }, moves };
+  }
+  /**
+   * The pack `id` taken back over the file as it is now, everything else changed since kept: the core is composed with
+   * that pack's step as its one step to undo (`packToUndo`). A line of it changed since: `undoConflict`, nothing written.
+   */
+  async undo(pack, journal, dryRun) {
+    const tidied = await this.tidy();
+    const open = (await this.openTasks()).map((task) => task.title);
+    const outcome = await this.s.undo.undo();
+    if (outcome !== "done") throw new AgentError("undoConflict", "a line the pack wrote, or one beside it, changed since (by hand, Sync or a later pack): nothing was taken back; propose the reverse as a new pack", void 0, void 0, { pack: pack.id, items: pack.items });
+    const answer2 = { undone: pack.id, at: pack.at, dryRun, items: pack.items, ...tidied && { tidied: true } };
+    const moves = carriable(pack.items.flatMap((item2) => item2.steps.flatMap((step) => step.was === void 0 ? [] : [{ from: step.title, to: step.was }])).reverse(), open, this.s.titleKey);
+    if (dryRun) return { answer: answer2, journal: null, moves };
+    const at = this.moment();
+    return { answer: answer2, journal: { ...journal, packs: journal.packs.map((p) => p.id === pack.id ? { ...p, undone: at } : p) }, moves };
+  }
+  /** The last packs, newest first, each with what its items did and whether it was taken back. */
+  journal(journal, limit = JOURNAL_SHOWN) {
+    if (!Number.isInteger(limit) || limit < 1) throw new AgentError("badArgument", "--limit takes a whole number from 1");
+    const packs = [...journal?.packs ?? []].reverse().slice(0, limit);
+    return { packs: packs.map(({ id, at, items, undone }) => ({ id, at, items, ...undone !== void 0 && { undone } })) };
+  }
+  /** `meta sync`: Jarvis's metadata brought up to the open tasks, and the tasks it lacks or holds stale. */
+  async metaSync(stored, limit) {
+    const open = await this.openTasks();
+    const { meta: meta2, answer: answer2 } = this.metaOver(stored).sync(open, this.s.days.today(), limit);
+    return { answer: answer2, meta: changedMeta(stored, meta2.data) };
+  }
+  /** `meta set`: the fields given on each task's entry, recorded for its next step today. */
+  async metaSet(stored, asks) {
+    if (asks.length === 0) throw new AgentError("badArgument", "meta set takes at least one task");
+    const open = await this.openTasks();
+    let meta2 = this.metaOver(stored);
+    const named = [];
+    for (const ask of asks) {
+      const task = await this.metaTask(ask.task, open);
+      meta2 = meta2.set(task, open, metaFields(ask), this.s.days.today());
+      named.push(task);
+    }
+    return { answer: this.metaAnswer(meta2, named, open), meta: changedMeta(stored, meta2.data) };
+  }
+  /** `meta clear`: the task's four fields gone, `seen` kept. */
+  async metaClear(stored, ref) {
+    const open = await this.openTasks();
+    const task = await this.metaTask(ref, open);
+    const meta2 = this.metaOver(stored).clear(task, open);
+    return { answer: this.metaAnswer(meta2, [task], open), meta: changedMeta(stored, meta2.data) };
+  }
+  /** The metadata with the program's renames carried (`TitleMove`): null when nothing moved. */
+  carried(stored, moves) {
+    return changedMeta(stored, this.metaOver(stored).carried(moves).data);
+  }
+  metaOver(stored) {
+    return new AgentMeta(stored ?? NO_META, this.s.titleKey);
+  }
+  /** The open top-level tasks, in `all`'s order, brief. */
+  async openTasks() {
+    return (await this.s.reads.all({ brief: true })).tasks;
+  }
+  /** The open top-level task a ref names: a subtask is `badArgument` (a step is described on its task), a closed task `notAllowed`. */
+  async metaTask(ref, open) {
+    const found = open.find((task) => task.ref === ref.trim());
+    if (found !== void 0) return found;
+    const key = await this.s.reads.keyOfRef(ref);
+    if (key.path.length > 0) throw new AgentError("badArgument", "a subtask is a step: its estimates go on its task (meta set <the task's ref>)");
+    throw new AgentError("notAllowed", "the task is closed: metadata is kept for open tasks only");
+  }
+  metaAnswer(meta2, named, open) {
+    const joined2 = meta2.joined(open);
+    return { tasks: named.map((task) => ({ ref: task.ref, title: task.title, meta: joined2.get(task.ref) })) };
+  }
+  /** The step a pack's id names, to compose the core with: no id `badArgument`, none in the journal `unknownPack`, taken back already `nothingToUndo`. */
+  static packToUndo(journal, id) {
+    if (id === void 0 || id.trim() === "") throw new AgentError("badArgument", "undo takes a pack's id: the pack a write answered");
+    const pack = journal?.packs.find((p) => p.id === id.trim());
+    if (pack === void 0) throw new AgentError("unknownPack", `no pack ${JSON.stringify(id)} in the journal: run journal`);
+    if (pack.undone !== void 0) throw new AgentError("nothingToUndo", `the pack ${id} was taken back already (${pack.undone})`);
+    return pack;
+  }
+  /** The journal as the file holds it; none for no file. A broken one throws: the host sets it aside. */
+  static journalFrom(text) {
+    if (text === null) return null;
+    const parsed = JSON.parse(text);
+    if (parsed?.version !== 1 || !Array.isArray(parsed.packs)) throw new Error("not a journal");
+    return parsed;
+  }
+  /**
+   * The tasks file there (`tasksFileMissing` without it) and today's tidy written first, outside the pack's step, as the
+   * plugin does (every read tidies too): whether it changed the file.
+   */
+  async tidy() {
+    const before = await this.s.text();
+    await this.s.reads.ready();
+    await this.s.tasks.normalize();
+    return await this.s.text() !== before;
+  }
+  /** The pack's shape: aliases made once and named after they are made, the arguments each command needs. */
+  checkShape(steps) {
+    if (steps.length === 0) throw new AgentError("badArgument", "a pack takes at least one step");
+    const made = /* @__PURE__ */ new Set();
+    steps.forEach((step, i) => {
+      const bad = (message) => new AgentError("badArgument", message, void 0, placeOf(step, i));
+      for (const ref of [step.task, step.under]) if (ref?.startsWith("@") && !made.has(ref.slice(1))) throw bad(`${ref} names no task an earlier add made (as)`);
+      if (step.as !== void 0) {
+        if (step.do !== "add") throw bad("as goes with add");
+        if (made.has(step.as)) throw bad(`as ${JSON.stringify(step.as)} twice`);
+        made.add(step.as);
+      }
+      if (step.do !== "add" && step.task === void 0) throw bad(`${step.do} takes a task`);
+      if (step.do === "add" && step.task !== void 0) throw bad("add takes no task: --under names its parent");
+      if (step.do === "describe" && step.desc === void 0) throw bad("describe replaces the description: give --desc, its descHash as last read");
+      if (step.do === "trace" && step.stopped !== void 0 && step.desc === void 0) throw bad("trace --stopped replaces where the work stopped: give --desc, the descHash as last read");
+      if (step.do === "trace" && step.dialog === void 0 && step.result === void 0 && step.stopped === void 0) throw bad("trace takes --dialog, --result or --stopped");
+      if (step.do === "add" && step.under !== void 0 && (step.to !== void 0 || step.section !== void 0 || step.time !== void 0 || (step.project?.length ?? 0) > 0)) throw bad("--under takes no --to, --section, --time or --project: a subtask stands under its task");
+    });
+  }
+  /** The tasks a step names, by their ids for this run, from the refs read; a `desc` given checked against the description now. */
+  async resolve(step) {
+    const task = step.task === void 0 || step.task.startsWith("@") ? void 0 : await this.named(step.task);
+    const under = step.under === void 0 || step.under.startsWith("@") ? void 0 : await this.named(step.under);
+    if (task !== void 0 && step.desc !== void 0) {
+      const item2 = await this.itemOf(task);
+      if (descHash(item2.description ?? void 0) !== step.desc.trim()) throw new AgentError("staleTask", "the description changed since the read (its descHash differs): read the task again");
+    }
+    return { ...task && { task }, ...under && { under } };
+  }
+  async named(ref) {
+    const key = await this.s.reads.keyOfRef(ref);
+    const item2 = await this.s.tasks.find(key, "");
+    if (item2 === null) throw new AgentError("staleTask", "the task is no longer where the ref says: read again");
+    return { id: item2.id };
+  }
+  /** Items with a step naming a task an item left out would have made are left out too (`after`). */
+  skipDependents(steps, skipped) {
+    for (let grew = true; grew; ) {
+      grew = false;
+      const lost = /* @__PURE__ */ new Map();
+      for (const step of steps) if (step.as !== void 0 && step.item !== void 0 && skipped.has(step.item)) lost.set(step.as, step.item);
+      for (const step of steps) {
+        if (step.item === void 0 || skipped.has(step.item)) continue;
+        const after = [step.task, step.under].flatMap((ref) => ref?.startsWith("@") && lost.has(ref.slice(1)) ? [lost.get(ref.slice(1))] : [])[0];
+        if (after !== void 0) {
+          skipped.set(step.item, { item: step.item, after });
+          grew = true;
+        }
+      }
+    }
+  }
+  /** One step: its task found by its id, the one core write it means, the task before and after. */
+  async step(step, named, aliases) {
+    const idOf = (ref, resolved) => ref?.startsWith("@") ? aliases.get(ref.slice(1)) : resolved?.id;
+    if (step.do === "add") {
+      const id2 = await this.add(step, idOf(step.under, named.under));
+      if (step.as !== void 0) aliases.set(step.as, id2);
+      const after2 = await this.wired(id2);
+      return { do: step.do, task: after2?.ref ?? "", ...step.as !== void 0 && { as: step.as }, changed: [...FIELDS.filter((f) => after2?.[f] !== void 0)], after: after2 };
+    }
+    const id = idOf(step.task, named.task);
+    const item2 = await this.itemOf({ id });
+    const before = await this.s.reads.taskAt(item2.key);
+    const was = await this.s.text();
+    const note = await this.write(step, item2);
+    const after = await this.wired(id);
+    const changed4 = changedFields(before, after);
+    const moved3 = changed4.length === 0 && await this.s.text() !== was;
+    return { do: step.do, task: after?.ref ?? before.ref, changed: changed4, ...changed4.length === 0 && { note: moved3 ? NOTHING.moved : note ?? NOTHING.same }, before, after };
+  }
+  /** A new task where the step says, as the quick entry writes it there: its id. */
+  async add(step, under) {
+    const text = this.typed(step.text);
+    if (step.note !== void 0) this.plain(step.note, "description");
+    const labels = (step.label ?? []).map((name) => this.labelName(name));
+    const projects = [];
+    for (const name of step.project ?? []) projects.push((await this.project(name)).name);
+    let place;
+    if (step.under !== void 0) place = { kind: "subtask", parent: (await this.itemOf({ id: under })).key, before: null };
+    else if (step.time !== void 0) {
+      if (step.section !== void 0) throw new AgentError("badArgument", "--time takes no --section: the timeline has none");
+      const to = step.to === void 0 ? null : await this.placeNamed(step.to);
+      if (to !== null && to.kind !== "day") throw new AgentError("badArgument", "--time goes with a day: --to today, tomorrow, a date or +N");
+      place = { kind: "slot", slot: slotOf(step.time, to?.date ?? this.s.days.today()) };
+    } else place = await this.newPlace(step.to ?? "inbox", step.section);
+    const created = await this.s.tasks.createWithId(text, place, null, labels, projects.length > 0 ? projects : void 0, null, step.note ?? null);
+    if (created === null) throw new AgentError("blank", "the text is blank: nothing to write");
+    return created.id;
+  }
+  /** The one core write a step means; a note when it wrote nothing on purpose. */
+  async write(step, item2) {
+    const t = this.s.tasks;
+    const key = item2.key;
+    switch (step.do) {
+      case "rename":
+        await t.rename(key, this.typed(step.text));
+        return void 0;
+      case "first-step":
+        if (!item2.can.firstStep) throw notAllowed("firstStep");
+        await t.firstStep(key, this.typed(step.text));
+        return void 0;
+      case "subtasks": {
+        const texts = step.texts ?? (step.text === void 0 ? [] : [step.text]);
+        if (texts.every((text) => t.isBlank(text))) throw new AgentError("blank", "every text is blank: nothing to write");
+        for (const text of texts) this.plain(text, "title");
+        await t.addSubtasks(key, texts);
+        return void 0;
+      }
+      case "fold":
+        if (!item2.can.fold) throw notAllowed("fold");
+        await t.setCollapsed(key, true);
+        return void 0;
+      case "unfold":
+        await t.setCollapsed(key, false);
+        return void 0;
+      case "move":
+        return this.move(step, item2);
+      case "time":
+        return this.time(step, item2);
+      case "undate":
+        if (!item2.can.removeDue) throw notAllowed("removeDue");
+        await t.removeDue([key]);
+        return void 0;
+      case "status": {
+        const status = STATUS[step.status ?? ""];
+        if (status === void 0) throw new AgentError("badArgument", "status takes open, in-progress, done or wont-do");
+        await t.setStatus(key, status);
+        return void 0;
+      }
+      case "section":
+        return this.section(step, item2);
+      case "label": {
+        const name = this.labelName(step.name ?? step.text ?? "");
+        const has2 = item2.labels.some((label) => label.name === name);
+        if (has2 !== (step.off ?? false)) return has2 ? "the label is on already" : "the label is off already";
+        await t.toggleLabel([key], name);
+        return void 0;
+      }
+      case "assign":
+        return this.assign(step, item2);
+      case "describe":
+        await this.describe(key, { kind: "own", markdown: this.plain(step.markdown ?? step.text ?? "", "description") });
+        return void 0;
+      case "note":
+        if (!item2.can.annotate) throw notAllowed("annotate");
+        await this.describe(key, { kind: "point", text: this.typed(step.text, "description") });
+        return void 0;
+      case "context":
+        if (!item2.can.annotate) throw notAllowed("annotate");
+        await this.describe(key, { kind: "context", text: this.typed(step.text, "description") });
+        return void 0;
+      case "trace":
+        if (!item2.can.annotate) throw notAllowed("annotate");
+        await this.describe(key, { kind: "trace", ...step.dialog !== void 0 && { dialog: step.dialog }, ...step.result !== void 0 && { result: step.result }, ...step.stopped !== void 0 && { stopped: step.stopped } });
+        return void 0;
+      default:
+        throw new AgentError("badArgument", `${step.do} is no write`);
+    }
+  }
+  describe(key, edit) {
+    return this.s.tasks.editDescription(key, edit);
+  }
+  /** A list (Pick a date's list tiles) or a day (Today, Tomorrow, Pick a date); with a section, into that section's end. */
+  async move(step, item2) {
+    if (!item2.can.move) throw notAllowed("move");
+    if (step.to === void 0) throw new AgentError("badArgument", "move takes a place: inbox, backlog, soon, soon-far, soon-near or a day");
+    const place = await this.placeNamed(step.to);
+    const key = item2.key;
+    if (place.kind === "list") {
+      if (!item2.can.toList) throw notAllowed("toList");
+      if (step.section !== void 0) await this.s.tasks.moveToGroup(key, place.list, await this.sectionIn(place.list, step.section), null);
+      else await this.s.tasks.sendTo([key], LIST_PLACEMENT[place.list]);
+      return void 0;
+    }
+    if (step.section !== void 0) {
+      const list = this.s.tasks.dayColumn(place.date).list;
+      await this.s.tasks.moveToGroup(key, list, await this.sectionIn(list, step.section), null, place.date);
+    } else await this.s.tasks.postponeAll([key], place.date);
+    return void 0;
+  }
+  /** On the timeline (the task's own day, else today; `day` names another), or off it with its date kept. */
+  async time(step, item2) {
+    const time = (step.time ?? step.text ?? "").trim();
+    if (time === "none") {
+      await this.s.tasks.clearSlot(item2.key);
+      return void 0;
+    }
+    const today = this.s.days.today();
+    const own = item2.day !== null && this.s.days.side(item2.day) !== "past" ? item2.day : today;
+    await this.s.tasks.setSlot(item2.key, slotOf(time, step.day === void 0 ? own : this.dayNamed(step.day)));
+    return void 0;
+  }
+  /** Into a section of its own list, or out of every section (`none`); a name the list lacks only with `new`. */
+  async section(step, item2) {
+    if (!item2.can.move) throw notAllowed("move");
+    const list = item2.list;
+    const name = (step.name ?? step.text ?? "").trim();
+    if (name === "") throw new AgentError("blank", "section takes a name, or none");
+    const group = name.toLowerCase() === "none" ? null : step.new ? (await this.sectionNamed(list, name)).found ?? name : await this.sectionIn(list, name);
+    await this.s.tasks.toSection([item2.key], group);
+    return void 0;
+  }
+  /** A project added or taken off as the Project page does; `none` takes every one off; `new` makes it first. */
+  async assign(step, item2) {
+    if (!item2.can.setProject) throw notAllowed("setProject");
+    const name = (step.name ?? step.text ?? "").trim();
+    if (name === "") throw new AgentError("blank", "assign takes a project's name, or none");
+    if (name.toLowerCase() === "none") {
+      if (item2.projects.length === 0) return "the task has no project already";
+      await this.s.tasks.setProject([item2.key], null);
+      return void 0;
+    }
+    if (step.new) {
+      if (step.off) throw new AgentError("badArgument", "--new takes no --off");
+      const made = await this.s.tasks.newProject(name, [item2.key]);
+      if (made === null) throw notAllowed("folder");
+      return void 0;
+    }
+    const project = await this.project(name);
+    const has2 = item2.projects.some((p) => p.name === project.name);
+    if (has2 !== (step.off ?? false)) return has2 ? "the task has the project already" : "the task has not the project";
+    await this.s.tasks.toggleProject([item2.key], project.name);
+    return void 0;
+  }
+  /** A place a task is put in: a list (`soon` while Soon is split is its near part) or a day not past. */
+  async placeNamed(text) {
+    const word = text.trim().toLowerCase();
+    const funnel = this.s.tasks.funnel();
+    const lists = { inbox: "inbox", backlog: "backlog", soon: funnel.split ? "soonNear" : "soon", ...funnel.split && { "soon-far": "soonFar", "soon-near": "soonNear" } };
+    if (lists[word] !== void 0) return { kind: "list", list: lists[word] };
+    if (funnel.split) {
+      for (const part2 of ["soonFar", "soonNear"]) if (funnel.names[part2].trim().toLowerCase() === word) return { kind: "list", list: part2 };
+    }
+    if (!funnel.split && (word === "soon-far" || word === "soon-near")) throw new AgentError("badArgument", "Soon is not split: say soon");
+    return { kind: "day", date: this.dayNamed(text) };
+  }
+  /** Where `add` puts a task: the end of a section of a list, or of a day's list (today's is Now). */
+  async newPlace(to, section) {
+    const place = await this.placeNamed(to);
+    if (place.kind === "list") return { kind: "list", list: place.list, group: section === void 0 ? null : await this.sectionIn(place.list, section), before: null };
+    const list = this.s.tasks.dayColumn(place.date).list;
+    return { kind: "day", date: place.date, group: section === void 0 ? null : await this.sectionIn(list, section), before: null };
+  }
+  /** A section of the list by its name, any case: `unknownSection` with the list's names. */
+  async sectionIn(list, name) {
+    const { found, names } = await this.sectionNamed(list, name);
+    if (found === void 0) throw new AgentError("unknownSection", `no section ${JSON.stringify(name)} in that list`, names);
+    return found;
+  }
+  /**
+   * The one lookup of a section by name for every command (`--section`, `section`, `section --new`): the list's sections
+   * as the core reads them (`listSections`), the name matched ignoring case and the spaces around it; `--new` makes a
+   * section only when none matches, so a case never makes a second one.
+   */
+  async sectionNamed(list, name) {
+    const names = ((await this.s.tasks.listSections())[list] ?? []).flatMap((section) => section.name === null ? [] : [section.name]);
+    const found = names.find((section) => section.trim().toLowerCase() === name.trim().toLowerCase());
+    return { ...found !== void 0 && { found }, names };
+  }
+  /** A label's name as the settings have it, by its name or its title, any case: `unknownLabel` with the labels' titles. */
+  labelName(text) {
+    const word = text.trim().toLowerCase();
+    const levels = this.s.tasks.labelLevels();
+    const found = levels.find((level) => level.name.toLowerCase() === word || labelTitle(level.name).toLowerCase() === word);
+    if (found === void 0) throw new AgentError("unknownLabel", `no label ${JSON.stringify(text)}`, levels.map((level) => labelTitle(level.name)));
+    return found.name;
+  }
+  /** A project of the tree by its name as every project call matches it: `unknownProject` with the closest names, a folder `notAllowed`. */
+  async project(name) {
+    const match = await this.s.tasks.projectNodeNamed(name);
+    const project = match.node === null ? void 0 : this.s.tasks.projects().find((p) => projectNodeOf(p.name) === match.node);
+    if (project === void 0) throw new AgentError("unknownProject", `no project named ${JSON.stringify(name)}`, match.candidates);
+    if (project.folder) throw notAllowed("folder");
+    return project;
+  }
+  dayNamed(text) {
+    const date = this.s.days.dayNamed(text.trim());
+    if (date === null) throw new AgentError("badArgument", `not a place or a day: ${JSON.stringify(text)}; give inbox, backlog, soon, today, tomorrow, YYYY-MM-DD or +N`);
+    if (this.s.days.side(date) === "past") throw new AgentError("badArgument", `${date} is past: a task is put on today or a later day`);
+    return date;
+  }
+  /** A text as typed: `blank` for nothing, `badArgument` for structure in it (`plain`). */
+  typed(text, as = "title") {
+    if (text === void 0 || this.s.tasks.isBlank(text)) throw new AgentError("blank", "the text is blank: nothing to write");
+    return this.plain(text, as);
+  }
+  /** Typed text never becomes structure (Decision 32): a text that would make a field, or a description with a checkbox line, is refused, naming what to use. */
+  plain(text, as) {
+    const structure = this.s.typedStructure(text, as);
+    if (structure !== null) throw new AgentError("badArgument", `the text would write a ${structure} into the file: ${USE_INSTEAD[structure]}`);
+    return text;
+  }
+  /** The task with this id for this run, closed ones and subtasks too. */
+  async itemOf(named) {
+    const item2 = await this.byId(named.id);
+    if (item2 === null) throw new AgentError("staleTask", "the task is gone: read again");
+    return item2;
+  }
+  async byId(id) {
+    const items = [...(await this.s.tasks.openTasks()).map((t) => t.item), ...await this.s.tasks.doneView()];
+    const find2 = (list) => {
+      for (const item2 of list) {
+        if (item2.id === id) return item2;
+        const inner = find2(item2.allSubtasks);
+        if (inner) return inner;
+      }
+      return null;
+    };
+    return find2(items);
+  }
+  /** The task as `task <ref>` answers it now; null when it is gone. */
+  async wired(id) {
+    const item2 = await this.byId(id);
+    return item2 === null ? null : this.s.reads.taskAt(item2.key);
+  }
+  /** The pack's undo step as the journal keeps it: the last step done, its ids taken off (they live one run). */
+  packStep() {
+    const done = this.s.undoState().done;
+    return (done[done.length - 1] ?? []).map(({ removedIds: _removed, addedIds: _added, ...hunk }) => hunk);
+  }
+  /** `p<YYYYMMDD>-<HHMMSS>-<4 hex>` from the clock's second and the step's hash; a suffix when the journal has it already. */
+  packId(step, journal) {
+    const at = this.s.clock.now();
+    const base = `p${at.getFullYear()}${pad23(at.getMonth() + 1)}${pad23(at.getDate())}-${pad23(at.getHours())}${pad23(at.getMinutes())}${pad23(at.getSeconds())}-${textHash(JSON.stringify(step)).slice(0, 4)}`;
+    const taken = new Set((journal?.packs ?? []).map((p) => p.id));
+    let id = base;
+    for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+    return id;
+  }
+  moment() {
+    const at = this.s.clock.now();
+    return `${at.getFullYear()}-${pad23(at.getMonth() + 1)}-${pad23(at.getDate())}T${pad23(at.getHours())}:${pad23(at.getMinutes())}:${pad23(at.getSeconds())}`;
+  }
+};
+var LIST_PLACEMENT = { inbox: { kind: "inbox" }, backlog: { kind: "backlog" }, soon: { kind: "soon" }, soonFar: { kind: "soonFar" }, soonNear: { kind: "soonNear" }, now: { kind: "now" } };
+var pad23 = (n) => String(n).padStart(2, "0");
+function changedMeta(stored, next) {
+  return stored !== null && JSON.stringify(stored) === JSON.stringify(next) ? null : next;
+}
+function notAllowed(why) {
+  return new AgentError("notAllowed", NOT_ALLOWED[why]);
+}
+function placeOf(step, index) {
+  return { ...step.item !== void 0 && { item: step.item }, step: index };
+}
+function placed(e, step, index) {
+  const where = placeOf(step, index);
+  if (e instanceof AgentError) return e.place ? e : new AgentError(e.code, e.message, e.candidates, where, e.detail);
+  const code = e.code;
+  const message = e instanceof Error ? e.message : String(e);
+  if (code === "staleTask") return new AgentError("staleTask", "the task changed since the read: read again", void 0, where);
+  if (code === "tasksFileMissing") return new AgentError("tasksFileMissing", message, void 0, where);
+  return new AgentError("failed", message, void 0, where);
+}
+function slotOf(text, date) {
+  const m = /^(\d{1,2}):(\d{2})(?:-(\d{1,2}):(\d{2}))?$/.exec(text.trim());
+  const minutes = (h, mm) => Number(h) < 24 && Number(mm) < 60 ? Number(h) * 60 + Number(mm) : Number.NaN;
+  const start2 = m ? minutes(m[1], m[2]) : Number.NaN;
+  const end = m?.[3] === void 0 ? null : minutes(m[3], m[4]);
+  if (Number.isNaN(start2) || end !== null && (Number.isNaN(end) || end <= start2)) throw new AgentError("badArgument", `not a time: ${JSON.stringify(text)}; give HH:MM or HH:MM-HH:MM, the end after the start`);
+  return { date, start: start2, end };
+}
+function plain(value) {
+  if (Array.isArray(value)) return value.map(plain);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "ref" && key !== "descHash").map(([key, v]) => [key, plain(v)]));
+}
+function changedFields(before, after) {
+  if (after === null) return ["status"];
+  return FIELDS.filter((field) => JSON.stringify(plain(before[field])) !== JSON.stringify(plain(after[field])));
+}
+function movedTitle(answer2) {
+  const { before, after } = answer2;
+  if (!before || !after || before.place === void 0 || before.title === after.title) return [];
+  return [{ from: before.title, to: after.title }];
+}
+function journalStep(answer2) {
+  const title = answer2.after?.title ?? answer2.before?.title ?? "";
+  const was = movedTitle(answer2)[0]?.from;
+  return { do: answer2.do, title, ...was !== void 0 && { was }, changed: answer2.changed };
+}
+function itemsOf(answers) {
+  const items = [];
+  for (const { step, answer: answer2 } of answers) {
+    const found = items.find((i) => i.item === step.item);
+    if (found) found.steps.push(answer2);
+    else items.push({ ...step.item !== void 0 && { item: step.item }, steps: [answer2] });
+  }
+  return items;
+}
+
+// core/application/CalendarPolling.ts
+var CalendarPolling = class {
+  constructor(deps) {
+    this.deps = deps;
+    this.timer = null;
+    this.running = null;
+    this.started = false;
+    this.missed = false;
+    this.lastAt = -Infinity;
+  }
+  /** The view opens with a fetch of its own. */
+  start() {
+    this.started = true;
+    this.lastAt = this.deps.now();
+    this.schedule();
+  }
+  stop() {
+    this.started = false;
+    this.cancel();
+  }
+  /** Always fetches: Refresh now. */
+  refresh() {
+    this.schedule();
+    this.running ??= this.deps.refresh().finally(() => {
+      this.running = null;
+      this.lastAt = this.deps.now();
+      this.missed = false;
+    });
+    return this.running;
+  }
+  /** The window got the focus or the app came to the front: a fetch, unless the last one is recent. */
+  wake() {
+    if (this.deps.hidden()) {
+      this.missed = true;
+      return;
+    }
+    const ms = this.deps.intervalMs();
+    if (ms > 0 && this.deps.now() - this.lastAt < ms / 2) return;
+    void this.refresh();
+  }
+  /** The view is on screen again: the tick it missed is fetched now. */
+  catchUp() {
+    if (this.missed && !this.deps.hidden()) void this.refresh();
+  }
+  tick() {
+    this.timer = null;
+    if (this.deps.hidden()) {
+      this.missed = true;
+      this.schedule();
+    } else void this.refresh();
+  }
+  schedule() {
+    this.cancel();
+    const ms = this.deps.intervalMs();
+    if (this.started && ms > 0) this.timer = this.deps.timers.set(() => this.tick(), ms);
+  }
+  cancel() {
+    if (this.timer !== null) this.deps.timers.clear(this.timer);
+    this.timer = null;
+  }
+};
+
+// core/application/EventSource.ts
+var SourceProblemError = class extends Error {
+  constructor(problem, message) {
+    super(message);
+    this.problem = problem;
+    this.name = "SourceProblemError";
+  }
+};
+
+// core/application/CalendarServiceImpl.ts
+var SECOND_MS = 1e3;
+var ANSWER_TIMEOUT_MS = 15e3;
+function problemOf(e) {
+  if (e instanceof SourceProblemError) return e.problem;
+  return { kind: "failed", detail: e instanceof Error ? e.message : String(e) };
+}
+var CalendarServiceImpl = class {
+  constructor(files, feeds, clock, settings, timers, work, migration) {
+    this.files = files;
+    this.feeds = feeds;
+    this.clock = clock;
+    this.settings = settings;
+    this.timers = timers;
+    this.work = work;
+    this.migration = migration;
+    this.lastRead = /* @__PURE__ */ new Map();
+    this.fileProblems = /* @__PURE__ */ new Map();
+    this.feedProblems = /* @__PURE__ */ new Map();
+  }
+  async known() {
+    await this.readFiles();
+    return this.day().known();
+  }
+  async setShown(account, title, shown3) {
+    await this.settings.update(this.day().shownChange(account, title, shown3));
+  }
+  events(date, reason) {
+    const cached = this.cached(date);
+    if (reason === "refresh") return { cached, fresh: () => this.eventsOn(date) };
+    if (reason === "peek" && cached) return { cached, fresh: null };
+    return { cached, fresh: () => this.eventsAround(date) };
+  }
+  isPast(event) {
+    return this.day().isPast(event);
+  }
+  keepFresh(screen) {
+    const polling = new CalendarPolling({
+      refresh: () => screen.refresh(),
+      intervalMs: () => this.settings.get().google.refreshSeconds * SECOND_MS,
+      hidden: () => screen.hidden(),
+      now: () => this.clock.now().getTime(),
+      timers: this.timers
+    });
+    polling.start();
+    return {
+      wake: () => polling.wake(),
+      catchUp: () => polling.catchUp(),
+      refreshNow: () => {
+        this.work.export();
+        return polling.refresh();
+      },
+      stop: () => polling.stop()
+    };
+  }
+  onChange(listener) {
+    const offs = this.files.map((f) => f.onChange(listener));
+    return () => offs.forEach((off) => off());
+  }
+  /** Refreshes the feeds, forced, then reads the files. */
+  async eventsOn(date) {
+    await this.refreshFeeds(true);
+    await this.readFiles();
+    return this.dayOf(date);
+  }
+  /** The files as they are; a feed due for a refresh runs behind, and its file's change redraws the day. */
+  async eventsAround(date) {
+    void this.refreshFeeds(false);
+    await this.readFiles();
+    return this.dayOf(date);
+  }
+  /** Any day from the files as last read, null before the first read. Staleness counts from now: a file written yesterday shows its orange dot today. */
+  cached(date) {
+    return this.lastRead.size === 0 && this.fileProblems.size === 0 ? null : this.dayOf(date);
+  }
+  refreshFeeds(force) {
+    return Promise.all(
+      this.feeds.map(
+        (feed) => this.answerWithin(feed.refresh(force), ANSWER_TIMEOUT_MS).then(
+          () => this.feedProblems.delete(feed.name),
+          (e) => this.feedProblems.set(feed.name, problemOf(e))
+        )
+      )
+    ).then(() => void 0);
+  }
+  readFiles() {
+    return Promise.all(
+      this.files.map(
+        (file) => file.read().then(
+          (read) => {
+            this.lastRead.set(file.name, read);
+            this.fileProblems.delete(file.name);
+          },
+          (e) => this.fileProblems.set(file.name, problemOf(e))
+        )
+      )
+    ).then(() => this.carryOver());
+  }
+  /** Once, on the phone, when both Google's and the phone's files are there: the old choice becomes the list of hidden calendars. */
+  async carryOver() {
+    const carried = this.day().carryOver(this.migration.canMigrate());
+    if (carried) await this.settings.update(carried);
+  }
+  /** The calendars' rules over the files as last read, at the clock's moment. */
+  day() {
+    const reading = {
+      sources: this.files.map((f) => f.name),
+      files: this.lastRead,
+      problem: (source) => this.fileProblems.get(source) ?? this.feedProblems.get(source) ?? null,
+      fed: (source) => this.feeds.some((f) => f.name === source)
+    };
+    return new CalendarDay(reading, this.settings.get(), this.clock.now());
+  }
+  answerWithin(answer2, ms) {
+    let timer;
+    const silence = new Promise((_, reject) => {
+      timer = this.timers.set(() => reject(new SourceProblemError({ kind: "noAnswer", seconds: ms / SECOND_MS }, `no answer in ${ms / SECOND_MS} s`)), ms);
+    });
+    return Promise.race([answer2, silence]).finally(() => {
+      if (timer !== void 0) this.timers.clear(timer);
+    });
+  }
+  dayOf(date) {
+    return this.day().events(date);
+  }
+};
+
+// core/domain/IsoMoment.ts
+var ISO = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+var MINUTE_MS4 = 6e4;
+function isoMoment(text) {
+  const m = ISO.exec(text.trim());
+  if (!m) return new Date(Number.NaN);
+  const [, y, mo, d, h, mi, s, fraction, zone] = m;
+  const ms = fraction === void 0 ? 0 : Math.floor(Number(`0.${fraction}`) * 1e3);
+  const fields = [Number(y), Number(mo) - 1, Number(d), Number(h ?? 0), Number(mi ?? 0), Number(s ?? 0), ms];
+  if (!valid(fields)) return new Date(Number.NaN);
+  if (h === void 0) return new Date(Date.UTC(...fields));
+  if (zone === void 0) return new Date(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6]);
+  return new Date(Date.UTC(...fields) - offsetMinutes(zone) * MINUTE_MS4);
+}
+function valid([, month, day, hour, minute, second]) {
+  return month <= 11 && day >= 1 && day <= 31 && hour <= 24 && minute <= 59 && second <= 59;
+}
+function offsetMinutes(zone) {
+  if (zone === "Z") return 0;
+  const digits = zone.slice(1).replace(":", "");
+  const minutes = Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2));
+  return zone.startsWith("-") ? -minutes : minutes;
+}
+
+// core/application/calendarFile.ts
+var GOOGLE_CALENDAR_FILE = "calendar/google.json";
+var IPHONE_CALENDAR_FILE = "calendar/iphone.json";
+var CALENDAR_SOURCES = ["google", "iphone", "work"];
+function calendarPath(source, settings) {
+  if (source === "google") return GOOGLE_CALENDAR_FILE;
+  if (source === "iphone") return IPHONE_CALENDAR_FILE;
+  return settings.workCalendarFile;
+}
+var dateOrNull = (text) => text ? isoMoment(text) : null;
+function readCalendarFile(text, source) {
+  const content = fileContent(text);
+  const events = (content.events ?? []).map((e) => ({
+    id: e.id,
+    title: e.title,
+    start: isoMoment(e.start),
+    end: isoMoment(e.end),
+    allDay: e.allDay,
+    calendar: e.calendar,
+    color: e.color ?? null,
+    source,
+    account: e.account ?? null,
+    calendarId: e.calendarId ?? null
+  }));
+  const listed2 = content.calendars ?? eventCalendars(content.events ?? []);
+  return {
+    events,
+    calendars: listed2.map((c) => ({ title: c.calendar, account: c.account ?? null, calendarId: c.calendarId ?? null, color: c.color ?? null, ...c.sourceId ? { sourceId: c.sourceId } : {} })),
+    exportedAt: isoMoment(content.exportedAt),
+    device: content.device ?? null,
+    from: dateOrNull(content.from),
+    to: dateOrNull(content.to),
+    validUntil: dateOrNull(content.validUntil)
+  };
+}
+function fileContent(text) {
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw unreadable("not JSON");
+  }
+  if (!isObject(value)) throw unreadable("not an object");
+  if (typeof value.exportedAt !== "string" || Number.isNaN(isoMoment(value.exportedAt).getTime())) throw unreadable("no exportedAt");
+  if (!listOf3(value.events, (e) => typeof e.start === "string" && typeof e.end === "string" && typeof e.calendar === "string")) throw unreadable("events");
+  if (!listOf3(value.calendars, (c) => typeof c.calendar === "string")) throw unreadable("calendars");
+  return value;
+}
+function unreadable(why) {
+  return new SourceProblemError({ kind: "unreadable" }, `calendar file unreadable: ${why}`);
+}
+function isObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function listOf3(value, row) {
+  return value === void 0 || value === null || Array.isArray(value) && value.every((r) => isObject(r) && row(r));
+}
+function eventCalendars(events) {
+  const seen = /* @__PURE__ */ new Map();
+  for (const e of events) {
+    const key = `${e.account ?? ""}
+${e.calendarId ?? ""}
+${e.calendar}`;
+    if (!seen.has(key)) seen.set(key, { calendar: e.calendar, calendarId: e.calendarId ?? null, account: e.account ?? null, color: e.color ?? null });
+  }
+  return [...seen.values()];
+}
+var IPHONE_FRESH_MS = 10 * 6e4;
+
+// core/application/assistant/actions/aiFirstStep.ts
+var NONE = "NONE";
+var aiFirstStep = {
+  id: "aiFirstStep",
+  places: ["task"],
+  labels: { idle: "AI first step", running: "Stop" },
+  icon: "sparkles",
+  title: "AI first step",
+  failureTitle: "Couldn't find a first step",
+  scope: { kind: "all" },
+  briefing: "step",
+  defaultPrompt: `You help me get going on one of my tasks. Below is the task: its title, its description, the goals above it (what it is for), its projects, its due date, and its subtasks (done ones are behind me). Name the one first step to take now.
+
+A good first step moves the task itself forward: once it is done, the task is visibly closer to its result. Prefer an action with a result outside my head: send, call, book, compare, buy, measure, save, do one piece of the work. Writing something down counts only when the writing is itself the decision or the work (an outline of the talk, the text of an ad). Opening an app or a site, looking up a phone number, counting, «preparing», «thinking about» or noting what to say are not steps: they only get ready to act.
+
+How to choose it:
+- If something is unclear, the step settles the one unknown that decides the rest, in concrete terms: diagnose what is broken, find out which document is needed.
+- It is the first step, not a later one: don't jump ahead to what only makes sense once that unknown is settled.
+- For a choice, never choose among options that aren't written: when there are none yet, the step is to find two or three real ones, or to narrow the search to them.
+- For a big or vague task, the step is one real piece of it that takes 5–15 minutes, not a plan of it.
+- Open subtasks (done: false) are steps I already have. The new step must differ from every one of them: what makes the first open one doable now, or the move it lacks.
+- If the task is already a single concrete action and there is nothing to add before it (a call whose reason is written, a reply), answer exactly NONE instead of repeating it.
+- Use the due date only to judge urgency; never put a date into the step.
+- Use only what is written: name no app, service, site, brand, level, number or place I didn't write.
+
+Example. Task «Разобраться со страховкой машины», nothing else written. Bad: «Открыть сайт страховой» (a ritual), «Оплатить новый полис» (jumps ahead). Good: «Найти в полисе, когда он кончается» — it settles the unknown that decides the rest.
+
+A description line that starts with «Контекст:» is context I added myself: take it as true.
+
+Answer with the step alone, phrased like my tasks: in the language of the task, starting with a verb in the infinitive, one verb and one object, at most 10 words; no colon (not even before a list), no parentheses, no examples, no list longer than three, no period at the end. Or exactly NONE.`,
+  answerSchema: {
+    type: "object",
+    properties: { step: { type: "string" } },
+    required: ["step"],
+    additionalProperties: false
+  },
+  emptyWords: "The task is closed or gone.",
+  noneWords: "This task is a single step already: just do it.",
+  read(answer2) {
+    const { step } = answer2 ?? {};
+    const text = typeof step === "string" ? step.trim().replace(/\.$/, "") : "";
+    if (text === NONE) return { kind: "failed", why: "none" };
+    return text === "" ? { kind: "failed", why: "badAnswer" } : { kind: "step", text };
+  }
+};
 
 // core/application/assistant/tasks.ts
 var TaskLookup = class {
@@ -4329,7 +7893,7 @@ function sentTasks(briefing) {
   }
   return sent;
 }
-function oneLine2(text) {
+function oneLine3(text) {
   return text.replace(/\s+/g, " ").trim();
 }
 
@@ -4386,7 +7950,7 @@ function rewritesOf(answered, briefing) {
     const { ref, title } = each ?? {};
     if (typeof ref !== "string" || typeof title !== "string") continue;
     const task = sent.get(ref);
-    const to = oneLine2(title);
+    const to = oneLine3(title);
     if (!task?.picked || to === "" || to === task.title || rewrites.some((rewrite) => rewrite.taskId === task.id)) continue;
     rewrites.push({ taskId: task.id, from: task.title, to });
   }
@@ -4449,7 +8013,7 @@ function splitsOf(answered, briefing) {
     const task = sent.get(ref);
     if (!task?.picked || splits.some((done) => done.taskId === task.id)) continue;
     const had = new Set(briefed.filter((sub) => sub.parent === ref).map((sub) => sub.title.toLowerCase()));
-    const fresh = [...new Set(subtasks.filter((sub) => typeof sub === "string").map(oneLine2))].filter((sub) => sub !== "" && !had.has(sub.toLowerCase()));
+    const fresh = [...new Set(subtasks.filter((sub) => typeof sub === "string").map(oneLine3))].filter((sub) => sub !== "" && !had.has(sub.toLowerCase()));
     if (fresh.length > 0) splits.push({ taskId: task.id, title: task.title, subtasks: fresh.slice(0, MOST_SUBTASKS) });
   }
   return splits.length === 0 ? { kind: "failed", why: "badAnswer" } : { kind: "splits", splits };
@@ -4473,7 +8037,7 @@ function candidatesOf(tasks, kept = NONE_KEPT) {
     if (!item2.open || kept(item2)) return;
     const step = item2.collapsed ? item2.card.step : null;
     if (step) {
-      const candidate = stepOf(item2, step, top, goals);
+      const candidate = stepOf2(item2, step, top, goals);
       if (!kept(step) && !candidate.goals.some(kept)) add(candidate);
     } else if (item2.subtasks.length === 0) add({ item: item2, top, goals, after: [] });
     else for (const sub of item2.subtasks) walk(sub, top, [...goals, item2]);
@@ -4481,7 +8045,7 @@ function candidatesOf(tasks, kept = NONE_KEPT) {
   for (const item2 of tasks) walk(item2, item2, []);
   return found;
 }
-function stepOf(folded2, step, top, goals) {
+function stepOf2(folded2, step, top, goals) {
   const flat = [];
   const flatten2 = (item2, above) => {
     flat.push({ item: item2, above });
@@ -4713,19 +8277,15 @@ async function splitDone(action, splits, tasks) {
 }
 async function subtasksAdded(split3, tasks) {
   let added = 0;
-  let folded2 = null;
   const end = (why, error = null) => ({ added, why, error });
   try {
     for (const text of split3.subtasks) {
-      const task2 = new TaskLookup(await tasks.listed()).find(split3.taskId);
-      if (task2 === null) return end("removed");
-      if (!task2.open) return end("closed");
-      folded2 ??= task2.collapsed;
-      await tasks.createSubtask(task2.key, { text, placement: { kind: "inbox" } });
+      const task = new TaskLookup(await tasks.listed()).find(split3.taskId);
+      if (task === null) return end("removed");
+      if (!task.open) return end("closed");
+      await tasks.addSubtasks(task.key, [text]);
       added++;
     }
-    const task = new TaskLookup(await tasks.listed()).find(split3.taskId);
-    if (folded2 && task && !task.collapsed) await tasks.toggleCollapsed(task.key);
     return end(null);
   } catch (error) {
     return end("failed", String(error));
@@ -4851,7 +8411,7 @@ var AssistantServiceImpl = class {
   }
   async set(change2) {
     const settings = this.assistant();
-    await this.settings.update({ assistant: changed2(settings, change2) });
+    await this.settings.update({ assistant: changed3(settings, change2) });
   }
   async prepare(actionId, target = MORE, input) {
     const action = this.actionOf(actionId);
@@ -5004,7 +8564,7 @@ var AssistantServiceImpl = class {
     const timeoutMs = this.assistant().timeoutSeconds * 1e3;
     let grace = null;
     let settle;
-    const outcome = new Promise((resolve) => settle = resolve);
+    const outcome = new Promise((resolve2) => settle = resolve2);
     let ended = false;
     let marking = false;
     const end = (result) => {
@@ -5102,7 +8662,7 @@ function runKey(actionId, target) {
 function stoppedReply(reason) {
   return reason === "user" ? { ok: false, failure: { kind: "stopped", detail: "stopped by the user" } } : { ok: false, failure: { kind: "timeout", detail: "stopped by the timeout" } };
 }
-function changed2(settings, change2) {
+function changed3(settings, change2) {
   switch (change2.kind) {
     case "model":
       return { ...settings, model: change2.id };
@@ -5125,57 +8685,122 @@ function withKey(map, key, value) {
   return value === null || value.trim() === "" ? rest : { ...rest, [key]: value };
 }
 
-// core/application/timelineZoom.ts
-var DEFAULT_ZOOM_HOUR = 56;
-function parseZoomLevels(text) {
-  const levels = [];
-  for (const part2 of text.split(",")) {
-    const m = /^\s*(\d+)\s*(?::\s*\d+\s*)?$/.exec(part2);
-    if (!m) return null;
-    const hourPx = Number(m[1]);
-    if (hourPx <= 0) return null;
-    levels.push({ hourPx });
+// core/application/typedText.ts
+var bare = (text) => text.replace(/️/gu, "");
+var STATUS_RE = /^\s*\[.\]\s/u;
+var CHECKBOX_RE = /^\s*(?:[-*+]\s+)?\[.\](?:\s|$)/u;
+function typedStructure(text, settings, as) {
+  if (as === "description") return text.split(/\r\n|[\r\n\p{Zl}\p{Zp}]/u).some((line) => CHECKBOX_RE.test(line)) ? "checkbox" : null;
+  if (STATUS_RE.test(text)) return "status";
+  const words = bare(text);
+  const has2 = (marker) => marker.trim() !== "" && words.includes(bare(marker.trim()));
+  if (has2(PROJECT_MARKER)) return "project";
+  if (settings.labelTag.trim() !== "" && words.toLowerCase().includes(`#${settings.labelTag.trim().toLowerCase()}/`)) return "label";
+  if (has2(settings.dueDateMarker)) return "date";
+  if ([settings.slotMarker, settings.alarmSlotMarker, settings.liveSlotMarker, settings.silentSlotMarker].some(has2)) return "time";
+  if (has2(settings.repeatMarker)) return "repeat";
+  if (has2(settings.collapsedMarker)) return "fold";
+  return null;
+}
+
+// core/application/discussInClaude.ts
+var CLAUDE_HANDOFFS = [{ id: "unstick", label: "Discuss in Claude", icon: "sparkles", command: "/unstick-tasks" }];
+var DISCUSS_COMMAND = CLAUDE_HANDOFFS[0].command;
+var PROMPT_LIMIT = 14e3;
+var WORDS2 = {
+  open: { id: "open", label: "Open in Claude", icon: "openFile" },
+  copy: { id: "copy", label: "Copy prompt", icon: "description" },
+  copied: "Prompt copied",
+  today: "Today"
+};
+var INDENT = "   ";
+var STEP_INDENT = "      ";
+var CUT = "…";
+var PLACE_ORDER = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 4, now: 5, date: 6 };
+var SECTION_ORDER = ["inbox", "backlog", "soonFar", "soon", "soonNear", "now", "done"];
+function claudeLink(folder, prompt) {
+  return `claude://code/new?folder=${encodeURIComponent(folder)}&q=${encodeURIComponent(prompt)}`;
+}
+function promptLink(folder, prompt) {
+  const cut = prompt.length > PROMPT_LIMIT;
+  const kept = cut ? `${prompt.slice(0, PROMPT_LIMIT - CUT.length)}${CUT}` : prompt;
+  return { link: claudeLink(folder, kept), cut };
+}
+function whereOf(placement, places) {
+  if (placement.kind === "now") return WORDS2.today;
+  if (placement.kind === "date") return dayTitle(placement.date, "other", places.today);
+  return places.listName(placement.kind);
+}
+function byFile(a, b) {
+  const section = SECTION_ORDER.indexOf(a.key.section) - SECTION_ORDER.indexOf(b.key.section);
+  if (section !== 0) return section;
+  if (a.key.index !== b.key.index) return a.key.index - b.key.index;
+  const depth = Math.min(a.key.path.length, b.key.path.length);
+  for (let i = 0; i < depth; i++) if (a.key.path[i] !== b.key.path[i]) return a.key.path[i] - b.key.path[i];
+  return a.key.path.length - b.key.path.length;
+}
+function discussTasks(items, places) {
+  const open = items.filter((item2, i) => item2.open && items.findIndex((other) => other.id === item2.id) === i);
+  const kept = open.filter((item2) => !open.some((other) => other !== item2 && isUnder(item2.key, other.key)));
+  const placed2 = kept.map((item2) => ({ item: item2, placement: places.placement(item2) }));
+  placed2.sort((a, b) => {
+    const kind = PLACE_ORDER[a.placement.kind] - PLACE_ORDER[b.placement.kind];
+    if (kind !== 0) return kind;
+    const day = a.placement.kind === "date" && b.placement.kind === "date" ? a.placement.date < b.placement.date ? -1 : a.placement.date > b.placement.date ? 1 : 0 : 0;
+    return day !== 0 ? day : byFile(a.item, b.item);
+  });
+  return placed2.map(({ item: item2, placement }) => ({ item: item2, where: whereOf(placement, places) }));
+}
+function descriptionLines2(item2) {
+  return (item2.description ?? "").split("\n").filter((line) => line.trim() !== "");
+}
+function stepLines(item2, next, depth = 0) {
+  return item2.subtasks.flatMap((sub) => [`${STEP_INDENT}${"   ".repeat(depth)}- ${sub.title}${sub.id === next?.id ? " (next)" : ""}`, ...stepLines(sub, next, depth + 1)]);
+}
+function taskBlock(task, n, cut) {
+  const { item: item2 } = task;
+  const where = [task.where, ...item2.projects.map((p) => `project ${p.name}`)];
+  if (item2.labels.length > 0) where.push(`${item2.labels.length === 1 ? "label" : "labels"} ${item2.labels.map((l) => l.name).join(", ")}`);
+  const lines = [`${n}. ${item2.title}`, `${INDENT}Where: ${where.join(", ")}`];
+  if (item2.isSubtask && item2.parentText !== null) lines.push(`${INDENT}Part of: ${plainText(item2.parentText)}`);
+  const description = descriptionLines2(item2);
+  if (description.length > 0) {
+    const shown3 = cut && description.length > 1 ? [`${description[0]}${CUT}`] : description;
+    lines.push(`${INDENT}Description:`, ...shown3.map((line) => `${STEP_INDENT}${line}`));
   }
-  return levels.length > 0 ? levels : null;
+  const steps = stepLines(item2, item2.collapsed ? item2.card.step : null);
+  if (steps.length > 0) lines.push(`${INDENT}Subtasks:`, ...steps);
+  return lines.join("\n");
 }
-function formatZoomLevels(levels) {
-  return levels.map((l) => String(l.hourPx)).join(", ");
+function moreLine(left) {
+  return `${CUT}and ${left} more ${left === 1 ? "task" : "tasks"}`;
 }
-function levelsFor(wholeDayPx, levels) {
-  const closer2 = [...levels].sort((a, b) => a.hourPx - b.hourPx).slice(1).filter((level) => level.hourPx > wholeDayPx);
-  return [{ hourPx: wholeDayPx }, ...closer2];
-}
-var MINUTES_PER_HOUR = 60;
-function gridAt(hourPx, measures) {
-  const px = (minutes) => minutes / MINUTES_PER_HOUR * hourPx;
-  const labels = measures.divisions.find((minutes) => px(minutes) >= measures.labelGap) ?? MINUTES_PER_HOUR;
-  const ticks = px(measures.tickMinutes) >= measures.tickGap;
-  return { labels, lines: ticks ? measures.tickMinutes : labels };
-}
-function gridMarks(grid, dayHours) {
-  const marks = [];
-  for (let minutes = grid.lines; minutes < dayHours * MINUTES_PER_HOUR; minutes += grid.lines) {
-    const minute = minutes % MINUTES_PER_HOUR;
-    if (minute === 0) continue;
-    marks.push({ minute: minutes, label: minute % grid.labels === 0 ? `:${String(minute).padStart(2, "0")}` : null });
+function discussPrompt(tasks, limit = PROMPT_LIMIT, command = DISCUSS_COMMAND) {
+  const cut = tasks.map(() => false);
+  const text = (count) => {
+    const blocks = tasks.slice(0, count).map((task, i) => taskBlock(task, i + 1, cut[i]));
+    const more = count < tasks.length ? [moreLine(tasks.length - count)] : [];
+    return [`${command}
+`, ...blocks, ...more].join("\n");
+  };
+  let whole = text(tasks.length);
+  for (let i = tasks.length - 1; i >= 0 && whole.length > limit; i--) {
+    cut[i] = true;
+    whole = text(tasks.length);
   }
-  return marks;
+  for (let count = tasks.length - 1; count >= 1 && whole.length > limit; count--) whole = text(count);
+  return whole.length > limit ? `${whole.slice(0, limit - CUT.length)}${CUT}` : whole;
 }
-function wholeDayOr(wholeDayPx, levels) {
-  return wholeDayPx ?? Math.min(...levels.map((level) => level.hourPx));
-}
-function zoomAfterPinch(hourPx, wholeDayPx, levels) {
-  return hourPx <= levelsFor(wholeDayOr(wholeDayPx, levels), levels)[0].hourPx ? "wholeDay" : hourPx;
-}
-function zoomShown(saved, wholeDayPx, levels) {
-  const ends = levelsFor(wholeDayOr(wholeDayPx, levels), levels);
-  const [min, max] = [ends[0].hourPx, ends[ends.length - 1].hourPx];
-  if (saved === "wholeDay") return min;
-  const hourPx = typeof saved === "number" && Number.isFinite(saved) && saved > 0 ? saved : DEFAULT_ZOOM_HOUR;
-  return Math.min(max, Math.max(min, hourPx));
-}
-function labelHidesNearNow(y, nowY, lift, pillHeight) {
-  return nowY !== null && Math.abs(y - nowY) < lift + pillHeight / 2;
+function menuHandoffs(items, places, host, handoffs = CLAUDE_HANDOFFS) {
+  if (host === null) return [];
+  const tasks = discussTasks(items, places);
+  if (tasks.length === 0) return [];
+  return handoffs.map(({ id, label, icon, command }) => {
+    const prompt = discussPrompt(tasks, PROMPT_LIMIT, command);
+    const link2 = host.folder === null ? null : claudeLink(host.folder, prompt);
+    const rows = link2 === null ? [WORDS2.copy] : [WORDS2.open, WORDS2.copy];
+    return { id, label, icon, prompt, link: link2, rows, copied: WORDS2.copied };
+  });
 }
 
 // core/application/SettingsServiceImpl.ts
@@ -5183,7 +8808,7 @@ function countOf(text) {
   const n = Number(text);
   return text.trim() !== "" && Number.isFinite(n) && n >= 0 ? n : null;
 }
-var SECTION_ORDER = ["inbox", "now", "soon", "backlog", "done"];
+var SECTION_ORDER2 = ["inbox", "now", "soon", "backlog", "done"];
 var SOON_PART_ORDER = ["soonFar", "soonNear"];
 function sameName(name) {
   return name.trim().toLowerCase();
@@ -5206,7 +8831,7 @@ var SettingsServiceImpl = class {
     return {
       tasksFile: s.tasksFile,
       sections: s.sections,
-      sectionOrder: SECTION_ORDER,
+      sectionOrder: SECTION_ORDER2,
       soonSplit: s.soonSplit,
       soonPartOrder: SOON_PART_ORDER,
       markerOrder: MARKER_ORDER,
@@ -5410,800 +9035,10 @@ function withinBounds(value, bounds) {
   return whole >= bounds.min && whole <= bounds.max ? whole : null;
 }
 
-// core/application/screenPlaces.ts
-var LIST_SET = { day: true, soon: true, inbox: true, backlog: true, projects: true, soonFar: true, soonNear: true };
-var ENTRY_LISTS = Object.keys(LIST_SET);
-var FUNNEL_PLACES = ["inbox", "soon", "calendar"];
-var SPLIT_FUNNEL_PLACES = ["inbox", "soonFar", "soonNear", "calendar"];
-function funnelPlaces(split3) {
-  return split3 ? SPLIT_FUNNEL_PLACES : FUNNEL_PLACES;
-}
-function stepFunnel(from, shift, today, split3 = false) {
-  if (from.mode === "calendar" && (shift > 0 || from.date !== today)) return { mode: "calendar", date: addDays(from.date, shift) };
-  if (from.mode === "done") return shift > 0 ? { mode: "inbox", date: from.date } : null;
-  const places = funnelPlaces(split3);
-  const at = places.indexOf(placeOfSplit(from.mode, split3)) + shift;
-  return at >= 0 && at < places.length ? { mode: places[at], date: from.date } : null;
-}
-function placeOfSplit(place, split3) {
-  if (split3) return place === "soon" ? "soonNear" : place;
-  return place === "soonFar" || place === "soonNear" ? "soon" : place;
-}
-function funnelPlaceShowing(column, spot, split3 = false) {
-  const places = funnelPlaces(split3);
-  const shown3 = (place) => shownLists(place, split3);
-  const list = columnOfSplit(column, split3);
-  const at = spot === "done" ? "inbox" : placeOfSplit(spot, split3);
-  if (shown3(at).includes(list)) return at;
-  const from = places.indexOf(at);
-  const showing = places.filter((other) => shown3(other).includes(list));
-  return showing.reduce((best, other) => Math.abs(places.indexOf(other) - from) < Math.abs(places.indexOf(best) - from) ? other : best);
-}
-function columnOfSplit(column, split3) {
-  if (split3) return column === "soon" ? "soonNear" : column;
-  return column === "soonFar" || column === "soonNear" ? "soon" : column;
-}
-var OLD_NUMBERS = { [-1]: "inbox", 0: "inbox", 1: "soon", 2: "calendar" };
-function funnelPlaceOf(saved, split3 = false) {
-  if (typeof saved === "number") return placeOfSplit(OLD_NUMBERS[saved] ?? "calendar", split3);
-  if (saved === "projects") return "inbox";
-  const known = [...FUNNEL_PLACES, ...SPLIT_FUNNEL_PLACES];
-  return known.includes(saved) ? placeOfSplit(saved, split3) : "calendar";
-}
-var SHOWN_LISTS = { inbox: ["inbox", "backlog", "soon"], soon: ["soon", "day"], calendar: ["day"] };
-var SPLIT_SHOWN_LISTS = {
-  inbox: ["inbox", "backlog", "soonFar"],
-  soonFar: ["soonFar", "soonNear"],
-  soonNear: ["soonNear", "day"],
-  calendar: ["day"]
-};
-function shownLists(place, split3) {
-  const table = split3 ? SPLIT_SHOWN_LISTS : SHOWN_LISTS;
-  return table[placeOfSplit(place, split3)] ?? [];
-}
-var SWIPE_FLICK_SPEED = 0.3;
-function swipeLanding(moved3, distance, speed) {
-  if (moved3 === 0) return 0;
-  const shift = moved3 > 0 ? 1 : -1;
-  if (Math.abs(speed) >= SWIPE_FLICK_SPEED) return Math.sign(speed) === shift ? shift : 0;
-  return Math.abs(moved3) * 2 >= distance ? shift : 0;
-}
-
-// core/application/projectsLift.ts
-function originOf(item2) {
-  if (item2.list === "done") return null;
-  if (item2.slot !== null) return "timeline";
-  if (item2.list === "now" || isSoon(item2.list) && item2.dueDate !== null) return "day";
-  return item2.list;
-}
-function liftedOf(item2) {
-  return { id: item2.id, list: item2.list, origin: originOf(item2) };
-}
-function dropOf(item2, from) {
-  return { key: item2.key, from, lifted: liftedOf(item2) };
-}
-
-// core/application/taskPlaces.ts
-function placeOfScreen(screen, today) {
-  if (screen.kind === "list") return { kind: screen.list };
-  return { kind: screen.date === today ? "today" : "day", date: screen.date };
-}
-function placeOfTask(section, task, open, today, boundary) {
-  if (!open) return { kind: "done" };
-  return placeOfScreen(taskScreen(section, dayOfTask(section, task, today, boundary)), today);
-}
-function funnelRank(place) {
-  const ranks = { inbox: "0", backlog: "1", soon: "2", soonFar: "21", soonNear: "22", today: "3", day: "4", done: "5" };
-  return "date" in place ? `${ranks[place.kind]}${place.date}` : ranks[place.kind];
-}
-
-// core/application/topicFilter.ts
-var TOPIC_PREFIX = "topic:";
-var NODE_AFTER = "|";
-function topicNode(topic, node) {
-  return `${TOPIC_PREFIX}${topic.run}${NODE_AFTER}${node ?? "all"}`;
-}
-function isTopicNode(filter) {
-  return typeof filter === "string" && filter.startsWith(TOPIC_PREFIX);
-}
-function baseNode(filter) {
-  if (!isTopicNode(filter)) return filter;
-  const at = filter.indexOf(NODE_AFTER);
-  return at < 0 ? "all" : filter.slice(at + 1);
-}
-function topicFound(filter, state) {
-  if (!isTopicNode(filter) || !state.topic) return null;
-  return new Set(state.topic.found.map((task) => task.id));
-}
-function topicShows(found) {
-  return (entry) => flatten([entry]).some((each) => found.has(each.id));
-}
-function topicStarted(state, text, ids, doc) {
-  const found = tasksOf(doc, ids);
-  const words = text.trim();
-  if (found.length === 0 || words === "") return topicCleared(state);
-  return { ...state, topic: { text: words, run: (state.topic?.run ?? 0) + 1, found } };
-}
-function topicCleared(state) {
-  if (state.topic === void 0) return state;
-  const { topic: _gone, ...rest } = state;
-  return rest;
-}
-function topicFollowed(state, before, after) {
-  if (!state.topic) return state;
-  const old = new Set(flatten(before.allTasks()).map((entry) => entry.id));
-  const made = flatten(after.allTasks()).filter((entry) => !old.has(entry.id));
-  const known = new Set(state.topic.found.map((task) => task.id));
-  const joined = [...state.topic.found, ...made.filter((entry) => !known.has(entry.id)).map(taskOf)];
-  return withFound(state, linesIn(joined, after));
-}
-function topicLines(state, doc) {
-  return state.topic ? withFound(state, linesIn(state.topic.found, doc)) : state;
-}
-function topicRestored(state, doc) {
-  if (!state.topic) return state;
-  const lines = new Set(state.topic.found.map((task) => task.line));
-  const found = flatten(doc.allTasks()).filter((entry) => lines.has(lineOf(entry))).map(taskOf);
-  if (found.length === 0) return topicCleared(state);
-  return withFound(state, found);
-}
-function withFound(state, found) {
-  const topic = state.topic;
-  const same3 = found.length === topic.found.length && found.every((task, i) => task.id === topic.found[i].id && task.line === topic.found[i].line);
-  return same3 ? state : { ...state, topic: { ...topic, found } };
-}
-function linesIn(found, doc) {
-  const all2 = new Map(flatten(doc.allTasks()).map((entry) => [entry.id, entry]));
-  return found.map((task) => {
-    const entry = all2.get(task.id);
-    return entry ? taskOf(entry) : task;
-  });
-}
-function tasksOf(doc, ids) {
-  const wanted = new Set(ids);
-  return flatten(doc.allTasks()).filter((entry) => wanted.has(entry.id)).map(taskOf);
-}
-function taskOf(entry) {
-  return { id: entry.id, line: lineOf(entry) };
-}
-function lineOf(entry) {
-  return entry.raw.trim();
-}
-
-// core/application/projectsScreen.ts
-var PROJECTS_WORDS = {
-  all: "All",
-  none: NO_PROJECT,
-  done: "Done",
-  today: "Today",
-  byProject: "By project",
-  byStage: "By stage",
-  noTasks: "No tasks",
-  rename: "Rename",
-  note: "Note",
-  attach: "Attach note…",
-  detach: "Detach",
-  folder: "Folder",
-  folderReason: "Has tasks of its own",
-  deleteProject: "Delete project",
-  deleteMessage: "Its tasks stay; they just lose this project.",
-  deleteConfirm: "Delete",
-  deleteCancel: "Cancel"
-};
-var PROJECT_PREFIX = "project:";
-function projectNodeOf(name) {
-  return `${PROJECT_PREFIX}${name}`;
-}
-function projectOfNode(node) {
-  const base = baseNode(node);
-  return base.startsWith(PROJECT_PREFIX) ? base.slice(PROJECT_PREFIX.length) : null;
-}
-function sameNode(a, b) {
-  const x = projectOfNode(a);
-  const y = projectOfNode(b);
-  return x !== null && y !== null ? projectKey(x) === projectKey(y) : a === b;
-}
-function tasksOf2(doc) {
-  return doc.allTasks();
-}
-function shownOf(input, doc) {
-  const all2 = tasksOf2(doc);
-  return input.shows ? all2.filter(input.shows) : all2;
-}
-function counts(entry) {
-  return isOpen(entry.task.status) ? entry.section !== "done" : true;
-}
-var statusesOf = /* @__PURE__ */ new WeakMap();
-function projectStatuses(tree, doc) {
-  const ofDoc = statusesOf.get(doc) ?? /* @__PURE__ */ new WeakMap();
-  statusesOf.set(doc, ofDoc);
-  const known = ofDoc.get(tree);
-  if (known) return known;
-  const byProject = tasksByProject(doc);
-  const statuses = /* @__PURE__ */ new Map();
-  const visit = (node) => {
-    const children = node.children.map(visit);
-    const key = projectKey(node.name);
-    const own = byProject.get(key) ?? [];
-    const total = own.length + children.reduce((sum, child) => sum + child.tasks, 0);
-    const status = own.some((e) => isOpen(e.task.status)) || children.some((c) => c.status === "active") ? "active" : total === 0 || children.some((c) => c.status !== "done") ? "waiting" : "done";
-    statuses.set(key, status);
-    return { status, tasks: total };
-  };
-  tree.roots.forEach(visit);
-  ofDoc.set(tree, statuses);
-  return statuses;
-}
-function tasksByProject(doc) {
-  const byProject = /* @__PURE__ */ new Map();
-  for (const entry of tasksOf2(doc)) {
-    if (!counts(entry)) continue;
-    for (const key of new Set(entry.task.projects.map(projectKey))) {
-      const own = byProject.get(key);
-      if (own) own.push(entry);
-      else byProject.set(key, [entry]);
-    }
-  }
-  return byProject;
-}
-function subprojectsOn(state) {
-  return state.subprojects !== false;
-}
-function selectedNode(state, tree) {
-  return chosenNode(state, tree) ?? "all";
-}
-function chosenNode(state, tree) {
-  return filterNode(state.selected, tree);
-}
-function filterNode(node, tree) {
-  const base = node === null || node === void 0 ? node : baseNode(node);
-  return base === "all" ? null : nodeIn(base, tree);
-}
-function nodeIn(filter, tree) {
-  if (filter === null || filter === void 0) return null;
-  const node = baseNode(filter);
-  const name = projectOfNode(node);
-  if (name === null) return node === "all" || node === "none" || node === "done" ? node : null;
-  const found = tree.find(name);
-  return found ? projectNodeOf(found.node.name) : null;
-}
-function isFolded(state, name) {
-  return (state.folded ?? []).some((node) => sameNode(node, projectNodeOf(name)));
-}
-function projectsView(input) {
-  const { tree, state } = input;
-  const statuses = input.doc ? projectStatuses(tree, input.doc) : /* @__PURE__ */ new Map();
-  const statusOf3 = (name2) => statuses.get(projectKey(name2)) ?? "waiting";
-  const fixed = input.node === void 0 ? null : nodeIn(input.node, tree);
-  const selected2 = fixed ?? selectedNode(state, tree);
-  const rows = treeRows(tree, state, selected2, statusOf3, (node) => input.doc !== null && nodeReorders(node, statusOf3), hasLooseOpen(input.doc));
-  const parts = input.doc ? sectionsOf(input, input.doc, selected2, statusOf3) : [];
-  const name = projectOfNode(selected2);
-  const placed = name === null ? null : tree.find(name);
-  return {
-    rows,
-    selected: selected2,
-    title: placed ? placed.node.name : selected2 === "none" ? PROJECTS_WORDS.none : selected2 === "done" ? PROJECTS_WORDS.done : PROJECTS_WORDS.all,
-    menu: placed ? projectMenu(refOfPlaced(placed, false), input.doc !== null && hasOwnTasks(input.doc, placed.node.name)) : null,
-    sections: parts,
-    newTask: selected2 === "done" || placed !== null && (placed.node.folder || statusOf3(placed.node.name) === "done") ? null : inInbox(placed?.node.name ?? null),
-    emptyLabel: PROJECTS_WORDS.noTasks,
-    missing: input.doc === null,
-    reorders: input.doc !== null && nodeReorders(selected2, statusOf3)
-  };
-}
-function panelRows(tree, doc, state) {
-  const statuses = doc ? projectStatuses(tree, doc) : /* @__PURE__ */ new Map();
-  const statusOf3 = (name) => statuses.get(projectKey(name)) ?? "waiting";
-  return treeRows(tree, state, selectedNode(state, tree), statusOf3, (node) => doc !== null && nodeReorders(node, statusOf3), hasLooseOpen(doc));
-}
-function hasLooseOpen(doc) {
-  return doc !== null && tasksOf2(doc).some((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
-}
-function nodeHeader(filter, tree, doc) {
-  const node = baseNode(filter);
-  const name = projectOfNode(node);
-  const placed = name === null ? null : tree.find(name);
-  if (!placed) return { title: node === "none" ? PROJECTS_WORDS.none : node === "done" ? PROJECTS_WORDS.done : PROJECTS_WORDS.all, menu: null, project: null, closed: node === "done" };
-  const done = doc !== null && projectStatuses(tree, doc).get(projectKey(placed.node.name)) === "done";
-  return {
-    title: placed.node.name,
-    menu: projectMenu(refOfPlaced(placed, false), doc !== null && hasOwnTasks(doc, placed.node.name)),
-    project: placed.node.folder || done ? null : placed.node.name,
-    closed: done
-  };
-}
-function cleared(state) {
-  if (state.selected === void 0) return state;
-  const { selected: _gone, ...rest } = state;
-  return rest;
-}
-function everyFilterCleared(state) {
-  return topicCleared(cleared(state));
-}
-function filterCleared(state) {
-  return state.topic ? topicCleared(state) : cleared(state);
-}
-function nodeReorders(node, statusOf3) {
-  const name = projectOfNode(node);
-  return node !== "done" && !(name !== null && statusOf3(name) === "done");
-}
-function projectMenu(project, ownTasks) {
-  const locked = !project.folder && ownTasks;
-  return {
-    project,
-    renameLabel: PROJECTS_WORDS.rename,
-    noteLabel: PROJECTS_WORDS.note,
-    note: project.note === null ? null : { link: project.note, name: projectName(project.note.split("|")[0].split("#")[0]) },
-    attachLabel: PROJECTS_WORDS.attach,
-    detachLabel: PROJECTS_WORDS.detach,
-    folder: { label: PROJECTS_WORDS.folder, on: project.folder, disabled: locked, reason: locked ? PROJECTS_WORDS.folderReason : null },
-    delete: {
-      label: PROJECTS_WORDS.deleteProject,
-      title: `Delete “${project.name}”?`,
-      message: PROJECTS_WORDS.deleteMessage,
-      confirm: PROJECTS_WORDS.deleteConfirm,
-      cancel: PROJECTS_WORDS.deleteCancel,
-      destructive: true
-    }
-  };
-}
-function inInbox(project) {
-  return { place: { kind: "list", list: "inbox", group: null, before: null }, project };
-}
-function treeRows(tree, state, selected2, statusOf3, reorders, looseOpen) {
-  const row = (fields) => ({ ...fields, opensOnHover: fields.acceptsTask && !fields.selected && reorders(fields.node) });
-  const rows = [row(fixedRow("all", PROJECTS_WORDS.all, selected2, false, false))];
-  const walk = (nodes, path, depth, done) => {
-    for (const node of nodes) {
-      if (statusOf3(node.name) === "done" !== done) continue;
-      const branch = node.children.filter((child) => statusOf3(child.name) === "done" === done);
-      const folded2 = branch.length > 0 && isFolded(state, node.name);
-      const own = [...path, node.name];
-      const status = statusOf3(node.name);
-      rows.push(row({
-        node: projectNodeOf(node.name),
-        kind: "project",
-        title: node.name,
-        depth,
-        tile: depth === 0,
-        waiting: status === "waiting",
-        muted: status !== "active",
-        status,
-        selected: sameNode(selected2, projectNodeOf(node.name)),
-        hasBranch: branch.length > 0,
-        folded: folded2,
-        project: refOfPlaced({ node, path: own }, false),
-        acceptsTask: !node.folder,
-        canLift: !done,
-        unfoldsOnHover: folded2
-      }));
-      if (!folded2) walk(node.children, own, depth + 1, done);
-    }
-  };
-  walk(tree.roots, [], 0, false);
-  rows.push(row({ ...fixedRow("none", PROJECTS_WORDS.none, selected2, false, true), muted: !looseOpen }));
-  const doneTops = doneRoots(tree, statusOf3);
-  const open = state.doneOpen === true;
-  rows.push(row({ ...fixedRow("done", PROJECTS_WORDS.done, selected2, doneTops.length > 0, false), folded: doneTops.length > 0 && !open }));
-  if (open) for (const top of doneTops) walkDone(top, rows, state, selected2, statusOf3, 1, row);
-  return rows;
-}
-function doneRoots(tree, statusOf3) {
-  return tree.all().filter((placed) => {
-    if (statusOf3(placed.node.name) !== "done") return false;
-    const parent = placed.path.length > 1 ? placed.path[placed.path.length - 2] : null;
-    return parent === null || statusOf3(parent) !== "done";
-  });
-}
-function walkDone(placed, rows, state, selected2, statusOf3, depth, row) {
-  const { node, path } = placed;
-  const folded2 = node.children.length > 0 && isFolded(state, node.name);
-  rows.push(row({
-    node: projectNodeOf(node.name),
-    kind: "project",
-    title: node.name,
-    depth,
-    tile: false,
-    waiting: false,
-    muted: true,
-    status: statusOf3(node.name),
-    selected: sameNode(selected2, projectNodeOf(node.name)),
-    hasBranch: node.children.length > 0,
-    folded: folded2,
-    project: refOfPlaced(placed, false),
-    acceptsTask: !node.folder,
-    canLift: false,
-    unfoldsOnHover: folded2
-  }));
-  if (!folded2) for (const child of node.children) walkDone({ node: child, path: [...path, child.name] }, rows, state, selected2, statusOf3, depth + 1, row);
-}
-function fixedRow(node, title, selected2, hasBranch, acceptsTask) {
-  return { node, kind: node, title, depth: 0, tile: true, waiting: false, muted: node !== "all", status: null, selected: selected2 === node, hasBranch, folded: false, project: null, acceptsTask, canLift: false, unfoldsOnHover: false };
-}
-var STAGE_ORDER = ["inbox", "backlog", "soon", "soonFar", "soonNear", "today", "done"];
-function stageOf(entry) {
-  if (!isOpen(entry.task.status) || entry.section === "done") return "done";
-  return entry.section === "now" ? "today" : entry.section;
-}
-function stageMark(entry, today, boundary) {
-  const place = placeOfTask(entry.section, entry.task, stageOf(entry) !== "done", today, boundary);
-  if (place.kind === "day") return { kind: "date", date: place.date, label: dueLabel(place.date) };
-  return { kind: place.kind };
-}
-function menuFromOf(entry) {
-  if (entry.section === "now") return "day";
-  return entry.section;
-}
-function tasksNaming(input, doc, name, closed) {
-  return shownOf(input, doc).filter((entry) => namesProject(entry.task.projects, name) && (closed ? stageOf(entry) === "done" : stageOf(entry) !== "done"));
-}
-function byStage(entries) {
-  const rank = (entry) => STAGE_ORDER.indexOf(stageOf(entry));
-  return entries.map((entry, i) => ({ entry, i })).sort((a, b) => rank(a.entry) - rank(b.entry) || a.i - b.i).map(({ entry }) => entry);
-}
-function cardOf2(input, entry, from) {
-  const item2 = input.item(entry);
-  return {
-    item: item2,
-    stage: stageMark(entry, input.today, input.boundary),
-    from,
-    drop: dropOf(item2, from),
-    menuFrom: menuFromOf(entry),
-    canDrop: item2.open
-  };
-}
-function sectionsOf(input, doc, selected2, statusOf3) {
-  const name = projectOfNode(selected2);
-  const placed = name === null ? null : input.tree.find(name);
-  if (placed) return projectSections(input, doc, placed, statusOf3);
-  if (selected2 === "done") return doneSections(input, doc, statusOf3);
-  if (selected2 === "none") {
-    const loose = shownOf(input, doc).filter((entry) => entry.task.projects.length === 0 && stageOf(entry) !== "done");
-    return shown2([part("none", null, [], 0, byStage(loose).map((e) => cardOf2(input, e, null)), inInbox(null))], true);
-  }
-  return allSections(input, doc, statusOf3);
-}
-function allSections(input, doc, statusOf3) {
-  const open = shownOf(input, doc).filter((entry) => stageOf(entry) !== "done");
-  const tops = input.tree.roots.filter((node) => statusOf3(node.name) !== "done").map((node) => input.tree.find(node.name));
-  const parts = tops.map((top) => {
-    const branch = input.tree.all().filter((p) => p.path.length >= 1 && projectKey(p.path[0]) === projectKey(top.node.name) && statusOf3(p.node.name) !== "done").map((p) => p.node.name);
-    const cards = byStage(open.filter((entry) => branch.some((name) => namesProject(entry.task.projects, name)))).map((entry) => {
-      const by = entry.task.projects.find((p) => namesProject(branch, p));
-      return cardOf2(input, entry, by === void 0 ? top.node.name : input.tree.find(by)?.node.name ?? by);
-    });
-    return projectPart(`project:${top.node.name}`, top, top.path, 0, cards, inInbox(top.node.name));
-  });
-  const loose = byStage(open.filter((entry) => entry.task.projects.length === 0)).map((e) => cardOf2(input, e, null));
-  return shown2([...parts, part("none", PROJECTS_WORDS.none, [], 0, loose, inInbox(null))], true);
-}
-function projectHistory(input, node) {
-  const name = projectOfNode(node);
-  const placed = name === null ? null : input.tree.find(name);
-  if (!placed || !input.doc) return [];
-  const statuses = projectStatuses(input.tree, input.doc);
-  const statusOf3 = (project) => statuses.get(projectKey(project)) ?? "waiting";
-  if (statusOf3(placed.node.name) === "done") return [];
-  return projectSections(input, input.doc, placed, statusOf3, true);
-}
-function projectSections(input, doc, placed, statusOf3, history = false) {
-  const closed = history || statusOf3(placed.node.name) === "done";
-  const top = placed.path.length;
-  const whole = subprojectsOn(input.state) || placed.node.folder;
-  const branch = whole ? input.tree.all().filter((p) => p.path.length > top && p.path.slice(0, top).every((n, i) => projectKey(n) === projectKey(placed.path[i])) && (closed || statusOf3(p.node.name) !== "done")) : [];
-  const write = (project) => closed ? null : inInbox(project);
-  const own = projectPart(OWN, { ...placed, title: null }, [], 0, byStage(tasksNaming(input, doc, placed.node.name, closed)).map((e) => cardOf2(input, e, placed.node.name)), write(placed.node.name));
-  const subs = branch.map((p) => projectPart(`project:${p.node.name}`, p, p.path.slice(top), p.path.length - top, byStage(tasksNaming(input, doc, p.node.name, closed)).map((e) => cardOf2(input, e, p.node.name)), write(p.node.name)));
-  return shown2([own, ...subs], !closed);
-}
-function doneSections(input, doc, statusOf3) {
-  const done = input.tree.all().filter((p) => statusOf3(p.node.name) === "done");
-  return shown2(done.map((p) => part(`project:${p.node.name}`, p.node.name, p.path, p.path.length, tasksNaming(input, doc, p.node.name, true).map((e) => cardOf2(input, e, p.node.name)), null)), false);
-}
-var OWN = "own";
-function part(key, title, path, depth, cards, newTask2, takes2 = true) {
-  const drawn = cards.map((card) => ({ id: `${key}/${card.item.id}`, ...card }));
-  const rows = drawn.flatMap((card) => [{ id: card.id, item: card.item, level: 0, card, drop: card.drop }, ...subtaskRows(key, card.item, 1, card.from)]);
-  const header = title !== null;
-  return { key, group: header ? key : null, title, header, opens: header, takes: takes2, empty: drawn.length === 0, plate: false, path, depth, cards: drawn, rows, newTask: newTask2 };
-}
-function projectPart(key, placed, path, depth, cards, newTask2) {
-  const { folder, name } = placed.node;
-  if (folder && cards.length === 0) return null;
-  return part(key, placed.title === null ? null : name, path, depth, cards, folder ? null : newTask2, !folder);
-}
-function subtaskRows(key, item2, level, from) {
-  if (item2.collapsed) return [];
-  return item2.subtasks.flatMap((sub) => [{ id: `${key}/${sub.id}`, item: sub, level, card: null, drop: dropOf(sub, from) }, ...subtaskRows(key, sub, level + 1, from)]);
-}
-function shown2(sections, open) {
-  const parts = sections.filter((s) => s !== null);
-  const kept = open ? parts : parts.filter((s) => !s.empty);
-  const untitledAbove = (i) => kept.slice(0, i).some((s) => !s.header && s.takes);
-  return kept.map((s, i) => ({ ...s, plate: s.empty && (s.header || kept.length === 1), opens: s.header && !untitledAbove(i) }));
-}
-function tapped(state, tree, node) {
-  if (node === "all") return cleared(state);
-  const selected2 = chosenNode(state, tree);
-  if (selected2 === null || !sameNode(selected2, node)) return { ...state, selected: node };
-  if (node === "done") return { ...state, doneOpen: !(state.doneOpen ?? false) };
-  const name = projectOfNode(node);
-  if (name === null || !tree.find(name)?.node.children.length) return state;
-  return withFold(state, name, !isFolded(state, name));
-}
-function picked(state, tree, node, wide) {
-  const next = tapped(state, tree, node);
-  const chose = next.selected !== state.selected || node === "all";
-  return !wide && chose && next.panelOpen ? { ...next, panelOpen: false } : next;
-}
-function unfolded(state, node) {
-  if (node === "done") return state.doneOpen ? state : { ...state, doneOpen: true };
-  const name = projectOfNode(node);
-  return name === null || !isFolded(state, name) ? state : withFold(state, name, false);
-}
-function hovered(state, tree, doc, rows, node) {
-  const row = rows.find((r) => sameNode(r.node, node));
-  if (!row) return state;
-  const open = row.unfoldsOnHover ? unfolded(state, row.node) : state;
-  return row.opensOnHover ? selected(open, tree, doc, row.node) : open;
-}
-function selected(state, tree, doc, node) {
-  if (node === "all") return cleared(state);
-  const name = projectOfNode(node);
-  const found = name === null ? null : tree.find(name);
-  if (name !== null && !found) return state;
-  let next = { ...state, selected: found ? projectNodeOf(found.node.name) : node };
-  if (!found) return next;
-  for (const above of found.path.slice(0, -1)) next = withFold(next, above, false);
-  if (doc && projectStatuses(tree, doc).get(projectKey(found.node.name)) === "done") next = { ...next, doneOpen: true };
-  return next;
-}
-function withFold(state, name, folded2) {
-  const others = (state.folded ?? []).filter((node) => !sameNode(node, projectNodeOf(name)));
-  return { ...state, folded: folded2 ? [...others, projectNodeOf(name)] : others };
-}
-function renamedIn(state, from, to) {
-  const carry = (node) => sameNode(node, projectNodeOf(from)) ? projectNodeOf(to) : node;
-  return { ...state, ...state.selected !== void 0 && { selected: carry(state.selected) }, ...state.folded && { folded: state.folded.map(carry) } };
-}
-function liveRows(rows, lifted2) {
-  const none2 = rows.findIndex((row) => row.kind === "none");
-  const end = none2 < 0 ? rows.length : none2;
-  const kept = [];
-  let skipping = null;
-  for (let i = 0; i < end; i++) {
-    const row = rows[i];
-    if (row.kind !== "project") continue;
-    if (skipping !== null && row.depth > skipping) continue;
-    skipping = null;
-    if (lifted2 && sameNode(row.node, lifted2)) {
-      skipping = row.depth;
-      continue;
-    }
-    kept.push({ row, index: i });
-  }
-  return { rows: kept.map((k) => k.row), at: (gap) => kept.filter((k) => k.index < Math.min(gap, end)).length };
-}
-function projectsLevels(rows, gap, lifted2) {
-  const live = liveRows(rows, lifted2);
-  const i = live.at(gap);
-  const above = live.rows[i - 1];
-  const below = live.rows[i];
-  return { min: below ? below.depth : 0, max: above ? above.depth + 1 : 0 };
-}
-function projectsGap(rows, gap, depth, lifted2) {
-  const live = liveRows(rows, lifted2);
-  const i = live.at(gap);
-  const { min, max } = projectsLevels(rows, gap, lifted2);
-  const level = Math.max(min, Math.min(max, Math.round(depth)));
-  let parent = null;
-  for (let k = i - 1; k >= 0 && level > 0; k--) {
-    if (live.rows[k].depth === level - 1) {
-      parent = live.rows[k].title;
-      break;
-    }
-  }
-  const below = live.rows[i];
-  const place = { parent, before: below && below.depth === level ? below.title : null };
-  const now = lifted2 ? standing(rows, lifted2) : null;
-  return { place, depth: level, moves: now === null || now.parent !== place.parent || now.before !== place.before };
-}
-function standing(rows, node) {
-  const end = rows.findIndex((row) => row.kind === "none");
-  const tree = rows.slice(0, end < 0 ? rows.length : end).filter((row) => row.kind === "project");
-  const at = tree.findIndex((row) => sameNode(row.node, node));
-  if (at < 0) return null;
-  const depth = tree[at].depth;
-  const parent = depth === 0 ? null : tree.slice(0, at).reverse().find((row) => row.depth === depth - 1)?.title ?? null;
-  const next = tree.slice(at + 1).find((row) => row.depth <= depth);
-  return { parent, before: next && next.depth === depth ? next.title : null };
-}
-var PROJECTS_HOVER_MS = 600;
-var PROJECTS_INDENT = 12;
-function projectsDrop(rows, gap, shift, lifted2) {
-  const own = lifted2 ? rows.find((row) => sameNode(row.node, lifted2))?.depth : void 0;
-  const live = liveRows(rows, lifted2);
-  const above = live.rows[live.at(gap) - 1];
-  const base = own ?? above?.depth ?? 0;
-  return projectsGap(rows, gap, base + Math.round(shift / PROJECTS_INDENT), lifted2);
-}
-
-// core/application/listWidth.ts
-var LIST_WIDTHS = { min: 110, max: 280 };
-var DEFAULT_LIST_SHARE = 0.5;
-function listWidths(share, viewWidth, dividerWidth) {
-  const columns = viewWidth - dividerWidth;
-  const max = Math.max(LIST_WIDTHS.max, columns - LIST_WIDTHS.min);
-  return { width: Math.min(max, Math.max(LIST_WIDTHS.min, share * columns)), min: LIST_WIDTHS.min, max, center: columns / 2 };
-}
-function listShareOf(width, viewWidth, dividerWidth) {
-  return width / (viewWidth - dividerWidth);
-}
-function treeWidths(viewWidth, dividerWidth) {
-  return listWidths(0, viewWidth, dividerWidth);
-}
-var DIVIDER_SNAP = { distance: 8, slowSpeed: 0.08 };
-function dividerAt(wanted, widths, speed) {
-  const reachable = widths.center >= widths.min && widths.center <= widths.max;
-  const snapped2 = reachable && speed < DIVIDER_SNAP.slowSpeed && Math.abs(wanted - widths.center) <= DIVIDER_SNAP.distance;
-  const width = snapped2 ? widths.center : Math.round(wanted);
-  return { width: Math.min(widths.max, Math.max(widths.min, width)), snapped: snapped2 };
-}
-function allColumnsWidths(share, viewWidth, dividerWidth, lists = 3) {
-  const room = viewWidth - lists * dividerWidth;
-  const max = Math.max(LIST_WIDTHS.min, (room - LIST_WIDTHS.min) / lists);
-  const width = Math.min(max, Math.max(LIST_WIDTHS.min, share * room / (1 + (lists - 1) * share)));
-  return { width, min: LIST_WIDTHS.min, max, center: room / (lists + 1) };
-}
-function allColumnsShare(width, viewWidth, dividerWidth, lists = 3) {
-  const timeline = viewWidth - lists * dividerWidth - lists * width;
-  return width + timeline > 0 ? width / (width + timeline) : 0.5;
-}
-function allColumnsDividerAt(width, dividerWidth, lists = 3) {
-  return lists * width + (lists - 1) * dividerWidth;
-}
-function allColumnsWidthAt(at, dividerWidth, lists = 3) {
-  return (at - (lists - 1) * dividerWidth) / lists;
-}
-
-// core/application/viewLayout.ts
-function soonColumns(split3) {
-  return split3 ? ["soonFar", "soonNear"] : ["soon"];
-}
-function viewLayout(mode, note, title, split3 = false) {
-  const of = (lists) => lists.map((list) => ({ list, title: title(list) }));
-  const timeline = note ? [] : [{ id: "timeline", lists: [], width: "rest" }];
-  const lead = note ? "rest" : "list";
-  const still = { mode, swipe: "none", divider: !note };
-  const soon = (width) => soonColumns(split3).map((list) => ({ id: list, lists: of([list]), width }));
-  if (mode === "twoColumns") {
-    return {
-      mode,
-      swipe: "pages",
-      divider: true,
-      stack: null,
-      columns: [{ id: "inbox", lists: of(["inbox", "backlog"]), width: "half" }, ...soon("half"), { id: "day", lists: of(["day"]), width: "list" }, ...timeline]
-    };
-  }
-  if (mode === "allColumns") {
-    return {
-      ...still,
-      stack: null,
-      columns: [{ id: "inbox", lists: of(["inbox", "backlog"]), width: "list" }, ...soon("list"), { id: "day", lists: of(["day"]), width: "list" }, ...timeline]
-    };
-  }
-  const rows = rowLists(split3);
-  if (mode === "rows") return { ...still, stack: { lists: rows, scrolls: !note }, columns: [{ id: "rows", lists: of(rows), width: lead }, ...timeline] };
-  return { ...still, stack: null, columns: [{ id: "projects", lists: [{ list: "projects", title: null }], width: lead }, ...timeline] };
-}
-function layoutWidths(layout, share, viewWidth, dividerWidth) {
-  if (layout.swipe === "pages") return null;
-  if (!layout.divider) return { widths: layout.columns.map(() => viewWidth / layout.columns.length), divider: null };
-  if (layout.mode === "allColumns") {
-    const lists = layout.columns.length - 1;
-    const all2 = allColumnsWidths(share, viewWidth, dividerWidth, lists);
-    const at = (width) => allColumnsDividerAt(width, dividerWidth, lists);
-    return {
-      widths: [...Array(lists).fill(all2.width), Math.max(0, viewWidth - lists * dividerWidth - lists * all2.width)],
-      divider: { width: at(all2.width), min: at(all2.min), max: at(all2.max), center: at(all2.center) }
-    };
-  }
-  const list = listWidths(share, viewWidth, dividerWidth);
-  return { widths: [list.width, viewWidth - dividerWidth - list.width], divider: list };
-}
-function layoutShareAt(layout, at, viewWidth, dividerWidth) {
-  if (layout.swipe === "pages" || !layout.divider) return null;
-  if (layout.mode === "allColumns") {
-    const lists = layout.columns.length - 1;
-    return allColumnsShare(allColumnsWidthAt(at, dividerWidth, lists), viewWidth, dividerWidth, lists);
-  }
-  return listShareOf(at, viewWidth, dividerWidth);
-}
-
-// core/application/viewModes.ts
-var VIEW_WORDS = {
-  twoColumns: "Two columns",
-  columns: "Columns",
-  allColumns: "All columns",
-  rows: "Rows",
-  byProject: "By project"
-};
-var SUBPROJECTS_WORD = "Subprojects";
-var ICONS = { twoColumns: "columns-2", allColumns: "columns-4", rows: "rows-3", byProject: "folder-tree" };
-var ROW_LISTS = ["inbox", "backlog", "soon", "day"];
-var SPLIT_ROW_LISTS = ["inbox", "backlog", "soonFar", "soonNear", "day"];
-function rowLists(split3) {
-  return split3 ? SPLIT_ROW_LISTS : ROW_LISTS;
-}
-function offered(ask) {
-  const rows = ask.rows ? ["rows"] : [];
-  if (ask.note) return [...rows, "byProject"];
-  return ["twoColumns", ...ask.wide ? ["allColumns"] : [], ...rows, "byProject"];
-}
-function defaultMode(ask) {
-  return ask.note ? offered(ask)[0] : "twoColumns";
-}
-function keptMode(state, ask) {
-  return ask.note ? state.noteView : state.view;
-}
-function viewContext(node, mode, note, subprojects = true) {
-  const base = note ? ["note", mode] : ["screen", node, mode];
-  return JSON.stringify(subprojects ? base : [...base, "own"]);
-}
-function viewPlates(node, mode, split3 = false) {
-  const plate = node !== null || mode === "rows" ? PROJECTS_WORDS.noTasks : null;
-  const parts = split3 ? { soonFar: plate, soonNear: plate } : {};
-  return { inbox: plate, backlog: plate, soon: plate, ...parts, day: plate };
-}
-function viewChoice(state, ask) {
-  const modes = offered(ask);
-  const kept = keptMode(state, ask);
-  const chosen = kept !== void 0 && modes.includes(kept) ? kept : defaultMode(ask);
-  const mode = ask.closed && ask.node !== null ? "byProject" : chosen;
-  const label = (m) => m === "twoColumns" && !ask.wide ? VIEW_WORDS.columns : VIEW_WORDS[m];
-  const options = modes.map((m) => ({ mode: m, label: label(m), icon: ICONS[m], checked: m === chosen }));
-  const plates = viewPlates(ask.node, mode, ask.split === true);
-  const ribbon = mode === "twoColumns" && !ask.note;
-  const subprojects = ask.branches ? { label: SUBPROJECTS_WORD, checked: subprojectsOn(state) } : null;
-  return {
-    mode,
-    chosen,
-    modes: options,
-    icon: ICONS[chosen],
-    wheel: mode === "twoColumns",
-    ribbon,
-    source: mode === "byProject" ? "projectsScreen" : "screen",
-    rows: mode === "rows" ? rowLists(ask.split === true) : [],
-    emptyLabel: PROJECTS_WORDS.noTasks,
-    plates,
-    layout: viewLayout(mode, ask.note, ask.title, ask.split === true),
-    context: viewContext(ask.node, mode, ask.note, subprojects?.checked ?? true),
-    subprojects
-  };
-}
-function firstViewOf(state, wide, note, title, branches, rows, split3 = false) {
-  const chosen = note ? "note" : state.selected === void 0 || state.selected === "all" ? null : state.selected;
-  const node = !note && state.topic ? topicNode(state.topic, chosen) : chosen;
-  return viewChoice(state, { node, closed: chosen === "done", wide, note, title, branches: !note && branches, rows, split: split3 });
-}
-function toggledSubprojects(state) {
-  return { ...state, subprojects: !subprojectsOn(state) };
-}
-function withMode(state, mode) {
-  const { filteredView: _old, ...rest } = state;
-  return { ...rest, view: mode };
-}
-function viewEntryLists(mode, spot, split3 = false) {
-  if (mode === "byProject") return ["projects"];
-  if (mode === "twoColumns") return shownLists(spot === "done" ? "inbox" : placeOfSplit(spot, split3), split3);
-  return rowLists(split3);
-}
-
 // core/application/dayWords.ts
 var DAYS_IN_WEEK = 7;
 var HOUR_MINUTES4 = 60;
-var DAY_HOURS2 = MINUTES_PER_DAY / HOUR_MINUTES4;
+var DAY_HOURS3 = MINUTES_PER_DAY / HOUR_MINUTES4;
 var DATE_RE2 = /^\d{4}-\d{2}-\d{2}$/;
 var SHIFT_RE = /^([+-])(\d{1,4})$/;
 var NAMED = { today: 0, tomorrow: 1, yesterday: -1 };
@@ -6236,7 +9071,7 @@ function clockOf(boundary, minute) {
   return minutesToHHMM((clock % MINUTES_PER_DAY + MINUTES_PER_DAY) % MINUTES_PER_DAY);
 }
 function hourLabels(boundary) {
-  return Array.from({ length: DAY_HOURS2 }, (_, i) => String(boundary.hourAt(i)).padStart(2, "0"));
+  return Array.from({ length: DAY_HOURS3 }, (_, i) => String(boundary.hourAt(i)).padStart(2, "0"));
 }
 
 // core/domain/Lists.ts
@@ -6585,1736 +9420,12 @@ var DayServiceImpl = class {
   }
 };
 
-// core/application/nesting.ts
-function levelRange(cards, index, group) {
-  const prev = cards[index - 1] && cards[index - 1].group === group ? cards[index - 1] : void 0;
-  const next = cards[index] && cards[index].group === group ? cards[index] : void 0;
-  return { min: next?.level ?? 0, max: prev ? prev.level + 1 : 0 };
-}
-function fitLevel(cards, place) {
-  const { min, max } = levelRange(cards, place.index, place.group);
-  return { ...place, level: Math.max(min, Math.min(max, place.level)) };
-}
-function shiftLevel(cards, place, delta) {
-  const level = place.level + delta;
-  const { min, max } = levelRange(cards, place.index, place.group);
-  return level >= min && level <= max ? { ...place, level } : null;
-}
-function placeOfGap(cards, place) {
-  const next = cards[place.index] && cards[place.index].group === place.group ? cards[place.index] : void 0;
-  const before = next && next.level === place.level ? next.key : null;
-  if (place.level === 0) return { kind: "task", group: place.group, before };
-  let parent = place.index - 1;
-  while (cards[parent].level !== place.level - 1) parent--;
-  return { kind: "subtask", parent: cards[parent].key, before };
-}
-function gapOfPlace(cards, place) {
-  const at = (key) => cards.findIndex((card) => samePlace(card.key, key));
-  const before = place.before ? at(place.before) : -1;
-  if (before >= 0) return { kind: "gap", index: before, level: cards[before].level, group: cards[before].group };
-  const parent = place.kind === "subtask" ? at(place.parent) : -1;
-  if (parent >= 0) {
-    let end = parent + 1;
-    while (end < cards.length && cards[end].level > cards[parent].level) end++;
-    return { kind: "gap", index: end, level: cards[parent].level + 1, group: cards[parent].group };
-  }
-  const group = place.kind === "task" ? place.group : null;
-  let last = cards.length - 1;
-  while (last >= 0 && cards[last].group !== group) last--;
-  return { kind: "gap", index: last >= 0 ? last + 1 : group === null ? 0 : cards.length, level: 0, group };
-}
-function sameGap(a, b) {
-  return a.index === b.index && a.group === b.group;
-}
-function gapAt(cards, index, level, passed, headers) {
-  const above = index > 0 ? cards[index - 1].group : headers ? null : cards[0]?.group ?? null;
-  const group = passed.length > 0 ? passed[passed.length - 1] : above;
-  return fitLevel(cards, { kind: "gap", index, level: Math.round(level), group });
-}
-function placeOfDrop(cards, place, home) {
-  if (home && sameGap(place, home) && place.level === home.level) return null;
-  return placeOfGap(cards, place);
-}
-function groupPlaceOf(groups, lifted2, slot) {
-  if (slot === lifted2 || slot === lifted2 + 1) return null;
-  return slot >= groups.length ? "end" : { before: groups[slot] };
-}
-function subtreeEnd(levels, at) {
-  const depth = (index) => levels[index] ?? -1;
-  let end = at + 1;
-  while (end < levels.length && depth(end) > depth(at)) end++;
-  return end;
-}
-function levelsBetween(above, below) {
-  const cards = [...above === null ? [] : [{ level: above, group: null }], ...below === null ? [] : [{ level: below, group: null }]];
-  return levelRange(cards, above === null ? 0 : 1, null);
-}
-
-// core/application/fullTree.ts
-function unfolded2(items) {
-  return items.map((item2) => ({ ...item2, collapsed: false, card: ownCard(item2), subtasks: unfolded2(item2.allSubtasks) }));
-}
-function rowsOf2(items, level, rows) {
-  for (const item2 of items) {
-    const at = rows.length;
-    rows.push({ item: item2, level, newSubtask: { index: at + 1, level: level + 1 } });
-    rowsOf2(item2.subtasks, level + 1, rows);
-    rows[at] = { ...rows[at], newSubtask: { index: rows.length, level: level + 1 } };
-  }
-}
-function fullTree(task) {
-  const subtasks = unfolded2(task.allSubtasks);
-  const rows = [];
-  rowsOf2(subtasks, 0, rows);
-  return { task, subtasks, rows, newSubtask: { index: rows.length, level: 0 }, project: task.project };
-}
-
-// core/application/newTaskPlaces.ts
-function sameKey(a, b) {
-  return a === null || b === null ? a === b : keyId(a) === keyId(b);
-}
-function samePlacement2(a, b) {
-  if (a === void 0 || b === void 0) return a === b;
-  return a.kind === b.kind && (a.kind !== "date" || b.kind === "date" && a.date === b.date);
-}
-function sameNewPlace(a, b) {
-  switch (a.kind) {
-    case "list":
-      return b.kind === "list" && a.list === b.list && a.group === b.group && a.date === b.date && sameKey(a.before, b.before);
-    case "day":
-      return b.kind === "day" && a.date === b.date && a.group === b.group && sameKey(a.before, b.before);
-    case "subtask":
-      return b.kind === "subtask" && sameKey(a.parent, b.parent) && sameKey(a.before, b.before);
-    case "slot":
-      return b.kind === "slot" && sameSlot(a.slot, b.slot);
-    case "projects":
-      return b.kind === "projects" && a.group === b.group && a.node === b.node && sameKey(a.before, b.before) && samePlacement2(a.placement, b.placement);
-  }
-}
-
-// core/application/projectsEntry.ts
-function projectsEntryLook(view) {
-  if (!view) return { cards: [], sections: [], parts: [] };
-  const cards = view.sections.flatMap((section) => section.rows.map((row) => ({ key: row.item.key, id: row.item.id, level: row.level, group: section.group })));
-  const own = view.newTask;
-  const first = own === null ? -1 : Math.max(0, view.sections.findIndex((s) => s.newTask !== null && sameNewTask(s.newTask, own)));
-  const plusPart = first < 0 ? -1 : view.sections.findIndex((s, i) => i >= first && s.newTask !== null);
-  return {
-    cards,
-    sections: view.sections.map((section) => section.group),
-    parts: view.sections.map((section, i) => ({ group: section.group, newTask: section.newTask, plus: i === plusPart, end: endOf(section) }))
-  };
-}
-function sameNewTask(a, b) {
-  const project = a.project === null || b.project === null ? a.project === b.project : projectKey(a.project) === projectKey(b.project);
-  return project && sameNewPlace(a.place, b.place);
-}
-var STAGE_RANK = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 3, date: 3, today: 4, done: 5 };
-var LIST_RANK = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 3, now: 4 };
-function endOf(section) {
-  const place = section.newTask?.place;
-  if (!place || place.kind !== "list") return null;
-  const rank = place.date !== void 0 ? STAGE_RANK.date : LIST_RANK[place.list];
-  return section.cards.find((card) => card.stage !== null && STAGE_RANK[card.stage.kind] > rank)?.item.key ?? null;
-}
-function placementOfNewTask(newTask2) {
-  const place = newTask2?.place;
-  if (!place || place.kind !== "list") return null;
-  return place.date ? { kind: "date", date: place.date } : { kind: place.list };
-}
-function targetOf(section, placement, today, doc) {
-  if (placement) {
-    if (placement.kind === "soon") return { list: doc.daySoon(), date: null };
-    if (placement.kind !== "date") return { list: placement.kind, date: null };
-    const { list, date } = dayColumn(placement.date, today, doc.daySoon());
-    return { list, date };
-  }
-  const place = section.newTask?.place;
-  if (!place || place.kind !== "list") throw new StaleTaskError();
-  return { list: place.list, date: place.date ?? null };
-}
-function listOf2(item2) {
-  return item2.list === "done" ? null : item2.list;
-}
-function projectsNewPlace(view, doc, entryOf, place, today) {
-  const section = view.sections.find((s) => s.group === place.group);
-  if (!section || !section.newTask && !place.placement) throw new StaleTaskError();
-  const { list, date } = targetOf(section, place.placement, today, doc);
-  const at = place.before === null ? section.cards.length : section.cards.findIndex((card) => samePlace(card.item.key, place.before));
-  if (at < 0) throw new StaleTaskError();
-  const dated = date === null ? {} : { date };
-  const above = section.cards.slice(0, at).filter((card) => listOf2(card.item) === list).pop();
-  if (above) {
-    const entry = entryOf(above.item.key);
-    const next = doc.tasks(list).find((other) => other.index > entry.index && other.group === entry.group);
-    return { kind: "list", list, group: entry.group, before: next ? keyOf(next) : null, ...dated };
-  }
-  const below = section.cards.slice(at).find((card) => listOf2(card.item) === list);
-  if (below) {
-    const entry = entryOf(below.item.key);
-    return { kind: "list", list, group: entry.group, before: keyOf(entry), ...dated };
-  }
-  return { kind: "list", list, group: null, before: null, ...dated };
-}
-
-// core/application/QuickEntry.ts
-function zoneIndex(sections, zone) {
-  return sections.indexOf(zone.group);
-}
-function entryAt(drawing, place, section) {
-  const { cards, sections } = drawing;
-  if (!sections.some((name) => name !== null)) return place.index <= cards.length ? { kind: "in", section: 0, card: place.index, keepsPlate: true } : { kind: "end" };
-  const at = zoneIndex(sections, place);
-  if (at < 0) return place.group === null ? { kind: "top" } : { kind: "end" };
-  const start2 = cards.findIndex((card2) => zoneIndex(sections, card2) >= at);
-  const from = start2 < 0 ? cards.length : start2;
-  let end = from;
-  while (end < cards.length && cards[end].group === place.group) end++;
-  const card = place.index >= from && place.index <= end ? place.index : end;
-  return { kind: "in", section: at, card, keepsPlate: section };
-}
-function stackEntry(state, task) {
-  if (!state || state.spot.kind !== "stack") return null;
-  const { rows, newSubtask } = fullTree(task);
-  const renaming = state.renaming;
-  if (renaming) {
-    if (samePlace(renaming.key, task.key)) return { at: { kind: "title" }, pending: [] };
-    const index = rows.findIndex((row) => samePlace(row.item.key, renaming.key));
-    return index < 0 ? null : { at: { kind: "row", index, level: rows[index].level }, pending: [] };
-  }
-  const parent = state.spot.parent;
-  const place = samePlace(parent, task.key) ? newSubtask : rows.find((row) => samePlace(row.item.key, parent))?.newSubtask;
-  if (!place) return null;
-  return { at: { kind: "new", index: place.index, level: place.level }, pending: state.pending.map(({ text }) => ({ text, level: place.level })) };
-}
-function keptLabels(item2, draft) {
-  const names = draft.labels;
-  return names === void 0 ? item2.labels : item2.labels.filter((label) => names.includes(label.name));
-}
-function emptySession() {
-  return { field: null, runs: {}, jobs: [], next: 0 };
-}
-function listSpot(spot) {
-  return spot.kind === "list" ? spot : null;
-}
-function keepsField(column) {
-  return column === "projects";
-}
-var QuickEntry = class {
-  constructor(tasks, look, session = emptySession(), emit = () => void 0, queued = () => void 0) {
-    this.tasks = tasks;
-    this.look = look;
-    this.session = session;
-    this.emit = emit;
-    this.queued = queued;
-    /** What the field may do, kept while it only changes its text or marks, which do not change where it may go. Not state: worked out again. */
-    this.shifts = null;
-  }
-  get state() {
-    const field = this.session.field;
-    if (!field) return null;
-    const task = !field.section;
-    const typed2 = this.tasks.draftMarks(field.labels);
-    const marks = task ? typed2 : { ...typed2, tint: null, colors: [] };
-    const shownPlace2 = task ? this.shownPlace(field) : null;
-    const run2 = this.run(field.run);
-    const shifts = this.mayShift(field);
-    const ctx = {
-      task,
-      renaming: field.rename?.item ?? null,
-      topLevel: this.topLevel(field),
-      place: shownPlace2 !== null,
-      labels: marks.tiles.labels.length,
-      indents: task && listSpot(run2.spot) !== null,
-      ...shifts,
-      maySection: this.maySection(field)
-    };
-    const bar = this.bar(fieldActions(ctx), field, marks);
-    const offered2 = new Set(bar.flatMap((group) => group.actions.map((action) => action.id)));
-    const place = offered2.has("pickDate") ? shownPlace2 : null;
-    return {
-      bar,
-      description: field.description ?? null,
-      spot: run2.spot,
-      text: field.text,
-      labels: field.labels,
-      repeat: field.repeat,
-      pending: run2.pending.map(({ text, level }) => ({ text, level })),
-      renaming: field.rename ? faced(field.rename) : null,
-      indents: offered2.has("indent") || offered2.has("outdent"),
-      ...shifts,
-      section: offered2.has("newSection") ? field.section : null,
-      marks,
-      markable: offered2.has("label"),
-      place,
-      places: placeChoices(place, entryPlaces(this.tasks.funnel?.().split === true)),
-      repeatable: offered2.has("repeat"),
-      repeatDay: repeatDay(place && this.tasks.dayOfPlacement(place), this.look.today()),
-      renamed: this.renamed,
-      project: offered2.has("project") ? this.projectButton(field.projects ?? []) : null,
-      locksPanel: true
-    };
-  }
-  /** The table's bar for the field, each button lit while what it sets is set. */
-  bar(groups, field, marks) {
-    const lit = {
-      newSection: field.section,
-      outdent: false,
-      indent: false,
-      label: marks.labels.length > 0,
-      project: (field.projects ?? []).length > 0,
-      repeat: field.repeat !== null,
-      description: field.description != null,
-      pickDate: false
-    };
-    return groups.map(({ group, actions }) => ({ group, actions: actions.map(({ id, disabled }) => ({ id, disabled, lit: lit[id] })) }));
-  }
-  /** The field writes a task of the top level: in a list at its first level, in a slot, or a rename of one. */
-  topLevel(field) {
-    const { spot } = this.run(field.run);
-    if (field.rename) return !field.rename.item.isSubtask;
-    if (spot.kind === "stack") return false;
-    return spot.kind === "slot" || spot.place.level === 0;
-  }
-  projectButton(links) {
-    return entryProjects(links, this.tasks.projects?.() ?? []);
-  }
-  /** Every rename entered and not yet written, in the order entered, whether the field is still open or not. */
-  get renamed() {
-    return this.session.jobs.flatMap((job) => job.kind === "rename" ? [{ id: job.item.id, key: job.item.key, text: job.draft.text, title: prefixedTitle(keptLabels(job.item, job.draft), plainText(job.draft.text)) }] : []);
-  }
-  /** The renamed task, whose card every list hides while the rename is open, wherever the field stands (§4.8). */
-  get renaming() {
-    const rename2 = this.session.field?.rename;
-    return rename2 ? rename2.face ?? rename2.item.key : null;
-  }
-  /** What `column`'s list draws for the field: its gap, the texts waiting before it, and whether it is a section's name; null when it stands elsewhere. */
-  /**
-   * What `column`'s list draws for the field: none when it stands elsewhere. `drawn` is what the list is about to draw
-   * (the look's cards and sections when left out); `at` is where among them the field stands.
-   */
-  listEntry(column, drawn) {
-    const drawing = drawn ?? { cards: this.look.cards(column), sections: this.look.sections(column) };
-    const state = this.state;
-    const list = state && listSpot(state.spot);
-    if (!state || !list || list.column !== column) return null;
-    const section = state.section === true;
-    return { place: list.place, pending: state.pending, section, at: entryAt(drawing, list.place, section) };
-  }
-  /** Where `task`'s full screen draws the field: none unless it stands in the stack of `task` or one of its subtasks. */
-  stackEntry(task) {
-    return stackEntry(this.state, task);
-  }
-  /** Where a task's full screen types under `parent` or renames it: the stack of its subtasks there, whatever list shows it. */
-  stackSpot(parent) {
-    return { kind: "stack", parent };
-  }
-  /** A double click on a list's free room: the field after the last card, in the last section, at the top level. */
-  openAtEnd(column) {
-    this.open(this.endOf(column));
-  }
-  /**
-   * The plus tapped: the end of the part a shown list's plus types in (the Projects list's), else of the day column while
-   * it shows, else of the first list shown (the window's left: Inbox, or This month beside This week), else of Inbox. A shown list that writes by parts with no part taking the plus (Done) opens nothing. Whether
-   * a field opened, as `plusOpens` said before the tap.
-   */
-  openFromPlus() {
-    const at = this.plusSpot();
-    if (at) this.open(at);
-    return at !== null;
-  }
-  /** A tap on the plus opens a field: false on a screen whose list writes by parts and has none that takes the plus (Done). */
-  plusOpens() {
-    return this.plusSpot() !== null;
-  }
-  plusSpot() {
-    const shown3 = this.look.shown();
-    for (const column of shown3) {
-      const part2 = this.parts(column).find((p) => p.plus);
-      if (part2) return this.spotIn(column, { kind: "task", group: part2.group, before: null });
-    }
-    if (shown3.some(keepsField)) return null;
-    return this.endOf(shown3.includes("day") ? "day" : shown3.find((column) => column !== "projects") ?? "inbox");
-  }
-  /** The No tasks plate of empty section `group` tapped: the field of a new task in it. */
-  openIn(column, group) {
-    this.openAt(column, { kind: "task", group, before: null });
-  }
-  /** The plus let go at `place` of list `column` (the Projects list's `projectsPlace` drop): the field of a new task there. */
-  openAt(column, place) {
-    this.open(this.spotIn(column, place));
-  }
-  spotIn(column, asked) {
-    const part2 = asked.kind === "task" ? this.parts(column).find((p) => p.group === asked.group && p.newTask !== null) : void 0;
-    const place = part2 && asked.kind === "task" ? { ...asked, before: part2.end } : asked;
-    const gap = gapOfPlace(this.look.cards(column), place);
-    return { kind: "list", column, place: place.kind === "task" ? { ...gap, level: 0 } : gap };
-  }
-  /** A long tap on the timeline's free room let go: the field of a new task in that slot. */
-  openSlot(slot) {
-    this.open({ kind: "slot", slot });
-  }
-  /** The plus came to rest on `column` (null: off the lists) with `result`: the field opens where the drop showed; false where it opens nowhere. */
-  openAtDrop(column, result) {
-    const place = result && column ? placeOfDrop2(result) : null;
-    if (column && place) this.open({ kind: "list", column, place: gapOfPlace(this.look.cards(column), place) });
-    else if (result?.kind === "time") this.openSlot(this.tasks.newSlot(this.look.day(), result.start));
-    else return false;
-    return true;
-  }
-  /** Where a new subtask of `parent` is typed: last among its subtasks in the list that shows it, else last in its menu's stack. */
-  subtaskSpot(parent) {
-    const found = this.find(parent);
-    const holder = found ? null : this.holder(parent);
-    if (holder) {
-      const card = this.look.cards(holder.column)[holder.index];
-      return { kind: "list", column: holder.column, place: gapOfPlace(this.look.cards(holder.column), { kind: "subtask", parent: card.key, before: null }), unfold: parent };
-    }
-    if (!found) return { kind: "stack", parent };
-    return { kind: "list", column: found.column, place: gapOfPlace(this.look.cards(found.column), { kind: "subtask", parent, before: null }) };
-  }
-  /**
-   * Where `item` is renamed: right before its card in the list that shows it, in its card's section of its project's part
-   * where the list is grouped by project; else, opened from a menu's stack, there; else
-   * over its card on the timeline; null when it shows nowhere the field can stand.
-   */
-  renameSpot(item2, inStack) {
-    const found = this.find(item2.key) ?? (inStack ? null : this.holder(item2.key));
-    if (found) {
-      const card = this.look.cards(found.column)[found.index];
-      return { kind: "list", column: found.column, place: { kind: "gap", index: found.index, level: card.level, group: card.group } };
-    }
-    if (inStack) return { kind: "stack", parent: item2.key };
-    const slot = item2.slot ?? item2.drawnOn?.slot ?? null;
-    return slot ? { kind: "slot", slot } : null;
-  }
-  /**
-   * The card a list shows a task folded away in, when it has none of its own: the deepest card of a task it sits under
-   * (a folded result's, whose card shows its step).
-   */
-  holder(key) {
-    let best = null;
-    for (const column of this.lookOrder()) {
-      this.look.cards(column).forEach((card, index) => {
-        const k = card.key;
-        const holds = k.section === key.section && k.index === key.index && k.path.length < key.path.length && k.path.every((i, n) => key.path[n] === i);
-        if (holds && (best === null || k.path.length > best.depth)) best = { column, index, depth: k.path.length };
-      });
-      if (best) return best;
-    }
-    return best;
-  }
-  /** The card the field renaming `item` at `spot` stands in place of when the task has no card of its own there. */
-  faceOf(item2, spot) {
-    if (spot.kind === "list") {
-      if (this.find(item2.key)) return void 0;
-      const card = this.look.cards(spot.column)[spot.place.index];
-      return card ? { ...card.key, ...(card.id ?? card.key.id) !== void 0 && { id: card.id ?? card.key.id } } : void 0;
-    }
-    return spot.kind === "slot" && item2.slot === null && item2.drawnOn ? item2.drawnOn.key : void 0;
-  }
-  /** A field at `spot`; one already open is finished first, as by a tap elsewhere. A rename's spot is the gap right before its own card. */
-  open(given, renaming) {
-    if (this.session.field) this.save(this.session.field);
-    const unfold = given.kind === "list" && !renaming ? given.unfold : void 0;
-    const spot = given.kind === "list" ? { kind: "list", column: given.column, place: given.place } : given;
-    const face = renaming ? this.faceOf(renaming, spot) : void 0;
-    const rename2 = renaming ? { item: renaming, home: this.newRun(spot), moved: false, ...face && { face } } : null;
-    const projects = renaming ? renaming.projects.map((p) => p.name) : namesOf(this.partProject(spot));
-    const run2 = this.newRun(spot);
-    this.reset({ run: run2, text: renaming?.text ?? "", labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename: rename2, section: false, projects });
-    if (unfold) this.queue(run2, { id: this.jobId(), kind: "unfold", run: run2, key: unfold });
-  }
-  /**
-   * The field's project becomes this one alone (its name; null: No project, none at all); the field stays where it is. A
-   * folder is not taken (the field keeps its projects), unless the renamed task carries it already.
-   */
-  setProject(name) {
-    const field = this.session.field;
-    if (!field || !this.mayTake(field, name)) return;
-    this.reset({ ...field, projects: namesOf(name) }, true);
-  }
-  /**
-   * A project of the Project button's page tapped, as on the menu's page: on beside the field's others, or off when the
-   * field has it. A folder is not taken, unless the renamed task carries it already.
-   */
-  toggleProject(name) {
-    const field = this.session.field;
-    if (!field) return;
-    const own = field.projects ?? [];
-    const has2 = own.some((p) => inProject(p, name));
-    if (!has2 && !this.mayTake(field, name)) return;
-    this.reset({ ...field, projects: has2 ? own.filter((p) => !inProject(p, name)) : [...own, name] }, true);
-  }
-  /**
-   * Description on the bar: the line under the title opens for the caret, holding a renamed task's own description, else
-   * empty; one open stays as it is. Only where the bar offers it.
-   */
-  openDescription() {
-    const field = this.session.field;
-    if (!field || field.description != null || !this.offers("description")) return;
-    this.reset({ ...field, description: field.rename?.item.description ?? "" }, true);
-  }
-  /** The description's line typed: its text, written with the title by Enter or a tap away. */
-  typeDescription(text) {
-    const field = this.session.field;
-    if (field && field.description != null) this.reset({ ...field, description: text }, true);
-  }
-  /** Whether the bar offers `id` now. */
-  offers(id) {
-    return this.state?.bar.some((group) => group.actions.some((action) => action.id === id)) ?? false;
-  }
-  /** A project the field may take: none, any but a folder, or a folder the renamed task carries already. */
-  mayTake(field, name) {
-    const held = field.rename?.item.projects.some((p) => inProject(p.name, name)) ?? false;
-    return held || !isFolderRef(name, this.tasks.projects?.() ?? []);
-  }
-  type(text) {
-    const field = this.session.field;
-    if (field) this.reset({ ...field, text }, true);
-  }
-  setLabels(labels) {
-    const field = this.session.field;
-    if (field) this.reset({ ...field, labels }, true);
-  }
-  /** A label's tile tapped: on when the task is not written with it, else off. */
-  toggleLabel(name) {
-    const state = this.state;
-    if (!state) return;
-    const chosen = state.marks.labels.map((l) => l.name);
-    this.setLabels(chosen.includes(name) ? chosen.filter((n) => n !== name) : [...chosen, name]);
-  }
-  setRepeat(rule) {
-    const field = this.session.field;
-    if (field) this.reset({ ...field, repeat: rule }, true);
-  }
-  indent(delta) {
-    const place = this.shifted(delta);
-    const field = this.session.field;
-    const run2 = field && this.run(field.run);
-    const list = run2 && listSpot(run2.spot);
-    if (!place || !run2 || !list) return;
-    run2.spot = { ...list, place };
-    this.shifts = null;
-    this.changed();
-  }
-  /**
-   * The field switches between a task and a section's name. A section stands between tasks of the top level: the field
-   * goes there, past the subtasks of the task above it.
-   */
-  toggleSection() {
-    const field = this.session.field;
-    const list = field && listSpot(this.run(field.run).spot);
-    if (!field || !list || !this.maySection(field)) return;
-    const section = !field.section;
-    const run2 = section && list.place.level > 0 ? this.newRun({ ...list, place: this.topLevelAfter(list.column, list.place) }) : field.run;
-    this.reset({ ...field, run: run2, section });
-  }
-  enter() {
-    const field = this.session.field;
-    if (!field) return;
-    if (field.rename) this.enterRename(field, field.rename);
-    else if (field.section) this.enterSection(field);
-    else if (this.blank(field.text)) this.enterBlank();
-    else this.enterTask(field);
-  }
-  /** A tap elsewhere: the text is kept as by Enter, and the field closes. */
-  blur() {
-    const field = this.session.field;
-    if (!field) return;
-    this.save(field);
-    this.reset(null);
-  }
-  /** The field's own text goes; what Enter already sent is still written. */
-  escape() {
-    this.reset(null);
-  }
-  /**
-   * A place chosen in the bar: the field goes to the end of that place's column at once, a renamed task with it. What it
-   * answers: the column, and the day the day column must open when the place is another day than it shows; null when
-   * the place is the one the field already has, which changes nothing.
-   */
-  choosePlace(placement) {
-    const field = this.session.field;
-    if (!field) return null;
-    const shown3 = this.shownPlace(field);
-    if (shown3 && samePlacement(shown3, placement)) return null;
-    const rename2 = field.rename && { ...field.rename, moved: true };
-    const list = listSpot(this.run(field.run).spot);
-    if (list && keepsField(list.column)) {
-      this.reset({ ...field, rename: rename2, placement });
-      return { column: list.column, day: null };
-    }
-    const column = placement.kind === "now" || placement.kind === "date" ? "day" : placement.kind;
-    this.reset({ ...field, rename: rename2, run: this.newRun(this.endOf(column)) });
-    const day = this.tasks.dayOfPlacement(placement);
-    return { column, day: day === null || day === this.look.day() ? null : day };
-  }
-  /** The field, its text and marks, at the end of `column`; what was entered at the old spot is still written there. */
-  moveToEnd(column) {
-    const field = this.session.field;
-    if (field) this.reset({ ...field, run: this.newRun(this.endOf(column)) });
-  }
-  /**
-   * Where a task written in `column` goes: a list's place, the day column's on the day it shows, or a place of the
-   * Projects list, which the service reads off the screen when it writes (`placement`: the one chosen in the bar there).
-   */
-  placeOf(column, result, placement) {
-    if (result.kind === "subtask") return { kind: "subtask", parent: result.parent, before: result.before };
-    const { group, before } = result;
-    switch (column) {
-      case "projects": {
-        const node = this.look.filter?.()?.node;
-        return { kind: "projects", group, before, ...placement && { placement }, ...node !== void 0 && { node } };
-      }
-      case "day":
-        return { kind: "day", date: this.look.day(), group, before };
-      default:
-        return { kind: "list", list: column, group, before };
-    }
-  }
-  /** A slot of the field. */
-  slotPlace(slot) {
-    return { kind: "slot", slot };
-  }
-  job(id) {
-    const job = this.session.jobs.find((j) => j.id === id);
-    if (!job) throw new Error(`Task Calendar: no entry job ${id}`);
-    return job;
-  }
-  /**
-   * The service call job `id` is, read when the lists show every write before it: a task at the level it was entered at,
-   * as far as the cards then allow, with the field's project (a subtask's is its parent's: none); a rename by the key the
-   * lists give the task then; a section at the top level where the field stood. Null when it is nothing to write. A slot
-   * takes no rule.
-   */
-  call(id) {
-    const job = this.job(id);
-    switch (job.kind) {
-      case "create": {
-        const { line } = job;
-        const { spot } = this.run(job.run);
-        job.landing = null;
-        switch (spot.kind) {
-          case "slot":
-            return { method: "createInPlace", args: withDescription([line.text, this.slotPlace(spot.slot), line.repeat, line.labels, projectArg(line.projects)], line) };
-          case "stack":
-            return { method: "createInPlace", args: withDescription([line.text, { kind: "subtask", parent: spot.parent, before: null }, line.repeat, line.labels], line) };
-          case "list": {
-            const cards = this.look.cards(spot.column);
-            const place = fitLevel(cards, { ...spot.place, level: line.level });
-            job.landing = spot.column;
-            const at = this.placeOf(spot.column, placeOfGap(cards, place), line.placement);
-            const filter = this.look.filter?.()?.node ?? null;
-            if (at.kind === "subtask") return { method: "createInPlace", args: withDescription([line.text, at, line.repeat, line.labels], line) };
-            return { method: "createInPlace", args: withDescription(filter !== null && at.kind !== "projects" ? [line.text, at, line.repeat, line.labels, projectArg(line.projects), filter] : [line.text, at, line.repeat, line.labels, projectArg(line.projects)], line) };
-          }
-        }
-        break;
-      }
-      case "rename":
-        return { method: "edit", args: [this.keyAt(job.home, job.item), job.draft] };
-      case "unfold":
-        return { method: "unfoldAbove", args: [job.key] };
-      case "section": {
-        const at = this.placeOf(job.column, placeOfGap(this.look.cards(job.column), { ...job.place, level: 0 }));
-        return at.kind === "list" || at.kind === "day" ? { method: "createSection", args: [job.name, at] } : null;
-      }
-    }
-  }
-  /**
-   * A task job's line is written and the lists are about to draw it (`coming`: the cards each column draws then). It
-   * leaves the queue, and the places at or past its card move down, in the very drawing that shows its card: where the
-   * lists draw the task the file holds (`created`, the key the write gave), which its rules may have put elsewhere.
-   */
-  /** `created`: the task the write made, its key, or with its id (`createWithId`), which finds its card whatever wrote since. */
-  shown(id, created, coming) {
-    const job = this.job(id);
-    if (job.kind !== "create") return;
-    const held = this.session.field?.run ?? null;
-    const was = held === null ? null : this.run(held).spot;
-    if (job.landing && created) this.landed(job.landing, created, coming(job.landing));
-    this.run(job.run).pending.shift();
-    job.shown = true;
-    this.shifts = null;
-    const now = this.session.field?.run ?? null;
-    if (held !== null && (held === job.run || now !== held || this.run(held)?.spot !== was)) this.emit(this.state, true);
-  }
-  /** A task job ended without its line shown (its write failed): the line stops waiting under the cards. */
-  unshown(id) {
-    const job = this.job(id);
-    if (job.kind !== "create" || job.shown) return;
-    this.run(job.run).pending.shift();
-    this.shifts = null;
-    if (job.run === this.session.field?.run) this.changed();
-  }
-  /** Job `id` ended, written or not: its spot no longer follows the cards for it. */
-  done(id) {
-    const job = this.job(id);
-    if (job.kind === "unfold") this.unfolded(job);
-    this.release(job.kind === "rename" ? job.home : job.run);
-    this.session.jobs.splice(this.session.jobs.indexOf(job), 1);
-  }
-  /**
-   * The lists show the task unfolded: the field typing its subtask goes last among its subtasks there. Still folded away
-   * (the write failed), the field closes rather than type a subtask of the card it stood under.
-   */
-  unfolded(job) {
-    const run2 = this.run(job.run);
-    if (!run2 || this.session.field?.run !== job.run) return;
-    const at = this.find(job.key);
-    if (!at) return this.reset(null);
-    run2.spot = { kind: "list", column: at.column, place: gapOfPlace(this.look.cards(at.column), { kind: "subtask", parent: job.key, before: null }) };
-    this.shifts = null;
-    this.changed();
-  }
-  run(id) {
-    return this.session.runs[id];
-  }
-  newRun(spot) {
-    const id = `r${this.session.next++}`;
-    this.session.runs[id] = { spot, pending: [], holds: 0 };
-    return id;
-  }
-  hold(id) {
-    this.run(id).holds++;
-  }
-  release(id) {
-    const run2 = this.run(id);
-    if (!run2) return;
-    run2.holds--;
-    if (run2.holds <= 0) delete this.session.runs[id];
-  }
-  maySection(field) {
-    const list = listSpot(this.run(field.run).spot);
-    return !field.rename && list !== null && this.look.sectioned(list.column);
-  }
-  /** The gap of the top level at or after `place` in its section: past the subtasks it stands among. */
-  topLevelAfter(column, place) {
-    const cards = this.look.cards(column);
-    let index = place.index;
-    while (index < cards.length && cards[index].group === place.group && cards[index].level > 0) index++;
-    return { ...place, index, level: 0 };
-  }
-  mayShift(field) {
-    const list = listSpot(this.run(field.run).spot);
-    if (field.rename || field.section || !list) return { canIndent: false, canOutdent: false };
-    const cards = this.look.cards(list.column);
-    const { spot } = this.run(field.run);
-    const kept = this.shifts;
-    if (kept?.cards === cards && kept.spot === spot) return { canIndent: kept.indent, canOutdent: kept.outdent };
-    const shifts = { cards, spot, indent: this.shiftedRun(field.run, cards, 1) !== null, outdent: this.shiftedRun(field.run, cards, -1) !== null };
-    this.shifts = shifts;
-    return { canIndent: shifts.indent, canOutdent: shifts.outdent };
-  }
-  /** The place button: a subtask's field, new or renamed, has none, nor does one off the lists. */
-  shownPlace(field) {
-    const list = listSpot(this.run(field.run).spot);
-    if (!list) return null;
-    if (field.rename) return field.rename.item.isSubtask ? null : this.placement(field);
-    if (list.place.level > 0) return null;
-    return field.placement ?? this.listPlacement(list);
-  }
-  /** Where a renamed task goes: where it was, until a place is chosen in the bar. */
-  placement(field) {
-    if (field.placement) return field.placement;
-    const item2 = field.rename?.item ?? null;
-    const list = listSpot(this.run(field.run).spot);
-    if (list && (field.rename?.moved || !item2)) return this.listPlacement(list);
-    return item2 ? this.tasks.placementOf(item2) : this.columnPlacement("day");
-  }
-  /** Where a new task at `spot` goes: its column's place, or what its part writes where the list decides that itself. */
-  listPlacement(spot) {
-    if (spot.column !== "projects") return this.columnPlacement(spot.column);
-    return placementOfNewTask(this.partAt(spot)?.newTask ?? null) ?? { kind: "inbox" };
-  }
-  columnPlacement(column) {
-    return column === "day" ? this.tasks.placementOfDay(this.look.day()) : { kind: column };
-  }
-  parts(column) {
-    return this.look.parts?.(column) ?? [];
-  }
-  /** The part a list spot stands in, where its list decides what a new task writes. */
-  partAt(spot) {
-    return this.parts(spot.column).find((part2) => part2.group === spot.place.group) ?? null;
-  }
-  /** The project a new task's field opened at `spot` starts with: its part's, where the list has parts; elsewhere the filter's; none without one. */
-  partProject(spot) {
-    const list = listSpot(spot);
-    if (list && this.parts(list.column).length > 0) return this.partAt(list)?.newTask?.project ?? null;
-    return this.look.filter?.()?.project ?? null;
-  }
-  /** The lists a task is looked for in: the shown ones first, then every other the entry knows. */
-  lookOrder() {
-    const shown3 = this.look.shown();
-    return [...shown3, ...ENTRY_LISTS.filter((c) => !shown3.includes(c))];
-  }
-  /** After the last card, in the last section, at the top level; with `project`, of that project's part where the list draws one. */
-  endOf(column) {
-    const sections = this.look.sections(column);
-    const group = sections.length > 0 ? sections[sections.length - 1] : null;
-    return { kind: "list", column, place: { kind: "gap", index: this.look.cards(column).length, level: 0, group } };
-  }
-  find(key) {
-    for (const column of this.lookOrder()) {
-      const index = this.look.cards(column).findIndex((card) => samePlace(card.key, key));
-      if (index >= 0) return { column, index };
-    }
-    return null;
-  }
-  /** Saved, then a new line under the task; a blank text cancels the rename. */
-  enterRename(field, rename2) {
-    const list = listSpot(this.run(field.run).spot);
-    if (this.blank(field.text)) this.reset(null);
-    else {
-      this.saveRename(field, rename2);
-      const under = list && !rename2.face && this.under(list, rename2.item);
-      this.reset(under ? { run: this.newRun(under), text: "", labels: [], repeat: null, rename: null, section: false, projects: namesOf(this.partProject(under)) } : null);
-    }
-  }
-  /** The section goes to the queue and the field closes; a blank name writes nothing. */
-  enterSection(field) {
-    this.createSection(field);
-    this.reset(null);
-  }
-  /** As in Obsidian: a level shallower, and the end of the entry where it can go no shallower. */
-  enterBlank() {
-    if (this.shifted(-1)) this.indent(-1);
-    else this.reset(null);
-  }
-  /** The task goes to the queue; the next field opens at once, without labels or a repeat. A slot takes one task only. */
-  enterTask(field) {
-    this.create(field);
-    const ends = this.run(field.run).spot.kind === "slot";
-    this.reset(ends ? null : { ...field, text: "", labels: [], repeat: null, description: null });
-  }
-  /** The field becomes `field` (none: closed); the runs it stands on are held while it does. `sameShifts`: only its text or marks changed. */
-  reset(field, sameShifts = false) {
-    const old = this.session.field;
-    for (const run2 of runsOf(field)) this.hold(run2);
-    for (const run2 of runsOf(old)) this.release(run2);
-    this.session.field = field;
-    if (!sameShifts) this.shifts = null;
-    this.changed();
-  }
-  save(field) {
-    if (field.section) return this.createSection(field);
-    if (this.blank(field.text)) return;
-    if (field.rename) this.saveRename(field, field.rename);
-    else this.create(field);
-  }
-  /** Edits by the key the lists give the task when the job runs: the one read at the open may have gone stale. The task's own rule and labels, the same in the field, are left as the file has them. */
-  saveRename(field, { item: item2, home }) {
-    const own = item2.projects.map((p) => p.name);
-    const projects = field.projects === void 0 || sameProjects(own, field.projects) ? {} : { projects: field.projects };
-    const description = field.description != null && field.description !== (item2.description ?? "") ? field.description : null;
-    const draft = { text: field.text, placement: this.placement(field), ...!sameNames(field.labels, item2.labels.map((l) => l.name)) && { labels: field.labels }, ...!sameRule(field.repeat, item2.repeat) && { repeat: field.repeat }, ...projects, ...description !== null && { description } };
-    this.queue(home, { id: this.jobId(), kind: "rename", home, item: item2, draft });
-  }
-  /** `#### name` queued where the field stands; always at the top level. */
-  createSection(field) {
-    const name = field.text.trim();
-    const list = listSpot(this.run(field.run).spot);
-    if (name === "" || !list) return;
-    this.queue(field.run, { id: this.jobId(), kind: "section", run: field.run, name, column: list.column, place: list.place });
-  }
-  /** The renamed task's key as the lists show it now: the card at its place while that is still it. */
-  keyAt(home, item2) {
-    const run2 = this.run(home);
-    const list = run2 && listSpot(run2.spot);
-    if (!list) return item2.key;
-    const card = this.look.cards(list.column)[list.place.index];
-    return card && sameLine(card.key, item2.key) ? card.key : item2.key;
-  }
-  /** The field's text queued at its run, waiting under the cards until the lists show it written. */
-  create(field) {
-    const run2 = this.run(field.run);
-    const line = { text: field.text, labels: field.labels, repeat: field.repeat, level: listSpot(run2.spot)?.place.level ?? 0, projects: field.projects ?? [], description: typedDescription(field.description), ...field.placement && { placement: field.placement } };
-    run2.pending.push(line);
-    this.queue(field.run, { id: this.jobId(), kind: "create", run: field.run, line });
-  }
-  /** A job for `run`, which keeps following the cards that land until the job is done. */
-  queue(run2, job) {
-    this.hold(run2);
-    this.session.jobs.push(job);
-    this.queued(job);
-  }
-  jobId() {
-    return `j${this.session.next++}`;
-  }
-  /**
-   * The places at or past the created task's card move down, when `column` is to show it among `cards`. A key gone stale
-   * because another write or a sync landed between the create and this read finds no card: the field then stays where it
-   * is, as for a task put elsewhere.
-   */
-  landed(column, created, cards) {
-    const key = "key" in created ? created.key : created;
-    const id = "key" in created ? created.id : created.id;
-    const index = cards.findIndex((card) => {
-      const own = card.id ?? card.key.id;
-      return id !== void 0 && own !== void 0 ? own === id : samePlace(card.key, key) && sameLine(card.key, key);
-    });
-    if (index < 0) return;
-    for (const run2 of Object.values(this.session.runs)) {
-      const list = listSpot(run2.spot);
-      if (!list || list.column !== column || list.place.index < index) continue;
-      run2.spot = { ...list, place: { ...list.place, index: list.place.index + 1 } };
-    }
-  }
-  /** Right under a renamed task at its level, or its first subtask when it shows some: nothing may stand between a task and them. */
-  under(spot, item2) {
-    const { place } = spot;
-    const shown3 = item2.subtasks.length > 0 && !item2.collapsed;
-    return { ...spot, place: { ...place, index: place.index + 1, level: place.level + (shown3 ? 1 : 0) } };
-  }
-  /** The field's place a level deeper or shallower; null when the cards around forbid it, or the field does not move (a rename, a slot, a stack). */
-  shifted(delta) {
-    const field = this.session.field;
-    const list = field && listSpot(this.run(field.run).spot);
-    if (!field || field.rename || !list) return null;
-    return this.shiftedRun(field.run, this.look.cards(list.column), delta);
-  }
-  /** The run's place a level deeper or shallower, bound by `cards` with the texts entered there standing in before it. */
-  shiftedRun(id, cards, delta) {
-    const run2 = this.run(id);
-    const list = listSpot(run2.spot);
-    if (!list) return null;
-    const { place } = list;
-    const unwritten = run2.pending.map((line) => ({ level: line.level, group: place.group }));
-    const shown3 = [...cards.slice(0, place.index), ...unwritten, ...cards.slice(place.index)];
-    const shifted = shiftLevel(shown3, { ...place, index: place.index + unwritten.length }, delta);
-    return shifted && { ...place, level: shifted.level };
-  }
-  blank(text) {
-    return this.tasks.isBlank(text);
-  }
-  changed() {
-    this.emit(this.state);
-  }
-};
-function placeOfDrop2(result) {
-  switch (result.kind) {
-    case "list":
-      return { kind: "task", group: null, before: result.before };
-    case "group":
-      return { kind: "task", group: result.group, before: result.before };
-    case "nest":
-      return { kind: "subtask", parent: result.parent, before: result.before };
-    case "place":
-      return result.place ?? { kind: "task", group: null, before: null };
-    default:
-      return null;
-  }
-}
-function entryProject(link, known) {
-  return entryProjects(namesOf(link), known);
-}
-function entryProjects(links, known) {
-  const refs = links.flatMap((link) => refOf(link, known) ?? []);
-  return { page: projectPage([refs], known.map((project) => ({ project, depth: project.path.length - 1 }))), lit: links.length > 0 };
-}
-function namesOf(link) {
-  return link === null ? [] : [link];
-}
-function projectArg(projects) {
-  if (!projects || projects.length === 0) return null;
-  return projects.length === 1 ? projects[0] : projects;
-}
-function withDescription(args, line) {
-  if (!line.description) return args;
-  return [args[0], args[1], args[2], args[3], args[4] ?? null, args[5] ?? null, line.description];
-}
-function typedDescription(text) {
-  return text != null && text.trim() !== "" ? text : null;
-}
-function sameProjects(a, b) {
-  return a.length === b.length && a.every((name, i) => inProject(name, b[i]));
-}
-function isFolderRef(name, known) {
-  return name !== null && known.some((ref) => ref.folder && projectKey(ref.name) === projectKey(name));
-}
-function refOf(link, known) {
-  if (link === null) return null;
-  const name = projectName(link);
-  return known.find((ref) => projectKey(ref.name) === projectKey(name)) ?? { name, path: [name], note: null, canOpenNote: false, mark: true, folder: false };
-}
-function faced(rename2) {
-  const { item: item2, face } = rename2;
-  return face ? { ...item2, key: face, id: face.id ?? item2.id } : item2;
-}
-function runsOf(field) {
-  if (!field) return [];
-  return field.rename ? [field.run, field.rename.home] : [field.run];
-}
-function sameNames(a, b) {
-  return a.length === b.length && a.every((name, i) => name === b[i]);
-}
-
-// core/application/stackedRows.ts
-function stackedRows(wanted, room, least2) {
-  if (wanted.length === 0) return [];
-  const asked = wanted.map((height) => Math.max(height, least2));
-  if (asked.reduce((sum, height) => sum + height, 0) <= room) return asked;
-  const heights = [...asked];
-  let left = Math.max(room, least2 * asked.length);
-  const open = asked.map((_, i) => i).sort((a, b) => asked[a] - asked[b]);
-  while (open.length > 0) {
-    const share = left / open.length;
-    const first = open[0];
-    if (asked[first] > share) {
-      for (const i of open) heights[i] = share;
-      return heights;
-    }
-    heights[first] = asked[first];
-    left -= asked[first];
-    open.shift();
-  }
-  return heights;
-}
-function stackedLists(lists, room, fade) {
-  const wanted = lists.map((list) => list.wanted);
-  if (wanted.reduce((sum, height) => sum + height, 0) <= room) return wanted;
-  const least2 = lists.map((list) => Math.min(list.wanted, (list.stops[0] ?? list.wanted) + fade));
-  const heights = stackedRows(wanted, room, 0).map((height, i) => Math.max(least2[i], snapped(lists[i], height, fade)));
-  let left = room - heights.reduce((sum, height) => sum + height, 0);
-  for (; ; ) {
-    const steps = lists.map((list, i) => grown(list, heights[i], fade) - heights[i]);
-    const next = steps.reduce((best, step, i) => step > 0 && step <= left && (best < 0 || step < steps[best]) ? i : best, -1);
-    if (next < 0) return heights;
-    heights[next] += steps[next];
-    left -= steps[next];
-  }
-}
-function snapped(list, height, fade) {
-  if (height >= list.wanted) return list.wanted;
-  return list.stops.map((stop2) => stop2 + fade).filter((end) => end <= height && end < list.wanted).pop() ?? 0;
-}
-function grown(list, height, fade) {
-  const end = list.stops.map((stop2) => stop2 + fade).find((at) => at > height) ?? list.wanted;
-  return Math.min(end, list.wanted);
-}
-
-// core/application/projectsCarry.ts
-function panelReason(state) {
-  if (state.panelOpen === true) return "button";
-  if (state.carry?.revealed === true) return "carry";
-  if (state.naming === true) return "naming";
-  return null;
-}
-function carryStarted(state, start2, wide, tree) {
-  const carry = { keys: start2.keys, ...start2.cards && { cards: start2.cards }, ...start2.plus && { plus: true }, under: chosenNode(state, tree), wide };
-  return { ...state, carry };
-}
-function sameNode2(a, b) {
-  const x = projectOfNode(a);
-  const y = projectOfNode(b);
-  return x !== null && y !== null ? projectKey(x) === projectKey(y) : a === b;
-}
-function least(a, b) {
-  return a === null ? b : b === null ? a : Math.min(a, b);
-}
-function carriedAt(state, at, now, tree, doc) {
-  const carry = state.carry;
-  if (!carry) return { state, wait: null };
-  let next = state;
-  let wait = null;
-  let edgeSince;
-  let revealed = carry.revealed === true;
-  const carries2 = carry.keys.length > 0 || carry.plus === true;
-  if (at.edge && !carry.wide && carries2 && panelReason(state) === null) {
-    const since = carry.edgeSince ?? now;
-    if (now - since >= PROJECTS_HOVER_MS) revealed = true;
-    else {
-      edgeSince = since;
-      wait = PROJECTS_HOVER_MS - (now - since);
-    }
-  }
-  next = { ...next, carry: { ...withoutTimes(carry), ...revealed && { revealed: true }, ...edgeSince !== void 0 && { edgeSince } } };
-  const shows = panelReason(next) !== null;
-  if (at.node === null || !shows) return { state: next, wait };
-  const rows = panelRows(tree, doc, next);
-  const row = rows.find((r) => sameNode2(r.node, at.node));
-  const acts = row !== void 0 && (row.unfoldsOnHover || carry.plus !== true && row.opensOnHover);
-  const over = carry.over && sameNode2(carry.over.node, at.node) ? carry.over : { node: at.node, since: now, done: false };
-  if (!over.done && acts) {
-    if (now - over.since >= PROJECTS_HOVER_MS) {
-      const moved3 = carry.plus === true ? unfolded(next, row.node) : hovered(next, tree, doc, rows, row.node);
-      return { state: { ...moved3, carry: { ...moved3.carry, over: { ...over, done: true } } }, wait };
-    }
-    wait = least(wait, PROJECTS_HOVER_MS - (now - over.since));
-  }
-  return { state: { ...next, carry: { ...next.carry, over } }, wait };
-}
-function withoutTimes(carry) {
-  const { edgeSince: _edge, over: _over, revealed: _revealed, ...rest } = carry;
-  return rest;
-}
-function carryEnded(state, how, tree, doc) {
-  const carry = state.carry;
-  const { carry: _gone, ...rest } = state;
-  let next = how === "naming" ? { ...rest, naming: true } : rest;
-  if (!carry || how !== "nowhere") return next;
-  const now = chosenNode(next, tree);
-  if (carry.under === null) return now === null ? next : cleared(next);
-  if (now !== null && sameNode2(now, carry.under)) return next;
-  next = selected(next, tree, doc, carry.under);
-  return next;
-}
-function gestureGone(state) {
-  if (state.carry === void 0 && state.naming === void 0) return state;
-  const { carry, naming: _naming, selected: now, ...rest } = state;
-  const under = carry ? carry.under : now ?? null;
-  return under === null ? rest : { ...rest, selected: under };
-}
-function endsSelection(end) {
-  return end === "dropped";
-}
-function nameEnded(state) {
-  if (state.naming !== true) return state;
-  const { naming: _gone, ...rest } = state;
-  return rest;
-}
-
-// core/application/wholeCard.ts
-function wholeWidth(card, room) {
-  if (card.textWidth <= card.titleWidth - card.fade) return null;
-  const missing = Math.ceil(card.textWidth - card.titleWidth);
-  const widest = room.width - 2 * room.margin;
-  const width = Math.max(card.width, Math.min(card.width + missing, widest));
-  return { width, cut: width < card.width + missing };
-}
-function grownStart(start2, size, grown2, room, margin) {
-  const end = Math.max(start2 + size, room - margin);
-  return Math.max(Math.min(start2, margin), Math.min(start2, end - grown2));
-}
-
-// core/application/SectionNameEntry.ts
-function sectionNameEnd(ended, event, text) {
-  if (ended) return { ended: true };
-  return { ended: true, end: { name: event === "enter" ? text : null } };
-}
-
-// core/application/screenLists.ts
-var COLUMN_DOES = { pick: true, carry: true, type: true, titleDrop: true };
-var DOES = {
-  day: COLUMN_DOES,
-  soon: COLUMN_DOES,
-  soonFar: COLUMN_DOES,
-  soonNear: COLUMN_DOES,
-  inbox: COLUMN_DOES,
-  backlog: COLUMN_DOES,
-  done: { pick: false, carry: false, type: false, titleDrop: false },
-  projects: { pick: true, carry: true, type: true, titleDrop: false }
-};
-function screenListDoes(list) {
-  return DOES[list];
-}
-function screenListColumn(list) {
-  return list === "done" || list === "projects" ? null : list;
-}
-function screenCardFrom(list, item2) {
-  if (list === "projects" && item2) return listCardMenuFrom(item2);
-  return screenListColumn(list) ?? "done";
-}
-function foundDrawsDone(screen) {
-  return screen.kind === "list" && screen.list === "done";
-}
-function searchShowsPaths(node) {
-  return node !== null;
-}
-
-// core/application/screenWords.ts
-function missingFileWords(path) {
-  return { text: `No tasks file at ${path}`, create: "Create file" };
-}
-function tasksCount(count) {
-  return count === 1 ? "1 task" : `${count} tasks`;
-}
-function pickedWords(count) {
-  return { title: tasksCount(count), deleteLabel: `Delete ${tasksCount(count)}` };
-}
-
-// core/application/RepeatPage.ts
-function repeatPageEnd(own, held) {
-  if (held === null) return null;
-  if (held.rule === null) return own === null ? null : held;
-  return sameRule(held.rule, own) ? null : held;
-}
-
-// core/application/DescriptionDraft.ts
-var DESCRIPTION_PAUSE_MS = 600;
-function descriptionOpen(description) {
-  return { state: { file: description, typed: false }, text: description ?? DESCRIPTION_TEMPLATE };
-}
-function descriptionTyped(state) {
-  return { ...state, typed: true };
-}
-function descriptionSave(state, text) {
-  const write = state.typed;
-  return { state: { file: write && text !== void 0 ? text : state.file, typed: false }, write };
-}
-function descriptionRead(state, description, editor) {
-  const elsewhere = description !== state.file;
-  if (!elsewhere || editor.focused || editor.pending) return { state: { ...state, file: description }, replace: null };
-  return { state: { file: description, typed: false }, replace: description ?? DESCRIPTION_TEMPLATE };
-}
-
-// core/application/cardDue.ts
-function cardDue(item2, day) {
-  const date = item2.dueDate !== null && item2.dueDate !== day ? item2.dueDate : null;
-  const repeats = item2.repeat !== null;
-  return date === null && !repeats ? null : { date, repeats };
-}
-
-// core/application/paints.ts
-var PRESET_INK = {
-  red: { dark: "#FF453A", light: "#FF3B30" },
-  orange: { dark: "#FF9F0A", light: "#FF9500" },
-  yellow: { dark: "#FFD60A", light: "#FFCC00" },
-  green: { dark: "#30D158", light: "#34C759" },
-  teal: { dark: "#40C8E0", light: "#30B0C7" },
-  blue: { dark: "#0A84FF", light: "#007AFF" }
-};
-var THEMES = {
-  dark: { card: [28, 28, 30], share: 0.26, pole: [255, 255, 255] },
-  light: { card: [242, 242, 247], share: 0.16, pole: [0, 0, 0] }
-};
-var GREY = [142, 142, 147];
-var META_GREY_SHARE = 0.5;
-var SEARCH_STEPS = 24;
-var rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-var hexOf = (c) => `#${c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
-var mix = (a, b, share) => a.map((v, i) => v + (b[i] - v) * share);
-var linear = (v) => v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4;
-var luminance = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-function contrast(a, b) {
-  const [high, low] = [luminance(rgbOf(a)), luminance(rgbOf(b))].sort((x, y) => y - x);
-  return (high + 0.05) / (low + 0.05);
-}
-function inkOf(color, theme) {
-  return isPresetColor(color) ? PRESET_INK[color][theme] : color;
-}
-function shadesOf(color, theme) {
-  const { card, share, pole } = THEMES[theme];
-  const ink = rgbOf(inkOf(color, theme));
-  const fill = hexOf(mix(card, ink, share));
-  const target = contrast(hexOf(GREY), hexOf(card));
-  const half = mix(ink, GREY, META_GREY_SHARE);
-  let [low, high] = [0, 1];
-  for (let step = 0; step < SEARCH_STEPS; step++) {
-    const mid = (low + high) / 2;
-    if (contrast(hexOf(mix(half, pole, mid)), fill) < target) low = mid;
-    else high = mid;
-  }
-  return { ink: hexOf(ink), fill, meta: hexOf(mix(half, pole, high)) };
-}
-var EVENT_BG_ALPHA = 0.22;
-var WORK_BG_ALPHA = 0.24;
-var TEXT_MIX = 0.5;
-var WHITE = 255;
-var LIGHT_BRIGHT_LUMINANCE = 0.33;
-var LIGHT_BG_ALPHA = { deep: 0.13, bright: 0.16 };
-var LIGHT_TEXT_SCALE = { deep: 0.72, bright: 0.6 };
-function channels(hex) {
-  const h = hex.replace("#", "");
-  const full = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
-  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
-}
-var toHex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
-var gammaLinear = (v) => Math.pow(v / WHITE, 2.2);
-var gammaLuminance = ([r, g, b]) => 0.2126 * gammaLinear(r) + 0.7152 * gammaLinear(g) + 0.0722 * gammaLinear(b);
-var SOURCE_COLORS = { google: "#4285F4", iphone: "#0A84FF", work: "#0A84FF" };
-function eventHex(event) {
-  return event.color ?? SOURCE_COLORS[event.source];
-}
-function bgAlphaFor(source) {
-  return source === "work" ? WORK_BG_ALPHA : EVENT_BG_ALPHA;
-}
-function eventColors(hex, bgAlpha = EVENT_BG_ALPHA, theme = "dark") {
-  const rgb = channels(hex);
-  const [r, g, b] = rgb;
-  if (theme === "light") {
-    const kind = gammaLuminance(rgb) < LIGHT_BRIGHT_LUMINANCE ? "deep" : "bright";
-    return { bg: `rgba(${r}, ${g}, ${b}, ${LIGHT_BG_ALPHA[kind]})`, bar: toHex(rgb), text: toHex(rgb.map((v) => v * LIGHT_TEXT_SCALE[kind])) };
-  }
-  return {
-    bg: `rgba(${r}, ${g}, ${b}, ${bgAlpha})`,
-    bar: toHex(rgb),
-    text: toHex(rgb.map((v) => v + (WHITE - v) * TEXT_MIX))
-  };
-}
-var PAST_SHARES = {
-  dark: { lift: 0.015, ink: 0.125 },
-  light: { lift: 0.012, ink: 0.1 }
-};
-function pastEventPaint(ground, text, theme) {
-  const [from, to] = [channels(ground), channels(text)];
-  const towards = (share) => toHex(from.map((v, i) => v + (to[i] - v) * share));
-  const { lift, ink } = PAST_SHARES[theme];
-  return { bg: towards(lift), bar: towards(ink), text: towards(ink) };
-}
-
-// core/application/eventLevels.ts
-function eventLevels(spans) {
-  const order = spans.map((span, index) => ({ span, index })).sort((a, b) => a.span.start - b.span.start || b.span.end - a.span.end);
-  const levels = new Array(spans.length);
-  const placed = [];
-  for (const { span, index } of order) {
-    const under = placed.filter((p) => p.start <= span.start && span.start < p.end).pop();
-    const level = under ? under.level + 1 : 0;
-    levels[index] = { level, layer: placed.length };
-    placed.push({ ...span, level });
-  }
-  return levels;
-}
-
-// core/application/listDrop.ts
-function levelAt(x, list, indent) {
-  return indent > 0 ? (x - (list.left + list.width / 2)) / indent : 0;
-}
-function carriedMiddle(y, grabPx, cardHeight) {
-  return y - grabPx + cardHeight / 2;
-}
-function gapUnder(header) {
-  return { kind: "gap", index: 0, level: 0, group: header };
-}
-function headerOfPlace(place) {
-  return place.group;
-}
-function orderOf(heads, group) {
-  return heads.findIndex((h) => sameGap(gapUnder(h.group), gapUnder(group)));
-}
-function noSectionBelow(heads) {
-  return heads.some((head, i) => i > 0 && head.group === null);
-}
-function opensList(head, i, heads) {
-  return i === 0 && (head.opens === true || noSectionBelow(heads));
-}
-function placeAt(cards, y, level, shift, room, heads = [], held = null, hysteresis = 0) {
-  const at = (finger) => rawPlaceAt(cards, finger, level, shift, room, heads);
-  const place = at(y);
-  if (!held || hysteresis <= 0 || sameGap(place, held)) return place;
-  if (!sameGap(at(y - hysteresis), held) && !sameGap(at(y + hysteresis), held)) return place;
-  return fitLevel(cards, { ...held, level: Math.round(level) });
-}
-function rawPlaceAt(cards, y, level, shift, gap, heads) {
-  const top = (i) => cards[i].top + (gap && i >= gap.index ? shift : 0);
-  const headAfterGap = (h) => gap !== null && (h.firstCard > gap.index || h.firstCard === gap.index && orderOf(heads, h.group) > orderOf(heads, headerOfPlace(gap)));
-  const headEdge = (h, i) => h.top + (headAfterGap(h) ? shift : 0) + (i === 0 && h.group !== null ? h.height : h.height / 2);
-  const index = cards.filter((c, i) => y > top(i) + c.height / 2).length;
-  const passed = heads.filter((head, i) => head.firstCard === index && (opensList(head, i, heads) || y > headEdge(head, i))).map((head) => head.group);
-  return gapAt(cards, index, level, passed, heads.length > 0);
-}
-function branchOf(levels, index) {
-  const level = levels[index];
-  if (level <= 0) return null;
-  const goesOn = (l) => levels.slice(index + 1).find((next) => next <= l) === l;
-  return { last: !goesOn(level), through: Array.from({ length: level - 1 }, (_, k) => goesOn(k + 1)) };
-}
-function gapBranch(cards, gap) {
-  const levels = cards.map((card) => card.level);
-  levels.splice(gap.index, 0, gap.level);
-  return branchOf(levels, gap.index);
-}
-
-// core/application/timelineStack.ts
-var MINUTES_PER_HOUR2 = 60;
-var STACK_SLACK = 0.5;
-function overlayLeft(level, insets) {
-  return level === 0 ? insets.itemInset : level * insets.overlayInset;
-}
-function stackTasks(tasks, events, hourPx, card, insets) {
-  const head = card.height;
-  const y = (minutes) => minutes / MINUTES_PER_HOUR2 * hourPx;
-  const eventsUnder = (top, bottom) => events.filter((e) => top < y(e.end) && bottom > y(e.start));
-  const order = tasks.map((task, index) => ({ task, index })).sort((a, b) => a.task.start - b.task.start || a.index - b.index);
-  const boxes = new Array(tasks.length);
-  const bodies = [];
-  let previous = null;
-  let headBottom = -Infinity;
-  for (const { task, index } of order) {
-    const natural = y(task.start) + insets.itemInset;
-    const top = Math.max(natural, headBottom + card.gap);
-    const height = task.end === null ? head : Math.max(head, y(task.end) - insets.itemInset - top);
-    headBottom = top + head;
-    const parent = bodies.filter((b) => top < b.bottom && top + head > b.top).pop();
-    const under = eventsUnder(top, top + height);
-    const overlay = !!parent || under.length > 0;
-    const eventLeft = under.length ? overlayLeft(Math.max(...under.map((e) => e.level)) + 1, insets) : insets.itemInset;
-    const left = Math.max(parent ? parent.left + insets.overlayInset : insets.itemInset, eventLeft);
-    if (height > head) bodies.push({ top: top + head, bottom: top + height, left });
-    const stacked = top - natural > STACK_SLACK;
-    if (stacked && previous) previous.stacked = true;
-    const hiddenDuration = task.end !== null && y(task.end - task.start) - insets.itemGap < head;
-    previous = boxes[index] = { top, height, left, overlay, stacked, hiddenDuration };
-  }
-  return boxes;
-}
-function durationParts(minutes) {
-  if (minutes < MINUTES_PER_HOUR2) return [String(minutes), "MIN"];
-  const hours = Math.floor(minutes / MINUTES_PER_HOUR2);
-  const rest = minutes % MINUTES_PER_HOUR2;
-  return [rest ? `${hours}:${pad(rest)}` : String(hours), "H"];
-}
-function timeParts(minutes) {
-  return [String(Math.floor(minutes / MINUTES_PER_HOUR2)), pad(minutes % MINUTES_PER_HOUR2)];
-}
-function pad(n) {
-  return String(n).padStart(2, "0");
-}
-function stackCorner(box, slotStart, span) {
-  if (box.stacked) return timeParts(slotStart);
-  if (box.hiddenDuration && span.end !== null) return durationParts(span.end - span.start);
-  return null;
-}
-
-// core/application/drops.ts
-function readDrop(to, sections) {
-  if (to.kind !== "place") return to;
-  return listDrop(to.column, to.place, to.place ? sections(to.column) : null);
-}
-function listDrop(column, place, sections) {
-  if (!place) return { kind: "list", column, before: null };
-  if (place.kind === "subtask") return { kind: "nest", parent: place.parent, before: place.before };
-  if (sections) return { kind: "group", list: sections.list, date: sections.date, group: place.group, before: place.before };
-  return { kind: "list", column, before: place.before };
-}
-function acceptsDrop(target, origins) {
-  switch (target) {
-    case "timeline":
-      return origins.length <= 1;
-    case "day":
-      return true;
-    case "soon":
-    case "soonFar":
-    case "soonNear":
-      return origins.every((from) => from !== "timeline");
-    case "inbox":
-    case "backlog":
-      return origins.every((from) => from === "inbox" || from === "backlog" || from === "soon" || from === "soonFar" || from === "soonNear" || from === "new");
-  }
-}
-function dropTarget(to, parentOrigin) {
-  switch (to.kind) {
-    case "time":
-      return "timeline";
-    case "clearSlot":
-      return "day";
-    case "list":
-    case "place":
-      return to.column;
-    case "group":
-    case "title":
-      return to.list === "now" || to.date !== null ? "day" : to.list;
-    case "nest":
-      return parentOrigin(to.parent);
-  }
-}
-function takesDrop(origins, to, parentOrigin) {
-  const target = dropTarget(to, parentOrigin);
-  return target !== null && acceptsDrop(target, origins);
-}
-function placesInGap(column, from, grouped) {
-  return from === "new" || from === column || grouped;
-}
-function dropMove(from, to, day) {
-  switch (to.kind) {
-    case "time":
-      return { kind: "toTime", from, start: to.start, day };
-    case "clearSlot":
-      return { kind: "clearSlot" };
-    case "group":
-      return { kind: "moveToGroup", list: to.list, group: to.group, before: to.before, date: to.date ?? void 0 };
-    case "title":
-      return { kind: "moveToGroup", list: to.list, group: null, before: null, date: to.date ?? void 0 };
-    case "nest":
-      return { kind: "nest", parent: to.parent, before: to.before };
-    case "list":
-      if (from === "timeline") return { kind: "clearSlot", place: { before: to.before, date: day } };
-      if (to.column === "day") return from === "day" ? { kind: "moveBefore", before: to.before, date: day } : { kind: "moveToList", date: day };
-      if (to.column === "soonFar" || to.column === "soonNear") return { kind: "moveToGroup", list: to.column, group: null, before: to.before };
-      if (to.before) return { kind: "moveBefore", before: to.before, date: day };
-      return from === "day" ? { kind: "moveToSoon", date: day } : { kind: "moveToEnd", section: to.column };
-  }
-}
-function dropMoves(tasks, to, day) {
-  if (tasks.length === 1) return { kind: "one", key: tasks[0].key, move: dropMove(tasks[0].from, to, day) };
-  const steps = tasks.flatMap(({ key, from }) => {
-    const move = dropMove(from, to, day);
-    return move.kind === "toTime" || move.kind === "clearSlot" ? [] : [{ key, change: move }];
-  });
-  return { kind: "many", steps };
-}
-
-// core/application/picks.ts
-var NO_PICKS = { picking: false, picked: [], anchor: null };
-function togglePick(picks, id) {
-  if (picks.picked.includes(id)) return { ...picks, picked: picks.picked.filter((other) => other !== id), anchor: null };
-  return { ...picks, picked: [...picks.picked, id], anchor: id };
-}
-function pickRun(picks, id, cards) {
-  const from = picks.anchor === null ? -1 : cards.indexOf(picks.anchor);
-  const to = cards.indexOf(id);
-  if (from < 0 || to < 0) return togglePick(picks, id);
-  const run2 = cards.slice(Math.min(from, to), Math.max(from, to) + 1).filter((other) => other !== id && !picks.picked.includes(other));
-  return { ...picks, picked: [...picks.picked, ...run2, ...picks.picked.includes(id) ? [] : [id]], anchor: id };
-}
-function tapPick(picks, id, from, cards, keys) {
-  const pickable = canPick(from);
-  if (pickable && keys.shift && !keys.mod) return { took: true, picks: pickRun(picks, id, cards), opens: null };
-  if (picks.picking) return { took: true, picks: pickable ? togglePick(picks, id) : picks, opens: null };
-  if (pickable && keys.mod) return { took: true, picks: togglePick(picks, id), opens: null };
-  if (picks.picked.includes(id) && picks.picked.length > 1) return { took: true, picks, opens: "bulk" };
-  return { took: false, picks: NO_PICKS, opens: "own" };
-}
-function setPicking(picks, on) {
-  return on ? { ...picks, picking: true } : NO_PICKS;
-}
-function pressedBeside(picks) {
-  return picks.picking ? picks : NO_PICKS;
-}
-function liftedPicks(picks, id) {
-  return picks.picking || picks.picked.includes(id) ? picks : NO_PICKS;
-}
-
-// core/application/projectsDrop.ts
-var COLUMN_OF = { now: "day", soon: "soon", soonFar: "soonFar", soonNear: "soonNear", inbox: "inbox", backlog: "backlog" };
-function listOf3(item2) {
-  return item2.list === "done" ? null : item2.list;
-}
-function carriedOf(item2) {
-  return { id: item2.id, list: item2.list, origin: originOf(item2), shown: true };
-}
-function shownItem(view, key) {
-  for (const section of view.sections) for (const row of section.rows) if (samePlace(row.item.key, key)) return row.item;
-  return null;
-}
-function carriedIn(view, card) {
-  const item2 = shownItem(view, card.key);
-  if (item2) return carriedOf(item2);
-  if (!card.lifted) throw new StaleTaskError();
-  return { ...card.lifted, shown: false };
-}
-function carriedInFile(view, entry, card) {
-  const item2 = shownItem(view, card.key);
-  if (item2) return carriedOf(item2);
-  if (!card.lifted) throw new StaleTaskError();
-  return { id: entry.id, list: entry.section, origin: originOf({ list: entry.section, slot: entry.task.slot, dueDate: entry.task.dueDate }), shown: false };
-}
-function planOf(view, carried, place) {
-  const section = view.sections.find((s) => s.group === place.group);
-  if (!section) throw new StaleTaskError();
-  const at = place.before === null ? section.cards.length : section.cards.findIndex((card) => samePlace(card.item.key, place.before));
-  if (at < 0) throw new StaleTaskError();
-  const kept = (card) => !carried.some((item2) => item2.id === card.item.id);
-  const above = section.cards.slice(0, at).filter(kept).pop();
-  const below = section.cards.slice(at).find(kept);
-  const anchors = [...above ? [{ kind: "after", item: above.item }] : [], ...below ? [{ kind: "before", item: below.item }] : []];
-  const anchor = anchors.find((a) => enters(carried, targetList(a))) ?? anchors[0] ?? { kind: "empty", list: null };
-  return { anchor, project: partProject(view, section) };
-}
-function enters(carried, target) {
-  if (target === null) return true;
-  const moving = carried.filter((item2) => listOf3(item2) !== target).map((item2) => item2.origin);
-  return moving.length === 0 || moving.every((origin) => origin !== null) && acceptsDrop(COLUMN_OF[target], moving);
-}
-function targetList(anchor) {
-  return anchor.kind === "empty" ? anchor.list : listOf3(anchor.item);
-}
-function projectsTakes(view, cards, place) {
-  if (!view.reorders) return false;
-  if (place.kind === "subtask") return nestsUnder(view, place.parent);
-  return takes(view, cards.map((card) => carriedIn(view, card)), place);
-}
-function projectsPlusTakes(view, place) {
-  if (place.kind === "subtask") return view.reorders && nestsUnder(view, place.parent);
-  return view.sections.find((s) => s.group === place.group)?.newTask != null;
-}
-function projectsPlusPlace(view, place) {
-  if (!projectsPlusTakes(view, place)) return null;
-  if (place.kind === "subtask") return place;
-  const section = view.sections.find((s) => s.group === place.group);
-  return { kind: "task", group: place.group, before: endOf(section) };
-}
-function takes(view, carried, place) {
-  if (!(view.sections.find((s) => s.group === place.group)?.takes ?? true)) return false;
-  return enters(carried, targetList(planOf(view, carried, place).anchor));
-}
-function nestsUnder(view, key) {
-  for (const section of view.sections) {
-    const at = section.rows.findIndex((row) => samePlace(row.item.key, key));
-    if (at < 0) continue;
-    const top = section.rows.slice(0, at + 1).reverse().find((row) => row.level === 0);
-    return section.takes && !(top?.item.projects.some((p) => p.folder) ?? false);
-  }
-  return false;
-}
-function projectsDropSteps(view, doc, entryOf, cards, place, today) {
-  if (!view.reorders) throw new StaleTaskError();
-  if (place.kind === "subtask") {
-    if (!nestsUnder(view, place.parent)) return [];
-    return cards.map((card) => ({ key: card.key, change: { kind: "nest", parent: place.parent, before: place.before } }));
-  }
-  const carried = cards.map((card) => carriedInFile(view, entryOf(card.key), card));
-  if (!takes(view, carried, place)) return [];
-  const plan = planOf(view, carried, place);
-  const { anchor } = plan;
-  const target = targetList(anchor);
-  const dropped = new Set(cards.map((card) => entryOf(card.key).id));
-  const spot = target === null ? null : spotOf(doc, anchor, target, entryOf, dropped);
-  return cards.flatMap((card, i) => {
-    const item2 = carried[i];
-    const moves = [];
-    if (spot !== null && target !== null) {
-      if (listOf3(item2) === target) moves.push({ key: card.key, change: { kind: "reorder", group: spot.group, before: spot.before } });
-      else {
-        const move = dropMove(item2.origin, { kind: "group", list: target, date: null, group: spot.group, before: spot.before }, today);
-        if (move.kind === "toTime" || move.kind === "clearSlot") throw new StaleTaskError();
-        moves.push({ key: card.key, change: move });
-      }
-    }
-    const project = projectFor(view, plan, item2);
-    if (project !== void 0 && !sameProject(card.from, project)) moves.push({ key: card.key, change: { kind: "swapProject", from: card.from, to: project } });
-    return moves;
-  });
-}
-function spotOf(doc, anchor, list, entryOf, dropped) {
-  if (anchor.kind === "empty") return { group: null, before: null };
-  const entry = entryOf(anchor.item.key);
-  if (anchor.kind === "before") return { group: entry.group, before: keyOf(entry) };
-  const next = doc.tasks(list).find((other) => other.index > entry.index && other.group === entry.group && !dropped.has(other.id));
-  return { group: entry.group, before: next ? keyOf(next) : null };
-}
-function projectFor(_view, plan, _item) {
-  return plan.project;
-}
-function partProject(view, section) {
-  return section.group === null ? projectOfNode(view.selected) : projectOfNode(section.key);
-}
-function sameProject(a, b) {
-  return a === null || b === null ? a === b : projectKey(a) === projectKey(b);
-}
-function projectsLandingOf(view, id, group) {
-  const parts = [...view.sections.filter((s) => group !== void 0 && s.group === group), ...view.sections.filter((s) => group === void 0 || s.group !== group)];
-  for (const section of parts) {
-    const index = section.cards.findIndex((card) => card.item.id === id);
-    if (index >= 0) {
-      const card = section.cards[index];
-      return { kind: "card", id, item: card.item, card: card.id, section: section.key, index };
-    }
-  }
-  for (const section of parts) {
-    const rowAt = section.rows.findIndex((row2) => row2.level > 0 && row2.item.id === id);
-    if (rowAt < 0) continue;
-    const row = section.rows[rowAt];
-    const parent = section.rows.slice(0, rowAt).reverse().find((r) => r.level === row.level - 1);
-    return { kind: "subtask", id, item: row.item, parent: parent.item.id, index: parent.item.subtasks.findIndex((sub) => sub.id === id) };
-  }
-  return { kind: "away", id, item: null };
-}
-
-// core/application/undoNotice.ts
-function undoNotice(step, outcome) {
-  if (outcome !== "conflict") return null;
-  return step === "undo" ? "Can’t undo: the tasks file changed" : "Can’t redo: the tasks file changed";
-}
-
-// core/application/contracts.ts
-var StaleTaskError = class extends Error {
-  constructor() {
-    super("stale task");
-    this.code = "staleTask";
-    this.name = "StaleTaskError";
-  }
-};
-var TasksFileMissingError = class extends Error {
-  constructor(path) {
-    super(`tasks file missing: ${path}`);
-    this.path = path;
-    this.code = "tasksFileMissing";
-    this.name = "TasksFileMissingError";
-  }
-};
-
 // core/application/agent/conflictWire.ts
 var NO_CONFLICT_FILES = { names: async () => [], read: async () => null, versions: async () => [] };
 var BASE_WINDOW_DAYS = 3;
 
-// core/application/agent/agentWire.ts
-var AgentError = class extends Error {
-  constructor(code, message, candidates) {
-    super(message);
-    this.code = code;
-    this.candidates = candidates;
-    this.name = "AgentError";
-  }
-};
-var HOUR = 60;
-var DAY_HOURS3 = 24;
-var pad22 = (n) => String(n).padStart(2, "0");
-function clockTime(minutes) {
-  return `${pad22(Math.floor(minutes / HOUR) % DAY_HOURS3)}:${pad22(minutes % HOUR)}`;
-}
-function localMoment(at) {
-  return `${at.getFullYear()}-${pad22(at.getMonth() + 1)}-${pad22(at.getDate())}T${pad22(at.getHours())}:${pad22(at.getMinutes())}`;
-}
-function mapNull(value, map) {
-  return value === null || value === void 0 ? void 0 : map(value);
-}
-function defined(value) {
-  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== void 0 && v !== null));
-}
-function present(value) {
-  const empty = (v) => v === void 0 || v === null || v === false || v === "" || Array.isArray(v) && v.length === 0;
-  return Object.fromEntries(Object.entries(value).filter(([, v]) => !empty(v)));
-}
-var REF_RE = /^t(?:[0-9a-f]{8}|[0-9a-f]{16})$/;
-function keyText2(key) {
-  return JSON.stringify([key.section, key.index, key.path, key.raw]);
-}
-function fnv1a(text, basis) {
-  let hash = basis >>> 0;
-  for (const byte of utf8(text)) hash = Math.imul(hash ^ byte, 16777619) >>> 0;
-  return hash.toString(16).padStart(8, "0");
-}
-var BASIS = 2166136261;
-var SECOND_BASIS = 84696351;
-function shortRef(key) {
-  return `t${fnv1a(keyText2(key), BASIS)}`;
-}
-function longRef(key) {
-  return `t${fnv1a(keyText2(key), BASIS)}${fnv1a(keyText2(key), SECOND_BASIS)}`;
-}
-function isRef(text) {
-  return REF_RE.test(text);
-}
-var RefBook = class {
-  constructor(keys) {
-    this.byKey = /* @__PURE__ */ new Map();
-    this.byRef = /* @__PURE__ */ new Map();
-    const counts2 = /* @__PURE__ */ new Map();
-    for (const key of keys) counts2.set(shortRef(key), (counts2.get(shortRef(key)) ?? 0) + 1);
-    for (const key of keys) {
-      const ref = counts2.get(shortRef(key)) > 1 ? longRef(key) : shortRef(key);
-      this.byKey.set(keyText2(key), ref);
-      this.byRef.set(ref, key);
-    }
-  }
-  /** The task's ref; a key of no task of the file gets its short one. */
-  refOf(key) {
-    return this.byKey.get(keyText2(key)) ?? shortRef(key);
-  }
-  /** The key a ref names in this file; null for none. */
-  keyOf(ref) {
-    return this.byRef.get(ref) ?? null;
-  }
-};
-function utf8(text) {
-  return [...unescape(encodeURIComponent(text))].map((ch) => ch.charCodeAt(0));
-}
-
 // core/application/agent/AgentReads.ts
-var STATUS = { todo: "open", inProgress: "inProgress", done: "done", cancelled: "wontDo" };
+var STATUS2 = { todo: "open", inProgress: "inProgress", done: "done", cancelled: "wontDo" };
 var REMINDER = { live: "lockScreen", notification: "notification", alarm: "alarm", none: "none" };
 var WIRE_PLACE = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soon", soonNear: "soon", today: "today", day: "day", done: "done" };
 var SEARCH_LIST = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soon", soonNear: "soon", now: "today", done: "done" };
@@ -8332,20 +9443,24 @@ var AgentReads = class {
     this.s = s;
     /** The refs of the file's tasks, made once the file is read (`needFile`). */
     this.book = new RefBook([]);
+    /** The command asked `--brief`: set by each command as it starts (`needFile`). */
+    this.brief = false;
+    /** Jarvis's metadata of the open top-level tasks, by ref, made once the file is read (`needFile`). */
+    this.joined = /* @__PURE__ */ new Map();
   }
   /** Today as Max sees it at Now–calendar. */
   async today(filter = {}) {
-    await this.needFile();
+    await this.needFile(filter.brief);
     return this.dayOf(this.s.days.today(), await this.nodeOf(filter));
   }
   /** The day the words name: `YYYY-MM-DD`, `today`, `tomorrow`, `yesterday`, `+N`, `-N`. */
   async day(words, filter = {}) {
-    await this.needFile();
+    await this.needFile(filter.brief);
     return this.dayOf(this.dayNamed(words), await this.nodeOf(filter));
   }
   /** This week or the next, Monday to Sunday; or N days (7 by default) from a day, today when none is named. */
   async week(ask = {}, filter = {}) {
-    await this.needFile();
+    await this.needFile(filter.brief);
     const node = await this.nodeOf(filter);
     const whole = ask.which === "this" || ask.which === "next";
     if (whole && ask.count !== void 0) throw new AgentError("badArgument", "--days goes with a day, not with this or next: a week is Monday to Sunday");
@@ -8367,7 +9482,7 @@ var AgentReads = class {
   }
   /** Every open task once, flat, in the funnel's order. */
   async all(filter = {}) {
-    await this.needFile();
+    await this.needFile(filter.brief);
     const open = await this.s.tasks.openTasks(await this.nodeOf(filter));
     return { tasks: open.map(({ item: item2, place }) => this.wire(item2, place)) };
   }
@@ -8382,8 +9497,8 @@ var AgentReads = class {
     };
   }
   /** The project By project: its own tasks, then a part per subproject; with `done`, its closed tasks too. */
-  async project(name, done = false) {
-    await this.needFile();
+  async project(name, done = false, brief = false) {
+    await this.needFile(brief);
     const node = await this.projectNode(name);
     const view = await this.s.tasks.projectsScreen(node);
     const row = view.rows.find((r) => r.node === view.selected);
@@ -8392,8 +9507,8 @@ var AgentReads = class {
     return { project: { name: view.title, folder: row?.project?.folder ?? false, status: row?.status ?? "waiting" }, parts };
   }
   /** The plugin's search, Done included, best first, each found task with where Max sees it. */
-  async search(query) {
-    await this.needFile();
+  async search(query, brief = false) {
+    await this.needFile(brief);
     const groups = await this.s.tasks.search(query);
     const found = [];
     for (const group of groups) found.push({ list: SEARCH_LIST[group.list], tasks: await this.placed(group.hits.map((hit) => hit.item)) });
@@ -8424,6 +9539,29 @@ var AgentReads = class {
       if (text !== null) copies.push(await this.conflictCopy(copy, text, now));
     }
     return { tasksFile, copies };
+  }
+  /** The `claude://` link opening a new Claude Code dialog in the vault with `prompt` in its composer; `cut` when it was too long. */
+  claudeLink(prompt, vault) {
+    if (prompt.trim() === "") throw new AgentError("blank", "the prompt is blank: pipe the brief on the standard input");
+    const { link: link2, cut } = this.s.promptLink(vault, prompt.trim());
+    return { link: link2, ...cut && { cut: true } };
+  }
+  /** The tasks file is there (`tasksFileMissing` without it), its refs made. */
+  ready() {
+    return this.needFile();
+  }
+  /**
+   * The key a ref names in the file as it reads now: `unknownTask` for text not of a ref's shape, `staleTask` for a ref of
+   * no task of the file (its line, its section or a parent's line changed since the read).
+   */
+  async keyOfRef(ref) {
+    await this.needFile();
+    const text = ref.trim();
+    if (!isRef(text)) throw new AgentError("unknownTask", `not a task's ref: ${JSON.stringify(ref)}; take one from an answer of the program`);
+    const key = this.book.keyOf(text);
+    const item2 = key === null ? null : await this.s.tasks.find(key, "");
+    if (item2 === null) throw new AgentError("staleTask", "the task is no longer where the ref says: the file or the day changed, read again");
+    return item2.key;
   }
   /** The task the key names, whole, as `task` answers it; null when there is none. */
   async taskAt(key) {
@@ -8479,7 +9617,7 @@ var AgentReads = class {
     const side = async (reader, task, own) => {
       if (reader === null || task === null) return null;
       const found = own ? await reader.taskAt(task.key) : task.line === null ? null : await reader.taskStored(task.line);
-      const wire = found ?? present({ ref: "", title: task.title, status: STATUS[task.status] });
+      const wire = found ?? present({ ref: "", title: task.title, status: STATUS2[task.status] });
       return own ? wire : withoutRefs(wire);
     };
     return {
@@ -8509,7 +9647,7 @@ var AgentReads = class {
       })
     );
     return {
-      program: "obsidian-task-calendar: Max's tasks as the Task Calendar screen shows them, read only. Every answer is one JSON object; a failure is { error: { code, message, candidates? } } with exit code 1.",
+      program: "obsidian-task-calendar: Max's tasks as the Task Calendar screen shows them, read and written through the plugin's own core. Every answer is one JSON object; a failure is { error: { code, message, candidates?, item?, step? } } with exit code 1.",
       commands: HELP_COMMANDS,
       options: HELP_OPTIONS,
       places: HELP_PLACES,
@@ -8539,7 +9677,7 @@ var AgentReads = class {
   }
   /** A list in its sections; Soon split in its parts, the far one first, each in its sections. */
   async list(list, filter) {
-    await this.needFile();
+    await this.needFile(filter.brief);
     const screen = await this.s.tasks.screen(this.s.days.today(), await this.nodeOf(filter));
     const funnel = this.s.tasks.funnel();
     if (list !== "soon" || !funnel.split) return { list, sections: await this.sections(this.s.tasks.columnView(screen, list).groups) };
@@ -8574,18 +9712,21 @@ var AgentReads = class {
   wire(item2, place, ridesOn) {
     const date = "date" in place ? place.date : null;
     const step = item2.card.step;
-    const { ref, title, status, ...own } = this.subtask(item2, step, false, ridesOn ?? date ?? void 0, true);
+    const { ref, title, text, status, ...own } = this.subtask(item2, step, false, ridesOn ?? date ?? void 0, true);
+    const { description: _description, descHash: _descHash, subtasks: _subtasks, ...brief } = own;
     return present({
       ref,
       title,
+      text,
       status,
       place: WIRE_PLACE[place.kind],
       date,
       due: cardDue(item2, date)?.date,
-      ...own,
+      ...this.brief ? brief : own,
       part: mapNull(this.s.tasks.soonPart(item2), (part2) => this.s.tasks.listName(part2)),
       projects: item2.projects.map((project) => project.name),
-      nextStep: mapNull(step, (s) => ({ ref: this.book.refOf(s.key), title: s.title, path: pathTo(item2.subtasks, s.id) }))
+      nextStep: mapNull(step, (s) => ({ ref: this.book.refOf(s.key), title: s.title, path: pathTo(item2.subtasks, s.id) })),
+      meta: this.joined.get(ref)
     });
   }
   /**
@@ -8597,7 +9738,8 @@ var AgentReads = class {
     return present({
       ref: this.book.refOf(item2.key),
       title: item2.title,
-      status: STATUS[item2.status],
+      text: item2.text === item2.title ? void 0 : item2.text,
+      status: STATUS2[item2.status],
       time: mapNull(
         item2.slot,
         (slot) => defined({
@@ -8613,6 +9755,8 @@ var AgentReads = class {
       labels: item2.labels.map((label) => labelTitle(label.name)),
       repeat: mapNull(item2.repeat, repeatSentence),
       description: item2.description,
+      trace: mapNull(this.s.traceOf(item2.description), (trace) => trace),
+      descHash: descHash(item2.description ?? void 0),
       progress: item2.progress,
       collapsed: item2.collapsed,
       subtasks: subs.map((sub) => present({ ...this.subtask(sub, step, all2, ridesOn), next: mapNull(step, (s) => s.id === sub.id) }))
@@ -8654,11 +9798,24 @@ var AgentReads = class {
     return match.node;
   }
   /** The tasks file is there: without it, every command says so (an empty file is no error). */
-  async needFile() {
+  async needFile(brief = false) {
+    this.brief = brief;
     const screen = await this.s.tasks.screen(this.s.days.today());
     if (screen.missing) throw new AgentError("tasksFileMissing", `no tasks file at ${JSON.stringify(this.s.screenSettings.get().tasksFile)} in the vault`);
-    const open = (await this.s.tasks.openTasks()).map((t) => t.item);
-    this.book = new RefBook(everyTask([...open, ...screen.done]).map((item2) => item2.key));
+    const placed2 = await this.s.tasks.openTasks();
+    const open = placed2.map((t) => t.item);
+    this.book = new RefBook(readTasks([...open, ...screen.done]));
+    this.joined = /* @__PURE__ */ new Map();
+    const meta2 = await this.metaFile();
+    if (meta2 !== null) this.joined = new AgentMeta(meta2, this.s.titleKey).joined(placed2.map(({ item: item2, place }) => this.wire(item2, place)));
+  }
+  /** The metadata as stored; none without the file, or when it is broken (the next `meta` command sets it aside). */
+  async metaFile() {
+    try {
+      return metaFrom(await this.s.metaText?.() ?? null);
+    } catch {
+      return null;
+    }
   }
 };
 function withoutRefs(task) {
@@ -8669,8 +9826,8 @@ function withoutRefs(task) {
     subtasks: subtasks?.map(withoutRefs)
   });
 }
-function everyTask(items) {
-  return items.flatMap((item2) => [item2, ...everyTask(item2.allSubtasks)]);
+function readTasks(items, parents = []) {
+  return items.flatMap((item2) => [{ key: item2.key, parents }, ...readTasks(item2.allSubtasks, [...parents, item2.key.raw])]);
 }
 function pathTo(subtasks, id) {
   for (const sub of subtasks) {
@@ -8696,6 +9853,29 @@ var HELP_COMMANDS = [
     command: "conflicts",
     answers: "the conflict copies Obsidian Sync left beside the tasks file, oldest first: each with its device and time (at), the saved version it started from (base, null without a history), stale when it changed nothing since; apply: its changes to tasks the file left alone since the base, ask: its changes to tasks the file changed too, or every difference when base is null; each change with the task's title, what changed (added, removed, done, reopened, moved, edited, subtasks), the task in base, copy and now (the tasks file) as task answers it or null, and the copy's lines"
   },
+  { command: "add <text…> [--to <place>] [--section <name>] [--under <ref>] [--time HH:MM[-HH:MM]] [--project <name>]… [--label <name>]… [--note <markdown>]", answers: "a new task where the quick entry puts it: the end of Inbox by default, of a section with --section; --under: the last subtask of a task; --time: on the timeline of --to's day (today when left out); the text is only text: a field's mark in it (a project, a label tag, a date, a time, a repeat, the fold mark, a leading checkbox) is refused, naming the option to use; --note takes no checkbox line" },
+  { command: "rename <ref> <text…>", answers: "the title as typed, labels kept; give text (the title with its links whole) to keep a link" },
+  { command: "first-step <ref> <text…>", answers: "a new first subtask; the task folds to show it" },
+  { command: "subtasks <ref> <text> [<text>…]", answers: "new last subtasks in order, each argument one; a folded task stays folded" },
+  { command: "fold <ref> / unfold <ref>", answers: "the card shows its next step / all its subtasks" },
+  { command: "move <ref> <place> [--section <name>]", answers: "a list (inbox, backlog, soon, soon-far, soon-near, a Soon part's name): there as it is, never a task on a time (time <ref> none first); a day: due that day, no time; --section: into that section's end" },
+  { command: "time <ref> HH:MM[-HH:MM] [--day <day>] / time <ref> none", answers: "on the timeline (the task's own day, else today) / off it, its date kept" },
+  { command: "undate <ref>", answers: "the due date goes (not today's)" },
+  { command: "status <ref> open|in-progress|done|wont-do", answers: "the status of exactly that task (a folded task's step: its nextStep.ref); a repeat's done writes its next copy" },
+  { command: "section <ref> <name>|none [--new]", answers: "into a section of its own list, or out of every one; a name the list lacks only with --new, which takes the section of that name in any case when there is one" },
+  { command: "label <ref> <name> [--off]", answers: "the label on / off" },
+  { command: "assign <ref> <project> [--off] [--new] / assign <ref> none", answers: "a project added / taken off / made and given / every one taken off" },
+  { command: "describe <ref> <markdown> --desc <hash>", answers: "the task's own description lines replaced (the work trace and Контекст lines kept); --desc: its descHash as last read" },
+  { command: "note <ref> <text…> [--desc <hash>]", answers: "one point added after the task's own description lines" },
+  { command: "context <ref> <text…> [--desc <hash>]", answers: "a Контекст line, last" },
+  { command: "trace <ref> [--dialog <link>] [--result <note>] [--stopped <text> --desc <hash>]", answers: "the work trace of work-on-task-with-agent: a dialog link, a result note, where the work stopped" },
+  { command: "apply <file | -> [--skip-stale]", answers: "a pack: { steps: [ { do, task?, item?, as?, …the command's options by name } ] }, all written at once or not at all, one undo step; --skip-stale leaves out the items whose task changed since the read" },
+  { command: "undo <pack>", answers: "takes back that pack (the id a write answered), whatever came since kept; undoConflict when its lines changed since: nothing written" },
+  { command: "journal [--limit N]", answers: "the last packs the program wrote, newest first: id, time, what each item did, undone" },
+  { command: "meta sync [--limit N]", answers: "Jarvis's metadata brought up to the open tasks (Jarvis/meta.json): new titles registered (seen today), entries of titles no open task has removed; the tasks whose estimates are missing or stale (set for another step), at most N (15), in all's order; duplicates: titles two open tasks share, which get none" },
+  { command: "meta set <ref> [--minutes N] [--energy low|medium|high] [--place home|computer|phone|city|anywhere] [--who max|agent] / meta set -", answers: "the next step's estimates on an open task (- reads a JSON list [{ task, minutes?, energy?, place?, who? }], one save)" },
+  { command: "meta clear <ref>", answers: "the task's estimates gone, seen kept" },
+  { command: "claude-link", answers: "{ link, cut? }: the claude:// link that opens a new Claude Code dialog in this vault with the prompt read from the standard input; cut when the prompt was over the link's limit (shorten it and ask again)" },
   { command: "help", answers: "this" }
 ];
 var HELP_OPTIONS = [
@@ -8703,6 +9883,8 @@ var HELP_OPTIONS = [
   { option: "--project <name>", means: "on today, day, week, soon, inbox, backlog, all: the screen's project filter, subprojects included; an unknown name is unknownProject with the closest names" },
   { option: "--no-subprojects", means: "with --project or project: the project's own tasks alone" },
   { option: "--no-project", means: "the panel's No project: the tasks without a project" },
+  { option: "--brief", means: "on today, day, week, soon, inbox, backlog, all, project, search: each task without description and subtasks (nextStep, progress, trace stay)" },
+  { option: "--dry-run", means: "on every write, apply and undo: answers what it would write, writes nothing" },
   { option: "--pretty", means: "indented JSON" }
 ];
 var HELP_PLACES = [
@@ -8725,8 +9907,10 @@ var HELP_NOTES = [
   "time.startsAt is the full moment: a day runs from dayStart to dayStart next morning, so a slot after midnight belongs to the night before. time.passed: the task rides the now line (an open task of today whose start has passed).",
   "A folded task (collapsed) shows its nextStep on its card and its timeline block, the task's own title small above it; Done closes the step. subtasks lists the open subtasks, the step marked next.",
   "With Soon split in two, every task lying in Soon has part: This month (later, the left column) or This week (sooner, the right one), a dated one too; a task the plugin dates into Soon goes to This week unless it is in This month.",
-  "A ref names a task for task <ref>; refs go stale when the file or the day changes: read again.",
-  "Never parse the tasks file to read: ask the program. Writing is by docs/plugin/agents.md's recipes; task <ref>'s stored is for that only."
+  "A ref names a task by its line, its section and its parents' lines: it survives other tasks' changes and goes stale when its own task (or a parent) changed: read again.",
+  "Never parse or edit the tasks file: read and write by the program. A write answers pack (the id undo takes), and for each step what changed with the task before and after (after carries the fresh ref).",
+  "In a pack, each step finds its task by the step before: one task may be named in any number of steps; @name names a task an earlier add made (as).",
+  "Every write writes today's tidy too (tidied), as the plugin does."
 ];
 
 // core/application/ScreenSettingsImpl.ts
@@ -8975,8 +10159,8 @@ function moved2(from, to) {
   const [dueA, slotA] = when(a.task, from.today);
   const [dueB, slotB] = when(b.task, to.today);
   const dated = dueA !== dueB || slotA?.date !== slotB?.date || slotA?.start !== slotB?.start || slotA?.end !== slotB?.end;
-  const placed = a.section !== "done" && b.section !== "done" && (a.section !== b.section || a.group !== b.group);
-  return dated || placed;
+  const placed2 = a.section !== "done" && b.section !== "done" && (a.section !== b.section || a.group !== b.group);
+  return dated || placed2;
 }
 function edited(a, b) {
   const status = isOpen(a.status) === isOpen(b.status) && a.status !== b.status;
@@ -9084,8 +10268,8 @@ var TaskRules = class {
     const parsed = parseText(text, settings);
     const whole = parsed.ensureSections(sectionNames(settings));
     const doc = this.tidied(whole, at);
-    const changed3 = whole === parsed ? doc !== whole : this.tidied(parsed, at) !== parsed;
-    return { doc: this.identified(text, doc, () => doc), changed: changed3 };
+    const changed4 = whole === parsed ? doc !== whole : this.tidied(parsed, at) !== parsed;
+    return { doc: this.identified(text, doc, () => doc), changed: changed4 };
   }
   /** The text after `operation` on the document read and normalized; the result is normalized again. */
   change(text, operation, at = this.moment()) {
@@ -9239,6 +10423,12 @@ var TaskRules = class {
     if (this.isBlank(text)) return null;
     return (doc) => firstStep(doc, this.entryOf(doc, key), text);
   }
+  /** New last subtasks of the task, in order, the task folded again when it was; null when every text is blank. */
+  addSubtasks(key, texts) {
+    const typed2 = texts.filter((text) => !this.isBlank(text));
+    if (typed2.length === 0) return null;
+    return (doc, today) => addSubtasks(doc, this.entryOf(doc, key), typed2, today);
+  }
   /** Subtask on a folded card: `text` the last subtask of the step it shows, the card still folded; null for a blank text. */
   stepSubtask(key, text) {
     if (this.isBlank(text)) return null;
@@ -9251,9 +10441,9 @@ var TaskRules = class {
     const operation = (doc, today, _settings, boundary) => {
       const { doc: tagged, tags } = EntryTags.tag(doc, [this.entryOf(doc, key)]);
       const entry = tags.find(tagged, 0);
-      const placed = placeTask(tagged, entry, { ...draft, text: EntryTags.marked(taskTitle(draft.text), 0) }, today, void 0, boundary);
-      const written = tags.find(placed, 0);
-      const edited2 = written && draft.description !== void 0 ? setDescription(placed, written, draft.description) : placed;
+      const placed2 = placeTask(tagged, entry, { ...draft, text: EntryTags.marked(taskTitle(draft.text), 0) }, today, void 0, boundary);
+      const written = tags.find(placed2, 0);
+      const edited2 = written && draft.description !== void 0 ? setDescription(placed2, written, draft.description) : placed2;
       const moved3 = tags.find(edited2, 0);
       place = moved3 && { section: moved3.section, index: moved3.index, path: moved3.path, raw: "" };
       return tags.untag(edited2);
@@ -9322,13 +10512,13 @@ var TaskRules = class {
     if (cards.length === 0) return null;
     return (doc) => {
       if (isFolder(doc, to)) return doc;
-      const changed3 = /* @__PURE__ */ new Map();
+      const changed4 = /* @__PURE__ */ new Map();
       for (const card of cards) {
         const entry = projectHolder(doc, this.entryOf(doc, card.key));
-        const projects = changed3.get(entry.id)?.projects ?? entry.task.projects;
-        changed3.set(entry.id, { entry, projects: swappedProjects(projects, card.from, to) });
+        const projects = changed4.get(entry.id)?.projects ?? entry.task.projects;
+        changed4.set(entry.id, { entry, projects: swappedProjects(projects, card.from, to) });
       }
-      return doc.replaceAll([...changed3.values()].map(({ entry, projects }) => [entry, { ...entry.task, projects: uniqueNames(projects) }]));
+      return doc.replaceAll([...changed4.values()].map(({ entry, projects }) => [entry, { ...entry.task, projects: uniqueNames(projects) }]));
     };
   }
   /** A project made at `place` of the tree; null for a name of nothing. */
@@ -9357,8 +10547,8 @@ var TaskRules = class {
   setProjectFolder(name, folder) {
     return (doc) => setProjectFolder(doc, name, folder);
   }
-  setProjectNote(name, link) {
-    const note = link === null ? null : link.replace(/^\[\[|\]\]$/g, "").trim() || null;
+  setProjectNote(name, link2) {
+    const note = link2 === null ? null : link2.replace(/^\[\[|\]\]$/g, "").trim() || null;
     return (doc) => setProjectNote(doc, name, note);
   }
   rewrite(doc, holders, change2) {
@@ -9414,12 +10604,16 @@ var TaskRules = class {
   setDescription(key, markdown) {
     return (doc) => setDescription(doc, this.entryOf(doc, key), markdown);
   }
-  /** A context line added at the end of an open task's description (`ops.addContext`); a closed task refuses it. */
+  /** A context line added at the end of an open task's description: `editDescription`'s context case. */
   addContext(key, text) {
+    return this.editDescription(key, { kind: "context", text });
+  }
+  /** The description edited by kind (`ops.editDescription`); a point, a context line or the trace only on an open task, a closed one refuses them. */
+  editDescription(key, edit) {
     return (doc) => {
       const entry = this.entryOf(doc, key);
-      if (!isOpen(entry.task.status)) throw new Error("the task is closed");
-      return addContext(doc, entry, text);
+      if (edit.kind !== "own" && !isOpen(entry.task.status)) throw new Error("the task is closed");
+      return editDescription(doc, entry, edit);
     };
   }
   remove(key) {
@@ -9607,8 +10801,8 @@ var TaskRules = class {
   }
   written(doc, operation, at, writes = true) {
     const { settings, today, boundary } = at;
-    const changed3 = operation(doc, today, settings, boundary);
-    const projected = changed3 === doc ? changed3 : this.projected(doc, changed3, settings);
+    const changed4 = operation(doc, today, settings, boundary);
+    const projected = changed4 === doc ? changed4 : this.projected(doc, changed4, settings);
     const after = normalize(projected, today, boundary, usablePresets(settings.groups.presets));
     const text = after.serialize();
     if (writes) this.identity?.wrote(text, after);
@@ -9641,13 +10835,13 @@ function typing(item2) {
   return { ...item2, collapsed: true, card: item2.firstStepCard, block: FIELD_BLOCK };
 }
 function typedIn(items, id) {
-  let changed3 = false;
+  let changed4 = false;
   const next = items.map((item2) => {
     const drawn = typedItem(item2, id);
-    if (drawn !== item2) changed3 = true;
+    if (drawn !== item2) changed4 = true;
     return drawn;
   });
-  return changed3 ? next : items;
+  return changed4 ? next : items;
 }
 function typedItem(item2, id) {
   if (keyId(item2.key) === id) return typing(item2);
@@ -9706,242 +10900,6 @@ function shownChange(before, after) {
     calendars: !same2(before.hiddenCalendars, after.hiddenCalendars) || before.workCalendarFile !== after.workCalendarFile || before.staleAfterMinutes !== after.staleAfterMinutes
   };
   return Object.values(change2).some(Boolean) ? change2 : null;
-}
-
-// core/domain/search.ts
-var SNIPPET_LEAD = 24;
-var ELLIPSIS = "…";
-var SPACE_RE = /\s/;
-var PUNCTUATION_RE = /[ -⁯⸀-⹿\\'!"#$%&()*+,\-./:;<=>?@[\]^_`{|}~]/;
-var WORD_CHAR_RE = /[\p{L}\p{N}]/u;
-var ACCENTS_RE = /[̀-ͯ]/g;
-function foldedChar(char) {
-  const lower = char.toLowerCase();
-  const bare = lower.normalize("NFD").replace(ACCENTS_RE, "");
-  if (bare.length === 1) return bare;
-  return lower.length === 1 ? lower : char;
-}
-function lettersApart(a, b) {
-  const x = [...folded(a.trim())];
-  const y = [...folded(b.trim())];
-  let row = Array.from({ length: y.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= x.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= y.length; j++) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)));
-    row = next;
-  }
-  return row[y.length];
-}
-function folded(text) {
-  let out = "";
-  for (let i = 0; i < text.length; i++) out += foldedChar(text.charAt(i));
-  return out;
-}
-function insideWord(text, at) {
-  if (at === 0) return false;
-  const char = text.charAt(at);
-  const before = text.charAt(at - 1);
-  if (!WORD_CHAR_RE.test(char) || !WORD_CHAR_RE.test(before)) return false;
-  const startsCapital = char !== char.toLowerCase() && before === before.toLowerCase();
-  return !startsCapital;
-}
-var FuzzyQuery = class _FuzzyQuery {
-  constructor(length, words, letters2) {
-    this.length = length;
-    this.words = words;
-    this.letters = letters2;
-  }
-  /** Null for a query of spaces: it finds nothing. */
-  static of(query) {
-    const text = folded(query.trim());
-    if (text === "") return null;
-    const words = [];
-    let from = 0;
-    for (let i = 0; i < text.length; i++) {
-      const char = text.charAt(i);
-      if (!SPACE_RE.test(char) && !PUNCTUATION_RE.test(char)) continue;
-      if (from !== i) words.push(text.slice(from, i));
-      if (!SPACE_RE.test(char)) words.push(char);
-      from = i + 1;
-    }
-    if (from !== text.length) words.push(text.slice(from));
-    const letters2 = [...text].filter((char) => !SPACE_RE.test(char));
-    return new _FuzzyQuery(text.length, words, letters2);
-  }
-  /** The words in their order, failing that the letters in theirs. */
-  match(text) {
-    const lower = folded(text);
-    return this.matchPieces(this.words, text, lower, false) ?? this.matchPieces(this.letters, text, lower, true);
-  }
-  /** The words in their order only: letters scattered over a long text would find nearly anything. */
-  matchWords(text) {
-    return this.matchPieces(this.words, text, folded(text), false);
-  }
-  matchPieces(pieces, text, lower, letters2) {
-    if (pieces.length === 0) return null;
-    const found = [];
-    let at = 0;
-    let broken = 0;
-    for (const piece of pieces) {
-      const start2 = lower.indexOf(piece, at);
-      if (start2 < 0) return null;
-      const joined = letters2 && start2 === at;
-      if (!joined && insideWord(text, start2)) broken++;
-      const last = found[found.length - 1];
-      if (last && last.end === start2) last.end = start2 + piece.length;
-      else found.push({ start: start2, end: start2 + piece.length });
-      at = start2 + piece.length;
-    }
-    return { score: this.score(found, broken, text.length), found };
-  }
-  /** Fewer pieces, fewer of them inside words, tighter, earlier and in a shorter text score higher. */
-  score(found, broken, textLength) {
-    const span = found[found.length - 1].end - found[0].start;
-    return -(found.length - 1) - broken / 10 - (span + 1 - this.length) / 100 - found[0].start / 1e3 - textLength / 1e4;
-  }
-};
-function matchParts(text, found) {
-  const parts = [];
-  let at = 0;
-  for (const piece of found) {
-    if (piece.start > at) parts.push({ text: text.slice(at, piece.start), match: false });
-    parts.push({ text: text.slice(piece.start, piece.end), match: true });
-    at = piece.end;
-  }
-  if (at < text.length) parts.push({ text: text.slice(at), match: false });
-  return parts;
-}
-var EMBED_RE = /!\[\[[^\]]*\]\]|!\[[^\]]*\]\([^)]*\)/g;
-var BLOCK_MARK_RE = /^\s*(?:>\s?)*\s*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?)?/;
-var LITERAL_RE = /`([^`]*)`|\\(.)/gu;
-var EMPHASIS_RE = /(\*\*|~~|==|\*|(?<![\p{L}\p{N}])__|(?<![\p{L}\p{N}])_)(?=\S)(.+?)(?<=\S)\1(?![\p{L}\p{N}])/gu;
-function withoutEmphasis(text) {
-  let out = text;
-  for (let before = ""; before !== out; ) {
-    before = out;
-    out = out.replace(EMPHASIS_RE, "$2");
-  }
-  return out;
-}
-function plainInline(text) {
-  let out = "";
-  let at = 0;
-  for (const m of text.matchAll(LITERAL_RE)) {
-    out += plainText(withoutEmphasis(text.slice(at, m.index)));
-    out += m[1] ?? m[2];
-    at = m.index + m[0].length;
-  }
-  return out + plainText(withoutEmphasis(text.slice(at)));
-}
-function plainDescription(markdown) {
-  return plainInline(
-    markdown.split("\n").map((line) => line.replace(BLOCK_MARK_RE, "")).join(" ").replace(EMBED_RE, "")
-  ).replace(/\s+/g, " ").trim();
-}
-function snippetParts(text, found) {
-  const first = found[0].start;
-  if (first <= SNIPPET_LEAD) return matchParts(text, found);
-  const tail = text.slice(first - SNIPPET_LEAD, first);
-  const space = tail.indexOf(" ");
-  const lead = space >= 0 && space < tail.length - 1 ? tail.slice(space + 1) : tail;
-  const cut = first - lead.length;
-  const shifted = found.map((piece) => ({ start: piece.start - cut + 1, end: piece.end - cut + 1 }));
-  return matchParts(ELLIPSIS + text.slice(cut), shifted);
-}
-
-// core/application/discussInClaude.ts
-var CLAUDE_HANDOFFS = [{ id: "unstick", label: "Discuss in Claude", icon: "sparkles", command: "/unstick-tasks" }];
-var DISCUSS_COMMAND = CLAUDE_HANDOFFS[0].command;
-var PROMPT_LIMIT = 14e3;
-var WORDS2 = {
-  open: { id: "open", label: "Open in Claude", icon: "openFile" },
-  copy: { id: "copy", label: "Copy prompt", icon: "description" },
-  copied: "Prompt copied",
-  today: "Today"
-};
-var INDENT = "   ";
-var STEP_INDENT = "      ";
-var CUT = "…";
-var PLACE_ORDER = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 4, now: 5, date: 6 };
-var SECTION_ORDER2 = ["inbox", "backlog", "soonFar", "soon", "soonNear", "now", "done"];
-function claudeLink(folder, prompt) {
-  return `claude://code/new?folder=${encodeURIComponent(folder)}&q=${encodeURIComponent(prompt)}`;
-}
-function whereOf(placement, places) {
-  if (placement.kind === "now") return WORDS2.today;
-  if (placement.kind === "date") return dayTitle(placement.date, "other", places.today);
-  return places.listName(placement.kind);
-}
-function byFile(a, b) {
-  const section = SECTION_ORDER2.indexOf(a.key.section) - SECTION_ORDER2.indexOf(b.key.section);
-  if (section !== 0) return section;
-  if (a.key.index !== b.key.index) return a.key.index - b.key.index;
-  const depth = Math.min(a.key.path.length, b.key.path.length);
-  for (let i = 0; i < depth; i++) if (a.key.path[i] !== b.key.path[i]) return a.key.path[i] - b.key.path[i];
-  return a.key.path.length - b.key.path.length;
-}
-function discussTasks(items, places) {
-  const open = items.filter((item2, i) => item2.open && items.findIndex((other) => other.id === item2.id) === i);
-  const kept = open.filter((item2) => !open.some((other) => other !== item2 && isUnder(item2.key, other.key)));
-  const placed = kept.map((item2) => ({ item: item2, placement: places.placement(item2) }));
-  placed.sort((a, b) => {
-    const kind = PLACE_ORDER[a.placement.kind] - PLACE_ORDER[b.placement.kind];
-    if (kind !== 0) return kind;
-    const day = a.placement.kind === "date" && b.placement.kind === "date" ? a.placement.date < b.placement.date ? -1 : a.placement.date > b.placement.date ? 1 : 0 : 0;
-    return day !== 0 ? day : byFile(a.item, b.item);
-  });
-  return placed.map(({ item: item2, placement }) => ({ item: item2, where: whereOf(placement, places) }));
-}
-function descriptionLines2(item2) {
-  return (item2.description ?? "").split("\n").filter((line) => line.trim() !== "");
-}
-function stepLines(item2, next, depth = 0) {
-  return item2.subtasks.flatMap((sub) => [`${STEP_INDENT}${"   ".repeat(depth)}- ${sub.title}${sub.id === next?.id ? " (next)" : ""}`, ...stepLines(sub, next, depth + 1)]);
-}
-function taskBlock(task, n, cut) {
-  const { item: item2 } = task;
-  const where = [task.where, ...item2.projects.map((p) => `project ${p.name}`)];
-  if (item2.labels.length > 0) where.push(`${item2.labels.length === 1 ? "label" : "labels"} ${item2.labels.map((l) => l.name).join(", ")}`);
-  const lines = [`${n}. ${item2.title}`, `${INDENT}Where: ${where.join(", ")}`];
-  if (item2.isSubtask && item2.parentText !== null) lines.push(`${INDENT}Part of: ${plainText(item2.parentText)}`);
-  const description = descriptionLines2(item2);
-  if (description.length > 0) {
-    const shown3 = cut && description.length > 1 ? [`${description[0]}${CUT}`] : description;
-    lines.push(`${INDENT}Description:`, ...shown3.map((line) => `${STEP_INDENT}${line}`));
-  }
-  const steps = stepLines(item2, item2.collapsed ? item2.card.step : null);
-  if (steps.length > 0) lines.push(`${INDENT}Subtasks:`, ...steps);
-  return lines.join("\n");
-}
-function moreLine(left) {
-  return `${CUT}and ${left} more ${left === 1 ? "task" : "tasks"}`;
-}
-function discussPrompt(tasks, limit = PROMPT_LIMIT, command = DISCUSS_COMMAND) {
-  const cut = tasks.map(() => false);
-  const text = (count) => {
-    const blocks = tasks.slice(0, count).map((task, i) => taskBlock(task, i + 1, cut[i]));
-    const more = count < tasks.length ? [moreLine(tasks.length - count)] : [];
-    return [`${command}
-`, ...blocks, ...more].join("\n");
-  };
-  let whole = text(tasks.length);
-  for (let i = tasks.length - 1; i >= 0 && whole.length > limit; i--) {
-    cut[i] = true;
-    whole = text(tasks.length);
-  }
-  for (let count = tasks.length - 1; count >= 1 && whole.length > limit; count--) whole = text(count);
-  return whole.length > limit ? `${whole.slice(0, limit - CUT.length)}${CUT}` : whole;
-}
-function menuHandoffs(items, places, host, handoffs = CLAUDE_HANDOFFS) {
-  if (host === null) return [];
-  const tasks = discussTasks(items, places);
-  if (tasks.length === 0) return [];
-  return handoffs.map(({ id, label, icon, command }) => {
-    const prompt = discussPrompt(tasks, PROMPT_LIMIT, command);
-    const link = host.folder === null ? null : claudeLink(host.folder, prompt);
-    const rows = link === null ? [WORDS2.copy] : [WORDS2.open, WORDS2.copy];
-    return { id, label, icon, prompt, link, rows, copied: WORDS2.copied };
-  });
 }
 
 // core/application/TimelineSpans.ts
@@ -10048,8 +11006,8 @@ function noteProject(path, tree) {
   const file = path.replace(/\.md$/i, "").toLowerCase();
   const found = tree.all().find(({ node }) => {
     if (node.note === null) return false;
-    const link = node.note.split("|")[0].split("#")[0].trim().replace(/\.md$/i, "").toLowerCase();
-    return link !== "" && (file === link || file.endsWith(`/${link}`));
+    const link2 = node.note.split("|")[0].split("#")[0].trim().replace(/\.md$/i, "").toLowerCase();
+    return link2 !== "" && (file === link2 || file.endsWith(`/${link2}`));
   });
   return found ? found.node.name : null;
 }
@@ -10514,8 +11472,8 @@ var TaskReads = class {
     const { doc, today, boundary } = s;
     const { shows, item: item2 } = this.filtered(s, filter);
     const open = OPEN_ORDER.flatMap((list) => doc.tasks(list)).filter((entry) => isOpen(entry.task.status) && shows(entry));
-    const placed = open.map((entry) => ({ item: item2(entry), place: placeOfTask(entry.section, entry.task, true, today, boundary) }));
-    return placed.map((p, i) => ({ p, i, rank: funnelRank(p.place) })).sort((a, b) => a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : a.i - b.i).map(({ p }) => p);
+    const placed2 = open.map((entry) => ({ item: item2(entry), place: placeOfTask(entry.section, entry.task, true, today, boundary) }));
+    return placed2.map((p, i) => ({ p, i, rank: funnelRank(p.place) })).sort((a, b) => a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : a.i - b.i).map(({ p }) => p);
   }
   /** A live project's closed tasks By project; none for a done project or a name the tree lacks. */
   projectHistoryRead(node) {
@@ -10835,8 +11793,8 @@ var TaskWrites = class {
     const operation = this.rules.setProjectFolder(name, folder);
     return { operation, answer: (change2) => change2 !== null && change2.after.serialize() !== change2.before.serialize() };
   }
-  setProjectNote(name, link) {
-    return nothing(this.rules.setProjectNote(name, link));
+  setProjectNote(name, link2) {
+    return nothing(this.rules.setProjectNote(name, link2));
   }
   setReminder(key, reminder) {
     return nothing(this.rules.setReminder(key, reminder));
@@ -10905,6 +11863,12 @@ var TaskWrites = class {
   rename(s, key, text) {
     if (!this.rules.renameChanges(s.doc, key, text)) return { operation: null, answer: () => null };
     return { operation: this.rules.rename(key, text), answer: (change2) => change2 && this.reads.itemAt(change2.after, key, s.today) };
+  }
+  addSubtasks(s, key, texts) {
+    return { operation: this.rules.addSubtasks(key, texts), answer: (change2) => change2 && this.reads.itemAt(change2.after, key, s.today) };
+  }
+  editDescription(key, edit) {
+    return nothing(this.rules.editDescription(key, edit));
   }
   setDescription(key, markdown) {
     return nothing(this.rules.setDescription(key, markdown));
@@ -11214,10 +12178,10 @@ var TaskIdentity = class {
     for (const line of lines) {
       if (!line.task) continue;
       const before = was.get(line.id);
-      const changed3 = before !== void 0 && before !== line.raw;
-      if (changed3 && !own) continue;
+      const changed4 = before !== void 0 && before !== line.raw;
+      if (changed4 && !own) continue;
       const kept = this.current.held?.[line.id] ?? [];
-      const all2 = changed3 ? [before, ...kept.filter((raw) => raw !== before)] : kept;
+      const all2 = changed4 ? [before, ...kept.filter((raw) => raw !== before)] : kept;
       if (all2.length > 0) held[line.id] = all2.slice(0, HELD);
     }
     this.current = { next, lines, ...Object.keys(held).length > 0 && { held } };
@@ -11486,8 +12450,8 @@ var TaskServiceImpl = class {
   setProjectFolder(name, folder) {
     return this.run(this.writes.setProjectFolder(name, folder));
   }
-  setProjectNote(name, link) {
-    return this.run(this.writes.setProjectNote(name, link));
+  setProjectNote(name, link2) {
+    return this.run(this.writes.setProjectNote(name, link2));
   }
   dropOnProject(cards, to) {
     const target = to === "none" ? null : projectOfNode(to);
@@ -11718,9 +12682,15 @@ var TaskServiceImpl = class {
   setDescription(key, markdown) {
     return this.run(this.writes.setDescription(key, markdown));
   }
-  /** A context line at the end of the task's description, one step to take back (`AssistantTasks`). */
+  /** A context line at the end of the task's description, one step to take back (`AssistantTasks`): `editDescription`'s context case. */
   addContext(key, text) {
-    return this.run(this.writes.addContext(key, text));
+    return this.editDescription(key, { kind: "context", text });
+  }
+  editDescription(key, edit) {
+    return this.run(this.writes.editDescription(key, edit));
+  }
+  async addSubtasks(key, texts) {
+    return this.run(this.writes.addSubtasks(await this.snapshot(), key, texts));
   }
   remove(key) {
     return this.run(this.writes.remove(key));
@@ -11940,8 +12910,8 @@ var TaskServiceImpl = class {
   normalizedOf(text, at) {
     const last = this.normalized;
     if (last && last.text === text && last.today === at.today && last.reading === at.reading) return last;
-    const { doc, changed: changed3 } = this.rules.read(text, at);
-    this.normalized = { text, today: at.today, reading: at.reading, doc, changed: changed3 };
+    const { doc, changed: changed4 } = this.rules.read(text, at);
+    this.normalized = { text, today: at.today, reading: at.reading, doc, changed: changed4 };
     return this.normalized;
   }
   emit() {
@@ -11999,14 +12969,21 @@ var UndoSteps = class _UndoSteps {
 
 // core/application/UndoHistory.ts
 var UndoHistory = class {
-  /** `identity`, the tasks' identity the task service keeps: a step gives each task it brings back the id it had. */
-  constructor(store, identity = null) {
+  /**
+   * `identity`, the tasks' identity the task service keeps: a step gives each task it brings back the id it had. `start`,
+   * the steps a host kept (the agents' program's journaled pack); none when left out.
+   */
+  constructor(store, identity = null, start2) {
     this.store = store;
     this.identity = identity;
-    this.steps = new UndoSteps();
     this.listeners = /* @__PURE__ */ new Set();
     /** While `together` runs: the writes joined so far, from the first one's before to the last one's after. */
     this.joined = null;
+    this.steps = new UndoSteps(start2);
+  }
+  /** The steps as plain data, as a host keeps them. */
+  get state() {
+    return this.steps.state;
   }
   /** A change the plugin just made: a new step, and nothing left to do again. `ids`, who the tasks were on each side. */
   record(before, after, ids) {
@@ -12081,7 +13058,7 @@ var UndoHistory = class {
 // core/application/composeCore.ts
 function composeCore(ports) {
   const identity = new TaskIdentity();
-  const undo = new UndoHistory(ports.tasksFile, identity);
+  const undo = new UndoHistory(ports.tasksFile, identity, ports.history);
   const servesTask = () => assistant.offers("task").length > 0;
   const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask, () => ports.isPhone() ? null : { folder: ports.vaultFolder?.() ?? null });
   const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
@@ -12090,7 +13067,7 @@ function composeCore(ports) {
   const assistant = new AssistantServiceImpl({ tasks, steps: undo, settings: ports.settings, timers: ports.timers, models: ports.models });
   const legacy = ports.projects ?? NO_PROJECTS;
   const conflictRules = new SyncConflicts(new TaskRules(ports.settings, ports.clock, null, false, { list: () => legacy.list(), ready: () => legacy.ready?.() ?? true }));
-  const readerOf = (text, at) => composeCore({ ...ports, tasksFile: new TextTaskFile(text), storedTasks: async () => text, clock: { now: () => at }, conflictFiles: void 0 }).agent;
+  const readerOf = (text, at) => composeCore({ ...ports, tasksFile: new TextTaskFile(text), storedTasks: async () => text, clock: { now: () => at }, conflictFiles: void 0, agentMeta: void 0 }).agent;
   const agent = new AgentReads({
     tasks,
     days,
@@ -12101,10 +13078,15 @@ function composeCore(ports) {
     storedTasks: ports.storedTasks ?? (() => ports.tasksFile.read()),
     conflictFiles: ports.conflictFiles ?? NO_CONFLICT_FILES,
     conflictRules,
-    readerOf
+    readerOf,
+    traceOf: descriptionTrace,
+    promptLink,
+    titleKey,
+    ...ports.agentMeta && { metaText: ports.agentMeta }
   });
   const settings = new SettingsServiceImpl(ports.settings, tasks);
-  return { tasks, days, undo, calendars, assistant, settings, agent };
+  const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state, titleKey, typedStructure: (text, as) => typedStructure(text, ports.settings.get(), as) });
+  return { tasks, days, undo, calendars, assistant, settings, agent, agentWrites, undoState: () => undo.state };
 }
 
 // core/application/captureTitle.ts
@@ -12171,14 +13153,14 @@ function compare(a, b) {
   const y = b.toLowerCase();
   return x < y ? -1 : x > y ? 1 : 0;
 }
-function withNoteLink(text, at, link) {
-  const written = `${OPEN}${link}${CLOSE}`;
+function withNoteLink(text, at, link2) {
+  const written = `${OPEN}${link2}${CLOSE}`;
   return { text: text.slice(0, at.from) + written + text.slice(at.to), caret: at.from + written.length };
 }
 function noteOfLink(target, notes) {
-  const bare = target.split("#")[0].split("|")[0].trim().replace(/^\//, "");
-  if (bare === "") return null;
-  const wanted = projectKey(withoutMd(bare));
+  const bare2 = target.split("#")[0].split("|")[0].trim().replace(/^\//, "");
+  if (bare2 === "") return null;
+  const wanted = projectKey(withoutMd(bare2));
   const linked = linkedNotes(notes);
   const found = linked.find((note) => projectKey(withoutMd(note.path)) === wanted) ?? linked.find((note) => projectKey(withoutMd(note.path)).endsWith(`/${wanted}`)) ?? linked.find((note) => projectKey(note.name) === wanted);
   return found ? { name: found.name, path: found.path, link: found.link } : null;
@@ -12372,7 +13354,7 @@ var TASKS = {
   projectsDropPreview: (c, [cards, place, node]) => c.ask(c.writes.projectsDropPreview(cards, place, node ?? void 0)),
   deleteProject: (c, [name]) => c.run(c.writes.deleteProject(name)),
   setProjectFolder: (c, [name, folder]) => c.run(c.writes.setProjectFolder(name, folder === true)),
-  setProjectNote: (c, [name, link]) => c.run(c.writes.setProjectNote(name, link ?? null)),
+  setProjectNote: (c, [name, link2]) => c.run(c.writes.setProjectNote(name, link2 ?? null)),
   dropOnProject: (c, [cards, to]) => {
     const target = to === "none" ? null : projectOfNode(to);
     if (target === null && to !== "none") return null;
@@ -12398,6 +13380,8 @@ var TASKS = {
   rename: (c, [key, text]) => c.run(c.writes.rename(KEPT(c), key, text)),
   fullTree: (c, [item2]) => c.reads.fullTree(item2),
   setDescription: (c, [key, markdown]) => c.run(c.writes.setDescription(key, markdown)),
+  editDescription: (c, [key, edit]) => c.run(c.writes.editDescription(key, edit)),
+  addSubtasks: (c, [key, texts]) => c.run(c.writes.addSubtasks(KEPT(c), key, texts)),
   remove: (c, [key]) => c.run(c.writes.remove(key)),
   lineOf: (c, [key]) => c.ask(c.reads.lineOfRead(key)),
   find: (c, [key, text]) => c.reads.find(KEPT(c), key, text),
@@ -12440,7 +13424,7 @@ var KEPT_TASKS = {
   /** `pickProjectNode` on a wide screen. */
   tapProjectNode: (c, [node]) => c.keepProjectsScreen(tapped(c.projectsScreen, c.tree(), node)),
   /** A folded branch opened without choosing its node. */
-  unfoldProjectNode: (c, [node]) => c.keepProjectsScreen(unfolded(c.projectsScreen, node)),
+  unfoldProjectNode: (c, [node]) => c.keepProjectsScreen(unfolded2(c.projectsScreen, node)),
   /** A held card's pause over a row, as `carryAt` acts on it. */
   hoverProjectNode: (c, [node]) => {
     const doc = c.hasTasks() ? c.snapshot().doc : null;
@@ -12815,14 +13799,14 @@ var DESCRIPTION = {
 var NOTES = {
   linkQuery: (_c, [text, caret]) => linkQuery(text, caret),
   suggest: (_c, [query, notes, limit]) => noteSuggestions(query, notes, limit ?? void 0),
-  insert: (_c, [text, at, link]) => withNoteLink(text, at, link),
+  insert: (_c, [text, at, link2]) => withNoteLink(text, at, link2),
   open: (_c, [target, notes]) => noteOfLink(target, notes)
 };
 var PROJECTS = {
-  noteUrl: (_c, [link, vault]) => noteUrl(link, vault)
+  noteUrl: (_c, [link2, vault]) => noteUrl(link2, vault)
 };
-function noteUrl(link, vault) {
-  const file = link.split("|")[0].split("#")[0].trim();
+function noteUrl(link2, vault) {
+  const file = link2.split("|")[0].split("#")[0].trim();
   return `obsidian://open?vault=${encodeURIComponent(vault)}&file=${encodeURIComponent(file)}`;
 }
 var SPACES = {
@@ -12858,29 +13842,100 @@ var UsageError = class extends Error {
     this.code = code;
   }
 };
-var FILTERED = /* @__PURE__ */ new Set(["today", "day", "week", "soon", "inbox", "backlog", "all"]);
-var CODES = /* @__PURE__ */ new Set(["tasksFileMissing", "unknownCommand", "badArgument", "unknownProject", "staleTask", "unknownTask"]);
+var VALUED = ["--vault", "--project", "--days", "--to", "--section", "--under", "--time", "--label", "--note", "--day", "--desc", "--dialog", "--result", "--stopped", "--limit", "--minutes", "--energy", "--place", "--who"];
+var FLAGS = ["--pretty", "--no-subprojects", "--no-project", "--done", "--brief", "--dry-run", "--skip-stale", "--off", "--new"];
+var ANY = ["--vault", "--pretty"];
+var WRITES = {
+  add: { options: ["--to", "--section", "--under", "--time", "--project", "--label", "--note"], words: "text", ref: false },
+  rename: { options: [], words: "text", ref: true },
+  "first-step": { options: [], words: "text", ref: true },
+  subtasks: { options: [], words: "texts", ref: true },
+  fold: { options: [], words: "none", ref: true },
+  unfold: { options: [], words: "none", ref: true },
+  move: { options: ["--section"], words: "text", ref: true, field: "to" },
+  time: { options: ["--day"], words: "text", ref: true, field: "time" },
+  undate: { options: [], words: "none", ref: true },
+  status: { options: [], words: "text", ref: true, field: "status" },
+  section: { options: ["--new"], words: "text", ref: true, field: "name" },
+  label: { options: ["--off"], words: "text", ref: true, field: "name" },
+  assign: { options: ["--off", "--new"], words: "text", ref: true, field: "name" },
+  describe: { options: ["--desc"], words: "text", ref: true, field: "markdown" },
+  note: { options: ["--desc"], words: "text", ref: true },
+  context: { options: ["--desc"], words: "text", ref: true },
+  trace: { options: ["--dialog", "--result", "--stopped", "--desc"], words: "none", ref: true }
+};
+var OTHERS = {
+  today: ["--project", "--no-project", "--no-subprojects", "--brief"],
+  day: ["--project", "--no-project", "--no-subprojects", "--brief"],
+  week: ["--project", "--no-project", "--no-subprojects", "--brief", "--days"],
+  soon: ["--project", "--no-project", "--no-subprojects", "--brief"],
+  inbox: ["--project", "--no-project", "--no-subprojects", "--brief"],
+  backlog: ["--project", "--no-project", "--no-subprojects", "--brief"],
+  all: ["--project", "--no-project", "--no-subprojects", "--brief"],
+  projects: [],
+  project: ["--no-subprojects", "--done", "--brief"],
+  search: ["--brief"],
+  task: [],
+  conflicts: [],
+  help: [],
+  apply: ["--dry-run", "--skip-stale"],
+  undo: ["--dry-run"],
+  journal: ["--limit"],
+  meta: ["--limit", "--minutes", "--energy", "--place", "--who", "--dry-run"],
+  "claude-link": []
+};
+var PROGRAM_COMMANDS = [...Object.keys(OTHERS), ...Object.keys(WRITES)];
+var STEP_TEXTS = ["task", "as", "text", "to", "section", "under", "time", "day", "note", "status", "name", "markdown", "desc", "dialog", "result", "stopped"];
+var STEP_LISTS = ["texts", "project", "label"];
+var STEP_FLAGS = ["off", "new"];
+var CODES = /* @__PURE__ */ new Set([
+  "tasksFileMissing",
+  "unknownCommand",
+  "badArgument",
+  "unknownProject",
+  "unknownSection",
+  "unknownLabel",
+  "staleTask",
+  "unknownTask",
+  "notAllowed",
+  "blank",
+  "fileChanged",
+  "undoConflict",
+  "unknownPack",
+  "nothingToUndo",
+  "busy"
+]);
 async function runProgram(argv, agentFor2) {
   let pretty = argv.includes("--pretty");
+  let program = null;
+  const told = (value) => {
+    const broken = program?.broken() ?? [];
+    return broken.length > 0 && value !== null && typeof value === "object" && !Array.isArray(value) ? { ...value, broken } : value;
+  };
   try {
     const parsed = parse(argv);
     pretty = parsed.pretty;
-    const agent = await agentFor2({ vault: parsed.vault, subprojects: !parsed.noSubprojects });
-    return { text: json(await answer(agent, parsed), pretty), code: 0 };
+    program = await agentFor2({ vault: parsed.vault, subprojects: !parsed.flags.has("--no-subprojects") });
+    return { text: json(told(await answer(program, parsed)), pretty), code: 0 };
   } catch (e) {
-    return { text: json(errorOf(e), pretty), code: 1 };
+    return { text: json(told(errorOf(e)), pretty), code: 1 };
   }
 }
-function answer(agent, p) {
-  const filter = { ...p.project !== void 0 && { project: p.project }, ...p.noProject && { noProject: true } };
+async function answer(program, p) {
+  const agent = program.reads;
+  const value = (option) => p.values.get(option)?.[0];
+  const filter = { ...value("--project") !== void 0 && { project: value("--project") }, ...p.flags.has("--no-project") && { noProject: true }, ...p.flags.has("--brief") && { brief: true } };
+  if (p.command in WRITES) return program.apply([stepOf3(p)], { dryRun: p.flags.has("--dry-run") });
   switch (p.command) {
     case "today":
       return none(p) ?? agent.today(filter);
     case "day":
       return agent.day(one2(p, "a day: YYYY-MM-DD, today, tomorrow, yesterday, +N or -N"), filter);
-    case "week":
+    case "week": {
       if (p.words.length > 1) throw new UsageError("badArgument", "week takes this, next or a day");
-      return agent.week({ ...p.words[0] !== void 0 && { which: p.words[0] }, ...p.days !== void 0 && { count: p.days } }, filter);
+      const days = value("--days");
+      return agent.week({ ...p.words[0] !== void 0 && { which: p.words[0] }, ...days !== void 0 && { count: /^\d+$/.test(days) ? Number(days) : Number.NaN } }, filter);
+    }
     case "soon":
       return none(p) ?? agent.soon(filter);
     case "inbox":
@@ -12892,18 +13947,121 @@ function answer(agent, p) {
     case "projects":
       return none(p) ?? agent.projects();
     case "project":
-      return agent.project(all(p, "a project's name"), p.done);
+      return agent.project(all(p, "a project's name"), p.flags.has("--done"), p.flags.has("--brief"));
     case "search":
-      return agent.search(all(p, "the text to search"));
+      return agent.search(all(p, "the text to search"), p.flags.has("--brief"));
     case "task":
       return agent.task(one2(p, "a task's ref"));
     case "conflicts":
       return none(p) ?? agent.conflicts();
     case "help":
       return agent.help();
+    case "apply":
+      return program.apply(packOf(await program.input(one2(p, "a pack: a JSON file, or - for the standard input"))), { dryRun: p.flags.has("--dry-run"), skipStale: p.flags.has("--skip-stale") });
+    case "undo":
+      if (p.words.length > 1) throw new UsageError("badArgument", "undo takes one pack's id");
+      return program.undo(p.words[0], p.flags.has("--dry-run"));
+    case "meta":
+      return meta(program, p);
+    case "claude-link":
+      none(p);
+      return agent.claudeLink(await program.input("-"), program.vault);
+    case "journal": {
+      none(p);
+      const limit = value("--limit");
+      return program.journal(limit === void 0 ? void 0 : /^\d+$/.test(limit) ? Number(limit) : Number.NaN);
+    }
     default:
       throw new UsageError("unknownCommand", `no command ${JSON.stringify(p.command)}; run help`);
   }
+}
+async function meta(program, p) {
+  const [sub, ...rest] = p.words;
+  const dryRun = p.flags.has("--dry-run");
+  const value = (option) => p.values.get(option)?.[0];
+  const fields = ["--minutes", "--energy", "--place", "--who"].filter((option) => value(option) !== void 0);
+  if (sub !== "set" && fields.length > 0) throw new UsageError("badArgument", `${fields[0]} goes with meta set`);
+  if (sub !== "sync" && value("--limit") !== void 0) throw new UsageError("badArgument", "--limit goes with meta sync");
+  switch (sub) {
+    case "sync": {
+      if (rest.length > 0) throw new UsageError("badArgument", "meta sync takes no words");
+      const limit = value("--limit");
+      return program.metaSync(limit === void 0 ? void 0 : /^\d+$/.test(limit) ? Number(limit) : Number.NaN, dryRun);
+    }
+    case "set": {
+      if (rest.length !== 1) throw new UsageError("badArgument", "meta set takes a task's ref, or - for a JSON list on the standard input");
+      if (rest[0] === "-") {
+        if (fields.length > 0) throw new UsageError("badArgument", "meta set - takes its fields from the list");
+        let asks;
+        try {
+          asks = JSON.parse(await program.input("-"));
+        } catch {
+          throw new UsageError("badArgument", 'meta set - reads a JSON list: [ { "task": "t…", "minutes": 15 } ]');
+        }
+        if (!Array.isArray(asks) || asks.some((ask2) => ask2 === null || typeof ask2 !== "object" || typeof ask2.task !== "string")) throw new UsageError("badArgument", "meta set - reads a JSON list of { task, minutes?, energy?, place?, who? }");
+        return program.metaSet(asks, dryRun);
+      }
+      const ask = { task: rest[0] };
+      for (const option of fields) ask[option.slice(2)] = value(option);
+      return program.metaSet([ask], dryRun);
+    }
+    case "clear":
+      if (rest.length !== 1) throw new UsageError("badArgument", "meta clear takes a task's ref");
+      return program.metaClear(rest[0], dryRun);
+    default:
+      throw new UsageError("badArgument", "meta takes sync, set or clear");
+  }
+}
+function stepOf3(p) {
+  const command = p.command;
+  const shape = WRITES[command];
+  const words = [...p.words];
+  const task = shape.ref ? words.shift() : void 0;
+  if (shape.ref && task === void 0) throw new UsageError("badArgument", `${command} takes a task's ref first`);
+  if (shape.words === "none" && words.length > 0) throw new UsageError("badArgument", `${command} takes no words after the ref: ${words.join(" ")}`);
+  if (shape.words !== "none" && words.length === 0) throw new UsageError("badArgument", `${command} takes a text after ${shape.ref ? "the ref" : "the command"}`);
+  const text = words.join(" ");
+  const value = (option) => p.values.get(option)?.[0];
+  const list = (option) => p.values.get(option);
+  const step = { do: command, task };
+  if (shape.words === "texts") step.texts = words;
+  else if (shape.words === "text") step[shape.field ?? "text"] = text;
+  const options = { "--to": "to", "--section": "section", "--under": "under", "--time": "time", "--note": "note", "--day": "day", "--desc": "desc", "--dialog": "dialog", "--result": "result", "--stopped": "stopped" };
+  for (const [option, field] of Object.entries(options)) if (value(option) !== void 0) step[field] = value(option);
+  if (list("--project")) step.project = list("--project");
+  if (list("--label")) step.label = list("--label");
+  if (p.flags.has("--off")) step.off = true;
+  if (p.flags.has("--new")) step.new = true;
+  return Object.fromEntries(Object.entries(step).filter(([, v]) => v !== void 0));
+}
+function packOf(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new UsageError("badArgument", 'the pack is not JSON: { "steps": [ { "do": "rename", "task": "t…", "text": "…" } ] }');
+  }
+  const steps = parsed?.steps;
+  if (!Array.isArray(steps)) throw new UsageError("badArgument", 'the pack has no steps: { "steps": [ … ] }');
+  return steps.map((step, i) => {
+    const bad = (what) => new UsageError("badArgument", `step ${i}: ${what}`);
+    if (step === null || typeof step !== "object" || Array.isArray(step)) throw bad("not an object");
+    const fields = step;
+    if (typeof fields.do !== "string" || !(fields.do in WRITES)) throw bad(`do ${JSON.stringify(fields.do)} is no write command`);
+    for (const [field, v] of Object.entries(fields)) {
+      if (field === "do") continue;
+      if (field === "item") {
+        if (!Number.isInteger(v) || v < 1) throw bad("item takes a whole number from 1");
+      } else if (STEP_TEXTS.includes(field)) {
+        if (typeof v !== "string") throw bad(`${field} takes a text`);
+      } else if (STEP_LISTS.includes(field)) {
+        if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) throw bad(`${field} takes a list of texts`);
+      } else if (STEP_FLAGS.includes(field)) {
+        if (typeof v !== "boolean") throw bad(`${field} takes true or false`);
+      } else throw bad(`no argument ${field}`);
+    }
+    return fields;
+  });
 }
 function none(p) {
   if (p.words.length > 0) throw new UsageError("badArgument", `${p.command} takes no words: ${p.words.join(" ")}`);
@@ -12923,38 +14081,32 @@ function parse(argv) {
   const values = /* @__PURE__ */ new Map();
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (!arg.startsWith("--")) words.push(arg);
-    else if (["--vault", "--project", "--days"].includes(arg)) {
+    if (!arg.startsWith("--") || arg === "--") words.push(arg);
+    else if (VALUED.includes(arg)) {
       const value = argv[++i];
       if (value === void 0) throw new UsageError("badArgument", `${arg} takes a value`);
-      values.set(arg, value);
-    } else if (["--pretty", "--no-subprojects", "--no-project", "--done"].includes(arg)) flags.add(arg);
+      values.set(arg, [...values.get(arg) ?? [], value]);
+    } else if (FLAGS.includes(arg)) flags.add(arg);
     else throw new UsageError("badArgument", `no option ${arg}; run help`);
   }
   const command = words.shift() ?? "help";
-  const days = values.get("--days");
-  const parsed = {
-    command,
-    words,
-    vault: values.get("--vault") ?? null,
-    ...values.has("--project") && { project: values.get("--project") },
-    noProject: flags.has("--no-project"),
-    noSubprojects: flags.has("--no-subprojects"),
-    pretty: flags.has("--pretty"),
-    ...days !== void 0 && { days: /^\d+$/.test(days) ? Number(days) : Number.NaN },
-    done: flags.has("--done")
-  };
-  if ((parsed.project !== void 0 || parsed.noProject) && !FILTERED.has(command)) throw new UsageError("badArgument", `${command} takes no project filter`);
-  if (parsed.noSubprojects && parsed.project === void 0 && command !== "project") throw new UsageError("badArgument", "--no-subprojects goes with --project or project");
-  if (days !== void 0 && command !== "week") throw new UsageError("badArgument", "--days goes with week");
-  if (parsed.done && command !== "project") throw new UsageError("badArgument", "--done goes with project");
-  return parsed;
+  const allowed = command in WRITES ? [...WRITES[command].options, "--dry-run"] : OTHERS[command];
+  if (allowed !== void 0) {
+    const given = [...values.keys(), ...flags];
+    const stray = given.find((option) => !ANY.includes(option) && !allowed.includes(option));
+    if (stray !== void 0) throw new UsageError("badArgument", `${command} takes no ${stray}; run help`);
+  }
+  for (const [option, list] of values) if (list.length > 1 && !(option === "--label" || option === "--project" && command === "add")) throw new UsageError("badArgument", `${option} once`);
+  if (flags.has("--no-subprojects") && !values.has("--project") && command !== "project") throw new UsageError("badArgument", "--no-subprojects goes with --project or project");
+  return { command, words, vault: values.get("--vault")?.[0] ?? null, values, flags, pretty: flags.has("--pretty") };
 }
 function errorOf(e) {
   const code = e.code;
   const message = e instanceof Error ? e.message : String(e);
   const candidates = e.candidates;
-  if (typeof code === "string" && CODES.has(code)) return { error: { code, message, ...candidates !== void 0 && { candidates } } };
+  const place = e.place;
+  const detail = e.detail;
+  if (typeof code === "string" && CODES.has(code)) return { error: { code, message, ...candidates !== void 0 && { candidates }, ...place, ...detail } };
   return { error: { code: "failed", message } };
 }
 function json(value, pretty) {
@@ -12963,12 +14115,13 @@ function json(value, pretty) {
 
 // agent/nodePorts.ts
 import { execFile, spawn } from "node:child_process";
-import { readdir, readFile, stat } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { chmod, link, mkdir, readdir, readFile, rename as rename2, stat, unlink, writeFile } from "node:fs/promises";
+import { hostname } from "node:os";
+import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 var ReadOnlyError = class extends Error {
   constructor(what) {
-    super(`obsidian-task-calendar reads only: ${what}`);
+    super(`obsidian-task-calendar never writes this: ${what}`);
     this.name = "ReadOnlyError";
   }
 };
@@ -13005,6 +14158,194 @@ var ReadOnlyTaskFile = class {
     return () => void 0;
   }
 };
+var FileChangedError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.code = "fileChanged";
+    this.name = "FileChangedError";
+  }
+};
+function tempOf(path) {
+  return join(dirname(path), `.${basename(path)}.tc-${process.pid}.tmp`);
+}
+var renameReplace = {
+  way: "rename",
+  async write(path, text) {
+    const temp = tempOf(path);
+    const mode = (await stat(path).catch(() => null))?.mode;
+    try {
+      await writeFile(temp, text, "utf8");
+      if (mode !== void 0) await chmod(temp, mode & 4095);
+      await rename2(temp, path);
+    } catch (e) {
+      await unlink(temp).catch(() => void 0);
+      throw e;
+    }
+  }
+};
+var VaultTaskFile = class {
+  constructor(path, replace = renameReplace) {
+    this.path = path;
+    this.replace = replace;
+    this.base = null;
+    this.text = null;
+  }
+  read() {
+    return this.text ??= this.stored();
+  }
+  /** The file as the disk had it when first read. */
+  stored() {
+    return this.base ??= this.path === null ? Promise.resolve(null) : textOf(this.path);
+  }
+  async write(fn) {
+    const text = await this.read();
+    if (text === null) throw new TasksFileMissingError(this.path ?? "");
+    this.text = Promise.resolve(fn(text));
+  }
+  async create() {
+    throw new ReadOnlyError("the tasks file is never created");
+  }
+  onChange() {
+    return () => void 0;
+  }
+  /** Whether the writes changed the text read. */
+  async changed() {
+    return await this.read() !== await this.stored();
+  }
+  /**
+   * The text in memory written to the disk, when it changed: `stale` when the disk no longer has the text read (the
+   * command runs again over the new one), `written` once the read-back has the new text, `unchanged` when there was
+   * nothing to write. A read-back with another text throws `FileChangedError`.
+   */
+  async commit() {
+    if (this.path === null) return "unchanged";
+    const base = await this.stored();
+    const text = await this.read();
+    if (await textOf(this.path) !== base) return "stale";
+    if (text === base || text === null) return "unchanged";
+    await this.replace.write(this.path, text);
+    if (await textOf(this.path) !== text) throw new FileChangedError("the tasks file was written, then changed at once (Obsidian, Sync): read again");
+    return "written";
+  }
+};
+var JsonFile = class {
+  constructor(path) {
+    this.path = path;
+  }
+  read() {
+    return textOf(this.path);
+  }
+  async write(text) {
+    await mkdir(dirname(this.path), { recursive: true });
+    const temp = tempOf(this.path);
+    try {
+      await writeFile(temp, text, "utf8");
+      await rename2(temp, this.path);
+    } catch (e) {
+      await unlink(temp).catch(() => void 0);
+      throw e;
+    }
+  }
+  /**
+   * The file made with `text` only when there is none: written whole to a hidden temp file and linked to its name, which
+   * fails when the name is taken, so whoever reads it reads the whole text. False when another has it.
+   */
+  async claim(text) {
+    await mkdir(dirname(this.path), { recursive: true });
+    const temp = tempOf(this.path);
+    try {
+      await writeFile(temp, text, "utf8");
+      await link(temp, this.path);
+      return true;
+    } catch (e) {
+      if (e.code === "EEXIST") return false;
+      throw e;
+    } finally {
+      await unlink(temp).catch(() => void 0);
+    }
+  }
+  /** The file removed only while it still has `text`: a claim is let go by its own holder alone. */
+  async removeIf(text) {
+    if (await textOf(this.path) === text) await unlink(this.path).catch(() => void 0);
+  }
+  /** The file renamed to `name` beside it, kept for Max to look at. */
+  async setAside(name) {
+    await rename2(this.path, join(dirname(this.path), name));
+  }
+  /**
+   * The file renamed beside it to the first name `nameOf(1)`, `nameOf(2)`… that no file has, so nothing kept earlier is
+   * ever renamed over: the name it got.
+   */
+  async setAsideAs(nameOf2) {
+    for (let n = 1; ; n++) {
+      const name = nameOf2(n);
+      if (await stat(join(dirname(this.path), name)).catch(() => null) !== null) continue;
+      await this.setAside(name);
+      return name;
+    }
+  }
+};
+var LockBusyError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.code = "busy";
+    this.name = "LockBusyError";
+  }
+};
+var ProgramLock = class {
+  constructor(file, wait, stale) {
+    this.file = file;
+    this.wait = wait;
+    this.stale = stale;
+  }
+  async hold(work) {
+    const mine = JSON.stringify({ pid: process.pid, host: hostname(), at: Date.now(), token: `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}` });
+    const until = Date.now() + this.wait;
+    for (; ; ) {
+      if (await this.file.claim(mine)) break;
+      const held = await this.file.read();
+      if (held === null) continue;
+      if (this.gone(held)) {
+        await this.file.removeIf(held);
+        continue;
+      }
+      if (Date.now() >= until) throw new LockBusyError(`another run of the program is writing this vault (${this.who(held)}): nothing was written; try again in a moment`);
+      await new Promise((resolve2) => setTimeout(resolve2, 20 + Math.random() * 30));
+    }
+    try {
+      return await work();
+    } finally {
+      await this.file.removeIf(mine);
+    }
+  }
+  /** The holder's run is over: its process ended on this machine, or it holds longer than any write takes; unreadable counts as over. */
+  gone(text) {
+    const holder = holderOf(text);
+    if (holder === null) return true;
+    if (holder.host === hostname() && !alive(holder.pid)) return true;
+    return Date.now() - holder.at > this.stale;
+  }
+  who(text) {
+    const holder = holderOf(text);
+    return holder === null ? "Jarvis/.lock" : `Jarvis/.lock, process ${holder.pid} on ${holder.host} since ${new Date(holder.at).toISOString()}`;
+  }
+};
+function holderOf(text) {
+  try {
+    const parsed = JSON.parse(text);
+    return typeof parsed?.pid === "number" && typeof parsed.host === "string" && typeof parsed.at === "number" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+}
 async function settingsAt(path) {
   const text = await textOf(path);
   const settings = text === null ? DEFAULT_SETTINGS : settingsFrom(JSON.parse(text));
@@ -13124,12 +14465,12 @@ var GitConflictFiles = class {
     }
   }
   batch(input) {
-    return new Promise((resolve) => {
+    return new Promise((resolve2) => {
       const child = spawn("git", ["-C", this.vault, "--no-optional-locks", "cat-file", "--batch"], { stdio: ["pipe", "pipe", "ignore"] });
       const chunks = [];
       child.stdout.on("data", (chunk) => chunks.push(chunk));
-      child.on("error", () => resolve(null));
-      child.on("close", (code) => resolve(code === 0 ? Buffer.concat(chunks) : null));
+      child.on("error", () => resolve2(null));
+      child.on("close", (code) => resolve2(code === 0 ? Buffer.concat(chunks) : null));
       child.stdin.on("error", () => void 0);
       child.stdin.end(input);
     });
@@ -13149,6 +14490,11 @@ function seconds(at) {
 
 // agent/compose.ts
 var DEFAULT_VAULT = join2(homedir(), "Obsidian");
+var PROGRAM_FOLDER = "Jarvis";
+var LEFT_BROKEN = "unreadable JSON: left as it is; the next real write sets it aside beside it and starts afresh";
+var LOCK_WAIT = 2e4;
+var LOCK_STALE = 6e4;
+var TRIES = 3;
 function vaultOf(program) {
   if (!program || !existsSync(program)) return DEFAULT_VAULT;
   for (let dir = dirname2(realpathSync(program)); dir !== dirname2(dir); dir = dirname2(dir)) {
@@ -13156,11 +14502,8 @@ function vaultOf(program) {
   }
   return DEFAULT_VAULT;
 }
-async function composeAgent(host) {
-  const settings = await settingsAt(join2(host.vault, SETTINGS_FILE));
-  const tasksPath = tasksFilePath(settings.get());
-  const tasksFile = new ReadOnlyTaskFile(tasksPath === null ? null : join2(host.vault, tasksPath));
-  const core = composeCore({
+function coreOver(host, settings, tasksPath, tasksFile, history, agentMeta) {
+  return composeCore({
     tasksFile,
     storedTasks: () => tasksFile.stored(),
     settings,
@@ -13175,15 +14518,111 @@ async function composeAgent(host) {
     projectsScreen: runProjectsScreen(host.subprojects),
     /** The program answers as the plugin's screen reads, which has no Rows (Decision 176). */
     drawsRows: false,
-    conflictFiles: new GitConflictFiles(host.vault, tasksPath)
+    conflictFiles: new GitConflictFiles(host.vault, tasksPath),
+    ...history && { history },
+    ...agentMeta && { agentMeta }
   });
-  return core.agent;
 }
-function agentFor(clock, vault = DEFAULT_VAULT) {
-  return (options) => composeAgent({ vault: options.vault ?? vault, subprojects: options.subprojects, ...clock && { clock } });
+async function composeProgram(host) {
+  const settings = await settingsAt(join2(host.vault, SETTINGS_FILE));
+  const tasksPath = tasksFilePath(settings.get());
+  const path = tasksPath === null ? null : join2(host.vault, tasksPath);
+  const metaFile = new JsonFile(join2(host.vault, PROGRAM_FOLDER, "meta.json"));
+  const journalFile = new JsonFile(join2(host.vault, PROGRAM_FOLDER, "journal.json"));
+  const clock = host.clock ?? systemClock;
+  const lock = new ProgramLock(new JsonFile(join2(host.vault, PROGRAM_FOLDER, ".lock")), host.lockWait ?? LOCK_WAIT, LOCK_STALE);
+  const locked = (dryRun, work) => dryRun ? work() : lock.hold(work);
+  const broken = /* @__PURE__ */ new Map();
+  const stored = async (file, name, parse2) => {
+    const text = await file.read();
+    try {
+      return parse2(text);
+    } catch {
+      if (!broken.has(name)) broken.set(name, { file: `${PROGRAM_FOLDER}/${name}`, note: LEFT_BROKEN });
+      return null;
+    }
+  };
+  const save = async (file, name, value) => {
+    if (broken.get(name)?.note !== void 0) {
+      const stem = name.replace(/\.json$/u, "");
+      const at = stamp(clock.now());
+      const aside = await file.setAsideAs((n) => `${stem} (broken ${at}${n === 1 ? "" : `-${n}`}).json`);
+      broken.set(name, { file: `${PROGRAM_FOLDER}/${name}`, setAside: `${PROGRAM_FOLDER}/${aside}` });
+    }
+    await file.write(`${JSON.stringify(value, null, "	")}
+`);
+  };
+  const reads = coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path), void 0, async () => await stored(metaFile, "meta.json", metaFrom) === null ? null : metaFile.read()).agent;
+  const carry = async (moves, writes) => {
+    if (moves.length === 0) return;
+    const meta3 = await stored(metaFile, "meta.json", metaFrom);
+    const carried = meta3 === null ? null : writes.carried(meta3, moves);
+    if (carried !== null) await save(metaFile, "meta.json", carried);
+  };
+  const meta2 = (dryRun, work) => locked(dryRun, async () => {
+    const now = await stored(metaFile, "meta.json", metaFrom);
+    const outcome = await work(coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agentWrites, now);
+    if (!dryRun && outcome.meta !== null) await save(metaFile, "meta.json", outcome.meta);
+    return outcome.answer;
+  });
+  const journalNow = () => stored(journalFile, "journal.json", AgentWrites.journalFrom);
+  const writing = (dryRun, work) => locked(dryRun, async () => {
+    for (let tries = 0; tries < TRIES; tries++) {
+      const journal = await journalNow();
+      let file = null;
+      let core = null;
+      const compose = (history) => core = coreOver(host, settings, tasksPath, file = new VaultTaskFile(path, host.replace ?? renameReplace), history);
+      const outcome = await work(compose, journal);
+      if (dryRun || file === null) return outcome.answer;
+      await host.beforeCommit?.();
+      if (await file.commit() === "stale") continue;
+      if (outcome.journal !== null) await save(journalFile, "journal.json", outcome.journal);
+      await carry(outcome.moves, core.agentWrites);
+      return outcome.answer;
+    }
+    throw new AgentError("fileChanged", `the tasks file kept changing while the program wrote it (${TRIES} tries): read again`);
+  });
+  return {
+    reads,
+    apply: (steps, run2) => writing(run2.dryRun ?? false, (compose, journal) => compose().agentWrites.apply(steps, run2, journal)),
+    undo: (id, dryRun) => writing(dryRun, (compose, journal) => {
+      const pack = AgentWrites.packToUndo(journal, id);
+      return compose({ done: [pack.step], undone: [] }).agentWrites.undo(pack, journal, dryRun);
+    }),
+    journal: async (limit) => coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agentWrites.journal(await journalNow(), limit),
+    metaSync: (limit, dryRun) => meta2(dryRun, (writes, stored2) => writes.metaSync(stored2, limit)),
+    metaSet: (asks, dryRun) => meta2(dryRun, (writes, stored2) => writes.metaSet(stored2, asks)),
+    metaClear: (ref, dryRun) => meta2(dryRun, (writes, stored2) => writes.metaClear(stored2, ref)),
+    vault: resolve(host.vault),
+    broken: () => [...broken.values()],
+    input: (source) => source === "-" ? (host.stdin ?? readStdin)() : readFile2(source, "utf8")
+  };
+}
+function stamp(at) {
+  const pad24 = (n) => String(n).padStart(2, "0");
+  return `${at.getFullYear()}${pad24(at.getMonth() + 1)}${pad24(at.getDate())}-${pad24(at.getHours())}${pad24(at.getMinutes())}${pad24(at.getSeconds())}`;
+}
+async function readStdin() {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  return Buffer.concat(chunks).toString("utf8");
+}
+function agentFor(clock, vault = DEFAULT_VAULT, more = {}) {
+  return (options) => composeProgram({ vault: options.vault ?? vault, subprojects: options.subprojects, ...clock && { clock }, ...more });
+}
+var PINNED_NOW = "OBSIDIAN_TASK_CALENDAR_NOW";
+function clockOf3(pinned) {
+  if (pinned === void 0 || pinned === "") return void 0;
+  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(pinned);
+  const at = parts ? new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]), Number(parts[4]), Number(parts[5])) : null;
+  if (!parts || !at || at.getDate() !== Number(parts[3]) || at.getHours() !== Number(parts[4]) || at.getMinutes() !== Number(parts[5])) {
+    throw new AgentError("badArgument", `${PINNED_NOW} takes a local moment YYYY-MM-DDTHH:MM, not ${JSON.stringify(pinned)}`);
+  }
+  return { now: () => new Date(at) };
 }
 async function start(argv = process.argv.slice(2)) {
-  const { text, code } = await runProgram(argv, agentFor(void 0, vaultOf(process.argv[1])));
+  const vault = vaultOf(process.argv[1]);
+  const { text, code } = await runProgram(argv, (options) => agentFor(clockOf3(process.env[PINNED_NOW]), vault)(options));
   process.stdout.write(`${text}
 `);
   process.exitCode = code;

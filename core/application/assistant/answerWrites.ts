@@ -88,25 +88,20 @@ export async function splitDone(action: AssistantAction, splits: readonly Split[
 }
 
 /**
- * One task's subtasks added, the task read anew before each so its key is the file's. Adding a subtask unfolds its task
- * (as the menu's Subtask on an unfolded card does); a task that was folded is folded again after the last one, so its card
- * still shows its next step.
+ * One task's subtasks added one by one (`addSubtasks`, which folds a folded task again after each, so its card still
+ * shows its next step), the task read anew before each so its key is the file's and a task closed or gone meanwhile stops.
  */
 async function subtasksAdded(split: Split, tasks: AssistantTasks): Promise<Added> {
 	let added = 0;
-	let folded: boolean | null = null;
 	const end = (why: SplitKept | null, error: string | null = null): Added => ({ added, why, error });
 	try {
 		for (const text of split.subtasks) {
 			const task = new TaskLookup(await tasks.listed()).find(split.taskId);
 			if (task === null) return end("removed");
 			if (!task.open) return end("closed");
-			folded ??= task.collapsed;
-			await tasks.createSubtask(task.key, { text, placement: { kind: "inbox" } });
+			await tasks.addSubtasks(task.key, [text]);
 			added++;
 		}
-		const task = new TaskLookup(await tasks.listed()).find(split.taskId);
-		if (folded && task && !task.collapsed) await tasks.toggleCollapsed(task.key);
 		return end(null);
 	} catch (error) {
 		return end("failed", String(error));

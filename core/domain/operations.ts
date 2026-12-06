@@ -1,5 +1,5 @@
 import { DayBoundary, MIN_SLOT_MINUTES } from "./DayBoundary";
-import { descriptionMarkdown, withContext } from "./description";
+import { type DescriptionEdit, descriptionMarkdown, editedDescription, withContext } from "./description";
 import { localDateOf } from "./LocalDate";
 import type { GroupSettings } from "./Groups";
 import type { EndList, GroupedList, GroupPlace } from "./Lists";
@@ -175,6 +175,16 @@ export function setDescription(doc: TaskDocument, entry: TaskEntry, markdown: st
 	return doc.setDescription(entry, markdown);
 }
 
+/**
+ * The task's description edited by kind (`editedDescription`), written back as the screen writes it (`setDescription`):
+ * an edit that changes nothing writes nothing.
+ */
+export function editDescription(doc: TaskDocument, entry: TaskEntry, edit: DescriptionEdit): TaskDocument {
+	const markdown = descriptionMarkdown(entry);
+	const edited = editedDescription(markdown, edit);
+	return edited === markdown ? doc : doc.setDescription(entry, edited ?? "");
+}
+
 /** The task's description with a context line about it added at the end: see `withContext`; a blank text writes nothing. */
 export function addContext(doc: TaskDocument, entry: TaskEntry, text: string): TaskDocument {
 	const markdown = withContext(descriptionMarkdown(entry), text);
@@ -253,6 +263,16 @@ export function firstStep(doc: TaskDocument, entry: TaskEntry, typedText: string
 	const inserted = doc.insertUnder(entry, newTask(text, marks), entry.subtasks[0] ?? null);
 	const task = sameEntryIn(inserted, entry);
 	return patch(inserted, task, { collapsed: true });
+}
+
+/**
+ * New last subtasks of `entry`, in order, as the task sheet's Add subtask writes each (no due date of their own); a task
+ * that was folded is folded again after the last, so its card still shows its next step. Blank texts are left out.
+ */
+export function addSubtasks(doc: TaskDocument, entry: TaskEntry, texts: readonly string[], today: LocalDate): TaskDocument {
+	let d = doc;
+	for (const text of texts) d = createSubtask(d, sameEntryIn(d, entry), { text, placement: { kind: "inbox" } }, today);
+	return entry.task.collapsed && d !== doc ? setCollapsed(d, sameEntryIn(d, entry), true) : d;
 }
 
 /**

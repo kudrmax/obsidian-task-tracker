@@ -28,6 +28,8 @@ export interface WireStep {
 export interface WireTask {
 	readonly ref: string;
 	readonly title: string;
+	/** The title as the file writes it, its links whole: only when it differs from `title`; what `rename` is given to keep a link. */
+	readonly text?: string;
 	readonly status: WireStatus;
 	readonly place?: WirePlace;
 	readonly date?: LocalDate;
@@ -41,6 +43,12 @@ export interface WireTask {
 	readonly labels?: readonly string[];
 	readonly repeat?: string;
 	readonly description?: string;
+	/** 8 hex digits of the description as given here (`""` for none): `--desc` names the description read by it. Not on `--brief`. */
+	readonly descHash?: string;
+	/** The work trace of `work-on-task-with-agent` in its description: any dialog, how many results, where it stopped. Brief too. */
+	readonly trace?: { readonly dialogs?: true; readonly results?: number; readonly stopped?: string };
+	/** Jarvis's metadata of an open top-level task (`Jarvis/meta.json`): the next step's estimates, since when seen, `stale` when set for another step. */
+	readonly meta?: { readonly minutes?: number; readonly energy?: string; readonly place?: string; readonly who?: string; readonly seen: string; readonly stale?: true };
 	readonly progress?: { readonly done: number; readonly total: number };
 	readonly collapsed?: boolean;
 	readonly nextStep?: WireStep;
@@ -168,13 +176,38 @@ export interface WireHelp {
 }
 
 /** Why the program answers no data. */
-export type AgentErrorCode = "tasksFileMissing" | "unknownCommand" | "badArgument" | "unknownProject" | "staleTask" | "unknownTask" | "failed";
+export type AgentErrorCode =
+	| "tasksFileMissing"
+	| "unknownCommand"
+	| "badArgument"
+	| "unknownProject"
+	| "unknownSection"
+	| "unknownLabel"
+	| "staleTask"
+	| "unknownTask"
+	| "notAllowed"
+	| "blank"
+	| "fileChanged"
+	| "undoConflict"
+	| "unknownPack"
+	| "nothingToUndo"
+	| "busy"
+	| "failed";
+
+/** Where in a pack a failure is: the item's number and the step's index from 0. */
+export interface PackPlace {
+	readonly item?: number;
+	readonly step?: number;
+}
 
 export class AgentError extends Error {
 	constructor(
 		readonly code: AgentErrorCode,
 		message: string,
 		readonly candidates?: readonly string[],
+		readonly place?: PackPlace,
+		/** What else the failure carries: `undoConflict`'s pack and its summary. */
+		readonly detail?: Readonly<Record<string, unknown>>,
 	) {
 		super(message);
 		this.name = "AgentError";
@@ -183,7 +216,7 @@ export class AgentError extends Error {
 
 /** The failure as the program prints it. */
 export interface WireError {
-	readonly error: { readonly code: AgentErrorCode; readonly message: string; readonly candidates?: readonly string[] };
+	readonly error: { readonly code: AgentErrorCode; readonly message: string; readonly candidates?: readonly string[]; readonly item?: number; readonly step?: number; readonly [more: string]: unknown };
 }
 
 const HOUR = 60;
@@ -220,8 +253,17 @@ export function present<T extends object>(value: T): T {
 /** A ref's shape: `t` and 8 hex digits, or 16 for tasks of one file whose 8 would be alike. */
 const REF_RE = /^t(?:[0-9a-f]{8}|[0-9a-f]{16})$/;
 
-/** The text a ref hashes: the task's key, its id left out (it lives only while one run of the core does). */
-function keyText(key: TaskKey): string {
+/**
+ * The text a short ref hashes: the task's section, the raw lines of its parents from the top-level task down (none for a
+ * task), and its own line. No index and no subtask path: a ref survives tasks added or moved above it and siblings added
+ * above a subtask, and goes stale when its own line or a parent's changed. The id is left out (it lives one run).
+ */
+function keyText(key: TaskKey, parents: readonly string[]): string {
+	return JSON.stringify([key.section, parents, key.raw]);
+}
+
+/** The whole key, its index and path in it: what a long ref hashes, for tasks whose short refs are alike. */
+function wholeText(key: TaskKey): string {
 	return JSON.stringify([key.section, key.index, key.path, key.raw]);
 }
 
@@ -235,14 +277,14 @@ function fnv1a(text: string, basis: number): string {
 const BASIS = 0x811c9dc5;
 const SECOND_BASIS = 0x050c5d1f;
 
-/** A task's short ref: `t` and 8 hex digits of its key's hash. */
-export function shortRef(key: TaskKey): string {
-	return `t${fnv1a(keyText(key), BASIS)}`;
+/** A task's short ref: `t` and 8 hex digits of the hash of its section, its parents' lines (none for a task) and its line. */
+export function shortRef(key: TaskKey, parents: readonly string[] = []): string {
+	return `t${fnv1a(keyText(key, parents), BASIS)}`;
 }
 
-/** A task's long ref, for tasks whose short refs are alike: 16 hex digits, two hashes of the key. */
+/** A task's long ref, for tasks whose short refs are alike: 16 hex digits, two hashes of the whole key. */
 function longRef(key: TaskKey): string {
-	return `t${fnv1a(keyText(key), BASIS)}${fnv1a(keyText(key), SECOND_BASIS)}`;
+	return `t${fnv1a(wholeText(key), BASIS)}${fnv1a(wholeText(key), SECOND_BASIS)}`;
 }
 
 /** Text of a ref's shape (it may still name no task of the file). */
@@ -250,27 +292,45 @@ export function isRef(text: string): boolean {
 	return REF_RE.test(text);
 }
 
+/** 8 hex digits of FNV-1a over a text: a short name for it that no word can show in. */
+export function textHash(text: string): string {
+	return fnv1a(text, BASIS);
+}
+
+/** A description's hash as the wire gives it (`""` for none): 8 hex digits of FNV-1a, what `--desc` names it by. */
+export function descHash(description: string | undefined): string {
+	return textHash(description ?? "");
+}
+
+/** A task or subtask as one read found it: its key and its parents' lines, the top-level task's first (none for a task). */
+export interface ReadTask {
+	readonly key: TaskKey;
+	readonly parents: readonly string[];
+}
+
 /**
  * The refs of every task and subtask of one file as read: short, but long for every task whose short ref another task of
- * the file has too, so a ref never names two tasks. A ref resolves to the key it was made of.
+ * the file has too, so a ref never names two tasks. A ref resolves to the key it was made of. A subtask's parents are the
+ * lines of the tasks the read found it under.
  */
 export class RefBook {
 	private readonly byKey = new Map<string, string>();
 	private readonly byRef = new Map<string, TaskKey>();
 
-	constructor(keys: readonly TaskKey[]) {
+	constructor(tasks: readonly ReadTask[]) {
+		const shorts = tasks.map(({ key, parents }) => shortRef(key, parents));
 		const counts = new Map<string, number>();
-		for (const key of keys) counts.set(shortRef(key), (counts.get(shortRef(key)) ?? 0) + 1);
-		for (const key of keys) {
-			const ref = counts.get(shortRef(key))! > 1 ? longRef(key) : shortRef(key);
-			this.byKey.set(keyText(key), ref);
+		for (const ref of shorts) counts.set(ref, (counts.get(ref) ?? 0) + 1);
+		tasks.forEach(({ key }, i) => {
+			const ref = counts.get(shorts[i])! > 1 ? longRef(key) : shorts[i];
+			this.byKey.set(wholeText(key), ref);
 			this.byRef.set(ref, key);
-		}
+		});
 	}
 
-	/** The task's ref; a key of no task of the file gets its short one. */
+	/** The task's ref; a key the read did not find gets the short ref of its own line. */
 	refOf(key: TaskKey): string {
-		return this.byKey.get(keyText(key)) ?? shortRef(key);
+		return this.byKey.get(wholeText(key)) ?? shortRef(key);
 	}
 
 	/** The key a ref names in this file; null for none. */
