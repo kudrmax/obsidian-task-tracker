@@ -128,8 +128,8 @@ How to build and apply it:
   again after every step, so one task may take several steps.
 - Max answers. «да на 1 и 3»: the steps of items 1 and 3 only, the numbers kept. «да»: all. A correction in words («1 да,
   но на субботу»): change that item, then apply. «ок, посмотрю», silence, a new topic: nothing is applied.
-- Keep only the accepted items' steps (a short `node -e` over the file), then `node $P apply <file> --skip-stale`. Answer one short line per item from what the program says it changed.
-  A skipped item: why in words (the task changed since), and whether to propose it again.
+- Keep only the accepted items' steps (a short `node -e` over the file), then `node $P apply <file> --skip-stale`.
+  Answer one short line per item from what the program says it changed. A skipped item: why in words (the task changed since), and whether to propose it again.
 - Keep the answer's `pack` id: it is how «отмени» works. Log it (`memory.md`).
 
 ## Tone
