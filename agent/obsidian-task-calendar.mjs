@@ -6729,7 +6729,7 @@ var AgentMeta = class _AgentMeta {
       merged += stored.length - 1;
       const entries = stored.map((k) => this.file.tasks[k]);
       const seen = entries.map((e) => e.seen).sort()[0];
-      const newest = [...entries].sort((a, b) => (b.set ?? "").localeCompare(a.set ?? ""))[0];
+      const newest = [...entries].sort((a, b) => (b.set ?? "") > (a.set ?? "") ? 1 : (b.set ?? "") < (a.set ?? "") ? -1 : 0)[0];
       tasks[titles.get(key)] = { ...newest, seen };
     }
     const twice = this.duplicated(open);
