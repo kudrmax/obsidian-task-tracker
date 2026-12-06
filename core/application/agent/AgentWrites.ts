@@ -69,15 +69,13 @@ const FIELDS: readonly WireField[] = ["title", "status", "place", "date", "due",
 
 /** Why the core's `TaskItem.can` (or the task's state) refuses a step, by what refuses it. */
 const NOT_ALLOWED = {
-	postpone: "a done task is not moved: reopen it first",
-	subtask: "a subtask stands under its task: move or section the task, or name the task",
+	move: "a subtask stands under its task, a closed task lies in Done: name the task, or reopen it first",
 	removeDue: "the task has no due date the core takes off (today's stays)",
 	setProject: "a subtask's projects are its task's: assign the task",
 	firstStep: "a closed task gets no first step",
 	fold: "a task without an open subtask has nothing to fold",
-	open: "the task is closed: reopen it first",
+	annotate: "the task is closed: reopen it first",
 	folder: "a folder only holds projects: no task is given one",
-	done: "a task in Done has no section",
 } as const;
 
 const NOTHING = {
@@ -396,15 +394,15 @@ export class AgentWrites {
 				await this.describe(key, { kind: "own", markdown: step.markdown ?? step.text ?? "" });
 				return undefined;
 			case "note":
-				if (!item.open) throw notAllowed("open");
+				if (!item.can.annotate) throw notAllowed("annotate");
 				await this.describe(key, { kind: "point", text: this.typed(step.text) });
 				return undefined;
 			case "context":
-				if (!item.open) throw notAllowed("open");
+				if (!item.can.annotate) throw notAllowed("annotate");
 				await this.describe(key, { kind: "context", text: this.typed(step.text) });
 				return undefined;
 			case "trace":
-				if (!item.open) throw notAllowed("open");
+				if (!item.can.annotate) throw notAllowed("annotate");
 				await this.describe(key, { kind: "trace", ...(step.dialog !== undefined && { dialog: step.dialog }), ...(step.result !== undefined && { result: step.result }), ...(step.stopped !== undefined && { stopped: step.stopped }) });
 				return undefined;
 			default:
@@ -418,8 +416,7 @@ export class AgentWrites {
 
 	/** A list (Pick a date's list tiles) or a day (Today, Tomorrow, Pick a date); with a section, into that section's end. */
 	private async move(step: WriteStep, item: TaskItem): Promise<string | undefined> {
-		if (item.isSubtask) throw notAllowed("subtask");
-		if (!item.can.postpone) throw notAllowed("postpone");
+		if (!item.can.move) throw notAllowed("move");
 		if (step.to === undefined) throw new AgentError("badArgument", "move takes a place: inbox, backlog, soon, soon-far, soon-near or a day");
 		const place = await this.placeNamed(step.to);
 		const key = item.key;
@@ -439,7 +436,6 @@ export class AgentWrites {
 	private async time(step: WriteStep, item: TaskItem): Promise<string | undefined> {
 		const time = (step.time ?? step.text ?? "").trim();
 		if (time === "none") {
-			if (item.slot === null) return "the task is on no time already";
 			await this.s.tasks.clearSlot(item.key);
 			return undefined;
 		}
@@ -451,8 +447,7 @@ export class AgentWrites {
 
 	/** Into a section of its own list, or out of every section (`none`); a name the list lacks only with `new`. */
 	private async section(step: WriteStep, item: TaskItem): Promise<string | undefined> {
-		if (item.isSubtask) throw notAllowed("subtask");
-		if (item.list === "done") throw notAllowed("done");
+		if (!item.can.move) throw notAllowed("move");
 		const list = item.list as GroupedList;
 		const name = (step.name ?? step.text ?? "").trim();
 		if (name === "") throw new AgentError("blank", "section takes a name, or none");

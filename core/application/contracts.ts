@@ -267,6 +267,10 @@ export interface TaskItem {
 		readonly setProject: boolean;
 		/** Given a first step (`TaskService.firstStep`): an open task or subtask, at any depth. */
 		readonly firstStep: boolean;
+		/** Moved as a whole, to a list, a day or a section (the agents' `move` and `section`): a task out of Done; a subtask stands under its task. */
+		readonly move: boolean;
+		/** A point, a context line or the work trace added to its description (`editDescription`'s kinds but `own`): an open task or subtask. */
+		readonly annotate: boolean;
 	};
 
 	/** How a list's card draws it and what the card's taps open: a folded task with an open subtask shows its next step. */

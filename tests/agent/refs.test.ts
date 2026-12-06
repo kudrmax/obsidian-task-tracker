@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRef, RefBook, shortRef } from "../../core/application/agent/agentWire";
+import { isRef, type ReadTask, RefBook, shortRef } from "../../core/application/agent/agentWire";
 import type { TaskKey } from "../../core/application/contracts";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,6 +9,14 @@ import { makeVault, run, TASKS } from "./vault";
 
 const key = (raw: string, index = 0, path: number[] = []): TaskKey => ({ section: "now", index, path, raw });
 
+/** The tasks of one read, each with its parents' lines: the keys before it of the same section and index, each a shorter path. */
+function read(keys: readonly TaskKey[]): ReadTask[] {
+	return keys.map((k) => ({
+		key: k,
+		parents: k.path.map((_, depth) => keys.find((p) => p.section === k.section && p.index === k.index && p.path.length === depth && p.path.every((n, i) => n === k.path[i]))?.raw ?? "?"),
+	}));
+}
+
 /** Two keys of one file whose short refs are alike: the first such pair of `- [ ] Task <n>` lines in Now, found once by trying them in turn. */
 function twins(): [TaskKey, TaskKey] {
 	return [key("- [ ] Task 539599", 0), key("- [ ] Task 722382", 1)];
@@ -17,7 +25,7 @@ function twins(): [TaskKey, TaskKey] {
 describe("refs", () => {
 	it("round-trip: each task's ref resolves to its key, a ref of no task to none", () => {
 		const keys = [key("- [ ] A"), key("- [ ] B", 1), key("\t- [ ] A", 0, [0]), { section: "soon" as const, index: 0, path: [], raw: "- [ ] A" }];
-		const book = new RefBook(keys);
+		const book = new RefBook(read(keys));
 		for (const k of keys) {
 			expect(book.refOf(k)).toMatch(/^t[0-9a-f]{8}$/);
 			expect(book.keyOf(book.refOf(k))).toEqual(k);
@@ -30,7 +38,7 @@ describe("refs", () => {
 	it("tasks of one file whose short refs are alike both get long ones, and each resolves to its own", () => {
 		const [a, b] = twins();
 		expect(shortRef(a)).toBe(shortRef(b));
-		const book = new RefBook([a, b, key("- [ ] Other", 2)]);
+		const book = new RefBook(read([a, b, key("- [ ] Other", 2)]));
 		expect(book.refOf(a)).toMatch(/^t[0-9a-f]{16}$/);
 		expect(book.refOf(b)).toMatch(/^t[0-9a-f]{16}$/);
 		expect(book.refOf(a)).not.toBe(book.refOf(b));
@@ -57,8 +65,8 @@ describe("refs", () => {
 	it("leave out every number: a task added above, or a subtask added above a subtask, leaves the ref", () => {
 		const parent = key("- [ ] Parent", 3);
 		const step = key("\t- [ ] Step", 3, [1]);
-		const before = new RefBook([key("- [ ] A", 0), parent, key("\t- [ ] First", 3, [0]), step]);
-		const after = new RefBook([key("- [ ] New", 0), key("- [ ] A", 1), key("- [ ] Parent", 4), key("\t- [ ] Added", 4, [0]), key("\t- [ ] First", 4, [1]), key("\t- [ ] Step", 4, [2])]);
+		const before = new RefBook(read([key("- [ ] A", 0), parent, key("\t- [ ] First", 3, [0]), step]));
+		const after = new RefBook(read([key("- [ ] New", 0), key("- [ ] A", 1), key("- [ ] Parent", 4), key("\t- [ ] Added", 4, [0]), key("\t- [ ] First", 4, [1]), key("\t- [ ] Step", 4, [2])]));
 		expect(after.refOf(key("\t- [ ] Step", 4, [2]))).toBe(before.refOf(step));
 		expect(after.keyOf(before.refOf(step))).toEqual(key("\t- [ ] Step", 4, [2]));
 		expect(after.keyOf(before.refOf(parent))).toEqual(key("- [ ] Parent", 4));
@@ -66,15 +74,15 @@ describe("refs", () => {
 
 	it("a subtask's ref goes stale when its parent's line changed", () => {
 		const step = key("\t- [ ] Step", 0, [0]);
-		const before = new RefBook([key("- [ ] Parent", 0), step]);
-		const renamed = new RefBook([key("- [ ] Parent renamed", 0), step]);
+		const before = new RefBook(read([key("- [ ] Parent", 0), step]));
+		const renamed = new RefBook(read([key("- [ ] Parent renamed", 0), step]));
 		expect(renamed.keyOf(before.refOf(step))).toBeNull();
 	});
 
 	it("the same line twice under one parent: two long refs, each resolving to its own", () => {
 		const a = key("\t- [ ] Same", 0, [0]);
 		const b = key("\t- [ ] Same", 0, [1]);
-		const book = new RefBook([key("- [ ] Parent", 0), a, b]);
+		const book = new RefBook(read([key("- [ ] Parent", 0), a, b]));
 		expect(book.refOf(a)).toMatch(/^t[0-9a-f]{16}$/);
 		expect(book.refOf(a)).not.toBe(book.refOf(b));
 		expect(book.keyOf(book.refOf(b))).toEqual(b);

@@ -301,46 +301,40 @@ export function descHash(description: string | undefined): string {
 	return textHash(description ?? "");
 }
 
-/** Where a key stands: its section, index and path, its line left out. */
-function placeText(section: string, index: number, path: readonly number[]): string {
-	return JSON.stringify([section, index, path]);
+/** A task or subtask as one read found it: its key and its parents' lines, the top-level task's first (none for a task). */
+export interface ReadTask {
+	readonly key: TaskKey;
+	readonly parents: readonly string[];
 }
 
 /**
  * The refs of every task and subtask of one file as read: short, but long for every task whose short ref another task of
- * the file has too, so a ref never names two tasks. A ref resolves to the key it was made of. A subtask's parents are
- * read from the keys of the same read: the same section and index, each shorter path.
+ * the file has too, so a ref never names two tasks. A ref resolves to the key it was made of. A subtask's parents are the
+ * lines of the tasks the read found it under.
  */
 export class RefBook {
 	private readonly byKey = new Map<string, string>();
 	private readonly byRef = new Map<string, TaskKey>();
-	private readonly rawAt = new Map<string, string>();
 
-	constructor(keys: readonly TaskKey[]) {
-		for (const key of keys) this.rawAt.set(placeText(key.section, key.index, key.path), key.raw);
-		const shorts = keys.map((key) => shortRef(key, this.parentsOf(key)));
+	constructor(tasks: readonly ReadTask[]) {
+		const shorts = tasks.map(({ key, parents }) => shortRef(key, parents));
 		const counts = new Map<string, number>();
 		for (const ref of shorts) counts.set(ref, (counts.get(ref) ?? 0) + 1);
-		keys.forEach((key, i) => {
+		tasks.forEach(({ key }, i) => {
 			const ref = counts.get(shorts[i])! > 1 ? longRef(key) : shorts[i];
 			this.byKey.set(wholeText(key), ref);
 			this.byRef.set(ref, key);
 		});
 	}
 
-	/** The task's ref; a key of no task of the file gets its short one. */
+	/** The task's ref; a key the read did not find gets the short ref of its own line. */
 	refOf(key: TaskKey): string {
-		return this.byKey.get(wholeText(key)) ?? shortRef(key, this.parentsOf(key));
+		return this.byKey.get(wholeText(key)) ?? shortRef(key);
 	}
 
 	/** The key a ref names in this file; null for none. */
 	keyOf(ref: string): TaskKey | null {
 		return this.byRef.get(ref) ?? null;
-	}
-
-	/** The lines of a key's parents, the top-level task first; a parent the book lacks is left out. */
-	private parentsOf(key: TaskKey): string[] {
-		return key.path.flatMap((_, depth) => this.rawAt.get(placeText(key.section, key.index, key.path.slice(0, depth))) ?? []);
 	}
 }
 

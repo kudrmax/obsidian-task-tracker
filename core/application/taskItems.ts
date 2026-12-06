@@ -136,6 +136,8 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 			resize: entry.task.slot !== null,
 			setProject: entry.path.length === 0,
 			firstStep: open,
+			move: entry.path.length === 0 && entry.section !== "done",
+			annotate: open,
 		},
 		card: cardOf(own, step, cardColors),
 		block: blockOf(own, step),

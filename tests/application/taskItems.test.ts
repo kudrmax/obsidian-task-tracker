@@ -54,7 +54,7 @@ describe("toItem", () => {
 			isSubtask: false,
 			day: T,
 			repeatDay: T,
-			can: { postpone: true, removeDue: false, remind: true, stop: false, addDescription: true, fold: false, resize: true, setProject: true, firstStep: true },
+			can: { postpone: true, removeDue: false, remind: true, stop: false, addDescription: true, fold: false, resize: true, setProject: true, firstStep: true, move: true, annotate: true },
 			drawnOn: null,
 			card: { text: "Slotted today", title: "Slotted today", over: null, step: null, inProgress: true, hasDescription: false, colors: [] },
 			block: { text: "Slotted today", title: "Slotted today", step: null },
@@ -159,6 +159,20 @@ describe("toItem on a day", () => {
 
 	it("reminds only on a time", () => {
 		expect(d.tasks("soon").map((e) => toItem(e, T).can.remind)).toEqual([false, false, true]);
+	});
+
+	it("is moved as a whole (a list, a day, a section) only as a task out of Done; a subtask stands under its task", () => {
+		const d = parse("## Now\n- [ ] A\n\t- [ ] A1\n- [/] B\n\n## Soon\n- [x] Closed in Soon\n\n## Done\n- [x] C\n- [-] D\n");
+		const [a, b] = d.tasks("now").map((e) => toItem(e, T));
+		expect([a.can.move, a.subtasks[0].can.move, b.can.move]).toEqual([true, false, true]);
+		expect(d.tasks("done").map((e) => toItem(e, T).can.move)).toEqual([false, false]);
+	});
+
+	it("takes a point, a context line or the work trace in its description only while open, a subtask too", () => {
+		const d = parse("## Now\n- [ ] A\n\t- [ ] A1\n\t- [x] A2\n- [/] B\n- [-] C\n\n## Done\n- [x] D\n");
+		const [a, b, c] = d.tasks("now").map((e) => toItem(e, T));
+		expect([a.can.annotate, a.allSubtasks[0].can.annotate, a.allSubtasks[1].can.annotate, b.can.annotate, c.can.annotate]).toEqual([true, true, false, true, false]);
+		expect(d.tasks("done").map((e) => toItem(e, T).can.annotate)).toEqual([false]);
 	});
 });
 

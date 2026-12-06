@@ -5634,7 +5634,9 @@ ${key.title}`.toLowerCase();
         fold: hasOpenSubtask(entry),
         resize: entry.task.slot !== null,
         setProject: entry.path.length === 0,
-        firstStep: open
+        firstStep: open,
+        move: entry.path.length === 0 && entry.section !== "done",
+        annotate: open
       },
       card: cardOf2(own, step, cardColors),
       block: blockOf(own, step),

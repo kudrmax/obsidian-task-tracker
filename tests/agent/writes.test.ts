@@ -117,6 +117,8 @@ describe("refusals", () => {
 		const trip = (await run(vault, ["task", r["Plan the trip"].ref])).answer.task;
 		const code = async (argv: string[]) => (await run(vault, argv)).answer.error;
 		expect(await code(["move", trip.subtasks[0].ref, "backlog"])).toMatchObject({ code: "notAllowed" });
+		expect(await code(["section", trip.subtasks[0].ref, "none"])).toMatchObject({ code: "notAllowed" });
+		expect(await code(["section", (await run(vault, ["search", "Old thing"])).answer.groups[0].tasks[0].ref, "none"])).toMatchObject({ code: "notAllowed" });
 		expect(await code(["assign", r["Sort photos"].ref, "Архив"])).toMatchObject({ code: "notAllowed" });
 		expect(await code(["assign", r["Sort photos"].ref, "Домм"])).toMatchObject({ code: "unknownProject", candidates: expect.arrayContaining(["Дом"]) });
 		expect(await code(["move", r["Sort photos"].ref, "2026-11-01"])).toMatchObject({ code: "badArgument" });
@@ -135,6 +137,15 @@ describe("refusals", () => {
 		const vault = makeVault({ tasks: WRITE_TASKS });
 		const r = await refs(vault);
 		const { answer } = await run(vault, ["label", r["Call the plumber"].ref, "Focus"]);
+		expect(answer.items[0].steps[0]).toMatchObject({ changed: [], note: expect.any(String) });
+		expect(answer).not.toHaveProperty("pack");
+		expect(tasksOf(vault)).toBe(WRITE_TASKS);
+	});
+
+	it("time none on a task on no time writes nothing: changed [] with a note, no pack", async () => {
+		const vault = makeVault({ tasks: WRITE_TASKS });
+		const r = await refs(vault);
+		const { answer } = await run(vault, ["time", r["Sort photos"].ref, "none"]);
 		expect(answer.items[0].steps[0]).toMatchObject({ changed: [], note: expect.any(String) });
 		expect(answer).not.toHaveProperty("pack");
 		expect(tasksOf(vault)).toBe(WRITE_TASKS);

@@ -29,7 +29,7 @@ export function onDay(item: Omit<TaskItem, "day" | "repeatDay" | "can" | "title"
 		durationMin: item.slot && item.slot.end !== null ? item.slot.end - item.slot.start : null,
 		day: dayOfTask(item.list, item, today, DayBoundary.MIDNIGHT),
 		repeatDay: item.dueDate ?? item.slot?.date ?? today,
-		can: { postpone: canPostpone(item.list), removeDue: canRemoveDue(item.dueDate, today), remind: canRemind(item.slot), stop: item.repeat !== null && item.repeatable, addDescription: item.description === null, fold: item.subtasks.length > 0, resize: item.slot !== null, setProject: !item.isSubtask, firstStep: item.open },
+		can: { postpone: canPostpone(item.list), removeDue: canRemoveDue(item.dueDate, today), remind: canRemind(item.slot), stop: item.repeat !== null && item.repeatable, addDescription: item.description === null, fold: item.subtasks.length > 0, resize: item.slot !== null, setProject: !item.isSubtask, firstStep: item.open, move: !item.isSubtask && item.list !== "done", annotate: item.open },
 		...item,
 	};
 }

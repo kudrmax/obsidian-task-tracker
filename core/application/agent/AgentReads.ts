@@ -40,6 +40,7 @@ import {
 	localMoment,
 	mapNull,
 	present,
+	type ReadTask,
 	RefBook,
 	type WireAll,
 	type WireCalendars,
@@ -440,7 +441,7 @@ export class AgentReads {
 			part: mapNull(this.s.tasks.soonPart(item), (part) => this.s.tasks.listName(part)),
 			projects: item.projects.map((project) => project.name),
 			nextStep: mapNull(step, (s): WireStep => ({ ref: this.book.refOf(s.key), title: s.title, path: pathTo(item.subtasks, s.id) })),
-			meta: item.open ? this.joined.get(ref) : undefined,
+			meta: this.joined.get(ref),
 		}) as WireTask;
 	}
 
@@ -525,7 +526,7 @@ export class AgentReads {
 		if (screen.missing) throw new AgentError("tasksFileMissing", `no tasks file at ${JSON.stringify(this.s.screenSettings.get().tasksFile)} in the vault`);
 		const placed = await this.s.tasks.openTasks();
 		const open = placed.map((t) => t.item);
-		this.book = new RefBook(everyTask([...open, ...screen.done]).map((item) => item.key));
+		this.book = new RefBook(readTasks([...open, ...screen.done]));
 		this.joined = new Map();
 		const meta = await this.metaFile();
 		if (meta !== null) this.joined = new AgentMeta(meta, this.s.titleKey).joined(placed.map(({ item, place }) => this.wire(item, place)));
@@ -552,8 +553,9 @@ function withoutRefs(task: WireTask): WireTask {
 }
 
 /** Every task and subtask of these, at every depth, closed ones too. */
-function everyTask(items: readonly TaskItem[]): TaskItem[] {
-	return items.flatMap((item) => [item, ...everyTask(item.allSubtasks)]);
+/** Every task and subtask with its parents' lines as the read found them, the top-level task's first. */
+function readTasks(items: readonly TaskItem[], parents: readonly string[] = []): ReadTask[] {
+	return items.flatMap((item) => [{ key: item.key, parents }, ...readTasks(item.allSubtasks, [...parents, item.key.raw])]);
 }
 
 /** The titles from below a task down to its subtask `id`, that one last; none when it is not among them. */

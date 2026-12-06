@@ -66,35 +66,26 @@ function textHash(text) {
 function descHash(description) {
   return textHash(description ?? "");
 }
-function placeText(section, index, path) {
-  return JSON.stringify([section, index, path]);
-}
 var RefBook = class {
-  constructor(keys) {
+  constructor(tasks) {
     this.byKey = /* @__PURE__ */ new Map();
     this.byRef = /* @__PURE__ */ new Map();
-    this.rawAt = /* @__PURE__ */ new Map();
-    for (const key of keys) this.rawAt.set(placeText(key.section, key.index, key.path), key.raw);
-    const shorts = keys.map((key) => shortRef(key, this.parentsOf(key)));
+    const shorts = tasks.map(({ key, parents }) => shortRef(key, parents));
     const counts2 = /* @__PURE__ */ new Map();
     for (const ref of shorts) counts2.set(ref, (counts2.get(ref) ?? 0) + 1);
-    keys.forEach((key, i) => {
+    tasks.forEach(({ key }, i) => {
       const ref = counts2.get(shorts[i]) > 1 ? longRef(key) : shorts[i];
       this.byKey.set(wholeText(key), ref);
       this.byRef.set(ref, key);
     });
   }
-  /** The task's ref; a key of no task of the file gets its short one. */
+  /** The task's ref; a key the read did not find gets the short ref of its own line. */
   refOf(key) {
-    return this.byKey.get(wholeText(key)) ?? shortRef(key, this.parentsOf(key));
+    return this.byKey.get(wholeText(key)) ?? shortRef(key);
   }
   /** The key a ref names in this file; null for none. */
   keyOf(ref) {
     return this.byRef.get(ref) ?? null;
-  }
-  /** The lines of a key's parents, the top-level task first; a parent the book lacks is left out. */
-  parentsOf(key) {
-    return key.path.flatMap((_, depth) => this.rawAt.get(placeText(key.section, key.index, key.path.slice(0, depth))) ?? []);
   }
 };
 function utf8(text) {
@@ -3702,7 +3693,9 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
       fold: hasOpenSubtask(entry),
       resize: entry.task.slot !== null,
       setProject: entry.path.length === 0,
-      firstStep: open
+      firstStep: open,
+      move: entry.path.length === 0 && entry.section !== "done",
+      annotate: open
     },
     card: cardOf(own, step, cardColors),
     block: blockOf(own, step),
@@ -6800,15 +6793,13 @@ var JOURNAL_SHOWN = 10;
 var STATUS = { open: "todo", "in-progress": "inProgress", done: "done", "wont-do": "cancelled" };
 var FIELDS = ["title", "status", "place", "date", "due", "time", "section", "part", "labels", "projects", "description", "subtasks", "collapsed", "nextStep"];
 var NOT_ALLOWED = {
-  postpone: "a done task is not moved: reopen it first",
-  subtask: "a subtask stands under its task: move or section the task, or name the task",
+  move: "a subtask stands under its task, a closed task lies in Done: name the task, or reopen it first",
   removeDue: "the task has no due date the core takes off (today's stays)",
   setProject: "a subtask's projects are its task's: assign the task",
   firstStep: "a closed task gets no first step",
   fold: "a task without an open subtask has nothing to fold",
-  open: "the task is closed: reopen it first",
-  folder: "a folder only holds projects: no task is given one",
-  done: "a task in Done has no section"
+  annotate: "the task is closed: reopen it first",
+  folder: "a folder only holds projects: no task is given one"
 };
 var NOTHING = {
   same: "nothing to write: the task already is so"
@@ -7096,15 +7087,15 @@ var AgentWrites = class {
         await this.describe(key, { kind: "own", markdown: step.markdown ?? step.text ?? "" });
         return void 0;
       case "note":
-        if (!item2.open) throw notAllowed("open");
+        if (!item2.can.annotate) throw notAllowed("annotate");
         await this.describe(key, { kind: "point", text: this.typed(step.text) });
         return void 0;
       case "context":
-        if (!item2.open) throw notAllowed("open");
+        if (!item2.can.annotate) throw notAllowed("annotate");
         await this.describe(key, { kind: "context", text: this.typed(step.text) });
         return void 0;
       case "trace":
-        if (!item2.open) throw notAllowed("open");
+        if (!item2.can.annotate) throw notAllowed("annotate");
         await this.describe(key, { kind: "trace", ...step.dialog !== void 0 && { dialog: step.dialog }, ...step.result !== void 0 && { result: step.result }, ...step.stopped !== void 0 && { stopped: step.stopped } });
         return void 0;
       default:
@@ -7116,8 +7107,7 @@ var AgentWrites = class {
   }
   /** A list (Pick a date's list tiles) or a day (Today, Tomorrow, Pick a date); with a section, into that section's end. */
   async move(step, item2) {
-    if (item2.isSubtask) throw notAllowed("subtask");
-    if (!item2.can.postpone) throw notAllowed("postpone");
+    if (!item2.can.move) throw notAllowed("move");
     if (step.to === void 0) throw new AgentError("badArgument", "move takes a place: inbox, backlog, soon, soon-far, soon-near or a day");
     const place = await this.placeNamed(step.to);
     const key = item2.key;
@@ -7136,7 +7126,6 @@ var AgentWrites = class {
   async time(step, item2) {
     const time = (step.time ?? step.text ?? "").trim();
     if (time === "none") {
-      if (item2.slot === null) return "the task is on no time already";
       await this.s.tasks.clearSlot(item2.key);
       return void 0;
     }
@@ -7147,8 +7136,7 @@ var AgentWrites = class {
   }
   /** Into a section of its own list, or out of every section (`none`); a name the list lacks only with `new`. */
   async section(step, item2) {
-    if (item2.isSubtask) throw notAllowed("subtask");
-    if (item2.list === "done") throw notAllowed("done");
+    if (!item2.can.move) throw notAllowed("move");
     const list = item2.list;
     const name = (step.name ?? step.text ?? "").trim();
     if (name === "") throw new AgentError("blank", "section takes a name, or none");
@@ -9672,7 +9660,7 @@ var AgentReads = class {
       part: mapNull(this.s.tasks.soonPart(item2), (part2) => this.s.tasks.listName(part2)),
       projects: item2.projects.map((project) => project.name),
       nextStep: mapNull(step, (s) => ({ ref: this.book.refOf(s.key), title: s.title, path: pathTo(item2.subtasks, s.id) })),
-      meta: item2.open ? this.joined.get(ref) : void 0
+      meta: this.joined.get(ref)
     });
   }
   /**
@@ -9750,7 +9738,7 @@ var AgentReads = class {
     if (screen.missing) throw new AgentError("tasksFileMissing", `no tasks file at ${JSON.stringify(this.s.screenSettings.get().tasksFile)} in the vault`);
     const placed2 = await this.s.tasks.openTasks();
     const open = placed2.map((t) => t.item);
-    this.book = new RefBook(everyTask([...open, ...screen.done]).map((item2) => item2.key));
+    this.book = new RefBook(readTasks([...open, ...screen.done]));
     this.joined = /* @__PURE__ */ new Map();
     const meta2 = await this.metaFile();
     if (meta2 !== null) this.joined = new AgentMeta(meta2, this.s.titleKey).joined(placed2.map(({ item: item2, place }) => this.wire(item2, place)));
@@ -9772,8 +9760,8 @@ function withoutRefs(task) {
     subtasks: subtasks?.map(withoutRefs)
   });
 }
-function everyTask(items) {
-  return items.flatMap((item2) => [item2, ...everyTask(item2.allSubtasks)]);
+function readTasks(items, parents = []) {
+  return items.flatMap((item2) => [{ key: item2.key, parents }, ...readTasks(item2.allSubtasks, [...parents, item2.key.raw])]);
 }
 function pathTo(subtasks, id) {
   for (const sub of subtasks) {
