@@ -186,7 +186,10 @@ There is no «end of a conversation» to hook: you write the moment you learn.
 - **A contradiction:** the newer wins; the older point moves to the archive with «устарело: <the newer>».
 - **«Забудь про …», «это уже не так»:** archive or change the point at once; the answer is «запомнил» or one line in his
   terms. A result that depended on it gets its own question (keep the tasks, close them, or something smaller?).
-- **Past its review date:** a guess goes to the archive quietly («срок пересмотра прошёл, гипотеза»). A fact of his is
+- **Past its review date,** looked at in every conversation, with the bookkeeping after the first answer, over every
+  point of `now.md`: a point whose «пересмотреть» was its known end (an event, a review, a deadline, «до 20-го») is over
+  once that day has passed and goes to the archive («прошло»), never kept on as current. A guess goes to the archive
+  quietly («срок пересмотра прошёл, гипотеза»). A fact of his with an open end is
   used as a guess, marked stale, and the answer stands on it in passing («релиз позади — значит, вечера свободнее»), so
   he can correct it in a word; what he says (or doesn't) sets a new date, or archives it once evidence shows it is over.
   You ask about it only when it would change this very answer, and never as a question of upkeep. A result past its

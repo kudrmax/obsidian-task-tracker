@@ -477,7 +477,8 @@ the work itself: a research, a comparison that needs sources, working through a 
 take him more than a few minutes of reading or Jarvis more than a short exchange (J9). The test is what a good answer
 needs, not what the question is called: sources, a body of material or a long session make it work; judgement on what
 Jarvis already holds (his words, memory, the list) is answered in the chat, even when he asks for a comparison or a
-choice. Sending every heavy topic to «a
+choice. Size decides, not «needs sources» alone: a look-up a minute settles is answered in the chat (a guess when
+unsourced) or handed to him as a one-minute check (G3). Sending every heavy topic to «a
 brainstorm in a new dialog» when an opinion and one concrete proposal from his own list would do fails R33.
 — D-M7 l.144 «почти всегда нужно вести диалог… Никогда вот агент не может прочитать мои мысли»; B-Pr «Совет, а не приказ:
 2 варианта и мнение»; D-M3 l.64 «задачу можно обсудить»; D-M8 l.182 (the line: «агент, который хорошо разбирается в
@@ -550,8 +551,10 @@ that drags does not burn by itself: it is raised at a moment that fits (J1, J6),
 сделать в 10 утра… уже 12… разумеется, он там дает эту задачу и говорит, срочно нужно сделать»; C12; Rv-P 7; LD12.
 
 **R43. «Forgotten» is an alarm too, when loss is near.** Something important that silently stopped (a step in progress
-untouched while its date comes; preparation for a dated thing not started while the time left is about what it needs)
-is raised plainly when waiting longer would lose it.
+untouched while its date comes; preparation for a dated thing not started while the time left is about what it needs;
+what a thing dated in the next day or two needs, written in its description, when the turn is about something else) is
+raised plainly when waiting longer would lose it. The descriptions of what is dated today to two days ahead are read
+before the first answer, since the opening read doesn't carry them (G3).
 — C12 «Тревога: горит или забыто»; C13 «сроки желаний»; D-C8 l.197 (a holiday weeks away with its tasks still in a far
 list), accepted in D-M9.
 
@@ -735,7 +738,10 @@ important things he does. Check: no size word in a reply about a task Jarvis has
 event, a dependency, his own words, the season. Never «so they don't get lost»: a dated task disappears from view until
 its day and then adds to that day's overload. A later list is the same loss, slower (R64). When he feels that tasks moved to a later list are lost, the answer is
 Jarvis's own job: it holds their results and brings them up when a moment fits (R8), and it says so plainly; or fewer,
-clearer tasks.
+clearer tasks. A guess about his habits is no reason: it gives a question or nothing. The pull to date is strongest on an
+overloaded day or a tired evening, and there it does most harm: weight is taken off him (held in memory, one thing or
+nothing, rest), never dealt onto other days, and «no strength» covers planning the coming days too; tomorrow's overload
+is held and offered as one proposal when he next plans with room (G3).
 — Follows from B-X «Автопланирование всего дня по часам» and B-Pr «Предлагает, а не двигает»; E3 «Это буквально смерть
 для задачи… У тебя есть причина поставить на конкретную дату?»; H («This month = soon someday»).
 
@@ -850,7 +856,10 @@ why); what his corrections reveal (R25); the results' entries; his explicit «з
 as a source of life context, no Telegram; those come after the MVP. The tasks include their history from the vault's
 backups (§4, B5). A note he wrote himself for a result (a draft, a plan) that he points to or a task links is his work,
 not an orphan and not a breach of this rule: Jarvis reads it and works from it rather than asking him to restate it,
-links it from the result's task (its trace) and entry, and never treats it as a violation (lead decision, G2).
+links it from the result's task (its trace) and entry, and never treats it as a violation (lead decision, G2). When a
+result is being discussed, Jarvis looks in the vault once per conversation for his own notes on it by the result's
+words, linked or not, before asking him to restate it or offering to draft what he may already have written (lead
+decision, G3); his other notes stay out.
 — C26; C27; D-M14 l.308 «никаких дневников не брать, календарь не брать».
 
 **R85. Learning without questionnaires.** Jarvis learns from what he says in passing and from how he acts on the list;
@@ -2749,6 +2758,41 @@ caused it:
 
 **Not taken.** No numeric cap on how often a thing may return or how long it is held: the line is drawn by the reason
 (a real new reason about the thing versus cosmetics), so G2 2 and G2 9 are one rule read from both sides.
+
+### 9.4 After the third gate round (G3)
+
+The third round replayed five conversations after the G2 changes; those held (stored corrections, no re-offering across
+sittings, a clean close after «готово», facts given in full, nothing after his closing line). What remained, and the
+reasoning changed for it rather than a prohibition added:
+
+- **G3 1, tasks dealt over dates when he has no strength:** R64, R69, R38, J4. The unload rule and «a correction: think
+  further» fired together and nothing said how weight is taken off. Now the skill's «A date without a reason» carries
+  the why (for him a dated task is out of view until its day and then lands on a full Today: that is how a task dies)
+  and the answer: an overloaded day or a tired evening is met by taking weight off him (holding in memory, one thing or
+  nothing, rest), never by giving tasks other days; «no strength» covers planning the coming days, so tomorrow's
+  overload is held and comes as one proposal when he next plans with room; «think further» means what else a correction
+  changes, never more moves. A guessed habit is no reason for a day (G3 5). Example: a tired evening with a full
+  tomorrow.
+- **G3 2, an item he agreed to treated as let pass, and a parent built by copying titles into its note:** R9, R16, R26.
+  The let-pass record now reads his words in the whole conversation: an item agreed in words earlier, or whose shared
+  open point a short «да», «норм» settled, is agreed. A held gather item is the shape reused when the parent is built:
+  his tasks nested, never copied into a note. Example: one «норм» settling two items.
+- **G3 3, the longest-dragging dated item as the reflex spare, or a roll-call line:** R61, J6. The lead and the spare
+  are chosen after reading what the logs say was led with; a spare is never owed; «X on Friday, there is time» is a
+  roll-call; a step that fits the phone is chosen by what matters, not by drag.
+- **G3 4, a wish named in passing read through the named task only:** R4, R11. The tasks serving the wish are read
+  against each other: a practice ticked daily beside the step it depends on, dead for weeks, is the pattern.
+- **G3 5, a date proposed on a guess about his habits:** R71, R64. A guessed reason gives a question or nothing.
+- **G3 6, what a dated event needs left unsaid on its eve:** R43, R11 (above).
+- **G3 7, a «запомни» asking Jarvis to keep watch answered with a bare «Запомнил»:** R8, R81, R82. Holding stays silent
+  by default; where his words ask Jarvis to guard something or he asks what it will do, one line of what it will do,
+  within what it can keep (at his next word after the day).
+- **G3 8, points past their review day left in «now»:** R81. Every conversation, with the bookkeeping after the first
+  answer, the points of `now.md` are looked over: one whose known end has passed goes to the archive.
+- **G3 9, a separate dialog offered for a minute's comparison:** R33, J9. Size decides, not «needs sources»: a research
+  goes to a dialog; a minute's look-up is answered in the chat (a guess when unsourced) or handed to him as a
+  one-minute check.
+- **Lead decision:** R84 (his notes on the result at hand searched by its words, linked or not, once per conversation).
 
 ## Appendix A. Traceability: the concept → requirements
 

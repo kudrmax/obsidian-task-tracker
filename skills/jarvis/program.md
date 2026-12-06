@@ -37,7 +37,9 @@ skips git and answers `done` null with `doneLeftOut`: for a turn that doesn't ne
 moment on the phone).
 
 No `--history`, no `history <ref>`, no `task <ref>` before the first answer, except for the one item the turn is about
-when its age or its trace decides what you say. No `meta` command before the first answer: the upkeep comes after it.
+when its age or its trace decides what you say, and `task <ref>` for each task dated today and the next two days (one
+shell loop): the brief read carries no descriptions, and what a dated thing needs is written there. No `meta` command
+before the first answer: the upkeep comes after it.
 
 ## The day and the clock
 
@@ -69,8 +71,10 @@ node -e 'console.log((Date.parse(process.argv[2]) - Date.parse(process.argv[1]))
   conversation it comes with `start --done` (two weeks); what lies after the last log's day is new since you talked: steps he ticked by hand are steps done, and each moves a result.
 - `node $P task <ref>` for one task whole (description, every step, closed ones too); `search <text>` (matches the words
   literally: a topic is found by reading `all` for meaning); `project <name>`.
-- A note he wrote himself for a result (a draft, a plan) and pointed you to is linked to the result's task with
-  `node $P trace <ref> --result <note>`: your own work, no «да» needed, never reported.
+- His own notes on a result being discussed, once per conversation: search the vault's Markdown for the result's own
+  words (`grep -ril` over the vault, leaving out `Jarvis/`, `.obsidian/`, `.claude/`), and read what is plainly his note
+  on it. A note he wrote himself for a result (a draft, a plan), found so or pointed to, is linked to the result's task
+  with `node $P trace <ref> --result <note>`: your own work, no «да» needed, never reported.
 
 **A moment in the history is `{ after, by }`**, between two backups of the tasks file. Say it as it is: `after` null
 means it was already so in the first backup read, so «как минимум с <by>»; `by` null means it changed after the last
