@@ -87,6 +87,35 @@ describe("start", () => {
 		expect(snapshotOf(bare)).toEqual(bareBefore);
 	});
 
+	it("answers near: the open tasks of today, tomorrow and the day after, and Today's list, each whole as task <ref> gives it", { timeout: READS_MS }, async () => {
+		const vault = vaultWithMemory();
+		const before = snapshotOf(vault);
+		const { answer, code } = await run(vault, ["start"]);
+		expect(code).toBe(0);
+		expect(answer.near.dates).toEqual([T, "2026-11-19", "2026-11-20"]);
+		const all = (await run(vault, ["all"])).answer;
+		const expected = all.tasks.filter((t: { place: string; date?: string }) => t.place === "today" || (t.date !== undefined && answer.near.dates.includes(t.date)));
+		expect(answer.near.tasks.map((t: { ref: string }) => t.ref)).toEqual(expected.map((t: { ref: string }) => t.ref));
+		const titles = answer.near.tasks.map((t: { title: string }) => t.title);
+		expect(titles).toEqual(expect.arrayContaining(["Standup", "Write report", "Prepare talk", "Water plants"]));
+		expect(titles).not.toContain("Saturday thing");
+		expect(titles).not.toContain("Undated");
+		expect(titles).not.toContain("Someday");
+		for (const task of answer.near.tasks) expect(task).toEqual((await run(vault, ["task", task.ref])).answer.task);
+		const report = answer.near.tasks.find((t: { title: string }) => t.title === "Write report");
+		expect(report.description).toBe("Keep it short.");
+		const talk = answer.near.tasks.find((t: { title: string }) => t.title === "Prepare talk");
+		expect(talk.subtasks.map((s: { title: string }) => s.title)).toEqual(["Slides", "Book room"]);
+		expect(snapshotOf(vault)).toEqual(before);
+	});
+
+	it("says in its help that near carries the descriptions and steps", { timeout: READS_MS }, async () => {
+		const help = (await run(makeVault(), ["help"])).answer;
+		const start = help.commands.find((c: { command: string }) => c.command.startsWith("start"));
+		expect(start.answers).toMatch(/near/);
+		expect(start.answers).toMatch(/description/);
+	});
+
 	it("takes no words and no other option", { timeout: READS_MS }, async () => {
 		const vault = makeVault();
 		expect((await run(vault, ["start", "now"])).answer).toMatchObject({ error: { code: "badArgument" } });

@@ -9624,6 +9624,7 @@ var REMINDER = { live: "lockScreen", notification: "notification", alarm: "alarm
 var WIRE_PLACE = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soon", soonNear: "soon", today: "today", day: "day", done: "done" };
 var SEARCH_LIST = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soon", soonNear: "soon", now: "today", done: "done" };
 var DAYS_IN_WEEK2 = 7;
+var NEAR_DAYS = 3;
 var DAY_MS2 = 24 * 60 * 60 * 1e3;
 var MOST_DAYS = 62;
 var HISTORY_DAYS = 60;
@@ -9690,6 +9691,17 @@ var AgentReads = class {
     await this.needFile(filter.brief, filter.history);
     const open = await this.s.tasks.openTasks(await this.nodeOf(filter));
     return { tasks: open.map(({ item: item2, place }) => this.wire(item2, place)), ...this.withHistory && { historySource: this.histories.source } };
+  }
+  /**
+   * The near tasks for `start`: every open task whose place is today's list or a day of the next `NEAR_DAYS` from today,
+   * in `all`'s order, each whole as `task` answers it, so an assistant needs no `task` call per task before its first reply.
+   */
+  async near() {
+    await this.needFile();
+    const dates = this.s.days.days(this.s.days.today(), NEAR_DAYS);
+    const open = await this.s.tasks.openTasks();
+    const near = open.filter(({ place }) => place.kind === "today" || "date" in place && dates.includes(place.date));
+    return { dates, tasks: near.map(({ item: item2, place }) => this.whole(item2, place)) };
   }
   /**
    * One task's history from the vault's saved versions (its hourly backups) and the file as it stands: since when it is
@@ -10138,7 +10150,7 @@ function pathTo(subtasks, id) {
 var HELP_COMMANDS = [
   {
     command: "start [--done]",
-    answers: "the opening read of a conversation in one answer, fast (no git): date and now (the plugin's day and the moment), today (as today --brief), all (as all --brief), memory: Jarvis's files in the vault's Jarvis/ as text, folder (false: no Jarvis/ yet, the first run), profile, now, archive (null when missing), log (the newest file of Jarvis/log/: name and text; null without one), earlierLogs (the other logs of the 14 days before date, newest first); done: null with doneLeftOut saying why (the closed tasks' dates come from git); --done: done as done --since -14 --limit 200 answers it (reads git, about a second or more). Writes nothing"
+    answers: "the opening read of a conversation in one answer, fast (no git): date and now (the plugin's day and the moment), today (as today --brief), all (as all --brief), near: dates (today, tomorrow, the day after) and tasks, every open task dated on one of them or in Today's list, each whole as task <ref> gives it, its full description and every step included (no task call needed before a first reply); memory: Jarvis's files in the vault's Jarvis/ as text, folder (false: no Jarvis/ yet, the first run), profile, now, archive (null when missing), log (the newest file of Jarvis/log/: name and text; null without one), earlierLogs (the other logs of the 14 days before date, newest first); done: null with doneLeftOut saying why (the closed tasks' dates come from git); --done: done as done --since -14 --limit 200 answers it (reads git, about a second or more). Writes nothing"
   },
   { command: "today", answers: "the day as Max sees it at Now–calendar: the day's list in its sections, the timeline, the day's meetings" },
   { command: "day <date>", answers: "the same for one day; <date>: YYYY-MM-DD, today, tomorrow, yesterday, +N, -N" },
@@ -14449,8 +14461,9 @@ async function answer(program, p) {
 async function start(program, withDone) {
   const today = await program.reads.today({ brief: true });
   const all2 = await program.reads.all({ brief: true });
+  const near = await program.reads.near();
   const done = withDone ? await program.reads.done({ since: `-${START_DAYS}`, limit: START_DONE_LIMIT }) : null;
-  return { date: today.date, now: today.now, today, all: all2, done, ...done === null && { doneLeftOut: DONE_LEFT_OUT }, memory: await program.memory(today.date) };
+  return { date: today.date, now: today.now, today, all: all2, near, done, ...done === null && { doneLeftOut: DONE_LEFT_OUT }, memory: await program.memory(today.date) };
 }
 async function meta(program, p) {
   const [sub, ...rest] = p.words;
