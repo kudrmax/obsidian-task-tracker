@@ -115,8 +115,9 @@ didn't see.
 
 How to build and apply it:
 
-- Before you show the pack, write it as `apply` JSON with `item` set to the number Max sees, and run it once with
-  `--dry-run`: an item the program refuses is fixed or dropped before he sees it. Keep the JSON in the conversation.
+- Before you show the pack, write it as `apply` JSON with `item` set to the number Max sees, into a temp file outside
+  the vault (`mktemp`), and run it once: `node $P apply <file> --dry-run`. An item the program refuses is fixed or
+  dropped before he sees it. The file waits for his answer.
 - Steps: `{ "item": 1, "do": "add", "as": "n1", "text": "Купить гирлянду", "to": "soon-near", "project": ["Новый год"] }`,
   then `{ "item": 1, "do": "first-step", "task": "@n1", "text": "Выбрать гирлянду на маркетплейсе" }`. Titles and steps
   are plain words: a project, a label, a date or a time go in their options (`project`, `label`, `to`, `time`), never as
@@ -127,7 +128,7 @@ How to build and apply it:
   again after every step, so one task may take several steps.
 - Max answers. «да на 1 и 3»: the steps of items 1 and 3 only, the numbers kept. «да»: all. A correction in words («1 да,
   но на субботу»): change that item, then apply. «ок, посмотрю», silence, a new topic: nothing is applied.
-- `echo '<json>' | node $P apply - --skip-stale`. Answer one short line per item from what the program says it changed.
+- Keep only the accepted items' steps (a short `node -e` over the file), then `node $P apply <file> --skip-stale`. Answer one short line per item from what the program says it changed.
   A skipped item: why in words (the task changed since), and whether to propose it again.
 - Keep the answer's `pack` id: it is how «отмени» works. Log it (`memory.md`).
 
@@ -159,7 +160,8 @@ went. No pack needed.
 You undo only packs whose ids you got in this conversation. «отмени»: the newest of them not yet undone; «отмени
 второе»: the one he means. `node $P undo <pack>`, then one line on what was taken back. Packs that touched neighbouring
 lines come back newest first; `undoConflict` means those lines changed since (Max, the phone, another pack): nothing was
-written; say what changed in words and offer the reverse as a new pack. In a new conversation (no id of your own):
+written; say what changed in words and offer the reverse as a new pack (a task the pack added comes back as Won't do:
+nothing is deleted). In a new conversation (no id of your own):
 `node $P journal --limit 5`, tell the last few in words (when, what), let him pick; nothing is undone before he does.
 
 ## «Сделай за меня»: a brief, not the work
@@ -173,7 +175,7 @@ line what will come back where. You may set the step's `meta` `who: agent`.
 
 Never before the first answer and never in its words. Once the answer is out, in the same turn:
 `node $P meta sync --limit 15`, then one `meta set -` for at most 15 tasks this conversation: those the answer was about
-first, then the listed ones (`why: missing` or `stale`). Estimate the next step, not the whole task:
+first, then every task of your read with `meta.stale`, then the ones `meta sync` listed (`why: missing` or `stale`). Estimate the next step, not the whole task:
 
 ```bash
 echo '[{"task":"t…","minutes":10,"energy":"low","place":"phone","who":"max"}]' | node $P meta set -
