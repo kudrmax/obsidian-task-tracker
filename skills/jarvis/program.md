@@ -16,6 +16,22 @@ The program is the same on the Mac and wherever else the vault is reachable with
 shell, or no Node, or the vault isn't there, say in one line that the vault can't be read from this dialog; don't send
 him to a particular machine.
 
+## Starting a conversation
+
+The first answer waits on these reads, so make them all at once, as parallel calls or one shell line, never one after
+another with thinking in between:
+
+```bash
+P=.claude/skills/obsidian-task-calendar/obsidian-task-calendar.mjs
+node $P today --brief; node $P all --brief; node $P done --since -14 --limit 200
+```
+
+beside reading `Jarvis/profile.md`, `Jarvis/now.md`, `Jarvis/archive.md` and the last two weeks of `Jarvis/log/` (one
+`cat` of them is fine). `done` covers the same two weeks as the logs, so it needs no log read first; what was closed
+since your last talk is what lies after the last log's day. That is the whole picture for the first answer. No
+`--history`, no `history <ref>`, no `task <ref>` before it, except for the one item the turn is about when its age or
+its trace decides what you say. No `meta` command before the first answer: the upkeep comes after it.
+
 ## The day and the clock
 
 There is one day, the plugin's: `date` of `today`. Logs, «с», «пересмотреть» and every count use it, never the system's
@@ -85,14 +101,17 @@ Everything that needs his «да» is shown as one numbered list at the end of t
   `time`), never as marks in the text. Places: `inbox`, `backlog`, `soon-near` (This week), `soon-far` (This month),
   `today`, a date. A task on a time can't go to a list: `time … none` first, in the same item.
 - There is no delete: a deletion he agreed to is `status … wont-do`, and the item says so.
-- His answer: «да на 1 и 3» applies those items only, the numbers kept; «да» all; a correction in words («1 да, но на
-  субботу») changes that item, then it is applied; an answer that settles every item (a yes, a no or a correction for
-  each) is applied at once, with no second «да». «Ок, посмотрю», silence or a new topic applies nothing.
-- Keep the accepted items' steps (a short `node -e` over the file), then `node $P apply "$F" --skip-stale`; tell what
-  changed, one line per item, from the answer; a skipped item: why (the task changed since). Log the answer's `pack` id:
-  «отмени» needs it. Then read the list again before saying anything more about it.
-- The file lives for this conversation only: a new dialog never looks for it; an unanswered pack has lapsed, and what
-  was in it comes back, if at all, by the rule of judgement J1.
+- His answer: «да на 1 и 3» applies those items only, the numbers kept; «да» all; a short «ок», «давай», «го» to an
+  offer of one thing is «да»; a correction in words («1 да, но на субботу») changes that item, then it is applied; an
+  answer that settles every item (a yes, a no or a correction for each) is applied at once, with no second «да». «Ок,
+  посмотрю», «потом», silence or a new topic applies nothing.
+- Keep the accepted items' steps (a short `node -e` over the file), then `node $P apply "$F" --skip-stale`. Don't read
+  the applied items back: say in a line what it changes for his result (or «готово»), and name only a skipped item and
+  why (the task changed since). Log the answer's `pack` id: «отмени» needs it. Then read the list again before saying
+  anything more about it.
+- A pack he let pass (answered about something else, or not at all) is not shown again, in this conversation or the
+  next: log it as let pass, and its items come back, if at all, one at a time by the rule of judgement J1. The file
+  lives for this conversation only: a new dialog never looks for it.
 
 A direct request («закрой X», «перенеси X на пятницу», «запиши: …», «я уже купил X») is written at once, by its own
 command (`status`, `move`, `add`) or, when there are several, one `apply` of them that he doesn't need to see first; it
@@ -120,9 +139,10 @@ much energy, where it can be done, who does it. They are yours: never on the car
 оценке…»), never a reason you give; they help you choose and order, nothing more. A guess is never evidence of size:
 «мелочь» never comes from metadata.
 
-Once per conversation, after your first full answer and never in its words (nor in any later one: metadata is never
+Once per conversation, after your first full answer is written out to him (never before it: he would wait on it) and never in its words (nor in any later one: metadata is never
 mentioned to him): `node $P meta sync` (it registers the open tasks, and names `duplicates`, titles two open tasks
-share, which take no estimate), then one `meta set -` for up to 15 tasks it lists, in its order, the tasks your answer
+share, which take no estimate: usually a hand capture of a task he already had. That is bookkeeping, not a finding for
+his reply: such a capture is merged into its twin when the twin comes up, `SKILL.md`, «The hand layer is his»), then one `meta set -` for up to 15 tasks it lists, in its order, the tasks your answer
 named first:
 
 ```bash

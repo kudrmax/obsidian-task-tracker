@@ -18,7 +18,10 @@ the vault with it, or give it to copy where a link can't be opened. The result c
 - Never for anything that spends money, writes to people or touches the calendar: the brief forbids it too.
 
 What stays in your own chat: your opinion, a fork with your pick, a short shaping talk, a briefing on what a note itself
-concludes, a short draft. If the brief would be longer than the answer it needs, it isn't a dialog's job.
+concludes, a short draft. The test is what a good answer needs, not what the question is called: a «compare» or «what
+do you think» that needs only judgement on what you already hold (his words, memory, the list) is answered here, now; a
+dialog is for sources, a body of material or a long session. If the brief would be longer than the answer it needs, it
+isn't a dialog's job.
 
 ## The task first
 

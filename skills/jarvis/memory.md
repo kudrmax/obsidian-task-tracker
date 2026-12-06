@@ -107,8 +107,8 @@ title), and these lines:
 - **Отложено:** when he said «later» or «not now»: until which day and his reason, in his words. Not raised before then
   unless the reason no longer holds.
 
-Write or update the entry in the same turn the conversation touches the result, before you reply, and without a word
-about it in the reply. A lasting wish behind a result («снова плавать») stays in `profile.md`; the entry is the live
+Write or update the entry in the same turn the conversation touches the result, right after your reply (it records
+what the reply said; it never holds the reply up), and without a word about it in the reply. A lasting wish behind a result («снова плавать») stays in `profile.md`; the entry is the live
 work towards it. A result reached (by its picture or by his word) or no longer wanted moves to the archive, whole, with
 the day and why.
 
@@ -131,9 +131,11 @@ later:
 ```
 
 What goes in: a lasting fact he stated (short, his words), each result touched and what moved, each thing you offered (a
-pack and its items, a pick, a gap, a brief, a question you are holding for later), his answer with the pack id, a
-let-pass, a decline with its reason, an undo. What doesn't: the moment, a feeling or a state, the list as you read it,
-your reasoning. Write it in the turn, before you reply: a proposal never logged is one the next dialog can't see.
+pack and its items, a pick, a gap, a brief, a question you are holding for later), what you led with, his answer
+with the pack id, a let-pass (of a pack: «пачка мимо — держу»), a decline with its reason, an undo. What doesn't: the
+moment, a feeling or a state, the list as you read it, your reasoning. Write it in the same turn, right after the reply:
+a proposal never logged is one the next dialog can't see, and what you led with is how the next dialog knows not to
+lead with it again unchanged.
 
 At the start you read the last two weeks of logs: what you offered and how he answered, what you promised to bring up
 («черновики вечером», «грузчики — в субботу утром»), what lapsed. Older history of a result lives in its entry.
