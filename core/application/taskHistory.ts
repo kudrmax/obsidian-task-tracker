@@ -1,0 +1,145 @@
+import { isOpen, type LocalDate, type Slot } from "../domain/Task";
+import { matchLines } from "../domain/LineMatch";
+import { flatten } from "../domain/TaskDocument";
+import type { FileVersion } from "./agent/conflictWire";
+import type { Between, HistoryRules, TaskHistory } from "./agent/historyWire";
+import { parseText } from "./documentText";
+import { pair, type Unit, unitOf } from "./syncConflicts";
+import type { TaskRules } from "./TaskRules";
+
+/** A task as one version has it: open or closed, its plan, on which day of the version. */
+interface State {
+	readonly at: Date;
+	readonly saved: boolean;
+	readonly day: LocalDate;
+	readonly open: boolean;
+	readonly due: LocalDate | null;
+	readonly slot: Slot | null;
+	readonly today: boolean;
+}
+
+/** One task's life through the versions, as it is gathered. */
+interface Life {
+	since: Between;
+	closed: Between | null;
+	slotPassed: number;
+	firstPlanned: LocalDate | null;
+	/** The days it stood open on the day's list. */
+	readonly onToday: Set<LocalDate>;
+	/** The last day it was open. */
+	lastOpen: LocalDate | null;
+	last: State | null;
+}
+
+/**
+ * The tasks' histories over the tasks file's saved versions (the vault's hourly backups): each version read raw, as it was
+ * saved (never tidied for another day), its tasks and subtasks paired with the version before by the very rule that pairs
+ * a conflict copy with its base (`pair`): the same state, then the same title, then a line edited in place. A task the
+ * pairing loses (a title rewritten by hand while it moved) starts a new life there: an honest limit, never a guess.
+ */
+export class TaskHistories implements HistoryRules {
+	constructor(private readonly rules: TaskRules) {}
+
+	histories(versions: readonly FileVersion[], now: FileVersion): ReadonlyMap<number, TaskHistory> {
+		const { settings, boundary } = this.rules.moment();
+		const all = [...versions.map((v) => ({ ...v, saved: true })), { ...now, saved: false }];
+		let units: readonly Unit[] = [];
+		let lives: Life[] = [];
+		let text: string | null = null;
+		let at: Date | null = null;
+		for (const version of all) {
+			const day = boundary.dayOf(version.at);
+			const same = version.text === text;
+			const next = same ? units : flatten(parseText(version.text, settings).allTasks()).map((entry) => unitOf(entry, day));
+			const paired = same || text === null ? null : outlinePaired(units, text, next, version.text, pair(units, next));
+			const byUnit = new Map<Unit, Life>(units.map((u, i) => [u, lives[i]]));
+			const from = new Map<Unit, Unit>([...(paired ?? [])].map(([one, two]) => [two, one]));
+			const nextLives = next.map((unit, i): Life => {
+				if (same) return lives[i];
+				const before = from.get(unit);
+				return (before && byUnit.get(before)) ?? { since: { after: at, by: version.saved ? version.at : null }, closed: null, slotPassed: 0, firstPlanned: null, onToday: new Set(), lastOpen: null, last: null };
+			});
+			next.forEach((unit, i) => live(nextLives[i], stateOf(unit, version, day, boundary.dayOfSlot.bind(boundary))));
+			units = next;
+			lives = nextLives;
+			text = version.text;
+			at = version.saved ? version.at : at;
+		}
+		const today = boundary.dayOf(now.at);
+		const histories = new Map<number, TaskHistory>();
+		units.forEach((unit, i) => {
+			const line = Number(unit.entry.id.slice(1));
+			const life = lives[i];
+			const rolledDays = [...life.onToday].filter((d) => d < today && life.lastOpen !== null && d < life.lastOpen).sort();
+			histories.set(line, { since: life.since, rolledDays, slotPassed: life.slotPassed, closed: life.last?.open === false ? life.closed : null, firstPlanned: life.firstPlanned });
+		});
+		return histories;
+	}
+}
+
+/**
+ * The pairs `pair` found, and then, among the tasks it left, the ones the ordered diff of the two outlines (the headings
+ * and the task lines) keeps in place or edits in place, as the tasks' identity carries a line changed elsewhere
+ * (`TaskIdentity`): a title rewritten while another task was added elsewhere in the file.
+ */
+function outlinePaired(one: readonly Unit[], oneText: string, two: readonly Unit[], twoText: string, pairs: ReadonlyMap<Unit, Unit>): ReadonlyMap<Unit, Unit> {
+	const taken = new Set(pairs.values());
+	const a = outline(one, oneText);
+	const b = outline(two, twoText);
+	const free = (x: number, y: number) => {
+		const u = a[x].unit;
+		const v = b[y].unit;
+		return u === null ? v === null : v !== null && !pairs.has(u) && !taken.has(v);
+	};
+	const all = new Map(pairs);
+	for (const [x, y] of matchLines(
+		a.map((l) => l.raw),
+		b.map((l) => l.raw),
+		free,
+	)) {
+		const u = a[x].unit;
+		const v = b[y].unit;
+		if (u !== null && v !== null && free(x, y)) {
+			all.set(u, v);
+			taken.add(v);
+		}
+	}
+	return all;
+}
+
+/** A text's headings and task lines in order, each task line with its unit. */
+function outline(units: readonly Unit[], text: string): { readonly raw: string; readonly unit: Unit | null }[] {
+	const byLine = new Map(units.map((u) => [Number(u.entry.id.slice(1)), u]));
+	return text.split(/\r?\n/).flatMap((raw, line): { readonly raw: string; readonly unit: Unit | null }[] => {
+		const unit = byLine.get(line);
+		if (unit !== undefined) return [{ raw, unit }];
+		return raw.startsWith("#") ? [{ raw, unit: null }] : [];
+	});
+}
+
+function stateOf(unit: Unit, version: FileVersion & { readonly saved: boolean }, day: LocalDate, dayOfSlot: (slot: Slot) => LocalDate): State {
+	const { task, section } = unit.entry;
+	const open = isOpen(task.status);
+	const slotDay = task.slot === null ? null : dayOfSlot(task.slot);
+	const today = open && (section === "now" || (task.dueDate !== null && task.dueDate <= day) || (slotDay !== null && slotDay <= day));
+	return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today };
+}
+
+/** The version's state of the task taken into its life: a close, a reopen, a time that passed, a day on the day's list. */
+function live(life: Life, state: State): void {
+	const last = life.last;
+	const by = state.saved ? state.at : null;
+	if (last !== null && last.open && !state.open) life.closed = { after: last.at, by };
+	if (last === null && !state.open) life.closed = { after: life.since.after, by };
+	if (state.open) life.closed = null;
+	if (last !== null && last.open && state.open && last.slot !== null && state.slot === null && slotDayBefore(last, state.day)) life.slotPassed++;
+	life.firstPlanned ??= state.due ?? state.slot?.date ?? null;
+	if (state.today) life.onToday.add(state.day);
+	if (state.open) life.lastOpen = state.day;
+	life.last = state;
+}
+
+/** The time the task had was on a day before `day`: the day's tidy took it away (`erasePastSlots`). */
+function slotDayBefore(last: State, day: LocalDate): boolean {
+	return last.slot !== null && last.slot.date < day;
+}

@@ -165,4 +165,36 @@ describe("meta", () => {
 		await run(vault, ["meta", "sync"]);
 		expect(existsSync(join(vault, "Jarvis", "meta.json"))).toBe(true);
 	});
+
+	it("unknown per field: kept as null, listed on reads, no longer missing for sync", async () => {
+		const vault = makeVault({ tasks: WRITE_TASKS });
+		const r = await tasks(vault);
+		await run(vault, ["meta", "set", r["Sort photos"].ref, "--minutes", "unknown", "--energy", "low", "--place", "unknown", "--who", "max"]);
+		expect(metaOf(vault).tasks["Sort photos"]).toMatchObject({ minutes: null, energy: "low", place: null, who: "max" });
+		expect((await tasks(vault))["Sort photos"].meta).toEqual({ energy: "low", who: "max", unknown: ["minutes", "place"], seen: "2026-11-18" });
+		const sync = await run(vault, ["meta", "sync", "--limit", "50"]);
+		expect(sync.answer.tasks.map((t: { title: string }) => t.title)).not.toContain("Sort photos");
+		const list = await run(vault, ["meta", "set", "-"], NOW, { stdin: JSON.stringify([{ task: r["Buy a gift"].ref, minutes: null, energy: "unknown" }]) });
+		expect(list.answer.tasks[0].meta).toMatchObject({ unknown: ["minutes", "energy"] });
+		expect((await run(vault, ["meta", "set", r["Sort photos"].ref, "--minutes", "lots"])).answer.error.code).toBe("badArgument");
+	});
+
+	it("a value Max gave is never replaced by a guess while fresh; his word replaces anything; a stale one may be guessed anew", async () => {
+		const vault = makeVault({ tasks: WRITE_TASKS });
+		const r = await tasks(vault);
+		await run(vault, ["meta", "set", r["Buy a gift"].ref, "--minutes", "40", "--by", "max"]);
+		const guess = await run(vault, ["meta", "set", r["Buy a gift"].ref, "--minutes", "10", "--energy", "low"]);
+		expect(guess.answer.tasks[0]).toMatchObject({ kept: ["minutes"], meta: { minutes: 40, energy: "low", byMax: ["minutes"] } });
+		expect(metaOf(vault).tasks["Buy a gift"].by).toEqual({ minutes: "max", energy: "jarvis" });
+		const word = await run(vault, ["meta", "set", r["Buy a gift"].ref, "--minutes", "unknown", "--by", "max"]);
+		expect(word.answer.tasks[0].meta).toMatchObject({ unknown: ["minutes"] });
+		await run(vault, ["meta", "set", r["Buy a gift"].ref, "--minutes", "40", "--by", "max"]);
+		await run(vault, ["first-step", r["Buy a gift"].ref, "Ask what she wants"]);
+		const fresh = await tasks(vault);
+		const anew = await run(vault, ["meta", "set", fresh["Buy a gift"].ref, "--minutes", "5"]);
+		expect(anew.answer.tasks[0].kept).toBeUndefined();
+		expect(anew.answer.tasks[0].meta).toMatchObject({ minutes: 5 });
+		expect((await run(vault, ["meta", "set", fresh["Buy a gift"].ref, "--minutes", "5", "--by", "someone"])).answer.error.code).toBe("badArgument");
+		expect((await run(vault, ["meta", "sync", "--by", "max"])).answer.error.code).toBe("badArgument");
+	});
 });

@@ -999,8 +999,8 @@ function escapeRegExp(s) {
 function labelsOfText(text, tag, names) {
   if (!usableLabelTag(tag) || names.length === 0) return { labels: [], text };
   const labels = [];
-  const rest = text.replace(new RegExp(`(^|\\s)#${escapeRegExp(tag)}/(\\S+)(?=\\s|$)`, "g"), (whole, space, name) => {
-    if (!names.includes(name)) return whole;
+  const rest = text.replace(new RegExp(`(^|\\s)#${escapeRegExp(tag)}/(\\S+)(?=\\s|$)`, "g"), (whole2, space, name) => {
+    if (!names.includes(name)) return whole2;
     if (!labels.includes(name)) labels.push(name);
     return space;
   });
@@ -4118,8 +4118,8 @@ var QuickEntry = class {
     for (const column of this.lookOrder()) {
       this.look.cards(column).forEach((card, index) => {
         const k = card.key;
-        const holds = k.section === key.section && k.index === key.index && k.path.length < key.path.length && k.path.every((i, n) => key.path[n] === i);
-        if (holds && (best === null || k.path.length > best.depth)) best = { column, index, depth: k.path.length };
+        const holds2 = k.section === key.section && k.index === key.index && k.path.length < key.path.length && k.path.every((i, n) => key.path[n] === i);
+        if (holds2 && (best === null || k.path.length > best.depth)) best = { column, index, depth: k.path.length };
       });
       if (best) return best;
     }
@@ -5193,8 +5193,8 @@ function projectHistory(input, node) {
 function projectSections(input, doc, placed2, statusOf3, history = false) {
   const closed = history || statusOf3(placed2.node.name) === "done";
   const top = placed2.path.length;
-  const whole = subprojectsOn(input.state) || placed2.node.folder;
-  const branch = whole ? input.tree.all().filter((p) => p.path.length > top && p.path.slice(0, top).every((n, i) => projectKey(n) === projectKey(placed2.path[i])) && (closed || statusOf3(p.node.name) !== "done")) : [];
+  const whole2 = subprojectsOn(input.state) || placed2.node.folder;
+  const branch = whole2 ? input.tree.all().filter((p) => p.path.length > top && p.path.slice(0, top).every((n, i) => projectKey(n) === projectKey(placed2.path[i])) && (closed || statusOf3(p.node.name) !== "done")) : [];
   const write = (project) => closed ? null : inInbox(project);
   const own = projectPart(OWN, { ...placed2, title: null }, [], 0, byStage(tasksNaming(input, doc, placed2.node.name, closed)).map((e) => cardOf2(input, e, placed2.node.name)), write(placed2.node.name));
   const subs = branch.map((p) => projectPart(`project:${p.node.name}`, p, p.path.slice(top), p.path.length - top, byStage(tasksNaming(input, doc, p.node.name, closed)).map((e) => cardOf2(input, e, p.node.name)), write(p.node.name)));
@@ -5289,25 +5289,25 @@ function liveRows(rows, lifted2) {
   return { rows: kept.map((k) => k.row), at: (gap) => kept.filter((k) => k.index < Math.min(gap, end)).length };
 }
 function projectsLevels(rows, gap, lifted2) {
-  const live = liveRows(rows, lifted2);
-  const i = live.at(gap);
-  const above = live.rows[i - 1];
-  const below = live.rows[i];
+  const live2 = liveRows(rows, lifted2);
+  const i = live2.at(gap);
+  const above = live2.rows[i - 1];
+  const below = live2.rows[i];
   return { min: below ? below.depth : 0, max: above ? above.depth + 1 : 0 };
 }
 function projectsGap(rows, gap, depth, lifted2) {
-  const live = liveRows(rows, lifted2);
-  const i = live.at(gap);
+  const live2 = liveRows(rows, lifted2);
+  const i = live2.at(gap);
   const { min, max } = projectsLevels(rows, gap, lifted2);
   const level = Math.max(min, Math.min(max, Math.round(depth)));
   let parent = null;
   for (let k = i - 1; k >= 0 && level > 0; k--) {
-    if (live.rows[k].depth === level - 1) {
-      parent = live.rows[k].title;
+    if (live2.rows[k].depth === level - 1) {
+      parent = live2.rows[k].title;
       break;
     }
   }
-  const below = live.rows[i];
+  const below = live2.rows[i];
   const place = { parent, before: below && below.depth === level ? below.title : null };
   const now = lifted2 ? standing(rows, lifted2) : null;
   return { place, depth: level, moves: now === null || now.parent !== place.parent || now.before !== place.before };
@@ -5326,8 +5326,8 @@ var PROJECTS_HOVER_MS = 600;
 var PROJECTS_INDENT = 12;
 function projectsDrop(rows, gap, shift, lifted2) {
   const own = lifted2 ? rows.find((row) => sameNode(row.node, lifted2))?.depth : void 0;
-  const live = liveRows(rows, lifted2);
-  const above = live.rows[live.at(gap) - 1];
+  const live2 = liveRows(rows, lifted2);
+  const above = live2.rows[live2.at(gap) - 1];
   const base = own ?? above?.depth ?? 0;
   return projectsGap(rows, gap, base + Math.round(shift / PROJECTS_INDENT), lifted2);
 }
@@ -6123,21 +6123,21 @@ function carriedInFile(view, entry, card) {
   if (!card.lifted) throw new StaleTaskError();
   return { id: entry.id, list: entry.section, origin: originOf({ list: entry.section, slot: entry.task.slot, dueDate: entry.task.dueDate }), shown: false };
 }
-function planOf(view, carried, place) {
+function planOf(view, carried2, place) {
   const section = view.sections.find((s) => s.group === place.group);
   if (!section) throw new StaleTaskError();
   const at = place.before === null ? section.cards.length : section.cards.findIndex((card) => samePlace(card.item.key, place.before));
   if (at < 0) throw new StaleTaskError();
-  const kept = (card) => !carried.some((item2) => item2.id === card.item.id);
+  const kept = (card) => !carried2.some((item2) => item2.id === card.item.id);
   const above = section.cards.slice(0, at).filter(kept).pop();
   const below = section.cards.slice(at).find(kept);
   const anchors = [...above ? [{ kind: "after", item: above.item }] : [], ...below ? [{ kind: "before", item: below.item }] : []];
-  const anchor = anchors.find((a) => enters(carried, targetList(a))) ?? anchors[0] ?? { kind: "empty", list: null };
+  const anchor = anchors.find((a) => enters(carried2, targetList(a))) ?? anchors[0] ?? { kind: "empty", list: null };
   return { anchor, project: partProject(view, section) };
 }
-function enters(carried, target) {
+function enters(carried2, target) {
   if (target === null) return true;
-  const moving = carried.filter((item2) => listOf2(item2) !== target).map((item2) => item2.origin);
+  const moving = carried2.filter((item2) => listOf2(item2) !== target).map((item2) => item2.origin);
   return moving.length === 0 || moving.every((origin) => origin !== null) && acceptsDrop(COLUMN_OF[target], moving);
 }
 function targetList(anchor) {
@@ -6158,9 +6158,9 @@ function projectsPlusPlace(view, place) {
   const section = view.sections.find((s) => s.group === place.group);
   return { kind: "task", group: place.group, before: endOf(section) };
 }
-function takes(view, carried, place) {
+function takes(view, carried2, place) {
   if (!(view.sections.find((s) => s.group === place.group)?.takes ?? true)) return false;
-  return enters(carried, targetList(planOf(view, carried, place).anchor));
+  return enters(carried2, targetList(planOf(view, carried2, place).anchor));
 }
 function nestsUnder(view, key) {
   for (const section of view.sections) {
@@ -6177,15 +6177,15 @@ function projectsDropSteps(view, doc, entryOf, cards, place, today) {
     if (!nestsUnder(view, place.parent)) return [];
     return cards.map((card) => ({ key: card.key, change: { kind: "nest", parent: place.parent, before: place.before } }));
   }
-  const carried = cards.map((card) => carriedInFile(view, entryOf(card.key), card));
-  if (!takes(view, carried, place)) return [];
-  const plan = planOf(view, carried, place);
+  const carried2 = cards.map((card) => carriedInFile(view, entryOf(card.key), card));
+  if (!takes(view, carried2, place)) return [];
+  const plan = planOf(view, carried2, place);
   const { anchor } = plan;
   const target = targetList(anchor);
   const dropped = new Set(cards.map((card) => entryOf(card.key).id));
   const spot = target === null ? null : spotOf(doc, anchor, target, entryOf, dropped);
   return cards.flatMap((card, i) => {
-    const item2 = carried[i];
+    const item2 = carried2[i];
     const moves = [];
     if (spot !== null && target !== null) {
       if (listOf2(item2) === target) moves.push({ key: card.key, change: { kind: "reorder", group: spot.group, before: spot.before } });
@@ -6631,6 +6631,9 @@ var TasksFileMissingError = class extends Error {
 };
 
 // core/application/agent/agentMeta.ts
+var FIELD_NAMES = ["minutes", "energy", "place", "who"];
+var SOURCES = ["max", "jarvis"];
+var UNKNOWN = "unknown";
 var ENERGY = ["low", "medium", "high"];
 var PLACES = ["home", "computer", "phone", "city", "anywhere"];
 var WHO = ["max", "agent"];
@@ -6645,14 +6648,18 @@ function metaFrom(text) {
 }
 function metaFields(ask) {
   const fields = {};
-  if (ask.minutes !== void 0) {
+  const by = ask.by === void 0 ? "jarvis" : ask.by;
+  if (!SOURCES.includes(by)) throw new AgentError("badArgument", `--by takes ${SOURCES.join(" or ")}: who gave the values`);
+  const unknown = (v) => v === null || v === UNKNOWN;
+  for (const name of FIELD_NAMES) if (ask[name] !== void 0 && unknown(ask[name])) fields[name] = null;
+  if (ask.minutes !== void 0 && !unknown(ask.minutes)) {
     const minutes = Number(ask.minutes);
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > MOST_MINUTES) throw new AgentError("badArgument", `--minutes takes a whole number from 1 to ${MOST_MINUTES}`);
     fields.minutes = minutes;
   }
   const word = (name, words) => {
-    if (ask[name] === void 0) return void 0;
-    if (!words.includes(ask[name])) throw new AgentError("badArgument", `--${name} takes ${words.join(", ")}`);
+    if (ask[name] === void 0 || unknown(ask[name])) return void 0;
+    if (!words.includes(ask[name])) throw new AgentError("badArgument", `--${name} takes ${words.join(", ")} or ${UNKNOWN}`);
     return ask[name];
   };
   const energy = word("energy", ENERGY);
@@ -6662,7 +6669,7 @@ function metaFields(ask) {
   if (place) fields.place = place;
   if (who) fields.who = who;
   if (Object.keys(fields).length === 0) throw new AgentError("badArgument", "meta set takes --minutes, --energy, --place or --who");
-  return fields;
+  return { fields, by };
 }
 var AgentMeta = class _AgentMeta {
   constructor(file, titleKey2) {
@@ -6696,7 +6703,18 @@ var AgentMeta = class _AgentMeta {
   }
   wire(entry, task) {
     const { seen, minutes, energy, place, who } = entry;
-    return { ...minutes !== void 0 && { minutes }, ...energy && { energy }, ...place && { place }, ...who && { who }, seen, ...this.isStale(entry, task) && { stale: true } };
+    const unknown = FIELD_NAMES.filter((name) => entry[name] === null);
+    const byMax = FIELD_NAMES.filter((name) => entry[name] !== void 0 && entry.by?.[name] === "max");
+    return {
+      ...typeof minutes === "number" && { minutes },
+      ...energy && { energy },
+      ...place && { place },
+      ...who && { who },
+      ...unknown.length > 0 && { unknown },
+      ...byMax.length > 0 && { byMax },
+      seen,
+      ...this.isStale(entry, task) && { stale: true }
+    };
   }
   /** The estimates were set for another step than the one the task shows now (done, a new first step, a rename). */
   isStale(entry, task) {
@@ -6707,24 +6725,28 @@ var AgentMeta = class _AgentMeta {
    * entry registered, seen today; the entries of titles no open task has removed. Then the tasks whose four fields are not
    * all set, or stale, in `open`'s order, at most `limit`.
    */
-  sync(open, today, limit = META_SYNC_LIMIT) {
+  sync(open, today, limit = META_SYNC_LIMIT, steps = []) {
     if (!Number.isInteger(limit) || limit < 1) throw new AgentError("badArgument", "--limit takes a whole number from 1");
     const titles = new Map(open.map((task) => [this.titleKey(task.title), task.title]));
+    const stepKeys = new Set(steps.map((title) => this.titleKey(title)));
     const groups = /* @__PURE__ */ new Map();
     for (const stored of Object.keys(this.file.tasks)) groups.set(this.titleKey(stored), [...groups.get(this.titleKey(stored)) ?? [], stored]);
     const tasks = {};
     let merged = 0;
     let removed2 = 0;
     for (const [key, stored] of groups) {
+      const entries = stored.map((k) => this.file.tasks[k]);
       if (!titles.has(key)) {
-        removed2 += stored.length;
+        const kept2 = stepKeys.has(key) ? stored.filter((k) => this.file.tasks[k].nested) : [];
+        for (const k of kept2) tasks[k] = this.file.tasks[k];
+        removed2 += stored.length - kept2.length;
         continue;
       }
       merged += stored.length - 1;
-      const entries = stored.map((k) => this.file.tasks[k]);
       const seen = entries.map((e) => e.seen).sort()[0];
       const newest = [...entries].sort((a, b) => (b.set ?? "") > (a.set ?? "") ? 1 : (b.set ?? "") < (a.set ?? "") ? -1 : 0)[0];
-      tasks[titles.get(key)] = { ...newest, seen };
+      const { nested: _nested, ...entry } = newest;
+      tasks[titles.get(key)] = { ...entry, seen };
     }
     const twice = this.duplicated(open);
     let registered = 0;
@@ -6738,18 +6760,37 @@ var AgentMeta = class _AgentMeta {
     const wanted = open.flatMap((task) => {
       if (twice.has(this.titleKey(task.title))) return [];
       const entry = tasks[next.keyOf(task.title)];
-      const why = next.isStale(entry, task) ? "stale" : [entry.minutes, entry.energy, entry.place, entry.who].some((v) => v === void 0) ? "missing" : null;
+      const why = next.isStale(entry, task) ? "stale" : FIELD_NAMES.some((name) => entry[name] === void 0) ? "missing" : null;
       return why === null ? [] : [{ ...task, why }];
     });
     const duplicates = [...new Set(open.filter((task) => twice.has(this.titleKey(task.title))).map((task) => task.title))];
     return { meta: next, answer: { registered, merged, removed: removed2, tasks: wanted.slice(0, limit), more: Math.max(0, wanted.length - limit), duplicates } };
   }
-  /** The fields given set on the task's entry, recorded for its step today; a new entry is seen today. */
-  set(task, open, fields, today) {
+  /**
+   * The fields given set on the task's entry, recorded for its step today, each with who gave it; a new entry is seen
+   * today. A guess (`jarvis`) leaves alone a field Max gave while the entry is fresh (`kept`); Max's word sets any.
+   */
+  set(task, open, fields, by, today) {
     this.needUnique(task, open);
     const key = this.keyOf(task.title);
-    const entry = { ...key === void 0 ? { seen: today } : this.file.tasks[key], ...fields, step: stepOf(task), set: today };
-    return this.with(key, task.title, entry);
+    const was = key === void 0 ? { seen: today } : this.file.tasks[key];
+    const fresh = !this.isStale(was, task);
+    const kept = FIELD_NAMES.filter((name) => fields[name] !== void 0 && by === "jarvis" && fresh && was[name] !== void 0 && was.by?.[name] === "max");
+    const given = FIELD_NAMES.filter((name) => fields[name] !== void 0 && !kept.includes(name));
+    if (given.length === 0) return { meta: this, kept };
+    const values = Object.fromEntries(given.map((name) => [name, fields[name]]));
+    const sources = { ...was.by, ...Object.fromEntries(given.map((name) => [name, by])) };
+    const entry = { ...was, ...values, by: sources, step: stepOf(task), set: today };
+    return { meta: this.with(key, task.title, entry), kept };
+  }
+  /** The titles a `nest` made steps: their entries kept while the step is open (`sync`). */
+  nested(titles) {
+    let meta2 = this;
+    for (const title of titles) {
+      const key = meta2.keyOf(title);
+      if (key !== void 0) meta2 = meta2.with(key, key, { ...meta2.file.tasks[key], nested: true });
+    }
+    return meta2;
   }
   /** The four fields gone, `seen` kept. */
   clear(task, open) {
@@ -6812,8 +6853,16 @@ var NOT_ALLOWED = {
   firstStep: "a closed task gets no first step",
   fold: "a task without an open subtask has nothing to fold",
   annotate: "the task is closed: reopen it first",
-  folder: "a folder only holds projects: no task is given one"
+  folder: "a folder only holds projects: no task is given one",
+  nestInside: "a task goes under no task of its own: not itself, not one of its subtasks",
+  closed: "the task is closed: reopen it first",
+  timed: "the task stands on the timeline: a task on a time goes into no task and no list; take its time off first (time <ref> none)",
+  nestTakes: "the parent does not take this task, as on the screen: under a task of Inbox or Backlog only a task of Inbox, Backlog or undated Soon; under a closed task none; move the task or the parent first",
+  liftTop: "the task is no step: lift takes a subtask out of its task (a task moves by move)",
+  liftTakes: "that list does not take this step, as on the screen: Inbox and Backlog take only a step of a task in Inbox, Backlog or undated Soon; lift it to soon or a day, then move it"
 };
+var REFUSED = { inside: "nestInside", closed: "closed", timed: "timed", notStep: "liftTop" };
+var COLUMN = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soonFar", soonNear: "soonNear" };
 var USE_INSTEAD = {
   project: "a project goes by --project (add) or assign, never in the text",
   label: "a label goes by --label (add) or label, never in the text",
@@ -6828,6 +6877,7 @@ var NOTHING = {
   same: "nothing to write: the task already is so",
   moved: "only the task's line moved in the file: nothing on the screen changed"
 };
+var REF_FIELDS = ["task", "under", "before"];
 var AgentWrites = class {
   constructor(s) {
     this.s = s;
@@ -6852,14 +6902,16 @@ var AgentWrites = class {
     const aliases = /* @__PURE__ */ new Map();
     const answers = [];
     const moves = [];
+    const nested = [];
     await this.s.undo.together(async () => {
       for (const [i, step] of steps.entries()) {
         if (step.item !== void 0 && skipped.has(step.item)) continue;
         try {
-          const open = step.do === "rename" ? (await this.openTasks()).map((task) => task.title) : [];
-          const answer3 = await this.step(step, named.get(i) ?? {}, aliases);
+          const open = step.do === "rename" || step.do === "nest" ? (await this.openTasks()).map((task) => task.title) : [];
+          const { answer: answer3, top } = await this.step(step, named.get(i) ?? {}, aliases);
           answers.push({ step, answer: answer3 });
           moves.push(...carriable(movedTitle(answer3), open, this.s.titleKey));
+          if (top) nested.push(...nestedTitle(answer3, open, this.s.titleKey));
         } catch (e) {
           throw placed(e, step, i);
         }
@@ -6875,9 +6927,9 @@ var AgentWrites = class {
       items,
       ...skipped.size > 0 && { skipped: [...skipped.values()] }
     };
-    if (id === void 0) return { answer: answer2, journal: null, moves: run2.dryRun ? moves : [] };
+    if (id === void 0) return { answer: answer2, journal: null, moves: run2.dryRun ? moves : [], ...run2.dryRun && nested.length > 0 && { nested } };
     const pack = { id, at: this.moment(), items: items.map((item2) => ({ ...item2.item !== void 0 && { item: item2.item }, steps: item2.steps.map(journalStep) })), step: this.packStep() };
-    return { answer: answer2, journal: { version: 1, packs: [...journal?.packs ?? [], pack].slice(-JOURNAL_PACKS) }, moves };
+    return { answer: answer2, journal: { version: 1, packs: [...journal?.packs ?? [], pack].slice(-JOURNAL_PACKS) }, moves, ...nested.length > 0 && { nested } };
   }
   /**
    * The pack `id` taken back over the file as it is now, everything else changed since kept: the core is composed with
@@ -6903,7 +6955,7 @@ var AgentWrites = class {
   /** `meta sync`: Jarvis's metadata brought up to the open tasks, and the tasks it lacks or holds stale. */
   async metaSync(stored, limit) {
     const open = await this.openTasks();
-    const { meta: meta2, answer: answer2 } = this.metaOver(stored).sync(open, this.s.days.today(), limit);
+    const { meta: meta2, answer: answer2 } = this.metaOver(stored).sync(open, this.s.days.today(), limit, await this.openSteps());
     return { answer: answer2, meta: changedMeta(stored, meta2.data) };
   }
   /** `meta set`: the fields given on each task's entry, recorded for its next step today. */
@@ -6912,12 +6964,17 @@ var AgentWrites = class {
     const open = await this.openTasks();
     let meta2 = this.metaOver(stored);
     const named = [];
+    const kept = /* @__PURE__ */ new Map();
     for (const ask of asks) {
       const task = await this.metaTask(ask.task, open);
-      meta2 = meta2.set(task, open, metaFields(ask), this.s.days.today());
+      const { fields, by } = metaFields(ask);
+      const set = meta2.set(task, open, fields, by, this.s.days.today());
+      meta2 = set.meta;
+      if (set.kept.length > 0) kept.set(task.ref, set.kept);
       named.push(task);
     }
-    return { answer: this.metaAnswer(meta2, named, open), meta: changedMeta(stored, meta2.data) };
+    const answer2 = this.metaAnswer(meta2, named, open);
+    return { answer: { tasks: answer2.tasks.map((t) => kept.has(t.ref) ? { ...t, kept: kept.get(t.ref) } : t) }, meta: changedMeta(stored, meta2.data) };
   }
   /** `meta clear`: the task's four fields gone, `seen` kept. */
   async metaClear(stored, ref) {
@@ -6926,12 +6983,16 @@ var AgentWrites = class {
     const meta2 = this.metaOver(stored).clear(task, open);
     return { answer: this.metaAnswer(meta2, [task], open), meta: changedMeta(stored, meta2.data) };
   }
-  /** The metadata with the program's renames carried (`TitleMove`): null when nothing moved. */
-  carried(stored, moves) {
-    return changedMeta(stored, this.metaOver(stored).carried(moves).data);
+  /** The metadata with the program's renames carried (`TitleMove`) and its nested titles kept (`nested`): null when nothing changed. */
+  carried(stored, moves, nested = []) {
+    return changedMeta(stored, this.metaOver(stored).carried(moves).nested(nested).data);
   }
   metaOver(stored) {
     return new AgentMeta(stored ?? NO_META, this.s.titleKey);
+  }
+  /** The titles of the open steps (subtasks) at every depth: where a nested task's entry waits (`AgentMeta.sync`). */
+  async openSteps() {
+    return this.s.drops.openStepTitles((await this.s.tasks.openTasks()).map(({ item: item2 }) => item2));
   }
   /** The open top-level tasks, in `all`'s order, brief. */
   async openTasks() {
@@ -6980,7 +7041,10 @@ var AgentWrites = class {
     const made = /* @__PURE__ */ new Set();
     steps.forEach((step, i) => {
       const bad = (message) => new AgentError("badArgument", message, void 0, placeOf(step, i));
-      for (const ref of [step.task, step.under]) if (ref?.startsWith("@") && !made.has(ref.slice(1))) throw bad(`${ref} names no task an earlier add made (as)`);
+      for (const field of REF_FIELDS) {
+        const ref = step[field];
+        if (ref?.startsWith("@") && !made.has(ref.slice(1))) throw bad(`${ref} names no task an earlier add made (as)`);
+      }
       if (step.as !== void 0) {
         if (step.do !== "add") throw bad("as goes with add");
         if (made.has(step.as)) throw bad(`as ${JSON.stringify(step.as)} twice`);
@@ -6991,18 +7055,26 @@ var AgentWrites = class {
       if (step.do === "describe" && step.desc === void 0) throw bad("describe replaces the description: give --desc, its descHash as last read");
       if (step.do === "trace" && step.stopped !== void 0 && step.desc === void 0) throw bad("trace --stopped replaces where the work stopped: give --desc, the descHash as last read");
       if (step.do === "trace" && step.dialog === void 0 && step.result === void 0 && step.stopped === void 0) throw bad("trace takes --dialog, --result or --stopped");
+      if (step.do !== "nest" && step.before !== void 0) throw bad("before goes with nest");
+      if (step.do === "nest" && step.under === void 0) throw bad("nest takes under: the task it goes under");
+      if (step.do === "nest" && (step.to !== void 0 || step.section !== void 0)) throw bad("nest takes no to or section: a step stands under its task");
+      if (step.do === "lift" && step.to === void 0) throw bad("lift takes a place: to");
+      if (step.do !== "add" && step.do !== "nest" && step.under !== void 0) throw bad("under goes with add or nest");
       if (step.do === "add" && step.under !== void 0 && (step.to !== void 0 || step.section !== void 0 || step.time !== void 0 || (step.project?.length ?? 0) > 0)) throw bad("--under takes no --to, --section, --time or --project: a subtask stands under its task");
     });
   }
   /** The tasks a step names, by their ids for this run, from the refs read; a `desc` given checked against the description now. */
   async resolve(step) {
-    const task = step.task === void 0 || step.task.startsWith("@") ? void 0 : await this.named(step.task);
-    const under = step.under === void 0 || step.under.startsWith("@") ? void 0 : await this.named(step.under);
-    if (task !== void 0 && step.desc !== void 0) {
-      const item2 = await this.itemOf(task);
+    const named = {};
+    for (const field of REF_FIELDS) {
+      const ref = step[field];
+      if (ref !== void 0 && !ref.startsWith("@")) named[field] = await this.named(ref);
+    }
+    if (named.task !== void 0 && step.desc !== void 0) {
+      const item2 = await this.itemOf(named.task);
       if (descHash(item2.description ?? void 0) !== step.desc.trim()) throw new AgentError("staleTask", "the description changed since the read (its descHash differs): read the task again");
     }
-    return { ...task && { task }, ...under && { under } };
+    return named;
   }
   async named(ref) {
     const key = await this.s.reads.keyOfRef(ref);
@@ -7018,7 +7090,7 @@ var AgentWrites = class {
       for (const step of steps) if (step.as !== void 0 && step.item !== void 0 && skipped.has(step.item)) lost.set(step.as, step.item);
       for (const step of steps) {
         if (step.item === void 0 || skipped.has(step.item)) continue;
-        const after = [step.task, step.under].flatMap((ref) => ref?.startsWith("@") && lost.has(ref.slice(1)) ? [lost.get(ref.slice(1))] : [])[0];
+        const after = REF_FIELDS.map((field) => step[field]).flatMap((ref) => ref?.startsWith("@") && lost.has(ref.slice(1)) ? [lost.get(ref.slice(1))] : [])[0];
         if (after !== void 0) {
           skipped.set(step.item, { item: step.item, after });
           grew = true;
@@ -7033,17 +7105,29 @@ var AgentWrites = class {
       const id2 = await this.add(step, idOf(step.under, named.under));
       if (step.as !== void 0) aliases.set(step.as, id2);
       const after2 = await this.wired(id2);
-      return { do: step.do, task: after2?.ref ?? "", ...step.as !== void 0 && { as: step.as }, changed: [...FIELDS.filter((f) => after2?.[f] !== void 0)], after: after2 };
+      return { answer: { do: step.do, task: after2?.ref ?? "", ...step.as !== void 0 && { as: step.as }, changed: [...FIELDS.filter((f) => after2?.[f] !== void 0)], after: after2 }, top: false };
     }
     const id = idOf(step.task, named.task);
     const item2 = await this.itemOf({ id });
     const before = await this.s.reads.taskAt(item2.key);
     const was = await this.s.text();
-    const note = await this.write(step, item2);
+    const parent = step.do === "nest" ? await this.itemOf({ id: idOf(step.under, named.under) }) : null;
+    const note = parent !== null ? await this.nest(item2, parent, idOf(step.before, named.before)) : step.do === "lift" ? await this.lift(step, item2) : await this.write(step, item2);
     const after = await this.wired(id);
     const changed4 = changedFields(before, after);
     const moved3 = changed4.length === 0 && await this.s.text() !== was;
-    return { do: step.do, task: after?.ref ?? before.ref, changed: changed4, ...changed4.length === 0 && { note: moved3 ? NOTHING.moved : note ?? NOTHING.same }, before, after };
+    const effects = parent !== null && changed4.length > 0 ? this.s.drops.nestEffects(item2, parent) : void 0;
+    const answer2 = {
+      do: step.do,
+      task: after?.ref ?? before.ref,
+      changed: changed4,
+      ...changed4.length === 0 && { note: moved3 ? NOTHING.moved : note ?? NOTHING.same },
+      ...effects !== void 0 && { effects },
+      before,
+      after,
+      ...parent !== null && { parent: await this.wired(parent.id) }
+    };
+    return { answer: answer2, top: this.s.drops.topLevel(item2) };
   }
   /** A new task where the step says, as the quick entry writes it there: its id. */
   async add(step, under) {
@@ -7133,6 +7217,54 @@ var AgentWrites = class {
       default:
         throw new AgentError("badArgument", `${step.do} is no write`);
     }
+  }
+  /**
+   * The task, with its subtasks and description, a step of `parent`, right before its step `before` or last: the screen's
+   * drag into a card, the very check (`TaskService.takes`) and the very write (`drop` at a `nest` place). The core takes the
+   * task's own projects off (a step's projects are its task's) and opens a folded parent so the step is seen; a pack that
+   * wants it folded folds it after (`fold`). A step put among its own parent's steps is a reorder.
+   */
+  async nest(item2, parent, beforeId) {
+    const refusal = this.s.drops.nestRefusal(item2, parent);
+    if (refusal !== null) throw notAllowed(REFUSED[refusal]);
+    const from = originOf(item2);
+    if (from === null) throw notAllowed("closed");
+    let before = null;
+    if (beforeId !== void 0) {
+      before = parent.allSubtasks.find((sub) => sub.id === beforeId) ?? null;
+      if (before === null) throw new AgentError("badArgument", "before names a step right under the parent: one of its subtasks (task <parent's ref> lists them)");
+    }
+    if (before?.id === item2.id) return "the step is there already";
+    const to = { kind: "nest", parent: parent.key, before: before?.key ?? null };
+    if (!await this.s.tasks.takes([from], to)) throw notAllowed("nestTakes");
+    await this.s.tasks.drop([{ key: item2.key, from }], to, this.s.days.today());
+    return void 0;
+  }
+  /**
+   * A step taken out of its task into a list or a day, at the end of its part without a section (`ScreenView.titleDrops`,
+   * the drop on a column's title) or of a section: the screen's drag of a step out of a card, its check and its write. It
+   * keeps its subtasks and description, and takes its task's projects on its own line.
+   */
+  async lift(step, item2) {
+    const refusal = this.s.drops.liftRefusal(item2);
+    if (refusal !== null) throw notAllowed(REFUSED[refusal]);
+    const from = originOf(item2);
+    if (from === null) throw notAllowed("closed");
+    const place = await this.placeNamed(step.to ?? "");
+    const today = this.s.days.today();
+    let to;
+    let day = today;
+    if (place.kind === "list") {
+      const list = place.list;
+      to = step.section === void 0 ? (await this.s.tasks.screen(today)).titleDrops[COLUMN[list]] : { kind: "group", list, date: null, group: await this.sectionIn(list, step.section), before: null };
+    } else {
+      day = place.date;
+      const column = this.s.tasks.dayColumn(place.date);
+      to = step.section === void 0 ? (await this.s.tasks.screen(place.date)).titleDrops.day : { kind: "group", list: column.list, date: column.date, group: await this.sectionIn(column.list, step.section), before: null };
+    }
+    if (!await this.s.tasks.takes([from], to)) throw notAllowed("liftTakes");
+    await this.s.tasks.drop([{ key: item2.key, from }], to, day);
+    return void 0;
   }
   describe(key, edit) {
     return this.s.tasks.editDescription(key, edit);
@@ -7313,6 +7445,11 @@ var LIST_PLACEMENT = { inbox: { kind: "inbox" }, backlog: { kind: "backlog" }, s
 var pad23 = (n) => String(n).padStart(2, "0");
 function changedMeta(stored, next) {
   return stored !== null && JSON.stringify(stored) === JSON.stringify(next) ? null : next;
+}
+function nestedTitle(answer2, open, titleKey2) {
+  if (answer2.do !== "nest" || answer2.before === void 0 || answer2.after === null || answer2.changed.length === 0) return [];
+  const title = answer2.before.title;
+  return open.filter((t) => titleKey2(t) === titleKey2(title)).length === 1 ? [title] : [];
 }
 function notAllowed(why) {
   return new AgentError("notAllowed", NOT_ALLOWED[why]);
@@ -7537,8 +7674,8 @@ var CalendarServiceImpl = class {
   }
   /** Once, on the phone, when both Google's and the phone's files are there: the old choice becomes the list of hidden calendars. */
   async carryOver() {
-    const carried = this.day().carryOver(this.migration.canMigrate());
-    if (carried) await this.settings.update(carried);
+    const carried2 = this.day().carryOver(this.migration.canMigrate());
+    if (carried2) await this.settings.update(carried2);
   }
   /** The calendars' rules over the files as last read, at the clock's moment. */
   day() {
@@ -7745,7 +7882,7 @@ function labelChoices(settings) {
 }
 
 // core/application/assistant/options/answerLabel.ts
-var REFUSED = "Couldn't add the label {name} to this task.";
+var REFUSED2 = "Couldn't add the label {name} to this task.";
 var FAILED = "Couldn't move the label {name}.";
 function carries(task, name) {
   return task?.labels.some((label) => label.name === name) ?? false;
@@ -7756,7 +7893,7 @@ var answerLabel = {
   choices: labelChoices,
   afterAnswer: {
     async run(name, { task, listed: listed2 }, tasks) {
-      const refused = REFUSED.replace("{name}", labelTitle(name));
+      const refused = REFUSED2.replace("{name}", labelTitle(name));
       const today = listed2.today;
       const menu = tasks.menu(task, listCardMenuFrom(task), { today, day: today, offer: await tasks.sectionOffer(today) });
       const tile = menu.labels.tiles.find((each) => each.label.name === name);
@@ -8783,13 +8920,13 @@ function discussPrompt(tasks, limit = PROMPT_LIMIT, command = DISCUSS_COMMAND) {
     return [`${command}
 `, ...blocks, ...more].join("\n");
   };
-  let whole = text(tasks.length);
-  for (let i = tasks.length - 1; i >= 0 && whole.length > limit; i--) {
+  let whole2 = text(tasks.length);
+  for (let i = tasks.length - 1; i >= 0 && whole2.length > limit; i--) {
     cut[i] = true;
-    whole = text(tasks.length);
+    whole2 = text(tasks.length);
   }
-  for (let count = tasks.length - 1; count >= 1 && whole.length > limit; count--) whole = text(count);
-  return whole.length > limit ? `${whole.slice(0, limit - CUT.length)}${CUT}` : whole;
+  for (let count = tasks.length - 1; count >= 1 && whole2.length > limit; count--) whole2 = text(count);
+  return whole2.length > limit ? `${whole2.slice(0, limit - CUT.length)}${CUT}` : whole2;
 }
 function menuHandoffs(items, places, host, handoffs = CLAUDE_HANDOFFS) {
   if (host === null) return [];
@@ -9031,8 +9168,8 @@ function moved(list, from, to) {
 }
 function withinBounds(value, bounds) {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  const whole = Math.round(value);
-  return whole >= bounds.min && whole <= bounds.max ? whole : null;
+  const whole2 = Math.round(value);
+  return whole2 >= bounds.min && whole2 <= bounds.max ? whole2 : null;
 }
 
 // core/application/dayWords.ts
@@ -9432,6 +9569,12 @@ var SEARCH_LIST = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "
 var DAYS_IN_WEEK2 = 7;
 var DAY_MS2 = 24 * 60 * 60 * 1e3;
 var MOST_DAYS = 62;
+var HISTORY_DAYS = 60;
+var MOST_HISTORY_DAYS = 400;
+var DONE_LIMIT = 20;
+var ROLLED_SHOWN = 10;
+var NO_HISTORY = "no saved version of the tasks file in the window: the vault keeps no git history of it (its hourly backups), or none in these days";
+var NO_LINE = "the task's line is not on disk yet (today's tidy or a repeat's next copy, written when Obsidian opens the file): no saved version can show it";
 var PENDING_NOTE = "This line is not in the file yet: Obsidian writes it when it opens the file today (the day's tidy). Read again after that before editing.";
 var PAST_NOTE = "A past day keeps no tasks: what wasn't done moved to today, and the file keeps no date of completion. Its meetings stay.";
 var ASSISTANT_LABEL_MEANING = {
@@ -9447,11 +9590,16 @@ var AgentReads = class {
     this.brief = false;
     /** Jarvis's metadata of the open top-level tasks, by ref, made once the file is read (`needFile`). */
     this.joined = /* @__PURE__ */ new Map();
+    /** The histories by stored line, read once per run for the window asked (`--history`, `history`, `done`). */
+    this.histories = null;
+    /** The command asked `--history`: set by each command as it starts. */
+    this.withHistory = false;
   }
   /** Today as Max sees it at Now–calendar. */
   async today(filter = {}) {
-    await this.needFile(filter.brief);
-    return this.dayOf(this.s.days.today(), await this.nodeOf(filter));
+    await this.needFile(filter.brief, filter.history);
+    const day = await this.dayOf(this.s.days.today(), await this.nodeOf(filter));
+    return this.withHistory ? { ...day, historySource: this.histories.source } : day;
   }
   /** The day the words name: `YYYY-MM-DD`, `today`, `tomorrow`, `yesterday`, `+N`, `-N`. */
   async day(words, filter = {}) {
@@ -9462,11 +9610,11 @@ var AgentReads = class {
   async week(ask = {}, filter = {}) {
     await this.needFile(filter.brief);
     const node = await this.nodeOf(filter);
-    const whole = ask.which === "this" || ask.which === "next";
-    if (whole && ask.count !== void 0) throw new AgentError("badArgument", "--days goes with a day, not with this or next: a week is Monday to Sunday");
+    const whole2 = ask.which === "this" || ask.which === "next";
+    if (whole2 && ask.count !== void 0) throw new AgentError("badArgument", "--days goes with a day, not with this or next: a week is Monday to Sunday");
     const count = ask.count ?? DAYS_IN_WEEK2;
     if (!Number.isInteger(count) || count < 1 || count > MOST_DAYS) throw new AgentError("badArgument", `--days takes a whole number from 1 to ${MOST_DAYS}`);
-    const dates = whole ? this.s.days.week(ask.which) : this.s.days.days(ask.which === void 0 ? this.s.days.today() : this.dayNamed(ask.which), count);
+    const dates = whole2 ? this.s.days.week(ask.which) : this.s.days.days(ask.which === void 0 ? this.s.days.today() : this.dayNamed(ask.which), count);
     const days = [];
     for (const date of dates) days.push(await this.dayOf(date, node));
     return { days };
@@ -9482,9 +9630,51 @@ var AgentReads = class {
   }
   /** Every open task once, flat, in the funnel's order. */
   async all(filter = {}) {
-    await this.needFile(filter.brief);
+    await this.needFile(filter.brief, filter.history);
     const open = await this.s.tasks.openTasks(await this.nodeOf(filter));
-    return { tasks: open.map(({ item: item2, place }) => this.wire(item2, place)) };
+    return { tasks: open.map(({ item: item2, place }) => this.wire(item2, place)), ...this.withHistory && { historySource: this.histories.source } };
+  }
+  /**
+   * One task's history from the vault's saved versions (its hourly backups) and the file as it stands: since when it is
+   * there, the days it was carried over from the day's list, the times a time it had passed, when it was closed.
+   */
+  async history(ref, days) {
+    await this.needFile();
+    const item2 = await this.itemOfRef(ref);
+    const histories = await this.readHistories(days);
+    const line = this.s.tasks.storedLine(item2, histories.disk)?.line;
+    const found = line === void 0 ? void 0 : histories.byLine.get(line);
+    const history = histories.source.none === void 0 && found !== void 0 ? wireHistory(found) : null;
+    const note = histories.source.none ?? (history === null ? NO_LINE : void 0);
+    return { task: { ref: this.book.refOf(item2.key), title: item2.title, status: STATUS2[item2.status] }, history, source: histories.source, ...note !== void 0 && { note } };
+  }
+  /** The closed tasks of Done with when each was closed, newest first: `since` a day, at most `limit`; a close no saved version shows is counted apart. */
+  async done(ask = {}) {
+    await this.needFile();
+    const limit = ask.limit ?? DONE_LIMIT;
+    if (!Number.isInteger(limit) || limit < 1) throw new AgentError("badArgument", "--limit takes a whole number from 1");
+    const today = this.s.days.today();
+    const since = ask.since === void 0 ? null : this.dayNamed(ask.since);
+    const reach = since === null ? void 0 : Math.max(ask.days ?? 0, daysFrom2(since, today) + 1);
+    const histories = await this.readHistories(ask.days ?? reach);
+    const screen = await this.s.tasks.screen(today);
+    const found = [];
+    let unknown = 0;
+    for (const item2 of screen.done) {
+      const line = this.s.tasks.storedLine(item2, histories.disk)?.line;
+      const history = line === void 0 ? void 0 : histories.byLine.get(line);
+      if (history?.closed == null || history.closed.after === null && history.closed.by !== null) {
+        unknown++;
+        continue;
+      }
+      const by = history.closed.by;
+      if (since !== null && by !== null && localDay(by) < since) continue;
+      const status = STATUS2[item2.status];
+      const projects = item2.projects.map((p) => p.name);
+      found.push({ task: present({ ref: this.book.refOf(item2.key), title: item2.title, status, projects, closed: wireBetween(history.closed), since: wireBetween(history.since) }), by });
+    }
+    found.sort((a, b) => (b.by?.getTime() ?? Number.POSITIVE_INFINITY) - (a.by?.getTime() ?? Number.POSITIVE_INFINITY));
+    return { tasks: found.slice(0, limit).map((f) => f.task), more: Math.max(0, found.length - limit), source: histories.source, unknown };
   }
   /** The whole tree: every project with its path, folder or not, its status and note, done projects last, nothing folded away. */
   async projects() {
@@ -9515,14 +9705,41 @@ var AgentReads = class {
     return { query, groups: found };
   }
   /** One task whole: every subtask at every depth, closed ones too, and where it is stored. */
-  async task(ref) {
-    await this.needFile();
+  async task(ref, history = false) {
+    await this.needFile(false, history);
+    const item2 = await this.itemOfRef(ref);
+    return { task: this.whole(item2, await this.s.tasks.placeOf(item2)), stored: await this.stored(item2), ...this.withHistory && { historySource: this.histories.source } };
+  }
+  async itemOfRef(ref) {
     const text = ref.trim();
     if (!isRef(text)) throw new AgentError("unknownTask", "not a task's ref: take one from an answer of the program");
     const key = this.book.keyOf(text);
     const item2 = key === null ? null : await this.s.tasks.find(key, "");
     if (item2 === null) throw new AgentError("staleTask", "the task is no longer where the ref says: the file or the day changed, read again");
-    return { task: this.whole(item2, await this.s.tasks.placeOf(item2)), stored: await this.stored(item2) };
+    return item2;
+  }
+  /**
+   * The histories of the stored file's tasks over the saved versions of the last `days` days (60 by default), read once a
+   * run for the widest window asked: the versions come from the vault's git, read once (`ConflictFiles.versions`).
+   */
+  async readHistories(days = HISTORY_DAYS) {
+    if (!Number.isInteger(days) || days < 1 || days > MOST_HISTORY_DAYS) throw new AgentError("badArgument", `--days takes a whole number from 1 to ${MOST_HISTORY_DAYS}`);
+    const now = this.s.clock.now();
+    const disk = await this.s.storedTasks() ?? "";
+    if (this.histories !== null && this.histories.days >= days && this.histories.disk === disk) return this.histories;
+    const versions = await this.s.conflictFiles.versions(new Date(now.getTime() - days * DAY_MS2), now);
+    const source = versions.length === 0 ? { versions: 0, days, none: NO_HISTORY } : { from: localMoment(versions[0].at), to: localMoment(versions[versions.length - 1].at), versions: versions.length, days };
+    const byLine = versions.length === 0 ? /* @__PURE__ */ new Map() : this.s.historyRules.histories(versions, { at: now, text: disk });
+    this.histories = { days, disk, byLine, source };
+    return this.histories;
+  }
+  /** The task's history on the wire, for a `--history` read: none asked, undefined; no version shows it, null. */
+  historyOf(item2) {
+    if (!this.withHistory || this.histories === null) return void 0;
+    if (this.histories.source.none !== void 0) return null;
+    const line = this.s.tasks.storedLine(item2, this.histories.disk)?.line;
+    const found = line === void 0 ? void 0 : this.histories.byLine.get(line);
+    return found === void 0 ? null : wireHistory(found);
   }
   /**
    * The conflict copies Sync left beside the tasks file, oldest first: each with the saved version it started from, and
@@ -9726,7 +9943,8 @@ var AgentReads = class {
       part: mapNull(this.s.tasks.soonPart(item2), (part2) => this.s.tasks.listName(part2)),
       projects: item2.projects.map((project) => project.name),
       nextStep: mapNull(step, (s) => ({ ref: this.book.refOf(s.key), title: s.title, path: pathTo(item2.subtasks, s.id) })),
-      meta: this.joined.get(ref)
+      meta: this.joined.get(ref),
+      history: this.historyOf(item2)
     });
   }
   /**
@@ -9798,8 +10016,10 @@ var AgentReads = class {
     return match.node;
   }
   /** The tasks file is there: without it, every command says so (an empty file is no error). */
-  async needFile(brief = false) {
+  async needFile(brief = false, history = false) {
     this.brief = brief;
+    this.withHistory = history;
+    if (history) await this.readHistories();
     const screen = await this.s.tasks.screen(this.s.days.today());
     if (screen.missing) throw new AgentError("tasksFileMissing", `no tasks file at ${JSON.stringify(this.s.screenSettings.get().tasksFile)} in the vault`);
     const placed2 = await this.s.tasks.openTasks();
@@ -9818,6 +10038,27 @@ var AgentReads = class {
     }
   }
 };
+function wireBetween(between) {
+  return { after: mapNull(between.after, localMoment) ?? null, by: mapNull(between.by, localMoment) ?? null };
+}
+function wireHistory(history) {
+  const rolled = history.rolledDays;
+  return {
+    since: wireBetween(history.since),
+    rolled: rolled.length,
+    ...rolled.length > 0 && { rolledDays: rolled.slice(-ROLLED_SHOWN) },
+    slotPassed: history.slotPassed,
+    closed: mapNull(history.closed, wireBetween) ?? null,
+    ...history.firstPlanned !== null && { firstPlanned: history.firstPlanned }
+  };
+}
+function localDay(at) {
+  return localMoment(at).slice(0, 10);
+}
+function daysFrom2(from, to) {
+  const [a, b] = [from, to].map((d) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))));
+  return Math.max(0, Math.round((b - a) / DAY_MS2));
+}
 function withoutRefs(task) {
   const { ref: _ref, nextStep: nextStep2, subtasks, ...rest } = task;
   return present({
@@ -9848,7 +10089,12 @@ var HELP_COMMANDS = [
   { command: "projects", answers: "the whole tree: every project with its path, folder or not, status, attached note" },
   { command: "project <name> [--no-subprojects] [--done]", answers: "the project By project, exactly as the Projects screen orders it: its own tasks, then a part per subproject; in a part Inbox, Backlog, Soon (dated ones among them), Now, file order inside; each task with its place; --done: also its history, the closed tasks" },
   { command: "search <text>", answers: "the plugin's search, Done included, best first" },
-  { command: "task <ref>", answers: "one task whole: description, every subtask at every depth (closed ones too), where it is stored" },
+  { command: "task <ref> [--history]", answers: "one task whole: description, every subtask at every depth (closed ones too), where it is stored" },
+  {
+    command: "history <ref> [--days N]",
+    answers: "the task's history from the vault's git (its hourly backups of the tasks file), the last N days (60; at most 400): since (when it first appears), rolled (how many days it stood open on the day's list and was carried over to the next; rolledDays, the last 10), slotPassed (times a time it had passed undone), closed (when it was done or Won't do; null while open), firstPlanned (the first day it was planned for). A moment is { after, by }: between two saved versions; after null: already so in the first version read (at least since by); by null: only in the file as it stands, after the last backup. source: the versions read; history null with note when the vault keeps no history or no version shows the task"
+  },
+  { command: "done [--since <day>] [--limit N] [--days N]", answers: "the closed tasks of Done with when each was closed (closed, since as history gives them), newest first, at most N (20), closed on or after <day> (YYYY-MM-DD, yesterday, -N); unknown: how many closed before the history read begins (left out)" },
   {
     command: "conflicts",
     answers: "the conflict copies Obsidian Sync left beside the tasks file, oldest first: each with its device and time (at), the saved version it started from (base, null without a history), stale when it changed nothing since; apply: its changes to tasks the file left alone since the base, ask: its changes to tasks the file changed too, or every difference when base is null; each change with the task's title, what changed (added, removed, done, reopened, moved, edited, subtasks), the task in base, copy and now (the tasks file) as task answers it or null, and the copy's lines"
@@ -9869,11 +10115,22 @@ var HELP_COMMANDS = [
   { command: "note <ref> <text…> [--desc <hash>]", answers: "one point added after the task's own description lines" },
   { command: "context <ref> <text…> [--desc <hash>]", answers: "a Контекст line, last" },
   { command: "trace <ref> [--dialog <link>] [--result <note>] [--stopped <text> --desc <hash>]", answers: "the work trace of work-on-task-with-agent: a dialog link, a result note, where the work stopped" },
+  {
+    command: "nest <ref> <parent-ref> [--before <step-ref>]",
+    answers: "the task, with its subtasks and description, becomes a step of the parent: last, or right before one of the parent's steps (--before); the screen's drag into a card, its check and its write. The core takes the task's own projects off its line (a step's projects are its task's: give a result task its project on add) and opens a folded parent (fold it after, in the same pack, to keep it folded); its date stays on its line. A step put under its own task again is a reorder. Refused (notAllowed) where the screen refuses: under itself or its own step, a closed task, a task on a time (time <ref> none first), a parent in Inbox or Backlog for a dated task, a closed parent. The answer carries the parent after it (parent) and effects: projectsRemoved, parentUnfolded"
+  },
+  {
+    command: "lift <step-ref> <place> [--section <name>]",
+    answers: "a step taken out of its task to a list or a day (<place> as move), at the end of the part without a section or of --section: the screen's drag of a step out of a card; it keeps its subtasks and description and takes its task's projects; refused (notAllowed) for a task (move it), a closed or timed step, or a list the screen refuses (Inbox and Backlog take only a step of a task in Inbox, Backlog or undated Soon)"
+  },
   { command: "apply <file | -> [--skip-stale]", answers: "a pack: { steps: [ { do, task?, item?, as?, …the command's options by name } ] }, all written at once or not at all, one undo step; --skip-stale leaves out the items whose task changed since the read" },
   { command: "undo <pack>", answers: "takes back that pack (the id a write answered), whatever came since kept; undoConflict when its lines changed since: nothing written" },
   { command: "journal [--limit N]", answers: "the last packs the program wrote, newest first: id, time, what each item did, undone" },
   { command: "meta sync [--limit N]", answers: "Jarvis's metadata brought up to the open tasks (Jarvis/meta.json): new titles registered (seen today), entries of titles no open task has removed; the tasks whose estimates are missing or stale (set for another step), at most N (15), in all's order; duplicates: titles two open tasks share, which get none" },
-  { command: "meta set <ref> [--minutes N] [--energy low|medium|high] [--place home|computer|phone|city|anywhere] [--who max|agent] / meta set -", answers: "the next step's estimates on an open task (- reads a JSON list [{ task, minutes?, energy?, place?, who? }], one save)" },
+  {
+    command: "meta set <ref> [--minutes N|unknown] [--energy low|medium|high|unknown] [--place home|computer|phone|city|anywhere|unknown] [--who max|agent|unknown] [--by max|jarvis] / meta set -",
+    answers: "the next step's estimates on an open task, only the fields given (- reads a JSON list [{ task, minutes?, energy?, place?, who?, by? }], one save); unknown (null in the list) records that the field is not known: reads list it under meta.unknown, and meta sync no longer lists the task as missing for it. --by: who gave the values, jarvis (a guess, by default) or max (his word); a guess never replaces a value Max gave while it is fresh (not stale): the answer names those fields under kept; reads list Max's fields under meta.byMax"
+  },
   { command: "meta clear <ref>", answers: "the task's estimates gone, seen kept" },
   { command: "claude-link", answers: "{ link, cut? }: the claude:// link that opens a new Claude Code dialog in this vault with the prompt read from the standard input; cut when the prompt was over the link's limit (shorten it and ask again)" },
   { command: "help", answers: "this" }
@@ -9883,7 +10140,8 @@ var HELP_OPTIONS = [
   { option: "--project <name>", means: "on today, day, week, soon, inbox, backlog, all: the screen's project filter, subprojects included; an unknown name is unknownProject with the closest names" },
   { option: "--no-subprojects", means: "with --project or project: the project's own tasks alone" },
   { option: "--no-project", means: "the panel's No project: the tasks without a project" },
-  { option: "--brief", means: "on today, day, week, soon, inbox, backlog, all, project, search: each task without description and subtasks (nextStep, progress, trace stay)" },
+  { option: "--brief", means: "on today, day, week, soon, inbox, backlog, all, project, search: each task without description and subtasks (labels, nextStep, progress, trace and meta stay)" },
+  { option: "--history", means: "on all, today, task: each task with its history (history <ref> says what it holds) and the answer with historySource (none: why there is no history; a task no saved version shows has no history field); it reads the vault's git, so ask it only when the age or the carrying over matters" },
   { option: "--dry-run", means: "on every write, apply and undo: answers what it would write, writes nothing" },
   { option: "--pretty", means: "indented JSON" }
 ];
@@ -9910,7 +10168,8 @@ var HELP_NOTES = [
   "A ref names a task by its line, its section and its parents' lines: it survives other tasks' changes and goes stale when its own task (or a parent) changed: read again.",
   "Never parse or edit the tasks file: read and write by the program. A write answers pack (the id undo takes), and for each step what changed with the task before and after (after carries the fresh ref).",
   "In a pack, each step finds its task by the step before: one task may be named in any number of steps; @name names a task an earlier add made (as).",
-  "Every write writes today's tidy too (tidied), as the plugin does."
+  "Every write writes today's tidy too (tidied), as the plugin does.",
+  "How long a task has been around, how often it was carried over and when it was closed: the tasks file itself keeps none of it (no creation date, the day's tidy moves a past date to today, Done has no dates); history, done and --history read them from the vault's git (its hourly backups), bounded by two backups, never guessed. Without a git history they answer null and say so; a title rewritten by hand while the task moved starts a new history. meta.seen is only the day meta sync first registered the title: never an age."
 ];
 
 // core/application/ScreenSettingsImpl.ts
@@ -10170,6 +10429,131 @@ function same(a, b) {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
+// core/application/taskHistory.ts
+var TaskHistories = class {
+  constructor(rules) {
+    this.rules = rules;
+  }
+  histories(versions, now) {
+    const { settings, boundary } = this.rules.moment();
+    const all2 = [...versions.map((v) => ({ ...v, saved: true })), { ...now, saved: false }];
+    let units = [];
+    let lives = [];
+    let text = null;
+    let at = null;
+    for (const version of all2) {
+      const day = boundary.dayOf(version.at);
+      const same3 = version.text === text;
+      const next = same3 ? units : flatten(parseText(version.text, settings).allTasks()).map((entry) => unitOf2(entry, day));
+      const paired = same3 || text === null ? null : outlinePaired(units, text, next, version.text, pair(units, next));
+      const byUnit = new Map(units.map((u, i) => [u, lives[i]]));
+      const from = new Map([...paired ?? []].map(([one3, two]) => [two, one3]));
+      const nextLives = next.map((unit, i) => {
+        if (same3) return lives[i];
+        const before = from.get(unit);
+        return (before && byUnit.get(before)) ?? { since: { after: at, by: version.saved ? version.at : null }, closed: null, slotPassed: 0, firstPlanned: null, onToday: /* @__PURE__ */ new Set(), lastOpen: null, last: null };
+      });
+      next.forEach((unit, i) => live(nextLives[i], stateOf(unit, version, day, boundary.dayOfSlot.bind(boundary))));
+      units = next;
+      lives = nextLives;
+      text = version.text;
+      at = version.saved ? version.at : at;
+    }
+    const today = boundary.dayOf(now.at);
+    const histories = /* @__PURE__ */ new Map();
+    units.forEach((unit, i) => {
+      const line = Number(unit.entry.id.slice(1));
+      const life = lives[i];
+      const rolledDays = [...life.onToday].filter((d) => d < today && life.lastOpen !== null && d < life.lastOpen).sort();
+      histories.set(line, { since: life.since, rolledDays, slotPassed: life.slotPassed, closed: life.last?.open === false ? life.closed : null, firstPlanned: life.firstPlanned });
+    });
+    return histories;
+  }
+};
+function outlinePaired(one3, oneText, two, twoText, pairs) {
+  const taken = new Set(pairs.values());
+  const a = outline(one3, oneText);
+  const b = outline(two, twoText);
+  const free = (x, y) => {
+    const u = a[x].unit;
+    const v = b[y].unit;
+    return u === null ? v === null : v !== null && !pairs.has(u) && !taken.has(v);
+  };
+  const all2 = new Map(pairs);
+  for (const [x, y] of matchLines(
+    a.map((l) => l.raw),
+    b.map((l) => l.raw),
+    free
+  )) {
+    const u = a[x].unit;
+    const v = b[y].unit;
+    if (u !== null && v !== null && free(x, y)) {
+      all2.set(u, v);
+      taken.add(v);
+    }
+  }
+  return all2;
+}
+function outline(units, text) {
+  const byLine = new Map(units.map((u) => [Number(u.entry.id.slice(1)), u]));
+  return text.split(/\r?\n/).flatMap((raw, line) => {
+    const unit = byLine.get(line);
+    if (unit !== void 0) return [{ raw, unit }];
+    return raw.startsWith("#") ? [{ raw, unit: null }] : [];
+  });
+}
+function stateOf(unit, version, day, dayOfSlot) {
+  const { task, section } = unit.entry;
+  const open = isOpen(task.status);
+  const slotDay = task.slot === null ? null : dayOfSlot(task.slot);
+  const today = open && (section === "now" || task.dueDate !== null && task.dueDate <= day || slotDay !== null && slotDay <= day);
+  return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today };
+}
+function live(life, state) {
+  const last = life.last;
+  const by = state.saved ? state.at : null;
+  if (last !== null && last.open && !state.open) life.closed = { after: last.at, by };
+  if (last === null && !state.open) life.closed = { after: life.since.after, by };
+  if (state.open) life.closed = null;
+  if (last !== null && last.open && state.open && last.slot !== null && state.slot === null && slotDayBefore(last, state.day)) life.slotPassed++;
+  life.firstPlanned ??= state.due ?? state.slot?.date ?? null;
+  if (state.today) life.onToday.add(state.day);
+  if (state.open) life.lastOpen = state.day;
+  life.last = state;
+}
+function slotDayBefore(last, day) {
+  return last.slot !== null && last.slot.date < day;
+}
+
+// core/application/agentDrops.ts
+var AGENT_DROPS = {
+  nestRefusal(item2, parent) {
+    if (parent.id === item2.id || holds(item2, parent.id)) return "inside";
+    return carried(item2);
+  },
+  liftRefusal(item2) {
+    if (!item2.isSubtask) return "notStep";
+    return carried(item2);
+  },
+  topLevel: (item2) => !item2.isSubtask,
+  openStepTitles: (tasks) => tasks.flatMap((task) => stepTitles(task.allSubtasks)),
+  nestEffects(item2, parent) {
+    const own = item2.isSubtask ? [] : item2.projects.map((project) => project.name);
+    const effects = { ...own.length > 0 && { projectsRemoved: own }, ...parent.collapsed && { parentUnfolded: true } };
+    return Object.keys(effects).length > 0 ? effects : void 0;
+  }
+};
+function carried(item2) {
+  if (!item2.open) return "closed";
+  return item2.slot !== null ? "timed" : null;
+}
+function stepTitles(items) {
+  return items.flatMap((item2) => [...item2.open ? [item2.title] : [], ...stepTitles(item2.allSubtasks)]);
+}
+function holds(item2, id) {
+  return item2.allSubtasks.some((sub) => sub.id === id || holds(sub, id));
+}
+
 // core/domain/EntryTags.ts
 var MARK = 57344;
 var FIRST = 57345;
@@ -10266,9 +10650,9 @@ var TaskRules = class {
   read(text, at = this.moment()) {
     const { settings } = at;
     const parsed = parseText(text, settings);
-    const whole = parsed.ensureSections(sectionNames(settings));
-    const doc = this.tidied(whole, at);
-    const changed4 = whole === parsed ? doc !== whole : this.tidied(parsed, at) !== parsed;
+    const whole2 = parsed.ensureSections(sectionNames(settings));
+    const doc = this.tidied(whole2, at);
+    const changed4 = whole2 === parsed ? doc !== whole2 : this.tidied(parsed, at) !== parsed;
     return { doc: this.identified(text, doc, () => doc), changed: changed4 };
   }
   /** The text after `operation` on the document read and normalized; the result is normalized again. */
@@ -10285,8 +10669,8 @@ var TaskRules = class {
   }
   /** The document as the file has it, with every section, not normalized. */
   asRead(text, at = this.moment()) {
-    const whole = parseText(text, at.settings).ensureSections(sectionNames(at.settings));
-    return this.identified(text, whole, () => this.tidied(whole, at));
+    const whole2 = parseText(text, at.settings).ensureSections(sectionNames(at.settings));
+    return this.identified(text, whole2, () => this.tidied(whole2, at));
   }
   /** The text as the file has it, unnormalized and without the sections it lacks: where a line stands in it. */
   parse(text) {
@@ -10985,13 +11369,13 @@ function doneNames(tree, doc) {
   const statuses = projectStatuses(tree, doc);
   return tree.all().filter((p) => statuses.get(projectKey(p.node.name)) === "done").map((p) => p.node.name);
 }
-function afterShown(doc, list, group, shows, carried = /* @__PURE__ */ new Set()) {
+function afterShown(doc, list, group, shows, carried2 = /* @__PURE__ */ new Set()) {
   const tasks = doc.tasks(list).filter((entry) => entry.group === group);
   let last = -1;
   tasks.forEach((entry, i) => {
-    if (!carried.has(entry.id) && shows(entry)) last = i;
+    if (!carried2.has(entry.id) && shows(entry)) last = i;
   });
-  const next = last < 0 ? void 0 : tasks.slice(last + 1).find((entry) => !carried.has(entry.id));
+  const next = last < 0 ? void 0 : tasks.slice(last + 1).find((entry) => !carried2.has(entry.id));
   return next ? keyOf(next) : null;
 }
 function shownUnder(entry, node, tree, doc, subprojects) {
@@ -12042,8 +12426,8 @@ var TaskWrites = class {
   shownDrop(s, read, filter, tasks) {
     const shows = this.reads.shownTest(filter, s.doc);
     if (shows === null) return read;
-    const carried = new Set(tasks.map((task) => this.rules.entryOf(s.doc, task.key).id));
-    return { ...read, before: afterShown(s.doc, read.list, read.group, shows, carried) };
+    const carried2 = new Set(tasks.map((task) => this.rules.entryOf(s.doc, task.key).id));
+    return { ...read, before: afterShown(s.doc, read.list, read.group, shows, carried2) };
   }
   /**
    * A carry let go in a list under a filter it opened on its way (`carryAt` over a row, so the filter differs from the
@@ -12128,15 +12512,15 @@ var TaskIdentity = class {
   of(text, read) {
     if (this.last?.text === text) return this.last.ids;
     const doc = read();
-    const outline = doc.outline();
+    const outline2 = doc.outline();
     const next = this.current.next;
     const own = this.pending?.text === text;
-    const known = own ? this.given(outline, this.pending.ids) : sameOutline(this.current.lines, outline) ? this.inOrder(outline) : this.matched(outline);
+    const known = own ? this.given(outline2, this.pending.ids) : sameOutline(this.current.lines, outline2) ? this.inOrder(outline2) : this.matched(outline2);
     this.pending = null;
-    const fresh = outline.some((o) => !known.has(o.tag));
-    for (const o of outline) if (!known.has(o.tag)) known.set(o.tag, `t${next + o.tag}`);
-    const settled = !fresh && sameOutline(this.current.lines, outline) && outline.every((o, i) => known.get(o.tag) === this.current.lines[i].id);
-    if (!settled) this.settle(next + doc.nextTag(), outline.map((o) => ({ raw: o.raw, task: o.task, id: known.get(o.tag) })), own);
+    const fresh = outline2.some((o) => !known.has(o.tag));
+    for (const o of outline2) if (!known.has(o.tag)) known.set(o.tag, `t${next + o.tag}`);
+    const settled = !fresh && sameOutline(this.current.lines, outline2) && outline2.every((o, i) => known.get(o.tag) === this.current.lines[i].id);
+    if (!settled) this.settle(next + doc.nextTag(), outline2.map((o) => ({ raw: o.raw, task: o.task, id: known.get(o.tag) })), own);
     const ids = { known, next };
     this.last = { text, ids };
     return ids;
@@ -12187,33 +12571,33 @@ var TaskIdentity = class {
     this.current = { next, lines, ...Object.keys(held).length > 0 && { held } };
   }
   /** The ids of the reading's lines that an undo step gave its text's lines. */
-  given(outline, ids) {
+  given(outline2, ids) {
     const known = /* @__PURE__ */ new Map();
-    for (const o of outline) {
+    for (const o of outline2) {
       const id = ids.get(o.tag);
       if (id !== void 0) known.set(o.tag, id);
     }
     return known;
   }
-  inOrder(outline) {
-    return new Map(outline.map((o, i) => [o.tag, this.current.lines[i].id]));
+  inOrder(outline2) {
+    return new Map(outline2.map((o, i) => [o.tag, this.current.lines[i].id]));
   }
   /** The ids of the reading the state is for, carried to this reading's lines by place and line. */
   /** The ids of the reading the state is for, carried to this reading's lines by place and line. */
-  matched(outline) {
+  matched(outline2) {
     const old = this.current.lines;
     const pairs = matchLines(
       old.map((l) => l.raw),
-      outline.map((o) => o.raw),
-      (b, a) => old[b].task === outline[a].task
+      outline2.map((o) => o.raw),
+      (b, a) => old[b].task === outline2[a].task
     );
     const known = /* @__PURE__ */ new Map();
-    for (const [b, a] of pairs) if (old[b].task === outline[a].task) known.set(outline[a].tag, old[b].id);
+    for (const [b, a] of pairs) if (old[b].task === outline2[a].task) known.set(outline2[a].tag, old[b].id);
     return known;
   }
 };
-function sameOutline(lines, outline) {
-  return lines.length === outline.length && lines.every((line, i) => line.raw === outline[i].raw && line.task === outline[i].task);
+function sameOutline(lines, outline2) {
+  return lines.length === outline2.length && lines.every((line, i) => line.raw === outline2[i].raw && line.task === outline2[i].task);
 }
 
 // core/application/snapGrid.ts
@@ -13066,7 +13450,8 @@ function composeCore(ports) {
   const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });
   const assistant = new AssistantServiceImpl({ tasks, steps: undo, settings: ports.settings, timers: ports.timers, models: ports.models });
   const legacy = ports.projects ?? NO_PROJECTS;
-  const conflictRules = new SyncConflicts(new TaskRules(ports.settings, ports.clock, null, false, { list: () => legacy.list(), ready: () => legacy.ready?.() ?? true }));
+  const readingRules = new TaskRules(ports.settings, ports.clock, null, false, { list: () => legacy.list(), ready: () => legacy.ready?.() ?? true });
+  const conflictRules = new SyncConflicts(readingRules);
   const readerOf = (text, at) => composeCore({ ...ports, tasksFile: new TextTaskFile(text), storedTasks: async () => text, clock: { now: () => at }, conflictFiles: void 0, agentMeta: void 0 }).agent;
   const agent = new AgentReads({
     tasks,
@@ -13078,6 +13463,7 @@ function composeCore(ports) {
     storedTasks: ports.storedTasks ?? (() => ports.tasksFile.read()),
     conflictFiles: ports.conflictFiles ?? NO_CONFLICT_FILES,
     conflictRules,
+    historyRules: new TaskHistories(readingRules),
     readerOf,
     traceOf: descriptionTrace,
     promptLink,
@@ -13085,7 +13471,7 @@ function composeCore(ports) {
     ...ports.agentMeta && { metaText: ports.agentMeta }
   });
   const settings = new SettingsServiceImpl(ports.settings, tasks);
-  const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state, titleKey, typedStructure: (text, as) => typedStructure(text, ports.settings.get(), as) });
+  const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state, titleKey, drops: AGENT_DROPS, typedStructure: (text, as) => typedStructure(text, ports.settings.get(), as) });
   return { tasks, days, undo, calendars, assistant, settings, agent, agentWrites, undoState: () => undo.state };
 }
 
@@ -13513,9 +13899,9 @@ function readingOf(c) {
 function calendarDay(c) {
   const reading = readingOf(c);
   const day = new CalendarDay(reading, c.settings, c.now);
-  const carried = day.carryOver(true);
-  if (!carried) return day;
-  c.saveSettings(carried);
+  const carried2 = day.carryOver(true);
+  if (!carried2) return day;
+  c.saveSettings(carried2);
   return new CalendarDay(reading, c.settings, c.now);
 }
 var CALENDARS = {
@@ -13842,8 +14228,8 @@ var UsageError = class extends Error {
     this.code = code;
   }
 };
-var VALUED = ["--vault", "--project", "--days", "--to", "--section", "--under", "--time", "--label", "--note", "--day", "--desc", "--dialog", "--result", "--stopped", "--limit", "--minutes", "--energy", "--place", "--who"];
-var FLAGS = ["--pretty", "--no-subprojects", "--no-project", "--done", "--brief", "--dry-run", "--skip-stale", "--off", "--new"];
+var VALUED = ["--vault", "--project", "--days", "--to", "--section", "--under", "--time", "--label", "--note", "--day", "--desc", "--dialog", "--result", "--stopped", "--limit", "--minutes", "--energy", "--place", "--who", "--before", "--since", "--by"];
+var FLAGS = ["--pretty", "--no-subprojects", "--no-project", "--done", "--brief", "--dry-run", "--skip-stale", "--off", "--new", "--history"];
 var ANY = ["--vault", "--pretty"];
 var WRITES = {
   add: { options: ["--to", "--section", "--under", "--time", "--project", "--label", "--note"], words: "text", ref: false },
@@ -13862,30 +14248,34 @@ var WRITES = {
   describe: { options: ["--desc"], words: "text", ref: true, field: "markdown" },
   note: { options: ["--desc"], words: "text", ref: true },
   context: { options: ["--desc"], words: "text", ref: true },
-  trace: { options: ["--dialog", "--result", "--stopped", "--desc"], words: "none", ref: true }
+  trace: { options: ["--dialog", "--result", "--stopped", "--desc"], words: "none", ref: true },
+  nest: { options: ["--before"], words: "text", ref: true, field: "under" },
+  lift: { options: ["--section"], words: "text", ref: true, field: "to" }
 };
 var OTHERS = {
-  today: ["--project", "--no-project", "--no-subprojects", "--brief"],
+  today: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
   day: ["--project", "--no-project", "--no-subprojects", "--brief"],
   week: ["--project", "--no-project", "--no-subprojects", "--brief", "--days"],
   soon: ["--project", "--no-project", "--no-subprojects", "--brief"],
   inbox: ["--project", "--no-project", "--no-subprojects", "--brief"],
   backlog: ["--project", "--no-project", "--no-subprojects", "--brief"],
-  all: ["--project", "--no-project", "--no-subprojects", "--brief"],
+  all: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
   projects: [],
   project: ["--no-subprojects", "--done", "--brief"],
   search: ["--brief"],
-  task: [],
+  task: ["--history"],
+  history: ["--days"],
+  done: ["--since", "--limit", "--days"],
   conflicts: [],
   help: [],
   apply: ["--dry-run", "--skip-stale"],
   undo: ["--dry-run"],
   journal: ["--limit"],
-  meta: ["--limit", "--minutes", "--energy", "--place", "--who", "--dry-run"],
+  meta: ["--limit", "--minutes", "--energy", "--place", "--who", "--by", "--dry-run"],
   "claude-link": []
 };
 var PROGRAM_COMMANDS = [...Object.keys(OTHERS), ...Object.keys(WRITES)];
-var STEP_TEXTS = ["task", "as", "text", "to", "section", "under", "time", "day", "note", "status", "name", "markdown", "desc", "dialog", "result", "stopped"];
+var STEP_TEXTS = ["task", "as", "text", "to", "section", "under", "time", "day", "note", "status", "name", "markdown", "desc", "dialog", "result", "stopped", "before"];
 var STEP_LISTS = ["texts", "project", "label"];
 var STEP_FLAGS = ["off", "new"];
 var CODES = /* @__PURE__ */ new Set([
@@ -13924,7 +14314,7 @@ async function runProgram(argv, agentFor2) {
 async function answer(program, p) {
   const agent = program.reads;
   const value = (option) => p.values.get(option)?.[0];
-  const filter = { ...value("--project") !== void 0 && { project: value("--project") }, ...p.flags.has("--no-project") && { noProject: true }, ...p.flags.has("--brief") && { brief: true } };
+  const filter = { ...value("--project") !== void 0 && { project: value("--project") }, ...p.flags.has("--no-project") && { noProject: true }, ...p.flags.has("--brief") && { brief: true }, ...p.flags.has("--history") && { history: true } };
   if (p.command in WRITES) return program.apply([stepOf3(p)], { dryRun: p.flags.has("--dry-run") });
   switch (p.command) {
     case "today":
@@ -13951,7 +14341,16 @@ async function answer(program, p) {
     case "search":
       return agent.search(all(p, "the text to search"), p.flags.has("--brief"));
     case "task":
-      return agent.task(one2(p, "a task's ref"));
+      return agent.task(one2(p, "a task's ref"), p.flags.has("--history"));
+    case "history":
+      return agent.history(one2(p, "a task's ref"), whole(value("--days")));
+    case "done": {
+      none(p);
+      const since = value("--since");
+      const days = whole(value("--days"));
+      const limit = whole(value("--limit"));
+      return agent.done({ ...since !== void 0 && { since }, ...days !== void 0 && { days }, ...limit !== void 0 && { limit } });
+    }
     case "conflicts":
       return none(p) ?? agent.conflicts();
     case "help":
@@ -13980,6 +14379,7 @@ async function meta(program, p) {
   const dryRun = p.flags.has("--dry-run");
   const value = (option) => p.values.get(option)?.[0];
   const fields = ["--minutes", "--energy", "--place", "--who"].filter((option) => value(option) !== void 0);
+  if (sub !== "set" && value("--by") !== void 0) throw new UsageError("badArgument", "--by goes with meta set");
   if (sub !== "set" && fields.length > 0) throw new UsageError("badArgument", `${fields[0]} goes with meta set`);
   if (sub !== "sync" && value("--limit") !== void 0) throw new UsageError("badArgument", "--limit goes with meta sync");
   switch (sub) {
@@ -13991,18 +14391,19 @@ async function meta(program, p) {
     case "set": {
       if (rest.length !== 1) throw new UsageError("badArgument", "meta set takes a task's ref, or - for a JSON list on the standard input");
       if (rest[0] === "-") {
-        if (fields.length > 0) throw new UsageError("badArgument", "meta set - takes its fields from the list");
+        if (fields.length > 0 || value("--by") !== void 0) throw new UsageError("badArgument", "meta set - takes its fields from the list");
         let asks;
         try {
           asks = JSON.parse(await program.input("-"));
         } catch {
           throw new UsageError("badArgument", 'meta set - reads a JSON list: [ { "task": "t…", "minutes": 15 } ]');
         }
-        if (!Array.isArray(asks) || asks.some((ask2) => ask2 === null || typeof ask2 !== "object" || typeof ask2.task !== "string")) throw new UsageError("badArgument", "meta set - reads a JSON list of { task, minutes?, energy?, place?, who? }");
+        if (!Array.isArray(asks) || asks.some((ask2) => ask2 === null || typeof ask2 !== "object" || typeof ask2.task !== "string")) throw new UsageError("badArgument", "meta set - reads a JSON list of { task, minutes?, energy?, place?, who?, by? }");
         return program.metaSet(asks, dryRun);
       }
       const ask = { task: rest[0] };
       for (const option of fields) ask[option.slice(2)] = value(option);
+      if (value("--by") !== void 0) ask.by = value("--by");
       return program.metaSet([ask], dryRun);
     }
     case "clear":
@@ -14020,13 +14421,15 @@ function stepOf3(p) {
   if (shape.ref && task === void 0) throw new UsageError("badArgument", `${command} takes a task's ref first`);
   if (shape.words === "none" && words.length > 0) throw new UsageError("badArgument", `${command} takes no words after the ref: ${words.join(" ")}`);
   if (shape.words !== "none" && words.length === 0) throw new UsageError("badArgument", `${command} takes a text after ${shape.ref ? "the ref" : "the command"}`);
+  if (command === "nest" && words.length !== 1) throw new UsageError("badArgument", "nest takes the task's ref, then the parent's ref: nest <ref> <parent-ref> [--before <step-ref>]");
+  if (command === "lift" && words.length !== 1) throw new UsageError("badArgument", "lift takes the step's ref, then a place: lift <ref> <place> [--section <name>]");
   const text = words.join(" ");
   const value = (option) => p.values.get(option)?.[0];
   const list = (option) => p.values.get(option);
   const step = { do: command, task };
   if (shape.words === "texts") step.texts = words;
   else if (shape.words === "text") step[shape.field ?? "text"] = text;
-  const options = { "--to": "to", "--section": "section", "--under": "under", "--time": "time", "--note": "note", "--day": "day", "--desc": "desc", "--dialog": "dialog", "--result": "result", "--stopped": "stopped" };
+  const options = { "--to": "to", "--section": "section", "--under": "under", "--time": "time", "--note": "note", "--day": "day", "--desc": "desc", "--dialog": "dialog", "--result": "result", "--stopped": "stopped", "--before": "before" };
   for (const [option, field] of Object.entries(options)) if (value(option) !== void 0) step[field] = value(option);
   if (list("--project")) step.project = list("--project");
   if (list("--label")) step.label = list("--label");
@@ -14062,6 +14465,9 @@ function packOf(text) {
     }
     return fields;
   });
+}
+function whole(text) {
+  return text === void 0 ? void 0 : /^\d+$/.test(text) ? Number(text) : Number.NaN;
 }
 function none(p) {
   if (p.words.length > 0) throw new UsageError("badArgument", `${p.command} takes no words: ${p.words.join(" ")}`);
@@ -14553,11 +14959,11 @@ async function composeProgram(host) {
 `);
   };
   const reads = coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path), void 0, async () => await stored(metaFile, "meta.json", metaFrom) === null ? null : metaFile.read()).agent;
-  const carry = async (moves, writes) => {
-    if (moves.length === 0) return;
+  const carry = async (moves, nested, writes) => {
+    if (moves.length === 0 && nested.length === 0) return;
     const meta3 = await stored(metaFile, "meta.json", metaFrom);
-    const carried = meta3 === null ? null : writes.carried(meta3, moves);
-    if (carried !== null) await save(metaFile, "meta.json", carried);
+    const carried2 = meta3 === null ? null : writes.carried(meta3, moves, nested);
+    if (carried2 !== null) await save(metaFile, "meta.json", carried2);
   };
   const meta2 = (dryRun, work) => locked(dryRun, async () => {
     const now = await stored(metaFile, "meta.json", metaFrom);
@@ -14577,7 +14983,7 @@ async function composeProgram(host) {
       await host.beforeCommit?.();
       if (await file.commit() === "stale") continue;
       if (outcome.journal !== null) await save(journalFile, "journal.json", outcome.journal);
-      await carry(outcome.moves, core.agentWrites);
+      await carry(outcome.moves, outcome.nested ?? [], core.agentWrites);
       return outcome.answer;
     }
     throw new AgentError("fileChanged", `the tasks file kept changing while the program wrote it (${TRIES} tries): read again`);
