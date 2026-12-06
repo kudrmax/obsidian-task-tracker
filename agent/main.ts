@@ -23,6 +23,8 @@ export interface AgentProgram {
 	metaClear(ref: string, dryRun: boolean): Promise<WireMetaSet>;
 	/** The text of a file, or of the standard input for `-`. */
 	input(source: string): Promise<string>;
+	/** Jarvis's memory in the vault's `Jarvis/` folder, read as text for `start` on the plugin's day `day`; reads only. */
+	memory(day: string): Promise<WireMemory>;
 	/** The vault the program runs in: where `claude-link` opens a dialog. */
 	readonly vault: string;
 	/** The program's own files (`Jarvis/journal.json`, `Jarvis/meta.json`) this run found broken, and what became of them. */
@@ -35,6 +37,33 @@ export interface WireBroken {
 	readonly note?: string;
 	readonly setAside?: string;
 }
+
+/** A file of Jarvis's `log/`: its name (the plugin's day, `YYYY-MM-DD.md`) and its text. */
+export interface WireLog {
+	readonly name: string;
+	readonly text: string;
+}
+
+/**
+ * Jarvis's memory as `start` answers it: whether `Jarvis/` is there at all (none: the first run), `profile.md`, `now.md`
+ * and `archive.md` as text, null when missing; the newest log whatever its age, and the earlier logs of the two weeks
+ * before the plugin's day, newest first (the skill's memory.md: the last two weeks of logs).
+ */
+export interface WireMemory {
+	readonly folder: boolean;
+	readonly profile: string | null;
+	readonly now: string | null;
+	readonly archive: string | null;
+	readonly log: WireLog | null;
+	readonly earlierLogs: readonly WireLog[];
+}
+
+/** How far back `start` reads Jarvis's logs, and `start --done` the closed tasks: the two weeks the skill starts from. */
+export const START_DAYS = 14;
+/** The closed tasks `start --done` answers at most: the skill's own `done --since -14 --limit 200`. */
+const START_DONE_LIMIT = 200;
+/** Why `start` answers no `done`: the closed tasks' dates come from the vault's git, which the opening read never pays for. */
+const DONE_LEFT_OUT = `left out: when a task was closed is read from the vault's git (its hourly backups), about a second or more; start reads no git. Ask start --done, or run done --since -${START_DAYS} --limit ${START_DONE_LIMIT}`;
 
 /** The program over the vault the options name. */
 export type AgentFor = (options: ProgramOptions) => Promise<AgentProgram>;
@@ -98,6 +127,7 @@ const OTHERS: Readonly<Record<string, readonly string[]>> = {
 	inbox: ["--project", "--no-project", "--no-subprojects", "--brief"],
 	backlog: ["--project", "--no-project", "--no-subprojects", "--brief"],
 	all: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
+	start: ["--done"],
 	projects: [],
 	project: ["--no-subprojects", "--done", "--brief"],
 	search: ["--brief"],
@@ -183,6 +213,8 @@ async function answer(program: AgentProgram, p: Parsed): Promise<unknown> {
 			return none(p) ?? agent.all(filter);
 		case "projects":
 			return none(p) ?? agent.projects();
+		case "start":
+			return none(p) ?? start(program, p.flags.has("--done"));
 		case "project":
 			return agent.project(all(p, "a project's name"), p.flags.has("--done"), p.flags.has("--brief"));
 		case "search":
@@ -220,6 +252,18 @@ async function answer(program: AgentProgram, p: Parsed): Promise<unknown> {
 		default:
 			throw new UsageError("unknownCommand", `no command ${JSON.stringify(p.command)}; run help`);
 	}
+}
+
+/**
+ * `start`: the opening read of a conversation in one answer, the separate reads' own answers side by side: the moment and
+ * the plugin's day, `today --brief`, `all --brief`, Jarvis's memory; `done --since -14 --limit 200` only with `--done`
+ * (it reads git). Writes nothing.
+ */
+async function start(program: AgentProgram, withDone: boolean): Promise<unknown> {
+	const today = await program.reads.today({ brief: true });
+	const all = await program.reads.all({ brief: true });
+	const done = withDone ? await program.reads.done({ since: `-${START_DAYS}`, limit: START_DONE_LIMIT }) : null;
+	return { date: today.date, now: today.now, today, all, done, ...(done === null && { doneLeftOut: DONE_LEFT_OUT }), memory: await program.memory(today.date) };
 }
 
 /** `meta sync [--limit N]`, `meta set <ref> [--minutes N] [--energy E] [--place P] [--who W]` or `meta set -`, `meta clear <ref>`. */

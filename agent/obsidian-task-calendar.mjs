@@ -3,7 +3,7 @@
 
 // agent/compose.ts
 import { existsSync, realpathSync } from "node:fs";
-import { readFile as readFile2 } from "node:fs/promises";
+import { readdir as readdir2, readFile as readFile2 } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname as dirname2, join as join2, resolve } from "node:path";
 
@@ -404,10 +404,10 @@ function editRepeat(draft, change2) {
 var HOUR_MINUTES2 = 60;
 var DAY_HOURS2 = MINUTES_PER_DAY / HOUR_MINUTES2;
 var MIN_SLOT_MINUTES = 5;
-function clampSlot(start2, end) {
-  const duration = end === null ? null : end - start2;
+function clampSlot(start3, end) {
+  const duration = end === null ? null : end - start3;
   const latest = MINUTES_PER_DAY - (duration ?? MIN_SLOT_MINUTES);
-  const moved3 = Math.min(latest, Math.max(0, start2));
+  const moved3 = Math.min(latest, Math.max(0, start3));
   return { start: moved3, end: duration === null ? null : moved3 + duration };
 }
 var DayBoundary = class _DayBoundary {
@@ -432,20 +432,20 @@ var DayBoundary = class _DayBoundary {
     return this.offsetOfClock(day, localDateOf(at), at.getHours() * HOUR_MINUTES2 + at.getMinutes());
   }
   /** Minutes from the start of `day` to `start` and to `end`, cut at the day's edges: an event that began before it or ends after it. */
-  clipToDay(day, start2, end) {
-    return { start: Math.max(0, this.offsetOf(day, start2)), end: Math.min(MINUTES_PER_DAY, this.offsetOf(day, end)) };
+  clipToDay(day, start3, end) {
+    return { start: Math.max(0, this.offsetOf(day, start3)), end: Math.min(MINUTES_PER_DAY, this.offsetOf(day, end)) };
   }
   /** Minutes from the start of `day` to the start and the end of `slot`. */
   spanOf(slot, day) {
-    const start2 = this.offsetOfClock(day, slot.date, slot.start);
-    return { start: start2, end: slot.end === null ? null : start2 + slot.end - slot.start };
+    const start3 = this.offsetOfClock(day, slot.date, slot.start);
+    return { start: start3, end: slot.end === null ? null : start3 + slot.end - slot.start };
   }
   /** The slot that takes the minutes from `start` to `end` past the start of `day`, at the clock's date and time. */
-  slotAt(day, start2, end) {
-    const clock = this.startMinute + start2;
+  slotAt(day, start3, end) {
+    const clock = this.startMinute + start3;
     const nextDay = clock >= MINUTES_PER_DAY;
     const slotStart = nextDay ? clock - MINUTES_PER_DAY : clock;
-    return { date: nextDay ? addDays(day, 1) : day, start: slotStart, end: end === null ? null : slotStart + end - start2 };
+    return { date: nextDay ? addDays(day, 1) : day, start: slotStart, end: end === null ? null : slotStart + end - start3 };
   }
   /** The clock hour the `index`-th hour line of a day stands at. */
   hourAt(index) {
@@ -460,14 +460,14 @@ var DayBoundary = class _DayBoundary {
     const day = this.dayOfClock(slot.date, Math.max(0, slot.start));
     const span = this.spanOf(slot, day);
     if (span.end === null) return this.slotAt(day, Math.max(0, Math.min(span.start, MINUTES_PER_DAY - stepMinutes)), null);
-    let { start: start2, end } = span;
-    if (start2 < 0) {
-      end -= start2;
-      start2 = 0;
+    let { start: start3, end } = span;
+    if (start3 < 0) {
+      end -= start3;
+      start3 = 0;
     }
     end = Math.min(Math.max(end, stepMinutes), MINUTES_PER_DAY);
-    start2 = Math.max(0, Math.min(start2, end - stepMinutes));
-    return this.slotAt(day, start2, end);
+    start3 = Math.max(0, Math.min(start3, end - stepMinutes));
+    return this.slotAt(day, start3, end);
   }
   dayOfClock(date, minutes) {
     return minutes < this.startMinute ? addDays(date, -1) : date;
@@ -623,14 +623,14 @@ var FuzzyQuery = class _FuzzyQuery {
     let at = 0;
     let broken = 0;
     for (const piece of pieces) {
-      const start2 = lower.indexOf(piece, at);
-      if (start2 < 0) return null;
-      const joined2 = letters2 && start2 === at;
-      if (!joined2 && insideWord(text, start2)) broken++;
+      const start3 = lower.indexOf(piece, at);
+      if (start3 < 0) return null;
+      const joined2 = letters2 && start3 === at;
+      if (!joined2 && insideWord(text, start3)) broken++;
       const last = found[found.length - 1];
-      if (last && last.end === start2) last.end = start2 + piece.length;
-      else found.push({ start: start2, end: start2 + piece.length });
-      at = start2 + piece.length;
+      if (last && last.end === start3) last.end = start3 + piece.length;
+      else found.push({ start: start3, end: start3 + piece.length });
+      at = start3 + piece.length;
     }
     return { score: this.score(found, broken, text.length), found };
   }
@@ -1040,10 +1040,10 @@ function projectsOfText(text, stops = []) {
   if (marks.length === 0) return { projects: [], text };
   for (let i = 0; i < marks.length; i++) {
     const mark = marks[i];
-    const start2 = mark.index;
-    if (start2 < at) continue;
-    rest += text.slice(at, start2);
-    const from = start2 + mark[0].length;
+    const start3 = mark.index;
+    if (start3 < at) continue;
+    rest += text.slice(at, start3);
+    const from = start3 + mark[0].length;
     const link2 = LINK_RE.exec(text.slice(from));
     if (link2) {
       names.push(projectName(link2[1]));
@@ -1188,12 +1188,12 @@ var FieldSlicer = class {
   }
   slotOf(m) {
     const date = m[2];
-    const start2 = parseHHMM(m[3]);
-    if (!isValidLocalDate(date) || start2 === null || start2 >= MINUTES_PER_DAY) return null;
-    if (m[4] === void 0) return { date, start: start2, end: null };
+    const start3 = parseHHMM(m[3]);
+    if (!isValidLocalDate(date) || start3 === null || start3 >= MINUTES_PER_DAY) return null;
+    if (m[4] === void 0) return { date, start: start3, end: null };
     const end = parseHHMM(m[4]);
-    if (end === null || start2 === end) return null;
-    return { date, start: start2, end: end < start2 ? end + MINUTES_PER_DAY : end };
+    if (end === null || start3 === end) return null;
+    return { date, start: start3, end: end < start3 ? end + MINUTES_PER_DAY : end };
   }
 };
 var slicers = /* @__PURE__ */ new Map();
@@ -1245,8 +1245,8 @@ function formatTaskLine(parsed, markers) {
   if (task.collapsed && markers.collapsed) line += ` ${markers.collapsed}`;
   if (task.dueDate) line += ` ${markers.dueDate} ${task.dueDate}`;
   if (task.slot) {
-    const { date, start: start2, end } = task.slot;
-    line += ` ${markerOf(task.reminder, markers)} ${date} ${minutesToHHMM(start2)}${end === null ? "" : `-${minutesToHHMM(end > MINUTES_PER_DAY ? end - MINUTES_PER_DAY : end)}`}`;
+    const { date, start: start3, end } = task.slot;
+    line += ` ${markerOf(task.reminder, markers)} ${date} ${minutesToHHMM(start3)}${end === null ? "" : `-${minutesToHHMM(end > MINUTES_PER_DAY ? end - MINUTES_PER_DAY : end)}`}`;
   }
   if (task.repeat && markers.repeat) line += ` ${markers.repeat} ${task.repeat.format()}`;
   return line;
@@ -1310,11 +1310,11 @@ var TextPatch = class _TextPatch {
 function find(text, hunk, lines, near) {
   const block = [...hunk.above, ...lines, ...hunk.below];
   let best = null;
-  for (let start2 = 0; start2 + block.length <= text.length; start2++) {
-    if (hunk.atStart && start2 !== 0) break;
-    if (hunk.atEnd && start2 + block.length !== text.length) continue;
-    if (!block.every((line, i) => text[start2 + i] === line)) continue;
-    const at = start2 + hunk.above.length;
+  for (let start3 = 0; start3 + block.length <= text.length; start3++) {
+    if (hunk.atStart && start3 !== 0) break;
+    if (hunk.atEnd && start3 + block.length !== text.length) continue;
+    if (!block.every((line, i) => text[start3 + i] === line)) continue;
+    const at = start3 + hunk.above.length;
     if (best === null || Math.abs(at - near) < Math.abs(best - near)) best = at;
   }
   return best;
@@ -2149,9 +2149,9 @@ var TaskDocument = class _TaskDocument {
   withRows(rows, mint = null) {
     return new _TaskDocument(rows, this.eol, this.trailingEol, this.names, this.markers, mint?.next ?? this.next);
   }
-  splice(start2, deleteCount, insert) {
+  splice(start3, deleteCount, insert) {
     const rows = [...this.rows];
-    rows.splice(start2, deleteCount, ...insert);
+    rows.splice(start3, deleteCount, ...insert);
     return rows;
   }
   linesOf(indent, bullet, task) {
@@ -2251,12 +2251,12 @@ var TaskDocument = class _TaskDocument {
   cutOf(section, index) {
     const block = this.blockOf(section, index);
     const content = this.contentOf(block);
-    const start2 = block.headingLine ?? content.first;
-    if (index < this.blockLists.get(section).length - 1) return { from: start2, to: block.end };
-    let from = start2;
+    const start3 = block.headingLine ?? content.first;
+    if (index < this.blockLists.get(section).length - 1) return { from: start3, to: block.end };
+    let from = start3;
     const top = this.sections.get(section).firstLine;
     while (from > top && this.lines[from - 1].trim() === "") from--;
-    return { from, to: Math.max(start2, content.last) };
+    return { from, to: Math.max(start3, content.last) };
   }
   /** Removes the cut and puts `moved` in at `target`, a line of the document before the cut. */
   cutAndInsert(cut, target, moved3) {
@@ -2330,15 +2330,15 @@ var TaskDocument = class _TaskDocument {
     const blocks = [];
     let name = null;
     let headingLine = null;
-    let start2 = section.firstLine;
+    let start3 = section.firstLine;
     for (let i = section.firstLine; i <= section.endLine; i++) {
       const m = i < section.endLine ? GROUP_HEADING_RE.exec(this.lines[i]) : null;
       if (!m && i < section.endLine) continue;
-      blocks.push({ name, headingLine, start: start2, end: i });
+      blocks.push({ name, headingLine, start: start3, end: i });
       if (!m) break;
       name = m[1] === this.names.ungrouped ? null : m[1];
       headingLine = i;
-      start2 = i + 1;
+      start3 = i + 1;
     }
     return blocks;
   }
@@ -2394,8 +2394,8 @@ function dayList(doc, date, today, boundary = DayBoundary.MIDNIGHT) {
   return listed(doc).filter((e) => shown3(e) && !slottedOnDate(e, date, boundary));
 }
 function slottedOn(doc, date, boundary = DayBoundary.MIDNIGHT) {
-  const start2 = (e) => boundary.spanOf(e.task.slot, date).start;
-  return listed(doc).filter((e) => slottedOnDate(e, date, boundary)).sort((a, b) => start2(a) - start2(b));
+  const start3 = (e) => boundary.spanOf(e.task.slot, date).start;
+  return listed(doc).filter((e) => slottedOnDate(e, date, boundary)).sort((a, b) => start3(a) - start3(b));
 }
 function openSlotted(doc) {
   return listed(doc).filter((e) => e.task.slot !== null && isOpen(e.task.status));
@@ -2601,8 +2601,8 @@ function createInSlot(doc, slot, text, marks, today, boundary) {
   const clamped = boundary.clamp(slot, MIN_SLOT_MINUTES);
   return doc.insert(listSection(doc, boundary.dayOfSlot(clamped), today), "end", newTask(text, { slot: clamped, ...marks }));
 }
-function createAtTime(doc, date, today, start2, text, boundary = DayBoundary.MIDNIGHT) {
-  return createInSlot(doc, { date, start: start2, end: null }, text, { labels: [] }, today, boundary);
+function createAtTime(doc, date, today, start3, text, boundary = DayBoundary.MIDNIGHT) {
+  return createInSlot(doc, { date, start: start3, end: null }, text, { labels: [] }, today, boundary);
 }
 function setStatus(doc, entry, status) {
   return patch(doc, entry, { status, statusChar: STATUS_CHARS[status] });
@@ -2728,8 +2728,8 @@ function clearSlot(doc, entry) {
 }
 function snoozedSlot(slot, now, minutes) {
   const at = new Date(now.getTime() + minutes * MINUTE_MS);
-  const start2 = at.getHours() * HOUR_MINUTES3 + at.getMinutes();
-  return { date: localDateOf(at), start: start2, end: slot.end === null ? null : start2 + (slot.end - slot.start) };
+  const start3 = at.getHours() * HOUR_MINUTES3 + at.getMinutes();
+  return { date: localDateOf(at), start: start3, end: slot.end === null ? null : start3 + (slot.end - slot.start) };
 }
 function toList(doc, entry, date, today) {
   return date === today ? moveInto(doc, entry, "now", "end", today) : setDueDate(doc, entry, date);
@@ -3887,8 +3887,8 @@ function entryAt(drawing, place, section) {
   if (!sections.some((name) => name !== null)) return place.index <= cards.length ? { kind: "in", section: 0, card: place.index, keepsPlate: true } : { kind: "end" };
   const at = zoneIndex(sections, place);
   if (at < 0) return place.group === null ? { kind: "top" } : { kind: "end" };
-  const start2 = cards.findIndex((card2) => zoneIndex(sections, card2) >= at);
-  const from = start2 < 0 ? cards.length : start2;
+  const start3 = cards.findIndex((card2) => zoneIndex(sections, card2) >= at);
+  const from = start3 < 0 ? cards.length : start3;
   let end = from;
   while (end < cards.length && cards[end].group === place.group) end++;
   const card = place.index >= from && place.index <= end ? place.index : end;
@@ -5472,8 +5472,8 @@ function panelReason(state) {
   if (state.naming === true) return "naming";
   return null;
 }
-function carryStarted(state, start2, wide, tree) {
-  const carry = { keys: start2.keys, ...start2.cards && { cards: start2.cards }, ...start2.plus && { plus: true }, under: chosenNode(state, tree), wide };
+function carryStarted(state, start3, wide, tree) {
+  const carry = { keys: start3.keys, ...start3.cards && { cards: start3.cards }, ...start3.plus && { plus: true }, under: chosenNode(state, tree), wide };
   return { ...state, carry };
 }
 function sameNode2(a, b) {
@@ -5554,9 +5554,9 @@ function wholeWidth(card, room) {
   const width = Math.max(card.width, Math.min(card.width + missing, widest));
   return { width, cut: width < card.width + missing };
 }
-function grownStart(start2, size, grown2, room, margin) {
-  const end = Math.max(start2 + size, room - margin);
-  return Math.max(Math.min(start2, margin), Math.min(start2, end - grown2));
+function grownStart(start3, size, grown2, room, margin) {
+  const end = Math.max(start3 + size, room - margin);
+  return Math.max(Math.min(start3, margin), Math.min(start3, end - grown2));
 }
 
 // core/application/SectionNameEntry.ts
@@ -6317,19 +6317,19 @@ var CalendarChoice = class {
       (a, b) => Number(b.google) - Number(a.google) || byAccount(a.key.account, b.key.account) || textOrder(a.key.title, b.key.title)
     );
   }
-  day(start2, end) {
+  day(start3, end) {
     const events = [];
     const used = /* @__PURE__ */ new Set();
     let stale = false;
     for (const calendar of this.known()) {
       if (this.hidden.has(keyText2(calendar.key))) continue;
-      const source = this.sourceFor(calendar, start2);
+      const source = this.sourceFor(calendar, start3);
       if (source === null) continue;
       const file = this.files.get(source);
       used.add(source);
       if (!this.fresh(file)) stale = true;
       const text = keyText2(calendar.key);
-      events.push(...file.events.filter((e) => keyText2(this.keyOf(source, calendarOf(e))) === text && e.start < end && e.end > start2));
+      events.push(...file.events.filter((e) => keyText2(this.keyOf(source, calendarOf(e))) === text && e.start < end && e.end > start3));
     }
     return { events: events.sort((a, b) => a.start.getTime() - b.start.getTime()), used, stale };
   }
@@ -6438,9 +6438,9 @@ var DayWindow = class {
   shows(e) {
     return e.allDay ? this.touches(e, this.dateStart, this.dateEnd) : this.touches(e, this.timedStart, this.timedEnd);
   }
-  touches(e, start2, end) {
-    const overlaps = e.start < end && e.end > start2;
-    const startsInside = e.start >= start2 && e.start < end;
+  touches(e, start3, end) {
+    const overlaps = e.start < end && e.end > start3;
+    const startsInside = e.start >= start3 && e.start < end;
     return overlaps || e.allDay && startsInside;
   }
 };
@@ -7469,10 +7469,10 @@ function placed(e, step, index) {
 function slotOf(text, date) {
   const m = /^(\d{1,2}):(\d{2})(?:-(\d{1,2}):(\d{2}))?$/.exec(text.trim());
   const minutes = (h, mm) => Number(h) < 24 && Number(mm) < 60 ? Number(h) * 60 + Number(mm) : Number.NaN;
-  const start2 = m ? minutes(m[1], m[2]) : Number.NaN;
+  const start3 = m ? minutes(m[1], m[2]) : Number.NaN;
   const end = m?.[3] === void 0 ? null : minutes(m[3], m[4]);
-  if (Number.isNaN(start2) || end !== null && (Number.isNaN(end) || end <= start2)) throw new AgentError("badArgument", `not a time: ${JSON.stringify(text)}; give HH:MM or HH:MM-HH:MM, the end after the start`);
-  return { date, start: start2, end };
+  if (Number.isNaN(start3) || end !== null && (Number.isNaN(end) || end <= start3)) throw new AgentError("badArgument", `not a time: ${JSON.stringify(text)}; give HH:MM or HH:MM-HH:MM, the end after the start`);
+  return { date, start: start3, end };
 }
 function plain(value) {
   if (Array.isArray(value)) return value.map(plain);
@@ -10079,6 +10079,10 @@ function pathTo(subtasks, id) {
   return [];
 }
 var HELP_COMMANDS = [
+  {
+    command: "start [--done]",
+    answers: "the opening read of a conversation in one answer, fast (no git): date and now (the plugin's day and the moment), today (as today --brief), all (as all --brief), memory: Jarvis's files in the vault's Jarvis/ as text, folder (false: no Jarvis/ yet, the first run), profile, now, archive (null when missing), log (the newest file of Jarvis/log/: name and text; null without one), earlierLogs (the other logs of the 14 days before date, newest first); done: null with doneLeftOut saying why (the closed tasks' dates come from git); --done: done as done --since -14 --limit 200 answers it (reads git, about a second or more). Writes nothing"
+  },
   { command: "today", answers: "the day as Max sees it at Now–calendar: the day's list in its sections, the timeline, the day's meetings" },
   { command: "day <date>", answers: "the same for one day; <date>: YYYY-MM-DD, today, tomorrow, yesterday, +N, -N" },
   { command: "week [this | next | <date>] [--days N]", answers: "day for each day: this / next = Monday to Sunday of this / next week (no --days); a date = N days from it (7 by default); nothing = 7 days from today" },
@@ -10209,8 +10213,8 @@ var ScreenSettingsImpl = class {
 // core/application/ports.ts
 var systemClock = { now: () => /* @__PURE__ */ new Date() };
 var NO_PROJECTS = { list: () => [], onChange: () => () => void 0 };
-function memoryProjectsScreen(start2 = {}) {
-  let state = start2;
+function memoryProjectsScreen(start3 = {}) {
+  let state = start3;
   return { get: () => state, set: (next) => state = next };
 }
 
@@ -10768,9 +10772,9 @@ var TaskRules = class {
     if (this.isBlank(text)) return null;
     return (doc) => createInSoon(doc, text);
   }
-  createAtTime(date, start2, text) {
+  createAtTime(date, start3, text) {
     if (this.isBlank(text)) return null;
-    return (doc, today, _settings, boundary) => createAtTime(doc, date, today, start2, text, boundary);
+    return (doc, today, _settings, boundary) => createAtTime(doc, date, today, start3, text, boundary);
   }
   /** `project`, the task's own whatever the place's (one name, or several), which then only places it; a subtask takes none. */
   createInPlace(text, place, repeat, labels = [], project) {
@@ -11287,8 +11291,8 @@ function shownChange(before, after) {
 }
 
 // core/application/TimelineSpans.ts
-function droppedSpan(start2, durationMin) {
-  return clampSlot(start2, durationMin === null ? null : start2 + durationMin);
+function droppedSpan(start3, durationMin) {
+  return clampSlot(start3, durationMin === null ? null : start3 + durationMin);
 }
 var TimelineSpans = class {
   constructor(boundary, now) {
@@ -11330,8 +11334,8 @@ var TimelineSpans = class {
     const next = keepsDuration ? held : { start: unmoved ? shown3.start : held.start, end: null };
     if (next.start === shown3.start && next.end === shown3.end) return null;
     if (edge === "start") return this.boundary.slotAt(day, next.start, next.end);
-    const start2 = this.boundary.spanOf(task.slot, day).start;
-    return this.boundary.slotAt(day, start2, next.end === null ? null : start2 + next.end - next.start);
+    const start3 = this.boundary.spanOf(task.slot, day).start;
+    return this.boundary.slotAt(day, start3, next.end === null ? null : start3 + next.end - next.start);
   }
   /** Minutes from the start of `day` to now; null on another day than today. */
   nowOn(day) {
@@ -11910,11 +11914,11 @@ var TaskReads = class {
   shownSpan(item2, day) {
     return this.timeline().shown(slotted(item2), day);
   }
-  dropSpan(item2, from, start2) {
-    return droppedSpan(start2, from === "timeline" ? item2?.durationMin ?? null : null);
+  dropSpan(item2, from, start3) {
+    return droppedSpan(start3, from === "timeline" ? item2?.durationMin ?? null : null);
   }
-  newSlot(day, start2) {
-    return this.rules.moment().boundary.slotAt(day, droppedSpan(start2, null).start, null);
+  newSlot(day, start3) {
+    return this.rules.moment().boundary.slotAt(day, droppedSpan(start3, null).start, null);
   }
   stretch(item2, day, edge, minute) {
     return this.timeline().stretched(slotted(item2), day, edge, minute);
@@ -12034,8 +12038,8 @@ var TaskWrites = class {
   createInSoon(text) {
     return nothing(this.rules.createInSoon(text));
   }
-  createAtTime(date, start2, text) {
-    return nothing(this.rules.createAtTime(date, start2, text));
+  createAtTime(date, start3, text) {
+    return nothing(this.rules.createAtTime(date, start3, text));
   }
   createInPlace(text, place, repeat, labels = [], project, filter, description) {
     const write = this.createWithId(text, place, repeat, labels, project, filter, description);
@@ -12273,9 +12277,9 @@ var TaskWrites = class {
     return nothing(this.rules.setSlot(key, slot));
   }
   /** A drop on the timeline of `day` at `start`: the task's own duration from the file when it came from the timeline. */
-  toTime(s, key, from, start2, day) {
+  toTime(s, key, from, start3, day) {
     const { slot } = this.rules.entryOf(s.doc, key).task;
-    const span = droppedSpan(start2, from === "timeline" && slot && slot.end !== null ? slot.end - slot.start : null);
+    const span = droppedSpan(start3, from === "timeline" && slot && slot.end !== null ? slot.end - slot.start : null);
     return this.setSlot(key, s.boundary.slotAt(day, span.start, span.end));
   }
   resize(s, key, day, edge, minute, minDurationMin) {
@@ -12750,9 +12754,9 @@ var TaskServiceImpl = class {
   filterHides(item2, filter) {
     return this.ask(this.reads.filterHidesRead(item2, filter));
   }
-  async startCarry(start2, wide) {
+  async startCarry(start3, wide) {
     const s = await this.snapshotOrNull();
-    this.keepScreen(carryStarted(this.projectsScreenStore.get(), start2, wide, s ? projectTreeOf(s.doc) : ProjectTree.EMPTY));
+    this.keepScreen(carryStarted(this.projectsScreenStore.get(), start3, wide, s ? projectTreeOf(s.doc) : ProjectTree.EMPTY));
   }
   async carryAt(at, nowMs) {
     const s = await this.snapshotOrNull();
@@ -12904,8 +12908,8 @@ var TaskServiceImpl = class {
   createInSoon(text) {
     return this.run(this.writes.createInSoon(text));
   }
-  createAtTime(date, start2, text) {
-    return this.run(this.writes.createAtTime(date, start2, text));
+  createAtTime(date, start3, text) {
+    return this.run(this.writes.createAtTime(date, start3, text));
   }
   createInPlace(text, place, repeat, labels = [], project, filter, description) {
     return this.run(this.writes.createInPlace(text, place, repeat, labels, project, filter, description));
@@ -13097,14 +13101,14 @@ var TaskServiceImpl = class {
   shownSpan(item2, day) {
     return this.reads.shownSpan(item2, day);
   }
-  dropSpan(item2, from, start2) {
-    return this.reads.dropSpan(item2, from, start2);
+  dropSpan(item2, from, start3) {
+    return this.reads.dropSpan(item2, from, start3);
   }
   snap(minute, hourPx, tolerancePx) {
     return snapMinute(minute, hourPx, tolerancePx);
   }
-  newSlot(day, start2) {
-    return this.reads.newSlot(day, start2);
+  newSlot(day, start3) {
+    return this.reads.newSlot(day, start3);
   }
   stretch(item2, day, edge, minute) {
     return this.reads.stretch(item2, day, edge, minute);
@@ -13357,13 +13361,13 @@ var UndoHistory = class {
    * `identity`, the tasks' identity the task service keeps: a step gives each task it brings back the id it had. `start`,
    * the steps a host kept (the agents' program's journaled pack); none when left out.
    */
-  constructor(store, identity = null, start2) {
+  constructor(store, identity = null, start3) {
     this.store = store;
     this.identity = identity;
     this.listeners = /* @__PURE__ */ new Set();
     /** While `together` runs: the writes joined so far, from the first one's before to the last one's after. */
     this.joined = null;
-    this.steps = new UndoSteps(start2);
+    this.steps = new UndoSteps(start3);
   }
   /** The steps as plain data, as a host keeps them. */
   get state() {
@@ -13630,7 +13634,7 @@ var TASKS = {
   sectionOffer: (c, [date]) => c.reads.sectionOffer(KEPT(c), date),
   createInList: (c, [date, text]) => c.run(c.writes.createInList(date, text)),
   createInSoon: (c, [text]) => c.run(c.writes.createInSoon(text)),
-  createAtTime: (c, [date, start2, text]) => c.run(c.writes.createAtTime(date, start2, text)),
+  createAtTime: (c, [date, start3, text]) => c.run(c.writes.createAtTime(date, start3, text)),
   createInPlace: (c, [text, place, repeat, labels, project, filter, description]) => c.run(c.writes.createInPlace(text, place, repeat ?? null, labels ?? [], project, filter, description)),
   createWithId: (c, [text, place, repeat, labels, project, filter, description]) => c.run(c.writes.createWithId(text, place, repeat ?? null, labels ?? [], project, filter, description)),
   create: (c, [draft, slot]) => c.run(c.writes.create(draft, slot ?? void 0)),
@@ -13682,7 +13686,7 @@ var TASKS = {
     return c.ask(c.reads.foundAtRead(item2, at));
   },
   filterHides: (c, [item2, filter]) => c.ask(c.reads.filterHidesRead(item2, filter ?? null)),
-  startCarry: (c, [start2, wide]) => c.keepProjectsScreen(carryStarted(c.projectsScreen, start2, wide === true, c.tree())),
+  startCarry: (c, [start3, wide]) => c.keepProjectsScreen(carryStarted(c.projectsScreen, start3, wide === true, c.tree())),
   carryAt: (c, [at, nowMs]) => {
     const doc = c.hasTasks() ? c.snapshot().doc : null;
     const { state, wait } = carriedAt(c.projectsScreen, at, nowMs, c.tree(), doc);
@@ -13775,8 +13779,8 @@ var TASKS = {
   nest: (c, [key, parent, before]) => c.run(c.writes.nest(key, parent, before ?? null)),
   setSlot: (c, [key, slot]) => c.run(c.writes.setSlot(key, slot)),
   shownSpan: (c, [item2, day]) => c.reads.shownSpan(item2, day),
-  dropSpan: (c, [item2, from, start2]) => c.reads.dropSpan(item2 ?? null, from, start2),
-  newSlot: (c, [day, start2]) => c.reads.newSlot(day, start2),
+  dropSpan: (c, [item2, from, start3]) => c.reads.dropSpan(item2 ?? null, from, start3),
+  newSlot: (c, [day, start3]) => c.reads.newSlot(day, start3),
   snap: (_c, [minute, hourPx, tolerancePx]) => snapMinute(minute, hourPx, tolerancePx),
   stretch: (c, [item2, day, edge, minute]) => c.reads.stretch(item2, day, edge, minute),
   resize: (c, [key, day, edge, minute, min]) => c.run(c.writes.resize(KEPT(c), key, day, edge, minute, min)),
@@ -13856,14 +13860,14 @@ var BOUNDARY = {
   offsetOf: (c, [day, ms]) => boundaryOf2(c).offsetOf(day, new Date(ms)),
   clipToDay: (c, [day, startMs, endMs]) => boundaryOf2(c).clipToDay(day, new Date(startMs), new Date(endMs)),
   spanOf: (c, [slot, day]) => boundaryOf2(c).spanOf(slot, day),
-  slotAt: (c, [day, start2, end]) => boundaryOf2(c).slotAt(day, start2, end ?? null),
+  slotAt: (c, [day, start3, end]) => boundaryOf2(c).slotAt(day, start3, end ?? null),
   hourAt: (c, [index]) => boundaryOf2(c).hourAt(index),
   offsetOfHour: (c, [hour]) => boundaryOf2(c).offsetOfHour(hour),
   clamp: (c, [slot, step]) => boundaryOf2(c).clamp(slot, step)
 };
 function wireEvent(e, calendar) {
-  const { start: start2, end, ...rest } = e;
-  return { ...rest, startMs: start2.getTime(), endMs: end.getTime(), past: calendar.isPast(e) };
+  const { start: start3, end, ...rest } = e;
+  return { ...rest, startMs: start3.getTime(), endMs: end.getTime(), past: calendar.isPast(e) };
 }
 function wireDay(day, calendar) {
   const wire = (events) => events.map((e) => wireEvent(e, calendar));
@@ -13967,21 +13971,21 @@ var SETTINGS = Object.fromEntries(
 var SCREEN_SETTINGS = {
   get: (c) => screenSettingsOf(c.settings)
 };
-function reminderTime(start2, end) {
-  return end === null ? minutesToHHMM(start2) : `${minutesToHHMM(start2)}–${minutesToHHMM(end % MINUTES_PER_DAY)}`;
+function reminderTime(start3, end) {
+  return end === null ? minutesToHHMM(start3) : `${minutesToHHMM(start3)}–${minutesToHHMM(end % MINUTES_PER_DAY)}`;
 }
 function onReminder(c, id, action) {
   if (!c.write((text) => new TaskReminders(c.rules, c.clock).act(text, id, action))) throw new DoorError("staleTask", `no reminding task ${id}`);
 }
 var REMINDERS = {
   list: (c) => new TaskReminders(c.rules, c.clock).ringing(c.tasks()).map(
-    ({ key, startMinute, endMinute, start: start2, dayEnd, title, kind, date }) => ({
+    ({ key, startMinute, endMinute, start: start3, dayEnd, title, kind, date }) => ({
       id: key.raw,
       title,
       body: reminderTime(startMinute, endMinute),
       kind,
       date,
-      startMs: start2.getTime(),
+      startMs: start3.getTime(),
       dayEndMs: dayEnd.getTime()
     })
   ),
@@ -14222,6 +14226,9 @@ var SPACES = {
 var SETTINGS_FILE = ".obsidian/plugins/task-calendar/data.json";
 
 // agent/main.ts
+var START_DAYS = 14;
+var START_DONE_LIMIT = 200;
+var DONE_LEFT_OUT = `left out: when a task was closed is read from the vault's git (its hourly backups), about a second or more; start reads no git. Ask start --done, or run done --since -${START_DAYS} --limit ${START_DONE_LIMIT}`;
 var UsageError = class extends Error {
   constructor(code, message) {
     super(message);
@@ -14260,6 +14267,7 @@ var OTHERS = {
   inbox: ["--project", "--no-project", "--no-subprojects", "--brief"],
   backlog: ["--project", "--no-project", "--no-subprojects", "--brief"],
   all: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
+  start: ["--done"],
   projects: [],
   project: ["--no-subprojects", "--done", "--brief"],
   search: ["--brief"],
@@ -14336,6 +14344,8 @@ async function answer(program, p) {
       return none(p) ?? agent.all(filter);
     case "projects":
       return none(p) ?? agent.projects();
+    case "start":
+      return none(p) ?? start(program, p.flags.has("--done"));
     case "project":
       return agent.project(all(p, "a project's name"), p.flags.has("--done"), p.flags.has("--brief"));
     case "search":
@@ -14373,6 +14383,12 @@ async function answer(program, p) {
     default:
       throw new UsageError("unknownCommand", `no command ${JSON.stringify(p.command)}; run help`);
   }
+}
+async function start(program, withDone) {
+  const today = await program.reads.today({ brief: true });
+  const all2 = await program.reads.all({ brief: true });
+  const done = withDone ? await program.reads.done({ since: `-${START_DAYS}`, limit: START_DONE_LIMIT }) : null;
+  return { date: today.date, now: today.now, today, all: all2, done, ...done === null && { doneLeftOut: DONE_LEFT_OUT }, memory: await program.memory(today.date) };
 }
 async function meta(program, p) {
   const [sub, ...rest] = p.words;
@@ -14999,9 +15015,42 @@ async function composeProgram(host) {
     metaSync: (limit, dryRun) => meta2(dryRun, (writes, stored2) => writes.metaSync(stored2, limit)),
     metaSet: (asks, dryRun) => meta2(dryRun, (writes, stored2) => writes.metaSet(stored2, asks)),
     metaClear: (ref, dryRun) => meta2(dryRun, (writes, stored2) => writes.metaClear(stored2, ref)),
+    memory: (day) => jarvisMemory(join2(host.vault, PROGRAM_FOLDER), day),
     vault: resolve(host.vault),
     broken: () => [...broken.values()],
     input: (source) => source === "-" ? (host.stdin ?? readStdin)() : readFile2(source, "utf8")
+  };
+}
+var LOG_NAME = /^\d{4}-\d{2}-\d{2}\.md$/u;
+async function jarvisMemory(folder, day) {
+  const text = async (path) => {
+    try {
+      return await readFile2(path, "utf8");
+    } catch {
+      return null;
+    }
+  };
+  if (!existsSync(folder)) return { folder: false, profile: null, now: null, archive: null, log: null, earlierLogs: [] };
+  let names = [];
+  try {
+    names = (await readdir2(join2(folder, "log"))).filter((name) => LOG_NAME.test(name)).sort().reverse();
+  } catch {
+    names = [];
+  }
+  const from = new Date(Date.parse(`${day}T00:00:00Z`) - START_DAYS * 24 * 60 * 60 * 1e3).toISOString().slice(0, 10);
+  const logOf = async (name) => {
+    const read = await text(join2(folder, "log", name));
+    return read === null ? null : { name, text: read };
+  };
+  const [newest, ...earlier] = names;
+  const earlierLogs = (await Promise.all(earlier.filter((name) => name.slice(0, 10) >= from).map(logOf))).filter((log) => log !== null);
+  return {
+    folder: true,
+    profile: await text(join2(folder, "profile.md")),
+    now: await text(join2(folder, "now.md")),
+    archive: await text(join2(folder, "archive.md")),
+    log: newest === void 0 ? null : await logOf(newest),
+    earlierLogs
   };
 }
 function stamp(at) {
@@ -15026,7 +15075,7 @@ function clockOf3(pinned) {
   }
   return { now: () => new Date(at) };
 }
-async function start(argv = process.argv.slice(2)) {
+async function start2(argv = process.argv.slice(2)) {
   const vault = vaultOf(process.argv[1]);
   const { text, code } = await runProgram(argv, (options) => agentFor(clockOf3(process.env[PINNED_NOW]), vault)(options));
   process.stdout.write(`${text}
@@ -15035,4 +15084,4 @@ async function start(argv = process.argv.slice(2)) {
 }
 
 // agent/obsidian-task-calendar.ts
-await start();
+await start2();

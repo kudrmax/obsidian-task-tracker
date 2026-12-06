@@ -137,7 +137,7 @@ moment, a feeling or a state, the list as you read it, your reasoning. Write it 
 a proposal never logged is one the next dialog can't see, and what you led with is how the next dialog knows not to
 lead with it again unchanged.
 
-At the start you read the last two weeks of logs: what you offered and how he answered, what you promised to bring up
+At the start you read the last two weeks of logs (they come with `start`): what you offered and how he answered, what you promised to bring up
 («черновики вечером», «грузчики — в субботу утром»), what lapsed. Older history of a result lives in its entry.
 
 ## archive.md: nothing disappears silently

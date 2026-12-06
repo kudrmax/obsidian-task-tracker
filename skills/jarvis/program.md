@@ -18,19 +18,25 @@ him to a particular machine.
 
 ## Starting a conversation
 
-The first answer waits on these reads, so make them all at once, as parallel calls or one shell line, never one after
-another with thinking in between:
+The first answer waits on one call, the program's opening read:
 
 ```bash
 P=.claude/skills/obsidian-task-calendar/obsidian-task-calendar.mjs
-node $P today --brief; node $P all --brief; node $P done --since -14 --limit 200
+node $P start --done
 ```
 
-beside reading `Jarvis/profile.md`, `Jarvis/now.md`, `Jarvis/archive.md` and the last two weeks of `Jarvis/log/` (one
-`cat` of them is fine). `done` covers the same two weeks as the logs, so it needs no log read first; what was closed
-since your last talk is what lies after the last log's day. That is the whole picture for the first answer. No
-`--history`, no `history <ref>`, no `task <ref>` before it, except for the one item the turn is about when its age or
-its trace decides what you say. No `meta` command before the first answer: the upkeep comes after it.
+It answers everything the first answer stands on, in one JSON object: `date` and `now` (the plugin's day and the
+moment), `today` (as `today --brief`), `all` (as `all --brief`), `done` (as `done --since -14 --limit 200`: what was
+closed in the two weeks the logs cover, so it needs no log read first) and `memory`, your files read as text:
+`profile`, `now`, `archive` (null when missing), `log` (the newest file of `Jarvis/log/`, its name and text) and
+`earlierLogs` (the other logs of the two weeks, newest first). `folder` false, or `profile` null, is the first run
+(`memory.md`). What was closed since your last talk is what lies after `log`'s day. Don't read these files again
+yourself, nor run the separate reads: that is the whole picture for the first answer. `start` alone, without `--done`,
+skips git and answers `done` null with `doneLeftOut`: for a turn that doesn't need what was closed («запомни …», a
+moment on the phone).
+
+No `--history`, no `history <ref>`, no `task <ref>` before the first answer, except for the one item the turn is about
+when its age or its trace decides what you say. No `meta` command before the first answer: the upkeep comes after it.
 
 ## The day and the clock
 
@@ -59,7 +65,7 @@ node -e 'console.log((Date.parse(process.argv[2]) - Date.parse(process.argv[1]))
   the day's list and was carried to the next; `rolledDays`, the last ten), `slotPassed` (times its time passed undone),
   `closed` (null while open), `firstPlanned`. `--days N` reaches further back (60 by default).
 - `node $P done --since <day>`: what was closed since that day, newest first, each with `closed`. At the start of a
-  conversation, since the last log's day: steps he ticked by hand are steps done, and each moves a result.
+  conversation it comes with `start --done` (two weeks); what lies after the last log's day is new since you talked: steps he ticked by hand are steps done, and each moves a result.
 - `node $P task <ref>` for one task whole (description, every step, closed ones too); `search <text>` (matches the words
   literally: a topic is found by reading `all` for meaning); `project <name>`.
 

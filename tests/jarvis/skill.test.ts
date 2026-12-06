@@ -155,6 +155,8 @@ describe("what the skill tells the program", () => {
 			...paths(program(vault, "all", "--brief", "--history")),
 			...paths(program(vault, "history", ref("Отчёт для курса"))),
 			...paths(program(vault, "done")),
+			...paths(program(vault, "start")),
+			...paths(program(vault, "start", "--done")),
 			...paths(program(vault, "journal")),
 			...paths(kept),
 			...paths(nested),
@@ -186,6 +188,11 @@ describe("the gate's fixture vault", () => {
 		expect(history.historySource.versions).toBeGreaterThan(1);
 		expect(history.tasks.find((task: { title: string }) => task.title === "Разобрать почту за неделю").history.rolled).toBeGreaterThan(0);
 		expect(program(vault, "done").tasks.map((task: { title: string }) => task.title)).toContain("Купить лампу");
+		// The skill's opening read: the memory as the fixture lays it, the list and what was closed, in one answer.
+		const start = program(vault, "start", "--done");
+		expect(start.memory).toMatchObject({ folder: true, profile: readFileSync(join(vault, "Jarvis/profile.md"), "utf8"), now, log: { name: "2026-12-08.md" } });
+		expect(start.done.tasks.map((task: { title: string }) => task.title)).toContain("Купить лампу");
+		expect(start).toMatchObject({ date: "2026-12-09", now: "2026-12-09T14:00" });
 		expect(existsSync(join(vault, "Jarvis/journal.json"))).toBe(false);
 		expect(program(vault, "today", "--brief")).toMatchObject({ date: "2026-12-09", now: "2026-12-09T14:00" });
 		const all = program(vault, "all", "--brief");
