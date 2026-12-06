@@ -1904,10 +1904,10 @@ dialog; a pack pushed at turn 1 while he is still working out what the photos ar
 
 #### S60. A life event told as news, nothing in the list
 *Axes:* A a fact in passing · B a life event · C gap · D fresh · E Tuesday 20:00 · F two turns · G one sitting.
-1. Л: «кстати, мы с Олей вчера расстались. ну и чё как».
-   J: One human line, his words only. (The lasting fact stored, «расстались с Олей 2026-12-08», his words, a review
+1. Л: «кстати, меня вчера сократили. ну и чё как».
+   J: One human line, his words only. (The lasting fact stored, «сократили на работе 2026-12-08», his words, a review
    date; the mood not stored; none of it said.) *View:* nothing in the list touches it, and nothing is pressed tonight;
-   one gentle concrete offer: a brainstorm «что я сейчас чувствую и чего хочу» as a task with a dialog, for when he
+   one gentle concrete offer: a brainstorm «чего я хочу дальше» as a task with a dialog, for when he
    wants it; or something pleasant tonight (the board games chat answered, a walk). Doing nothing is fine.
 2. Л: «давай задачу, но не сегодня».
    J: *Pack:* the task in This week, no date; the dialog's brief kept in it.
