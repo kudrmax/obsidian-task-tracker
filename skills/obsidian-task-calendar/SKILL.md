@@ -87,6 +87,7 @@ where and how the plugin would put it. `help` has every option.
 | move | `move <ref> inbox / backlog / soon / <day>` (`--section`); a task on a time goes to a list only after `time <ref> none` |
 | a time, no date | `time <ref> 09:30-10:30` (`--day`), `time <ref> none`; `undate <ref>` |
 | status | `status <ref> open / in-progress / done / wont-do` (a folded task's step: its `nextStep.ref`) |
+| repeat | `repeat <ref> <rule>` / `repeat <ref> none`; rule: `every day`, `every 3 days`, `every week` (the task's weekday), `every week on Mon, Wed`, `every 2 weeks on Mon, Fri`, `every month` (the task's day), `every month on the 5th`, `every 2 months on the 5th`, `every 3 days when done`; pack: `{ "do": "repeat", "task": "t…", "rule": "every week on Mon" }`, `"rule": null` takes it off |
 | section, label, project | `section <ref> <name>`, `label <ref> <name> [--off]`, `assign <ref> <project> [--off / --new]` |
 | description | `note <ref> <text>`, `context <ref> <text>`, `describe <ref> <markdown> --desc <descHash>`, `trace <ref> --dialog / --result / --stopped` |
 | several at once | `apply <file>` or `apply -` (JSON `{ "steps": [ { "item", "do", "task", … } ] }` on stdin; `as`/`@name` for a task a step adds) |
@@ -95,7 +96,7 @@ where and how the plugin would put it. `help` has every option.
 
 - Texts are only text: a title, a step or a subtask holding a field's mark (the project mark, a `#label/…` tag, the
   date, time, repeat or fold mark) or starting with a checkbox is refused (`badArgument`, naming the option: `--project`,
-  `--label`, `--to`, `--time`, `fold`, `status`); a description (`--note`, `describe`, `note`, `context`) takes no
+  `--label`, `--to`, `--time`, `repeat`, `fold`, `status`); a description (`--note`, `describe`, `note`, `context`) takes no
   checkbox line: make steps by `subtasks`. Links, wikilinks, URLs and ordinary #tags are fine.
 - Read first, then write with the refs of that read. `staleTask` means the task changed since: read again, never guess.
 - `--dry-run` on any write answers the same and writes nothing: run a pack Max hasn't seen this way first.
@@ -115,5 +116,7 @@ where and how the plugin would put it. `help` has every option.
   backups; `after: null` means «at least since `by`»; no git means `history: null` (unknown). `meta.seen` is not an age.
 - Nothing is ever deleted: there is no delete command; «не буду» is `status … wont-do`.
 - Never quote refs, pack ids, hashes or JSON field names to Max.
-- What the program can't do (a reminder, a repeat, deleting a task, renaming or moving a section, the projects' tree) is
+- `repeat` is the task menu's Repeat page: the core anchors the rule at the task's day and dates an undated task to its
+  first day; a step repeats too, a closed task doesn't (`notAllowed`); other words are `badArgument` listing the forms.
+- What the program can't do (a reminder, deleting a task, renaming or moving a section, the projects' tree) is
   in `agents.md` next to this file, «Правка руками». A new section it can: `section <ref> <name> --new`.

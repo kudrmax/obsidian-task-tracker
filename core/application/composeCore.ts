@@ -5,6 +5,7 @@ import type { HostModels } from "./assistant/model";
 import type { AssistantService, CalendarService, CalendarSource, DayService, SettingsService, TaskService, UndoService, UndoState, WorkCalendarSetup } from "./contracts";
 import { descriptionTrace } from "../domain/description";
 import { titleKey } from "./taskKeys";
+import { repeatNamed } from "./repeatWords";
 import { typedStructure } from "./typedText";
 import { promptLink } from "./discussInClaude";
 import { SettingsServiceImpl } from "./SettingsServiceImpl";
@@ -112,6 +113,6 @@ export function composeCore(ports: CorePorts): Core {
 		...(ports.agentMeta && { metaText: ports.agentMeta }),
 	});
 	const settings = new SettingsServiceImpl(ports.settings, tasks);
-	const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state, titleKey, drops: AGENT_DROPS, typedStructure: (text, as) => typedStructure(text, ports.settings.get(), as) });
+	const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state, titleKey, drops: AGENT_DROPS, typedStructure: (text, as) => typedStructure(text, ports.settings.get(), as), repeatNamed });
 	return { tasks, days, undo, calendars, assistant, settings, agent, agentWrites, undoState: () => undo.state };
 }

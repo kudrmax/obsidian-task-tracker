@@ -2961,6 +2961,43 @@ function repeatRow(rule) {
   if (rule === null) return { value: "", days: null };
   return { value: repeatValue(rule) ?? "", days: repeatParts(rule).days };
 }
+var UNIT_WORDS = { day: "day", days: "day", week: "week", weeks: "week", month: "month", months: "month" };
+var ALONE = { daily: "every day", weekly: "every week", monthly: "every month" };
+var WEEKDAY_NAMES2 = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+function weekdayNamed(word) {
+  const day = word.length >= 3 ? WEEKDAY_NAMES2.findIndex((name) => name.startsWith(word)) : -1;
+  return day < 0 ? null : day;
+}
+function repeatNamed(text, day) {
+  let words = text.trim().toLowerCase().replace(/\s+/g, " ");
+  words = ALONE[words] ?? words;
+  if (/^on the /.test(words)) words = `every month ${words}`;
+  const m = /^every(?: (\d+))? (days?|weeks?|months?)(?: on (.+?))?(?: (?:when|after) (done))?$/.exec(words);
+  if (!m) return null;
+  const [, count, unitWord, on, done] = m;
+  const every = count === void 0 ? 1 : Number(count);
+  const unit = UNIT_WORDS[unitWord];
+  const kind = done === void 0 ? "schedule" : "afterDone";
+  let days = [];
+  let dayOfMonth = null;
+  if (kind === "schedule" && unit === "week") {
+    if (on === void 0) days = [weekdayOf(day)];
+    else {
+      const named = on.split(/\s*(?:,|&|\band\b|\s)\s*/).filter((w) => w !== "").map(weekdayNamed);
+      if (named.length === 0 || named.some((d) => d === null)) return null;
+      days = [...new Set(named)].sort((a, b) => a - b);
+    }
+  } else if (kind === "schedule" && unit === "month") {
+    if (on === void 0) dayOfMonth = partsOf(day).day;
+    else {
+      const n = /^(?:the )?(\d{1,2})(?:st|nd|rd|th)?$/.exec(on);
+      if (!n) return null;
+      dayOfMonth = Number(n[1]);
+    }
+  } else if (on !== void 0) return null;
+  const rule = { kind, every, unit, days, dayOfMonth, from: null };
+  return Repeat.problemWith(Repeat.anchored(rule, day)) === null ? rule : null;
+}
 
 // core/domain/NoteTags.ts
 function noteTags(text) {
@@ -6844,7 +6881,7 @@ function stepOf(task) {
 var JOURNAL_PACKS = 50;
 var JOURNAL_SHOWN = 10;
 var STATUS = { open: "todo", "in-progress": "inProgress", done: "done", "wont-do": "cancelled" };
-var FIELDS = ["title", "status", "place", "date", "due", "time", "section", "part", "labels", "projects", "description", "subtasks", "collapsed", "nextStep"];
+var FIELDS = ["title", "status", "place", "date", "due", "time", "section", "part", "labels", "projects", "repeat", "description", "subtasks", "collapsed", "nextStep"];
 var NOT_ALLOWED = {
   move: "a subtask stands under its task, a closed task lies in Done: name the task, or reopen it first",
   toList: "the task stands on the timeline: a list takes no time; take its time off first (time <ref> none), then move it",
@@ -6859,6 +6896,7 @@ var NOT_ALLOWED = {
   timed: "the task stands on the timeline: a task on a time goes into no task and no list; take its time off first (time <ref> none)",
   nestTakes: "the parent does not take this task, as on the screen: under a task of Inbox or Backlog only a task of Inbox, Backlog or undated Soon; under a closed task none; move the task or the parent first",
   liftTop: "the task is no step: lift takes a subtask out of its task (a task moves by move)",
+  repeat: "the task is closed: a closed task repeats no more; reopen it first",
   liftTakes: "that list does not take this step, as on the screen: Inbox and Backlog take only a step of a task in Inbox, Backlog or undated Soon; lift it to soon or a day, then move it"
 };
 var REFUSED = { inside: "nestInside", closed: "closed", timed: "timed", notStep: "liftTop" };
@@ -6868,11 +6906,12 @@ var USE_INSTEAD = {
   label: "a label goes by --label (add) or label, never in the text",
   date: "a date goes by --to <day> (add) or move, never in the text",
   time: "a time goes by --time (add) or time, never in the text",
-  repeat: "the program sets no repeat: set it in the plugin; never in the text",
+  repeat: "a repeat goes by repeat <ref> <rule>, never in the text",
   fold: "folding goes by fold or unfold, never in the text",
   status: "a status goes by status, never in the text",
   checkbox: "a checkbox line is a subtask: make it by subtasks (or first-step), never in a description"
 };
+var REPEAT_FORMS = "repeat takes a rule in the product's words: every day, every 3 days, every week (on the task's weekday), every week on Mon, Wed, every 2 weeks on Mon, Fri, every month (on the task's day), every month on the 5th, every 2 months on the 5th, every 3 days when done (or after done: counted from the day it is done), daily, weekly, monthly; none (null in a pack) takes the repeat off";
 var NOTHING = {
   same: "nothing to write: the task already is so",
   moved: "only the task's line moved in the file: nothing on the screen changed"
@@ -7056,6 +7095,8 @@ var AgentWrites = class {
       if (step.do === "trace" && step.stopped !== void 0 && step.desc === void 0) throw bad("trace --stopped replaces where the work stopped: give --desc, the descHash as last read");
       if (step.do === "trace" && step.dialog === void 0 && step.result === void 0 && step.stopped === void 0) throw bad("trace takes --dialog, --result or --stopped");
       if (step.do !== "nest" && step.before !== void 0) throw bad("before goes with nest");
+      if (step.do === "repeat" && step.rule === void 0) throw bad(`repeat takes rule: ${REPEAT_FORMS}`);
+      if (step.do !== "repeat" && step.rule !== void 0) throw bad("rule goes with repeat");
       if (step.do === "nest" && step.under === void 0) throw bad("nest takes under: the task it goes under");
       if (step.do === "nest" && (step.to !== void 0 || step.section !== void 0)) throw bad("nest takes no to or section: a step stands under its task");
       if (step.do === "lift" && step.to === void 0) throw bad("lift takes a place: to");
@@ -7199,6 +7240,8 @@ var AgentWrites = class {
       }
       case "assign":
         return this.assign(step, item2);
+      case "repeat":
+        return this.repeat(step, item2);
       case "describe":
         await this.describe(key, { kind: "own", markdown: this.plain(step.markdown ?? step.text ?? "", "description") });
         return void 0;
@@ -7329,6 +7372,20 @@ var AgentWrites = class {
     const has2 = item2.projects.some((p) => p.name === project.name);
     if (has2 !== (step.off ?? false)) return has2 ? "the task has the project already" : "the task has not the project";
     await this.s.tasks.toggleProject([item2.key], project.name);
+    return void 0;
+  }
+  /**
+   * The task menu's Repeat page: the rule set or replaced, or taken off (`none`, null), by the very write the page makes
+   * (`setRepeat`, the rule without its anchor, which the core sets at the task's day); its rule again writes nothing, as
+   * the page writes nothing then. A closed task repeats no more; a step repeats as a task does.
+   */
+  async repeat(step, item2) {
+    const words = step.rule === null ? "none" : (step.rule ?? "").trim();
+    const rule = words.toLowerCase() === "none" ? null : this.s.repeatNamed(words, item2.repeatDay);
+    if (rule === null && words.toLowerCase() !== "none") throw new AgentError("badArgument", `not a repeat: ${JSON.stringify(words)}; ${REPEAT_FORMS}`);
+    if (!item2.repeatable) throw notAllowed("repeat");
+    if (sameRule(rule, item2.repeat)) return rule === null ? "the task has no repeat already" : "the task repeats so already";
+    await this.s.tasks.setRepeat(item2.key, rule);
     return void 0;
   }
   /** A place a task is put in: a list (`soon` while Soon is split is its near part) or a day not past. */
@@ -10126,6 +10183,10 @@ var HELP_COMMANDS = [
   {
     command: "lift <step-ref> <place> [--section <name>]",
     answers: "a step taken out of its task to a list or a day (<place> as move), at the end of the part without a section or of --section: the screen's drag of a step out of a card; it keeps its subtasks and description and takes its task's projects; refused (notAllowed) for a task (move it), a closed or timed step, or a list the screen refuses (Inbox and Backlog take only a step of a task in Inbox, Backlog or undated Soon)"
+  },
+  {
+    command: "repeat <ref> <rule> / repeat <ref> none",
+    answers: "the task menu's Repeat page: the task repeats by the rule (set or replaced), or no more; a step repeats as a task does, a closed task not (notAllowed). The rule in the product's words: every day, every 3 days, every week, every week on Mon, Wed, every 2 weeks on Mon, Fri, every month, every month on the 5th, every 2 months on the 5th, every 3 days when done (after done: counted from the day it is done), daily, weekly, monthly, or as a task's repeat is answered (On the 5th, Every 3 weeks after done); a week or a month without its days takes the task's day's. The core anchors it at the task's day and dates an undated task to its first day. In a pack: { do: repeat, task, rule }, rule null to take it off. The answer's after.repeat says the rule; anything else is badArgument listing the forms"
   },
   { command: "apply <file | -> [--skip-stale]", answers: "a pack: { steps: [ { do, task?, item?, as?, …the command's options by name } ] }, all written at once or not at all, one undo step; --skip-stale leaves out the items whose task changed since the read" },
   { command: "undo <pack>", answers: "takes back that pack (the id a write answered), whatever came since kept; undoConflict when its lines changed since: nothing written" },
@@ -13475,7 +13536,7 @@ function composeCore(ports) {
     ...ports.agentMeta && { metaText: ports.agentMeta }
   });
   const settings = new SettingsServiceImpl(ports.settings, tasks);
-  const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state, titleKey, drops: AGENT_DROPS, typedStructure: (text, as) => typedStructure(text, ports.settings.get(), as) });
+  const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state, titleKey, drops: AGENT_DROPS, typedStructure: (text, as) => typedStructure(text, ports.settings.get(), as), repeatNamed });
   return { tasks, days, undo, calendars, assistant, settings, agent, agentWrites, undoState: () => undo.state };
 }
 
@@ -14257,7 +14318,8 @@ var WRITES = {
   context: { options: ["--desc"], words: "text", ref: true },
   trace: { options: ["--dialog", "--result", "--stopped", "--desc"], words: "none", ref: true },
   nest: { options: ["--before"], words: "text", ref: true, field: "under" },
-  lift: { options: ["--section"], words: "text", ref: true, field: "to" }
+  lift: { options: ["--section"], words: "text", ref: true, field: "to" },
+  repeat: { options: [], words: "text", ref: true, field: "rule" }
 };
 var OTHERS = {
   today: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
@@ -14471,6 +14533,8 @@ function packOf(text) {
       if (field === "do") continue;
       if (field === "item") {
         if (!Number.isInteger(v) || v < 1) throw bad("item takes a whole number from 1");
+      } else if (field === "rule") {
+        if (v !== null && typeof v !== "string") throw bad("rule takes a text (every week on Mon, Fri), or null to take the repeat off");
       } else if (STEP_TEXTS.includes(field)) {
         if (typeof v !== "string") throw bad(`${field} takes a text`);
       } else if (STEP_LISTS.includes(field)) {

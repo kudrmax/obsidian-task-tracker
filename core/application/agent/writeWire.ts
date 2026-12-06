@@ -2,7 +2,7 @@ import type { TaskItem, UndoState } from "../contracts";
 import type { WireTask } from "./agentWire";
 
 /** The write commands of the program, each a step of a pack. */
-export type WriteCommand = "add" | "rename" | "first-step" | "subtasks" | "fold" | "unfold" | "move" | "time" | "undate" | "status" | "section" | "label" | "assign" | "describe" | "note" | "context" | "trace" | "nest" | "lift";
+export type WriteCommand = "add" | "rename" | "first-step" | "subtasks" | "fold" | "unfold" | "move" | "time" | "undate" | "status" | "section" | "label" | "assign" | "describe" | "note" | "context" | "trace" | "nest" | "lift" | "repeat";
 
 /** A status as a write names it. */
 export type WriteStatus = "open" | "in-progress" | "done" | "wont-do";
@@ -38,6 +38,8 @@ export interface WriteStep {
 	readonly stopped?: string;
 	/** `nest`: the step of `under` the task goes right before, by its ref or `@name` (none: last). */
 	readonly before?: string;
+	/** `repeat`: the rule in the product's words (`every 2 weeks on Mon, Fri`); null or `none` takes the repeat off. */
+	readonly rule?: string | null;
 }
 
 /** How a pack is run: `skipStale` leaves out an item whose task changed since the read; `dryRun` writes nothing. */
@@ -47,7 +49,7 @@ export interface PackRun {
 }
 
 /** The wire fields a step's `changed` names. */
-export type WireField = "title" | "status" | "place" | "date" | "due" | "time" | "section" | "part" | "labels" | "projects" | "description" | "subtasks" | "collapsed" | "nextStep";
+export type WireField = "title" | "status" | "place" | "date" | "due" | "time" | "section" | "part" | "labels" | "projects" | "repeat" | "description" | "subtasks" | "collapsed" | "nextStep";
 
 /** One step as written: the task before and after (`after` with its fresh ref; none before an `add`), and what changed. */
 export interface WireStepAnswer {
