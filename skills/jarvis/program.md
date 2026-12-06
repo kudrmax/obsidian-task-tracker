@@ -108,6 +108,10 @@ Everything that needs his «да» is shown as one numbered list at the end of t
   Won't do to tidy the structure.
 - **Taking a step out** is `lift`: `{ "do": "lift", "task": <step>, "to": <place>, "section"? }` puts it at the end of a
   list or a day, with its own steps; it takes its task's projects. A top-level task is moved with `move`, not lifted.
+- **A repeat** is `repeat`: `{ "do": "repeat", "task": <ref>, "rule": "every week on Mon" }`; `"rule": null` removes
+  it. Rules in the product's words: `every day`, `every 3 days`, `every week` (the task's weekday), `every week on Mon, Wed`,
+  `every 2 weeks on Mon, Fri`, `every month`, `every month on the 5th`, `every 3 days when done`. A habit or a regular
+  evening he agrees to is set this way, in the pack, never handed back to him to set by hand.
 - Titles and steps are plain words: a project, a label, a date or a time go in their options (`project`, `label`, `to`,
   `time`), never as marks in the text. Places: `inbox`, `backlog`, `soon-near` (This week), `soon-far` (This month),
   `today`, a date. A task on a time can't go to a list: `time … none` first, in the same item.
