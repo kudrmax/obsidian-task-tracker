@@ -174,13 +174,37 @@ export interface WireHelp {
 }
 
 /** Why the program answers no data. */
-export type AgentErrorCode = "tasksFileMissing" | "unknownCommand" | "badArgument" | "unknownProject" | "staleTask" | "unknownTask" | "failed";
+export type AgentErrorCode =
+	| "tasksFileMissing"
+	| "unknownCommand"
+	| "badArgument"
+	| "unknownProject"
+	| "unknownSection"
+	| "unknownLabel"
+	| "staleTask"
+	| "unknownTask"
+	| "notAllowed"
+	| "blank"
+	| "fileChanged"
+	| "undoConflict"
+	| "unknownPack"
+	| "nothingToUndo"
+	| "failed";
+
+/** Where in a pack a failure is: the item's number and the step's index from 0. */
+export interface PackPlace {
+	readonly item?: number;
+	readonly step?: number;
+}
 
 export class AgentError extends Error {
 	constructor(
 		readonly code: AgentErrorCode,
 		message: string,
 		readonly candidates?: readonly string[],
+		readonly place?: PackPlace,
+		/** What else the failure carries: `undoConflict`'s pack and its summary. */
+		readonly detail?: Readonly<Record<string, unknown>>,
 	) {
 		super(message);
 		this.name = "AgentError";
@@ -189,7 +213,7 @@ export class AgentError extends Error {
 
 /** The failure as the program prints it. */
 export interface WireError {
-	readonly error: { readonly code: AgentErrorCode; readonly message: string; readonly candidates?: readonly string[] };
+	readonly error: { readonly code: AgentErrorCode; readonly message: string; readonly candidates?: readonly string[]; readonly item?: number; readonly step?: number; readonly [more: string]: unknown };
 }
 
 const HOUR = 60;
@@ -265,9 +289,14 @@ export function isRef(text: string): boolean {
 	return REF_RE.test(text);
 }
 
+/** 8 hex digits of FNV-1a over a text: a short name for it that no word can show in. */
+export function textHash(text: string): string {
+	return fnv1a(text, BASIS);
+}
+
 /** A description's hash as the wire gives it (`""` for none): 8 hex digits of FNV-1a, what `--desc` names it by. */
 export function descHash(description: string | undefined): string {
-	return fnv1a(description ?? "", BASIS);
+	return textHash(description ?? "");
 }
 
 /** Where a key stands: its section, index and path, its line left out. */

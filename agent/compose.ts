@@ -1,23 +1,35 @@
 import { existsSync, realpathSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { composeCore } from "../core/application/composeCore";
-import type { AgentReads } from "../core/application/contracts";
+import { AgentError } from "../core/application/agent/agentWire";
+import { AgentWrites } from "../core/application/agent/AgentWrites";
+import { type Core, composeCore } from "../core/application/composeCore";
+import type { AgentReads, Journal, UndoState, WriteOutcome } from "../core/application/contracts";
 import { tasksFilePath } from "../core/application/documentText";
 import { SETTINGS_FILE } from "../core/application/PhoneDoor";
-import { type Clock, systemClock } from "../core/application/ports";
-import { type ProgramOptions, runProgram } from "./main";
-import { calendarFileAt, GitConflictFiles, NO_NOTES, NO_TICKS, nodeTimers, ReadOnlyTaskFile, runProjectsScreen, settingsAt } from "./nodePorts";
+import { type Clock, type SettingsStore, systemClock, type TaskFileStore } from "../core/application/ports";
+import { type AgentProgram, type ProgramOptions, runProgram } from "./main";
+import { calendarFileAt, GitConflictFiles, JsonFile, NO_NOTES, NO_TICKS, nodeTimers, ReadOnlyTaskFile, type Replace, renameReplace, runProjectsScreen, settingsAt, VaultTaskFile } from "./nodePorts";
 
-/** Where the program reads: the vault, the Subprojects tick, and the clock (the system's; a test's fixed one). */
+/** Where the program reads and writes: the vault, the Subprojects tick, the clock (the system's; a test's fixed one), how the tasks file is replaced. */
 export interface AgentHost {
 	readonly vault: string;
 	readonly subprojects: boolean;
 	readonly clock?: Clock;
+	readonly replace?: Replace;
+	/** What `-` reads: the standard input; a test's text. */
+	readonly stdin?: () => Promise<string>;
 }
 
 /** The vault the program reads when none is named and it sits in no vault. */
 export const DEFAULT_VAULT = join(homedir(), "Obsidian");
+
+/** The program's own folder in the vault: its journal and Jarvis's metadata (Jarvis spec, «Undo»). */
+export const PROGRAM_FOLDER = "Jarvis";
+
+/** How many times a write runs again over a file changed while it ran, before it answers `fileChanged`. */
+const TRIES = 3;
 
 /** The vault the program file sits in (it is kept in the vault's `.claude/skills/`, so an agent that sees only the vault runs it there); else the default. */
 export function vaultOf(program: string | undefined): string {
@@ -28,12 +40,9 @@ export function vaultOf(program: string | undefined): string {
 	return DEFAULT_VAULT;
 }
 
-/** The core over the vault's files, read only, and its answers for agents. */
-export async function composeAgent(host: AgentHost): Promise<AgentReads> {
-	const settings = await settingsAt(join(host.vault, SETTINGS_FILE));
-	const tasksPath = tasksFilePath(settings.get());
-	const tasksFile = new ReadOnlyTaskFile(tasksPath === null ? null : join(host.vault, tasksPath));
-	const core = composeCore({
+/** The core over the vault's files and a tasks file store; `history`, the undo steps to start from. */
+function coreOver(host: AgentHost, settings: SettingsStore, tasksPath: string | null, tasksFile: TaskFileStore & { stored(): Promise<string | null> }, history?: UndoState): Core {
+	return composeCore({
 		tasksFile,
 		storedTasks: () => tasksFile.stored(),
 		settings,
@@ -49,13 +58,81 @@ export async function composeAgent(host: AgentHost): Promise<AgentReads> {
 		/** The program answers as the plugin's screen reads, which has no Rows (Decision 176). */
 		drawsRows: false,
 		conflictFiles: new GitConflictFiles(host.vault, tasksPath),
+		...(history && { history }),
 	});
-	return core.agent;
+}
+
+/** The core over the vault's files, read only, and its answers for agents. */
+export async function composeAgent(host: AgentHost): Promise<AgentReads> {
+	const settings = await settingsAt(join(host.vault, SETTINGS_FILE));
+	const tasksPath = tasksFilePath(settings.get());
+	return coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(tasksPath === null ? null : join(host.vault, tasksPath))).agent;
+}
+
+/**
+ * The program over a vault: reads over the read-only file; each write over a `VaultTaskFile`, committed once, run again
+ * from the fresh text when the disk changed meanwhile, its journal saved only after the commit's read-back.
+ */
+export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
+	const settings = await settingsAt(join(host.vault, SETTINGS_FILE));
+	const tasksPath = tasksFilePath(settings.get());
+	const path = tasksPath === null ? null : join(host.vault, tasksPath);
+	const reads = coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agent;
+	const journalFile = new JsonFile(join(host.vault, PROGRAM_FOLDER, "journal.json"));
+	const clock = host.clock ?? systemClock;
+
+	const journalNow = async (): Promise<Journal | null> => {
+		try {
+			return AgentWrites.journalFrom(await journalFile.read());
+		} catch {
+			await journalFile.setAside(`journal (broken ${stamp(clock.now())}).json`);
+			return null;
+		}
+	};
+
+	/** One write command: composed afresh and run again while the disk changed under it; the journal saved after the commit. */
+	const writing = async <A>(dryRun: boolean, work: (compose: (history?: UndoState) => Core, journal: Journal | null) => Promise<WriteOutcome<A>>): Promise<A> => {
+		for (let tries = 0; tries < TRIES; tries++) {
+			const journal = await journalNow();
+			let file: VaultTaskFile | null = null;
+			const compose = (history?: UndoState) => coreOver(host, settings, tasksPath, (file = new VaultTaskFile(path, host.replace ?? renameReplace)), history);
+			const outcome = await work(compose, journal);
+			if (dryRun || file === null) return outcome.answer;
+			if ((await (file as VaultTaskFile).commit()) === "stale") continue;
+			if (outcome.journal !== null) await journalFile.write(`${JSON.stringify(outcome.journal, null, "\t")}\n`);
+			return outcome.answer;
+		}
+		throw new AgentError("fileChanged", `the tasks file kept changing while the program wrote it (${TRIES} tries): read again`);
+	};
+
+	return {
+		reads,
+		apply: (steps, run) => writing(run.dryRun ?? false, (compose, journal) => compose().agentWrites.apply(steps, run, journal)),
+		undo: (id, dryRun) =>
+			writing(dryRun, (compose, journal) => {
+				const pack = AgentWrites.packToUndo(journal, id);
+				return compose({ done: [pack.step], undone: [] }).agentWrites.undo(pack, journal!, dryRun);
+			}),
+		journal: async (limit) => coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agentWrites.journal(await journalNow(), limit),
+		input: (source) => (source === "-" ? (host.stdin ?? readStdin)() : readFile(source, "utf8")),
+	};
+}
+
+/** A moment as a file name may hold it: `20261206-143210`. */
+function stamp(at: Date): string {
+	const pad2 = (n: number) => String(n).padStart(2, "0");
+	return `${at.getFullYear()}${pad2(at.getMonth() + 1)}${pad2(at.getDate())}-${pad2(at.getHours())}${pad2(at.getMinutes())}${pad2(at.getSeconds())}`;
+}
+
+async function readStdin(): Promise<string> {
+	const chunks: Buffer[] = [];
+	for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+	return Buffer.concat(chunks).toString("utf8");
 }
 
 /** The program's composition for the options a command line gives. */
-export function agentFor(clock?: Clock, vault: string = DEFAULT_VAULT): (options: ProgramOptions) => Promise<AgentReads> {
-	return (options) => composeAgent({ vault: options.vault ?? vault, subprojects: options.subprojects, ...(clock && { clock }) });
+export function agentFor(clock?: Clock, vault: string = DEFAULT_VAULT, more: Pick<AgentHost, "replace" | "stdin"> = {}): (options: ProgramOptions) => Promise<AgentProgram> {
+	return (options) => composeProgram({ vault: options.vault ?? vault, subprojects: options.subprojects, ...(clock && { clock }), ...more });
 }
 
 /** The program run on Node: the command line's answer on stdout, its code as the exit code. */

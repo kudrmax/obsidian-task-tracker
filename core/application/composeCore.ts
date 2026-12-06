@@ -8,6 +8,7 @@ import { titleKey } from "./taskKeys";
 import { SettingsServiceImpl } from "./SettingsServiceImpl";
 import { DayServiceImpl } from "./DayServiceImpl";
 import { AgentReads } from "./agent/AgentReads";
+import { AgentWrites } from "./agent/AgentWrites";
 import { type ConflictFiles, NO_CONFLICT_FILES } from "./agent/conflictWire";
 import { ScreenSettingsImpl } from "./ScreenSettingsImpl";
 import type { EventFeed, EventFile } from "./EventSource";
@@ -66,6 +67,8 @@ export interface Core {
 	readonly settings: SettingsService;
 	/** The agents' program's answers, over these very services. */
 	readonly agent: AgentReads;
+	/** The agents' program's writes, through these very services. */
+	readonly agentWrites: AgentWrites;
 	/** The undo steps as plain data, for a host that keeps them between runs. */
 	undoState(): UndoState;
 }
@@ -99,5 +102,6 @@ export function composeCore(ports: CorePorts): Core {
 		titleKey,
 	});
 	const settings = new SettingsServiceImpl(ports.settings, tasks);
-	return { tasks, days, undo, calendars, assistant, settings, agent, undoState: () => undo.state };
+	const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state });
+	return { tasks, days, undo, calendars, assistant, settings, agent, agentWrites, undoState: () => undo.state };
 }

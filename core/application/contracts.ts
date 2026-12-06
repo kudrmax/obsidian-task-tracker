@@ -2482,6 +2482,8 @@ export interface SettingsService {
 export type { AgentFilter, AgentReads, AgentServices, WeekAsk } from "./agent/AgentReads";
 export type { AgentErrorCode, WireAll, WireDay, WireError, WireHelp, WireList, WirePart, WirePlace, WireProject, WireProjectAnswer, WireProjects, WireSearch, WireSection, WireStatus, WireStep, WireTask, WireTaskAnswer, WireTime, WireWeek } from "./agent/agentWire";
 export type { DescriptionEdit, DescriptionTrace } from "../domain/description";
+export type { AgentWrites, AgentWriteServices } from "./agent/AgentWrites";
+export type { Journal, JournalPack, PackRun, TitleMove, WireItemAnswer, WireJournal, WirePackAnswer, WireStepAnswer, WireUndoAnswer, WriteCommand, WriteOutcome, WriteStep } from "./agent/writeWire";
 export type { UndoState } from "./UndoSteps";
 
 import type { ModelQuestion, ModelReply } from "./assistant/model";

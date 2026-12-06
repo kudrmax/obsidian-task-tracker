@@ -231,6 +231,25 @@ export class AgentReads {
 		return { tasksFile, copies };
 	}
 
+	/** The tasks file is there (`tasksFileMissing` without it), its refs made. */
+	ready(): Promise<void> {
+		return this.needFile();
+	}
+
+	/**
+	 * The key a ref names in the file as it reads now: `unknownTask` for text not of a ref's shape, `staleTask` for a ref of
+	 * no task of the file (its line, its section or a parent's line changed since the read).
+	 */
+	async keyOfRef(ref: string): Promise<TaskKey> {
+		await this.needFile();
+		const text = ref.trim();
+		if (!isRef(text)) throw new AgentError("unknownTask", `not a task's ref: ${JSON.stringify(ref)}; take one from an answer of the program`);
+		const key = this.book.keyOf(text);
+		const item = key === null ? null : await this.s.tasks.find(key, "");
+		if (item === null) throw new AgentError("staleTask", "the task is no longer where the ref says: the file or the day changed, read again");
+		return item.key;
+	}
+
 	/** The task the key names, whole, as `task` answers it; null when there is none. */
 	async taskAt(key: TaskKey): Promise<WireTask | null> {
 		await this.needFile();
@@ -320,7 +339,8 @@ export class AgentReads {
 			}),
 		);
 		return {
-			program: "obsidian-task-calendar: Max's tasks as the Task Calendar screen shows them, read only. Every answer is one JSON object; a failure is { error: { code, message, candidates? } } with exit code 1.",
+			program:
+				"obsidian-task-calendar: Max's tasks as the Task Calendar screen shows them, read and written through the plugin's own core. Every answer is one JSON object; a failure is { error: { code, message, candidates?, item?, step? } } with exit code 1.",
 			commands: HELP_COMMANDS,
 			options: HELP_OPTIONS,
 			places: HELP_PLACES,
@@ -535,6 +555,25 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 		answers:
 			"the conflict copies Obsidian Sync left beside the tasks file, oldest first: each with its device and time (at), the saved version it started from (base, null without a history), stale when it changed nothing since; apply: its changes to tasks the file left alone since the base, ask: its changes to tasks the file changed too, or every difference when base is null; each change with the task's title, what changed (added, removed, done, reopened, moved, edited, subtasks), the task in base, copy and now (the tasks file) as task answers it or null, and the copy's lines",
 	},
+	{ command: "add <text…> [--to <place>] [--section <name>] [--under <ref>] [--time HH:MM[-HH:MM]] [--project <name>]… [--label <name>]… [--note <markdown>]", answers: "a new task where the quick entry puts it: the end of Inbox by default, of a section with --section; --under: the last subtask of a task; --time: on the timeline of --to's day (today when left out)" },
+	{ command: "rename <ref> <text…>", answers: "the title as typed, labels kept; give text (the title with its links whole) to keep a link" },
+	{ command: "first-step <ref> <text…>", answers: "a new first subtask; the task folds to show it" },
+	{ command: "subtasks <ref> <text> [<text>…]", answers: "new last subtasks in order, each argument one; a folded task stays folded" },
+	{ command: "fold <ref> / unfold <ref>", answers: "the card shows its next step / all its subtasks" },
+	{ command: "move <ref> <place> [--section <name>]", answers: "a list (inbox, backlog, soon, soon-far, soon-near, a Soon part's name): there as it is; a day: due that day, no time; --section: into that section's end" },
+	{ command: "time <ref> HH:MM[-HH:MM] [--day <day>] / time <ref> none", answers: "on the timeline (the task's own day, else today) / off it, its date kept" },
+	{ command: "undate <ref>", answers: "the due date goes (not today's)" },
+	{ command: "status <ref> open|in-progress|done|wont-do", answers: "the status of exactly that task (a folded task's step: its nextStep.ref); a repeat's done writes its next copy" },
+	{ command: "section <ref> <name>|none [--new]", answers: "into a section of its own list, or out of every one; a name the list lacks only with --new" },
+	{ command: "label <ref> <name> [--off]", answers: "the label on / off" },
+	{ command: "assign <ref> <project> [--off] [--new] / assign <ref> none", answers: "a project added / taken off / made and given / every one taken off" },
+	{ command: "describe <ref> <markdown> --desc <hash>", answers: "the task's own description lines replaced (the work trace and Контекст lines kept); --desc: its descHash as last read" },
+	{ command: "note <ref> <text…> [--desc <hash>]", answers: "one point added after the task's own description lines" },
+	{ command: "context <ref> <text…> [--desc <hash>]", answers: "a Контекст line, last" },
+	{ command: "trace <ref> [--dialog <link>] [--result <note>] [--stopped <text> --desc <hash>]", answers: "the work trace of work-on-task-with-agent: a dialog link, a result note, where the work stopped" },
+	{ command: "apply <file | -> [--skip-stale]", answers: "a pack: { steps: [ { do, task?, item?, as?, …the command's options by name } ] }, all written at once or not at all, one undo step; --skip-stale leaves out the items whose task changed since the read" },
+	{ command: "undo <pack>", answers: "takes back that pack (the id a write answered), whatever came since kept; undoConflict when its lines changed since: nothing written" },
+	{ command: "journal [--limit N]", answers: "the last packs the program wrote, newest first: id, time, what each item did, undone" },
 	{ command: "help", answers: "this" },
 ];
 
@@ -543,6 +582,8 @@ const HELP_OPTIONS: WireHelp["options"] = [
 	{ option: "--project <name>", means: "on today, day, week, soon, inbox, backlog, all: the screen's project filter, subprojects included; an unknown name is unknownProject with the closest names" },
 	{ option: "--no-subprojects", means: "with --project or project: the project's own tasks alone" },
 	{ option: "--no-project", means: "the panel's No project: the tasks without a project" },
+	{ option: "--brief", means: "on today, day, week, soon, inbox, backlog, all, project, search: each task without description and subtasks (nextStep, progress, trace stay)" },
+	{ option: "--dry-run", means: "on every write, apply and undo: answers what it would write, writes nothing" },
 	{ option: "--pretty", means: "indented JSON" },
 ];
 
@@ -568,6 +609,8 @@ const HELP_NOTES: readonly string[] = [
 	"time.startsAt is the full moment: a day runs from dayStart to dayStart next morning, so a slot after midnight belongs to the night before. time.passed: the task rides the now line (an open task of today whose start has passed).",
 	"A folded task (collapsed) shows its nextStep on its card and its timeline block, the task's own title small above it; Done closes the step. subtasks lists the open subtasks, the step marked next.",
 	"With Soon split in two, every task lying in Soon has part: This month (later, the left column) or This week (sooner, the right one), a dated one too; a task the plugin dates into Soon goes to This week unless it is in This month.",
-	"A ref names a task for task <ref>; refs go stale when the file or the day changes: read again.",
-	"Never parse the tasks file to read: ask the program. Writing is by docs/plugin/agents.md's recipes; task <ref>'s stored is for that only.",
+	"A ref names a task by its line, its section and its parents' lines: it survives other tasks' changes and goes stale when its own task (or a parent) changed: read again.",
+	"Never parse or edit the tasks file: read and write by the program. A write answers pack (the id undo takes), and for each step what changed with the task before and after (after carries the fresh ref).",
+	"In a pack, each step finds its task by the step before: one task may be named in any number of steps; @name names a task an earlier add made (as).",
+	"Every write writes today's tidy too (tidied), as the plugin does.",
 ];
