@@ -128,6 +128,15 @@ export interface WireAll {
 	readonly historySource?: WireHistorySource;
 }
 
+/**
+ * `start`'s near tasks: the plugin's day and the two after it (`dates`), and every open task dated on one of them or in
+ * Today's list (`all`'s place and date), in `all`'s order, each whole as `task <ref>` answers it: description and every step.
+ */
+export interface WireNear {
+	readonly dates: readonly LocalDate[];
+	readonly tasks: readonly WireTask[];
+}
+
 export interface WireProject {
 	readonly name: string;
 	readonly path: readonly string[];

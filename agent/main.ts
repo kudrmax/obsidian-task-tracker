@@ -257,14 +257,16 @@ async function answer(program: AgentProgram, p: Parsed): Promise<unknown> {
 
 /**
  * `start`: the opening read of a conversation in one answer, the separate reads' own answers side by side: the moment and
- * the plugin's day, `today --brief`, `all --brief`, Jarvis's memory; `done --since -14 --limit 200` only with `--done`
+ * the plugin's day, `today --brief`, `all --brief`, the near tasks whole (`near`: today's list and the next three days, each
+ * as `task <ref>` gives it), Jarvis's memory; `done --since -14 --limit 200` only with `--done`
  * (it reads git). Writes nothing.
  */
 async function start(program: AgentProgram, withDone: boolean): Promise<unknown> {
 	const today = await program.reads.today({ brief: true });
 	const all = await program.reads.all({ brief: true });
+	const near = await program.reads.near();
 	const done = withDone ? await program.reads.done({ since: `-${START_DAYS}`, limit: START_DONE_LIMIT }) : null;
-	return { date: today.date, now: today.now, today, all, done, ...(done === null && { doneLeftOut: DONE_LEFT_OUT }), memory: await program.memory(today.date) };
+	return { date: today.date, now: today.now, today, all, near, done, ...(done === null && { doneLeftOut: DONE_LEFT_OUT }), memory: await program.memory(today.date) };
 }
 
 /** `meta sync [--limit N]`, `meta set <ref> [--minutes N] [--energy E] [--place P] [--who W]` or `meta set -`, `meta clear <ref>`. */

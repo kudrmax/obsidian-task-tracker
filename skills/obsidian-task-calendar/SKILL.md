@@ -22,7 +22,7 @@ Max's labels.
 
 | Request | Command |
 |---|---|
-| the opening read of a Jarvis conversation | `start` (`--done`: with what was closed in two weeks; reads git) |
+| the opening read of a Jarvis conversation | `start` (`near`: Today's list and the open tasks of today, tomorrow and the day after, each whole as `task <ref>` gives it, description and steps included, so no `task` call is needed before the first reply; `--done`: with what was closed in two weeks; reads git) |
 | «мой день», «что сегодня» | `today` |
 | a day | `day tomorrow` (or `YYYY-MM-DD`, `+3`, `-1`) |
 | «эта / следующая неделя» | `week this` / `week next`; `week <date> --days N` |
