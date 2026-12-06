@@ -144,6 +144,16 @@ describe("refusals", () => {
 		expect(tasksOf(vault)).toBe(WRITE_TASKS);
 	});
 
+	it("section --new reuses a section of that name in another case: no second section", async () => {
+		const vault = makeVault({ tasks: WRITE_TASKS });
+		const r = await refs(vault);
+		const { answer, code } = await run(vault, ["section", r["Buy a gift"].ref, "ERRANDS", "--new"]);
+		expect(code).toBe(0);
+		expect(answer.items[0].steps[0].after).toMatchObject({ section: "Errands" });
+		expect(tasksOf(vault).match(/^#### /gim)).toHaveLength(2);
+		expect(tasksOf(vault)).toContain("#### Errands\n- [ ] Return the book\n- [ ] Buy a gift\n");
+	});
+
 	it("a write that only moves the task's line says so: changed [] with the moved note, a pack", async () => {
 		const vault = makeVault({ tasks: WRITE_TASKS });
 		const r = await refs(vault);

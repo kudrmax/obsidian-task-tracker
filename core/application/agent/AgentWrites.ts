@@ -456,7 +456,7 @@ export class AgentWrites {
 		const list = item.list as GroupedList;
 		const name = (step.name ?? step.text ?? "").trim();
 		if (name === "") throw new AgentError("blank", "section takes a name, or none");
-		const group = name.toLowerCase() === "none" ? null : step.new ? name : await this.sectionIn(list, name);
+		const group = name.toLowerCase() === "none" ? null : step.new ? ((await this.sectionNamed(list, name)).found ?? name) : await this.sectionIn(list, name);
 		await this.s.tasks.toSection([item.key], group);
 		return undefined;
 	}
@@ -505,10 +505,20 @@ export class AgentWrites {
 
 	/** A section of the list by its name, any case: `unknownSection` with the list's names. */
 	private async sectionIn(list: GroupedList, name: string): Promise<string> {
-		const sections = ((await this.s.tasks.listSections())[list] ?? []).flatMap((section) => (section.name === null ? [] : [section.name]));
-		const found = sections.find((section) => section.trim().toLowerCase() === name.trim().toLowerCase());
-		if (found === undefined) throw new AgentError("unknownSection", `no section ${JSON.stringify(name)} in that list`, sections);
+		const { found, names } = await this.sectionNamed(list, name);
+		if (found === undefined) throw new AgentError("unknownSection", `no section ${JSON.stringify(name)} in that list`, names);
 		return found;
+	}
+
+	/**
+	 * The one lookup of a section by name for every command (`--section`, `section`, `section --new`): the list's sections
+	 * as the core reads them (`listSections`), the name matched ignoring case and the spaces around it; `--new` makes a
+	 * section only when none matches, so a case never makes a second one.
+	 */
+	private async sectionNamed(list: GroupedList, name: string): Promise<{ readonly found?: string; readonly names: readonly string[] }> {
+		const names = ((await this.s.tasks.listSections())[list] ?? []).flatMap((section) => (section.name === null ? [] : [section.name]));
+		const found = names.find((section) => section.trim().toLowerCase() === name.trim().toLowerCase());
+		return { ...(found !== undefined && { found }), names };
 	}
 
 	/** A label's name as the settings have it, by its name or its title, any case: `unknownLabel` with the labels' titles. */
