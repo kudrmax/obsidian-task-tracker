@@ -502,11 +502,11 @@ function textParts(text) {
   };
   let at = 0;
   for (const m of text.matchAll(TOKEN_RE)) {
-    const link = linkOf(m.groups);
-    if (!link) continue;
+    const link2 = linkOf(m.groups);
+    if (!link2) continue;
     pushText(text.slice(at, m.index));
-    parts.push(link.part);
-    pushText(link.rest);
+    parts.push(link2.part);
+    pushText(link2.rest);
     at = m.index + m[0].length;
   }
   pushText(text.slice(at));
@@ -554,8 +554,8 @@ var WORD_CHAR_RE = /[\p{L}\p{N}]/u;
 var ACCENTS_RE = /[̀-ͯ]/g;
 function foldedChar(char) {
   const lower = char.toLowerCase();
-  const bare = lower.normalize("NFD").replace(ACCENTS_RE, "");
-  if (bare.length === 1) return bare;
+  const bare2 = lower.normalize("NFD").replace(ACCENTS_RE, "");
+  if (bare2.length === 1) return bare2;
   return lower.length === 1 ? lower : char;
 }
 function foldedText(text) {
@@ -1044,10 +1044,10 @@ function projectsOfText(text, stops = []) {
     if (start2 < at) continue;
     rest += text.slice(at, start2);
     const from = start2 + mark[0].length;
-    const link = LINK_RE.exec(text.slice(from));
-    if (link) {
-      names.push(projectName(link[1]));
-      at = from + link[0].length;
+    const link2 = LINK_RE.exec(text.slice(from));
+    if (link2) {
+      names.push(projectName(link2[1]));
+      at = from + link2[0].length;
       continue;
     }
     const tail = text.slice(from);
@@ -1073,8 +1073,8 @@ function uniqueNames(names) {
 function projectFields(names) {
   return names.map((name) => ` ${PROJECT_MARKER} ${name}`).join("");
 }
-function projectName(link) {
-  const last = link.split("/").pop() ?? link;
+function projectName(link2) {
+  const last = link2.split("/").pop() ?? link2;
   return last.replace(/\.md$/i, "").trim();
 }
 var DEFAULT_STOPS = ["📅", "⏰", "🚨", "📌", "🔕", "🔁", "📁"];
@@ -1488,17 +1488,17 @@ function treeSpan(lines) {
     let end = heading + 1;
     while (end < lines.length && !LIST_END_RE.test(lines[end])) end++;
     const items2 = [];
-    let bare = true;
+    let bare2 = true;
     for (let i = heading + 1; i < end; i++) {
       if (ITEM_RE.test(lines[i]) && !isTaskLine(lines[i])) items2.push(i);
-      else if (lines[i].trim() !== "") bare = false;
+      else if (lines[i].trim() !== "") bare2 = false;
     }
-    sections.push({ heading, end, items: items2, bare });
+    sections.push({ heading, end, items: items2, bare: bare2 });
   });
   if (sections.length === 0) return { heading: null, end: lines.length, items: [], own: [], extra: [], unit: DEFAULT_UNIT };
   const [first, ...extra] = sections;
   const items = sections.flatMap((s) => s.items);
-  return { heading: first.heading, end: first.end, items, own: first.items, extra: extra.map(({ heading, end, bare }) => ({ heading, end, bare })), unit: unitOf(items.map((i) => ITEM_RE.exec(lines[i])[1])) };
+  return { heading: first.heading, end: first.end, items, own: first.items, extra: extra.map(({ heading, end, bare: bare2 }) => ({ heading, end, bare: bare2 })), unit: unitOf(items.map((i) => ITEM_RE.exec(lines[i])[1])) };
 }
 function unitOf(indents) {
   for (let i = 1; i < indents.length; i++) {
@@ -3054,15 +3054,15 @@ function hasProjectTag(tags, tag) {
   return wanted !== "" && tags.some((t) => bareTag(t) === wanted);
 }
 function projectNotesOf(notes, tag) {
-  return byName(notes.filter((note) => hasProjectTag(note.tags, tag)).map(({ name, path, link }) => ({ name, path, link })));
+  return byName(notes.filter((note) => hasProjectTag(note.tags, tag)).map(({ name, path, link: link2 }) => ({ name, path, link: link2 })));
 }
 function projectNotesOfTexts(notes, tag) {
   const names = /* @__PURE__ */ new Map();
   for (const note of notes) names.set(projectKey(nameOfPath(note.path)), (names.get(projectKey(nameOfPath(note.path))) ?? 0) + 1);
   const read = [...notes].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0).map((note) => {
     const name = nameOfPath(note.path);
-    const link = (names.get(projectKey(name)) ?? 0) > 1 ? note.path.replace(/\.md$/i, "") : name;
-    return { name, path: note.path, link, tags: note.tags ?? noteTags(note.text ?? "") };
+    const link2 = (names.get(projectKey(name)) ?? 0) > 1 ? note.path.replace(/\.md$/i, "") : name;
+    return { name, path: note.path, link: link2, tags: note.tags ?? noteTags(note.text ?? "") };
   });
   return projectNotesOf(read, tag);
 }
@@ -3695,6 +3695,7 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
       setProject: entry.path.length === 0,
       firstStep: open,
       move: entry.path.length === 0 && entry.section !== "done",
+      toList: entry.path.length === 0 && entry.section !== "done" && entry.task.slot === null,
       annotate: open
     },
     card: cardOf(own, step, cardColors),
@@ -4626,15 +4627,15 @@ function placeOfDrop2(result) {
       return null;
   }
 }
-function entryProject(link, known) {
-  return entryProjects(namesOf(link), known);
+function entryProject(link2, known) {
+  return entryProjects(namesOf(link2), known);
 }
 function entryProjects(links, known) {
-  const refs = links.flatMap((link) => refOf(link, known) ?? []);
+  const refs = links.flatMap((link2) => refOf(link2, known) ?? []);
   return { page: projectPage([refs], known.map((project) => ({ project, depth: project.path.length - 1 }))), lit: links.length > 0 };
 }
-function namesOf(link) {
-  return link === null ? [] : [link];
+function namesOf(link2) {
+  return link2 === null ? [] : [link2];
 }
 function projectArg(projects) {
   if (!projects || projects.length === 0) return null;
@@ -4653,9 +4654,9 @@ function sameProjects(a, b) {
 function isFolderRef(name, known) {
   return name !== null && known.some((ref) => ref.folder && projectKey(ref.name) === projectKey(name));
 }
-function refOf(link, known) {
-  if (link === null) return null;
-  const name = projectName(link);
+function refOf(link2, known) {
+  if (link2 === null) return null;
+  const name = projectName(link2);
   return known.find((ref) => projectKey(ref.name) === projectKey(name)) ?? { name, path: [name], note: null, canOpenNote: false, mark: true, folder: false };
 }
 function faced(rename3) {
@@ -6783,6 +6784,17 @@ var AgentMeta = class _AgentMeta {
     return new _AgentMeta({ version: 2, tasks }, this.titleKey);
   }
 };
+function carriable(moves, open, titleKey2) {
+  const owners = /* @__PURE__ */ new Map();
+  const count = (title, by) => owners.set(titleKey2(title), (owners.get(titleKey2(title)) ?? 0) + by);
+  for (const title of open) count(title, 1);
+  return moves.filter((move) => {
+    const one3 = owners.get(titleKey2(move.from)) === 1;
+    count(move.from, -1);
+    count(move.to, 1);
+    return one3;
+  });
+}
 function stepOf(task) {
   return task.nextStep?.title ?? task.title;
 }
@@ -6794,12 +6806,23 @@ var STATUS = { open: "todo", "in-progress": "inProgress", done: "done", "wont-do
 var FIELDS = ["title", "status", "place", "date", "due", "time", "section", "part", "labels", "projects", "description", "subtasks", "collapsed", "nextStep"];
 var NOT_ALLOWED = {
   move: "a subtask stands under its task, a closed task lies in Done: name the task, or reopen it first",
+  toList: "the task stands on the timeline: a list takes no time; take its time off first (time <ref> none), then move it",
   removeDue: "the task has no due date the core takes off (today's stays)",
   setProject: "a subtask's projects are its task's: assign the task",
   firstStep: "a closed task gets no first step",
   fold: "a task without an open subtask has nothing to fold",
   annotate: "the task is closed: reopen it first",
   folder: "a folder only holds projects: no task is given one"
+};
+var USE_INSTEAD = {
+  project: "a project goes by --project (add) or assign, never in the text",
+  label: "a label goes by --label (add) or label, never in the text",
+  date: "a date goes by --to <day> (add) or move, never in the text",
+  time: "a time goes by --time (add) or time, never in the text",
+  repeat: "the program sets no repeat: set it in the plugin; never in the text",
+  fold: "folding goes by fold or unfold, never in the text",
+  status: "a status goes by status, never in the text",
+  checkbox: "a checkbox line is a subtask: make it by subtasks (or first-step), never in a description"
 };
 var NOTHING = {
   same: "nothing to write: the task already is so",
@@ -6828,11 +6851,15 @@ var AgentWrites = class {
     const before = await this.s.text();
     const aliases = /* @__PURE__ */ new Map();
     const answers = [];
+    const moves = [];
     await this.s.undo.together(async () => {
       for (const [i, step] of steps.entries()) {
         if (step.item !== void 0 && skipped.has(step.item)) continue;
         try {
-          answers.push({ step, answer: await this.step(step, named.get(i) ?? {}, aliases) });
+          const open = step.do === "rename" ? (await this.openTasks()).map((task) => task.title) : [];
+          const answer3 = await this.step(step, named.get(i) ?? {}, aliases);
+          answers.push({ step, answer: answer3 });
+          moves.push(...carriable(movedTitle(answer3), open, this.s.titleKey));
         } catch (e) {
           throw placed(e, step, i);
         }
@@ -6840,7 +6867,6 @@ var AgentWrites = class {
     });
     const wrote = await this.s.text() !== before;
     const items = itemsOf(answers);
-    const moves = answers.flatMap(({ answer: answer3 }) => movedTitle(answer3));
     const id = wrote && !run2.dryRun ? this.packId(this.packStep(), journal) : void 0;
     const answer2 = {
       ...id !== void 0 && { pack: id },
@@ -6859,10 +6885,11 @@ var AgentWrites = class {
    */
   async undo(pack, journal, dryRun) {
     const tidied = await this.tidy();
+    const open = (await this.openTasks()).map((task) => task.title);
     const outcome = await this.s.undo.undo();
     if (outcome !== "done") throw new AgentError("undoConflict", "a line the pack wrote, or one beside it, changed since (by hand, Sync or a later pack): nothing was taken back; propose the reverse as a new pack", void 0, void 0, { pack: pack.id, items: pack.items });
     const answer2 = { undone: pack.id, at: pack.at, dryRun, items: pack.items, ...tidied && { tidied: true } };
-    const moves = pack.items.flatMap((item2) => item2.steps.flatMap((step) => step.was === void 0 ? [] : [{ from: step.title, to: step.was }])).reverse();
+    const moves = carriable(pack.items.flatMap((item2) => item2.steps.flatMap((step) => step.was === void 0 ? [] : [{ from: step.title, to: step.was }])).reverse(), open, this.s.titleKey);
     if (dryRun) return { answer: answer2, journal: null, moves };
     const at = this.moment();
     return { answer: answer2, journal: { ...journal, packs: journal.packs.map((p) => p.id === pack.id ? { ...p, undone: at } : p) }, moves };
@@ -7021,6 +7048,7 @@ var AgentWrites = class {
   /** A new task where the step says, as the quick entry writes it there: its id. */
   async add(step, under) {
     const text = this.typed(step.text);
+    if (step.note !== void 0) this.plain(step.note, "description");
     const labels = (step.label ?? []).map((name) => this.labelName(name));
     const projects = [];
     for (const name of step.project ?? []) projects.push((await this.project(name)).name);
@@ -7051,6 +7079,7 @@ var AgentWrites = class {
       case "subtasks": {
         const texts = step.texts ?? (step.text === void 0 ? [] : [step.text]);
         if (texts.every((text) => t.isBlank(text))) throw new AgentError("blank", "every text is blank: nothing to write");
+        for (const text of texts) this.plain(text, "title");
         await t.addSubtasks(key, texts);
         return void 0;
       }
@@ -7087,15 +7116,15 @@ var AgentWrites = class {
       case "assign":
         return this.assign(step, item2);
       case "describe":
-        await this.describe(key, { kind: "own", markdown: step.markdown ?? step.text ?? "" });
+        await this.describe(key, { kind: "own", markdown: this.plain(step.markdown ?? step.text ?? "", "description") });
         return void 0;
       case "note":
         if (!item2.can.annotate) throw notAllowed("annotate");
-        await this.describe(key, { kind: "point", text: this.typed(step.text) });
+        await this.describe(key, { kind: "point", text: this.typed(step.text, "description") });
         return void 0;
       case "context":
         if (!item2.can.annotate) throw notAllowed("annotate");
-        await this.describe(key, { kind: "context", text: this.typed(step.text) });
+        await this.describe(key, { kind: "context", text: this.typed(step.text, "description") });
         return void 0;
       case "trace":
         if (!item2.can.annotate) throw notAllowed("annotate");
@@ -7115,6 +7144,7 @@ var AgentWrites = class {
     const place = await this.placeNamed(step.to);
     const key = item2.key;
     if (place.kind === "list") {
+      if (!item2.can.toList) throw notAllowed("toList");
       if (step.section !== void 0) await this.s.tasks.moveToGroup(key, place.list, await this.sectionIn(place.list, step.section), null);
       else await this.s.tasks.sendTo([key], LIST_PLACEMENT[place.list]);
       return void 0;
@@ -7143,7 +7173,7 @@ var AgentWrites = class {
     const list = item2.list;
     const name = (step.name ?? step.text ?? "").trim();
     if (name === "") throw new AgentError("blank", "section takes a name, or none");
-    const group = name.toLowerCase() === "none" ? null : step.new ? name : await this.sectionIn(list, name);
+    const group = name.toLowerCase() === "none" ? null : step.new ? (await this.sectionNamed(list, name)).found ?? name : await this.sectionIn(list, name);
     await this.s.tasks.toSection([item2.key], group);
     return void 0;
   }
@@ -7190,10 +7220,19 @@ var AgentWrites = class {
   }
   /** A section of the list by its name, any case: `unknownSection` with the list's names. */
   async sectionIn(list, name) {
-    const sections = ((await this.s.tasks.listSections())[list] ?? []).flatMap((section) => section.name === null ? [] : [section.name]);
-    const found = sections.find((section) => section.trim().toLowerCase() === name.trim().toLowerCase());
-    if (found === void 0) throw new AgentError("unknownSection", `no section ${JSON.stringify(name)} in that list`, sections);
+    const { found, names } = await this.sectionNamed(list, name);
+    if (found === void 0) throw new AgentError("unknownSection", `no section ${JSON.stringify(name)} in that list`, names);
     return found;
+  }
+  /**
+   * The one lookup of a section by name for every command (`--section`, `section`, `section --new`): the list's sections
+   * as the core reads them (`listSections`), the name matched ignoring case and the spaces around it; `--new` makes a
+   * section only when none matches, so a case never makes a second one.
+   */
+  async sectionNamed(list, name) {
+    const names = ((await this.s.tasks.listSections())[list] ?? []).flatMap((section) => section.name === null ? [] : [section.name]);
+    const found = names.find((section) => section.trim().toLowerCase() === name.trim().toLowerCase());
+    return { ...found !== void 0 && { found }, names };
   }
   /** A label's name as the settings have it, by its name or its title, any case: `unknownLabel` with the labels' titles. */
   labelName(text) {
@@ -7217,9 +7256,15 @@ var AgentWrites = class {
     if (this.s.days.side(date) === "past") throw new AgentError("badArgument", `${date} is past: a task is put on today or a later day`);
     return date;
   }
-  /** A text as typed: `blank` for nothing. */
-  typed(text) {
+  /** A text as typed: `blank` for nothing, `badArgument` for structure in it (`plain`). */
+  typed(text, as = "title") {
     if (text === void 0 || this.s.tasks.isBlank(text)) throw new AgentError("blank", "the text is blank: nothing to write");
+    return this.plain(text, as);
+  }
+  /** Typed text never becomes structure (Decision 32): a text that would make a field, or a description with a checkbox line, is refused, naming what to use. */
+  plain(text, as) {
+    const structure = this.s.typedStructure(text, as);
+    if (structure !== null) throw new AgentError("badArgument", `the text would write a ${structure} into the file: ${USE_INSTEAD[structure]}`);
     return text;
   }
   /** The task with this id for this run, closed ones and subtasks too. */
@@ -8640,6 +8685,24 @@ function withKey(map, key, value) {
   return value === null || value.trim() === "" ? rest : { ...rest, [key]: value };
 }
 
+// core/application/typedText.ts
+var bare = (text) => text.replace(/️/gu, "");
+var STATUS_RE = /^\s*\[.\]\s/u;
+var CHECKBOX_RE = /^\s*(?:[-*+]\s+)?\[.\](?:\s|$)/u;
+function typedStructure(text, settings, as) {
+  if (as === "description") return text.split(/\r\n|[\r\n\p{Zl}\p{Zp}]/u).some((line) => CHECKBOX_RE.test(line)) ? "checkbox" : null;
+  if (STATUS_RE.test(text)) return "status";
+  const words = bare(text);
+  const has2 = (marker) => marker.trim() !== "" && words.includes(bare(marker.trim()));
+  if (has2(PROJECT_MARKER)) return "project";
+  if (settings.labelTag.trim() !== "" && words.toLowerCase().includes(`#${settings.labelTag.trim().toLowerCase()}/`)) return "label";
+  if (has2(settings.dueDateMarker)) return "date";
+  if ([settings.slotMarker, settings.alarmSlotMarker, settings.liveSlotMarker, settings.silentSlotMarker].some(has2)) return "time";
+  if (has2(settings.repeatMarker)) return "repeat";
+  if (has2(settings.collapsedMarker)) return "fold";
+  return null;
+}
+
 // core/application/discussInClaude.ts
 var CLAUDE_HANDOFFS = [{ id: "unstick", label: "Discuss in Claude", icon: "sparkles", command: "/unstick-tasks" }];
 var DISCUSS_COMMAND = CLAUDE_HANDOFFS[0].command;
@@ -8734,9 +8797,9 @@ function menuHandoffs(items, places, host, handoffs = CLAUDE_HANDOFFS) {
   if (tasks.length === 0) return [];
   return handoffs.map(({ id, label, icon, command }) => {
     const prompt = discussPrompt(tasks, PROMPT_LIMIT, command);
-    const link = host.folder === null ? null : claudeLink(host.folder, prompt);
-    const rows = link === null ? [WORDS2.copy] : [WORDS2.open, WORDS2.copy];
-    return { id, label, icon, prompt, link, rows, copied: WORDS2.copied };
+    const link2 = host.folder === null ? null : claudeLink(host.folder, prompt);
+    const rows = link2 === null ? [WORDS2.copy] : [WORDS2.open, WORDS2.copy];
+    return { id, label, icon, prompt, link: link2, rows, copied: WORDS2.copied };
   });
 }
 
@@ -9480,8 +9543,8 @@ var AgentReads = class {
   /** The `claude://` link opening a new Claude Code dialog in the vault with `prompt` in its composer; `cut` when it was too long. */
   claudeLink(prompt, vault) {
     if (prompt.trim() === "") throw new AgentError("blank", "the prompt is blank: pipe the brief on the standard input");
-    const { link, cut } = this.s.promptLink(vault, prompt.trim());
-    return { link, ...cut && { cut: true } };
+    const { link: link2, cut } = this.s.promptLink(vault, prompt.trim());
+    return { link: link2, ...cut && { cut: true } };
   }
   /** The tasks file is there (`tasksFileMissing` without it), its refs made. */
   ready() {
@@ -9790,16 +9853,16 @@ var HELP_COMMANDS = [
     command: "conflicts",
     answers: "the conflict copies Obsidian Sync left beside the tasks file, oldest first: each with its device and time (at), the saved version it started from (base, null without a history), stale when it changed nothing since; apply: its changes to tasks the file left alone since the base, ask: its changes to tasks the file changed too, or every difference when base is null; each change with the task's title, what changed (added, removed, done, reopened, moved, edited, subtasks), the task in base, copy and now (the tasks file) as task answers it or null, and the copy's lines"
   },
-  { command: "add <text…> [--to <place>] [--section <name>] [--under <ref>] [--time HH:MM[-HH:MM]] [--project <name>]… [--label <name>]… [--note <markdown>]", answers: "a new task where the quick entry puts it: the end of Inbox by default, of a section with --section; --under: the last subtask of a task; --time: on the timeline of --to's day (today when left out)" },
+  { command: "add <text…> [--to <place>] [--section <name>] [--under <ref>] [--time HH:MM[-HH:MM]] [--project <name>]… [--label <name>]… [--note <markdown>]", answers: "a new task where the quick entry puts it: the end of Inbox by default, of a section with --section; --under: the last subtask of a task; --time: on the timeline of --to's day (today when left out); the text is only text: a field's mark in it (a project, a label tag, a date, a time, a repeat, the fold mark, a leading checkbox) is refused, naming the option to use; --note takes no checkbox line" },
   { command: "rename <ref> <text…>", answers: "the title as typed, labels kept; give text (the title with its links whole) to keep a link" },
   { command: "first-step <ref> <text…>", answers: "a new first subtask; the task folds to show it" },
   { command: "subtasks <ref> <text> [<text>…]", answers: "new last subtasks in order, each argument one; a folded task stays folded" },
   { command: "fold <ref> / unfold <ref>", answers: "the card shows its next step / all its subtasks" },
-  { command: "move <ref> <place> [--section <name>]", answers: "a list (inbox, backlog, soon, soon-far, soon-near, a Soon part's name): there as it is; a day: due that day, no time; --section: into that section's end" },
+  { command: "move <ref> <place> [--section <name>]", answers: "a list (inbox, backlog, soon, soon-far, soon-near, a Soon part's name): there as it is, never a task on a time (time <ref> none first); a day: due that day, no time; --section: into that section's end" },
   { command: "time <ref> HH:MM[-HH:MM] [--day <day>] / time <ref> none", answers: "on the timeline (the task's own day, else today) / off it, its date kept" },
   { command: "undate <ref>", answers: "the due date goes (not today's)" },
   { command: "status <ref> open|in-progress|done|wont-do", answers: "the status of exactly that task (a folded task's step: its nextStep.ref); a repeat's done writes its next copy" },
-  { command: "section <ref> <name>|none [--new]", answers: "into a section of its own list, or out of every one; a name the list lacks only with --new" },
+  { command: "section <ref> <name>|none [--new]", answers: "into a section of its own list, or out of every one; a name the list lacks only with --new, which takes the section of that name in any case when there is one" },
   { command: "label <ref> <name> [--off]", answers: "the label on / off" },
   { command: "assign <ref> <project> [--off] [--new] / assign <ref> none", answers: "a project added / taken off / made and given / every one taken off" },
   { command: "describe <ref> <markdown> --desc <hash>", answers: "the task's own description lines replaced (the work trace and Контекст lines kept); --desc: its descHash as last read" },
@@ -10484,8 +10547,8 @@ var TaskRules = class {
   setProjectFolder(name, folder) {
     return (doc) => setProjectFolder(doc, name, folder);
   }
-  setProjectNote(name, link) {
-    const note = link === null ? null : link.replace(/^\[\[|\]\]$/g, "").trim() || null;
+  setProjectNote(name, link2) {
+    const note = link2 === null ? null : link2.replace(/^\[\[|\]\]$/g, "").trim() || null;
     return (doc) => setProjectNote(doc, name, note);
   }
   rewrite(doc, holders, change2) {
@@ -10943,8 +11006,8 @@ function noteProject(path, tree) {
   const file = path.replace(/\.md$/i, "").toLowerCase();
   const found = tree.all().find(({ node }) => {
     if (node.note === null) return false;
-    const link = node.note.split("|")[0].split("#")[0].trim().replace(/\.md$/i, "").toLowerCase();
-    return link !== "" && (file === link || file.endsWith(`/${link}`));
+    const link2 = node.note.split("|")[0].split("#")[0].trim().replace(/\.md$/i, "").toLowerCase();
+    return link2 !== "" && (file === link2 || file.endsWith(`/${link2}`));
   });
   return found ? found.node.name : null;
 }
@@ -11730,8 +11793,8 @@ var TaskWrites = class {
     const operation = this.rules.setProjectFolder(name, folder);
     return { operation, answer: (change2) => change2 !== null && change2.after.serialize() !== change2.before.serialize() };
   }
-  setProjectNote(name, link) {
-    return nothing(this.rules.setProjectNote(name, link));
+  setProjectNote(name, link2) {
+    return nothing(this.rules.setProjectNote(name, link2));
   }
   setReminder(key, reminder) {
     return nothing(this.rules.setReminder(key, reminder));
@@ -12387,8 +12450,8 @@ var TaskServiceImpl = class {
   setProjectFolder(name, folder) {
     return this.run(this.writes.setProjectFolder(name, folder));
   }
-  setProjectNote(name, link) {
-    return this.run(this.writes.setProjectNote(name, link));
+  setProjectNote(name, link2) {
+    return this.run(this.writes.setProjectNote(name, link2));
   }
   dropOnProject(cards, to) {
     const target = to === "none" ? null : projectOfNode(to);
@@ -13022,7 +13085,7 @@ function composeCore(ports) {
     ...ports.agentMeta && { metaText: ports.agentMeta }
   });
   const settings = new SettingsServiceImpl(ports.settings, tasks);
-  const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state, titleKey });
+  const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state, titleKey, typedStructure: (text, as) => typedStructure(text, ports.settings.get(), as) });
   return { tasks, days, undo, calendars, assistant, settings, agent, agentWrites, undoState: () => undo.state };
 }
 
@@ -13090,14 +13153,14 @@ function compare(a, b) {
   const y = b.toLowerCase();
   return x < y ? -1 : x > y ? 1 : 0;
 }
-function withNoteLink(text, at, link) {
-  const written = `${OPEN}${link}${CLOSE}`;
+function withNoteLink(text, at, link2) {
+  const written = `${OPEN}${link2}${CLOSE}`;
   return { text: text.slice(0, at.from) + written + text.slice(at.to), caret: at.from + written.length };
 }
 function noteOfLink(target, notes) {
-  const bare = target.split("#")[0].split("|")[0].trim().replace(/^\//, "");
-  if (bare === "") return null;
-  const wanted = projectKey(withoutMd(bare));
+  const bare2 = target.split("#")[0].split("|")[0].trim().replace(/^\//, "");
+  if (bare2 === "") return null;
+  const wanted = projectKey(withoutMd(bare2));
   const linked = linkedNotes(notes);
   const found = linked.find((note) => projectKey(withoutMd(note.path)) === wanted) ?? linked.find((note) => projectKey(withoutMd(note.path)).endsWith(`/${wanted}`)) ?? linked.find((note) => projectKey(note.name) === wanted);
   return found ? { name: found.name, path: found.path, link: found.link } : null;
@@ -13291,7 +13354,7 @@ var TASKS = {
   projectsDropPreview: (c, [cards, place, node]) => c.ask(c.writes.projectsDropPreview(cards, place, node ?? void 0)),
   deleteProject: (c, [name]) => c.run(c.writes.deleteProject(name)),
   setProjectFolder: (c, [name, folder]) => c.run(c.writes.setProjectFolder(name, folder === true)),
-  setProjectNote: (c, [name, link]) => c.run(c.writes.setProjectNote(name, link ?? null)),
+  setProjectNote: (c, [name, link2]) => c.run(c.writes.setProjectNote(name, link2 ?? null)),
   dropOnProject: (c, [cards, to]) => {
     const target = to === "none" ? null : projectOfNode(to);
     if (target === null && to !== "none") return null;
@@ -13736,14 +13799,14 @@ var DESCRIPTION = {
 var NOTES = {
   linkQuery: (_c, [text, caret]) => linkQuery(text, caret),
   suggest: (_c, [query, notes, limit]) => noteSuggestions(query, notes, limit ?? void 0),
-  insert: (_c, [text, at, link]) => withNoteLink(text, at, link),
+  insert: (_c, [text, at, link2]) => withNoteLink(text, at, link2),
   open: (_c, [target, notes]) => noteOfLink(target, notes)
 };
 var PROJECTS = {
-  noteUrl: (_c, [link, vault]) => noteUrl(link, vault)
+  noteUrl: (_c, [link2, vault]) => noteUrl(link2, vault)
 };
-function noteUrl(link, vault) {
-  const file = link.split("|")[0].split("#")[0].trim();
+function noteUrl(link2, vault) {
+  const file = link2.split("|")[0].split("#")[0].trim();
   return `obsidian://open?vault=${encodeURIComponent(vault)}&file=${encodeURIComponent(file)}`;
 }
 var SPACES = {
@@ -13839,17 +13902,23 @@ var CODES = /* @__PURE__ */ new Set([
   "fileChanged",
   "undoConflict",
   "unknownPack",
-  "nothingToUndo"
+  "nothingToUndo",
+  "busy"
 ]);
 async function runProgram(argv, agentFor2) {
   let pretty = argv.includes("--pretty");
+  let program = null;
+  const told = (value) => {
+    const broken = program?.broken() ?? [];
+    return broken.length > 0 && value !== null && typeof value === "object" && !Array.isArray(value) ? { ...value, broken } : value;
+  };
   try {
     const parsed = parse(argv);
     pretty = parsed.pretty;
-    const program = await agentFor2({ vault: parsed.vault, subprojects: !parsed.flags.has("--no-subprojects") });
-    return { text: json(await answer(program, parsed), pretty), code: 0 };
+    program = await agentFor2({ vault: parsed.vault, subprojects: !parsed.flags.has("--no-subprojects") });
+    return { text: json(told(await answer(program, parsed)), pretty), code: 0 };
   } catch (e) {
-    return { text: json(errorOf(e), pretty), code: 1 };
+    return { text: json(told(errorOf(e)), pretty), code: 1 };
   }
 }
 async function answer(program, p) {
@@ -14046,7 +14115,8 @@ function json(value, pretty) {
 
 // agent/nodePorts.ts
 import { execFile, spawn } from "node:child_process";
-import { chmod, mkdir, readdir, readFile, rename as rename2, stat, unlink, writeFile } from "node:fs/promises";
+import { chmod, link, mkdir, readdir, readFile, rename as rename2, stat, unlink, writeFile } from "node:fs/promises";
+import { hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 var ReadOnlyError = class extends Error {
@@ -14176,11 +14246,106 @@ var JsonFile = class {
       throw e;
     }
   }
+  /**
+   * The file made with `text` only when there is none: written whole to a hidden temp file and linked to its name, which
+   * fails when the name is taken, so whoever reads it reads the whole text. False when another has it.
+   */
+  async claim(text) {
+    await mkdir(dirname(this.path), { recursive: true });
+    const temp = tempOf(this.path);
+    try {
+      await writeFile(temp, text, "utf8");
+      await link(temp, this.path);
+      return true;
+    } catch (e) {
+      if (e.code === "EEXIST") return false;
+      throw e;
+    } finally {
+      await unlink(temp).catch(() => void 0);
+    }
+  }
+  /** The file removed only while it still has `text`: a claim is let go by its own holder alone. */
+  async removeIf(text) {
+    if (await textOf(this.path) === text) await unlink(this.path).catch(() => void 0);
+  }
   /** The file renamed to `name` beside it, kept for Max to look at. */
   async setAside(name) {
     await rename2(this.path, join(dirname(this.path), name));
   }
+  /**
+   * The file renamed beside it to the first name `nameOf(1)`, `nameOf(2)`… that no file has, so nothing kept earlier is
+   * ever renamed over: the name it got.
+   */
+  async setAsideAs(nameOf2) {
+    for (let n = 1; ; n++) {
+      const name = nameOf2(n);
+      if (await stat(join(dirname(this.path), name)).catch(() => null) !== null) continue;
+      await this.setAside(name);
+      return name;
+    }
+  }
 };
+var LockBusyError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.code = "busy";
+    this.name = "LockBusyError";
+  }
+};
+var ProgramLock = class {
+  constructor(file, wait, stale) {
+    this.file = file;
+    this.wait = wait;
+    this.stale = stale;
+  }
+  async hold(work) {
+    const mine = JSON.stringify({ pid: process.pid, host: hostname(), at: Date.now(), token: `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}` });
+    const until = Date.now() + this.wait;
+    for (; ; ) {
+      if (await this.file.claim(mine)) break;
+      const held = await this.file.read();
+      if (held === null) continue;
+      if (this.gone(held)) {
+        await this.file.removeIf(held);
+        continue;
+      }
+      if (Date.now() >= until) throw new LockBusyError(`another run of the program is writing this vault (${this.who(held)}): nothing was written; try again in a moment`);
+      await new Promise((resolve2) => setTimeout(resolve2, 20 + Math.random() * 30));
+    }
+    try {
+      return await work();
+    } finally {
+      await this.file.removeIf(mine);
+    }
+  }
+  /** The holder's run is over: its process ended on this machine, or it holds longer than any write takes; unreadable counts as over. */
+  gone(text) {
+    const holder = holderOf(text);
+    if (holder === null) return true;
+    if (holder.host === hostname() && !alive(holder.pid)) return true;
+    return Date.now() - holder.at > this.stale;
+  }
+  who(text) {
+    const holder = holderOf(text);
+    return holder === null ? "Jarvis/.lock" : `Jarvis/.lock, process ${holder.pid} on ${holder.host} since ${new Date(holder.at).toISOString()}`;
+  }
+};
+function holderOf(text) {
+  try {
+    const parsed = JSON.parse(text);
+    return typeof parsed?.pid === "number" && typeof parsed.host === "string" && typeof parsed.at === "number" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+}
 async function settingsAt(path) {
   const text = await textOf(path);
   const settings = text === null ? DEFAULT_SETTINGS : settingsFrom(JSON.parse(text));
@@ -14326,6 +14491,9 @@ function seconds(at) {
 // agent/compose.ts
 var DEFAULT_VAULT = join2(homedir(), "Obsidian");
 var PROGRAM_FOLDER = "Jarvis";
+var LEFT_BROKEN = "unreadable JSON: left as it is; the next real write sets it aside beside it and starts afresh";
+var LOCK_WAIT = 2e4;
+var LOCK_STALE = 6e4;
 var TRIES = 3;
 function vaultOf(program) {
   if (!program || !existsSync(program)) return DEFAULT_VAULT;
@@ -14360,45 +14528,45 @@ async function composeProgram(host) {
   const tasksPath = tasksFilePath(settings.get());
   const path = tasksPath === null ? null : join2(host.vault, tasksPath);
   const metaFile = new JsonFile(join2(host.vault, PROGRAM_FOLDER, "meta.json"));
-  const reads = coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path), void 0, () => metaFile.read()).agent;
   const journalFile = new JsonFile(join2(host.vault, PROGRAM_FOLDER, "journal.json"));
   const clock = host.clock ?? systemClock;
-  const metaNow = async () => {
+  const lock = new ProgramLock(new JsonFile(join2(host.vault, PROGRAM_FOLDER, ".lock")), host.lockWait ?? LOCK_WAIT, LOCK_STALE);
+  const locked = (dryRun, work) => dryRun ? work() : lock.hold(work);
+  const broken = /* @__PURE__ */ new Map();
+  const stored = async (file, name, parse2) => {
+    const text = await file.read();
     try {
-      return metaFrom(await metaFile.read());
+      return parse2(text);
     } catch {
-      await metaFile.setAside(`meta (broken ${stamp(clock.now())}).json`);
+      if (!broken.has(name)) broken.set(name, { file: `${PROGRAM_FOLDER}/${name}`, note: LEFT_BROKEN });
       return null;
     }
   };
+  const save = async (file, name, value) => {
+    if (broken.get(name)?.note !== void 0) {
+      const stem = name.replace(/\.json$/u, "");
+      const at = stamp(clock.now());
+      const aside = await file.setAsideAs((n) => `${stem} (broken ${at}${n === 1 ? "" : `-${n}`}).json`);
+      broken.set(name, { file: `${PROGRAM_FOLDER}/${name}`, setAside: `${PROGRAM_FOLDER}/${aside}` });
+    }
+    await file.write(`${JSON.stringify(value, null, "	")}
+`);
+  };
+  const reads = coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path), void 0, async () => await stored(metaFile, "meta.json", metaFrom) === null ? null : metaFile.read()).agent;
   const carry = async (moves, writes) => {
     if (moves.length === 0) return;
-    let stored;
-    try {
-      stored = metaFrom(await metaFile.read());
-    } catch {
-      return;
-    }
-    const carried = stored === null ? null : writes.carried(stored, moves);
-    if (carried !== null) await metaFile.write(`${JSON.stringify(carried, null, "	")}
-`);
+    const meta3 = await stored(metaFile, "meta.json", metaFrom);
+    const carried = meta3 === null ? null : writes.carried(meta3, moves);
+    if (carried !== null) await save(metaFile, "meta.json", carried);
   };
-  const meta2 = async (dryRun, work) => {
-    const stored = await metaNow();
-    const outcome = await work(coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agentWrites, stored);
-    if (!dryRun && outcome.meta !== null) await metaFile.write(`${JSON.stringify(outcome.meta, null, "	")}
-`);
+  const meta2 = (dryRun, work) => locked(dryRun, async () => {
+    const now = await stored(metaFile, "meta.json", metaFrom);
+    const outcome = await work(coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agentWrites, now);
+    if (!dryRun && outcome.meta !== null) await save(metaFile, "meta.json", outcome.meta);
     return outcome.answer;
-  };
-  const journalNow = async () => {
-    try {
-      return AgentWrites.journalFrom(await journalFile.read());
-    } catch {
-      await journalFile.setAside(`journal (broken ${stamp(clock.now())}).json`);
-      return null;
-    }
-  };
-  const writing = async (dryRun, work) => {
+  });
+  const journalNow = () => stored(journalFile, "journal.json", AgentWrites.journalFrom);
+  const writing = (dryRun, work) => locked(dryRun, async () => {
     for (let tries = 0; tries < TRIES; tries++) {
       const journal = await journalNow();
       let file = null;
@@ -14408,13 +14576,12 @@ async function composeProgram(host) {
       if (dryRun || file === null) return outcome.answer;
       await host.beforeCommit?.();
       if (await file.commit() === "stale") continue;
-      if (outcome.journal !== null) await journalFile.write(`${JSON.stringify(outcome.journal, null, "	")}
-`);
+      if (outcome.journal !== null) await save(journalFile, "journal.json", outcome.journal);
       await carry(outcome.moves, core.agentWrites);
       return outcome.answer;
     }
     throw new AgentError("fileChanged", `the tasks file kept changing while the program wrote it (${TRIES} tries): read again`);
-  };
+  });
   return {
     reads,
     apply: (steps, run2) => writing(run2.dryRun ?? false, (compose, journal) => compose().agentWrites.apply(steps, run2, journal)),
@@ -14423,10 +14590,11 @@ async function composeProgram(host) {
       return compose({ done: [pack.step], undone: [] }).agentWrites.undo(pack, journal, dryRun);
     }),
     journal: async (limit) => coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agentWrites.journal(await journalNow(), limit),
-    metaSync: (limit, dryRun) => meta2(dryRun, (writes, stored) => writes.metaSync(stored, limit)),
-    metaSet: (asks, dryRun) => meta2(dryRun, (writes, stored) => writes.metaSet(stored, asks)),
-    metaClear: (ref, dryRun) => meta2(dryRun, (writes, stored) => writes.metaClear(stored, ref)),
+    metaSync: (limit, dryRun) => meta2(dryRun, (writes, stored2) => writes.metaSync(stored2, limit)),
+    metaSet: (asks, dryRun) => meta2(dryRun, (writes, stored2) => writes.metaSet(stored2, asks)),
+    metaClear: (ref, dryRun) => meta2(dryRun, (writes, stored2) => writes.metaClear(stored2, ref)),
     vault: resolve(host.vault),
+    broken: () => [...broken.values()],
     input: (source) => source === "-" ? (host.stdin ?? readStdin)() : readFile2(source, "utf8")
   };
 }

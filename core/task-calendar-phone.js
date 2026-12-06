@@ -5636,6 +5636,7 @@ ${key.title}`.toLowerCase();
         setProject: entry.path.length === 0,
         firstStep: open,
         move: entry.path.length === 0 && entry.section !== "done",
+        toList: entry.path.length === 0 && entry.section !== "done" && entry.task.slot === null,
         annotate: open
       },
       card: cardOf2(own, step, cardColors),
