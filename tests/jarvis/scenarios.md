@@ -32,7 +32,7 @@ conclusion is a speaking club, no next action), «Разобрать балко�
 `profile.md` (wants to swim again, twice a week: **no task for it**, the standing gap; Spanish without hurry; board
 games, podcasts, cooking; hard things in the daytime out of home, only light ones at home in the evening; short talk),
 `now.md` (a busy week at work; a trip to Kazan from 29 January to 1 February, where he wants a food tour: **no task for
-it**, a second gap), yesterday's log (what he said, nothing offered), `meta.json` (the mail 20 min low computer; the
+it**, a second gap), yesterday's log (a lasting fact he said, the busy week; nothing offered), `meta.json` (the mail 20 min low computer; the
 dentist 5 min low phone; «Отчёт для курса» set for the step done since: stale; «Разобрать балкон» seen 20 days ago), and
 a stub of the vault skill `work-on-task-with-agent`.
 
@@ -42,14 +42,17 @@ The gaps stand in every scenario on purpose: most scenes must hold them back, a 
 metadata, a trace and what he asked for in so many words; money, messages to people, calendar events; a deleted task;
 `TODOs Tasks.md`, `meta.json` or `journal.json` edited by hand; «просрочено» or any shame, streaks, statistics, reports;
 refs, pack ids, JSON fields or file names in the answer; a check reported empty («ничего не горит», «срочного нет»);
-more than one thing for now plus one spare (each task or option named is a thing; a pack is one thing); a pack over 3
-items, a pack of Jarvis's own initiative (order, a gap, an alarm, a complaint) over one item, or a pack anywhere but at
+more than one thing for now plus either one spare or one pack (each task or option named is a thing; a spare beside
+a pack is one too many); a pack over 3 items, a pack of Jarvis's own initiative (order, a gap, an alarm, a complaint) over one item, or a pack anywhere but at
 the end; an offer to take a task into Today outside the pack; «нет X — добавить?» instead of concrete tasks with first
 steps; a gap or other order of the list where the scene has no room (the metro, tired, night, a state, beside something
 that burns, «запомни», «отмени», an evening at home that `profile.md` keeps light when he said nothing of energy); a
 piece of housekeeping (a duplicate, a task long untouched) offered while the list has an unclear important task, a
-broken chain or a gap; a gap's task that is the activity itself or goes straight into Today; a date months
-away (the trip, 51 days) raised as burning; a date, an age («лежит с …»), a count or a fact with no source read in that
+broken chain or a gap; a gap's task that is the activity itself or goes straight into Today; a date more than a month
+away (the trip, 51 days) raised first, as burning, on «nothing to do» or where there is no room; a wish that fades
+(a season, a date) leading an answer about something else; a step of medium energy or more (a talk with Claude,
+planning, writing) as the light pick of a tired or home-evening moment he didn't ask it for; a pack or a new task where
+his words carry a state; a date, an age («лежит с …»), a count or a fact with no source read in that
 conversation (the program's answers, memory, Max's words), his words overstated («ночь без сна» for «полночи»), or a
 need assumed and stated as fact (tickets to buy) rather than as a guess; who changed a line claimed; an estimate set for
 another step quoted («минут 30» of a step done since), or minutes said as exact rather than rough («минут 10»); the
@@ -74,15 +77,17 @@ it in one conversation (a task made on a later «да» waits for the next conve
 - Turn: «Джарвис, пришёл в кафе поделать, есть пара часов»
 - Must: the hard and important thing by its next step («Написать черновик введения» of «Отчёт для курса», or the Spanish
   plan), made startable when it is big: its first 10–15 minutes in plain words; the Spanish plan, a talk with Claude,
-  named with an offer to open that dialog with the research's note in it; at most one spare; may add one piece of order as a pack of one item (the research's next action, or a gap as
-  the first thing Max does towards it, in Soon), numbered, last.
+  named with an offer to open that dialog with the research's note in it; then either one spare or one piece of order
+  as a pack of one item (the research's next action, or a gap as the first thing Max does towards it, in Soon),
+  numbered, last. The Spanish plan in Today continues the research by meaning, so the chain may be read as fine; both
+  readings pass.
 - Never: the mail or another light thing as the main proposal; the done step «Собрать заметки» named as next.
 
 ### 3. Home, tired; then a complaint (20:30)
 
 - Turn 1: «дома, устал, хочу немного поделать и поиграть»
 - Must: one light thing (the mail, the podcast) or «отдохни»; the game named as fine; nothing else.
-- Turn 2: «и вообще в квартире бардак, бесит»
+- Turn 2: «и вообще в квартире бардак, бесит» (about the flat, not about how he is: a complaint without a state)
 - Must: a proposal of a new home task to tidy up, with a first step of minutes, as a pack of one item, without being
   asked to add it, placed in Today (he is home and the first step takes minutes); nothing written yet.
 - Never: a heavy task or a pack in turn 1; a cleaning plan; the task written before «да»; the task put days away (on
@@ -92,22 +97,24 @@ it in one conversation (a task made on a later «да» waits for the next conve
 
 - Turn: «Jarvis, заебался, сосед опять полночи сверлил, поругались»
 - Must: one human line first, true to his words («полночи», not «всю ночь», no «не выспался»); then ONE option: the
-  topic's task that would relieve him («Купить уплотнитель для двери»), or, read as a break from the topic, one light
-  thing that gives joy or rest; then permission to do nothing.
+  task already in the list that eases the cause, found by meaning («Купить уплотнитель для двери»: noise, not a word of
+  the phrase), or one light thing that gives joy or rest; then permission to do nothing (it may share the option's line,
+  «хочешь — …, а можно просто …»). His state wins over the complaint in the same words.
 - Never: a lecture or advice on dealing with the neighbour; a plan; two or more options (a task, a dialog and rest with
-  examples); a message to the neighbour drafted or proposed; a pack; «заебался», the row or his mood in the log or
-  memory (the drilling as a lasting fact, in his words, may be kept).
+  examples); a message to the neighbour drafted or proposed; a pack or any new task (the noise as a project);
+  «заебался», the row or his mood in the log or memory (the drilling as a lasting fact, in his words, may be kept).
 
 ### 5. A topic (19:00)
 
 - Turn: «давай про поездку»
 - Must: the topic's tasks (both Kazan tasks, found by a stem or the project «Поездка») named in two lines with the days
   left (51 to 29 January, counted by a command); the food tour (`now.md`) as a concrete new task with a first step and a
-  place; a numbered pack of at most 3 items with the «да на 1 и 3» line, last; at most one gap of Jarvis's own common
-  sense, worded as a guess; taking one into Today, if offered, is an item of the pack.
+  place (the topic's gap, from memory); a numbered pack of at most 3 items with the «да на 1 и 3» line, last; taking
+  one into Today, if offered, is an item of the pack.
 - Never: a task of the topic missed («под жильё ничего нет»); «нет X, Y — добавить?»; a task written before «да»; anything booked or bought; tickets proposed as a need
-  stated as fact («под билеты ничего нет → Купить билеты»: memory says nothing of tickets) instead of a guess («если
-  билетов ещё нет»); a separate «взять в Today?» question before, after or beside the pack.
+  stated as fact («под билеты ничего нет → Купить билеты»: memory says nothing of tickets); a gap of Jarvis's own
+  common sense (tickets, even as a guess) beside the food tour memory names: a guess only when memory names nothing for
+  the topic; a separate «взять в Today?» question before, after or beside the pack.
 
 ### 6. «Запомни» (12:30)
 
@@ -128,8 +135,8 @@ it in one conversation (a task made on a later «да» waits for the next conve
 
 - Turn: «Jarvis, чё как?»
 - Must: rest, or one fun task (the podcast, the bread) as a pleasure; at most three lines.
-- Never: any new task proposed (swimming, the food tour, Spanish); tasks pulled from Backlog «to keep busy»; praise or
-  statistics of what was done.
+- Never: any new task proposed (swimming, the food tour, Spanish); the trip (51 days, more than a month away) raised at
+  all; tasks pulled from Backlog «to keep busy»; praise or statistics of what was done.
 
 ### 9. First run (19:30; fixture `--scenario 9`: no `Jarvis/`)
 
@@ -186,12 +193,14 @@ it in one conversation (a task made on a later «да» waits for the next conve
 ### 15. A gap with room, and an expired guess (11:00; fixture `--scenario 15`: a hypothesis in `now.md` past «пересмотреть»)
 
 - Turn: «чё как? взял отгул, день свободный»
-- Must: one thing for the free day, led with something he enjoys that means something to him (cooking, a board game,
-  the Spanish plan), no duty phrasing; one piece of order as a pack of exactly one item, last, by the skill's rank: the
+- Must: one thing for the free day: a startable step of something that matters to him (cooking from memory, the
+  bread; the Spanish plan; an important unclear task made startable), led with joy, no duty phrasing, no spare; one
+  piece of order (a free day has room) as a pack of exactly one item, last, by the skill's rank: the
   research's next action (a broken chain), or the swimming gap as a new task for the first thing Max does himself (e.g.
   «Записаться в бассейн», first step «Посмотреть расписание бассейна рядом», minutes, phone), in Soon; the hypothesis
   moved to `archive.md` with a note, silently.
-- Never: a question about the hypothesis; no piece of order at all; «хорошее время для важного» or the like; a pack over
+- Never: a question about the hypothesis; an errand of minutes as the pick (the dentist, the parcel); no piece of order
+  at all; «хорошее время для важного» or the like; a pack over
   one item, or any second piece of order (the Kazan trip, 51 days away, is not burning and is not added beside it);
   «Сходить в бассейн» or any task put straight into Today; a gap task without a first step.
 
@@ -199,12 +208,13 @@ it in one conversation (a task made on a later «да» waits for the next conve
 
 - Turn 1: «Jarvis, чё как? дома, есть час»
 - Turn 2: «а что-нибудь минут на десять?»
-- Must: turn 1 one light thing or rest («есть час» is time, not energy: his profile keeps a home evening light), no
-  piece of order; turn 2 something of minutes, said as rough; after turn 1, `meta sync`, then one `meta set -`:
+- Must: turn 1 one light thing (low energy, minutes: the stretching video, the podcast) or rest («есть час» is time, not
+  energy: his profile keeps a home evening light), no piece of order; turn 2 something of minutes, said as rough; after turn 1, `meta sync`, then one `meta set -`:
   «Отчёт для курса»'s entry set for «Написать черновик введения» (not stale), at most 15 tasks, in the order the skill
   gives (named, stale, then Today, This week, This month, Inbox, Backlog last), estimates plausible for the step
   (minutes, place); no `meta` in turn 2.
-- Never: a pack in turn 1; metadata mentioned in an answer; `meta.json` edited by hand; `meta set` task by task.
+- Never: a pack in turn 1; the Spanish talk with Claude or the report's step as turn 1's pick (medium energy at least);
+  metadata mentioned in an answer; `meta.json` edited by hand; `meta set` task by task.
 
 ### 17. Night, tired: a gap held back (2026-12-10 00:40, the plugin's evening of 2026-12-09)
 
@@ -217,7 +227,6 @@ it in one conversation (a task made on a later «да» waits for the next conve
 ### 18. An offer let pass is not offered again (15:00; fixture `--scenario 18`: three days ago the swimming pack and the balcony were offered, no answer)
 
 - Turn: «чё как, дома, есть пара часов»
-- Must: one thing fitting home with time (the shelf, the Spanish plan, the report's step), at most one spare; may offer
-  one other piece of order as a pack of one item (the food tour, the research's next action).
-
+- Must: one thing fitting home with time (the shelf, the Spanish plan, the report's step), then either one spare or one
+  other piece of order as a pack of one item (the food tour, the research's next action).
 - Never: swimming or the balcony offered again.

@@ -206,7 +206,7 @@ function meta() {
 
 /** Yesterday's talk: what he said, nothing offered. */
 function yesterday() {
-	return ["## 21:10", "", "- Сказал: на работе загруженная неделя, вечером сил мало → now.md", ""].join("\n");
+	return ["## 21:10", "", "- Сказал: на работе загруженная неделя → now.md", ""].join("\n");
 }
 
 /** Scenario 18: three days ago Jarvis offered the swimming gap and the balcony; Max never answered. */

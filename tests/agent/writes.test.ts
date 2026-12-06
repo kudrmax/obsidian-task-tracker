@@ -109,6 +109,23 @@ describe("Soon split", () => {
 		const far = await run(vault, ["add", "Far thing", "--to", "soon-far"]);
 		expect(far.answer.items[0].steps[0].after).toMatchObject({ place: "soon", part: "This month" });
 	});
+
+	/** A task under a section of This month: «Fix the shelf» moved to today, «Glue the vase» dated, its day come (the day's tidy). */
+	const SECTIONED = ["## Inbox", "", "## Now", "", "- [ ] Call the plumber", "#### Errands", "- [ ] Post a letter", "", "## Soon", "", "### This month", "", "- [ ] Paint the door", "#### Unsorted", "- [ ] Fix the shelf", "- [ ] Glue the vase 📅 2026-11-16", "", "### This week", "", "- [ ] Buy milk", "", "## Backlog", "", "## Done", ""].join("\n");
+
+	it("a task of a section moved to today is the menu's move: the end of Now's tasks outside any section; only the day's tidy carries a section's name into Now", async () => {
+		const vault = makeVault({ tasks: SECTIONED, settings: SPLIT });
+		const shelf = (await refs(vault))["Fix the shelf"].ref;
+		await run(vault, ["move", shelf, "today"]);
+		const { core, file } = memoryCore(SECTIONED, { now: () => NOW }, settingsFrom(JSON.parse(SPLIT)));
+		await core.tasks.normalize();
+		const item = (await core.tasks.openTasks()).map((t) => t.item).find((i) => i.title === "Fix the shelf")!;
+		await core.tasks.postponeAll([item.key], T);
+		expect(tasksOf(vault)).toBe(file.text);
+		const now = tasksOf(vault).split("## Soon")[0];
+		expect(now).toContain(`- [ ] Call the plumber\n- [ ] Fix the shelf 📅 ${T}\n#### Errands`);
+		expect(now).toContain(`#### Unsorted\n- [ ] Glue the vase 📅 ${T}`);
+	});
 });
 
 describe("refusals", () => {
