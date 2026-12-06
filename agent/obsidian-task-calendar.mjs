@@ -7126,8 +7126,8 @@ var QuickEntry = class {
   }
   /** The renamed task, whose card every list hides while the rename is open, wherever the field stands (§4.8). */
   get renaming() {
-    const rename2 = this.session.field?.rename;
-    return rename2 ? rename2.face ?? rename2.item.key : null;
+    const rename3 = this.session.field?.rename;
+    return rename3 ? rename3.face ?? rename3.item.key : null;
   }
   /** What `column`'s list draws for the field: its gap, the texts waiting before it, and whether it is a section's name; null when it stands elsewhere. */
   /**
@@ -7260,10 +7260,10 @@ var QuickEntry = class {
     const unfold = given.kind === "list" && !renaming ? given.unfold : void 0;
     const spot = given.kind === "list" ? { kind: "list", column: given.column, place: given.place } : given;
     const face = renaming ? this.faceOf(renaming, spot) : void 0;
-    const rename2 = renaming ? { item: renaming, home: this.newRun(spot), moved: false, ...face && { face } } : null;
+    const rename3 = renaming ? { item: renaming, home: this.newRun(spot), moved: false, ...face && { face } } : null;
     const projects = renaming ? renaming.projects.map((p) => p.name) : namesOf(this.partProject(spot));
     const run2 = this.newRun(spot);
-    this.reset({ run: run2, text: renaming?.text ?? "", labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename: rename2, section: false, projects });
+    this.reset({ run: run2, text: renaming?.text ?? "", labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename: rename3, section: false, projects });
     if (unfold) this.queue(run2, { id: this.jobId(), kind: "unfold", run: run2, key: unfold });
   }
   /**
@@ -7380,14 +7380,14 @@ var QuickEntry = class {
     if (!field) return null;
     const shown3 = this.shownPlace(field);
     if (shown3 && samePlacement(shown3, placement)) return null;
-    const rename2 = field.rename && { ...field.rename, moved: true };
+    const rename3 = field.rename && { ...field.rename, moved: true };
     const list = listSpot(this.run(field.run).spot);
     if (list && keepsField(list.column)) {
-      this.reset({ ...field, rename: rename2, placement });
+      this.reset({ ...field, rename: rename3, placement });
       return { column: list.column, day: null };
     }
     const column = placement.kind === "now" || placement.kind === "date" ? "day" : placement.kind;
-    this.reset({ ...field, rename: rename2, run: this.newRun(this.endOf(column)) });
+    this.reset({ ...field, rename: rename3, run: this.newRun(this.endOf(column)) });
     const day = this.tasks.dayOfPlacement(placement);
     return { column, day: day === null || day === this.look.day() ? null : day };
   }
@@ -7604,12 +7604,12 @@ var QuickEntry = class {
     return null;
   }
   /** Saved, then a new line under the task; a blank text cancels the rename. */
-  enterRename(field, rename2) {
+  enterRename(field, rename3) {
     const list = listSpot(this.run(field.run).spot);
     if (this.blank(field.text)) this.reset(null);
     else {
-      this.saveRename(field, rename2);
-      const under = list && !rename2.face && this.under(list, rename2.item);
+      this.saveRename(field, rename3);
+      const under = list && !rename3.face && this.under(list, rename3.item);
       this.reset(under ? { run: this.newRun(under), text: "", labels: [], repeat: null, rename: null, section: false, projects: namesOf(this.partProject(under)) } : null);
     }
   }
@@ -7779,8 +7779,8 @@ function refOf(link, known) {
   const name = projectName(link);
   return known.find((ref) => projectKey(ref.name) === projectKey(name)) ?? { name, path: [name], note: null, canOpenNote: false, mark: true, folder: false };
 }
-function faced(rename2) {
-  const { item: item2, face } = rename2;
+function faced(rename3) {
+  const { item: item2, face } = rename3;
   return face ? { ...item2, key: face, id: face.id ?? item2.id } : item2;
 }
 function runsOf(field) {
@@ -13123,12 +13123,12 @@ function json(value, pretty) {
 
 // agent/nodePorts.ts
 import { execFile, spawn } from "node:child_process";
-import { readdir, readFile, stat } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { chmod, mkdir, readdir, readFile, rename as rename2, stat, unlink, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 var ReadOnlyError = class extends Error {
   constructor(what) {
-    super(`obsidian-task-calendar reads only: ${what}`);
+    super(`obsidian-task-calendar never writes this: ${what}`);
     this.name = "ReadOnlyError";
   }
 };

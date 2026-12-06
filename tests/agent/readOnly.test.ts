@@ -97,7 +97,7 @@ describe("the ports", () => {
 		await file.write((text) => `${text}- [ ] B\n`);
 		expect(await file.read()).toBe("## Now\n\n- [ ] A\n- [ ] B\n");
 		expect(readFileSync(join(vault, "TODOs Tasks.md"), "utf8")).toBe("## Now\n\n- [ ] A\n");
-		await expect(file.create()).rejects.toThrow(/reads only/);
+		await expect(file.create()).rejects.toThrow(/never writes/);
 		expect(await new ReadOnlyTaskFile(join(vault, "missing.md")).read()).toBeNull();
 	});
 
@@ -105,7 +105,7 @@ describe("the ports", () => {
 		const vault = makeVault();
 		const settings = await settingsAt(join(vault, ".obsidian/plugins/task-calendar/data.json"));
 		expect(settings.get().labels.map((l) => l.name)).toEqual(["Focus", "Not_now"]);
-		await expect(settings.update({ dayStartHour: 3 })).rejects.toThrow(/reads only/);
+		await expect(settings.update({ dayStartHour: 3 })).rejects.toThrow(/never writes/);
 		expect(readFileSync(join(vault, ".obsidian/plugins/task-calendar/data.json"), "utf8")).toBe(SETTINGS);
 	});
 });

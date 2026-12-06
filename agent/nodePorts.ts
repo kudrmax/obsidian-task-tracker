@@ -1,6 +1,6 @@
 import { execFile, spawn } from "node:child_process";
-import { readdir, readFile, stat } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { chmod, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import type { ConflictFiles, FileVersion } from "../core/application/agent/conflictWire";
 import { type CalendarFile, calendarPath, readCalendarFile } from "../core/application/calendarFile";
@@ -9,10 +9,10 @@ import { type EventFile, SourceProblemError } from "../core/application/EventSou
 import type { Projects, ProjectsScreenStore, SettingsStore, TaskFileStore, Ticker, Timers } from "../core/application/ports";
 import { DEFAULT_SETTINGS, settingsFrom, type TaskCalendarSettings } from "../core/settings";
 
-/** The program only reads: a write it is asked for is a bug, never a change of Max's files. */
+/** What the program never writes: a write it is asked for there is a bug, never a change of Max's files. */
 export class ReadOnlyError extends Error {
 	constructor(what: string) {
-		super(`obsidian-task-calendar reads only: ${what}`);
+		super(`obsidian-task-calendar never writes this: ${what}`);
 		this.name = "ReadOnlyError";
 	}
 }
@@ -58,6 +58,143 @@ export class ReadOnlyTaskFile implements TaskFileStore {
 
 	onChange(): () => void {
 		return () => undefined;
+	}
+}
+
+/** The file changed on the disk while the program wrote it: the command is run again over the new text, or answers `fileChanged`. */
+export class FileChangedError extends Error {
+	readonly code = "fileChanged";
+
+	constructor(message: string) {
+		super(message);
+		this.name = "FileChangedError";
+	}
+}
+
+/**
+ * How a whole file is replaced: `rename` writes a hidden temp file beside it (`.<name>.tc-<pid>.tmp`, which neither
+ * Obsidian indexes nor Sync carries), keeps the file's mode, and renames it over the file, so no half-written file is ever
+ * there; `inPlace` writes the text over the file. Nothing else of the program writes the tasks file.
+ */
+export interface Replace {
+	readonly way: "rename" | "inPlace";
+	write(path: string, text: string): Promise<void>;
+}
+
+/** The temp file beside `path`, hidden. */
+function tempOf(path: string): string {
+	return join(dirname(path), `.${basename(path)}.tc-${process.pid}.tmp`);
+}
+
+/** A hidden temp file renamed over the file, its mode kept; no temp left when anything fails. */
+export const renameReplace: Replace = {
+	way: "rename",
+	async write(path: string, text: string): Promise<void> {
+		const temp = tempOf(path);
+		const mode = (await stat(path).catch(() => null))?.mode;
+		try {
+			await writeFile(temp, text, "utf8");
+			if (mode !== undefined) await chmod(temp, mode & 0o7777);
+			await rename(temp, path);
+		} catch (e) {
+			await unlink(temp).catch(() => undefined);
+			throw e;
+		}
+	},
+};
+
+/** The text written over the file itself. */
+export const inPlaceReplace: Replace = {
+	way: "inPlace",
+	async write(path: string, text: string): Promise<void> {
+		await writeFile(path, text, "utf8");
+	},
+};
+
+/**
+ * The tasks file for a write: read once from the disk (`stored`), every core write applied to that text in memory, and
+ * `commit` the one write to the disk: only when the disk still has the text read, by the `Replace` way; then read back.
+ */
+export class VaultTaskFile implements TaskFileStore {
+	private base: Promise<string | null> | null = null;
+	private text: Promise<string | null> | null = null;
+
+	constructor(
+		private readonly path: string | null,
+		private readonly replace: Replace = renameReplace,
+	) {}
+
+	read(): Promise<string | null> {
+		return (this.text ??= this.stored());
+	}
+
+	/** The file as the disk had it when first read. */
+	stored(): Promise<string | null> {
+		return (this.base ??= this.path === null ? Promise.resolve(null) : textOf(this.path));
+	}
+
+	async write(fn: (text: string) => string): Promise<void> {
+		const text = await this.read();
+		if (text === null) throw new TasksFileMissingError(this.path ?? "");
+		this.text = Promise.resolve(fn(text));
+	}
+
+	async create(): Promise<void> {
+		throw new ReadOnlyError("the tasks file is never created");
+	}
+
+	onChange(): () => void {
+		return () => undefined;
+	}
+
+	/** Whether the writes changed the text read. */
+	async changed(): Promise<boolean> {
+		return (await this.read()) !== (await this.stored());
+	}
+
+	/**
+	 * The text in memory written to the disk, when it changed: `stale` when the disk no longer has the text read (the
+	 * command runs again over the new one), `written` once the read-back has the new text, `unchanged` when there was
+	 * nothing to write. A read-back with another text throws `FileChangedError`.
+	 */
+	async commit(): Promise<"written" | "unchanged" | "stale"> {
+		if (this.path === null) return "unchanged";
+		const base = await this.stored();
+		const text = await this.read();
+		if ((await textOf(this.path)) !== base) return "stale";
+		if (text === base || text === null) return "unchanged";
+		await this.replace.write(this.path, text);
+		if ((await textOf(this.path)) !== text) throw new FileChangedError("the tasks file was written, then changed at once (Obsidian, Sync): read again");
+		return "written";
+	}
+}
+
+/**
+ * A JSON file of the program's own in the vault (`Jarvis/journal.json`, `Jarvis/meta.json`): read as text, written whole
+ * by a temp file and a rename, its folder made on the first write; a broken one set aside under another name.
+ */
+export class JsonFile {
+	constructor(readonly path: string) {}
+
+	read(): Promise<string | null> {
+		return textOf(this.path);
+	}
+
+	async write(text: string): Promise<void> {
+		await mkdir(dirname(this.path), { recursive: true });
+		const temp = tempOf(this.path);
+		try {
+			await writeFile(temp, text, "utf8");
+			await rename(temp, this.path);
+		} catch (e) {
+			await unlink(temp).catch(() => undefined);
+			throw e;
+		}
+	}
+
+	/** The file renamed to `name` beside it, kept for Max to look at. */
+	async setAside(name: string): Promise<void> {
+		await rename(this.path, join(dirname(this.path), name));
 	}
 }
 

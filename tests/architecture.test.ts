@@ -158,6 +158,35 @@ describe("the guard itself", () => {
 		expect(AGENT_FILES.sort()).toEqual(["agent/compose.ts", "agent/main.ts", "agent/nodePorts.ts"]);
 	});
 
+	it("writes Max's files only by the tasks file's Replace ways and the program's JsonFile (Jarvis spec, guard a)", () => {
+		const WRITES = /\b(?:writeFile|writeFileSync|rename|renameSync|appendFile|appendFileSync|createWriteStream|copyFile|copyFileSync|unlink|unlinkSync|rm|rmSync|mkdir|mkdirSync)\s*\(/;
+		for (const file of AGENT_FILES.filter((f) => f !== "agent/nodePorts.ts")) {
+			const text = withoutComments(readFileSync(join(ROOT, file), "utf8"));
+			expect({ file, writes: text.split("\n").filter((line) => WRITES.test(line)) }).toEqual({ file, writes: [] });
+		}
+		const ports = withoutComments(readFileSync(join(ROOT, "agent/nodePorts.ts"), "utf8")).split("\n");
+		const owners: string[] = [];
+		let owner = "";
+		for (const line of ports) {
+			const top = /^(?:export\s+)?(?:async\s+)?(?:const|class|function|interface)\s+(\w+)/.exec(line);
+			if (top) owner = top[1];
+			if (WRITES.test(line.replace(/\.write\(/g, ""))) owners.push(owner);
+		}
+		expect([...new Set(owners)].sort()).toEqual(["JsonFile", "renameReplace", "inPlaceReplace"].sort());
+		const vaultWrite = /class VaultTaskFile[\s\S]*?\n\tasync write\(fn: \(text: string\) => string\): Promise<void> \{\n([\s\S]*?)\n\t\}/.exec(ports.join("\n"));
+		expect(vaultWrite?.[1].split("\n").map((l) => l.trim())).toEqual(["const text = await this.read();", 'if (text === null) throw new TasksFileMissingError(this.path ?? "");', "this.text = Promise.resolve(fn(text));"]);
+	});
+
+	it("holds none of the file's syntax in the program or its core folder (Jarvis spec, guard b)", () => {
+		const SYNTAX = ["- [", "📅", "⏰", "📌", "🚨", "🔕", "🔁", "🗂️", "🗃️", "📁", "#label/", "####", "Контекст:", "Остановился:"];
+		const sources = [...AGENT_FILES, ...files("core/application/agent")].filter(isSource);
+		const found = sources.flatMap((file) => {
+			const text = readFileSync(join(ROOT, file), "utf8");
+			return SYNTAX.filter((mark) => text.includes(mark)).map((mark) => `${file}: ${mark}`);
+		});
+		expect(found).toEqual([]);
+	});
+
 	it("keeps the agents' program a frontend: its answers and its argv read the contract alone", () => {
 		expect(MAY_IMPORT.agentMain("core/application/composeCore.ts")).toBe(false);
 		expect(MAY_IMPORT.agentMain("core/application/agent/AgentReads.ts")).toBe(false);
