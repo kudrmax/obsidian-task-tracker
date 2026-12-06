@@ -756,6 +756,11 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 		answers:
 			"a step taken out of its task to a list or a day (<place> as move), at the end of the part without a section or of --section: the screen's drag of a step out of a card; it keeps its subtasks and description and takes its task's projects; refused (notAllowed) for a task (move it), a closed or timed step, or a list the screen refuses (Inbox and Backlog take only a step of a task in Inbox, Backlog or undated Soon)",
 	},
+	{
+		command: "repeat <ref> <rule> / repeat <ref> none",
+		answers:
+			"the task menu's Repeat page: the task repeats by the rule (set or replaced), or no more; a step repeats as a task does, a closed task not (notAllowed). The rule in the product's words: every day, every 3 days, every week, every week on Mon, Wed, every 2 weeks on Mon, Fri, every month, every month on the 5th, every 2 months on the 5th, every 3 days when done (after done: counted from the day it is done), daily, weekly, monthly, or as a task's repeat is answered (On the 5th, Every 3 weeks after done); a week or a month without its days takes the task's day's. The core anchors it at the task's day and dates an undated task to its first day. In a pack: { do: repeat, task, rule }, rule null to take it off. The answer's after.repeat says the rule; anything else is badArgument listing the forms",
+	},
 	{ command: "apply <file | -> [--skip-stale]", answers: "a pack: { steps: [ { do, task?, item?, as?, …the command's options by name } ] }, all written at once or not at all, one undo step; --skip-stale leaves out the items whose task changed since the read" },
 	{ command: "undo <pack>", answers: "takes back that pack (the id a write answered), whatever came since kept; undoConflict when its lines changed since: nothing written" },
 	{ command: "journal [--limit N]", answers: "the last packs the program wrote, newest first: id, time, what each item did, undone" },

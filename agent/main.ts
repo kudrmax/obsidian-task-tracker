@@ -116,6 +116,7 @@ const WRITES: Readonly<Record<WriteCommand, { readonly options: readonly string[
 	trace: { options: ["--dialog", "--result", "--stopped", "--desc"], words: "none", ref: true },
 	nest: { options: ["--before"], words: "text", ref: true, field: "under" },
 	lift: { options: ["--section"], words: "text", ref: true, field: "to" },
+	repeat: { options: [], words: "text", ref: true, field: "rule" },
 };
 
 /** The options of each read and of the commands around the writes. */
@@ -352,6 +353,8 @@ function packOf(text: string): WriteStep[] {
 			if (field === "do") continue;
 			if (field === "item") {
 				if (!Number.isInteger(v) || (v as number) < 1) throw bad("item takes a whole number from 1");
+			} else if (field === "rule") {
+				if (v !== null && typeof v !== "string") throw bad("rule takes a text (every week on Mon, Fri), or null to take the repeat off");
 			} else if (STEP_TEXTS.includes(field as keyof WriteStep)) {
 				if (typeof v !== "string") throw bad(`${field} takes a text`);
 			} else if (STEP_LISTS.includes(field as keyof WriteStep)) {

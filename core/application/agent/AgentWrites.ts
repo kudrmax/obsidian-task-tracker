@@ -20,6 +20,8 @@ import {
 	type DropTo,
 	type DropColumn,
 	originOf,
+	type RepeatRule,
+	sameRule,
 } from "../contracts";
 import { AgentMeta, carriable, type MetaAsk, type MetaField, type MetaFile, metaFields, NO_META, type WireMetaSet, type WireMetaSync } from "./agentMeta";
 import type { AgentReads } from "./AgentReads";
@@ -61,6 +63,8 @@ export interface AgentWriteServices {
 	readonly drops: AgentDropRules;
 	/** The structure a typed text would make in the file (`typedStructure`, by the settings' markers); null for plain text. */
 	readonly typedStructure: (text: string, as: TypedAs) => TypedStructure | null;
+	/** A rule in the product's words, without its anchor, drawn from a task's `repeatDay` (`repeatNamed`); null for words the product does not take. */
+	readonly repeatNamed: (text: string, day: LocalDate) => RepeatRule | null;
 }
 
 /** A `meta` command's outcome: the answer, and the metadata to save (null: unchanged). */
@@ -76,7 +80,7 @@ const JOURNAL_SHOWN = 10;
 
 const STATUS: Readonly<Record<string, TaskStatus>> = { open: "todo", "in-progress": "inProgress", done: "done", "wont-do": "cancelled" };
 
-const FIELDS: readonly WireField[] = ["title", "status", "place", "date", "due", "time", "section", "part", "labels", "projects", "description", "subtasks", "collapsed", "nextStep"];
+const FIELDS: readonly WireField[] = ["title", "status", "place", "date", "due", "time", "section", "part", "labels", "projects", "repeat", "description", "subtasks", "collapsed", "nextStep"];
 
 /** Why the core's `TaskItem.can` (or the task's state) refuses a step, by what refuses it. */
 const NOT_ALLOWED = {
@@ -93,6 +97,7 @@ const NOT_ALLOWED = {
 	timed: "the task stands on the timeline: a task on a time goes into no task and no list; take its time off first (time <ref> none)",
 	nestTakes: "the parent does not take this task, as on the screen: under a task of Inbox or Backlog only a task of Inbox, Backlog or undated Soon; under a closed task none; move the task or the parent first",
 	liftTop: "the task is no step: lift takes a subtask out of its task (a task moves by move)",
+	repeat: "the task is closed: a closed task repeats no more; reopen it first",
 	liftTakes: "that list does not take this step, as on the screen: Inbox and Backlog take only a step of a task in Inbox, Backlog or undated Soon; lift it to soon or a day, then move it",
 } as const;
 
@@ -108,11 +113,14 @@ const USE_INSTEAD: Readonly<Record<TypedStructure, string>> = {
 	label: "a label goes by --label (add) or label, never in the text",
 	date: "a date goes by --to <day> (add) or move, never in the text",
 	time: "a time goes by --time (add) or time, never in the text",
-	repeat: "the program sets no repeat: set it in the plugin; never in the text",
+	repeat: "a repeat goes by repeat <ref> <rule>, never in the text",
 	fold: "folding goes by fold or unfold, never in the text",
 	status: "a status goes by status, never in the text",
 	checkbox: "a checkbox line is a subtask: make it by subtasks (or first-step), never in a description",
 };
+
+/** The rules `repeat` takes, for its refusal. */
+const REPEAT_FORMS = "repeat takes a rule in the product's words: every day, every 3 days, every week (on the task's weekday), every week on Mon, Wed, every 2 weeks on Mon, Fri, every month (on the task's day), every month on the 5th, every 2 months on the 5th, every 3 days when done (or after done: counted from the day it is done), daily, weekly, monthly; none (null in a pack) takes the repeat off";
 
 const NOTHING = {
 	same: "nothing to write: the task already is so",
@@ -326,6 +334,8 @@ export class AgentWrites {
 			if (step.do === "trace" && step.stopped !== undefined && step.desc === undefined) throw bad("trace --stopped replaces where the work stopped: give --desc, the descHash as last read");
 			if (step.do === "trace" && step.dialog === undefined && step.result === undefined && step.stopped === undefined) throw bad("trace takes --dialog, --result or --stopped");
 			if (step.do !== "nest" && step.before !== undefined) throw bad("before goes with nest");
+			if (step.do === "repeat" && step.rule === undefined) throw bad(`repeat takes rule: ${REPEAT_FORMS}`);
+			if (step.do !== "repeat" && step.rule !== undefined) throw bad("rule goes with repeat");
 			if (step.do === "nest" && step.under === undefined) throw bad("nest takes under: the task it goes under");
 			if (step.do === "nest" && (step.to !== undefined || step.section !== undefined)) throw bad("nest takes no to or section: a step stands under its task");
 			if (step.do === "lift" && step.to === undefined) throw bad("lift takes a place: to");
@@ -475,6 +485,8 @@ export class AgentWrites {
 			}
 			case "assign":
 				return this.assign(step, item);
+			case "repeat":
+				return this.repeat(step, item);
 			case "describe":
 				await this.describe(key, { kind: "own", markdown: this.plain(step.markdown ?? step.text ?? "", "description") });
 				return undefined;
@@ -612,6 +624,21 @@ export class AgentWrites {
 		const has = item.projects.some((p) => p.name === project.name);
 		if (has !== (step.off ?? false)) return has ? "the task has the project already" : "the task has not the project";
 		await this.s.tasks.toggleProject([item.key], project.name);
+		return undefined;
+	}
+
+	/**
+	 * The task menu's Repeat page: the rule set or replaced, or taken off (`none`, null), by the very write the page makes
+	 * (`setRepeat`, the rule without its anchor, which the core sets at the task's day); its rule again writes nothing, as
+	 * the page writes nothing then. A closed task repeats no more; a step repeats as a task does.
+	 */
+	private async repeat(step: WriteStep, item: TaskItem): Promise<string | undefined> {
+		const words = step.rule === null ? "none" : (step.rule ?? "").trim();
+		const rule = words.toLowerCase() === "none" ? null : this.s.repeatNamed(words, item.repeatDay);
+		if (rule === null && words.toLowerCase() !== "none") throw new AgentError("badArgument", `not a repeat: ${JSON.stringify(words)}; ${REPEAT_FORMS}`);
+		if (!item.repeatable) throw notAllowed("repeat");
+		if (sameRule(rule, item.repeat)) return rule === null ? "the task has no repeat already" : "the task repeats so already";
+		await this.s.tasks.setRepeat(item.key, rule);
 		return undefined;
 	}
 
