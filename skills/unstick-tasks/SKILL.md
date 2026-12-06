@@ -13,7 +13,7 @@ ends with concrete changes to the tasks.
 
 - The message lists the tasks as the plugin sees them: title, where it lies, date, projects, labels, description,
   subtasks. It doesn't say how long a task has been stuck or how often it was moved: ask if that matters.
-- When you need more (the project's other tasks, a similar task, how full today is), use the read-only program of the
+- When you need more (the project's other tasks, a similar task, how full today is), use the program of the
   skill `obsidian-task-calendar` next to this folder (`search`, `project`, `today`, `task`). Read its SKILL.md once
   first: it has the words Max uses.
 - A task that links a note (`[[…]]`): you may open that note. Read nothing else in the vault, except the tasks file when
@@ -71,5 +71,7 @@ after you checked nothing has to be decided first («купить X» often hide
 You never change the tasks file, or any file, on your own. Not after the summary, not «to save him time», not by asking
 «применить?»: offering to apply is not your call. Only when Max himself asks in so many words («внеси», «поправь»,
 «сделай это») do you change what he named; a bare «внеси» after the summary means the whole summary, nothing beyond it.
-Edit by the recipes of `agents.md` («Как править») in the skill `obsidian-task-calendar`'s folder. Before each write,
-read the task again with the program (refs go stale after any change). Afterwards say in one line what you changed.
+Change them with the write commands of the skill `obsidian-task-calendar`'s program (its SKILL.md, «Changing the
+tasks»), never by editing the file: read the tasks again first, put the whole change into one `apply` pack and run it
+with `--dry-run` before writing it. Afterwards say in one line what you changed; «отмени» is `undo` with the pack it
+answered.
