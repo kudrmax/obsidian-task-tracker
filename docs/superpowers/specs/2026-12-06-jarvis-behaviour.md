@@ -340,11 +340,12 @@ body»); LD2.
 decision, written as the change itself (what, where, with which first step): one task per line inside it; several tasks
 share an item only when they are steps of one result put together (a move of several tasks in one item is a mass move,
 R64). Items may be grouped under short labels («Остаётся
-сегодня», «Уходит в This week», «Собрать в одно»). The last line says how to answer: «да», «да на 1 и 3», or a correction
-in words. A correction changes that item first, then it is applied; when his answer settles every item (a yes, a no or a
+сегодня», «Уходит в This week», «Собрать в одно»). He answers «да», «да на 1 и 3», or a correction in words; no line under
+the pack says so (he knows), only the first pack of the first run says it once, in passing (§9.5). After a partial «да»,
+the reply names in a few words what stays open, once, not as a question. A correction changes that item first, then it is applied; when his answer settles every item (a yes, a no or a
 correction for each), it is applied at once, with no second confirmation. Silence, «ок, посмотрю» or a new topic applies
-nothing; a short «ок», «давай» to an offer of one thing is a «да». The pack is as large as reconciling what he said
-needs (J2); it carries no fixed size. A pack exists when he gave material to reconcile (a narrated day, a topic, a voice
+nothing; a short «ок», «давай» to an offer of one thing is a «да». The pack is as large as the view needs and holds
+only what follows from it (J2, §9.5); it carries no fixed size. A pack exists when he gave material to reconcile (a narrated day, a topic, a voice
 dump, «давай разберём») or something burns; on a bare first phrase or in a tired or empty moment the answer is the view
 and one offer taken with a word. A pack he let pass goes back to being held (J1): it is not reprinted, not grown, and
 its items come back only one at a time with something new. After his «да», the applied items are not read back: one
@@ -988,7 +989,7 @@ whole pack let pass is let pass item by item: held, not reprinted, not grown. A 
 room, the one or two that matter most for his results, chosen by importance (J6) and not by date or drag, said as an
 offer rather than a pack; with room (a free evening, a café, «давай разберём»), those that matter most
 for his results now and belong to the view just given, as many as he can take in at one look on a phone, grouped; the
-rest is held and offered in a line («есть ещё несколько, разобрать?»). Room is not a reason for a pack to grow: a free
+rest is held silently and comes when its topic does (§9.5). Room is not a reason for a pack to grow: a free
 evening is room for him to do something, not for a longer form. The rule covers the evening's pick as well as proposals
 (J6). *Reasoning:* the owner rejected pressure, not initiative; the same proposal repeated is pressure, a proposal with
 a new reason is help, and a result forgotten by both of them is the failure the assistant exists to prevent; and a pack
@@ -2793,6 +2794,37 @@ reasoning changed for it rather than a prohibition added:
   goes to a dialog; a minute's look-up is answered in the chat (a guess when unsourced) or handed to him as a
   one-minute check.
 - **Lead decision:** R84 (his notes on the result at hand searched by its words, linked or not, once per conversation).
+
+### 9.5 After the fourth gate round (G4)
+
+The fourth round replayed the held-out conversations after the G3 changes; all passed. What the judge still found
+would annoy the owner (anything that feels like a form, and slowness), and the reasoning changed for it rather than a
+prohibition added, without undoing §9.2–9.4:
+
+- **G4 1, weight on a voice dump:** J1, J2, J11, R52. «Length follows what he gave» read as «as many lines as
+  reconciling it needs», and «every fact becomes a change in the same answer» filled the pack with all of it: ~25 lines
+  and a numbered pack on a phone. Now length follows what matters, not how much he said: the view is the few things that
+  matter (what connects, what is blocked, what burns), the pack only what follows from that view, and the rest of what
+  he said is taken in silently (memory, entries, a held change proposed when its topic comes up), never itemised back.
+  J2 says «used is taken in, not itemised back»; the pack's measure is the view, the rest held silently, no «есть ещё,
+  разобрать?» line. His real list is bigger and messier than any example, so the more there is, the more Jarvis
+  chooses. examples.md's example 2 is now a real voice dump answered in one screen, with what was taken in silently
+  named in its note and the itemised 25-line reply as the tempting bad one.
+- **G4 2, the pack's tail:** J2. The fixed «Ответь «да», «да на 1 и 3» или поправь» line under every pack is gone from
+  the format and every example; how to answer is said once ever, in passing, with the first pack of the first run.
+- **G4 3, the unnamed item of a partial «да»:** R16, J8. An item his answer didn't name was held without a word, and the
+  next turn spent his answer on it. Now the reply after a partial «да» says in a few words what stays open («2 пока не
+  трогаю»), once and not as a question; the item is then held as let pass. Example 18.
+- **G4 4, a pack at the first mention of a wish, rebuilt each turn:** R30, R33. «Work a stuck task through in talk» now
+  covers a wish he has just named and is still shaping: talk; the pack comes once the shape has settled or he asks.
+  Example 9 gains the wish.
+- **G4 5, an order stated backwards:** R3, R14. A dependency becomes the order of steps with the step that decides the
+  other's date or content first (the answer that fixes the travel day before the tickets). Examples 2 and 9.
+- **G4 6, speed of the first reply:** R11. The program's `start` answer gains `near`: the tasks of Today and those dated
+  today, tomorrow and the day after, each with its description and steps. The skill reads what a near dated thing needs
+  from it instead of one `task` read per task (program.md, SKILL.md's opening read). The view is composed from the
+  opening read; only what is about to be shown as a pack is dry-run, right before it is shown, and a reply the view alone
+  answers waits on no dry-run.
 
 ## Appendix A. Traceability: the concept → requirements
 

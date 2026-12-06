@@ -27,19 +27,21 @@ node $P start --done
 ```
 
 It answers everything the first answer stands on, in one JSON object: `date` and `now` (the plugin's day and the
-moment), `today` (as `today --brief`), `all` (as `all --brief`), `done` (as `done --since -14 --limit 200`: what was
-closed in the two weeks the logs cover, so it needs no log read first) and `memory`, your files read as text:
-`profile`, `now`, `archive` (null when missing), `log` (the newest file of `Jarvis/log/`, its name and text) and
-`earlierLogs` (the other logs of the two weeks, newest first). `folder` false, or `profile` null, is the first run
-(`memory.md`). What was closed since your last talk is what lies after `log`'s day. Don't read these files again
-yourself, nor run the separate reads: that is the whole picture for the first answer. `start` alone, without `--done`,
-skips git and answers `done` null with `doneLeftOut`: for a turn that doesn't need what was closed («запомни …», a
-moment on the phone).
+moment), `today` (as `today --brief`), `all` (as `all --brief`), `near` (the tasks of Today and those dated today,
+tomorrow and the day after, each whole, as `task <ref>` gives it: its description and every step), `done` (as `done
+--since -14 --limit 200`: what was closed in the two weeks the logs cover, so it needs no log read first) and `memory`,
+your files read as text: `profile`, `now`, `archive` (null when missing), `log` (the newest file of `Jarvis/log/`, its
+name and text) and `earlierLogs` (the other logs of the two weeks, newest first). `folder` false, or `profile` null, is
+the first run (`memory.md`). What was closed since your last talk is what lies after `log`'s day. Don't read these files
+again yourself, nor run the separate reads: that is the whole picture for the first answer. `start` alone, without
+`--done`, skips git and answers `done` null with `doneLeftOut`: for a turn that doesn't need what was closed («запомни
+…», a moment on the phone).
 
 No `--history`, no `history <ref>`, no `task <ref>` before the first answer, except for the one item the turn is about
-when its age or its trace decides what you say, and `task <ref>` for each task dated today and the next two days (one
-shell loop): the brief read carries no descriptions, and what a dated thing needs is written there. No `meta` command
-before the first answer: the upkeep comes after it.
+when its age or its trace decides what you say: what a dated thing of the near days needs (bring, print, pay before) is
+in `near`, with no read per task. No `meta` command before the first answer: the upkeep comes after it. And no dry-run
+before you know the reply: compose the view from this read, and dry-run only the items you are about to show as a pack;
+a reply the view alone answers needs none.
 
 ## The day and the clock
 
