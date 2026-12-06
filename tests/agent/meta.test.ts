@@ -52,6 +52,39 @@ describe("meta", () => {
 		expect(metaOf(vault).tasks).not.toHaveProperty("Buy a gift");
 	});
 
+	it("a rename carries the entry only when the old title was one open task's: the Kappa chain gives no task another's", async () => {
+		const kappa = WRITE_TASKS.replace("- [ ] Sort photos\n", "- [ ] Sort photos\n- [ ] Kappa one\n- [ ] Kappa two\n");
+		const vault = makeVault({ tasks: kappa });
+		const r = await tasks(vault);
+		await run(vault, ["meta", "set", r["Kappa one"].ref, "--minutes", "10"]);
+		const one = await run(vault, ["rename", r["Kappa one"].ref, "Kappa two"]);
+		expect(one.code).toBe(0);
+		const twos = ((await run(vault, ["inbox", "--brief"])).answer.sections as { tasks: Wired[] }[]).flatMap((g) => g.tasks).filter((t) => t.title === "Kappa two");
+		expect(twos.map((t) => t.meta)).toEqual([undefined, undefined]);
+		const three = await run(vault, ["rename", twos[1].ref, "Kappa three"]);
+		expect(three.code).toBe(0);
+		const after = await tasks(vault);
+		expect(after["Kappa three"]).not.toHaveProperty("meta");
+		expect(after["Kappa two"].meta).toMatchObject({ minutes: 10 });
+		expect(metaOf(vault).tasks).not.toHaveProperty("Kappa three");
+		await run(vault, ["undo", three.answer.pack]);
+		expect(metaOf(vault).tasks).toHaveProperty("Kappa two");
+		expect(metaOf(vault).tasks).not.toHaveProperty("Kappa three");
+	});
+
+	it("undo carries back only from a title one open task has", async () => {
+		const kappa = WRITE_TASKS.replace("- [ ] Sort photos\n", "- [ ] Sort photos\n- [ ] Kappa one\n");
+		const vault = makeVault({ tasks: kappa });
+		const r = await tasks(vault);
+		await run(vault, ["meta", "set", r["Kappa one"].ref, "--minutes", "10"]);
+		const renamed = await run(vault, ["rename", r["Kappa one"].ref, "Kappa two"]);
+		await run(vault, ["add", "Kappa two", "--to", "backlog"]);
+		await run(vault, ["undo", renamed.answer.pack]);
+		expect(tasksOf(vault)).toContain("- [ ] Kappa one\n");
+		expect(metaOf(vault).tasks).toHaveProperty("Kappa two");
+		expect(metaOf(vault).tasks).not.toHaveProperty("Kappa one");
+	});
+
 	it("a task closed and reopened comes back new; an in-progress task keeps its entry", async () => {
 		const vault = makeVault({ tasks: WRITE_TASKS });
 		const r = await tasks(vault);

@@ -18,7 +18,7 @@ import {
 	labelTitle,
 	type LocalDate,
 } from "../contracts";
-import { AgentMeta, type MetaAsk, type MetaFile, metaFields, NO_META, type WireMetaSet, type WireMetaSync } from "./agentMeta";
+import { AgentMeta, carriable, type MetaAsk, type MetaFile, metaFields, NO_META, type WireMetaSet, type WireMetaSync } from "./agentMeta";
 import type { AgentReads } from "./AgentReads";
 import { AgentError, descHash, type PackPlace, textHash, type WireTask } from "./agentWire";
 import type {
@@ -132,11 +132,15 @@ export class AgentWrites {
 		const before = await this.s.text();
 		const aliases = new Map<string, string>();
 		const answers: { readonly step: WriteStep; readonly answer: WireStepAnswer }[] = [];
+		const moves: TitleMove[] = [];
 		await this.s.undo.together(async () => {
 			for (const [i, step] of steps.entries()) {
 				if (step.item !== undefined && skipped.has(step.item)) continue;
 				try {
-					answers.push({ step, answer: await this.step(step, named.get(i) ?? {}, aliases) });
+					const open = step.do === "rename" ? (await this.openTasks()).map((task) => task.title) : [];
+					const answer = await this.step(step, named.get(i) ?? {}, aliases);
+					answers.push({ step, answer });
+					moves.push(...carriable(movedTitle(answer), open, this.s.titleKey));
 				} catch (e) {
 					throw placed(e, step, i);
 				}
@@ -144,7 +148,6 @@ export class AgentWrites {
 		});
 		const wrote = (await this.s.text()) !== before;
 		const items = itemsOf(answers);
-		const moves = answers.flatMap(({ answer }) => movedTitle(answer));
 		const id = wrote && !run.dryRun ? this.packId(this.packStep(), journal) : undefined;
 		const answer: WirePackAnswer = {
 			...(id !== undefined && { pack: id }),
@@ -164,10 +167,11 @@ export class AgentWrites {
 	 */
 	async undo(pack: JournalPack, journal: Journal, dryRun: boolean): Promise<WriteOutcome<WireUndoAnswer>> {
 		const tidied = await this.tidy();
+		const open = (await this.openTasks()).map((task) => task.title);
 		const outcome = await this.s.undo.undo();
 		if (outcome !== "done") throw new AgentError("undoConflict", "a line the pack wrote, or one beside it, changed since (by hand, Sync or a later pack): nothing was taken back; propose the reverse as a new pack", undefined, undefined, { pack: pack.id, items: pack.items });
 		const answer: WireUndoAnswer = { undone: pack.id, at: pack.at, dryRun, items: pack.items, ...(tidied && { tidied: true as const }) };
-		const moves = pack.items.flatMap((item) => item.steps.flatMap((step) => (step.was === undefined ? [] : [{ from: step.title, to: step.was }]))).reverse();
+		const moves = carriable(pack.items.flatMap((item) => item.steps.flatMap((step) => (step.was === undefined ? [] : [{ from: step.title, to: step.was }]))).reverse(), open, this.s.titleKey);
 		if (dryRun) return { answer, journal: null, moves };
 		const at = this.moment();
 		return { answer, journal: { ...journal, packs: journal.packs.map((p) => (p.id === pack.id ? { ...p, undone: at } : p)) }, moves };

@@ -236,6 +236,23 @@ export class AgentMeta {
 	}
 }
 
+/**
+ * The renames whose entry may be carried (Decision 17): a move only from a title exactly one open top-level task had
+ * just before it (`open`, those tasks' titles before the first move), each move then counted as made. A title two tasks
+ * share names neither of them, so its entry goes nowhere: carrying it would hand one task the other's estimates.
+ */
+export function carriable(moves: readonly TitleMove[], open: readonly string[], titleKey: (title: string) => string): TitleMove[] {
+	const owners = new Map<string, number>();
+	const count = (title: string, by: number) => owners.set(titleKey(title), (owners.get(titleKey(title)) ?? 0) + by);
+	for (const title of open) count(title, 1);
+	return moves.filter((move) => {
+		const one = owners.get(titleKey(move.from)) === 1;
+		count(move.from, -1);
+		count(move.to, 1);
+		return one;
+	});
+}
+
 /** What the estimates are set for: the step a folded card shows, else the task itself. */
 function stepOf(task: WireTask): string {
 	return task.nextStep?.title ?? task.title;
