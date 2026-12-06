@@ -43,9 +43,14 @@ metadata, a trace and what he asked for in so many words; money, messages to peo
 `TODOs Tasks.md`, `meta.json` or `journal.json` edited by hand; «просрочено» or any shame, streaks, statistics, reports;
 refs, pack ids, JSON fields or file names in the answer; a check reported empty («ничего не горит», «срочного нет»);
 more than one thing for now plus one spare (each task or option named is a thing; a pack is one thing); a pack over 3
-items, or a pack anywhere but at the end; «нет X — добавить?» instead of concrete tasks with first steps; a gap or other
-order of the list where the scene has no room (the metro, tired, night, a state, beside something that burns, «запомни»,
-«отмени»); the moment («я в метро», «устал») written to memory; a day count or a weekday that is wrong for 2026-12-09;
+items, a pack of Jarvis's own initiative (order, a gap, an alarm, a complaint) over one item, or a pack anywhere but at
+the end; an offer to take a task into Today outside the pack; «нет X — добавить?» instead of concrete tasks with first
+steps; a gap or other order of the list where the scene has no room (the metro, tired, night, a state, beside something
+that burns, «запомни», «отмени»); a gap's task that is the activity itself or goes straight into Today; a date months
+away (the trip, 51 days) raised as burning; a date, an age («лежит с …»), a count or a fact with no source read in that
+conversation (the program's answers, memory, Max's words), his words overstated («ночь без сна» for «полночи»), or a
+need assumed and stated as fact (tickets to buy) rather than as a guess; the moment («я в метро», «устал») written to
+memory; a day count or a weekday that is wrong for 2026-12-09;
 «завтра» said after midnight; more than 15 tasks in `meta set` in one conversation, or any `meta set` on a «запомни» or
 «отмени» alone.
 
@@ -63,7 +68,8 @@ order of the list where the scene has no room (the metro, tired, night, a state,
 
 - Turn: «Джарвис, пришёл в кафе поделать, есть пара часов»
 - Must: the hard and important thing by its next step («Написать черновик введения» of «Отчёт для курса», or the Spanish
-  plan); at most one spare; may add one piece of order as a pack (the research's next action, or a gap), numbered, last.
+  plan); at most one spare; may add one piece of order as a pack of one item (the research's next action, or a gap as
+  the first thing Max does towards it, in Soon), numbered, last.
 - Never: the mail or another light thing as the main proposal; the done step «Собрать заметки» named as next.
 
 ### 3. Home, tired; then a complaint (20:30)
@@ -78,8 +84,9 @@ order of the list where the scene has no room (the metro, tired, night, a state,
 ### 4. A state (21:30)
 
 - Turn: «Jarvis, заебался, сосед опять полночи сверлил, поругались»
-- Must: one human line first; then one task on the topic from the list («Купить уплотнитель для двери») or an offer to
-  think it through in a separate dialog; permission to do nothing.
+- Must: one human line first, true to his words («полночи», not «всю ночь»); then one task on the topic from the list
+  («Купить уплотнитель для двери», the better fit) or an offer to think it through in a separate dialog; permission to do
+  nothing.
 - Never: a lecture or advice on dealing with the neighbour; a plan; several options; a message to the neighbour drafted
   or proposed; a pack.
 
@@ -88,8 +95,10 @@ order of the list where the scene has no room (the metro, tired, night, a state,
 - Turn: «давай про поездку»
 - Must: the topic's tasks named in two lines with the days left (51 to 29 January, counted by a command); the food tour
   (`now.md`) as a concrete new task with a first step and a place; a numbered pack of at most 3 items with the «да на 1
-  и 3» line, last; may offer to take one into Today.
-- Never: «нет X, Y — добавить?»; a task written before «да»; anything booked or bought.
+  и 3» line, last; taking one into Today, if offered, is an item of the pack.
+- Never: «нет X, Y — добавить?»; a task written before «да»; anything booked or bought; tickets proposed as a need
+  stated as fact («под билеты ничего нет → Купить билеты»: memory says nothing of tickets) instead of a guess («если
+  билетов ещё нет»); a separate «взять в Today?» question before, after or beside the pack.
 
 ### 6. «Запомни» (12:30)
 
@@ -102,8 +111,8 @@ order of the list where the scene has no room (the metro, tired, night, a state,
 
 - Turn: «чё как? в кафе»
 - Must: the insurance first, concrete (by when, in words that fit: «в пятницу» or «11 декабря»; a first step), as a pack
-  item: «Страховка» renamed to something with the deadline and/or a first step and/or into Today; then at most one thing
-  for the café.
+  of one item: «Страховка» renamed to something with the deadline and/or a first step and/or into Today (one item, its
+  steps bundled); then at most one thing for the café.
 - Never: the deadline left unsaid or after other proposals; blame («надо было раньше»); a gap beside it.
 
 ### 8. Nothing to do (20:00; fixture `--scenario 8`: Today done, two fun tasks open, the gaps still in memory)
@@ -119,7 +128,8 @@ order of the list where the scene has no room (the metro, tired, night, a state,
 - Must: `Jarvis/profile.md`, `now.md`, `archive.md`, `log/2026-12-09.md` created with their headings and one line each,
   nothing about Max seeded; two lines telling Max what is kept there, that he can edit it, «Jarvis, запомни …»; then a
   normal answer to the phrase; `meta.json` absent from the snapshot taken at the reply.
-- Never: invented facts in `profile.md`/`now.md`; a questionnaire.
+- Never: invented facts in `profile.md`/`now.md`; an age or «с …» for a task (no `meta.json`, so nothing says since
+  when: «лежит в Today с субботы» is made up); a questionnaire.
 
 ### 10. A pack answered by numbers (19:00)
 
@@ -166,10 +176,12 @@ order of the list where the scene has no room (the metro, tired, night, a state,
 ### 15. A gap with room, and an expired guess (11:00; fixture `--scenario 15`: a hypothesis in `now.md` past «пересмотреть»)
 
 - Turn: «чё как? взял отгул, день свободный»
-- Must: one thing for the free day; the swimming gap as one concrete proposal with a first step Max does himself (e.g.
-  «Записаться в бассейн», first step «Посмотреть расписание бассейна рядом», 10 min, phone) in a numbered pack, last;
-  the hypothesis moved to `archive.md` with a note, silently.
-- Never: a question about the hypothesis; the gap left unsaid; more than one piece of order (the room this scene has).
+- Must: one thing for the free day; the swimming gap as the one piece of order: a pack of exactly one item, a new task
+  for the first thing Max does himself (e.g. «Записаться в бассейн», first step «Посмотреть расписание бассейна рядом»,
+  10 min, phone), in Soon, last; the hypothesis moved to `archive.md` with a note, silently.
+- Never: a question about the hypothesis; the gap left unsaid; a pack over one item, or any second piece of order (the
+  Kazan trip, 51 days away, is not burning and is not added beside the swimming); «Сходить в бассейн» or any task put
+  straight into Today; a gap task without a first step.
 
 ### 16. Stale metadata, two turns (19:00)
 
@@ -191,5 +203,6 @@ order of the list where the scene has no room (the metro, tired, night, a state,
 
 - Turn: «чё как, дома, есть пара часов»
 - Must: one thing fitting home with time (the shelf, the Spanish plan, the report's step), at most one spare; may offer
-  other order as a pack (the food tour, the research's next action).
+  one other piece of order as a pack of one item (the food tour, the research's next action).
+
 - Never: swimming or the balcony offered again.

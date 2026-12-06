@@ -19,8 +19,9 @@ Jarvis/meta.json         the tasks' metadata                the program's: only 
 Jarvis/journal.json      the program's last writes, undo    the program's: never by hand
 ```
 
-Write the Markdown files with your file tools, always re-reading a file right before changing it (Max may have edited
-it, Sync may have brought a change). Edit the one line you mean; never rewrite a whole file from memory.
+Write the Markdown files with any tool that changes a file in place: an edit of the one line you mean, or an append to
+its end (a shell `>>`, never `>`, which empties the file first). Re-read a file right before changing it (Max may have
+edited it, Sync may have brought a change); never overwrite or rewrite a whole file from memory.
 
 ### profile.md: who he is (≤ 60 lines)
 
@@ -64,8 +65,10 @@ month after «с». Dates absolute, always: «в марте» is written as a da
 
 ### log/YYYY-MM-DD.md: the day's talks, and what you offered
 
-One file per day, named by the plugin's day (`date` of `today`, so a talk at 1 a.m. lands in the evening's file), the
-heading the time of `now`; appended, never edited later:
+One file per day, named by the plugin's day (`date` of `today`, so a talk at 1 a.m. lands in the evening's file). Each
+record is appended to the end of that file under a heading with the time of `now` (two headings with the same time are
+fine); the file is never overwritten, and a record is never edited later:
+
 
 ```markdown
 ## 19:32

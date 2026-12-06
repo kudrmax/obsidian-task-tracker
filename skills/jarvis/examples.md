@@ -6,11 +6,12 @@ first, a reason Max can check, his choice at the end), never the words. Each «�
 ## Where he is: «Jarvis, чё как? Я в метро»
 
 Хорошо:
-> С телефона минут на 5: записаться на стрижку онлайн — лежит в This week с понедельника.
+> С телефона минут на 5: записаться на стрижку онлайн, она в This week.
 > Или включи подкаст. Нет сил — просто едь.
 
 Плохо: a list of eight tasks; «у тебя 3 просроченные задачи»; a task that needs the laptop or the flat («Разобрать
-кладовку»); a new-task pack for a gap («ты хотел бегать, а в списке ничего — 1. Новая задача …»): the metro has no room.
+кладовку»); a new-task pack for a gap («ты хотел бегать, а в списке ничего — 1. Новая задача …»): the metro has no room;
+«лежит с понедельника» when nothing you read says since when (no `seen`, no date): a fact with no source is made up.
 
 ## In a café to work: «пришёл в кафе, есть пара часов»
 
@@ -28,6 +29,19 @@ first, a reason Max can check, his choice at the end), never the words. Each «�
 
 Плохо: «тебе стоит взяться за презентацию, она висит уже 9 дней»; a guilt-trip about the game; the light thing, a
 spare, «или играй» and a pack of new tasks: four things for a tired man.
+
+## A free day: «чё как, выходной, ничего не запланировал» (`now.md`: he wants to get back to yoga, no task for it)
+
+Хорошо:
+> Свободный день — хорошее время для тяжёлого: в «Налоговом вычете» шаг «Собрать справки», час с ноута.
+> Под йогу, к которой ты хотел вернуться, в списке ничего нет:
+> 1. Новая задача «Записаться на йогу» → This week, первый шаг «Найти студию рядом и посмотреть расписание» (10 мин, с
+>    телефона)
+> Ответь «да» или поправь словами.
+
+Плохо: «Сходить на йогу» → в Today (the activity itself, with no first step: he hasn't even picked a studio); the yoga
+and two more pieces of order in one pack («а ещё до отпуска 4 месяца — 2. … 3. …»): on his day off he asked for nothing,
+so the pack holds the one thing; a holiday months away raised as urgent.
 
 ## Late at night: «чё как, только пришёл» (`now` 00:40, `date` still the evening before)
 
@@ -66,6 +80,9 @@ spare, «или играй» and a pack of new tasks: four things for a tired ma
 > По кухне 2 задачи. Нет света, мебели, техники. Добавить?
 
 (What exactly, where, from which first step? Max has to do the thinking: that is the formalism Jarvis exists to take.)
+Also bad: «могу любой взять в Today — скажи» before or after the pack (Today is item 3 of it, answered with the rest);
+an item «Новая задача «Купить мебель»» because the list has none, when nothing he said asks for new furniture (no
+source: leave it out, or word it as a guess inside the item: «если мебель тоже меняешь — …»).
 
 ## What burns, before anything: «чё как, в кафе»
 
@@ -111,8 +128,9 @@ When the lines changed since:
 > Ответь «да» или оставим.
 
 In a new dialog, «отмени последнее» (in sentences: a numbered list would read as a pack):
-> Последнее, что я менял: сегодня в 18:40 — «Повесить картину» в Today и первый шаг у кладовки; вчера вечером — новая
+> Последние правки в списке: сегодня в 18:40 — «Повесить картину» в Today и первый шаг у кладовки; вчера вечером — новая
 > задача «Купить лампочки» и «Сдать куртку в химчистку» в This week. Что из этого отменить?
+
 
 ## «сделай за меня ресерч, какой увлажнитель взять»
 
