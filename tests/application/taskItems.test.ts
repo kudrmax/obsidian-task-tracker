@@ -54,7 +54,7 @@ describe("toItem", () => {
 			isSubtask: false,
 			day: T,
 			repeatDay: T,
-			can: { postpone: true, removeDue: false, remind: true, stop: false, addDescription: true, fold: false, resize: true, setProject: true, firstStep: true, move: true, annotate: true },
+			can: { postpone: true, removeDue: false, remind: true, stop: false, addDescription: true, fold: false, resize: true, setProject: true, firstStep: true, move: true, toList: false, annotate: true },
 			drawnOn: null,
 			card: { text: "Slotted today", title: "Slotted today", over: null, step: null, inProgress: true, hasDescription: false, colors: [] },
 			block: { text: "Slotted today", title: "Slotted today", step: null },
@@ -166,6 +166,14 @@ describe("toItem on a day", () => {
 		const [a, b] = d.tasks("now").map((e) => toItem(e, T));
 		expect([a.can.move, a.subtasks[0].can.move, b.can.move]).toEqual([true, false, true]);
 		expect(d.tasks("done").map((e) => toItem(e, T).can.move)).toEqual([false, false]);
+	});
+
+	it("is sent to a list (Inbox, Backlog, Soon) as it is only when it moves and stands on no time: a timed task's time comes off first", () => {
+		const d = parse("## Now\n- [ ] A\n\t- [ ] A1\n- [ ] B ⏰ 2026-11-18 10:00-11:00\n\n## Soon\n- [ ] C 📅 2026-11-20\n\n## Done\n- [x] D\n");
+		const [a, b] = d.tasks("now").map((e) => toItem(e, T));
+		const [c] = d.tasks("soon").map((e) => toItem(e, T));
+		expect([a.can.toList, a.subtasks[0].can.toList, b.can.toList, c.can.toList]).toEqual([true, false, false, true]);
+		expect(d.tasks("done").map((e) => toItem(e, T).can.toList)).toEqual([false]);
 	});
 
 	it("takes a point, a context line or the work trace in its description only while open, a subtask too", () => {

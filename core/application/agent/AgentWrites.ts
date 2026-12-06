@@ -70,6 +70,7 @@ const FIELDS: readonly WireField[] = ["title", "status", "place", "date", "due",
 /** Why the core's `TaskItem.can` (or the task's state) refuses a step, by what refuses it. */
 const NOT_ALLOWED = {
 	move: "a subtask stands under its task, a closed task lies in Done: name the task, or reopen it first",
+	toList: "the task stands on the timeline: a list takes no time; take its time off first (time <ref> none), then move it",
 	removeDue: "the task has no due date the core takes off (today's stays)",
 	setProject: "a subtask's projects are its task's: assign the task",
 	firstStep: "a closed task gets no first step",
@@ -424,6 +425,7 @@ export class AgentWrites {
 		const place = await this.placeNamed(step.to);
 		const key = item.key;
 		if (place.kind === "list") {
+			if (!item.can.toList) throw notAllowed("toList");
 			if (step.section !== undefined) await this.s.tasks.moveToGroup(key, place.list, await this.sectionIn(place.list, step.section), null);
 			else await this.s.tasks.sendTo([key], LIST_PLACEMENT[place.list]);
 			return undefined;

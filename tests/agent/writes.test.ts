@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { TaskItem, TaskKey, TaskService } from "../../core/application/contracts";
 import { settingsFrom } from "../../core/settings";
@@ -144,13 +146,28 @@ describe("refusals", () => {
 
 	it("a write that only moves the task's line says so: changed [] with the moved note, a pack", async () => {
 		const vault = makeVault({ tasks: WRITE_TASKS });
+		const r = await refs(vault);
+		const { answer } = await run(vault, ["move", r["Call the plumber"].ref, "today"]);
+		expect(answer.items[0].steps[0]).toMatchObject({ changed: [], note: "only the task's line moved in the file: nothing on the screen changed" });
+		expect(answer).toHaveProperty("pack");
+		expect(tasksOf(vault)).not.toBe(WRITE_TASKS);
+	});
+
+	it("a timed task is not moved to a list: refused, clear its time first; nothing written, no pack", async () => {
+		const vault = makeVault({ tasks: WRITE_TASKS });
 		await run(vault, ["add", "Timed today", "--time", "18:00-19:00"]);
 		const timed = (await run(vault, ["search", "Timed today"])).answer.groups[0].tasks[0];
 		const was = tasksOf(vault);
-		const { answer } = await run(vault, ["move", timed.ref, "soon"]);
-		expect(answer.items[0].steps[0]).toMatchObject({ changed: [], note: "only the task's line moved in the file: nothing on the screen changed" });
-		expect(answer).toHaveProperty("pack");
-		expect(tasksOf(vault)).not.toBe(was);
+		const journal = readFileSync(join(vault, "Jarvis", "journal.json"), "utf8");
+		for (const argv of [["soon"], ["inbox"], ["backlog"], ["soon", "--section", "Errands"]]) {
+			const { answer, code } = await run(vault, ["move", timed.ref, ...argv]);
+			expect(code).toBe(1);
+			expect(answer.error).toMatchObject({ code: "notAllowed", message: expect.stringContaining(`time <ref> none`) });
+		}
+		expect(tasksOf(vault)).toBe(was);
+		expect(readFileSync(join(vault, "Jarvis", "journal.json"), "utf8")).toBe(journal);
+		const day = await run(vault, ["move", timed.ref, "tomorrow"]);
+		expect(day.code).toBe(0);
 	});
 
 	it("time none on a task on no time writes nothing: changed [] with a note, no pack", async () => {

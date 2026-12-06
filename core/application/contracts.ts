@@ -269,6 +269,11 @@ export interface TaskItem {
 		readonly firstStep: boolean;
 		/** Moved as a whole, to a list, a day or a section (the agents' `move` and `section`): a task out of Done; a subtask stands under its task. */
 		readonly move: boolean;
+		/**
+		 * Sent to a list (Inbox, Backlog, Soon or a Soon part) as it is (the agents' `move` to a list): a task that moves and
+		 * stands on no time; a task on the timeline has its time taken off first (`clearSlot`), so a list never silently drops it.
+		 */
+		readonly toList: boolean;
 		/** A point, a context line or the work trace added to its description (`editDescription`'s kinds but `own`): an open task or subtask. */
 		readonly annotate: boolean;
 	};
