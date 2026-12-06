@@ -8,7 +8,7 @@ import type { TaskRules } from "./TaskRules";
 const COPY_NAME = / \(Conflicted copy (.+?) +(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\)\.md$/;
 
 /** A task of a text, its subtasks and description with it, as today's reading of that text has it. */
-interface Unit {
+export interface Unit {
 	readonly entry: TaskEntry;
 	/** Who the task is: its title text, without its marks, dates and fields. */
 	readonly name: string;
@@ -142,7 +142,7 @@ export class SyncConflicts implements ConflictRules {
 	}
 }
 
-function unitOf(entry: TaskEntry, today: LocalDate): Unit {
+export function unitOf(entry: TaskEntry, today: LocalDate): Unit {
 	const { task } = entry;
 	const lines = [entry.raw, ...task.children];
 	const aspects: Aspects = {
@@ -173,7 +173,7 @@ function when(task: Task, today: LocalDate): readonly [LocalDate | null, Slot | 
  * Which task of `two` each task of `one` is: the same state first, then the same title, each in file order; then a task
  * edited in place, as the tasks' identity carries a line through an edit (`matchLines`).
  */
-function pair(one: readonly Unit[], two: readonly Unit[]): Pairs {
+export function pair(one: readonly Unit[], two: readonly Unit[]): Pairs {
 	const pairs = new Map<Unit, Unit>();
 	const taken = new Set<Unit>();
 	const by = (key: (u: Unit) => string) => {

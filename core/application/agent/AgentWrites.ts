@@ -17,11 +17,16 @@ import {
 	type UndoState,
 	labelTitle,
 	type LocalDate,
+	type DropTo,
+	type DropColumn,
+	originOf,
 } from "../contracts";
-import { AgentMeta, carriable, type MetaAsk, type MetaFile, metaFields, NO_META, type WireMetaSet, type WireMetaSync } from "./agentMeta";
+import { AgentMeta, carriable, type MetaAsk, type MetaField, type MetaFile, metaFields, NO_META, type WireMetaSet, type WireMetaSync } from "./agentMeta";
 import type { AgentReads } from "./AgentReads";
 import { AgentError, descHash, type PackPlace, textHash, type WireTask } from "./agentWire";
 import type {
+	AgentDropRules,
+	DropRefusal,
 	Journal,
 	JournalHunk,
 	JournalPack,
@@ -52,6 +57,8 @@ export interface AgentWriteServices {
 	readonly undoState: () => UndoState;
 	/** A title as an agent's memory compares it (`titleKey`). */
 	readonly titleKey: (title: string) => string;
+	/** What the program may not drag, before the screen's `takes` is asked (`AGENT_DROPS`). */
+	readonly drops: AgentDropRules;
 	/** The structure a typed text would make in the file (`typedStructure`, by the settings' markers); null for plain text. */
 	readonly typedStructure: (text: string, as: TypedAs) => TypedStructure | null;
 }
@@ -81,7 +88,19 @@ const NOT_ALLOWED = {
 	fold: "a task without an open subtask has nothing to fold",
 	annotate: "the task is closed: reopen it first",
 	folder: "a folder only holds projects: no task is given one",
+	nestInside: "a task goes under no task of its own: not itself, not one of its subtasks",
+	closed: "the task is closed: reopen it first",
+	timed: "the task stands on the timeline: a task on a time goes into no task and no list; take its time off first (time <ref> none)",
+	nestTakes: "the parent does not take this task, as on the screen: under a task of Inbox or Backlog only a task of Inbox, Backlog or undated Soon; under a closed task none; move the task or the parent first",
+	liftTop: "the task is no step: lift takes a subtask out of its task (a task moves by move)",
+	liftTakes: "that list does not take this step, as on the screen: Inbox and Backlog take only a step of a task in Inbox, Backlog or undated Soon; lift it to soon or a day, then move it",
 } as const;
+
+/** The refusal the application names, in the table's words. */
+const REFUSED: Readonly<Record<DropRefusal, keyof typeof NOT_ALLOWED>> = { inside: "nestInside", closed: "closed", timed: "timed", notStep: "liftTop" };
+
+/** The column of the screen a list is drawn in: where a drop on its title lands. */
+const COLUMN: Readonly<Record<Exclude<GroupedList, "now">, DropColumn>> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soonFar", soonNear: "soonNear" };
 
 /** What to use instead of typing a structure into a text (Decision 32): the option or command that writes it. */
 const USE_INSTEAD: Readonly<Record<TypedStructure, string>> = {
@@ -105,6 +124,11 @@ interface Named {
 	readonly id: string;
 }
 
+/** The tasks a step names besides its own: `under` (add, nest) and `before` (nest). */
+type NamedFields = { task?: Named; under?: Named; before?: Named };
+/** The step's fields that name a task by a ref or `@name`. */
+const REF_FIELDS = ["task", "under", "before"] as const;
+
 /**
  * The program's writes (Jarvis spec, «Stage 1»): each step one call of the task service, the very write a menu, the quick
  * entry or the full screen makes; never a line, a date or a place of its own. A pack is one undo step, written all at once
@@ -117,7 +141,7 @@ export class AgentWrites {
 	async apply(steps: readonly WriteStep[], run: PackRun, journal: Journal | null): Promise<WriteOutcome<WirePackAnswer>> {
 		const tidied = await this.tidy();
 		this.checkShape(steps);
-		const named = new Map<number, { task?: Named; under?: Named }>();
+		const named = new Map<number, NamedFields>();
 		const skipped = new Map<number, WireSkipped>();
 		for (const [i, step] of steps.entries()) {
 			if (step.item !== undefined && skipped.has(step.item)) continue;
@@ -133,14 +157,16 @@ export class AgentWrites {
 		const aliases = new Map<string, string>();
 		const answers: { readonly step: WriteStep; readonly answer: WireStepAnswer }[] = [];
 		const moves: TitleMove[] = [];
+		const nested: string[] = [];
 		await this.s.undo.together(async () => {
 			for (const [i, step] of steps.entries()) {
 				if (step.item !== undefined && skipped.has(step.item)) continue;
 				try {
-					const open = step.do === "rename" ? (await this.openTasks()).map((task) => task.title) : [];
-					const answer = await this.step(step, named.get(i) ?? {}, aliases);
+					const open = step.do === "rename" || step.do === "nest" ? (await this.openTasks()).map((task) => task.title) : [];
+					const { answer, top } = await this.step(step, named.get(i) ?? {}, aliases);
 					answers.push({ step, answer });
 					moves.push(...carriable(movedTitle(answer), open, this.s.titleKey));
+					if (top) nested.push(...nestedTitle(answer, open, this.s.titleKey));
 				} catch (e) {
 					throw placed(e, step, i);
 				}
@@ -156,9 +182,9 @@ export class AgentWrites {
 			items,
 			...(skipped.size > 0 && { skipped: [...skipped.values()] }),
 		};
-		if (id === undefined) return { answer, journal: null, moves: run.dryRun ? moves : [] };
+		if (id === undefined) return { answer, journal: null, moves: run.dryRun ? moves : [], ...(run.dryRun && nested.length > 0 && { nested }) };
 		const pack: JournalPack = { id, at: this.moment(), items: items.map((item) => ({ ...(item.item !== undefined && { item: item.item }), steps: item.steps.map(journalStep) })), step: this.packStep() };
-		return { answer, journal: { version: 1, packs: [...(journal?.packs ?? []), pack].slice(-JOURNAL_PACKS) }, moves };
+		return { answer, journal: { version: 1, packs: [...(journal?.packs ?? []), pack].slice(-JOURNAL_PACKS) }, moves, ...(nested.length > 0 && { nested }) };
 	}
 
 	/**
@@ -187,7 +213,7 @@ export class AgentWrites {
 	/** `meta sync`: Jarvis's metadata brought up to the open tasks, and the tasks it lacks or holds stale. */
 	async metaSync(stored: MetaFile | null, limit?: number): Promise<MetaOutcome<WireMetaSync>> {
 		const open = await this.openTasks();
-		const { meta, answer } = this.metaOver(stored).sync(open, this.s.days.today(), limit);
+		const { meta, answer } = this.metaOver(stored).sync(open, this.s.days.today(), limit, await this.openSteps());
 		return { answer, meta: changedMeta(stored, meta.data) };
 	}
 
@@ -197,12 +223,17 @@ export class AgentWrites {
 		const open = await this.openTasks();
 		let meta = this.metaOver(stored);
 		const named: WireTask[] = [];
+		const kept = new Map<string, readonly MetaField[]>();
 		for (const ask of asks) {
 			const task = await this.metaTask(ask.task, open);
-			meta = meta.set(task, open, metaFields(ask as unknown as Readonly<Record<string, unknown>>), this.s.days.today());
+			const { fields, by } = metaFields(ask as unknown as Readonly<Record<string, unknown>>);
+			const set = meta.set(task, open, fields, by, this.s.days.today());
+			meta = set.meta;
+			if (set.kept.length > 0) kept.set(task.ref, set.kept);
 			named.push(task);
 		}
-		return { answer: this.metaAnswer(meta, named, open), meta: changedMeta(stored, meta.data) };
+		const answer = this.metaAnswer(meta, named, open);
+		return { answer: { tasks: answer.tasks.map((t) => (kept.has(t.ref) ? { ...t, kept: kept.get(t.ref)! } : t)) }, meta: changedMeta(stored, meta.data) };
 	}
 
 	/** `meta clear`: the task's four fields gone, `seen` kept. */
@@ -213,13 +244,18 @@ export class AgentWrites {
 		return { answer: this.metaAnswer(meta, [task], open), meta: changedMeta(stored, meta.data) };
 	}
 
-	/** The metadata with the program's renames carried (`TitleMove`): null when nothing moved. */
-	carried(stored: MetaFile, moves: readonly TitleMove[]): MetaFile | null {
-		return changedMeta(stored, this.metaOver(stored).carried(moves).data);
+	/** The metadata with the program's renames carried (`TitleMove`) and its nested titles kept (`nested`): null when nothing changed. */
+	carried(stored: MetaFile, moves: readonly TitleMove[], nested: readonly string[] = []): MetaFile | null {
+		return changedMeta(stored, this.metaOver(stored).carried(moves).nested(nested).data);
 	}
 
 	private metaOver(stored: MetaFile | null): AgentMeta {
 		return new AgentMeta(stored ?? NO_META, this.s.titleKey);
+	}
+
+	/** The titles of the open steps (subtasks) at every depth: where a nested task's entry waits (`AgentMeta.sync`). */
+	private async openSteps(): Promise<readonly string[]> {
+		return this.s.drops.openStepTitles((await this.s.tasks.openTasks()).map(({ item }) => item));
 	}
 
 	/** The open top-level tasks, in `all`'s order, brief. */
@@ -275,7 +311,10 @@ export class AgentWrites {
 		const made = new Set<string>();
 		steps.forEach((step, i) => {
 			const bad = (message: string) => new AgentError("badArgument", message, undefined, placeOf(step, i));
-			for (const ref of [step.task, step.under]) if (ref?.startsWith("@") && !made.has(ref.slice(1))) throw bad(`${ref} names no task an earlier add made (as)`);
+			for (const field of REF_FIELDS) {
+				const ref = step[field];
+				if (ref?.startsWith("@") && !made.has(ref.slice(1))) throw bad(`${ref} names no task an earlier add made (as)`);
+			}
 			if (step.as !== undefined) {
 				if (step.do !== "add") throw bad("as goes with add");
 				if (made.has(step.as)) throw bad(`as ${JSON.stringify(step.as)} twice`);
@@ -286,19 +325,27 @@ export class AgentWrites {
 			if (step.do === "describe" && step.desc === undefined) throw bad("describe replaces the description: give --desc, its descHash as last read");
 			if (step.do === "trace" && step.stopped !== undefined && step.desc === undefined) throw bad("trace --stopped replaces where the work stopped: give --desc, the descHash as last read");
 			if (step.do === "trace" && step.dialog === undefined && step.result === undefined && step.stopped === undefined) throw bad("trace takes --dialog, --result or --stopped");
+			if (step.do !== "nest" && step.before !== undefined) throw bad("before goes with nest");
+			if (step.do === "nest" && step.under === undefined) throw bad("nest takes under: the task it goes under");
+			if (step.do === "nest" && (step.to !== undefined || step.section !== undefined)) throw bad("nest takes no to or section: a step stands under its task");
+			if (step.do === "lift" && step.to === undefined) throw bad("lift takes a place: to");
+			if (step.do !== "add" && step.do !== "nest" && step.under !== undefined) throw bad("under goes with add or nest");
 			if (step.do === "add" && step.under !== undefined && (step.to !== undefined || step.section !== undefined || step.time !== undefined || (step.project?.length ?? 0) > 0)) throw bad("--under takes no --to, --section, --time or --project: a subtask stands under its task");
 		});
 	}
 
 	/** The tasks a step names, by their ids for this run, from the refs read; a `desc` given checked against the description now. */
-	private async resolve(step: WriteStep): Promise<{ task?: Named; under?: Named }> {
-		const task = step.task === undefined || step.task.startsWith("@") ? undefined : await this.named(step.task);
-		const under = step.under === undefined || step.under.startsWith("@") ? undefined : await this.named(step.under);
-		if (task !== undefined && step.desc !== undefined) {
-			const item = await this.itemOf(task);
+	private async resolve(step: WriteStep): Promise<NamedFields> {
+		const named: NamedFields = {};
+		for (const field of REF_FIELDS) {
+			const ref = step[field];
+			if (ref !== undefined && !ref.startsWith("@")) named[field] = await this.named(ref);
+		}
+		if (named.task !== undefined && step.desc !== undefined) {
+			const item = await this.itemOf(named.task);
 			if (descHash(item.description ?? undefined) !== step.desc.trim()) throw new AgentError("staleTask", "the description changed since the read (its descHash differs): read the task again");
 		}
-		return { ...(task && { task }), ...(under && { under }) };
+		return named;
 	}
 
 	private async named(ref: string): Promise<Named> {
@@ -316,7 +363,7 @@ export class AgentWrites {
 			for (const step of steps) if (step.as !== undefined && step.item !== undefined && skipped.has(step.item)) lost.set(step.as, step.item);
 			for (const step of steps) {
 				if (step.item === undefined || skipped.has(step.item)) continue;
-				const after = [step.task, step.under].flatMap((ref) => (ref?.startsWith("@") && lost.has(ref.slice(1)) ? [lost.get(ref.slice(1))!] : []))[0];
+				const after = REF_FIELDS.map((field) => step[field]).flatMap((ref) => (ref?.startsWith("@") && lost.has(ref.slice(1)) ? [lost.get(ref.slice(1))!] : []))[0];
 				if (after !== undefined) {
 					skipped.set(step.item, { item: step.item, after });
 					grew = true;
@@ -326,23 +373,35 @@ export class AgentWrites {
 	}
 
 	/** One step: its task found by its id, the one core write it means, the task before and after. */
-	private async step(step: WriteStep, named: { task?: Named; under?: Named }, aliases: Map<string, string>): Promise<WireStepAnswer> {
+	private async step(step: WriteStep, named: NamedFields, aliases: Map<string, string>): Promise<{ readonly answer: WireStepAnswer; readonly top: boolean }> {
 		const idOf = (ref: string | undefined, resolved: Named | undefined): string | undefined => (ref?.startsWith("@") ? aliases.get(ref.slice(1)) : resolved?.id);
 		if (step.do === "add") {
 			const id = await this.add(step, idOf(step.under, named.under));
 			if (step.as !== undefined) aliases.set(step.as, id);
 			const after = await this.wired(id);
-			return { do: step.do, task: after?.ref ?? "", ...(step.as !== undefined && { as: step.as }), changed: [...FIELDS.filter((f) => after?.[f] !== undefined)], after };
+			return { answer: { do: step.do, task: after?.ref ?? "", ...(step.as !== undefined && { as: step.as }), changed: [...FIELDS.filter((f) => after?.[f] !== undefined)], after }, top: false };
 		}
 		const id = idOf(step.task, named.task)!;
 		const item = await this.itemOf({ id });
 		const before = (await this.s.reads.taskAt(item.key))!;
 		const was = await this.s.text();
-		const note = await this.write(step, item);
+		const parent = step.do === "nest" ? await this.itemOf({ id: idOf(step.under, named.under)! }) : null;
+		const note = parent !== null ? await this.nest(item, parent, idOf(step.before, named.before)) : step.do === "lift" ? await this.lift(step, item) : await this.write(step, item);
 		const after = await this.wired(id);
 		const changed = changedFields(before, after);
 		const moved = changed.length === 0 && (await this.s.text()) !== was;
-		return { do: step.do, task: after?.ref ?? before.ref, changed, ...(changed.length === 0 && { note: moved ? NOTHING.moved : (note ?? NOTHING.same) }), before, after };
+		const effects = parent !== null && changed.length > 0 ? this.s.drops.nestEffects(item, parent) : undefined;
+		const answer: WireStepAnswer = {
+			do: step.do,
+			task: after?.ref ?? before.ref,
+			changed,
+			...(changed.length === 0 && { note: moved ? NOTHING.moved : (note ?? NOTHING.same) }),
+			...(effects !== undefined && { effects }),
+			before,
+			after,
+			...(parent !== null && { parent: await this.wired(parent.id) }),
+		};
+		return { answer, top: this.s.drops.topLevel(item) };
 	}
 
 	/** A new task where the step says, as the quick entry writes it there: its id. */
@@ -434,6 +493,56 @@ export class AgentWrites {
 			default:
 				throw new AgentError("badArgument", `${step.do} is no write`);
 		}
+	}
+
+	/**
+	 * The task, with its subtasks and description, a step of `parent`, right before its step `before` or last: the screen's
+	 * drag into a card, the very check (`TaskService.takes`) and the very write (`drop` at a `nest` place). The core takes the
+	 * task's own projects off (a step's projects are its task's) and opens a folded parent so the step is seen; a pack that
+	 * wants it folded folds it after (`fold`). A step put among its own parent's steps is a reorder.
+	 */
+	private async nest(item: TaskItem, parent: TaskItem, beforeId: string | undefined): Promise<string | undefined> {
+		const refusal = this.s.drops.nestRefusal(item, parent);
+		if (refusal !== null) throw notAllowed(REFUSED[refusal]);
+		const from = originOf(item);
+		if (from === null) throw notAllowed("closed");
+		let before: TaskItem | null = null;
+		if (beforeId !== undefined) {
+			before = parent.allSubtasks.find((sub) => sub.id === beforeId) ?? null;
+			if (before === null) throw new AgentError("badArgument", "before names a step right under the parent: one of its subtasks (task <parent's ref> lists them)");
+		}
+		if (before?.id === item.id) return "the step is there already";
+		const to: DropTo = { kind: "nest", parent: parent.key, before: before?.key ?? null };
+		if (!(await this.s.tasks.takes([from], to))) throw notAllowed("nestTakes");
+		await this.s.tasks.drop([{ key: item.key, from }], to, this.s.days.today());
+		return undefined;
+	}
+
+	/**
+	 * A step taken out of its task into a list or a day, at the end of its part without a section (`ScreenView.titleDrops`,
+	 * the drop on a column's title) or of a section: the screen's drag of a step out of a card, its check and its write. It
+	 * keeps its subtasks and description, and takes its task's projects on its own line.
+	 */
+	private async lift(step: WriteStep, item: TaskItem): Promise<string | undefined> {
+		const refusal = this.s.drops.liftRefusal(item);
+		if (refusal !== null) throw notAllowed(REFUSED[refusal]);
+		const from = originOf(item);
+		if (from === null) throw notAllowed("closed");
+		const place = await this.placeNamed(step.to ?? "");
+		const today = this.s.days.today();
+		let to: DropTo;
+		let day = today;
+		if (place.kind === "list") {
+			const list = place.list as Exclude<GroupedList, "now">;
+			to = step.section === undefined ? (await this.s.tasks.screen(today)).titleDrops[COLUMN[list]] : { kind: "group", list, date: null, group: await this.sectionIn(list, step.section), before: null };
+		} else {
+			day = place.date;
+			const column = this.s.tasks.dayColumn(place.date);
+			to = step.section === undefined ? (await this.s.tasks.screen(place.date)).titleDrops.day : { kind: "group", list: column.list, date: column.date, group: await this.sectionIn(column.list, step.section), before: null };
+		}
+		if (!(await this.s.tasks.takes([from], to))) throw notAllowed("liftTakes");
+		await this.s.tasks.drop([{ key: item.key, from }], to, day);
+		return undefined;
 	}
 
 	private describe(key: TaskKey, edit: DescriptionEdit): Promise<void> {
@@ -636,6 +745,13 @@ const pad2 = (n: number) => String(n).padStart(2, "0");
 /** The metadata when it differs from what was stored (none stored counts as different: the first command creates the file); else null. */
 function changedMeta(stored: MetaFile | null, next: MetaFile): MetaFile | null {
 	return stored !== null && JSON.stringify(stored) === JSON.stringify(next) ? null : next;
+}
+
+/** A top-level task a `nest` made a step, its title owned by it alone among the open tasks just before: its entry is kept. */
+function nestedTitle(answer: WireStepAnswer, open: readonly string[], titleKey: (title: string) => string): string[] {
+	if (answer.do !== "nest" || answer.before === undefined || answer.after === null || answer.changed.length === 0) return [];
+	const title = answer.before.title;
+	return open.filter((t) => titleKey(t) === titleKey(title)).length === 1 ? [title] : [];
 }
 
 function notAllowed(why: keyof typeof NOT_ALLOWED): AgentError {

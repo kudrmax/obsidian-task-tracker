@@ -1,8 +1,8 @@
-import type { UndoState } from "../contracts";
+import type { TaskItem, UndoState } from "../contracts";
 import type { WireTask } from "./agentWire";
 
 /** The write commands of the program, each a step of a pack. */
-export type WriteCommand = "add" | "rename" | "first-step" | "subtasks" | "fold" | "unfold" | "move" | "time" | "undate" | "status" | "section" | "label" | "assign" | "describe" | "note" | "context" | "trace";
+export type WriteCommand = "add" | "rename" | "first-step" | "subtasks" | "fold" | "unfold" | "move" | "time" | "undate" | "status" | "section" | "label" | "assign" | "describe" | "note" | "context" | "trace" | "nest" | "lift";
 
 /** A status as a write names it. */
 export type WriteStatus = "open" | "in-progress" | "done" | "wont-do";
@@ -36,6 +36,8 @@ export interface WriteStep {
 	readonly dialog?: string;
 	readonly result?: string;
 	readonly stopped?: string;
+	/** `nest`: the step of `under` the task goes right before, by its ref or `@name` (none: last). */
+	readonly before?: string;
 }
 
 /** How a pack is run: `skipStale` leaves out an item whose task changed since the read; `dryRun` writes nothing. */
@@ -56,6 +58,10 @@ export interface WireStepAnswer {
 	readonly note?: string;
 	readonly before?: WireTask;
 	readonly after: WireTask | null;
+	/** `nest`: the parent as it stands after the step, its subtasks with the task among them. */
+	readonly parent?: WireTask | null;
+	/** `nest`: what the core did besides: the task's own projects taken off its line (a step's are its task's), a folded parent opened. */
+	readonly effects?: NestEffects;
 }
 
 export interface WireItemAnswer {
@@ -129,4 +135,29 @@ export interface WriteOutcome<A> {
 	readonly answer: A;
 	readonly journal: Journal | null;
 	readonly moves: readonly TitleMove[];
+	/** Top-level titles a `nest` made steps: their metadata's entries are kept while the step is open (`AgentMeta.nested`). */
+	readonly nested?: readonly string[];
+}
+
+/** What a `nest` did besides putting the task under its parent. */
+export interface NestEffects {
+	readonly projectsRemoved?: readonly string[];
+	readonly parentUnfolded?: true;
+}
+
+/** Why the program does not drag a task where it is asked to: into itself, a closed one, one on a time, a task that is no step. */
+export type DropRefusal = "inside" | "closed" | "timed" | "notStep";
+
+/** The application's answers on a drag the program makes (`agentDrops.ts`): the program compares no task field itself. */
+export interface AgentDropRules {
+	/** Why `item` may not go under `parent`, before the screen's `takes` is asked; null: ask it. */
+	nestRefusal(item: TaskItem, parent: TaskItem): DropRefusal | null;
+	/** Why `item` may not be lifted out of its task; null: ask `takes`. */
+	liftRefusal(item: TaskItem): DropRefusal | null;
+	/** A task, not a step: its title may own metadata. */
+	topLevel(item: TaskItem): boolean;
+	/** The open steps' titles under these tasks, at every depth. */
+	openStepTitles(tasks: readonly TaskItem[]): string[];
+	/** What the core's nest does besides, for the answer: `item`'s own projects, `parent` folded; none when neither. */
+	nestEffects(item: TaskItem, parent: TaskItem): NestEffects | undefined;
 }

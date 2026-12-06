@@ -58,8 +58,8 @@ class UsageError extends Error {
 }
 
 /** Every option that takes a value; `--project` and `--label` may come more than once. */
-const VALUED = ["--vault", "--project", "--days", "--to", "--section", "--under", "--time", "--label", "--note", "--day", "--desc", "--dialog", "--result", "--stopped", "--limit", "--minutes", "--energy", "--place", "--who"];
-const FLAGS = ["--pretty", "--no-subprojects", "--no-project", "--done", "--brief", "--dry-run", "--skip-stale", "--off", "--new"];
+const VALUED = ["--vault", "--project", "--days", "--to", "--section", "--under", "--time", "--label", "--note", "--day", "--desc", "--dialog", "--result", "--stopped", "--limit", "--minutes", "--energy", "--place", "--who", "--before", "--since", "--by"];
+const FLAGS = ["--pretty", "--no-subprojects", "--no-project", "--done", "--brief", "--dry-run", "--skip-stale", "--off", "--new", "--history"];
 /** What every command takes. */
 const ANY = ["--vault", "--pretty"];
 
@@ -85,27 +85,31 @@ const WRITES: Readonly<Record<WriteCommand, { readonly options: readonly string[
 	note: { options: ["--desc"], words: "text", ref: true },
 	context: { options: ["--desc"], words: "text", ref: true },
 	trace: { options: ["--dialog", "--result", "--stopped", "--desc"], words: "none", ref: true },
+	nest: { options: ["--before"], words: "text", ref: true, field: "under" },
+	lift: { options: ["--section"], words: "text", ref: true, field: "to" },
 };
 
 /** The options of each read and of the commands around the writes. */
 const OTHERS: Readonly<Record<string, readonly string[]>> = {
-	today: ["--project", "--no-project", "--no-subprojects", "--brief"],
+	today: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
 	day: ["--project", "--no-project", "--no-subprojects", "--brief"],
 	week: ["--project", "--no-project", "--no-subprojects", "--brief", "--days"],
 	soon: ["--project", "--no-project", "--no-subprojects", "--brief"],
 	inbox: ["--project", "--no-project", "--no-subprojects", "--brief"],
 	backlog: ["--project", "--no-project", "--no-subprojects", "--brief"],
-	all: ["--project", "--no-project", "--no-subprojects", "--brief"],
+	all: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
 	projects: [],
 	project: ["--no-subprojects", "--done", "--brief"],
 	search: ["--brief"],
-	task: [],
+	task: ["--history"],
+	history: ["--days"],
+	done: ["--since", "--limit", "--days"],
 	conflicts: [],
 	help: [],
 	apply: ["--dry-run", "--skip-stale"],
 	undo: ["--dry-run"],
 	journal: ["--limit"],
-	meta: ["--limit", "--minutes", "--energy", "--place", "--who", "--dry-run"],
+	meta: ["--limit", "--minutes", "--energy", "--place", "--who", "--by", "--dry-run"],
 	"claude-link": [],
 };
 
@@ -113,7 +117,7 @@ const OTHERS: Readonly<Record<string, readonly string[]>> = {
 export const PROGRAM_COMMANDS: readonly string[] = [...Object.keys(OTHERS), ...Object.keys(WRITES)];
 
 /** A pack step's arguments: texts, lists of texts, flags and the item's number. */
-const STEP_TEXTS: readonly (keyof WriteStep)[] = ["task", "as", "text", "to", "section", "under", "time", "day", "note", "status", "name", "markdown", "desc", "dialog", "result", "stopped"];
+const STEP_TEXTS: readonly (keyof WriteStep)[] = ["task", "as", "text", "to", "section", "under", "time", "day", "note", "status", "name", "markdown", "desc", "dialog", "result", "stopped", "before"];
 const STEP_LISTS: readonly (keyof WriteStep)[] = ["texts", "project", "label"];
 const STEP_FLAGS: readonly (keyof WriteStep)[] = ["off", "new"];
 
@@ -157,7 +161,7 @@ export async function runProgram(argv: readonly string[], agentFor: AgentFor): P
 async function answer(program: AgentProgram, p: Parsed): Promise<unknown> {
 	const agent = program.reads;
 	const value = (option: string) => p.values.get(option)?.[0];
-	const filter: AgentFilter = { ...(value("--project") !== undefined && { project: value("--project") }), ...(p.flags.has("--no-project") && { noProject: true }), ...(p.flags.has("--brief") && { brief: true }) };
+	const filter: AgentFilter = { ...(value("--project") !== undefined && { project: value("--project") }), ...(p.flags.has("--no-project") && { noProject: true }), ...(p.flags.has("--brief") && { brief: true }), ...(p.flags.has("--history") && { history: true }) };
 	if (p.command in WRITES) return program.apply([stepOf(p)], { dryRun: p.flags.has("--dry-run") });
 	switch (p.command) {
 		case "today":
@@ -184,7 +188,16 @@ async function answer(program: AgentProgram, p: Parsed): Promise<unknown> {
 		case "search":
 			return agent.search(all(p, "the text to search"), p.flags.has("--brief"));
 		case "task":
-			return agent.task(one(p, "a task's ref"));
+			return agent.task(one(p, "a task's ref"), p.flags.has("--history"));
+		case "history":
+			return agent.history(one(p, "a task's ref"), whole(value("--days")));
+		case "done": {
+			none(p);
+			const since = value("--since");
+			const days = whole(value("--days"));
+			const limit = whole(value("--limit"));
+			return agent.done({ ...(since !== undefined && { since }), ...(days !== undefined && { days }), ...(limit !== undefined && { limit }) });
+		}
 		case "conflicts":
 			return none(p) ?? agent.conflicts();
 		case "help":
@@ -215,6 +228,7 @@ async function meta(program: AgentProgram, p: Parsed): Promise<unknown> {
 	const dryRun = p.flags.has("--dry-run");
 	const value = (option: string) => p.values.get(option)?.[0];
 	const fields = ["--minutes", "--energy", "--place", "--who"].filter((option) => value(option) !== undefined);
+	if (sub !== "set" && value("--by") !== undefined) throw new UsageError("badArgument", "--by goes with meta set");
 	if (sub !== "set" && fields.length > 0) throw new UsageError("badArgument", `${fields[0]} goes with meta set`);
 	if (sub !== "sync" && value("--limit") !== undefined) throw new UsageError("badArgument", "--limit goes with meta sync");
 	switch (sub) {
@@ -226,18 +240,19 @@ async function meta(program: AgentProgram, p: Parsed): Promise<unknown> {
 		case "set": {
 			if (rest.length !== 1) throw new UsageError("badArgument", "meta set takes a task's ref, or - for a JSON list on the standard input");
 			if (rest[0] === "-") {
-				if (fields.length > 0) throw new UsageError("badArgument", "meta set - takes its fields from the list");
+				if (fields.length > 0 || value("--by") !== undefined) throw new UsageError("badArgument", "meta set - takes its fields from the list");
 				let asks: unknown;
 				try {
 					asks = JSON.parse(await program.input("-"));
 				} catch {
 					throw new UsageError("badArgument", "meta set - reads a JSON list: [ { \"task\": \"t…\", \"minutes\": 15 } ]");
 				}
-				if (!Array.isArray(asks) || asks.some((ask) => ask === null || typeof ask !== "object" || typeof (ask as { task?: unknown }).task !== "string")) throw new UsageError("badArgument", "meta set - reads a JSON list of { task, minutes?, energy?, place?, who? }");
+				if (!Array.isArray(asks) || asks.some((ask) => ask === null || typeof ask !== "object" || typeof (ask as { task?: unknown }).task !== "string")) throw new UsageError("badArgument", "meta set - reads a JSON list of { task, minutes?, energy?, place?, who?, by? }");
 				return program.metaSet(asks as MetaAsk[], dryRun);
 			}
 			const ask: Record<string, unknown> = { task: rest[0] };
 			for (const option of fields) ask[option.slice(2)] = value(option);
+			if (value("--by") !== undefined) ask.by = value("--by");
 			return program.metaSet([ask as unknown as MetaAsk], dryRun);
 		}
 		case "clear":
@@ -257,13 +272,15 @@ function stepOf(p: Parsed): WriteStep {
 	if (shape.ref && task === undefined) throw new UsageError("badArgument", `${command} takes a task's ref first`);
 	if (shape.words === "none" && words.length > 0) throw new UsageError("badArgument", `${command} takes no words after the ref: ${words.join(" ")}`);
 	if (shape.words !== "none" && words.length === 0) throw new UsageError("badArgument", `${command} takes a text after ${shape.ref ? "the ref" : "the command"}`);
+	if (command === "nest" && words.length !== 1) throw new UsageError("badArgument", "nest takes the task's ref, then the parent's ref: nest <ref> <parent-ref> [--before <step-ref>]");
+	if (command === "lift" && words.length !== 1) throw new UsageError("badArgument", "lift takes the step's ref, then a place: lift <ref> <place> [--section <name>]");
 	const text = words.join(" ");
 	const value = (option: string) => p.values.get(option)?.[0];
 	const list = (option: string) => p.values.get(option);
 	const step: Record<string, unknown> = { do: command, task };
 	if (shape.words === "texts") step.texts = words;
 	else if (shape.words === "text") step[shape.field ?? "text"] = text;
-	const options: Readonly<Record<string, keyof WriteStep>> = { "--to": "to", "--section": "section", "--under": "under", "--time": "time", "--note": "note", "--day": "day", "--desc": "desc", "--dialog": "dialog", "--result": "result", "--stopped": "stopped" };
+	const options: Readonly<Record<string, keyof WriteStep>> = { "--to": "to", "--section": "section", "--under": "under", "--time": "time", "--note": "note", "--day": "day", "--desc": "desc", "--dialog": "dialog", "--result": "result", "--stopped": "stopped", "--before": "before" };
 	for (const [option, field] of Object.entries(options)) if (value(option) !== undefined) step[field] = value(option);
 	if (list("--project")) step.project = list("--project");
 	if (list("--label")) step.label = list("--label");
@@ -301,6 +318,11 @@ function packOf(text: string): WriteStep[] {
 		}
 		return fields as unknown as WriteStep;
 	});
+}
+
+/** A whole number given to an option; NaN for anything else (the read says what it takes); none when not given. */
+function whole(text: string | undefined): number | undefined {
+	return text === undefined ? undefined : /^\d+$/.test(text) ? Number(text) : Number.NaN;
 }
 
 /** A command that takes no words. */

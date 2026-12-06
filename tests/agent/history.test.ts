@@ -1,0 +1,82 @@
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { makeVault, run } from "./vault";
+
+/** `history`, `done` and `--history` (Jarvis spec, «History»): read from a vault's git history built here, of invented tasks. */
+
+const FILE = "TODOs Tasks.md";
+const NOW = new Date(2026, 10, 13, 10, 0);
+const at = (day: number) => new Date(2026, 10, day, 12, 0);
+const file = (...lines: string[]) => `${lines.join("\n")}\n`;
+
+const V1 = file("## Inbox", "", "- [ ] Fix bike", "", "## Now", "", "- [ ] Old chore", "", "## Soon", "", "- [ ] Call mom 📅 2026-11-11", "", "## Backlog", "", "## Done", "");
+const V2 = file("## Inbox", "", "- [ ] Fix bike", "", "## Now", "", "- [ ] Old chore", "- [ ] Call mom 📅 2026-11-11", "- [ ] Pay rent ⏰ 2026-11-11 15:00-16:00", "", "## Soon", "", "## Backlog", "", "## Done", "");
+const V3 = file("## Inbox", "", "- [ ] Fix bike", "", "## Now", "", "- [ ] Call mom 📅 2026-11-12", "- [ ] Pay rent 📅 2026-11-12", "", "## Soon", "", "## Backlog", "", "## Done", "", "- [x] Old chore");
+const STORED = file("## Inbox", "", "- [ ] Fix the bike", "", "## Now", "", "- [ ] Call mom 📅 2026-11-13", "", "## Soon", "", "## Backlog", "", "- [ ] New idea", "", "## Done", "", "- [x] Pay rent 📅 2026-11-12", "- [x] Old chore");
+
+function git(vault: string, args: readonly string[], when?: Date): void {
+	const date = when === undefined ? {} : { GIT_AUTHOR_DATE: when.toISOString(), GIT_COMMITTER_DATE: when.toISOString() };
+	execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: vault, env: { ...process.env, ...date }, stdio: "ignore" });
+}
+
+/** A vault backed up at noon on 10, 11 and 12 November, the file changed by hand since. */
+function backedUp(history = true): string {
+	const vault = makeVault({ tasks: STORED });
+	if (!history) return vault;
+	git(vault, ["init", "-q"]);
+	for (const [day, text] of [[10, V1], [11, V2], [12, V3]] as const) {
+		writeFileSync(join(vault, FILE), text);
+		git(vault, ["add", FILE]);
+		git(vault, ["commit", "-q", "-m", "backup"], at(day));
+	}
+	writeFileSync(join(vault, FILE), STORED);
+	return vault;
+}
+
+const MS = 30_000;
+type Wired = { readonly ref: string; readonly title: string; readonly history?: Record<string, unknown> | null };
+
+describe("history", () => {
+	it("answers since, the days carried over, a passed time and the close, bounded by two backups", { timeout: MS }, async () => {
+		const vault = backedUp();
+		const all = (await run(vault, ["all", "--brief", "--history"], NOW)).answer;
+		expect(all.historySource).toEqual({ from: "2026-11-10T12:00", to: "2026-11-12T12:00", versions: 3, days: 60 });
+		const call = all.tasks.find((t: Wired) => t.title === "Call mom");
+		expect(call.history).toEqual({ since: { after: null, by: "2026-11-10T12:00" }, rolled: 2, rolledDays: ["2026-11-11", "2026-11-12"], slotPassed: 0, closed: null, firstPlanned: "2026-11-11" });
+		expect(all.tasks.find((t: Wired) => t.title === "New idea").history.since).toEqual({ after: "2026-11-12T12:00", by: null });
+		const one = (await run(vault, ["history", call.ref], NOW)).answer;
+		expect(one).toMatchObject({ task: { ref: call.ref, title: "Call mom", status: "open" }, history: { rolled: 2 }, source: { versions: 3 } });
+		const task = (await run(vault, ["task", call.ref, "--history"], NOW)).answer;
+		expect(task.task.history.rolled).toBe(2);
+		expect((await run(vault, ["all", "--brief"], NOW)).answer.tasks[0].history).toBeUndefined();
+	});
+
+	it("done: the closed tasks newest first with when each closed; --since leaves out the older", { timeout: MS }, async () => {
+		const vault = backedUp();
+		const done = (await run(vault, ["done"], NOW)).answer;
+		expect(done.tasks.map((t: { title: string; closed: unknown }) => [t.title, t.closed])).toEqual([
+			["Pay rent", { after: "2026-11-12T12:00", by: null }],
+			["Old chore", { after: "2026-11-11T12:00", by: "2026-11-12T12:00" }],
+		]);
+		expect(done).toMatchObject({ more: 0, unknown: 0 });
+		const since = (await run(vault, ["done", "--since", "2026-11-13"], NOW)).answer;
+		expect(since.tasks.map((t: { title: string }) => t.title)).toEqual(["Pay rent"]);
+		expect((await run(vault, ["done", "--limit", "1"], NOW)).answer).toMatchObject({ more: 1 });
+		expect((await run(vault, ["done", "--limit", "0"], NOW)).answer.error.code).toBe("badArgument");
+	});
+
+	it("without a git history: null, and says why; a close before the window is counted apart", { timeout: MS }, async () => {
+		const vault = backedUp(false);
+		const all = (await run(vault, ["all", "--history"], NOW)).answer;
+		expect(all.historySource).toMatchObject({ versions: 0 });
+		expect(all.historySource.none).toContain("git");
+		expect(all.tasks[0].history).toBeUndefined();
+		const one = (await run(vault, ["history", all.tasks[0].ref], NOW)).answer;
+		expect(one.history).toBeNull();
+		expect(one.note).toContain("git");
+		expect((await run(vault, ["done"], NOW)).answer).toMatchObject({ tasks: [], unknown: 2 });
+		expect((await run(vault, ["history", all.tasks[0].ref, "--days", "0"], NOW)).answer.error.code).toBe("badArgument");
+	});
+});

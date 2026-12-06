@@ -127,10 +127,10 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 	const reads = coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path), undefined, async () => ((await stored(metaFile, "meta.json", metaFrom)) === null ? null : metaFile.read())).agent;
 
 	/** The program's renames carried in the metadata, when there is any to carry (a broken file is left for a `meta` command). */
-	const carry = async (moves: readonly { readonly from: string; readonly to: string }[], writes: AgentWrites): Promise<void> => {
-		if (moves.length === 0) return;
+	const carry = async (moves: readonly { readonly from: string; readonly to: string }[], nested: readonly string[], writes: AgentWrites): Promise<void> => {
+		if (moves.length === 0 && nested.length === 0) return;
 		const meta = await stored(metaFile, "meta.json", metaFrom);
-		const carried = meta === null ? null : writes.carried(meta, moves);
+		const carried = meta === null ? null : writes.carried(meta, moves, nested);
 		if (carried !== null) await save(metaFile, "meta.json", carried);
 	};
 
@@ -158,7 +158,7 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 				await host.beforeCommit?.();
 				if ((await (file as VaultTaskFile).commit()) === "stale") continue;
 				if (outcome.journal !== null) await save(journalFile, "journal.json", outcome.journal);
-				await carry(outcome.moves, (core as unknown as Core).agentWrites);
+				await carry(outcome.moves, outcome.nested ?? [], (core as unknown as Core).agentWrites);
 				return outcome.answer;
 			}
 			throw new AgentError("fileChanged", `the tasks file kept changing while the program wrote it (${TRIES} tries): read again`);
