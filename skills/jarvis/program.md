@@ -35,7 +35,10 @@ node -e 'console.log((Date.parse(process.argv[2]) - Date.parse(process.argv[1]))
 - `node $P all --brief --history`: every open task once, in funnel order, with `place`, `part` (This month / This week),
   `labels`, `nextStep` (what a folded task's card shows), `progress`, `trace` (its dialogs, result notes, where work
   stopped), `meta` (your estimates) and `history`. The answer's `historySource` says what the history is read from, or
-  why there is none. The history costs a few seconds: read it once per conversation.
+  why there is none. The history costs seconds he waits through, so the read you start from, once per conversation, is
+  `node $P all --brief`, without it; take the whole list's history only when the turn is about patterns across it (a
+  free evening with room, a topic, «что не двигается»), and one task's history with `history <ref>` when the turn needs
+  that task's.
 - `node $P history <ref>`: one task's history: `since` (when it first appears), `rolled` (how many days it stood open on
   the day's list and was carried to the next; `rolledDays`, the last ten), `slotPassed` (times its time passed undone),
   `closed` (null while open), `firstPlanned`. `--days N` reaches further back (60 by default).
@@ -83,7 +86,8 @@ Everything that needs his «да» is shown as one numbered list at the end of t
   `today`, a date. A task on a time can't go to a list: `time … none` first, in the same item.
 - There is no delete: a deletion he agreed to is `status … wont-do`, and the item says so.
 - His answer: «да на 1 и 3» applies those items only, the numbers kept; «да» all; a correction in words («1 да, но на
-  субботу») changes that item, then it is applied. «Ок, посмотрю», silence or a new topic applies nothing.
+  субботу») changes that item, then it is applied; an answer that settles every item (a yes, a no or a correction for
+  each) is applied at once, with no second «да». «Ок, посмотрю», silence or a new topic applies nothing.
 - Keep the accepted items' steps (a short `node -e` over the file), then `node $P apply "$F" --skip-stale`; tell what
   changed, one line per item, from the answer; a skipped item: why (the task changed since). Log the answer's `pack` id:
   «отмени» needs it. Then read the list again before saying anything more about it.
@@ -116,9 +120,10 @@ much energy, where it can be done, who does it. They are yours: never on the car
 оценке…»), never a reason you give; they help you choose and order, nothing more. A guess is never evidence of size:
 «мелочь» never comes from metadata.
 
-Once per conversation, after your first full answer and never in its words: `node $P meta sync` (it registers the open
-tasks, and names `duplicates`, titles two open tasks share, which take no estimate), then one `meta set -` for up to 15
-tasks it lists, in its order, the tasks your answer named first:
+Once per conversation, after your first full answer and never in its words (nor in any later one: metadata is never
+mentioned to him): `node $P meta sync` (it registers the open tasks, and names `duplicates`, titles two open tasks
+share, which take no estimate), then one `meta set -` for up to 15 tasks it lists, in its order, the tasks your answer
+named first:
 
 ```bash
 echo '[{"task":"t…","minutes":10,"energy":"low","place":"phone","who":"max"}]' | node $P meta set -
