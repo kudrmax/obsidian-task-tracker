@@ -11,6 +11,8 @@ import {
 	type TaskKey,
 	type TaskService,
 	type TaskStatus,
+	type TypedAs,
+	type TypedStructure,
 	type UndoService,
 	type UndoState,
 	labelTitle,
@@ -50,6 +52,8 @@ export interface AgentWriteServices {
 	readonly undoState: () => UndoState;
 	/** A title as an agent's memory compares it (`titleKey`). */
 	readonly titleKey: (title: string) => string;
+	/** The structure a typed text would make in the file (`typedStructure`, by the settings' markers); null for plain text. */
+	readonly typedStructure: (text: string, as: TypedAs) => TypedStructure | null;
 }
 
 /** A `meta` command's outcome: the answer, and the metadata to save (null: unchanged). */
@@ -78,6 +82,18 @@ const NOT_ALLOWED = {
 	annotate: "the task is closed: reopen it first",
 	folder: "a folder only holds projects: no task is given one",
 } as const;
+
+/** What to use instead of typing a structure into a text (Decision 32): the option or command that writes it. */
+const USE_INSTEAD: Readonly<Record<TypedStructure, string>> = {
+	project: "a project goes by --project (add) or assign, never in the text",
+	label: "a label goes by --label (add) or label, never in the text",
+	date: "a date goes by --to <day> (add) or move, never in the text",
+	time: "a time goes by --time (add) or time, never in the text",
+	repeat: "the program sets no repeat: set it in the plugin; never in the text",
+	fold: "folding goes by fold or unfold, never in the text",
+	status: "a status goes by status, never in the text",
+	checkbox: "a checkbox line is a subtask: make it by subtasks (or first-step), never in a description",
+};
 
 const NOTHING = {
 	same: "nothing to write: the task already is so",
@@ -328,6 +344,7 @@ export class AgentWrites {
 	/** A new task where the step says, as the quick entry writes it there: its id. */
 	private async add(step: WriteStep, under: string | undefined): Promise<string> {
 		const text = this.typed(step.text);
+		if (step.note !== undefined) this.plain(step.note, "description");
 		const labels = (step.label ?? []).map((name) => this.labelName(name));
 		const projects: string[] = [];
 		for (const name of step.project ?? []) projects.push((await this.project(name)).name);
@@ -359,6 +376,7 @@ export class AgentWrites {
 			case "subtasks": {
 				const texts = step.texts ?? (step.text === undefined ? [] : [step.text]);
 				if (texts.every((text) => t.isBlank(text))) throw new AgentError("blank", "every text is blank: nothing to write");
+				for (const text of texts) this.plain(text, "title");
 				await t.addSubtasks(key, texts);
 				return undefined;
 			}
@@ -395,15 +413,15 @@ export class AgentWrites {
 			case "assign":
 				return this.assign(step, item);
 			case "describe":
-				await this.describe(key, { kind: "own", markdown: step.markdown ?? step.text ?? "" });
+				await this.describe(key, { kind: "own", markdown: this.plain(step.markdown ?? step.text ?? "", "description") });
 				return undefined;
 			case "note":
 				if (!item.can.annotate) throw notAllowed("annotate");
-				await this.describe(key, { kind: "point", text: this.typed(step.text) });
+				await this.describe(key, { kind: "point", text: this.typed(step.text, "description") });
 				return undefined;
 			case "context":
 				if (!item.can.annotate) throw notAllowed("annotate");
-				await this.describe(key, { kind: "context", text: this.typed(step.text) });
+				await this.describe(key, { kind: "context", text: this.typed(step.text, "description") });
 				return undefined;
 			case "trace":
 				if (!item.can.annotate) throw notAllowed("annotate");
@@ -546,9 +564,16 @@ export class AgentWrites {
 		return date;
 	}
 
-	/** A text as typed: `blank` for nothing. */
-	private typed(text: string | undefined): string {
+	/** A text as typed: `blank` for nothing, `badArgument` for structure in it (`plain`). */
+	private typed(text: string | undefined, as: TypedAs = "title"): string {
 		if (text === undefined || this.s.tasks.isBlank(text)) throw new AgentError("blank", "the text is blank: nothing to write");
+		return this.plain(text, as);
+	}
+
+	/** Typed text never becomes structure (Decision 32): a text that would make a field, or a description with a checkbox line, is refused, naming what to use. */
+	private plain(text: string, as: TypedAs): string {
+		const structure = this.s.typedStructure(text, as);
+		if (structure !== null) throw new AgentError("badArgument", `the text would write a ${structure} into the file: ${USE_INSTEAD[structure]}`);
 		return text;
 	}
 

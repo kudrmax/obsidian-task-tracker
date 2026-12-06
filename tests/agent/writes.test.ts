@@ -144,6 +144,33 @@ describe("refusals", () => {
 		expect(tasksOf(vault)).toBe(WRITE_TASKS);
 	});
 
+	it("typed text never becomes structure: a field's marker in a title or a step is refused, naming the option; a checkbox in a note too", async () => {
+		const vault = makeVault({ tasks: WRITE_TASKS });
+		const r = await refs(vault);
+		const refused = async (argv: string[], option: string) => {
+			const { answer, code } = await run(vault, argv);
+			expect({ code, error: answer.error?.code }).toEqual({ code: 1, error: "badArgument" });
+			expect(answer.error.message).toContain(option);
+		};
+		await refused(["add", "Fix the sink 🗂️ Дом"], "--project");
+		await refused(["add", "Fix the sink #label/Focus"], "--label");
+		await refused(["add", "Fix the sink 📅 2026-12-10"], "--to");
+		await refused(["add", "Fix the sink ⏰ 2026-11-18 10:00"], "--time");
+		await refused(["add", "Water 🔁 every day"], "repeat");
+		await refused(["rename", r["Sort photos"].ref, "Sort photos 📁"], "fold");
+		await refused(["rename", r["Sort photos"].ref, "[x] Sort photos"], "status");
+		await refused(["first-step", r["Buy a gift"].ref, "Ask 📅 2026-11-20"], "--to");
+		await refused(["subtasks", r["Plan the trip"].ref, "Buy tickets", "Rent a car 🗂️ Учёба"], "--project");
+		await refused(["add", "Call mom", "--note", "- [ ] ask about the weekend"], "subtasks");
+		await refused(["note", r["Write the essay"].ref, "[ ] check sources"], "subtasks");
+		await refused(["describe", r["Write the essay"].ref, "- plan\n\t- [ ] step", "--desc", r["Write the essay"].descHash!], "subtasks");
+		const pack = await run(vault, ["apply", "-"], NOW, { stdin: JSON.stringify({ steps: [{ item: 1, do: "add", as: "n", text: "New thing" }, { item: 1, do: "first-step", task: "@n", text: "Step #label/Focus" }] }) });
+		expect(pack.answer.error).toMatchObject({ code: "badArgument", item: 1, step: 1 });
+		expect(tasksOf(vault)).toBe(WRITE_TASKS);
+		const plain = await run(vault, ["add", "Read [[Course notes]] and https://example.com/a#b #reading", "--note", "- see [the docs](https://example.com) 📅 later"]);
+		expect(plain.code).toBe(0);
+	});
+
 	it("section --new reuses a section of that name in another case: no second section", async () => {
 		const vault = makeVault({ tasks: WRITE_TASKS });
 		const r = await refs(vault);
