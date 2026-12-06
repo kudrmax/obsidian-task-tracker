@@ -5,6 +5,7 @@ import type { HostModels } from "./assistant/model";
 import type { AssistantService, CalendarService, CalendarSource, DayService, SettingsService, TaskService, UndoService, UndoState, WorkCalendarSetup } from "./contracts";
 import { descriptionTrace } from "../domain/description";
 import { titleKey } from "./taskKeys";
+import { promptLink } from "./discussInClaude";
 import { SettingsServiceImpl } from "./SettingsServiceImpl";
 import { DayServiceImpl } from "./DayServiceImpl";
 import { AgentReads } from "./agent/AgentReads";
@@ -101,6 +102,7 @@ export function composeCore(ports: CorePorts): Core {
 		conflictRules,
 		readerOf,
 		traceOf: descriptionTrace,
+		promptLink,
 		titleKey,
 		...(ports.agentMeta && { metaText: ports.agentMeta }),
 	});

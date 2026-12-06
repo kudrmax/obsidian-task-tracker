@@ -5,7 +5,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import { readFile as readFile2 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname as dirname2, join as join2 } from "node:path";
+import { dirname as dirname2, join as join2, resolve } from "node:path";
 
 // core/application/agent/agentWire.ts
 var AgentError = class extends Error {
@@ -8528,7 +8528,7 @@ var AssistantServiceImpl = class {
     const timeoutMs = this.assistant().timeoutSeconds * 1e3;
     let grace = null;
     let settle;
-    const outcome = new Promise((resolve) => settle = resolve);
+    const outcome = new Promise((resolve2) => settle = resolve2);
     let ended = false;
     let marking = false;
     const end = (result) => {
@@ -8649,12 +8649,112 @@ function withKey(map, key, value) {
   return value === null || value.trim() === "" ? rest : { ...rest, [key]: value };
 }
 
+// core/application/discussInClaude.ts
+var CLAUDE_HANDOFFS = [{ id: "unstick", label: "Discuss in Claude", icon: "sparkles", command: "/unstick-tasks" }];
+var DISCUSS_COMMAND = CLAUDE_HANDOFFS[0].command;
+var PROMPT_LIMIT = 14e3;
+var WORDS2 = {
+  open: { id: "open", label: "Open in Claude", icon: "openFile" },
+  copy: { id: "copy", label: "Copy prompt", icon: "description" },
+  copied: "Prompt copied",
+  today: "Today"
+};
+var INDENT = "   ";
+var STEP_INDENT = "      ";
+var CUT = "…";
+var PLACE_ORDER = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 4, now: 5, date: 6 };
+var SECTION_ORDER = ["inbox", "backlog", "soonFar", "soon", "soonNear", "now", "done"];
+function claudeLink(folder, prompt) {
+  return `claude://code/new?folder=${encodeURIComponent(folder)}&q=${encodeURIComponent(prompt)}`;
+}
+function promptLink(folder, prompt) {
+  const cut = prompt.length > PROMPT_LIMIT;
+  const kept = cut ? `${prompt.slice(0, PROMPT_LIMIT - CUT.length)}${CUT}` : prompt;
+  return { link: claudeLink(folder, kept), cut };
+}
+function whereOf(placement, places) {
+  if (placement.kind === "now") return WORDS2.today;
+  if (placement.kind === "date") return dayTitle(placement.date, "other", places.today);
+  return places.listName(placement.kind);
+}
+function byFile(a, b) {
+  const section = SECTION_ORDER.indexOf(a.key.section) - SECTION_ORDER.indexOf(b.key.section);
+  if (section !== 0) return section;
+  if (a.key.index !== b.key.index) return a.key.index - b.key.index;
+  const depth = Math.min(a.key.path.length, b.key.path.length);
+  for (let i = 0; i < depth; i++) if (a.key.path[i] !== b.key.path[i]) return a.key.path[i] - b.key.path[i];
+  return a.key.path.length - b.key.path.length;
+}
+function discussTasks(items, places) {
+  const open = items.filter((item2, i) => item2.open && items.findIndex((other) => other.id === item2.id) === i);
+  const kept = open.filter((item2) => !open.some((other) => other !== item2 && isUnder(item2.key, other.key)));
+  const placed2 = kept.map((item2) => ({ item: item2, placement: places.placement(item2) }));
+  placed2.sort((a, b) => {
+    const kind = PLACE_ORDER[a.placement.kind] - PLACE_ORDER[b.placement.kind];
+    if (kind !== 0) return kind;
+    const day = a.placement.kind === "date" && b.placement.kind === "date" ? a.placement.date < b.placement.date ? -1 : a.placement.date > b.placement.date ? 1 : 0 : 0;
+    return day !== 0 ? day : byFile(a.item, b.item);
+  });
+  return placed2.map(({ item: item2, placement }) => ({ item: item2, where: whereOf(placement, places) }));
+}
+function descriptionLines2(item2) {
+  return (item2.description ?? "").split("\n").filter((line) => line.trim() !== "");
+}
+function stepLines(item2, next, depth = 0) {
+  return item2.subtasks.flatMap((sub) => [`${STEP_INDENT}${"   ".repeat(depth)}- ${sub.title}${sub.id === next?.id ? " (next)" : ""}`, ...stepLines(sub, next, depth + 1)]);
+}
+function taskBlock(task, n, cut) {
+  const { item: item2 } = task;
+  const where = [task.where, ...item2.projects.map((p) => `project ${p.name}`)];
+  if (item2.labels.length > 0) where.push(`${item2.labels.length === 1 ? "label" : "labels"} ${item2.labels.map((l) => l.name).join(", ")}`);
+  const lines = [`${n}. ${item2.title}`, `${INDENT}Where: ${where.join(", ")}`];
+  if (item2.isSubtask && item2.parentText !== null) lines.push(`${INDENT}Part of: ${plainText(item2.parentText)}`);
+  const description = descriptionLines2(item2);
+  if (description.length > 0) {
+    const shown3 = cut && description.length > 1 ? [`${description[0]}${CUT}`] : description;
+    lines.push(`${INDENT}Description:`, ...shown3.map((line) => `${STEP_INDENT}${line}`));
+  }
+  const steps = stepLines(item2, item2.collapsed ? item2.card.step : null);
+  if (steps.length > 0) lines.push(`${INDENT}Subtasks:`, ...steps);
+  return lines.join("\n");
+}
+function moreLine(left) {
+  return `${CUT}and ${left} more ${left === 1 ? "task" : "tasks"}`;
+}
+function discussPrompt(tasks, limit = PROMPT_LIMIT, command = DISCUSS_COMMAND) {
+  const cut = tasks.map(() => false);
+  const text = (count) => {
+    const blocks = tasks.slice(0, count).map((task, i) => taskBlock(task, i + 1, cut[i]));
+    const more = count < tasks.length ? [moreLine(tasks.length - count)] : [];
+    return [`${command}
+`, ...blocks, ...more].join("\n");
+  };
+  let whole = text(tasks.length);
+  for (let i = tasks.length - 1; i >= 0 && whole.length > limit; i--) {
+    cut[i] = true;
+    whole = text(tasks.length);
+  }
+  for (let count = tasks.length - 1; count >= 1 && whole.length > limit; count--) whole = text(count);
+  return whole.length > limit ? `${whole.slice(0, limit - CUT.length)}${CUT}` : whole;
+}
+function menuHandoffs(items, places, host, handoffs = CLAUDE_HANDOFFS) {
+  if (host === null) return [];
+  const tasks = discussTasks(items, places);
+  if (tasks.length === 0) return [];
+  return handoffs.map(({ id, label, icon, command }) => {
+    const prompt = discussPrompt(tasks, PROMPT_LIMIT, command);
+    const link = host.folder === null ? null : claudeLink(host.folder, prompt);
+    const rows = link === null ? [WORDS2.copy] : [WORDS2.open, WORDS2.copy];
+    return { id, label, icon, prompt, link, rows, copied: WORDS2.copied };
+  });
+}
+
 // core/application/SettingsServiceImpl.ts
 function countOf(text) {
   const n = Number(text);
   return text.trim() !== "" && Number.isFinite(n) && n >= 0 ? n : null;
 }
-var SECTION_ORDER = ["inbox", "now", "soon", "backlog", "done"];
+var SECTION_ORDER2 = ["inbox", "now", "soon", "backlog", "done"];
 var SOON_PART_ORDER = ["soonFar", "soonNear"];
 function sameName(name) {
   return name.trim().toLowerCase();
@@ -8677,7 +8777,7 @@ var SettingsServiceImpl = class {
     return {
       tasksFile: s.tasksFile,
       sections: s.sections,
-      sectionOrder: SECTION_ORDER,
+      sectionOrder: SECTION_ORDER2,
       soonSplit: s.soonSplit,
       soonPartOrder: SOON_PART_ORDER,
       markerOrder: MARKER_ORDER,
@@ -9386,6 +9486,12 @@ var AgentReads = class {
     }
     return { tasksFile, copies };
   }
+  /** The `claude://` link opening a new Claude Code dialog in the vault with `prompt` in its composer; `cut` when it was too long. */
+  claudeLink(prompt, vault) {
+    if (prompt.trim() === "") throw new AgentError("blank", "the prompt is blank: pipe the brief on the standard input");
+    const { link, cut } = this.s.promptLink(vault, prompt.trim());
+    return { link, ...cut && { cut: true } };
+  }
   /** The tasks file is there (`tasksFileMissing` without it), its refs made. */
   ready() {
     return this.needFile();
@@ -9715,6 +9821,7 @@ var HELP_COMMANDS = [
   { command: "meta sync [--limit N]", answers: "Jarvis's metadata brought up to the open tasks (Jarvis/meta.json): new titles registered (seen today), entries of titles no open task has removed; the tasks whose estimates are missing or stale (set for another step), at most N (15), in all's order; duplicates: titles two open tasks share, which get none" },
   { command: "meta set <ref> [--minutes N] [--energy low|medium|high] [--place home|computer|phone|city|anywhere] [--who max|agent] / meta set -", answers: "the next step's estimates on an open task (- reads a JSON list [{ task, minutes?, energy?, place?, who? }], one save)" },
   { command: "meta clear <ref>", answers: "the task's estimates gone, seen kept" },
+  { command: "claude-link", answers: "{ link, cut? }: the claude:// link that opens a new Claude Code dialog in this vault with the prompt read from the standard input; cut when the prompt was over the link's limit (shorten it and ask again)" },
   { command: "help", answers: "this" }
 ];
 var HELP_OPTIONS = [
@@ -10739,101 +10846,6 @@ function shownChange(before, after) {
     calendars: !same2(before.hiddenCalendars, after.hiddenCalendars) || before.workCalendarFile !== after.workCalendarFile || before.staleAfterMinutes !== after.staleAfterMinutes
   };
   return Object.values(change2).some(Boolean) ? change2 : null;
-}
-
-// core/application/discussInClaude.ts
-var CLAUDE_HANDOFFS = [{ id: "unstick", label: "Discuss in Claude", icon: "sparkles", command: "/unstick-tasks" }];
-var DISCUSS_COMMAND = CLAUDE_HANDOFFS[0].command;
-var PROMPT_LIMIT = 14e3;
-var WORDS2 = {
-  open: { id: "open", label: "Open in Claude", icon: "openFile" },
-  copy: { id: "copy", label: "Copy prompt", icon: "description" },
-  copied: "Prompt copied",
-  today: "Today"
-};
-var INDENT = "   ";
-var STEP_INDENT = "      ";
-var CUT = "…";
-var PLACE_ORDER = { inbox: 0, backlog: 1, soonFar: 2, soon: 3, soonNear: 4, now: 5, date: 6 };
-var SECTION_ORDER2 = ["inbox", "backlog", "soonFar", "soon", "soonNear", "now", "done"];
-function claudeLink(folder, prompt) {
-  return `claude://code/new?folder=${encodeURIComponent(folder)}&q=${encodeURIComponent(prompt)}`;
-}
-function whereOf(placement, places) {
-  if (placement.kind === "now") return WORDS2.today;
-  if (placement.kind === "date") return dayTitle(placement.date, "other", places.today);
-  return places.listName(placement.kind);
-}
-function byFile(a, b) {
-  const section = SECTION_ORDER2.indexOf(a.key.section) - SECTION_ORDER2.indexOf(b.key.section);
-  if (section !== 0) return section;
-  if (a.key.index !== b.key.index) return a.key.index - b.key.index;
-  const depth = Math.min(a.key.path.length, b.key.path.length);
-  for (let i = 0; i < depth; i++) if (a.key.path[i] !== b.key.path[i]) return a.key.path[i] - b.key.path[i];
-  return a.key.path.length - b.key.path.length;
-}
-function discussTasks(items, places) {
-  const open = items.filter((item2, i) => item2.open && items.findIndex((other) => other.id === item2.id) === i);
-  const kept = open.filter((item2) => !open.some((other) => other !== item2 && isUnder(item2.key, other.key)));
-  const placed2 = kept.map((item2) => ({ item: item2, placement: places.placement(item2) }));
-  placed2.sort((a, b) => {
-    const kind = PLACE_ORDER[a.placement.kind] - PLACE_ORDER[b.placement.kind];
-    if (kind !== 0) return kind;
-    const day = a.placement.kind === "date" && b.placement.kind === "date" ? a.placement.date < b.placement.date ? -1 : a.placement.date > b.placement.date ? 1 : 0 : 0;
-    return day !== 0 ? day : byFile(a.item, b.item);
-  });
-  return placed2.map(({ item: item2, placement }) => ({ item: item2, where: whereOf(placement, places) }));
-}
-function descriptionLines2(item2) {
-  return (item2.description ?? "").split("\n").filter((line) => line.trim() !== "");
-}
-function stepLines(item2, next, depth = 0) {
-  return item2.subtasks.flatMap((sub) => [`${STEP_INDENT}${"   ".repeat(depth)}- ${sub.title}${sub.id === next?.id ? " (next)" : ""}`, ...stepLines(sub, next, depth + 1)]);
-}
-function taskBlock(task, n, cut) {
-  const { item: item2 } = task;
-  const where = [task.where, ...item2.projects.map((p) => `project ${p.name}`)];
-  if (item2.labels.length > 0) where.push(`${item2.labels.length === 1 ? "label" : "labels"} ${item2.labels.map((l) => l.name).join(", ")}`);
-  const lines = [`${n}. ${item2.title}`, `${INDENT}Where: ${where.join(", ")}`];
-  if (item2.isSubtask && item2.parentText !== null) lines.push(`${INDENT}Part of: ${plainText(item2.parentText)}`);
-  const description = descriptionLines2(item2);
-  if (description.length > 0) {
-    const shown3 = cut && description.length > 1 ? [`${description[0]}${CUT}`] : description;
-    lines.push(`${INDENT}Description:`, ...shown3.map((line) => `${STEP_INDENT}${line}`));
-  }
-  const steps = stepLines(item2, item2.collapsed ? item2.card.step : null);
-  if (steps.length > 0) lines.push(`${INDENT}Subtasks:`, ...steps);
-  return lines.join("\n");
-}
-function moreLine(left) {
-  return `${CUT}and ${left} more ${left === 1 ? "task" : "tasks"}`;
-}
-function discussPrompt(tasks, limit = PROMPT_LIMIT, command = DISCUSS_COMMAND) {
-  const cut = tasks.map(() => false);
-  const text = (count) => {
-    const blocks = tasks.slice(0, count).map((task, i) => taskBlock(task, i + 1, cut[i]));
-    const more = count < tasks.length ? [moreLine(tasks.length - count)] : [];
-    return [`${command}
-`, ...blocks, ...more].join("\n");
-  };
-  let whole = text(tasks.length);
-  for (let i = tasks.length - 1; i >= 0 && whole.length > limit; i--) {
-    cut[i] = true;
-    whole = text(tasks.length);
-  }
-  for (let count = tasks.length - 1; count >= 1 && whole.length > limit; count--) whole = text(count);
-  return whole.length > limit ? `${whole.slice(0, limit - CUT.length)}${CUT}` : whole;
-}
-function menuHandoffs(items, places, host, handoffs = CLAUDE_HANDOFFS) {
-  if (host === null) return [];
-  const tasks = discussTasks(items, places);
-  if (tasks.length === 0) return [];
-  return handoffs.map(({ id, label, icon, command }) => {
-    const prompt = discussPrompt(tasks, PROMPT_LIMIT, command);
-    const link = host.folder === null ? null : claudeLink(host.folder, prompt);
-    const rows = link === null ? [WORDS2.copy] : [WORDS2.open, WORDS2.copy];
-    return { id, label, icon, prompt, link, rows, copied: WORDS2.copied };
-  });
 }
 
 // core/application/TimelineSpans.ts
@@ -13014,6 +13026,7 @@ function composeCore(ports) {
     conflictRules,
     readerOf,
     traceOf: descriptionTrace,
+    promptLink,
     titleKey,
     ...ports.agentMeta && { metaText: ports.agentMeta }
   });
@@ -13814,7 +13827,8 @@ var OTHERS = {
   apply: ["--dry-run", "--skip-stale"],
   undo: ["--dry-run"],
   journal: ["--limit"],
-  meta: ["--limit", "--minutes", "--energy", "--place", "--who", "--dry-run"]
+  meta: ["--limit", "--minutes", "--energy", "--place", "--who", "--dry-run"],
+  "claude-link": []
 };
 var PROGRAM_COMMANDS = [...Object.keys(OTHERS), ...Object.keys(WRITES)];
 var STEP_TEXTS = ["task", "as", "text", "to", "section", "under", "time", "day", "note", "status", "name", "markdown", "desc", "dialog", "result", "stopped"];
@@ -13889,6 +13903,9 @@ async function answer(program, p) {
       return program.undo(p.words[0], p.flags.has("--dry-run"));
     case "meta":
       return meta(program, p);
+    case "claude-link":
+      none(p);
+      return agent.claudeLink(await program.input("-"), program.vault);
     case "journal": {
       none(p);
       const limit = value("--limit");
@@ -14292,12 +14309,12 @@ var GitConflictFiles = class {
     }
   }
   batch(input) {
-    return new Promise((resolve) => {
+    return new Promise((resolve2) => {
       const child = spawn("git", ["-C", this.vault, "--no-optional-locks", "cat-file", "--batch"], { stdio: ["pipe", "pipe", "ignore"] });
       const chunks = [];
       child.stdout.on("data", (chunk) => chunks.push(chunk));
-      child.on("error", () => resolve(null));
-      child.on("close", (code) => resolve(code === 0 ? Buffer.concat(chunks) : null));
+      child.on("error", () => resolve2(null));
+      child.on("close", (code) => resolve2(code === 0 ? Buffer.concat(chunks) : null));
       child.stdin.on("error", () => void 0);
       child.stdin.end(input);
     });
@@ -14418,6 +14435,7 @@ async function composeProgram(host) {
     metaSync: (limit, dryRun) => meta2(dryRun, (writes, stored) => writes.metaSync(stored, limit)),
     metaSet: (asks, dryRun) => meta2(dryRun, (writes, stored) => writes.metaSet(stored, asks)),
     metaClear: (ref, dryRun) => meta2(dryRun, (writes, stored) => writes.metaClear(stored, ref)),
+    vault: resolve(host.vault),
     input: (source) => source === "-" ? (host.stdin ?? readStdin)() : readFile2(source, "utf8")
   };
 }

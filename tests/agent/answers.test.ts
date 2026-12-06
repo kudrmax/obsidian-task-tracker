@@ -359,7 +359,7 @@ describe("help and failures", () => {
 	it("help: the commands, the words, Max's labels in their order, and what the assistant's labels mean", async () => {
 		const { answer, code } = await run(makeVault(), ["help"]);
 		expect(code).toBe(0);
-		expect(answer.commands.map((c: { command: string }) => c.command.split(" ")[0])).toEqual(["today", "day", "week", "soon", "inbox", "backlog", "all", "projects", "project", "search", "task", "conflicts", "add", "rename", "first-step", "subtasks", "fold", "move", "time", "undate", "status", "section", "label", "assign", "describe", "note", "context", "trace", "apply", "undo", "journal", "meta", "meta", "meta", "help"]);
+		expect(answer.commands.map((c: { command: string }) => c.command.split(" ")[0])).toEqual(["today", "day", "week", "soon", "inbox", "backlog", "all", "projects", "project", "search", "task", "conflicts", "add", "rename", "first-step", "subtasks", "fold", "move", "time", "undate", "status", "section", "label", "assign", "describe", "note", "context", "trace", "apply", "undo", "journal", "meta", "meta", "meta", "claude-link", "help"]);
 		expect(answer.places.map((p: { place: string }) => p.place)).toEqual(["inbox", "backlog", "soon", "today", "day", "done"]);
 		expect(answer.places[4].means).toMatch(/never in Soon/);
 		expect(answer).not.toHaveProperty("priorities");

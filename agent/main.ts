@@ -23,6 +23,8 @@ export interface AgentProgram {
 	metaClear(ref: string, dryRun: boolean): Promise<WireMetaSet>;
 	/** The text of a file, or of the standard input for `-`. */
 	input(source: string): Promise<string>;
+	/** The vault the program runs in: where `claude-link` opens a dialog. */
+	readonly vault: string;
 }
 
 /** The program over the vault the options name. */
@@ -95,6 +97,7 @@ const OTHERS: Readonly<Record<string, readonly string[]>> = {
 	undo: ["--dry-run"],
 	journal: ["--limit"],
 	meta: ["--limit", "--minutes", "--energy", "--place", "--who", "--dry-run"],
+	"claude-link": [],
 };
 
 /** Every command the program runs: what `help` lists, and nothing else. */
@@ -177,6 +180,9 @@ async function answer(program: AgentProgram, p: Parsed): Promise<unknown> {
 			return program.undo(p.words[0], p.flags.has("--dry-run"));
 		case "meta":
 			return meta(program, p);
+		case "claude-link":
+			none(p);
+			return agent.claudeLink(await program.input("-"), program.vault);
 		case "journal": {
 			none(p);
 			const limit = value("--limit");

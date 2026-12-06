@@ -68,6 +68,16 @@ export function claudeLink(folder: string, prompt: string): string {
 	return `claude://code/new?folder=${encodeURIComponent(folder)}&q=${encodeURIComponent(prompt)}`;
 }
 
+/**
+ * A prompt of any text as a link opens it (an agent's brief for a new dialog): cut to `PROMPT_LIMIT` as Discuss in
+ * Claude's prompt is, `cut` saying so, and the link that opens a new Claude Code session in `folder` with it.
+ */
+export function promptLink(folder: string, prompt: string): { readonly link: string; readonly cut: boolean } {
+	const cut = prompt.length > PROMPT_LIMIT;
+	const kept = cut ? `${prompt.slice(0, PROMPT_LIMIT - CUT.length)}${CUT}` : prompt;
+	return { link: claudeLink(folder, kept), cut };
+}
+
 /** A place as Max sees it: a list by the name he gave it, Today, or a day's weekday and date. */
 function whereOf(placement: Placement, places: DiscussPlaces): string {
 	if (placement.kind === "now") return WORDS.today;

@@ -1,7 +1,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { AgentError } from "../core/application/agent/agentWire";
 import { AgentWrites } from "../core/application/agent/AgentWrites";
 import { type Core, composeCore } from "../core/application/composeCore";
@@ -156,6 +156,7 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 		metaSync: (limit, dryRun) => meta(dryRun, (writes, stored) => writes.metaSync(stored, limit)),
 		metaSet: (asks, dryRun) => meta(dryRun, (writes, stored) => writes.metaSet(stored, asks)),
 		metaClear: (ref, dryRun) => meta(dryRun, (writes, stored) => writes.metaClear(stored, ref)),
+		vault: resolve(host.vault),
 		input: (source) => (source === "-" ? (host.stdin ?? readStdin)() : readFile(source, "utf8")),
 	};
 }

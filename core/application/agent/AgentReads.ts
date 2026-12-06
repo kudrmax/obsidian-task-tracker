@@ -81,6 +81,8 @@ export interface AgentServices {
 	readonly traceOf: (description: string | null) => DescriptionTrace | null;
 	/** A title as an agent's memory compares it (`titleKey`). */
 	readonly titleKey: (title: string) => string;
+	/** The link opening a new Claude Code session in a folder with a prompt, cut as Discuss in Claude cuts it (`promptLink`). */
+	readonly promptLink: (folder: string, prompt: string) => { readonly link: string; readonly cut: boolean };
 	/** `Jarvis/meta.json` as stored, joined on the reads; none for the writes, which answer no metadata. */
 	readonly metaText?: () => Promise<string | null>;
 }
@@ -234,6 +236,13 @@ export class AgentReads {
 			if (text !== null) copies.push(await this.conflictCopy(copy, text, now));
 		}
 		return { tasksFile, copies };
+	}
+
+	/** The `claude://` link opening a new Claude Code dialog in the vault with `prompt` in its composer; `cut` when it was too long. */
+	claudeLink(prompt: string, vault: string): { readonly link: string; readonly cut?: true } {
+		if (prompt.trim() === "") throw new AgentError("blank", "the prompt is blank: pipe the brief on the standard input");
+		const { link, cut } = this.s.promptLink(vault, prompt.trim());
+		return { link, ...(cut && { cut: true as const }) };
 	}
 
 	/** The tasks file is there (`tasksFileMissing` without it), its refs made. */
@@ -596,6 +605,7 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{ command: "meta sync [--limit N]", answers: "Jarvis's metadata brought up to the open tasks (Jarvis/meta.json): new titles registered (seen today), entries of titles no open task has removed; the tasks whose estimates are missing or stale (set for another step), at most N (15), in all's order; duplicates: titles two open tasks share, which get none" },
 	{ command: "meta set <ref> [--minutes N] [--energy low|medium|high] [--place home|computer|phone|city|anywhere] [--who max|agent] / meta set -", answers: "the next step's estimates on an open task (- reads a JSON list [{ task, minutes?, energy?, place?, who? }], one save)" },
 	{ command: "meta clear <ref>", answers: "the task's estimates gone, seen kept" },
+	{ command: "claude-link", answers: "{ link, cut? }: the claude:// link that opens a new Claude Code dialog in this vault with the prompt read from the standard input; cut when the prompt was over the link's limit (shorten it and ask again)" },
 	{ command: "help", answers: "this" },
 ];
 
