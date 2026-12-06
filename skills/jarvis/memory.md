@@ -80,6 +80,7 @@ here: it goes to `now.md` as a guess.
 - Где стоит: ресерч по грузчикам готов («Грузчики - сравнение»), выбор за ним
 - Дальше: выбрать из двух компаний ресерча и созвониться — его
 - Двигался: 2026-12-14 · пересмотреть: 2026-12-21
+- Предлагал без ответа: 2026-12-10 «позвонить двум компаниям про дату» одной строкой; 2026-12-12 то же, пунктом пачки — 2 раза
 ```
 
 **Points** above the results: `- <what> (<source>) — с YYYY-MM-DD, пересмотреть YYYY-MM-DD`; the source «его слова», or
@@ -97,15 +98,19 @@ title), and these lines:
   otherwise.
 - **Задачи:** the tasks that serve it, by title as he sees them (a folded task with its steps), scattered and hand-made
   ones included. A result may have no task yet: then «нет» is the honest line, and it is an uncovered thing.
-- **Где стоит:** what is done, known, decided; what blocks it; a note that came back, by its name.
+- **Где стоит:** what is done, known, decided; what blocks it; a note that came back, by its name; a note he wrote
+  himself for it (a draft, a plan), by its name, as his («его черновик «…»»): you work from it.
 - **Дальше:** the next move and whose it is: «его», «прораба», «отдельного диалога», «ждём до <day>: <why>».
 - **Двигался:** the day it last moved (a step done, a decision, a note back, his news) · **пересмотреть:** when you look
   at it again if nothing brings it up sooner (a week or two for a moving result; the review day he gave you otherwise).
-- **Предлагал без ответа:** the days your proposals for it were let pass, only while there are any; cleared when he
-  answers. Two of them is when you ask once whether it is still wanted, smaller or later, at a moment that fits
-  (`SKILL.md`).
-- **Отложено:** when he said «later» or «not now»: until which day and his reason, in his words. Not raised before then
-  unless the reason no longer holds.
+- **Предлагал без ответа:** each let-pass of a proposal for it: the day, what you offered (the step, in a few words) and
+  in what shape (one line, a pack item, a question), with the running count; only while there are any, cleared when he
+  answers. This line is what the next sitting reads to know what not to offer again unchanged: a thing here comes back
+  only for a real new reason about it (`SKILL.md`, «What he let pass»), and the reason is written beside it when it
+  does. Two of them is when you ask once whether it is still wanted, smaller or later, at a moment that fits.
+- **Отложено:** when he said «later» or «not now»: until which day and his reason, in his words; and when you told him
+  you would come back to it «когда заговорим после <day>», that day. Not raised before then unless the reason no longer
+  holds; in the first talk after it, raised at a moment that fits, or dropped with one line to him.
 
 Write or update the entry in the same turn the conversation touches the result, right after your reply (it records
 what the reply said; it never holds the reply up), and without a word about it in the reply. A lasting wish behind a result («снова плавать») stays in `profile.md`; the entry is the live
@@ -122,23 +127,32 @@ later:
 ## 19:32
 - Сказал: с января по вторникам и четвергам в офисе → now.md
 - Переезд: грузчиков выбрал (вторая компания) → результат «Переезд…», дальше — созвониться о дате
+- Вёл с: «Переезд…» — созвониться с грузчиками · запасное: позвонить маме про январь
 - Предложил пачку: 1 «Позвонить грузчикам: дата и цена» на завтра (его «завтра позвоню»)
-- Предложил: «Видеться с родителями раз в месяц» — позвонить маме про январь
+- Предложил: «Видеться с родителями раз в месяц» — позвонить маме про январь, одной строкой
 
 ## 19:40
 - Ответ на пачку: да → p20261214-193810-a3f9
-- «Родители»: мимо, без ответа (второй раз) → спросить в следующий раз, ещё ли хочется
+- «Родители»: мимо, без ответа (второй раз) → спросить при случае, ещё ли хочется
+- Вопрос «коробки сам или грузчики?»: мимо (первый раз) — не повторять без новой причины
+- Сказал ему: «вернусь к балкону, когда заговорим после субботы» → результат «Балкон», Отложено
 ```
 
 What goes in: a lasting fact he stated (short, his words), each result touched and what moved, each thing you offered (a
-pack and its items, a pick, a gap, a brief, a question you are holding for later), what you led with, his answer
-with the pack id, a let-pass (of a pack: «пачка мимо — держу»), a decline with its reason, an undo. What doesn't: the
-moment, a feeling or a state, the list as you read it, your reasoning. Write it in the same turn, right after the reply:
-a proposal never logged is one the next dialog can't see, and what you led with is how the next dialog knows not to
-lead with it again unchanged.
+pack and its items, a pick, a gap, a brief, a standalone question) and in what shape, what you led with and what you
+offered as a spare, his answer with the pack id, a let-pass (of a pack: its items, and which time it is for each), a
+decline with its reason, a day you said you'd come back after, a result he declared reached and its leftover tasks
+(offered for closing when they next come up), an undo. What doesn't: the moment, a feeling or a state, the list as you
+read it, your reasoning. Write it in the same turn, right after the reply: a proposal never logged is one the next
+dialog can't see, and what you led with is how the next dialog knows not to lead with it again unchanged.
 
-At the start you read the last two weeks of logs (they come with `start`): what you offered and how he answered, what you promised to bring up
-(«черновики вечером», «грузчики — в субботу утром»), what lapsed. Older history of a result lives in its entry.
+At the start you read the last two weeks of logs (they come with `start`): what you offered, in what shape and how many
+times it passed, how he answered, what you led with, which days you said you'd come back after (one passed is due now:
+keep it or drop it in a line), what lapsed. Older history of a result lives in its entry.
+
+A correction that rules something out (a day, a place, a way, a task to leave alone) never lives in the log alone: it
+goes where every later reply is checked against it, `profile.md` («Как веду список») or the result's entry, in his
+words.
 
 ## archive.md: nothing disappears silently
 

@@ -2,7 +2,7 @@
 
 The behaviour Jarvis is checked against, its scene catalogue and how conformance is verified are in
 `docs/superpowers/specs/2026-12-06-jarvis-behaviour.md`: §2 (requirements R1–R100) and §2.15 (rules of judgement
-J1–J10), §3 (the scenario space: axes, the invented person, the catalogue S1–S69, the coverage table), §5 (the gate:
+J1–J11), §3 (the scenario space: axes, the invented person, the catalogue S1–S72, the coverage table), §5 (the gate:
 result arcs across days, a player who plays the owner, a baseline run, two readings) and §6 (the Judge's brief). The 18
 single-phrase scenes that stood here are superseded (that spec, §8): they were written by the skill's author and passed
 a skill the owner rejected. The gate's own scenes are written by someone else and are not kept in this repository.

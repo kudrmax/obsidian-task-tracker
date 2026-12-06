@@ -9,8 +9,9 @@ node $P today --brief
 ```
 
 It answers one JSON object; a failure is `{ "error": { "code", "message" } }`. `node $P help` lists every command,
-option and word. Read that skill's `SKILL.md` once for his words (places, «на четверг», nothing is overdue). Never parse
-or edit the tasks file, `Jarvis/meta.json` or `Jarvis/journal.json` yourself.
+option and word. That skill's own `SKILL.md` explains his words for places («на четверг», nothing is overdue): open it
+only when a word of his doesn't map to a place, never before the first answer. Never parse or edit the tasks file,
+`Jarvis/meta.json` or `Jarvis/journal.json` yourself.
 
 The program is the same on the Mac and wherever else the vault is reachable with a shell and Node. When there is no
 shell, or no Node, or the vault isn't there, say in one line that the vault can't be read from this dialog; don't send
@@ -68,6 +69,8 @@ node -e 'console.log((Date.parse(process.argv[2]) - Date.parse(process.argv[1]))
   conversation it comes with `start --done` (two weeks); what lies after the last log's day is new since you talked: steps he ticked by hand are steps done, and each moves a result.
 - `node $P task <ref>` for one task whole (description, every step, closed ones too); `search <text>` (matches the words
   literally: a topic is found by reading `all` for meaning); `project <name>`.
+- A note he wrote himself for a result (a draft, a plan) and pointed you to is linked to the result's task with
+  `node $P trace <ref> --result <note>`: your own work, no «да» needed, never reported.
 
 **A moment in the history is `{ after, by }`**, between two backups of the tasks file. Say it as it is: `after` null
 means it was already so in the first backup read, so «как минимум с <by>»; `by` null means it changed after the last
@@ -100,7 +103,9 @@ Everything that needs his «да» is shown as one numbered list at the end of t
   task on a time (first `{ "do": "time", "task": …, "time": "none" }` in the same item), a dated task under a task in
   Inbox or Backlog, a closed task. The core takes the nested task's projects off its line (a step's projects are its
   task's: give the result task its project on `add`) and opens a folded parent: `fold` it after, in the same item. Never
-  close tasks and recreate them as steps, and never leave the nesting to him by hand.
+  close tasks and recreate them as steps, and never leave the nesting to him by hand. A task of his that a new result
+  absorbs is nested (or is itself the result's task, renamed in the same item if the name must change): never set to
+  Won't do to tidy the structure.
 - **Taking a step out** is `lift`: `{ "do": "lift", "task": <step>, "to": <place>, "section"? }` puts it at the end of a
   list or a day, with its own steps; it takes its task's projects. A top-level task is moved with `move`, not lifted.
 - Titles and steps are plain words: a project, a label, a date or a time go in their options (`project`, `label`, `to`,
