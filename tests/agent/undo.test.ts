@@ -38,6 +38,18 @@ describe("undo <pack>", () => {
 		expect(tasksOf(vault)).toBe(WRITE_TASKS);
 	});
 
+	it("packs that touched adjacent lines undo newest first: the older first is undoConflict and writes nothing (Decision 35)", async () => {
+		const vault = makeVault({ tasks: WRITE_TASKS });
+		const first = (await run(vault, ["add", "Adjacent one"], at(1))).answer.pack;
+		const second = (await run(vault, ["add", "Adjacent two"], at(2))).answer.pack;
+		const before = snapshotOf(vault);
+		expect((await run(vault, ["undo", first], at(3))).answer.error).toMatchObject({ code: "undoConflict", pack: first });
+		expect(snapshotOf(vault)).toEqual(before);
+		expect((await run(vault, ["undo", second], at(4))).code).toBe(0);
+		expect((await run(vault, ["undo", first], at(5))).code).toBe(0);
+		expect(tasksOf(vault)).toBe(WRITE_TASKS);
+	});
+
 	it("a line of the pack changed since: undoConflict, the file (a pending tidy too) and the journal byte for byte", async () => {
 		const vault = makeVault({ tasks: WRITE_TASKS });
 		const { answer } = await run(vault, ["rename", await refOf(vault, "Sort photos"), "Sort all photos"]);
