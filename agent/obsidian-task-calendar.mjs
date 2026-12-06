@@ -14610,8 +14610,19 @@ async function readStdin() {
 function agentFor(clock, vault = DEFAULT_VAULT, more = {}) {
   return (options) => composeProgram({ vault: options.vault ?? vault, subprojects: options.subprojects, ...clock && { clock }, ...more });
 }
+var PINNED_NOW = "OBSIDIAN_TASK_CALENDAR_NOW";
+function clockOf3(pinned) {
+  if (pinned === void 0 || pinned === "") return void 0;
+  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(pinned);
+  const at = parts ? new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]), Number(parts[4]), Number(parts[5])) : null;
+  if (!parts || !at || at.getDate() !== Number(parts[3]) || at.getHours() !== Number(parts[4]) || at.getMinutes() !== Number(parts[5])) {
+    throw new AgentError("badArgument", `${PINNED_NOW} takes a local moment YYYY-MM-DDTHH:MM, not ${JSON.stringify(pinned)}`);
+  }
+  return { now: () => new Date(at) };
+}
 async function start(argv = process.argv.slice(2)) {
-  const { text, code } = await runProgram(argv, agentFor(void 0, vaultOf(process.argv[1])));
+  const vault = vaultOf(process.argv[1]);
+  const { text, code } = await runProgram(argv, (options) => agentFor(clockOf3(process.env[PINNED_NOW]), vault)(options));
   process.stdout.write(`${text}
 `);
   process.exitCode = code;

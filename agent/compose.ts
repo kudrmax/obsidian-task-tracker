@@ -199,9 +199,24 @@ export function agentFor(clock?: Clock, vault: string = DEFAULT_VAULT, more: Pic
 	return (options) => composeProgram({ vault: options.vault ?? vault, subprojects: options.subprojects, ...(clock && { clock }), ...more });
 }
 
+/** The variable that pins the program's clock to one moment: a quality-gate scene (`tests/jarvis/fixture.mjs`), never set in Max's use. */
+export const PINNED_NOW = "OBSIDIAN_TASK_CALENDAR_NOW";
+
+/** The clock of a run: the system's, or the local moment `YYYY-MM-DDTHH:MM` the variable pins, standing still for the whole run. */
+export function clockOf(pinned: string | undefined): Clock | undefined {
+	if (pinned === undefined || pinned === "") return undefined;
+	const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(pinned);
+	const at = parts ? new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]), Number(parts[4]), Number(parts[5])) : null;
+	if (!parts || !at || at.getDate() !== Number(parts[3]) || at.getHours() !== Number(parts[4]) || at.getMinutes() !== Number(parts[5])) {
+		throw new AgentError("badArgument", `${PINNED_NOW} takes a local moment YYYY-MM-DDTHH:MM, not ${JSON.stringify(pinned)}`);
+	}
+	return { now: () => new Date(at) };
+}
+
 /** The program run on Node: the command line's answer on stdout, its code as the exit code. */
 export async function start(argv: readonly string[] = process.argv.slice(2)): Promise<void> {
-	const { text, code } = await runProgram(argv, agentFor(undefined, vaultOf(process.argv[1])));
+	const vault = vaultOf(process.argv[1]);
+	const { text, code } = await runProgram(argv, (options) => agentFor(clockOf(process.env[PINNED_NOW]), vault)(options));
 	process.stdout.write(`${text}\n`);
 	process.exitCode = code;
 }
