@@ -187,6 +187,11 @@ describe("the guard itself", () => {
 		expect(found).toEqual([]);
 	});
 
+	it("deletes nothing: the program's writes call no remove of a task, a section or a project (Jarvis spec, guard c)", () => {
+		const text = withoutComments(readFileSync(join(ROOT, "core/application/agent/AgentWrites.ts"), "utf8"));
+		expect(text.match(/\.(?:remove|removeAll|removeGroup|deleteProject)\s*\(/g)).toBeNull();
+	});
+
 	it("keeps the agents' program a frontend: its answers and its argv read the contract alone", () => {
 		expect(MAY_IMPORT.agentMain("core/application/composeCore.ts")).toBe(false);
 		expect(MAY_IMPORT.agentMain("core/application/agent/AgentReads.ts")).toBe(false);

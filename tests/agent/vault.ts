@@ -109,8 +109,8 @@ export function snapshotOf(vault: string): Record<string, string> {
 }
 
 /** The program's answer to a command line over `vault` at `now`: its JSON, read back, and its exit code. `stdin`: what `-` reads. */
-export async function run(vault: string, argv: readonly string[], now: Date = NOW, more: { readonly stdin?: string; readonly replace?: Replace } = {}): Promise<{ readonly answer: any; readonly code: number }> {
-	const { text, code } = await runProgram([...argv, "--vault", vault], agentFor(clockAt(now), undefined, { ...(more.stdin !== undefined && { stdin: async () => more.stdin! }), ...(more.replace && { replace: more.replace }) }));
+export async function run(vault: string, argv: readonly string[], now: Date = NOW, more: { readonly stdin?: string; readonly replace?: Replace; readonly beforeCommit?: () => Promise<void> } = {}): Promise<{ readonly answer: any; readonly code: number }> {
+	const { text, code } = await runProgram([...argv, "--vault", vault], agentFor(clockAt(now), undefined, { ...(more.stdin !== undefined && { stdin: async () => more.stdin! }), ...(more.replace && { replace: more.replace }), ...(more.beforeCommit && { beforeCommit: more.beforeCommit }) }));
 	return { answer: JSON.parse(text), code };
 }
 

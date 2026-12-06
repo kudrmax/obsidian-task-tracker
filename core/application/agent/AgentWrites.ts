@@ -90,9 +90,8 @@ export class AgentWrites {
 
 	/** A pack of steps (a single command is a pack of one): what each did, the journal with it, the titles it moved. */
 	async apply(steps: readonly WriteStep[], run: PackRun, journal: Journal | null): Promise<WriteOutcome<WirePackAnswer>> {
-		await this.needFile();
-		this.checkShape(steps);
 		const tidied = await this.tidy();
+		this.checkShape(steps);
 		const named = new Map<number, { task?: Named; under?: Named }>();
 		const skipped = new Map<number, WireSkipped>();
 		for (const [i, step] of steps.entries()) {
@@ -139,7 +138,6 @@ export class AgentWrites {
 	 * that pack's step as its one step to undo (`packToUndo`). A line of it changed since: `undoConflict`, nothing written.
 	 */
 	async undo(pack: JournalPack, journal: Journal, dryRun: boolean): Promise<WriteOutcome<WireUndoAnswer>> {
-		await this.needFile();
 		const tidied = await this.tidy();
 		const outcome = await this.s.undo.undo();
 		if (outcome !== "done") throw new AgentError("undoConflict", "a line the pack wrote, or one beside it, changed since (by hand, Sync or a later pack): nothing was taken back; propose the reverse as a new pack", undefined, undefined, { pack: pack.id, items: pack.items });
@@ -174,13 +172,13 @@ export class AgentWrites {
 		return parsed;
 	}
 
-	private needFile(): Promise<void> {
-		return this.s.reads.ready();
-	}
-
-	/** Today's tidy written first, outside the pack's step, as the plugin does: whether it changed the file. */
+	/**
+	 * The tasks file there (`tasksFileMissing` without it) and today's tidy written first, outside the pack's step, as the
+	 * plugin does (every read tidies too): whether it changed the file.
+	 */
 	private async tidy(): Promise<boolean> {
 		const before = await this.s.text();
+		await this.s.reads.ready();
 		await this.s.tasks.normalize();
 		return (await this.s.text()) !== before;
 	}

@@ -3,57 +3,13 @@ import type { TaskItem, TaskKey, TaskService } from "../../core/application/cont
 import { settingsFrom } from "../../core/settings";
 import { memoryCore } from "../../obsidian/memoryCore";
 import { makeVault, NOW, run, SETTINGS, T, tasksOf } from "./vault";
+import { WRITE_TASKS } from "./writeFixture";
 
 /**
  * Every write command (Jarvis spec, «Commands»): the file the program writes equals, byte for byte, the file the named
  * `TaskService` method writes over the same text at the same clock, and the answer says what changed.
  */
 
-export const WRITE_TASKS = [
-	"## Inbox",
-	"",
-	"- [ ] Sort photos",
-	"#### Ideas",
-	"- [ ] Try a new recipe",
-	"",
-	"## Projects",
-	"",
-	"- Дом",
-	"- Учёба",
-	"- Архив 🗃️",
-	"\t- Старое",
-	"",
-	"## Now",
-	"",
-	"- [ ] Call the plumber 🗂️ Дом #label/Focus",
-	"- [/] Write the essay 🗂️ Учёба",
-	"\tPlain note",
-	"\t- Диалоги:",
-	"\t\t- claude://one",
-	"\t- Остановился: the intro",
-	"\t- Контекст: from the teacher",
-	"- [ ] Plan the trip 📁",
-	"\t- [ ] Pick dates",
-	"\t- [ ] Book hotel",
-	"- [ ] Water plants 📅 2026-11-18 🔁 every 3 days",
-	"- [ ] Read [[Course notes|the notes]]",
-	"",
-	"## Soon",
-	"",
-	"- [ ] Buy a gift",
-	"- [ ] Dentist 📅 2026-11-20",
-	"#### Errands",
-	"- [ ] Return the book",
-	"",
-	"## Backlog",
-	"",
-	"- [ ] Learn the guitar",
-	"",
-	"## Done",
-	"",
-	"- [x] Old thing",
-	"",
-].join("\n");
 
 type Wired = { readonly ref: string; readonly title: string; readonly nextStep?: { readonly ref: string }; readonly descHash?: string };
 

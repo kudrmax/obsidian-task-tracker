@@ -20,6 +20,8 @@ export interface AgentHost {
 	readonly replace?: Replace;
 	/** What `-` reads: the standard input; a test's text. */
 	readonly stdin?: () => Promise<string>;
+	/** The moment between a write's run and its commit: nothing on Node; a test changes the disk there, as Sync may. */
+	readonly beforeCommit?: () => Promise<void>;
 }
 
 /** The vault the program reads when none is named and it sits in no vault. */
@@ -98,6 +100,7 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 			const compose = (history?: UndoState) => coreOver(host, settings, tasksPath, (file = new VaultTaskFile(path, host.replace ?? renameReplace)), history);
 			const outcome = await work(compose, journal);
 			if (dryRun || file === null) return outcome.answer;
+			await host.beforeCommit?.();
 			if ((await (file as VaultTaskFile).commit()) === "stale") continue;
 			if (outcome.journal !== null) await journalFile.write(`${JSON.stringify(outcome.journal, null, "\t")}\n`);
 			return outcome.answer;
@@ -131,7 +134,7 @@ async function readStdin(): Promise<string> {
 }
 
 /** The program's composition for the options a command line gives. */
-export function agentFor(clock?: Clock, vault: string = DEFAULT_VAULT, more: Pick<AgentHost, "replace" | "stdin"> = {}): (options: ProgramOptions) => Promise<AgentProgram> {
+export function agentFor(clock?: Clock, vault: string = DEFAULT_VAULT, more: Pick<AgentHost, "replace" | "stdin" | "beforeCommit"> = {}): (options: ProgramOptions) => Promise<AgentProgram> {
 	return (options) => composeProgram({ vault: options.vault ?? vault, subprojects: options.subprojects, ...(clock && { clock }), ...more });
 }
 

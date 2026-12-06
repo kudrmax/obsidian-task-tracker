@@ -6661,9 +6661,8 @@ var AgentWrites = class {
   }
   /** A pack of steps (a single command is a pack of one): what each did, the journal with it, the titles it moved. */
   async apply(steps, run2, journal) {
-    await this.needFile();
-    this.checkShape(steps);
     const tidied = await this.tidy();
+    this.checkShape(steps);
     const named = /* @__PURE__ */ new Map();
     const skipped = /* @__PURE__ */ new Map();
     for (const [i, step] of steps.entries()) {
@@ -6709,7 +6708,6 @@ var AgentWrites = class {
    * that pack's step as its one step to undo (`packToUndo`). A line of it changed since: `undoConflict`, nothing written.
    */
   async undo(pack, journal, dryRun) {
-    await this.needFile();
     const tidied = await this.tidy();
     const outcome = await this.s.undo.undo();
     if (outcome !== "done") throw new AgentError("undoConflict", "a line the pack wrote, or one beside it, changed since (by hand, Sync or a later pack): nothing was taken back; propose the reverse as a new pack", void 0, void 0, { pack: pack.id, items: pack.items });
@@ -6740,12 +6738,13 @@ var AgentWrites = class {
     if (parsed?.version !== 1 || !Array.isArray(parsed.packs)) throw new Error("not a journal");
     return parsed;
   }
-  needFile() {
-    return this.s.reads.ready();
-  }
-  /** Today's tidy written first, outside the pack's step, as the plugin does: whether it changed the file. */
+  /**
+   * The tasks file there (`tasksFileMissing` without it) and today's tidy written first, outside the pack's step, as the
+   * plugin does (every read tidies too): whether it changed the file.
+   */
   async tidy() {
     const before = await this.s.text();
+    await this.s.reads.ready();
     await this.s.tasks.normalize();
     return await this.s.text() !== before;
   }
@@ -14100,6 +14099,7 @@ async function composeProgram(host) {
       const compose = (history) => coreOver(host, settings, tasksPath, file = new VaultTaskFile(path, host.replace ?? renameReplace), history);
       const outcome = await work(compose, journal);
       if (dryRun || file === null) return outcome.answer;
+      await host.beforeCommit?.();
       if (await file.commit() === "stale") continue;
       if (outcome.journal !== null) await journalFile.write(`${JSON.stringify(outcome.journal, null, "	")}
 `);
