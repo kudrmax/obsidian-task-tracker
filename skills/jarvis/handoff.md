@@ -10,6 +10,10 @@ with it. The result comes back through the vault skill `work-on-task-with-agent`
 - Max asks: «сделай за меня ресерч по …», «подготовь сравнение …», «набросай черновик …».
 - You see a step that is an agent's (`meta.who: agent`, or a step like «Ресерч: …», «Сравнить …»): offer it in one line
   («Это может сделать отдельный диалог: написать ТЗ и открыть?»), and write the brief after his «да».
+- The step you offer him for now is a talk with Claude («Обсудить с Claude …», «Разобрать с Claude …»): offer in the
+  same line to open that dialog with the task's material already in it («Открыть диалог, где уже лежат твои заметки по
+  ней?»). The brief is then a starting point for his talk: «Что сделать» says what to think through with him, not a
+  result to produce alone; the result note and the trace stay as below.
 - Never for anything that spends money, writes to people or touches the calendar: the brief forbids it too.
 
 ## The task first

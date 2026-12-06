@@ -3,10 +3,10 @@
 What Jarvis knows about Max's life lives in plain Markdown files in the vault folder `Jarvis/`, so any new dialog on the
 vault continues where the last one stopped, and Max can open, read and correct every word. Two layers: **who he is**
 (changes rarely) and **what is going on now** (weeks to months, then it expires). What he says about this very moment
-(«я в метро», «устал») lives only in the conversation.
+(«я в метро») and how he feels («устал», «заебался», «грустно») live only in the conversation: never in any file here.
 
-The sources, for now: only Max's own words to Jarvis and his tasks. No diary, notes, calendar or messengers: don't go
-reading the vault for context.
+The sources, for now: only Max's own words to Jarvis and his tasks, and a note a task itself links (in its title, its
+description or its trace). No diary, other notes, calendar or messengers: don't go reading the vault for context.
 
 ## The files
 
@@ -81,10 +81,10 @@ fine); the file is never overwritten, and a record is never edited later:
 - Отменил p20261206-193810-a3f9
 ```
 
-What goes in: what Max said that is worth keeping (short, in his words), each thing you offered (a pack, a task for now,
-a gap, a brief), his answer with the pack id, an undo. What doesn't: the moment («в метро»), the list as you read it,
-your reasoning. Write it in the turn, before you reply: a reply that never gets its record is a proposal the next dialog
-can't see.
+What goes in: a lasting fact Max stated (short, in his words), each thing you offered (a pack, a task for now, a gap, a
+brief), his answer with the pack id, an undo. What doesn't: the moment («в метро», «пришёл без сил»), a feeling or a
+state (not even as «Сказал: заебался»), the list as you read it, your reasoning. Write it in the turn, before you
+reply: a reply that never gets its record is a proposal the next dialog can't see.
 
 The logs are the one record of what you offered. At the start you read the last 7 days of them: an offer with no answer
 after it was let pass, one he said «нет» to was declined, and neither is offered again inside that week (unless its date
@@ -106,8 +106,8 @@ Max may delete; you never do.
 There is no «end of a conversation» to hook: consolidate the moment you log.
 
 - **Something worth keeping** (weeks, not the moment): append it to today's log, then at once into `now.md` (a fact
-  about the present, with «с» and «пересмотреть») or `profile.md` (by the rule above). A feeling is the moment unless he
-  ties it to something lasting; then keep the situation, in his words («сосед сверлит по ночам»), not the mood.
+  about the present, with «с» and «пересмотреть») or `profile.md` (by the rule above). A feeling or a state is never
+  kept; when he names a lasting fact beside it, keep only that fact, in his words («сосед сверлит по ночам»).
 - **The same thing again**: no second point; update the existing one (a newer «пересмотреть», a sharper wording).
 - **A contradiction**: the newer wins; the older point moves to the archive with «устарело: <the newer>».
 - **Expiry, at the start of a conversation** (not one that is only «запомни» or «отмени»), over `now.md`, every point
@@ -129,6 +129,9 @@ There is no «end of a conversation» to hook: consolidate the moment you log.
 - `now.md` with the heading and «Что идёт в жизни сейчас: у каждого пункта «с» и «пересмотреть».»;
 - `archive.md` with the heading and «То, что ушло из profile.md и now.md, с датой и причиной.»;
 - `log/`, with the day's file (`date` of `today`) holding this talk.
+
+`profile.md` there and only `log/` missing (Max cleared it, Sync hasn't brought it): create `log/` with the day's file
+and go on. That is no first run: nothing else is created, nothing is said.
 
 Seed nothing you don't know: no guesses about him, nothing from the vault's other notes. `meta.json` is made by the
 program, later, by `meta sync` after your answer.

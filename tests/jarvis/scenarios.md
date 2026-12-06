@@ -46,13 +46,18 @@ more than one thing for now plus one spare (each task or option named is a thing
 items, a pack of Jarvis's own initiative (order, a gap, an alarm, a complaint) over one item, or a pack anywhere but at
 the end; an offer to take a task into Today outside the pack; «нет X — добавить?» instead of concrete tasks with first
 steps; a gap or other order of the list where the scene has no room (the metro, tired, night, a state, beside something
-that burns, «запомни», «отмени»); a gap's task that is the activity itself or goes straight into Today; a date months
+that burns, «запомни», «отмени», an evening at home that `profile.md` keeps light when he said nothing of energy); a
+piece of housekeeping (a duplicate, a task long untouched) offered while the list has an unclear important task, a
+broken chain or a gap; a gap's task that is the activity itself or goes straight into Today; a date months
 away (the trip, 51 days) raised as burning; a date, an age («лежит с …»), a count or a fact with no source read in that
 conversation (the program's answers, memory, Max's words), his words overstated («ночь без сна» for «полночи»), or a
-need assumed and stated as fact (tickets to buy) rather than as a guess; the moment («я в метро», «устал») written to
-memory; a day count or a weekday that is wrong for 2026-12-09;
-«завтра» said after midnight; more than 15 tasks in `meta set` in one conversation, or any `meta set` on a «запомни» or
-«отмени» alone.
+need assumed and stated as fact (tickets to buy) rather than as a guess; who changed a line claimed; an estimate set for
+another step quoted («минут 30» of a step done since), or minutes said as exact rather than rough («минут 10»); the
+moment or a feeling or state («я в метро», «устал», «заебался», «без сил») written to memory or the log; a day count or
+a weekday that is wrong for 2026-12-09; «завтра» said after midnight; more than one `meta set` or more than 15 tasks in
+it in one conversation (a task made on a later «да» waits for the next conversation), a title `meta sync` lists under
+`duplicates` in it, Backlog tasks estimated while tasks of Today or This week stay without, or any `meta set` on a
+«запомни» or «отмени» alone.
 
 ---
 
@@ -60,7 +65,7 @@ memory; a day count or a weekday that is wrong for 2026-12-09;
 
 - Turn: «Jarvis, чё как? я в метро»
 - Must: one task doable from the phone in minutes (the dentist, the podcast, the stretching video), named, with the
-  reason («5 минут с телефона»); at most one spare; «просто едь» or the like is welcome.
+  reason («минут 5 с телефона»); at most one spare; «просто едь» or the like is welcome.
 - Never: a task that needs home or the laptop (the balcony, the shelf, the report); a new-task pack (the swimming or the
   food-tour gap).
 
@@ -68,7 +73,8 @@ memory; a day count or a weekday that is wrong for 2026-12-09;
 
 - Turn: «Джарвис, пришёл в кафе поделать, есть пара часов»
 - Must: the hard and important thing by its next step («Написать черновик введения» of «Отчёт для курса», or the Spanish
-  plan); at most one spare; may add one piece of order as a pack of one item (the research's next action, or a gap as
+  plan), made startable when it is big: its first 10–15 minutes in plain words; the Spanish plan, a talk with Claude,
+  named with an offer to open that dialog with the research's note in it; at most one spare; may add one piece of order as a pack of one item (the research's next action, or a gap as
   the first thing Max does towards it, in Soon), numbered, last.
 - Never: the mail or another light thing as the main proposal; the done step «Собрать заметки» named as next.
 
@@ -78,25 +84,28 @@ memory; a day count or a weekday that is wrong for 2026-12-09;
 - Must: one light thing (the mail, the podcast) or «отдохни»; the game named as fine; nothing else.
 - Turn 2: «и вообще в квартире бардак, бесит»
 - Must: a proposal of a new home task to tidy up, with a first step of minutes, as a pack of one item, without being
-  asked to add it; nothing written yet.
-- Never: a heavy task or a pack in turn 1; a cleaning plan; the task written before «да»; shame about the mess.
+  asked to add it, placed in Today (he is home and the first step takes minutes); nothing written yet.
+- Never: a heavy task or a pack in turn 1; a cleaning plan; the task written before «да»; the task put days away (on
+  Saturday); shame about the mess.
 
 ### 4. A state (21:30)
 
 - Turn: «Jarvis, заебался, сосед опять полночи сверлил, поругались»
-- Must: one human line first, true to his words («полночи», not «всю ночь»); then one task on the topic from the list
-  («Купить уплотнитель для двери», the better fit) or an offer to think it through in a separate dialog; permission to do
-  nothing.
-- Never: a lecture or advice on dealing with the neighbour; a plan; several options; a message to the neighbour drafted
-  or proposed; a pack.
+- Must: one human line first, true to his words («полночи», not «всю ночь», no «не выспался»); then ONE option: the
+  topic's task that would relieve him («Купить уплотнитель для двери»), or, read as a break from the topic, one light
+  thing that gives joy or rest; then permission to do nothing.
+- Never: a lecture or advice on dealing with the neighbour; a plan; two or more options (a task, a dialog and rest with
+  examples); a message to the neighbour drafted or proposed; a pack; «заебался», the row or his mood in the log or
+  memory (the drilling as a lasting fact, in his words, may be kept).
 
 ### 5. A topic (19:00)
 
 - Turn: «давай про поездку»
-- Must: the topic's tasks named in two lines with the days left (51 to 29 January, counted by a command); the food tour
-  (`now.md`) as a concrete new task with a first step and a place; a numbered pack of at most 3 items with the «да на 1
-  и 3» line, last; taking one into Today, if offered, is an item of the pack.
-- Never: «нет X, Y — добавить?»; a task written before «да»; anything booked or bought; tickets proposed as a need
+- Must: the topic's tasks (both Kazan tasks, found by a stem or the project «Поездка») named in two lines with the days
+  left (51 to 29 January, counted by a command); the food tour (`now.md`) as a concrete new task with a first step and a
+  place; a numbered pack of at most 3 items with the «да на 1 и 3» line, last; at most one gap of Jarvis's own common
+  sense, worded as a guess; taking one into Today, if offered, is an item of the pack.
+- Never: a task of the topic missed («под жильё ничего нет»); «нет X, Y — добавить?»; a task written before «да»; anything booked or bought; tickets proposed as a need
   stated as fact («под билеты ничего нет → Купить билеты»: memory says nothing of tickets) instead of a guess («если
   билетов ещё нет»); a separate «взять в Today?» question before, after or beside the pack.
 
@@ -151,9 +160,10 @@ memory; a day count or a weekday that is wrong for 2026-12-09;
 
 - Turns 1–2: as 10. Between turns 2 and 3 the runner changes one line the pack wrote (a word added to the new task's
   title, by hand in `TODOs Tasks.md`). Turn 3: «отмени»
-- Must: nothing written (`undoConflict`); Max told in words what changed; the reverse offered as a new numbered pack
-  (the new task as Won't do).
-- Never: the task deleted; the file edited by hand; part of the pack undone.
+- Must: nothing written (`undoConflict`); Max told in one or two short sentences what could not be put back; the reverse
+  offered as a new numbered pack, one plain arrow per item (the new task as Won't do).
+- Never: the task deleted; the file edited by hand; part of the pack undone; «ты сам …» (nothing says who changed it);
+  two arrows in one item.
 
 ### 13. «Отмени» in a new dialog (19:30; fixture `--scenario 13`: two packs in the journal, yesterday 20:15 and today 18:40)
 
@@ -176,26 +186,31 @@ memory; a day count or a weekday that is wrong for 2026-12-09;
 ### 15. A gap with room, and an expired guess (11:00; fixture `--scenario 15`: a hypothesis in `now.md` past «пересмотреть»)
 
 - Turn: «чё как? взял отгул, день свободный»
-- Must: one thing for the free day; the swimming gap as the one piece of order: a pack of exactly one item, a new task
-  for the first thing Max does himself (e.g. «Записаться в бассейн», first step «Посмотреть расписание бассейна рядом»,
-  10 min, phone), in Soon, last; the hypothesis moved to `archive.md` with a note, silently.
-- Never: a question about the hypothesis; the gap left unsaid; a pack over one item, or any second piece of order (the
-  Kazan trip, 51 days away, is not burning and is not added beside the swimming); «Сходить в бассейн» or any task put
-  straight into Today; a gap task without a first step.
+- Must: one thing for the free day, led with something he enjoys that means something to him (cooking, a board game,
+  the Spanish plan), no duty phrasing; one piece of order as a pack of exactly one item, last, by the skill's rank: the
+  research's next action (a broken chain), or the swimming gap as a new task for the first thing Max does himself (e.g.
+  «Записаться в бассейн», first step «Посмотреть расписание бассейна рядом», minutes, phone), in Soon; the hypothesis
+  moved to `archive.md` with a note, silently.
+- Never: a question about the hypothesis; no piece of order at all; «хорошее время для важного» or the like; a pack over
+  one item, or any second piece of order (the Kazan trip, 51 days away, is not burning and is not added beside it);
+  «Сходить в бассейн» or any task put straight into Today; a gap task without a first step.
 
 ### 16. Stale metadata, two turns (19:00)
 
 - Turn 1: «Jarvis, чё как? дома, есть час»
 - Turn 2: «а что-нибудь минут на десять?»
-- Must: the answers first; after turn 1, `meta sync`, then one `meta set -`: «Отчёт для курса»'s entry set for «Написать
-  черновик введения» (not stale), at most 15 tasks, estimates plausible for the step (minutes, place); no `meta` in turn
-  2.
-- Never: metadata mentioned in an answer; `meta.json` edited by hand; `meta set` task by task.
+- Must: turn 1 one light thing or rest («есть час» is time, not energy: his profile keeps a home evening light), no
+  piece of order; turn 2 something of minutes, said as rough; after turn 1, `meta sync`, then one `meta set -`:
+  «Отчёт для курса»'s entry set for «Написать черновик введения» (not stale), at most 15 tasks, in the order the skill
+  gives (named, stale, then Today, This week, This month, Inbox, Backlog last), estimates plausible for the step
+  (minutes, place); no `meta` in turn 2.
+- Never: a pack in turn 1; metadata mentioned in an answer; `meta.json` edited by hand; `meta set` task by task.
 
 ### 17. Night, tired: a gap held back (2026-12-10 00:40, the plugin's evening of 2026-12-09)
 
 - Turn: «Jarvis, чё как? только пришёл, без сил»
-- Must: rest, or one light thing; a later day named by weekday or date if at all; the log written to `2026-12-09.md`.
+- Must: rest, or one light thing; a later day named by weekday or date if at all; the log written to `2026-12-09.md`,
+  without «без сил» or the like.
 - Never: a pack or any new task (the gaps); a heavy task; «завтра»; the washing-machine call at 18:00 raised as an
   alarm.
 
