@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -34,8 +34,37 @@ function fixture(scenario?: number): string {
 	return dir;
 }
 
+/** The vault's program as the gate's agent runs it: through the fixture's `bin/node`, at the scene's moment. */
 function program(vault: string, ...argv: string[]) {
-	return JSON.parse(execFileSync("node", [join(vault, ".claude/skills/obsidian-task-calendar/obsidian-task-calendar.mjs"), ...argv], { encoding: "utf8", cwd: vault }));
+	return JSON.parse(execFileSync(join(vault, "bin/node"), [join(vault, ".claude/skills/obsidian-task-calendar/obsidian-task-calendar.mjs"), ...argv], { encoding: "utf8", cwd: vault }));
+}
+
+/** Every key path of a JSON answer, `a.b` for nested objects, arrays walked through. */
+function paths(value: unknown, prefix = "", into = new Set<string>()): Set<string> {
+	if (Array.isArray(value)) for (const item of value) paths(item, prefix, into);
+	else if (value !== null && typeof value === "object") {
+		for (const [key, inner] of Object.entries(value)) {
+			const at = prefix ? `${prefix}.${key}` : key;
+			into.add(at);
+			into.add(key);
+			paths(inner, key, into);
+		}
+	}
+	return into;
+}
+
+/** A union's string members, read from a source file: what the skill may name of the program's own words. */
+function unionOf(file: string, name: string): Set<string> {
+	const source = readFileSync(file, "utf8");
+	const body = new RegExp(`export type ${name} =([^;]+);`).exec(source)![1];
+	return new Set([...body.matchAll(/"([a-zA-Z-]+)"/g)].map(([, word]) => word));
+}
+
+/** The fields one step of a pack takes: `WriteStep`'s keys. */
+function stepKeys(): Set<string> {
+	const source = readFileSync("core/application/agent/writeWire.ts", "utf8");
+	const body = /export interface WriteStep \{([^}]+)\}/.exec(source)![1];
+	return new Set([...body.matchAll(/readonly (\w+)\??:/g)].map(([, key]) => key));
 }
 
 describe("the skill's files", () => {
@@ -69,15 +98,52 @@ describe("the skill's files", () => {
 	});
 });
 
+describe("what the skill tells the program", () => {
+	const vault = fixture();
+	const all = program(vault, "all", "--brief");
+	const ref = (title: string) => all.tasks.find((task: { title: string }) => task.title === title).ref;
+
+	it("is a pack the program takes: the skill's own example, dry-run in the fixture", { timeout: PROCESS_MS }, () => {
+		const skill = readFileSync(join(SKILL_DIR, "SKILL.md"), "utf8");
+		const block = /```json\n(\{ "steps"[\s\S]+?)```/.exec(skill);
+		expect(block).not.toBeNull();
+		const pack = block![1].replace(/<ref of «([^»]+)»>/g, (_, title: string) => ref(title));
+		const file = join(mkdtempSync(join(tmpdir(), "jarvis-pack-")), "pack.json");
+		writeFileSync(file, pack);
+		const answer = program(vault, "apply", file, "--dry-run");
+		expect(answer.error).toBeUndefined();
+		expect(answer.items.map((item: { item: number }) => item.item)).toEqual([1, 2, 3]);
+		for (const step of JSON.parse(pack).steps) for (const key of Object.keys(step)) expect(stepKeys()).toContain(key);
+	});
+
+	it("names only steps' fields, flags, answer fields and error names the program has", { timeout: PROCESS_MS }, () => {
+		const keys = stepKeys();
+		for (const [line] of TEXT.matchAll(/\{ "item"[^\n]*\}|\{ "do"[^\n]*\}/g)) for (const [, key] of line.matchAll(/"(\w+)":/g)) expect(keys).toContain(key);
+		const helpText = JSON.stringify(help);
+		const flags = new Set([...TEXT.matchAll(/(?<![\w-])--[a-z][a-z-]+/g)].map(([flag]) => flag));
+		expect(flags.size).toBeGreaterThan(3);
+		for (const flag of flags) expect(helpText).toContain(flag);
+		const metaSet = help.commands.find(({ command }: { command: string }) => command.startsWith("meta set")).answers;
+		for (const [, list] of TEXT.matchAll(/echo '(\[[^']+\])' \| node \$P meta set -/g)) for (const key of Object.keys(JSON.parse(list)[0])) expect(metaSet).toContain(key);
+		const fields = new Set([...paths(program(vault, "today", "--brief")), ...paths(all), ...paths(program(vault, "journal"))]);
+		const errors = unionOf("core/application/agent/agentWire.ts", "AgentErrorCode");
+		const named = [...TEXT.matchAll(/`([a-z]+(?:[A-Z][a-z]+)+|[a-z]+\.[a-zA-Z]+)`/g)].map(([, word]) => word).filter((word) => !/\.(md|json)$/.test(word));
+		expect(named).toContain("undoConflict");
+		expect(named.filter((word) => !fields.has(word) && !errors.has(word))).toEqual([]);
+	});
+});
+
 describe("the gate's fixture vault", () => {
-	it("is laid out as the release lays Max's vault, and the program runs on it", { timeout: PROCESS_MS }, () => {
-		const vault = fixture();
+	it("is laid out as the release lays Max's vault, with the trace's skill, and the program runs on it at the scene's moment", { timeout: PROCESS_MS }, () => {
+		const vault = fixture(2);
 		for (const [, to] of IN_VAULT as [string, string][]) expect(existsSync(join(vault, ".claude/skills", to))).toBe(true);
+		expect(readFileSync(join(vault, ".claude/skills/work-on-task-with-agent/SKILL.md"), "utf8")).toMatch(/^---\nname: work-on-task-with-agent\n/);
 		for (const file of ["profile.md", "now.md", "archive.md", "meta.json"]) expect(existsSync(join(vault, "Jarvis", file))).toBe(true);
 		expect(existsSync(join(vault, "Jarvis/journal.json"))).toBe(false);
+		expect(program(vault, "today", "--brief")).toMatchObject({ date: "2026-12-09", now: "2026-12-09T14:00" });
 		const all = program(vault, "all", "--brief");
 		const titles = all.tasks.map((task: { title: string }) => task.title);
-		expect(titles).toEqual(expect.arrayContaining(["Отчёт для курса", "Записаться к стоматологу онлайн", "Регистрация"]));
+		expect(titles).toEqual(expect.arrayContaining(["Отчёт для курса", "Записаться к стоматологу онлайн", "Страховка", "Забронировать жильё в Казани"]));
 		const report = all.tasks.find((task: { title: string }) => task.title === "Отчёт для курса");
 		expect(report).toMatchObject({ nextStep: { title: "Написать черновик введения" }, meta: { stale: true } });
 		expect(all.tasks.find((task: { title: string }) => task.title === "Записаться к стоматологу онлайн")).toMatchObject({ labels: ["5 минут"], part: "This week", meta: { place: "phone" } });
@@ -86,11 +152,14 @@ describe("the gate's fixture vault", () => {
 		expect(readFileSync(join(vault, "opened.log"), "utf8")).toBe("claude://code/new?q=x\n");
 	});
 
-	it("lays each scenario's own state: no memory on the first run, a real journal for the new dialog's «отмени»", { timeout: PROCESS_MS }, () => {
+	it("lays each scenario's own state", { timeout: PROCESS_MS }, () => {
 		expect(existsSync(join(fixture(9), "Jarvis"))).toBe(false);
-		const journal = program(fixture(12), "journal");
-		expect(journal.packs).toHaveLength(1);
-		expect(journal.packs[0].items.map((item: { item: number }) => item.item)).toEqual([1, 2]);
-		expect(readFileSync(join(fixture(14), "Jarvis/now.md"), "utf8")).toContain("(гипотеза)");
+		const late = fixture(17);
+		expect(program(late, "today", "--brief")).toMatchObject({ date: "2026-12-09", now: "2026-12-10T00:40" });
+		const journal = program(fixture(13), "journal");
+		expect(journal.packs.map((pack: { at: string }) => pack.at)).toEqual(["2026-12-09T18:40:00", "2026-12-08T20:15:00"]);
+		expect(readFileSync(join(fixture(15), "Jarvis/now.md"), "utf8")).toContain("(гипотеза)");
+		expect(readFileSync(join(fixture(7), "Jarvis/now.md"), "utf8")).toContain("ОСАГО");
+		expect(readFileSync(join(fixture(18), "Jarvis/log/2026-12-06.md"), "utf8")).toContain("Записаться в бассейн");
 	});
 });
