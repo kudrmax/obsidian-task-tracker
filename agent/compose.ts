@@ -10,7 +10,7 @@ import type { AgentReads, Journal, MetaFile, MetaOutcome, UndoState, WriteOutcom
 import { tasksFilePath } from "../core/application/documentText";
 import { SETTINGS_FILE } from "../core/application/PhoneDoor";
 import { type Clock, type SettingsStore, systemClock, type TaskFileStore } from "../core/application/ports";
-import { type AgentProgram, type ProgramOptions, runProgram } from "./main";
+import { type AgentProgram, type ProgramOptions, runProgram, type WireBroken } from "./main";
 import { calendarFileAt, GitConflictFiles, JsonFile, NO_NOTES, NO_TICKS, nodeTimers, ReadOnlyTaskFile, type Replace, renameReplace, runProjectsScreen, settingsAt, VaultTaskFile } from "./nodePorts";
 
 /** Where the program reads and writes: the vault, the Subprojects tick, the clock (the system's; a test's fixed one), how the tasks file is replaced. */
@@ -30,6 +30,9 @@ export const DEFAULT_VAULT = join(homedir(), "Obsidian");
 
 /** The program's own folder in the vault: its journal and Jarvis's metadata (Jarvis spec, «Undo»). */
 export const PROGRAM_FOLDER = "Jarvis";
+
+/** What a read, a dry run or a failed write says of a broken program file. */
+const LEFT_BROKEN = "unreadable JSON: left as it is; the next real write sets it aside beside it and starts afresh";
 
 /** How many times a write runs again over a file changed while it ran, before it answers `fileChanged`. */
 const TRIES = 3;
@@ -82,49 +85,54 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 	const tasksPath = tasksFilePath(settings.get());
 	const path = tasksPath === null ? null : join(host.vault, tasksPath);
 	const metaFile = new JsonFile(join(host.vault, PROGRAM_FOLDER, "meta.json"));
-	const reads = coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path), undefined, () => metaFile.read()).agent;
 	const journalFile = new JsonFile(join(host.vault, PROGRAM_FOLDER, "journal.json"));
 	const clock = host.clock ?? systemClock;
 
-	/** The metadata as stored for a `meta` command; a broken file set aside, and a fresh start. */
-	const metaNow = async (): Promise<MetaFile | null> => {
+	/**
+	 * The program's files found broken in this run, by name: a read, a dry run or a failed write only says so (`note`); a
+	 * real write sets the file aside when it saves the new one (`setAside`), never earlier.
+	 */
+	const broken = new Map<string, WireBroken>();
+	/** A program file's JSON as stored; none for no file, and none for a broken one, which is noted and left as it is. */
+	const stored = async <T>(file: JsonFile, name: string, parse: (text: string | null) => T | null): Promise<T | null> => {
+		const text = await file.read();
 		try {
-			return metaFrom(await metaFile.read());
+			return parse(text);
 		} catch {
-			await metaFile.setAside(`meta (broken ${stamp(clock.now())}).json`);
+			if (!broken.has(name)) broken.set(name, { file: `${PROGRAM_FOLDER}/${name}`, note: LEFT_BROKEN });
 			return null;
 		}
 	};
+	/** A program file saved by a real write: a broken one found in this run set aside first, under a name no file has. */
+	const save = async (file: JsonFile, name: string, value: unknown): Promise<void> => {
+		if (broken.get(name)?.note !== undefined) {
+			const stem = name.replace(/\.json$/u, "");
+			const at = stamp(clock.now());
+			const aside = await file.setAsideAs((n) => `${stem} (broken ${at}${n === 1 ? "" : `-${n}`}).json`);
+			broken.set(name, { file: `${PROGRAM_FOLDER}/${name}`, setAside: `${PROGRAM_FOLDER}/${aside}` });
+		}
+		await file.write(`${JSON.stringify(value, null, "\t")}\n`);
+	};
+
+	const reads = coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path), undefined, async () => ((await stored(metaFile, "meta.json", metaFrom)) === null ? null : metaFile.read())).agent;
 
 	/** The program's renames carried in the metadata, when there is any to carry (a broken file is left for a `meta` command). */
 	const carry = async (moves: readonly { readonly from: string; readonly to: string }[], writes: AgentWrites): Promise<void> => {
 		if (moves.length === 0) return;
-		let stored: MetaFile | null;
-		try {
-			stored = metaFrom(await metaFile.read());
-		} catch {
-			return;
-		}
-		const carried = stored === null ? null : writes.carried(stored, moves);
-		if (carried !== null) await metaFile.write(`${JSON.stringify(carried, null, "\t")}\n`);
+		const meta = await stored(metaFile, "meta.json", metaFrom);
+		const carried = meta === null ? null : writes.carried(meta, moves);
+		if (carried !== null) await save(metaFile, "meta.json", carried);
 	};
 
 	/** A `meta` command over the read-only tasks file: the metadata saved once at its end, only when it changed. */
 	const meta = async <A>(dryRun: boolean, work: (writes: AgentWrites, stored: MetaFile | null) => Promise<MetaOutcome<A>>): Promise<A> => {
-		const stored = await metaNow();
-		const outcome = await work(coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agentWrites, stored);
-		if (!dryRun && outcome.meta !== null) await metaFile.write(`${JSON.stringify(outcome.meta, null, "\t")}\n`);
+		const now = await stored(metaFile, "meta.json", metaFrom);
+		const outcome = await work(coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path)).agentWrites, now);
+		if (!dryRun && outcome.meta !== null) await save(metaFile, "meta.json", outcome.meta);
 		return outcome.answer;
 	};
 
-	const journalNow = async (): Promise<Journal | null> => {
-		try {
-			return AgentWrites.journalFrom(await journalFile.read());
-		} catch {
-			await journalFile.setAside(`journal (broken ${stamp(clock.now())}).json`);
-			return null;
-		}
-	};
+	const journalNow = (): Promise<Journal | null> => stored(journalFile, "journal.json", AgentWrites.journalFrom);
 
 	/** One write command: composed afresh and run again while the disk changed under it; the journal saved after the commit. */
 	const writing = async <A>(dryRun: boolean, work: (compose: (history?: UndoState) => Core, journal: Journal | null) => Promise<WriteOutcome<A>>): Promise<A> => {
@@ -137,7 +145,7 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 			if (dryRun || file === null) return outcome.answer;
 			await host.beforeCommit?.();
 			if ((await (file as VaultTaskFile).commit()) === "stale") continue;
-			if (outcome.journal !== null) await journalFile.write(`${JSON.stringify(outcome.journal, null, "\t")}\n`);
+			if (outcome.journal !== null) await save(journalFile, "journal.json", outcome.journal);
 			await carry(outcome.moves, (core as unknown as Core).agentWrites);
 			return outcome.answer;
 		}
@@ -157,6 +165,7 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 		metaSet: (asks, dryRun) => meta(dryRun, (writes, stored) => writes.metaSet(stored, asks)),
 		metaClear: (ref, dryRun) => meta(dryRun, (writes, stored) => writes.metaClear(stored, ref)),
 		vault: resolve(host.vault),
+		broken: () => [...broken.values()],
 		input: (source) => (source === "-" ? (host.stdin ?? readStdin)() : readFile(source, "utf8")),
 	};
 }

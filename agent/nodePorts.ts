@@ -196,6 +196,19 @@ export class JsonFile {
 	async setAside(name: string): Promise<void> {
 		await rename(this.path, join(dirname(this.path), name));
 	}
+
+	/**
+	 * The file renamed beside it to the first name `nameOf(1)`, `nameOf(2)`… that no file has, so nothing kept earlier is
+	 * ever renamed over: the name it got.
+	 */
+	async setAsideAs(nameOf: (n: number) => string): Promise<string> {
+		for (let n = 1; ; n++) {
+			const name = nameOf(n);
+			if ((await stat(join(dirname(this.path), name)).catch(() => null)) !== null) continue;
+			await this.setAside(name);
+			return name;
+		}
+	}
 }
 
 /** The plugin's `data.json` as the plugin reads it (`settingsFrom`); without one, the plugin's defaults. Never written. */

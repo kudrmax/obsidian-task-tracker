@@ -25,6 +25,15 @@ export interface AgentProgram {
 	input(source: string): Promise<string>;
 	/** The vault the program runs in: where `claude-link` opens a dialog. */
 	readonly vault: string;
+	/** The program's own files (`Jarvis/journal.json`, `Jarvis/meta.json`) this run found broken, and what became of them. */
+	broken(): readonly WireBroken[];
+}
+
+/** A program file found broken: left as it is (`note`), or set aside by a real write under another name (`setAside`). */
+export interface WireBroken {
+	readonly file: string;
+	readonly note?: string;
+	readonly setAside?: string;
 }
 
 /** The program over the vault the options name. */
@@ -128,13 +137,19 @@ const CODES: ReadonlySet<string> = new Set<AgentErrorCode>([
 /** Runs one command: argv turned into a call of the program, the answer printed as one JSON object. */
 export async function runProgram(argv: readonly string[], agentFor: AgentFor): Promise<ProgramOutput> {
 	let pretty = argv.includes("--pretty");
+	let program: AgentProgram | null = null;
+	/** The answer with the broken program files the run found, when it found any. */
+	const told = (value: unknown): unknown => {
+		const broken = program?.broken() ?? [];
+		return broken.length > 0 && value !== null && typeof value === "object" && !Array.isArray(value) ? { ...value, broken } : value;
+	};
 	try {
 		const parsed = parse(argv);
 		pretty = parsed.pretty;
-		const program = await agentFor({ vault: parsed.vault, subprojects: !parsed.flags.has("--no-subprojects") });
-		return { text: json(await answer(program, parsed), pretty), code: 0 };
+		program = await agentFor({ vault: parsed.vault, subprojects: !parsed.flags.has("--no-subprojects") });
+		return { text: json(told(await answer(program, parsed)), pretty), code: 0 };
 	} catch (e) {
-		return { text: json(errorOf(e), pretty), code: 1 };
+		return { text: json(told(errorOf(e)), pretty), code: 1 };
 	}
 }
 
