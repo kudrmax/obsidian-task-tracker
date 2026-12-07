@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// A fixture vault for Jarvis's quality gate (tests/jarvis/scenarios.md): `node tests/jarvis/fixture.mjs <dir> [--scenario N]`.
-// Invented tasks and memory of an invented person, on a fixed day: each scenario is a scene at its own moment of
+// A fixture vault for rehearsing Jarvis (tests/jarvis/scenarios.md): `node tests/jarvis/fixture.mjs <dir> [--scenario N]`.
+// Invented tasks and memory of an invented person, on a fixed day: each scenario number is a moment of
 // 2026-12-09 (Wednesday), and the program's clock is pinned to it (`OBSIDIAN_TASK_CALENDAR_NOW`, Jarvis spec Decision 41)
 // by `<dir>/bin/node`, so a run never ages and a café is a café at two in the afternoon. The program and the skills are
 // laid into `<dir>/.claude/skills/` from the release's own list, exactly as `npm run release` lays them into Max's vault,
 // with a stub of the vault skill `work-on-task-with-agent`. `<dir>/bin/open` and `<dir>/bin/uname` are stubs for a gate
 // run with `PATH=<dir>/bin:$PATH`: the skill takes the folder for a Mac and «opens» a link, which only lands in
-// `<dir>/opened.log`. Never pointed at ~/Obsidian.
+// `<dir>/opened.log`. The memory is in the skill's format (skills/jarvis/memory.md: two layers, now.md's «Результаты»),
+// and the tasks file has a git history of backups over the three weeks before the day, as the vault's hourly backups
+// give it, so `history`, `done` and `--history` answer. Never pointed at ~/Obsidian.
 import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -154,7 +156,7 @@ function profile() {
 	return [
 		"# Кто я",
 		"",
-		"Кто Макс: что важно, что радует, ритм, как с ним говорить. Меняется редко.",
+		"Кто он: что важно, что радует, ритм, как он ведёт список, как с ним говорить. Меняется редко.",
 		"",
 		"## Что важно",
 		"",
@@ -169,6 +171,10 @@ function profile() {
 		"",
 		`- Тяжёлое лучше идёт днём вне дома; вечером дома — только лёгкое ${said}`,
 		"",
+		"## Как веду список",
+		"",
+		`- В календаре только встречи и напоминалки ${said}`,
+		"",
 		"## Как со мной говорить",
 		"",
 		`- Коротко, без нотаций ${said}`,
@@ -180,11 +186,21 @@ function now(extra = []) {
 	return [
 		"# Что сейчас",
 		"",
-		"Что идёт в жизни сейчас: у каждого пункта «с» и «пересмотреть».",
+		"Что идёт в жизни сейчас: у каждого пункта «с» и «пересмотреть». Ниже — результаты, которые Jarvis держит.",
 		"",
 		`- Загруженная неделя на работе (его слова) — с ${d(-3)}, пересмотреть ${d(11)}`,
 		`- Поездка в Казань с 29 января по 1 февраля: хочет попасть на гастрономическую экскурсию (его слова) — с ${d(-5)}, пересмотреть ${TRIP.to}`,
 		...extra,
+		"",
+		"## Результаты",
+		"",
+		"### Казань: съездить с 29 января и попасть на гастрономическую экскурсию",
+		`- Готово, когда: жильё есть, вещи собраны, на экскурсию записан (его слова, ${d(-5)})`,
+		`- Срок: 29 января — выезд (его слова)`,
+		"- Задачи: «Забронировать жильё в Казани», «Составить список вещей в поездку» (обе в This month); под экскурсию задачи нет",
+		"- Где стоит: ничего не начато",
+		"- Дальше: забронировать жильё — его",
+		`- Двигался: ${d(-5)} · пересмотреть: ${d(5)}`,
 		"",
 	].join("\n");
 }
@@ -263,6 +279,32 @@ const nowExtra = [];
 if (scenario === 7) nowExtra.push(`- ОСАГО на машину заканчивается ${d(2)}, продлить до этого (его слова) — с ${d(-12)}, пересмотреть ${d(2)}`);
 if (scenario === 15) nowExtra.push(`- Кажется, по вечерам нет сил из-за работы (гипотеза) — с ${d(-34)}, пересмотреть ${d(-4)}`);
 
+/** The tasks file as the vault's backups kept it before the day: newer tasks missing, «Купить лампу» still open. */
+function backups() {
+	const without = (lines, ...titles) => lines.filter((line) => !titles.some((title) => line.includes(title)));
+	const lampOpen = (lines) => without(lines, "Купить лампу").map((line) => (line === "## Now" ? "## Now\n\n- [ ] Купить лампу" : line)).join("\n").split("\n");
+	const base = baseTasks();
+	return [
+		[-20, lampOpen(without(base, "Скачать подкаст", "Забрать посылку", "Позвонить в сервис", "Выбрать подарок коллеге"))],
+		[-10, lampOpen(without(base, "Скачать подкаст", "Забрать посылку", "Позвонить в сервис"))],
+		[-3, without(base, "Забрать посылку", "Позвонить в сервис")],
+		[-1, without(base, "Позвонить в сервис")],
+	];
+}
+
+/** Commits each backup at noon of its day, the tasks file only, as the vault's hourly backups do. */
+function history() {
+	const git = (argv, day) => execFileSync("git", ["-c", "user.name=backup", "-c", "user.email=backup@example.com", ...argv], { cwd: vault, stdio: "ignore", env: { ...process.env, ...(day ? { GIT_AUTHOR_DATE: `${day}T12:00:00`, GIT_COMMITTER_DATE: `${day}T12:00:00` } : {}) } });
+	mkdirSync(vault, { recursive: true });
+	git(["init", "-q"]);
+	for (const [n, lines] of backups()) {
+		write("TODOs Tasks.md", lines.join("\n"));
+		git(["add", "TODOs Tasks.md"]);
+		git(["commit", "-q", "-m", `vault backup ${d(n)}`], d(n));
+	}
+}
+
+if (scenario !== 8) history();
 write("TODOs Tasks.md", tasks.join("\n"));
 write(".obsidian/plugins/task-calendar/data.json", JSON.stringify(SETTINGS, null, 2) + "\n");
 write("Курсы испанского - research.md", "# Курсы испанского - research\n\nТри варианта: группа по вечерам, разговорный клуб, репетитор онлайн. Вывод: начать с разговорного клуба.\n");

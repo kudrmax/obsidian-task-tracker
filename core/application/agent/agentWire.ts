@@ -1,3 +1,4 @@
+import type { WireHistory, WireHistorySource } from "./historyWire";
 import type { LocalDate, TaskKey } from "../contracts";
 
 export type { LocalDate };
@@ -48,7 +49,9 @@ export interface WireTask {
 	/** The work trace of `work-on-task-with-agent` in its description: any dialog, how many results, where it stopped. Brief too. */
 	readonly trace?: { readonly dialogs?: true; readonly results?: number; readonly stopped?: string };
 	/** Jarvis's metadata of an open top-level task (`Jarvis/meta.json`): the next step's estimates, since when seen, `stale` when set for another step. */
-	readonly meta?: { readonly minutes?: number; readonly energy?: string; readonly place?: string; readonly who?: string; readonly seen: string; readonly stale?: true };
+	readonly meta?: { readonly minutes?: number; readonly energy?: string; readonly place?: string; readonly who?: string; readonly unknown?: readonly string[]; readonly byMax?: readonly string[]; readonly seen: string; readonly stale?: true };
+	/** `--history`: the task's history from the vault's saved versions (`history`); left out when none shows its line. */
+	readonly history?: WireHistory | null;
 	readonly progress?: { readonly done: number; readonly total: number };
 	readonly collapsed?: boolean;
 	readonly nextStep?: WireStep;
@@ -111,6 +114,8 @@ export interface WireDay {
 	readonly timeline?: readonly WireTask[];
 	readonly events: WireEvents;
 	readonly calendars: WireCalendars;
+	/** `--history`: what the tasks' histories were read from. */
+	readonly historySource?: WireHistorySource;
 }
 
 export interface WireWeek {
@@ -118,6 +123,17 @@ export interface WireWeek {
 }
 
 export interface WireAll {
+	readonly tasks: readonly WireTask[];
+	/** `--history`: what the tasks' histories were read from. */
+	readonly historySource?: WireHistorySource;
+}
+
+/**
+ * `start`'s near tasks: the plugin's day and the two after it (`dates`), and every open task dated on one of them or in
+ * Today's list (`all`'s place and date), in `all`'s order, each whole as `task <ref>` answers it: description and every step.
+ */
+export interface WireNear {
+	readonly dates: readonly LocalDate[];
 	readonly tasks: readonly WireTask[];
 }
 
@@ -161,6 +177,8 @@ export interface WireTaskAnswer {
 	 * makes when it opens the file today writes it, a repeat's next copy), `note` says so.
 	 */
 	readonly stored: { readonly section: string; readonly line: string; readonly pending?: true; readonly note?: string };
+	/** `--history`: what the task's history was read from. */
+	readonly historySource?: WireHistorySource;
 }
 
 export interface WireHelp {

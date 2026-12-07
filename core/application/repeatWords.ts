@@ -1,5 +1,7 @@
-import { repeatParts, type RepeatRule, type RepeatUnit, type Weekday } from "../domain/Repeat";
+import { partsOf, weekdayOf } from "../domain/LocalDate";
+import { Repeat, repeatParts, type RepeatRule, type RepeatUnit, type Weekday } from "../domain/Repeat";
 import type { RepeatKind } from "../domain/RepeatDraft";
+import type { LocalDate } from "../domain/Task";
 
 function capital(text: string): string {
 	return text.charAt(0).toUpperCase() + text.slice(1);
@@ -62,4 +64,52 @@ export interface RepeatRow {
 export function repeatRow(rule: RepeatRule | null): RepeatRow {
 	if (rule === null) return { value: "", days: null };
 	return { value: repeatValue(rule) ?? "", days: repeatParts(rule).days };
+}
+
+const UNIT_WORDS: Readonly<Record<string, RepeatUnit>> = { day: "day", days: "day", week: "week", weeks: "week", month: "month", months: "month" };
+const ALONE: Readonly<Record<string, string>> = { daily: "every day", weekly: "every week", monthly: "every month" };
+const WEEKDAY_NAMES = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+
+/** A weekday by its name, whole or cut to three letters or more, any case; null for anything else. */
+function weekdayNamed(word: string): Weekday | null {
+	const day = word.length >= 3 ? WEEKDAY_NAMES.findIndex((name) => name.startsWith(word)) : -1;
+	return day < 0 ? null : (day as Weekday);
+}
+
+/**
+ * A rule written in the product's words, without its anchor (`setRepeat` anchors it at the task's day): the file's own
+ * (`every 2 weeks on Mon, Fri`, `every month on the 5th`, `every 3 days when done`) and the words a rule is said in
+ * (`repeatSentence`: `On the 5th`, `Every 3 weeks after done`), any case and spacing, weekdays whole or short, `daily`,
+ * `weekly`, `monthly`. A week or a month without its days takes `day`'s, as the repeat page offers a new rule
+ * (`repeatDraft`). Null for anything the product does not take; a `from` is never given: the core sets it.
+ */
+export function repeatNamed(text: string, day: LocalDate): RepeatRule | null {
+	let words = text.trim().toLowerCase().replace(/\s+/g, " ");
+	words = ALONE[words] ?? words;
+	if (/^on the /.test(words)) words = `every month ${words}`;
+	const m = /^every(?: (\d+))? (days?|weeks?|months?)(?: on (.+?))?(?: (?:when|after) (done))?$/.exec(words);
+	if (!m) return null;
+	const [, count, unitWord, on, done] = m;
+	const every = count === undefined ? 1 : Number(count);
+	const unit = UNIT_WORDS[unitWord];
+	const kind: RepeatRule["kind"] = done === undefined ? "schedule" : "afterDone";
+	let days: Weekday[] = [];
+	let dayOfMonth: number | null = null;
+	if (kind === "schedule" && unit === "week") {
+		if (on === undefined) days = [weekdayOf(day)];
+		else {
+			const named = on.split(/\s*(?:,|&|\band\b|\s)\s*/).filter((w) => w !== "").map(weekdayNamed);
+			if (named.length === 0 || named.some((d) => d === null)) return null;
+			days = [...new Set(named as Weekday[])].sort((a, b) => a - b);
+		}
+	} else if (kind === "schedule" && unit === "month") {
+		if (on === undefined) dayOfMonth = partsOf(day).day;
+		else {
+			const n = /^(?:the )?(\d{1,2})(?:st|nd|rd|th)?$/.exec(on);
+			if (!n) return null;
+			dayOfMonth = Number(n[1]);
+		}
+	} else if (on !== undefined) return null;
+	const rule: RepeatRule = { kind, every, unit, days, dayOfMonth, from: null };
+	return Repeat.problemWith(Repeat.anchored(rule, day)) === null ? rule : null;
 }

@@ -20,6 +20,7 @@ import {
 } from "../contracts";
 import type { LocalDate, ReminderKind, TaskKey, TaskPlace } from "../contracts";
 import { AgentMeta, metaFrom, type MetaFile, type WireMeta } from "./agentMeta";
+import type { Between, HistoryRules, TaskHistory, WireBetween, WireDone, WireDoneTask, WireHistory, WireHistoryAnswer, WireHistorySource } from "./historyWire";
 import {
 	BASE_WINDOW_DAYS,
 	type ConflictChange,
@@ -62,6 +63,7 @@ import {
 	type WireTask,
 	type WireTaskAnswer,
 	type WireWeek,
+	type WireNear,
 } from "./agentWire";
 
 /** The services the program reads, each the very one the screens read. */
@@ -76,6 +78,8 @@ export interface AgentServices {
 	readonly storedTasks: () => Promise<string | null>;
 	readonly conflictFiles: ConflictFiles;
 	readonly conflictRules: ConflictRules;
+	/** The tasks' histories over the saved versions of the tasks file (`history`, `done`, `--history`). */
+	readonly historyRules: HistoryRules;
 	/** The same answers over a text instead of the tasks file, at a moment: a conflict copy or a saved version, at its own time. */
 	readonly readerOf: (text: string, at: Date) => AgentReads;
 	/** The work trace's summary of a description (`descriptionTrace`), the core's own reading of its blocks. */
@@ -94,6 +98,15 @@ export interface AgentFilter {
 	readonly noProject?: boolean;
 	/** `--brief`: each task without its description and subtasks (`nextStep`, `progress`, `trace` and `meta` stay). */
 	readonly brief?: boolean;
+	/** `--history`: each task with its history from the vault's saved versions (`history`). */
+	readonly history?: boolean;
+}
+
+/** What `done` is asked: closed since a day (`dayNamed`'s words), at most `limit` tasks, the history read `days` back. */
+export interface DoneAsk {
+	readonly since?: string;
+	readonly limit?: number;
+	readonly days?: number;
 }
 
 /** Which days `week` answers: this week or the next, Monday to Sunday; or `count` days from a day the words name (today when left out). */
@@ -108,8 +121,21 @@ const REMINDER: Readonly<Record<ReminderKind, WireReminder>> = { live: "lockScre
 const WIRE_PLACE: Readonly<Record<TaskPlace["kind"], WirePlace>> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soon", soonNear: "soon", today: "today", day: "day", done: "done" };
 const SEARCH_LIST: Readonly<Record<SectionKey, "inbox" | "backlog" | "soon" | "today" | "done">> = { inbox: "inbox", backlog: "backlog", soon: "soon", soonFar: "soon", soonNear: "soon", now: "today", done: "done" };
 const DAYS_IN_WEEK = 7;
+/** The days `start`'s near tasks cover: today, tomorrow and the day after. */
+const NEAR_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MOST_DAYS = 62;
+/** How far back a history is read by default: two months of hourly backups. */
+const HISTORY_DAYS = 60;
+/** The farthest back a history is read. */
+const MOST_HISTORY_DAYS = 400;
+/** The closed tasks `done` answers by default. */
+const DONE_LIMIT = 20;
+/** The carried-over days a history lists, the latest. */
+const ROLLED_SHOWN = 10;
+
+const NO_HISTORY = "no saved version of the tasks file in the window: the vault keeps no git history of it (its hourly backups), or none in these days";
+const NO_LINE = "the task's line is not on disk yet (today's tidy or a repeat's next copy, written when Obsidian opens the file): no saved version can show it";
 
 const PENDING_NOTE = "This line is not in the file yet: Obsidian writes it when it opens the file today (the day's tidy). Read again after that before editing.";
 
@@ -132,13 +158,18 @@ export class AgentReads {
 	private brief = false;
 	/** Jarvis's metadata of the open top-level tasks, by ref, made once the file is read (`needFile`). */
 	private joined: ReadonlyMap<string, WireMeta> = new Map();
+	/** The histories by stored line, read once per run for the window asked (`--history`, `history`, `done`). */
+	private histories: { readonly days: number; readonly disk: string; readonly byLine: ReadonlyMap<number, TaskHistory>; readonly source: WireHistorySource } | null = null;
+	/** The command asked `--history`: set by each command as it starts. */
+	private withHistory = false;
 
 	constructor(private readonly s: AgentServices) {}
 
 	/** Today as Max sees it at Now–calendar. */
 	async today(filter: AgentFilter = {}): Promise<WireDay> {
-		await this.needFile(filter.brief);
-		return this.dayOf(this.s.days.today(), await this.nodeOf(filter));
+		await this.needFile(filter.brief, filter.history);
+		const day = await this.dayOf(this.s.days.today(), await this.nodeOf(filter));
+		return this.withHistory ? { ...day, historySource: this.histories!.source } : day;
 	}
 
 	/** The day the words name: `YYYY-MM-DD`, `today`, `tomorrow`, `yesterday`, `+N`, `-N`. */
@@ -175,9 +206,65 @@ export class AgentReads {
 
 	/** Every open task once, flat, in the funnel's order. */
 	async all(filter: AgentFilter = {}): Promise<WireAll> {
-		await this.needFile(filter.brief);
+		await this.needFile(filter.brief, filter.history);
 		const open = await this.s.tasks.openTasks(await this.nodeOf(filter));
-		return { tasks: open.map(({ item, place }) => this.wire(item, place)) };
+		return { tasks: open.map(({ item, place }) => this.wire(item, place)), ...(this.withHistory && { historySource: this.histories!.source }) };
+	}
+
+	/**
+	 * The near tasks for `start`: every open task whose place is today's list or a day of the next `NEAR_DAYS` from today,
+	 * in `all`'s order, each whole as `task` answers it, so an assistant needs no `task` call per task before its first reply.
+	 */
+	async near(): Promise<WireNear> {
+		await this.needFile();
+		const dates = this.s.days.days(this.s.days.today(), NEAR_DAYS);
+		const open = await this.s.tasks.openTasks();
+		const near = open.filter(({ place }) => place.kind === "today" || ("date" in place && dates.includes(place.date)));
+		return { dates, tasks: near.map(({ item, place }) => this.whole(item, place)) };
+	}
+
+	/**
+	 * One task's history from the vault's saved versions (its hourly backups) and the file as it stands: since when it is
+	 * there, the days it was carried over from the day's list, the times a time it had passed, when it was closed.
+	 */
+	async history(ref: string, days?: number): Promise<WireHistoryAnswer> {
+		await this.needFile();
+		const item = await this.itemOfRef(ref);
+		const histories = await this.readHistories(days);
+		const line = this.s.tasks.storedLine(item, histories.disk)?.line;
+		const found = line === undefined ? undefined : histories.byLine.get(line);
+		const history = histories.source.none === undefined && found !== undefined ? wireHistory(found) : null;
+		const note = histories.source.none ?? (history === null ? NO_LINE : undefined);
+		return { task: { ref: this.book.refOf(item.key), title: item.title, status: STATUS[item.status] }, history, source: histories.source, ...(note !== undefined && { note }) };
+	}
+
+	/** The closed tasks of Done with when each was closed, newest first: `since` a day, at most `limit`; a close no saved version shows is counted apart. */
+	async done(ask: DoneAsk = {}): Promise<WireDone> {
+		await this.needFile();
+		const limit = ask.limit ?? DONE_LIMIT;
+		if (!Number.isInteger(limit) || limit < 1) throw new AgentError("badArgument", "--limit takes a whole number from 1");
+		const today = this.s.days.today();
+		const since = ask.since === undefined ? null : this.dayNamed(ask.since);
+		const reach = since === null ? undefined : Math.max(ask.days ?? 0, daysFrom(since, today) + 1);
+		const histories = await this.readHistories(ask.days ?? reach);
+		const screen = await this.s.tasks.screen(today);
+		const found: { readonly task: WireDoneTask; readonly by: Date | null }[] = [];
+		let unknown = 0;
+		for (const item of screen.done) {
+			const line = this.s.tasks.storedLine(item, histories.disk)?.line;
+			const history = line === undefined ? undefined : histories.byLine.get(line);
+			if (history?.closed == null || (history.closed.after === null && history.closed.by !== null)) {
+				unknown++;
+				continue;
+			}
+			const by = history.closed.by;
+			if (since !== null && by !== null && localDay(by) < since) continue;
+			const status = STATUS[item.status];
+			const projects = item.projects.map((p) => p.name);
+			found.push({ task: present({ ref: this.book.refOf(item.key), title: item.title, status, projects, closed: wireBetween(history.closed), since: wireBetween(history.since) }) as WireDoneTask, by });
+		}
+		found.sort((a, b) => (b.by?.getTime() ?? Number.POSITIVE_INFINITY) - (a.by?.getTime() ?? Number.POSITIVE_INFINITY));
+		return { tasks: found.slice(0, limit).map((f) => f.task), more: Math.max(0, found.length - limit), source: histories.source, unknown };
 	}
 
 	/** The whole tree: every project with its path, folder or not, its status and note, done projects last, nothing folded away. */
@@ -212,14 +299,45 @@ export class AgentReads {
 	}
 
 	/** One task whole: every subtask at every depth, closed ones too, and where it is stored. */
-	async task(ref: string): Promise<WireTaskAnswer> {
-		await this.needFile();
+	async task(ref: string, history = false): Promise<WireTaskAnswer> {
+		await this.needFile(false, history);
+		const item = await this.itemOfRef(ref);
+		return { task: this.whole(item, await this.s.tasks.placeOf(item)), stored: await this.stored(item), ...(this.withHistory && { historySource: this.histories!.source }) };
+	}
+
+	private async itemOfRef(ref: string): Promise<TaskItem> {
 		const text = ref.trim();
 		if (!isRef(text)) throw new AgentError("unknownTask", "not a task's ref: take one from an answer of the program");
 		const key = this.book.keyOf(text);
 		const item = key === null ? null : await this.s.tasks.find(key, "");
 		if (item === null) throw new AgentError("staleTask", "the task is no longer where the ref says: the file or the day changed, read again");
-		return { task: this.whole(item, await this.s.tasks.placeOf(item)), stored: await this.stored(item) };
+		return item;
+	}
+
+	/**
+	 * The histories of the stored file's tasks over the saved versions of the last `days` days (60 by default), read once a
+	 * run for the widest window asked: the versions come from the vault's git, read once (`ConflictFiles.versions`).
+	 */
+	private async readHistories(days = HISTORY_DAYS): Promise<NonNullable<AgentReads["histories"]>> {
+		if (!Number.isInteger(days) || days < 1 || days > MOST_HISTORY_DAYS) throw new AgentError("badArgument", `--days takes a whole number from 1 to ${MOST_HISTORY_DAYS}`);
+		const now = this.s.clock.now();
+		const disk = (await this.s.storedTasks()) ?? "";
+		if (this.histories !== null && this.histories.days >= days && this.histories.disk === disk) return this.histories;
+		const versions = await this.s.conflictFiles.versions(new Date(now.getTime() - days * DAY_MS), now);
+		const source: WireHistorySource =
+			versions.length === 0 ? { versions: 0, days, none: NO_HISTORY } : { from: localMoment(versions[0].at), to: localMoment(versions[versions.length - 1].at), versions: versions.length, days };
+		const byLine = versions.length === 0 ? new Map<number, TaskHistory>() : this.s.historyRules.histories(versions, { at: now, text: disk });
+		this.histories = { days, disk, byLine, source };
+		return this.histories;
+	}
+
+	/** The task's history on the wire, for a `--history` read: none asked, undefined; no version shows it, null. */
+	private historyOf(item: TaskItem): WireHistory | null | undefined {
+		if (!this.withHistory || this.histories === null) return undefined;
+		if (this.histories.source.none !== undefined) return null;
+		const line = this.s.tasks.storedLine(item, this.histories.disk)?.line;
+		const found = line === undefined ? undefined : this.histories.byLine.get(line);
+		return found === undefined ? null : wireHistory(found);
 	}
 
 	/**
@@ -442,6 +560,7 @@ export class AgentReads {
 			projects: item.projects.map((project) => project.name),
 			nextStep: mapNull(step, (s): WireStep => ({ ref: this.book.refOf(s.key), title: s.title, path: pathTo(item.subtasks, s.id) })),
 			meta: this.joined.get(ref),
+			history: this.historyOf(item),
 		}) as WireTask;
 	}
 
@@ -520,8 +639,10 @@ export class AgentReads {
 	}
 
 	/** The tasks file is there: without it, every command says so (an empty file is no error). */
-	private async needFile(brief = false): Promise<void> {
+	private async needFile(brief = false, history = false): Promise<void> {
 		this.brief = brief;
+		this.withHistory = history;
+		if (history) await this.readHistories();
 		const screen = await this.s.tasks.screen(this.s.days.today());
 		if (screen.missing) throw new AgentError("tasksFileMissing", `no tasks file at ${JSON.stringify(this.s.screenSettings.get().tasksFile)} in the vault`);
 		const placed = await this.s.tasks.openTasks();
@@ -540,6 +661,34 @@ export class AgentReads {
 			return null;
 		}
 	}
+}
+
+/** A moment the versions bound on the wire. */
+function wireBetween(between: Between): WireBetween {
+	return { after: mapNull(between.after, localMoment) ?? null, by: mapNull(between.by, localMoment) ?? null };
+}
+
+function wireHistory(history: TaskHistory): WireHistory {
+	const rolled = history.rolledDays;
+	return {
+		since: wireBetween(history.since),
+		rolled: rolled.length,
+		...(rolled.length > 0 && { rolledDays: rolled.slice(-ROLLED_SHOWN) }),
+		slotPassed: history.slotPassed,
+		closed: mapNull(history.closed, wireBetween) ?? null,
+		...(history.firstPlanned !== null && { firstPlanned: history.firstPlanned }),
+	};
+}
+
+/** The local day of a moment, `YYYY-MM-DD` (the calendar's, as a version's time is compared with a day asked). */
+function localDay(at: Date): LocalDate {
+	return localMoment(at).slice(0, 10);
+}
+
+/** Whole days from `from` to `to`, two local dates. */
+function daysFrom(from: LocalDate, to: LocalDate): number {
+	const [a, b] = [from, to].map((d) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))));
+	return Math.max(0, Math.round((b - a) / DAY_MS));
 }
 
 /** A task read from another text than the tasks file: its refs would name nothing there, so it has none. */
@@ -569,6 +718,11 @@ function pathTo(subtasks: readonly TaskItem[], id: string): string[] {
 }
 
 const HELP_COMMANDS: WireHelp["commands"] = [
+	{
+		command: "start [--done]",
+		answers:
+			"the opening read of a conversation in one answer, fast (no git): date and now (the plugin's day and the moment), today (as today --brief), all (as all --brief), near: dates (today, tomorrow, the day after) and tasks, every open task dated on one of them or in Today's list, each whole as task <ref> gives it, its full description and every step included (no task call needed before a first reply); memory: Jarvis's files in the vault's Jarvis/ as text, folder (false: no Jarvis/ yet, the first run), profile, now, archive (null when missing), log (the newest file of Jarvis/log/: name and text; null without one), earlierLogs (the other logs of the 14 days before date, newest first); done: null with doneLeftOut saying why (the closed tasks' dates come from git); --done: done as done --since -14 --limit 200 answers it (reads git, about a second or more). Writes nothing",
+	},
 	{ command: "today", answers: "the day as Max sees it at Now–calendar: the day's list in its sections, the timeline, the day's meetings" },
 	{ command: "day <date>", answers: "the same for one day; <date>: YYYY-MM-DD, today, tomorrow, yesterday, +N, -N" },
 	{ command: "week [this | next | <date>] [--days N]", answers: "day for each day: this / next = Monday to Sunday of this / next week (no --days); a date = N days from it (7 by default); nothing = 7 days from today" },
@@ -579,7 +733,13 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{ command: "projects", answers: "the whole tree: every project with its path, folder or not, status, attached note" },
 	{ command: "project <name> [--no-subprojects] [--done]", answers: "the project By project, exactly as the Projects screen orders it: its own tasks, then a part per subproject; in a part Inbox, Backlog, Soon (dated ones among them), Now, file order inside; each task with its place; --done: also its history, the closed tasks" },
 	{ command: "search <text>", answers: "the plugin's search, Done included, best first" },
-	{ command: "task <ref>", answers: "one task whole: description, every subtask at every depth (closed ones too), where it is stored" },
+	{ command: "task <ref> [--history]", answers: "one task whole: description, every subtask at every depth (closed ones too), where it is stored" },
+	{
+		command: "history <ref> [--days N]",
+		answers:
+			"the task's history from the vault's git (its hourly backups of the tasks file), the last N days (60; at most 400): since (when it first appears), rolled (how many days it stood open on the day's list and was carried over to the next; rolledDays, the last 10), slotPassed (times a time it had passed undone), closed (when it was done or Won't do; null while open), firstPlanned (the first day it was planned for). A moment is { after, by }: between two saved versions; after null: already so in the first version read (at least since by); by null: only in the file as it stands, after the last backup. source: the versions read; history null with note when the vault keeps no history or no version shows the task",
+	},
+	{ command: "done [--since <day>] [--limit N] [--days N]", answers: "the closed tasks of Done with when each was closed (closed, since as history gives them), newest first, at most N (20), closed on or after <day> (YYYY-MM-DD, yesterday, -N); unknown: how many closed before the history read begins (left out)" },
 	{
 		command: "conflicts",
 		answers:
@@ -601,11 +761,30 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{ command: "note <ref> <text…> [--desc <hash>]", answers: "one point added after the task's own description lines" },
 	{ command: "context <ref> <text…> [--desc <hash>]", answers: "a Контекст line, last" },
 	{ command: "trace <ref> [--dialog <link>] [--result <note>] [--stopped <text> --desc <hash>]", answers: "the work trace of work-on-task-with-agent: a dialog link, a result note, where the work stopped" },
+	{
+		command: "nest <ref> <parent-ref> [--before <step-ref>]",
+		answers:
+			"the task, with its subtasks and description, becomes a step of the parent: last, or right before one of the parent's steps (--before); the screen's drag into a card, its check and its write. The core takes the task's own projects off its line (a step's projects are its task's: give a result task its project on add) and opens a folded parent (fold it after, in the same pack, to keep it folded); its date stays on its line. A step put under its own task again is a reorder. Refused (notAllowed) where the screen refuses: under itself or its own step, a closed task, a task on a time (time <ref> none first), a parent in Inbox or Backlog for a dated task, a closed parent. The answer carries the parent after it (parent) and effects: projectsRemoved, parentUnfolded",
+	},
+	{
+		command: "lift <step-ref> <place> [--section <name>]",
+		answers:
+			"a step taken out of its task to a list or a day (<place> as move), at the end of the part without a section or of --section: the screen's drag of a step out of a card; it keeps its subtasks and description and takes its task's projects; refused (notAllowed) for a task (move it), a closed or timed step, or a list the screen refuses (Inbox and Backlog take only a step of a task in Inbox, Backlog or undated Soon)",
+	},
+	{
+		command: "repeat <ref> <rule> / repeat <ref> none",
+		answers:
+			"the task menu's Repeat page: the task repeats by the rule (set or replaced), or no more; a step repeats as a task does, a closed task not (notAllowed). The rule in the product's words: every day, every 3 days, every week, every week on Mon, Wed, every 2 weeks on Mon, Fri, every month, every month on the 5th, every 2 months on the 5th, every 3 days when done (after done: counted from the day it is done), daily, weekly, monthly, or as a task's repeat is answered (On the 5th, Every 3 weeks after done); a week or a month without its days takes the task's day's. The core anchors it at the task's day and dates an undated task to its first day. In a pack: { do: repeat, task, rule }, rule null to take it off. The answer's after.repeat says the rule; anything else is badArgument listing the forms",
+	},
 	{ command: "apply <file | -> [--skip-stale]", answers: "a pack: { steps: [ { do, task?, item?, as?, …the command's options by name } ] }, all written at once or not at all, one undo step; --skip-stale leaves out the items whose task changed since the read" },
 	{ command: "undo <pack>", answers: "takes back that pack (the id a write answered), whatever came since kept; undoConflict when its lines changed since: nothing written" },
 	{ command: "journal [--limit N]", answers: "the last packs the program wrote, newest first: id, time, what each item did, undone" },
 	{ command: "meta sync [--limit N]", answers: "Jarvis's metadata brought up to the open tasks (Jarvis/meta.json): new titles registered (seen today), entries of titles no open task has removed; the tasks whose estimates are missing or stale (set for another step), at most N (15), in all's order; duplicates: titles two open tasks share, which get none" },
-	{ command: "meta set <ref> [--minutes N] [--energy low|medium|high] [--place home|computer|phone|city|anywhere] [--who max|agent] / meta set -", answers: "the next step's estimates on an open task (- reads a JSON list [{ task, minutes?, energy?, place?, who? }], one save)" },
+	{
+		command: "meta set <ref> [--minutes N|unknown] [--energy low|medium|high|unknown] [--place home|computer|phone|city|anywhere|unknown] [--who max|agent|unknown] [--by max|jarvis] / meta set -",
+		answers:
+			"the next step's estimates on an open task, only the fields given (- reads a JSON list [{ task, minutes?, energy?, place?, who?, by? }], one save); unknown (null in the list) records that the field is not known: reads list it under meta.unknown, and meta sync no longer lists the task as missing for it. --by: who gave the values, jarvis (a guess, by default) or max (his word); a guess never replaces a value Max gave while it is fresh (not stale): the answer names those fields under kept; reads list Max's fields under meta.byMax",
+	},
 	{ command: "meta clear <ref>", answers: "the task's estimates gone, seen kept" },
 	{ command: "claude-link", answers: "{ link, cut? }: the claude:// link that opens a new Claude Code dialog in this vault with the prompt read from the standard input; cut when the prompt was over the link's limit (shorten it and ask again)" },
 	{ command: "help", answers: "this" },
@@ -616,7 +795,8 @@ const HELP_OPTIONS: WireHelp["options"] = [
 	{ option: "--project <name>", means: "on today, day, week, soon, inbox, backlog, all: the screen's project filter, subprojects included; an unknown name is unknownProject with the closest names" },
 	{ option: "--no-subprojects", means: "with --project or project: the project's own tasks alone" },
 	{ option: "--no-project", means: "the panel's No project: the tasks without a project" },
-	{ option: "--brief", means: "on today, day, week, soon, inbox, backlog, all, project, search: each task without description and subtasks (nextStep, progress, trace stay)" },
+	{ option: "--brief", means: "on today, day, week, soon, inbox, backlog, all, project, search: each task without description and subtasks (labels, nextStep, progress, trace and meta stay)" },
+	{ option: "--history", means: "on all, today, task: each task with its history (history <ref> says what it holds) and the answer with historySource (none: why there is no history; a task no saved version shows has no history field); it reads the vault's git, so ask it only when the age or the carrying over matters" },
 	{ option: "--dry-run", means: "on every write, apply and undo: answers what it would write, writes nothing" },
 	{ option: "--pretty", means: "indented JSON" },
 ];
@@ -647,4 +827,5 @@ const HELP_NOTES: readonly string[] = [
 	"Never parse or edit the tasks file: read and write by the program. A write answers pack (the id undo takes), and for each step what changed with the task before and after (after carries the fresh ref).",
 	"In a pack, each step finds its task by the step before: one task may be named in any number of steps; @name names a task an earlier add made (as).",
 	"Every write writes today's tidy too (tidied), as the plugin does.",
+	"How long a task has been around, how often it was carried over and when it was closed: the tasks file itself keeps none of it (no creation date, the day's tidy moves a past date to today, Done has no dates); history, done and --history read them from the vault's git (its hourly backups), bounded by two backups, never guessed. Without a git history they answer null and say so; a title rewritten by hand while the task moved starts a new history. meta.seen is only the day meta sync first registered the title: never an age.",
 ];

@@ -1,5 +1,5 @@
 import { existsSync, realpathSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { AgentError } from "../core/application/agent/agentWire";
@@ -10,7 +10,7 @@ import type { AgentReads, Journal, MetaFile, MetaOutcome, UndoState, WriteOutcom
 import { tasksFilePath } from "../core/application/documentText";
 import { SETTINGS_FILE } from "../core/application/PhoneDoor";
 import { type Clock, type SettingsStore, systemClock, type TaskFileStore } from "../core/application/ports";
-import { type AgentProgram, type ProgramOptions, runProgram, type WireBroken } from "./main";
+import { type AgentProgram, type ProgramOptions, runProgram, START_DAYS, type WireBroken, type WireLog, type WireMemory } from "./main";
 import { calendarFileAt, GitConflictFiles, JsonFile, NO_NOTES, NO_TICKS, nodeTimers, ProgramLock, ReadOnlyTaskFile, type Replace, renameReplace, runProjectsScreen, settingsAt, VaultTaskFile } from "./nodePorts";
 
 /** Where the program reads and writes: the vault, the Subprojects tick, the clock (the system's; a test's fixed one), how the tasks file is replaced. */
@@ -127,10 +127,10 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 	const reads = coreOver(host, settings, tasksPath, new ReadOnlyTaskFile(path), undefined, async () => ((await stored(metaFile, "meta.json", metaFrom)) === null ? null : metaFile.read())).agent;
 
 	/** The program's renames carried in the metadata, when there is any to carry (a broken file is left for a `meta` command). */
-	const carry = async (moves: readonly { readonly from: string; readonly to: string }[], writes: AgentWrites): Promise<void> => {
-		if (moves.length === 0) return;
+	const carry = async (moves: readonly { readonly from: string; readonly to: string }[], nested: readonly string[], writes: AgentWrites): Promise<void> => {
+		if (moves.length === 0 && nested.length === 0) return;
 		const meta = await stored(metaFile, "meta.json", metaFrom);
-		const carried = meta === null ? null : writes.carried(meta, moves);
+		const carried = meta === null ? null : writes.carried(meta, moves, nested);
 		if (carried !== null) await save(metaFile, "meta.json", carried);
 	};
 
@@ -158,7 +158,7 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 				await host.beforeCommit?.();
 				if ((await (file as VaultTaskFile).commit()) === "stale") continue;
 				if (outcome.journal !== null) await save(journalFile, "journal.json", outcome.journal);
-				await carry(outcome.moves, (core as unknown as Core).agentWrites);
+				await carry(outcome.moves, outcome.nested ?? [], (core as unknown as Core).agentWrites);
 				return outcome.answer;
 			}
 			throw new AgentError("fileChanged", `the tasks file kept changing while the program wrote it (${TRIES} tries): read again`);
@@ -176,9 +176,46 @@ export async function composeProgram(host: AgentHost): Promise<AgentProgram> {
 		metaSync: (limit, dryRun) => meta(dryRun, (writes, stored) => writes.metaSync(stored, limit)),
 		metaSet: (asks, dryRun) => meta(dryRun, (writes, stored) => writes.metaSet(stored, asks)),
 		metaClear: (ref, dryRun) => meta(dryRun, (writes, stored) => writes.metaClear(stored, ref)),
+		memory: (day) => jarvisMemory(join(host.vault, PROGRAM_FOLDER), day),
 		vault: resolve(host.vault),
 		broken: () => [...broken.values()],
 		input: (source) => (source === "-" ? (host.stdin ?? readStdin)() : readFile(source, "utf8")),
+	};
+}
+
+/** A log's name: the plugin's day it holds. */
+const LOG_NAME = /^\d{4}-\d{2}-\d{2}\.md$/u;
+
+/** Jarvis's memory files as text (`start`): only reads, each missing file null; the logs chosen by name, then only those read. */
+async function jarvisMemory(folder: string, day: string): Promise<WireMemory> {
+	const text = async (path: string): Promise<string | null> => {
+		try {
+			return await readFile(path, "utf8");
+		} catch {
+			return null;
+		}
+	};
+	if (!existsSync(folder)) return { folder: false, profile: null, now: null, archive: null, log: null, earlierLogs: [] };
+	let names: string[] = [];
+	try {
+		names = (await readdir(join(folder, "log"))).filter((name) => LOG_NAME.test(name)).sort().reverse();
+	} catch {
+		names = [];
+	}
+	const from = new Date(Date.parse(`${day}T00:00:00Z`) - START_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+	const logOf = async (name: string): Promise<WireLog | null> => {
+		const read = await text(join(folder, "log", name));
+		return read === null ? null : { name, text: read };
+	};
+	const [newest, ...earlier] = names;
+	const earlierLogs = (await Promise.all(earlier.filter((name) => name.slice(0, 10) >= from).map(logOf))).filter((log): log is WireLog => log !== null);
+	return {
+		folder: true,
+		profile: await text(join(folder, "profile.md")),
+		now: await text(join(folder, "now.md")),
+		archive: await text(join(folder, "archive.md")),
+		log: newest === undefined ? null : await logOf(newest),
+		earlierLogs,
 	};
 }
 

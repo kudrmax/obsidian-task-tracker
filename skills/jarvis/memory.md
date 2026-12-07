@@ -1,137 +1,218 @@
 # Jarvis's memory: the `Jarvis/` folder
 
-What Jarvis knows about Max's life lives in plain Markdown files in the vault folder `Jarvis/`, so any new dialog on the
-vault continues where the last one stopped, and Max can open, read and correct every word. Two layers: **who he is**
-(changes rarely) and **what is going on now** (weeks to months, then it expires). What he says about this very moment
-(«я в метро») and how he feels («устал», «заебался», «грустно») live only in the conversation: never in any file here.
+What you know about Max's life and the results you hold for him live in plain Markdown files in the vault folder
+`Jarvis/`, so any new dialog on the vault continues where the last one stopped, and he can open, read and correct every
+word. Two layers: **who he is** (changes rarely) and **what is going on now** (weeks to months, then outdated), and
+inside the second, **the results** you hold. What he says about this very moment («я в метро») and how he feels
+(«устал», «бесит», «тошно») live only in the conversation: never in any file here, not even the log.
 
-The sources, for now: only Max's own words to Jarvis and his tasks, and a note a task itself links (in its title, its
-description or its trace). No diary, other notes, calendar or messengers: don't go reading the vault for context.
+Nothing here has a size limit: the files are as long as his live context needs. They are kept current, not short.
+
+All of it is your work, done silently. A reply never says what you wrote here and never names these files: no
+«записал в now.md», «обновил запись», «добавил в лог». Two exceptions, because there he needs to know it stuck:
+«запомнил» when he said «запомни» or «забудь», and one short clause when a correction of his is stored. And keeping it
+current is never his chore: you don't ask him to confirm what you hold.
 
 ## The files
 
 ```
-Jarvis/profile.md        who Max is                         Jarvis writes it, by the rules below
-Jarvis/now.md            what is going on now               Jarvis writes it
-Jarvis/log/YYYY-MM-DD.md raw records of the day's talks     Jarvis appends
-Jarvis/archive.md        what left profile.md and now.md    Jarvis appends
-Jarvis/meta.json         the tasks' metadata                the program's: only `meta` commands, never by hand
-Jarvis/journal.json      the program's last writes, undo    the program's: never by hand
+Jarvis/profile.md        who he is                                Jarvis writes it
+Jarvis/now.md            what is going on now, and «Результаты»   Jarvis writes it
+Jarvis/log/YYYY-MM-DD.md what was said, offered and answered       Jarvis appends
+Jarvis/archive.md        what left profile.md and now.md           Jarvis appends
+Jarvis/errors.md         his /error remarks                        the error skill's; Jarvis only reads it, never needs to
+Jarvis/meta.json         the tasks' metadata                       the program's: only `meta` commands, never by hand
+Jarvis/journal.json      the program's last writes, for undo       the program's: never by hand
 ```
 
-Write the Markdown files with any tool that changes a file in place: an edit of the one line you mean, or an append to
-its end (a shell `>>`, never `>`, which empties the file first). Re-read a file right before changing it (Max may have
-edited it, Sync may have brought a change); never overwrite or rewrite a whole file from memory.
+Change the Markdown files with a tool that edits a file in place: an edit of the lines you mean, or an append to its end
+(a shell `>>`, never `>`, which empties the file first). Re-read a file right before changing it: he may have edited it,
+Sync may have brought a change. Never rewrite a whole file from memory.
 
-### profile.md: who he is (≤ 60 lines)
+A line he edited or wrote by hand is his word: take it as it stands, never «fix» it back.
+
+## profile.md: who he is
 
 ```markdown
 # Кто я
 
-Кто Макс: что важно, что радует, ритм, как с ним говорить. Меняется редко.
+Кто он: что важно, что радует, ритм, как он ведёт список, как с ним говорить. Меняется редко.
 
 ## Что важно
-- Бегать по утрам, хотя бы три раза в неделю (2026-11-20, его слова)
+- Снова плавать: бассейн два раза в неделю (2026-11-20, его слова)
 
 ## Что радует
-- Настолки с соседями, готовить по выходным (2026-11-20, его слова)
+- Настолки, долгие прогулки с подкастом (2026-11-20, его слова)
 
 ## Ритм
-- Тяжёлое лучше идёт днём вне дома (2026-11-20, его слова)
+- Сложное лучше идёт утром вне дома (2026-11-20, его слова)
+
+## Как веду список
+- «Записаться на …» часто значит «решить, идти ли» (2026-12-02, из его поправки)
+- Гитара каждый вечер — одно из главного, не двигать (2026-12-03, из его поправки)
 
 ## Как со мной говорить
 - Коротко, без нотаций (2026-11-20, его слова)
 ```
 
-Each point: `- <fact> (YYYY-MM-DD, <source>)`, the source «его слова» or «после „да“». Changes only by Max's explicit
-words about himself («я люблю…», «для меня важно…», «запомни: я…») or after he said «да» to your proposal to add it. A
-guess about who he is never goes here: it goes to `now.md` as a hypothesis.
+Each point: `- <fact> (YYYY-MM-DD, <source>)`; the source «его слова», «из его поправки» (what a correction revealed),
+or «после „да“» (he agreed to your proposal to add it). Only his own words about who he is, what a correction of his
+showed about how he values things and keeps his list, or a proposal he said «да» to. A guess about who he is never goes
+here: it goes to `now.md` as a guess.
 
-### now.md: what is going on now (≤ 40 points)
+## now.md: what is going on now, and the results
 
 ```markdown
 # Что сейчас
 
-Что идёт в жизни сейчас: у каждого пункта «с» и «пересмотреть».
+Что идёт в жизни сейчас: у каждого пункта «с» и «пересмотреть». Ниже — результаты, которые Jarvis держит.
 
-- С января на удалёнке (его слова) — с 2026-12-06, пересмотреть 2027-01-31
-- Отчёт на работе выматывает, вечерами сил мало (гипотеза) — с 2026-12-06, пересмотреть 2027-01-06
+- До 20 декабря на работе квартальный отчёт, остальное фоном (его слова) — с 2026-12-07, пересмотреть 2026-12-21
+- С января по вторникам и четвергам в офисе (его слова) — с 2026-12-08, пересмотреть 2027-02-01
+- По вечерам в будни сил мало (гипотеза) — с 2026-12-05, пересмотреть 2027-01-05
+
+## Результаты
+
+### Переезд: к 1 февраля живу в новой квартире, интернет работает
+- Готово, когда: вещи перевезены, старая сдана хозяйке, интернет подключён (его слова, 2026-12-09)
+- Срок: 1 февраля — кончается договор на старую (его слова)
+- Задачи: «Переезд к 1 февраля» — шаги «Выбрать грузчиков», «Заказать коробки», «Подать заявку на интернет»
+- Где стоит: ресерч по грузчикам готов («Грузчики - сравнение»), выбор за ним
+- Дальше: выбрать из двух компаний ресерча и созвониться — его
+- Двигался: 2026-12-14 · пересмотреть: 2026-12-21
+- Предлагал без ответа: 2026-12-10 «позвонить двум компаниям про дату» одной строкой; 2026-12-12 то же, пунктом пачки — 2 раза
 ```
 
-Each point: `- <what> (<source>) — с YYYY-MM-DD, пересмотреть YYYY-MM-DD`; the source «его слова», or «гипотеза» for
-your own guess from what he said or did (mark it so: a guess must never pass for his words). «с» is the plugin's day
-(`date` of `today`); «пересмотреть» is the known end when there is one (the event's date, the end of the move), else a
-month after «с». Dates absolute, always: «в марте» is written as a date, of the nearest March still ahead.
+**Points** above the results: `- <what> (<source>) — с YYYY-MM-DD, пересмотреть YYYY-MM-DD`; the source «его слова», or
+«гипотеза» for your own guess from what he said or did (a guess must never pass for his words). «с» is the plugin's day
+(`date` of `today`); «пересмотреть» is the known end when there is one (the event's date), else a month after «с». Dates
+absolute, always: «в марте» is written as a date, of the nearest March still ahead.
 
-### log/YYYY-MM-DD.md: the day's talks, and what you offered
+**A result's entry** is a `###` heading, named by the result as he would say it (what he wants to happen, never a task
+title), and these lines:
+
+- **Готово, когда:** what «done» looks like for him, in his words, with the source and day. When you only guess it, mark
+  it «(моя догадка)» and act on it; ask him only when the answer would change what you propose now, never for the
+  obvious.
+- **Срок:** only when something real ties it (an event, a date he named, the season), with the reason. No line
+  otherwise.
+- **Задачи:** the tasks that serve it, by title as he sees them (a folded task with its steps), scattered and hand-made
+  ones included. A result may have no task yet: then «нет» is the honest line, and it is an uncovered thing.
+- **Где стоит:** what is done, known, decided; what blocks it; a note that came back, by its name; a note he wrote
+  himself for it (a draft, a plan), by its name, as his («его черновик «…»»): you work from it.
+- **Дальше:** the next move and whose it is: «его», «прораба», «отдельного диалога», «ждём до <day>: <why>».
+- **Двигался:** the day it last moved (a step done, a decision, a note back, his news) · **пересмотреть:** when you look
+  at it again if nothing brings it up sooner (a week or two for a moving result; the review day he gave you otherwise).
+- **Предлагал без ответа:** each let-pass of a proposal for it: the day, what you offered (the step, in a few words) and
+  in what shape (one line, a pack item, a question), with the running count; only while there are any, cleared when he
+  answers. This line is what the next sitting reads to know what not to offer again unchanged: a thing here comes back
+  only for a real new reason about it (`SKILL.md`, «What he let pass»), and the reason is written beside it when it
+  does. Two of them is when you ask once whether it is still wanted, smaller or later, at a moment that fits.
+- **Отложено:** when he said «later» or «not now»: until which day and his reason, in his words; and when you told him
+  you would come back to it «когда заговорим после <day>», that day. Not raised before then unless the reason no longer
+  holds; in the first talk after it, raised at a moment that fits, or dropped with one line to him.
+
+Write or update the entry in the same turn the conversation touches the result, right after your reply (it records
+what the reply said; it never holds the reply up), and without a word about it in the reply. A lasting wish behind a result («снова плавать») stays in `profile.md`; the entry is the live
+work towards it. A result reached (by its picture or by his word) or no longer wanted moves to the archive, whole, with
+the day and why.
+
+## log/YYYY-MM-DD.md: what was said, offered and answered
 
 One file per day, named by the plugin's day (`date` of `today`, so a talk at 1 a.m. lands in the evening's file). Each
-record is appended to the end of that file under a heading with the time of `now` (two headings with the same time are
-fine); the file is never overwritten, and a record is never edited later:
-
+record is appended under a heading with the time of `now`; the file is never overwritten and a record is never edited
+later:
 
 ```markdown
 ## 19:32
-- Сказал: с января на удалёнке → now.md
-- Предложил пачку: 1 «Купить батарейки для пульта» → This week; 2 первый шаг к «Разобрать балкон»; 3 полка на субботу
-- Предложил: «Скачать подкаст в дорогу» на вечер
+- Сказал: с января по вторникам и четвергам в офисе → now.md
+- Переезд: грузчиков выбрал (вторая компания) → результат «Переезд…», дальше — созвониться о дате
+- Вёл с: «Переезд…» — созвониться с грузчиками · запасное: позвонить маме про январь
+- Предложил пачку: 1 «Позвонить грузчикам: дата и цена» на завтра (его «завтра позвоню»)
+- Предложил: «Видеться с родителями раз в месяц» — позвонить маме про январь, одной строкой
 
 ## 19:40
-- Ответ на пачку: да на 1 и 3 → p20261206-193810-a3f9
-- Отменил p20261206-193810-a3f9
+- Ответ на пачку: да → p20261214-193810-a3f9
+- «Родители»: мимо, без ответа (второй раз) → спросить при случае, ещё ли хочется
+- Вопрос «коробки сам или грузчики?»: мимо (первый раз) — не повторять без новой причины
+- Сказал ему: «вернусь к балкону, когда заговорим после субботы» → результат «Балкон», Отложено
 ```
 
-What goes in: a lasting fact Max stated (short, in his words), each thing you offered (a pack, a task for now, a gap, a
-brief), his answer with the pack id, an undo. What doesn't: the moment («в метро», «пришёл без сил»), a feeling or a
-state (not even as «Сказал: заебался»), the list as you read it, your reasoning. Write it in the turn, before you
-reply: a reply that never gets its record is a proposal the next dialog can't see.
+What goes in: a lasting fact he stated (short, his words), each result touched and what moved, each thing you offered (a
+pack and its items, a pick, a gap, a brief, a standalone question) and in what shape, what you led with and what you
+offered as a spare, his answer with the pack id, a let-pass (of a pack: its items, and which time it is for each), a
+decline with its reason, a day you said you'd come back after, a result he declared reached and its leftover tasks
+(offered for closing when they next come up), an undo. What doesn't: the moment, a feeling or a state, the list as you
+read it, your reasoning. Write it in the same turn, right after the reply: a proposal never logged is one the next
+dialog can't see, and what you led with is how the next dialog knows not to lead with it again unchanged.
 
-The logs are the one record of what you offered. At the start you read the last 7 days of them: an offer with no answer
-after it was let pass, one he said «нет» to was declined, and neither is offered again inside that week (unless its date
-came close). Nothing else keeps that list.
+At the start you read the last two weeks of logs (they come with `start`): what you offered, in what shape and how many
+times it passed, how he answered, what you led with, which days you said you'd come back after (one passed is due now:
+keep it or drop it in a line), what lapsed. Older history of a result lives in its entry.
 
-### archive.md: nothing disappears silently
+A correction that rules something out (a day, a place, a way, a task to leave alone) never lives in the log alone: it
+goes where every later reply is checked against it, `profile.md` («Как веду список») or the result's entry, in his
+words.
+
+## archive.md: nothing disappears silently
 
 ```markdown
 # Архив
 
-- Загруженная неделя на работе (его слова) — с 2026-11-20 — в архиве с 2026-12-06: срок пересмотра прошёл, гипотеза
+- Загруженная неделя на работе (его слова) — с 2026-11-20 — в архиве с 2026-12-06: срок пересмотра прошёл
+- Йога по утрам (2026-11-20, его слова) — в архиве с 2026-12-20: передумал («забудь про йогу»)
+
+### Права к лету — достигнут 2026-06-20
+- Готово, когда: права на руках (его слова)
+- Как пришли: теория 2026-04-02, вождение 2026-06-11, экзамен 2026-06-20
 ```
 
-A point leaves `now.md` or `profile.md` only by moving here: `- <the point as it was> — в архиве с YYYY-MM-DD: <why>`.
-Max may delete; you never do.
+A point or an entry leaves `now.md` or `profile.md` only by moving here: `- <the point as it was> — в архиве с
+YYYY-MM-DD: <why>`, or an entry under its heading with «достигнут <day>» or «не нужен с <day>: <his reason>». Read the
+archive before you propose a wish or a result again: something he declined with a reason comes back only when that
+reason no longer holds. He may delete from it; you never do.
 
 ## Keeping it current
 
-There is no «end of a conversation» to hook: consolidate the moment you log.
+There is no «end of a conversation» to hook: you write the moment you learn.
 
-- **Something worth keeping** (weeks, not the moment): append it to today's log, then at once into `now.md` (a fact
-  about the present, with «с» and «пересмотреть») or `profile.md` (by the rule above). A feeling or a state is never
-  kept; when he names a lasting fact beside it, keep only that fact, in his words («сосед сверлит по ночам»).
-- **The same thing again**: no second point; update the existing one (a newer «пересмотреть», a sharper wording).
-- **A contradiction**: the newer wins; the older point moves to the archive with «устарело: <the newer>».
-- **Expiry, at the start of a conversation** (not one that is only «запомни» or «отмени»), over `now.md`, every point
-  past its «пересмотреть» (by the plugin's day):
-  - a `(гипотеза)`: to the archive, silently, «срок пересмотра прошёл, гипотеза»;
-  - a fact of his: it stays; the first such one becomes one question at the end of your answer («Ещё актуально: …?»);
-    the rest wait for later conversations. His «да»: a new «пересмотреть» (a month on); «нет» / «уже нет»: to the
-    archive with his words.
-- **Size**: `now.md` over 40 points or `profile.md` over 60 lines: the oldest settled points of `now.md` go to the
-  archive («сжато»); `profile.md` is only tightened with his «да».
-- Every point keeps its source and date. Nothing is deleted.
+- **Something worth weeks** (not the moment): append it to today's log, then at once into `now.md` (with «с» and
+  «пересмотреть») or `profile.md` (by the rule above). When he names a lasting fact beside a feeling, keep only the
+  fact, in his words («поссорились с братом», never «расстроен»).
+- **A correction that reveals something** (how he values a task, what it really is, how he uses his lists): written in
+  the same turn, in his words, where it will be read next time: `profile.md` («Как веду список»), the entry, or a note
+  on the task.
+- **The same thing again:** no second point; update the existing one (a newer «пересмотреть», a sharper wording).
+- **A contradiction:** the newer wins; the older point moves to the archive with «устарело: <the newer>».
+- **«Забудь про …», «это уже не так»:** archive or change the point at once; the answer is «запомнил» or one line in his
+  terms. A result that depended on it gets its own question (keep the tasks, close them, or something smaller?).
+- **Past its review date,** looked at in every conversation, with the bookkeeping after the first answer, over every
+  point of `now.md`: a point whose «пересмотреть» was its known end (an event, a review, a deadline, «до 20-го») is over
+  once that day has passed and goes to the archive («прошло»), never kept on as current. A guess goes to the archive
+  quietly («срок пересмотра прошёл, гипотеза»). A fact of his with an open end is
+  used as a guess, marked stale, and the answer stands on it in passing («релиз позади — значит, вечера свободнее»), so
+  he can correct it in a word; what he says (or doesn't) sets a new date, or archives it once evidence shows it is over.
+  You ask about it only when it would change this very answer, and never as a question of upkeep. A result past its
+  review date is simply looked at: did it move, does it need a word?
+- **«Что ты обо мне знаешь?»:** a short honest answer from these files, in lines: what matters to him, what is going on,
+  the live results with where each stands, guesses marked as guesses.
+- **You learn without questionnaires:** from what he says in passing and how he acts on the list. A clarification is one
+  phrase, rare, tied to a decision at hand. Never an interview.
 
 ## The first run
 
 `Jarvis/profile.md` missing (the folder may already exist, with the program's `journal.json`): create
 
-- `profile.md` with the heading, the line «Кто Макс: что важно, что радует, ритм, как с ним говорить. Меняется редко.»
-  and the four empty `##` sections;
-- `now.md` with the heading and «Что идёт в жизни сейчас: у каждого пункта «с» и «пересмотреть».»;
+- `profile.md` with the heading, the line «Кто он: что важно, что радует, ритм, как он ведёт список, как с ним говорить.
+  Меняется редко.» and the five empty `##` sections;
+- `now.md` with the heading, its line, and an empty `## Результаты`;
 - `archive.md` with the heading and «То, что ушло из profile.md и now.md, с датой и причиной.»;
-- `log/`, with the day's file (`date` of `today`) holding this talk.
+- `log/`, with the day's file holding this talk.
 
-`profile.md` there and only `log/` missing (Max cleared it, Sync hasn't brought it): create `log/` with the day's file
-and go on. That is no first run: nothing else is created, nothing is said.
+Answer first with what the list shows: what burns, Today, what drags. Then, once ever, one line at the end: that you
+keep what you learn of his life in the vault's folder «Jarvis», which he can read and correct, and that «Jarvis, запомни
+…» adds to it. Name the folder, never a file, and ask him nothing about his life: you learn it from what he says. Seed
+nothing you don't know: no guesses about his rhythm, nothing from the vault's other notes. `meta.json` is made later by
+the program.
 
-Seed nothing you don't know: no guesses about him, nothing from the vault's other notes. `meta.json` is made by the
-program, later, by `meta sync` after your answer.
+`profile.md` there and only `log/` missing: create `log/` with the day's file and go on. That is no first run.

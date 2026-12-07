@@ -5,6 +5,7 @@ import type { HostModels } from "./assistant/model";
 import type { AssistantService, CalendarService, CalendarSource, DayService, SettingsService, TaskService, UndoService, UndoState, WorkCalendarSetup } from "./contracts";
 import { descriptionTrace } from "../domain/description";
 import { titleKey } from "./taskKeys";
+import { repeatNamed } from "./repeatWords";
 import { typedStructure } from "./typedText";
 import { promptLink } from "./discussInClaude";
 import { SettingsServiceImpl } from "./SettingsServiceImpl";
@@ -16,6 +17,8 @@ import { ScreenSettingsImpl } from "./ScreenSettingsImpl";
 import type { EventFeed, EventFile } from "./EventSource";
 import { type Clock, NO_PROJECTS, type Projects, type ProjectsScreenStore, type SettingsStore, type TaskFileStore, type Ticker, type Timers } from "./ports";
 import { SyncConflicts } from "./syncConflicts";
+import { TaskHistories } from "./taskHistory";
+import { AGENT_DROPS } from "./agentDrops";
 import { TaskRules } from "./TaskRules";
 import { TextTaskFile } from "./TextTaskFile";
 import { TaskServiceImpl } from "./TaskServiceImpl";
@@ -89,7 +92,8 @@ export function composeCore(ports: CorePorts): Core {
 	const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });
 	const assistant = new AssistantServiceImpl({ tasks, steps: undo, settings: ports.settings, timers: ports.timers, models: ports.models });
 	const legacy = ports.projects ?? NO_PROJECTS;
-	const conflictRules = new SyncConflicts(new TaskRules(ports.settings, ports.clock, null, false, { list: () => legacy.list(), ready: () => legacy.ready?.() ?? true }));
+	const readingRules = new TaskRules(ports.settings, ports.clock, null, false, { list: () => legacy.list(), ready: () => legacy.ready?.() ?? true });
+	const conflictRules = new SyncConflicts(readingRules);
 	const readerOf = (text: string, at: Date) => composeCore({ ...ports, tasksFile: new TextTaskFile(text), storedTasks: async () => text, clock: { now: () => at }, conflictFiles: undefined, agentMeta: undefined }).agent;
 	const agent = new AgentReads({
 		tasks,
@@ -101,6 +105,7 @@ export function composeCore(ports: CorePorts): Core {
 		storedTasks: ports.storedTasks ?? (() => ports.tasksFile.read()),
 		conflictFiles: ports.conflictFiles ?? NO_CONFLICT_FILES,
 		conflictRules,
+		historyRules: new TaskHistories(readingRules),
 		readerOf,
 		traceOf: descriptionTrace,
 		promptLink,
@@ -108,6 +113,6 @@ export function composeCore(ports: CorePorts): Core {
 		...(ports.agentMeta && { metaText: ports.agentMeta }),
 	});
 	const settings = new SettingsServiceImpl(ports.settings, tasks);
-	const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state, titleKey, typedStructure: (text, as) => typedStructure(text, ports.settings.get(), as) });
+	const agentWrites = new AgentWrites({ tasks, days, undo, reads: agent, clock: ports.clock, text: () => ports.tasksFile.read(), undoState: () => undo.state, titleKey, drops: AGENT_DROPS, typedStructure: (text, as) => typedStructure(text, ports.settings.get(), as), repeatNamed });
 	return { tasks, days, undo, calendars, assistant, settings, agent, agentWrites, undoState: () => undo.state };
 }
