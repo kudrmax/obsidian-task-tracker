@@ -8932,7 +8932,7 @@ function typedStructure(text, settings, as) {
 // core/application/discussInClaude.ts
 var CLAUDE_HANDOFFS = [
   { id: "unstick", label: "Improve tasks with Claude", icon: "sparkles", command: "/unstick-tasks" },
-  { id: "do", label: "Do it in Claude", icon: "progress", command: "/do-tasks" }
+  { id: "do", label: "Do it in Claude", icon: "sparkles", command: "/do-tasks" }
 ];
 var DISCUSS_COMMAND = CLAUDE_HANDOFFS[0].command;
 var PROMPT_LIMIT = 14e3;
