@@ -1,0 +1,6 @@
+{
+  "name": "tasks",
+  "description": "Max's tasks in Task Calendar: the agents' program, Jarvis, and the skills that read, change and work on his tasks.",
+  "author": { "name": "Max Kudryashov" },
+  "homepage": "https://github.com/kudrmax/obsidian-task-tracker"
+}

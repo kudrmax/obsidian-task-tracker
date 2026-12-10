@@ -13,7 +13,7 @@ import { IN_VAULT, insideSkills } from "../../scripts/in-vault.mjs";
  * copy list, and the fixture vault. The conversations are judged by the spec's gate (§5), never here.
  */
 
-const SKILL_DIR = "skills/jarvis";
+const SKILL_DIR = "skills/tasks/skills/jarvis";
 const FILES = readdirSync(SKILL_DIR).filter((file) => file.endsWith(".md"));
 const TEXT = FILES.map((file) => readFileSync(join(SKILL_DIR, file), "utf8")).join("\n");
 const PROGRAM = "agent/obsidian-task-calendar.mjs";
@@ -41,7 +41,7 @@ function fixture(scenario?: number): string {
 
 /** The vault's program as the gate's agent runs it: through the fixture's `bin/node`, at the scene's moment. */
 function program(vault: string, ...argv: string[]) {
-	return JSON.parse(execFileSync(join(vault, "bin/node"), [join(vault, ".claude/skills/obsidian-task-calendar/obsidian-task-calendar.mjs"), ...argv], { encoding: "utf8", cwd: vault }));
+	return JSON.parse(execFileSync(join(vault, "bin/node"), [join(vault, ".claude/skills/tasks/skills/obsidian-task-calendar/obsidian-task-calendar.mjs"), ...argv], { encoding: "utf8", cwd: vault }));
 }
 
 /** Every key path of a JSON answer, `a.b` for nested objects, arrays walked through. */
@@ -109,7 +109,7 @@ describe("the skill's files", () => {
 
 	it("go into the vault with the release, inside its skills folder, never into Jarvis/", () => {
 		const copied = new Map<string, string>(IN_VAULT);
-		for (const file of FILES) expect(copied.get(`${SKILL_DIR}/${file}`)).toBe(`jarvis/${file}`);
+		for (const file of FILES) expect(copied.get(`${SKILL_DIR}/${file}`)).toBe(`tasks/skills/jarvis/${file}`);
 		for (const [, to] of IN_VAULT as [string, string][]) {
 			expect(insideSkills(to)).toBe(true);
 			expect(to.startsWith("Jarvis/")).toBe(false);
@@ -172,7 +172,7 @@ describe("the gate's fixture vault", () => {
 	it("is laid out as the release lays Max's vault, with the trace's skill, and the program runs on it at the scene's moment", { timeout: PROCESS_MS }, () => {
 		const vault = fixture(2);
 		for (const [, to] of IN_VAULT as [string, string][]) expect(existsSync(join(vault, ".claude/skills", to))).toBe(true);
-		expect(readFileSync(join(vault, ".claude/skills/work-on-task-with-agent/SKILL.md"), "utf8")).toMatch(/^---\nname: work-on-task-with-agent\n/);
+		expect(readFileSync(join(vault, ".claude/skills/tasks/skills/work-on-task-with-agent/SKILL.md"), "utf8")).toMatch(/^---\nname: work-on-task-with-agent\n/);
 		for (const file of ["profile.md", "now.md", "archive.md", "meta.json"]) expect(existsSync(join(vault, "Jarvis", file))).toBe(true);
 		// The memory in the skill's format: now.md holds the results' entries, each with its lines (memory.md).
 		const now = readFileSync(join(vault, "Jarvis/now.md"), "utf8");

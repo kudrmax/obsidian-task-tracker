@@ -6,7 +6,7 @@
 // laid into `<dir>/.claude/skills/` from the release's own list, exactly as `npm run release` lays them into Max's vault,
 // with a stub of the vault skill `work-on-task-with-agent`. `<dir>/bin/open` and `<dir>/bin/uname` are stubs for a gate
 // run with `PATH=<dir>/bin:$PATH`: the skill takes the folder for a Mac and «opens» a link, which only lands in
-// `<dir>/opened.log`. The memory is in the skill's format (skills/jarvis/memory.md: two layers, now.md's «Результаты»),
+// `<dir>/opened.log`. The memory is in the skill's format (skills/tasks/skills/jarvis/memory.md: two layers, now.md's «Результаты»),
 // and the tasks file has a git history of backups over the three weeks before the day, as the vault's hourly backups
 // give it, so `history`, `done` and `--history` answer. Never pointed at ~/Obsidian.
 import { execFileSync } from "node:child_process";
@@ -272,7 +272,7 @@ const write = (file, text) => {
 const NOW = SCENES[scenario] ?? `${DAY}T10:00`;
 /** Runs the vault's program at the scene's moment (or another), as `bin/node` runs it for the agent. */
 const run = (argv, input, at = NOW) => JSON.parse(execFileSync(process.execPath, [PROGRAM, ...argv], { input, encoding: "utf8", cwd: vault, env: { ...process.env, OBSIDIAN_TASK_CALENDAR_NOW: at } }));
-const PROGRAM = path.join(vault, ".claude", "skills", "obsidian-task-calendar", "obsidian-task-calendar.mjs");
+const PROGRAM = path.join(vault, ".claude", "skills", "tasks", "skills", "obsidian-task-calendar", "obsidian-task-calendar.mjs");
 
 let tasks = scenario === 8 ? quietTasks() : baseTasks();
 const nowExtra = [];
@@ -323,7 +323,7 @@ for (const [from, to] of IN_VAULT) {
 	mkdirSync(path.dirname(target), { recursive: true });
 	copyFileSync(path.join(REPO, from), target);
 }
-write(".claude/skills/work-on-task-with-agent/SKILL.md", WORK_ON_TASK);
+write(".claude/skills/tasks/skills/work-on-task-with-agent/SKILL.md", WORK_ON_TASK);
 chmodSync(PROGRAM, 0o755);
 
 if (scenario === 13) {

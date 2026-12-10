@@ -13,7 +13,7 @@ git history) and gives only the copy's own changes, sorted for you.
 The program is the one of the skill `obsidian-task-calendar`, beside this folder. Run it from the vault's root:
 
 ```bash
-node .claude/skills/obsidian-task-calendar/obsidian-task-calendar.mjs conflicts
+node .claude/skills/tasks/skills/obsidian-task-calendar/obsidian-task-calendar.mjs conflicts
 ```
 
 ## The answer

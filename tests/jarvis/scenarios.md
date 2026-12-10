@@ -36,7 +36,7 @@ node tests/jarvis/fixture.mjs /tmp/jarvis-<n> [--scenario <n>]   # prints the va
 - **The history:** the tasks file is backed up in the vault's git on 2026-11-19, 11-29, 12-06 and 12-08 (newer tasks
   appear later, «Купить лампу» is closed between 11-29 and 12-06, Today's tasks are carried over), so `history`,
   `done` and `--history` answer.
-- **Memory** in the skill's format (`skills/jarvis/memory.md`): `profile.md` (wants to swim again, twice a week, with
+- **Memory** in the skill's format (`skills/tasks/skills/jarvis/memory.md`): `profile.md` (wants to swim again, twice a week, with
   no task for it; Spanish without hurry; board games, podcasts, cooking; hard things in the daytime out of home, light
   ones at home in the evening; the calendar holds only meetings and reminders; short talk), `now.md` (a busy week at
   work; a trip to Kazan 29 January – 1 February, and in «Результаты» its entry: lodging, packing and a food tour, no

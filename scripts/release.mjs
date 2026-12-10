@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
-import { IN_VAULT, insideSkills } from "./in-vault.mjs";
+import { IN_VAULT, LEGACY, insideSkills } from "./in-vault.mjs";
 
 const ASSETS = ["main.js", "manifest.json", "styles.css"];
 
@@ -74,7 +74,12 @@ for (const [from, to] of IN_VAULT) {
 	copyFileSync(from, target);
 	if (sha(target) !== sha(from)) fail(`${to} in the vault is not the one built here`);
 }
-console.log(`The agents' program and skills are in ${SKILLS_DIR}.`);
+// The skill folders of releases before the `tasks` plugin: to the bin, so no skill is loaded twice.
+for (const name of LEGACY) {
+	const legacy = path.join(SKILLS_DIR, name);
+	if (existsSync(legacy)) run("trash", [legacy]);
+}
+console.log(`The agents' program and skills are in ${path.join(SKILLS_DIR, "tasks")}.`);
 
 // Into Max's Obsidian: this plugin only, never BRAT's update-all.
 run("node", ["scripts/install-mac.mjs"]);

@@ -5,14 +5,14 @@ description: Reads and changes Max's tasks in his Obsidian plugin Task Calendar,
 
 # Max's tasks: `obsidian-task-calendar.mjs`
 
-A program over the plugin's own core, kept here in the vault's `.claude/skills/obsidian-task-calendar/`: the same
+A program over the plugin's own core, kept here in the vault's `.claude/skills/tasks/skills/obsidian-task-calendar/`: the same
 lists, days and places Max sees on his screen, and the same writes the plugin's menus make. It finds the vault it sits
 in by itself; reads never change a file. The plugin's release puts the current version here; never edit or copy it.
 
 Run it with Node from the vault's root folder; it prints one JSON object (`--pretty` for indented):
 
 ```bash
-node .claude/skills/obsidian-task-calendar/obsidian-task-calendar.mjs today
+node .claude/skills/tasks/skills/obsidian-task-calendar/obsidian-task-calendar.mjs today
 ```
 
 From another folder, give the program's full path. Start with `help` once if unsure: it lists the commands, the words,
