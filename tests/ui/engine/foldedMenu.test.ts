@@ -47,13 +47,13 @@ describe("a folded task's card (Max, 2026-11-12)", () => {
 		file.soon[0].tasks.find((task) => task.title === "Переезд")!.folded = true;
 		const source = await standPort(NOW, file);
 		const store = createScreenStore(source.port.within());
-		const id = () => Object.keys(store.getState().read.cards).find((key) => store.getState().read.cards[key].title === "Переезд")!;
-		store.getState().openMenu(id(), "list");
+		const id = Object.keys(store.getState().read.cards).find((key) => store.getState().read.cards[key].title === "Переезд")!;
+		store.getState().openMenu(id, "list");
 		store.getState().startSubtask();
-		expect(store.getState().firstStep).toBe(id());
+		expect(store.getState().firstStep).toBe(id);
 		store.getState().endFirstStep("enter", "Заказать коробки");
 		await new Promise((resolve) => setTimeout(resolve, 0));
-		const card = source.port.within().read(0).cards[id()];
-		expect(card.step).toBe("Заказать коробки");
+		const card = source.port.within().read(0).cards[id];
+		expect([card.title, card.step]).toEqual(["Переезд › Найти грузчиков", "Заказать коробки"]);
 	});
 });
