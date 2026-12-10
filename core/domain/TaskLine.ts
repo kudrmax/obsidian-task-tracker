@@ -3,7 +3,7 @@ import { isValidLocalDate, MINUTES_PER_DAY, minutesToHHMM, parseHHMM } from "./L
 import { labelsOfText, labelTags } from "./Label";
 import { projectFields, projectsOfText } from "./Project";
 
-import { DEFAULT_REMINDER, STATUS_CHARS, type ReminderKind, type Slot, type Task, type TaskStatus } from "./Task";
+import { DEFAULT_REMINDER, isOpen, STATUS_CHARS, type ReminderKind, type Slot, type Task, type TaskStatus } from "./Task";
 
 /** Any day: a rule without its `from` is read at it first, then anchored at the line's own. */
 const ANY_DAY = "2000-01-01";
@@ -29,6 +29,10 @@ export interface ParsedTaskLine {
 	readonly bullet: string;
 	readonly task: Task;
 }
+
+/** The closing day's marks, as Obsidian Tasks writes them: done, and given up. */
+export const CLOSED_MARKS: Readonly<Record<"done" | "cancelled", string>> = { done: "✅", cancelled: "❌" };
+const CLOSED_RE = new RegExp(`(?:^|\\s+)(?:${CLOSED_MARKS.done}|${CLOSED_MARKS.cancelled})\\s+(\\d{4}-\\d{2}-\\d{2})$`, "u");
 
 const LINE_RE = /^([ \t]*)([-*+])[ \t]+\[(.)\][ \t]+(.*)$/;
 const DATE = "(\\d{4}-\\d{2}-\\d{2})";
@@ -78,7 +82,7 @@ class FieldSlicer {
 	 * The fields at the end of a line's body. A rule of every few units written without `from` counts from the line's own
 	 * day, its due date or its slot's, whichever stands on it; a line with neither keeps it as text.
 	 */
-	slice(body: string): { text: string; dueDate: string | null; slot: Slot | null; reminder: ReminderKind; repeat: Repeat | null; collapsed: boolean } {
+	slice(body: string): { text: string; dueDate: string | null; slot: Slot | null; reminder: ReminderKind; repeat: Repeat | null; collapsed: boolean; closedOn: string | null } {
 		const { unanchored, ...read } = this.fields(body, true);
 		if (!unanchored || read.repeat === null) return read;
 		const day = read.dueDate ?? read.slot?.date ?? null;
@@ -86,7 +90,7 @@ class FieldSlicer {
 	}
 
 	/** The fields; `lenient`, a rule without its `from` is read anchored anywhere, and said to be (`unanchored`). */
-	private fields(body: string, lenient: boolean): { text: string; dueDate: string | null; slot: Slot | null; reminder: ReminderKind; repeat: Repeat | null; collapsed: boolean; unanchored: boolean } {
+	private fields(body: string, lenient: boolean): { text: string; dueDate: string | null; slot: Slot | null; reminder: ReminderKind; repeat: Repeat | null; collapsed: boolean; closedOn: string | null; unanchored: boolean } {
 		let unanchored = false;
 		let text = body;
 		let dueDate: string | null = null;
@@ -94,7 +98,15 @@ class FieldSlicer {
 		let reminder: ReminderKind = DEFAULT_REMINDER;
 		let repeat: Repeat | null = null;
 		let collapsed = false;
+		let closedOn: string | null = null;
 		for (;;) {
+			const closedMatch: RegExpExecArray | null = closedOn === null ? CLOSED_RE.exec(text) : null;
+			if (closedMatch) {
+				if (!isValidLocalDate(closedMatch[1])) break;
+				closedOn = closedMatch[1];
+				text = text.slice(0, closedMatch.index);
+				continue;
+			}
 			const slotMatch: RegExpExecArray | null = slot === null ? this.slotRe.exec(text) : null;
 			if (slotMatch) {
 				const parsed = this.slotOf(slotMatch);
@@ -129,7 +141,7 @@ class FieldSlicer {
 			}
 			break;
 		}
-		return { text: text.trim(), dueDate, slot, reminder, repeat, collapsed, unanchored };
+		return { text: text.trim(), dueDate, slot, reminder, repeat, collapsed, closedOn, unanchored };
 	}
 
 	private slotOf(m: RegExpExecArray): Slot | null {
@@ -194,7 +206,7 @@ function readTaskLine(line: string, markers: Markers): ParsedTaskLine | null {
 
 /** The marks of the fields a project's name runs up to. */
 export function fieldStops(markers: Markers): readonly string[] {
-	return [markers.dueDate, markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.repeat ?? "", markers.collapsed ?? ""];
+	return [markers.dueDate, markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.repeat ?? "", markers.collapsed ?? "", CLOSED_MARKS.done, CLOSED_MARKS.cancelled];
 }
 
 /** The line: the title, its projects, its labels, then the other fields; the projects right after the title, where the app of 0.4.189 keeps them too. */
@@ -210,5 +222,6 @@ export function formatTaskLine(parsed: ParsedTaskLine, markers: Markers): string
 		line += ` ${markerOf(task.reminder, markers)} ${date} ${minutesToHHMM(start)}${end === null ? "" : `-${minutesToHHMM(end > MINUTES_PER_DAY ? end - MINUTES_PER_DAY : end)}`}`;
 	}
 	if (task.repeat && markers.repeat) line += ` ${markers.repeat} ${task.repeat.format()}`;
+	if (task.closedOn && !isOpen(task.status)) line += ` ${CLOSED_MARKS[task.status === "cancelled" ? "cancelled" : "done"]} ${task.closedOn}`;
 	return line;
 }

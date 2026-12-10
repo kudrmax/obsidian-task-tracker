@@ -38,6 +38,7 @@ describe("toItem", () => {
 			title: "Slotted today",
 			shownTitle: "Slotted today",
 			status: "inProgress",
+			closedOn: null,
 			dueDate: null,
 			slot: { date: T, start: 600, end: 660 },
 			durationMin: 60,

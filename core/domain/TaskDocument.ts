@@ -601,7 +601,7 @@ export class TaskDocument {
 		const first = this.spanOf(entry).line + 1;
 		const children = [...entry.task.children];
 		const open = (sub: TaskEntry): void => {
-			const task: Task = { ...sub.task, status: "todo", statusChar: STATUS_CHARS.todo, dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null };
+			const task: Task = { ...sub.task, status: "todo", statusChar: STATUS_CHARS.todo, closedOn: null, dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null };
 			children[this.spanOf(sub).line - first] = formatTaskLine({ indent: sub.indent, bullet: sub.bullet, task }, this.markers);
 			sub.subtasks.forEach(open);
 		};

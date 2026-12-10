@@ -32,6 +32,8 @@ export interface WireTask {
 	/** The title as the file writes it, its links whole: only when it differs from `title`; what `rename` is given to keep a link. */
 	readonly text?: string;
 	readonly status: WireStatus;
+	/** The day it was done or given up, as its line says (`✅`/`❌`); left out while open or when the line has none. */
+	readonly closedOn?: LocalDate;
 	readonly place?: WirePlace;
 	readonly date?: LocalDate;
 	readonly due?: LocalDate;

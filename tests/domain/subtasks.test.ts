@@ -38,8 +38,8 @@ describe("the subtask tree", () => {
 describe("changing a subtask", () => {
 	it("rewrites its own line only", () => {
 		const doc = parse(TRIP);
-		const out = setStatus(doc, doc.find("now", 0, [1, 0])!, "done").serialize();
-		expect(out).toBe(TRIP.replace("\t\t- [ ] Window", "\t\t- [x] Window"));
+		const out = setStatus(doc, doc.find("now", 0, [1, 0])!, "done", "2026-11-01").serialize();
+		expect(out).toBe(TRIP.replace("\t\t- [ ] Window", "\t\t- [x] Window ✅ 2026-11-01"));
 	});
 
 	it("is removed with its own subtasks", () => {
@@ -49,10 +49,10 @@ describe("changing a subtask", () => {
 
 	it("stays under its task when it is done: only the task goes to Done, with all of them", () => {
 		const doc = parse(TRIP);
-		const done = normalize(setStatus(doc, doc.find("now", 0, [2])!, "done"), T);
+		const done = normalize(setStatus(doc, doc.find("now", 0, [2])!, "done", "2026-11-01"), T);
 		expect(done.tasks("now")[0].subtasks[2].task.status).toBe("done");
-		const all = normalize(setStatus(done, done.tasks("now")[0], "done"), T).serialize();
-		expect(all).toContain("## Done\n\n- [x] Trip 📅 2026-11-03\n\t- [x] Compare\n\t- [/] Seats\n\t\t- [ ] Window\n\t\tnote\n\t- [x] Pay\n");
+		const all = normalize(setStatus(done, done.tasks("now")[0], "done", "2026-11-01"), T).serialize();
+		expect(all).toContain("## Done\n\n- [x] Trip 📅 2026-11-03 ✅ 2026-11-01\n\t- [x] Compare\n\t- [/] Seats\n\t\t- [ ] Window\n\t\tnote\n\t- [x] Pay ✅ 2026-11-01\n");
 	});
 });
 

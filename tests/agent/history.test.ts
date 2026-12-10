@@ -79,4 +79,14 @@ describe("history", () => {
 		expect((await run(vault, ["done"], NOW)).answer).toMatchObject({ tasks: [], unknown: 2 });
 		expect((await run(vault, ["history", all.tasks[0].ref, "--days", "0"], NOW)).answer.error.code).toBe("badArgument");
 	});
+
+	it("the day a closed task's line says comes before git, with or without it (#95)", { timeout: MS }, async () => {
+		const vault = makeVault({ tasks: STORED.replace("- [x] Old chore", "- [x] Old chore ✅ 2026-11-12") });
+		const done = (await run(vault, ["done"], NOW)).answer;
+		expect(done).toMatchObject({ unknown: 1, tasks: [{ title: "Old chore", closedOn: "2026-11-12", closed: { after: "2026-11-12T00:00", by: "2026-11-12T23:59" } }] });
+		const one = (await run(vault, ["history", done.tasks[0].ref], NOW)).answer;
+		expect(one.history).toMatchObject({ closedOn: "2026-11-12", closed: { after: "2026-11-12T00:00", by: "2026-11-12T23:59" } });
+		expect(one.note).toBeUndefined();
+		expect((await run(vault, ["task", done.tasks[0].ref], NOW)).answer.task.closedOn).toBe("2026-11-12");
+	});
 });

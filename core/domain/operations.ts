@@ -9,7 +9,7 @@ import { nextStep } from "./NextStep";
 import { namesProject, projectKey, uniqueNames } from "./Project";
 import { isFolder } from "./ProjectWrites";
 import { Repeat, type RepeatRule } from "./Repeat";
-import { DEFAULT_REMINDER, isOpen, isSoon, STATUS_CHARS, type GroupName, type LocalDate, type ReminderKind, type SectionKey, type Slot, type Task, type TaskStatus } from "./Task";
+import { closedOnFor, DEFAULT_REMINDER, isOpen, isSoon, STATUS_CHARS, type GroupName, type LocalDate, type ReminderKind, type SectionKey, type Slot, type Task, type TaskStatus } from "./Task";
 import { taskTitle } from "./TaskTitle";
 import { type InsertPosition, type TaskDocument, type TaskEntry, type TaskGroup, ungroupedIndex } from "./TaskDocument";
 
@@ -17,7 +17,7 @@ const HOUR_MINUTES = 60;
 const MINUTE_MS = 60_000;
 
 export function newTask(text: string, patch: Partial<Task> = {}): Task {
-	return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, labels: [], projects: [], collapsed: false, children: [], ...patch };
+	return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, labels: [], projects: [], collapsed: false, closedOn: null, children: [], ...patch };
 }
 
 /** The day a task is set for: its due date, else its slot's day. */
@@ -91,8 +91,9 @@ export function createAtTime(
 	return createInSlot(doc, { date, start, end: null }, text, { labels: [] }, today, boundary);
 }
 
-export function setStatus(doc: TaskDocument, entry: TaskEntry, status: TaskStatus): TaskDocument {
-	return patch(doc, entry, { status, statusChar: STATUS_CHARS[status] });
+/** The status, and the day it closed on: today when it closes, none when it opens again. */
+export function setStatus(doc: TaskDocument, entry: TaskEntry, status: TaskStatus, today: LocalDate): TaskDocument {
+	return patch(doc, entry, { status, statusChar: STATUS_CHARS[status], closedOn: closedOnFor(entry.task, status, today) });
 }
 
 /** A schedule of every few units counts from `date`; any other rule as it is. */
@@ -129,8 +130,8 @@ function withDraftRepeat(task: Task, draft: TaskDraft, today: LocalDate, boundar
 }
 
 /** Spec §3.4 Stop: the field goes, the task is done; no copy. */
-export function stop(doc: TaskDocument, entry: TaskEntry): TaskDocument {
-	return patch(doc, entry, { repeat: null, status: "done", statusChar: STATUS_CHARS.done });
+export function stop(doc: TaskDocument, entry: TaskEntry, today: LocalDate): TaskDocument {
+	return patch(doc, entry, { repeat: null, status: "done", statusChar: STATUS_CHARS.done, closedOn: closedOnFor(entry.task, "done", today) });
 }
 
 export function setDueDate(doc: TaskDocument, entry: TaskEntry, date: LocalDate | null): TaskDocument {
@@ -166,8 +167,8 @@ export function rename(doc: TaskDocument, entry: TaskEntry, text: string): TaskD
 }
 
 /** The circle of a task: an open one is ticked done, a done or given-up one is open again. */
-export function toggleDone(doc: TaskDocument, entry: TaskEntry): TaskDocument {
-	return setStatus(doc, entry, isOpen(entry.task.status) ? "done" : "todo");
+export function toggleDone(doc: TaskDocument, entry: TaskEntry, today: LocalDate): TaskDocument {
+	return setStatus(doc, entry, isOpen(entry.task.status) ? "done" : "todo", today);
 }
 
 /** The description from Markdown: see `TaskDocument.setDescription`. */

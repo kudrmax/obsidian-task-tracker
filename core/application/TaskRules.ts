@@ -357,7 +357,7 @@ export class TaskRules {
 	}
 
 	setStatus(key: TaskKey, status: TaskStatus): Operation {
-		return (doc) => ops.setStatus(doc, this.entryOf(doc, key), status);
+		return (doc, today) => ops.setStatus(doc, this.entryOf(doc, key), status, today);
 	}
 
 	setDueDate(key: TaskKey, date: LocalDate | null): Operation {
@@ -509,7 +509,7 @@ export class TaskRules {
 	}
 
 	stop(key: TaskKey): Operation {
-		return (doc) => ops.stop(doc, this.entryOf(doc, key));
+		return (doc, today) => ops.stop(doc, this.entryOf(doc, key), today);
 	}
 
 	/** The title as typed (`ops.rename`); null for a blank one. */
@@ -525,7 +525,7 @@ export class TaskRules {
 
 	/** The circle of a task: done when it is open in the file, else open again. */
 	toggleDone(key: TaskKey): Operation {
-		return (doc) => ops.toggleDone(doc, this.entryOf(doc, key));
+		return (doc, today) => ops.toggleDone(doc, this.entryOf(doc, key), today);
 	}
 
 	setDescription(key: TaskKey, markdown: string): Operation {
@@ -675,7 +675,7 @@ export class TaskRules {
 	private step(doc: TaskDocument, entry: TaskEntry, change: TaskChange, first: TaskEntry | null, second: TaskEntry | null, today: LocalDate, settings: TaskCalendarSettings, boundary: DayBoundary): TaskDocument {
 		switch (change.kind) {
 			case "status":
-				return ops.setStatus(doc, entry, change.status);
+				return ops.setStatus(doc, entry, change.status, today);
 			case "labels":
 				return ops.setLabels(doc, entry, change.labels);
 			case "project":
@@ -694,7 +694,7 @@ export class TaskRules {
 			case "remove":
 				return ops.remove(doc, entry);
 			case "stop":
-				return ops.stop(doc, entry);
+				return ops.stop(doc, entry, today);
 			case "moveBefore":
 				return ops.moveBefore(doc, entry, first, change.date, today);
 			case "moveToList":

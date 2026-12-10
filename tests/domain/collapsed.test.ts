@@ -109,10 +109,10 @@ describe("a folded task given a subtask unfolds", () => {
 describe("normalizing takes the marker off a task with nothing to fold", () => {
 	it("when the last open subtask is done or given up", () => {
 		const doc = parse("## Now\n- [ ] Trip 📁\n\t- [x] Compare\n\t- [ ] Seats\n");
-		const done = setStatus(doc, doc.tasks("now")[0].subtasks[1], "done");
-		expect(settled(done)).toBe("## Now\n- [ ] Trip\n\t- [x] Compare\n\t- [x] Seats\n");
-		const cancelled = setStatus(doc, doc.tasks("now")[0].subtasks[1], "cancelled");
-		expect(settled(cancelled)).toBe("## Now\n- [ ] Trip\n\t- [x] Compare\n\t- [-] Seats\n");
+		const done = setStatus(doc, doc.tasks("now")[0].subtasks[1], "done", "2026-11-01");
+		expect(settled(done)).toBe("## Now\n- [ ] Trip\n\t- [x] Compare\n\t- [x] Seats ✅ 2026-11-01\n");
+		const cancelled = setStatus(doc, doc.tasks("now")[0].subtasks[1], "cancelled", "2026-11-01");
+		expect(settled(cancelled)).toBe("## Now\n- [ ] Trip\n\t- [x] Compare\n\t- [-] Seats ❌ 2026-11-01\n");
 	});
 
 	it("when the last subtask is deleted, or moved out of it", () => {
@@ -144,13 +144,13 @@ describe("a folded task stays folded wherever it goes", () => {
 		const trip = doc.tasks("now")[0];
 		expect(settled(moveToSoon(doc, trip, T, T))).toContain("## Soon\n- [ ] Later\n- [ ] Trip 📁\n\t- [x] Compare\n");
 		expect(settled(setSlot(doc, trip, { date: T, start: 600, end: 660 }, T))).toContain("- [ ] Trip 📁 📅 2026-10-30 ⏰ 2026-10-30 10:00-11:00\n");
-		expect(settled(setStatus(doc, trip, "done"))).toContain("## Done\n- [x] Trip 📁 📅 2026-10-30\n\t- [x] Compare\n\t- [ ] Seats\n");
+		expect(settled(setStatus(doc, trip, "done", "2026-11-01"))).toContain("## Done\n- [x] Trip 📁 📅 2026-10-30 ✅ 2026-11-01\n\t- [x] Compare\n\t- [ ] Seats\n");
 	});
 
 	it("as the next copy of a repeating task, whose subtasks open again", () => {
 		const doc = parse("## Now\n- [ ] Gym 📁 📅 2026-10-30 🔁 every day\n\t- [x] Warm up\n## Soon\n## Done\n");
-		const out = settled(setStatus(doc, doc.tasks("now")[0], "done"));
+		const out = settled(setStatus(doc, doc.tasks("now")[0], "done", "2026-11-01"));
 		expect(out).toContain("## Soon\n- [ ] Gym 📁 📅 2026-10-31 🔁 every day\n\t- [ ] Warm up\n");
-		expect(out).toContain("## Done\n- [x] Gym 📅 2026-10-30\n\t- [x] Warm up\n");
+		expect(out).toContain("## Done\n- [x] Gym 📅 2026-10-30 ✅ 2026-11-01\n\t- [x] Warm up\n");
 	});
 });

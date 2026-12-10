@@ -28,6 +28,15 @@ describe("parseTaskLine", () => {
 		expect(formatTaskLine(p, M)).toBe("- [ ] A 📅 2026-11-03 ⏰ 2026-11-02 10:00");
 	});
 
+	it("reads the day a task closed on, as Obsidian Tasks writes it, and writes it back (#95)", () => {
+		const done = parseTaskLine("- [x] A 📅 2026-11-03 ✅ 2026-11-04", M)!;
+		expect(done.task).toMatchObject({ text: "A", dueDate: "2026-11-03", closedOn: "2026-11-04" });
+		expect(formatTaskLine(done, M)).toBe("- [x] A 📅 2026-11-03 ✅ 2026-11-04");
+		const givenUp = parseTaskLine("- [-] B ❌ 2026-11-04 📅 2026-11-03", M)!;
+		expect(givenUp.task).toMatchObject({ text: "B", dueDate: "2026-11-03", closedOn: "2026-11-04" });
+		expect(formatTaskLine(givenUp, M)).toBe("- [-] B 📅 2026-11-03 ❌ 2026-11-04");
+	});
+
 	it("reads the four statuses", () => {
 		expect(parseTaskLine("- [ ] a", M)!.task.status).toBe("todo");
 		expect(parseTaskLine("- [/] a", M)!.task.status).toBe("inProgress");
@@ -111,6 +120,7 @@ describe("formatTaskLine", () => {
 						slot: { date: "2026-11-02", start: 600, end: 660 },
 						reminder: "notification",
 						collapsed: false,
+						closedOn: null,
 						children: [],
 					},
 				},
@@ -122,7 +132,7 @@ describe("formatTaskLine", () => {
 	it("formats a slot ending at midnight", () => {
 		expect(
 			formatTaskLine(
-				{ indent: "", bullet: "-", task: { status: "done", statusChar: "x", text: "A", dueDate: null, slot: { date: "2026-11-02", start: 1380, end: 1440 }, reminder: "notification", repeat: null, labels: [], projects: [], collapsed: false, children: [] } },
+				{ indent: "", bullet: "-", task: { status: "done", statusChar: "x", text: "A", dueDate: null, slot: { date: "2026-11-02", start: 1380, end: 1440 }, reminder: "notification", repeat: null, labels: [], projects: [], collapsed: false, closedOn: null, children: [] } },
 				M,
 			),
 		).toBe("- [x] A ⏰ 2026-11-02 23:00-24:00");

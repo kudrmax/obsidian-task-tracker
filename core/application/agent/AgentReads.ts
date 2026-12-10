@@ -233,8 +233,8 @@ export class AgentReads {
 		const histories = await this.readHistories(days);
 		const line = this.s.tasks.storedLine(item, histories.disk)?.line;
 		const found = line === undefined ? undefined : histories.byLine.get(line);
-		const history = histories.source.none === undefined && found !== undefined ? wireHistory(found) : null;
-		const note = histories.source.none ?? (history === null ? NO_LINE : undefined);
+		const history = histories.source.none === undefined && found !== undefined ? wireHistory(found, item.closedOn) : closedOnly(item.closedOn);
+		const note = history === null ? (histories.source.none ?? NO_LINE) : undefined;
 		return { task: { ref: this.book.refOf(item.key), title: item.title, status: STATUS[item.status] }, history, source: histories.source, ...(note !== undefined && { note }) };
 	}
 
@@ -253,15 +253,17 @@ export class AgentReads {
 		for (const item of screen.done) {
 			const line = this.s.tasks.storedLine(item, histories.disk)?.line;
 			const history = line === undefined ? undefined : histories.byLine.get(line);
-			if (history?.closed == null || (history.closed.after === null && history.closed.by !== null)) {
+			const versionsBound = history?.closed != null && !(history.closed.after === null && history.closed.by !== null);
+			if (item.closedOn === null && !versionsBound) {
 				unknown++;
 				continue;
 			}
-			const by = history.closed.by;
+			const closed = item.closedOn === null ? wireBetween(history!.closed!) : wholeDay(item.closedOn);
+			const by = item.closedOn === null ? history!.closed!.by : dayEnd(item.closedOn);
 			if (since !== null && by !== null && localDay(by) < since) continue;
 			const status = STATUS[item.status];
 			const projects = item.projects.map((p) => p.name);
-			found.push({ task: present({ ref: this.book.refOf(item.key), title: item.title, status, projects, closed: wireBetween(history.closed), since: wireBetween(history.since) }) as WireDoneTask, by });
+			found.push({ task: present({ ref: this.book.refOf(item.key), title: item.title, status, projects, closed, closedOn: item.closedOn, since: mapNull(history?.since ?? null, wireBetween) }) as WireDoneTask, by });
 		}
 		found.sort((a, b) => (b.by?.getTime() ?? Number.POSITIVE_INFINITY) - (a.by?.getTime() ?? Number.POSITIVE_INFINITY));
 		return { tasks: found.slice(0, limit).map((f) => f.task), more: Math.max(0, found.length - limit), source: histories.source, unknown };
@@ -337,7 +339,7 @@ export class AgentReads {
 		if (this.histories.source.none !== undefined) return null;
 		const line = this.s.tasks.storedLine(item, this.histories.disk)?.line;
 		const found = line === undefined ? undefined : this.histories.byLine.get(line);
-		return found === undefined ? null : wireHistory(found);
+		return found === undefined ? closedOnly(item.closedOn) : wireHistory(found, item.closedOn);
 	}
 
 	/**
@@ -575,6 +577,7 @@ export class AgentReads {
 			title: item.title,
 			text: item.text === item.title ? undefined : item.text,
 			status: STATUS[item.status],
+			closedOn: item.closedOn,
 			time: mapNull(item.slot, (slot) =>
 				defined({
 					start: clockTime(slot.start),
@@ -668,16 +671,34 @@ function wireBetween(between: Between): WireBetween {
 	return { after: mapNull(between.after, localMoment) ?? null, by: mapNull(between.by, localMoment) ?? null };
 }
 
-function wireHistory(history: TaskHistory): WireHistory {
+/** The history the versions give, its close the day the line says when it says one. */
+function wireHistory(history: TaskHistory, closedOn: LocalDate | null): WireHistory {
 	const rolled = history.rolledDays;
 	return {
 		since: wireBetween(history.since),
 		rolled: rolled.length,
 		...(rolled.length > 0 && { rolledDays: rolled.slice(-ROLLED_SHOWN) }),
 		slotPassed: history.slotPassed,
-		closed: mapNull(history.closed, wireBetween) ?? null,
+		closed: closedOn === null ? (mapNull(history.closed, wireBetween) ?? null) : wholeDay(closedOn),
+		...(closedOn !== null && { closedOn }),
 		...(history.firstPlanned !== null && { firstPlanned: history.firstPlanned }),
 	};
+}
+
+/** A history no saved version gives: only the day its line says it closed on; none without it. */
+function closedOnly(closedOn: LocalDate | null): WireHistory | null {
+	if (closedOn === null) return null;
+	return { since: { after: null, by: null }, rolled: 0, slotPassed: 0, closed: wholeDay(closedOn), closedOn };
+}
+
+/** A day whole as a moment the wire bounds: from its start to its last minute. */
+function wholeDay(day: LocalDate): WireBetween {
+	return { after: `${day}T00:00`, by: `${day}T23:59` };
+}
+
+/** The last moment of a local day. */
+function dayEnd(day: LocalDate): Date {
+	return new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)), 23, 59);
 }
 
 /** The local day of a moment, `YYYY-MM-DD` (the calendar's, as a version's time is compared with a day asked). */
@@ -737,9 +758,9 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{
 		command: "history <ref> [--days N]",
 		answers:
-			"the task's history from the vault's git (its hourly backups of the tasks file), the last N days (60; at most 400): since (when it first appears), rolled (how many days it stood open on the day's list and was carried over to the next; rolledDays, the last 10), slotPassed (times a time it had passed undone), closed (when it was done or Won't do; null while open), firstPlanned (the first day it was planned for). A moment is { after, by }: between two saved versions; after null: already so in the first version read (at least since by); by null: only in the file as it stands, after the last backup. source: the versions read; history null with note when the vault keeps no history or no version shows the task",
+			"the task's history from the vault's git (its hourly backups of the tasks file), the last N days (60; at most 400): since (when it first appears), rolled (how many days it stood open on the day's list and was carried over to the next; rolledDays, the last 10), slotPassed (times a time it had passed undone), closed (when it was done or Won't do; null while open; the day its line says, closedOn, whole when it says one), firstPlanned (the first day it was planned for). A moment is { after, by }: between two saved versions; after null: already so in the first version read (at least since by); by null: only in the file as it stands, after the last backup. source: the versions read; history null with note when the vault keeps no history or no version shows the task",
 	},
-	{ command: "done [--since <day>] [--limit N] [--days N]", answers: "the closed tasks of Done with when each was closed (closed, since as history gives them), newest first, at most N (20), closed on or after <day> (YYYY-MM-DD, yesterday, -N); unknown: how many closed before the history read begins (left out)" },
+	{ command: "done [--since <day>] [--limit N] [--days N]", answers: "the closed tasks of Done with when each was closed (closed, since as history gives them; closedOn, the day its line says, before git), newest first, at most N (20), closed on or after <day> (YYYY-MM-DD, yesterday, -N); unknown: how many closed with no day on the line before the history read begins (left out)" },
 	{
 		command: "conflicts",
 		answers:
@@ -827,5 +848,5 @@ const HELP_NOTES: readonly string[] = [
 	"Never parse or edit the tasks file: read and write by the program. A write answers pack (the id undo takes), and for each step what changed with the task before and after (after carries the fresh ref).",
 	"In a pack, each step finds its task by the step before: one task may be named in any number of steps; @name names a task an earlier add made (as).",
 	"Every write writes today's tidy too (tidied), as the plugin does.",
-	"How long a task has been around, how often it was carried over and when it was closed: the tasks file itself keeps none of it (no creation date, the day's tidy moves a past date to today, Done has no dates); history, done and --history read them from the vault's git (its hourly backups), bounded by two backups, never guessed. Without a git history they answer null and say so; a title rewritten by hand while the task moved starts a new history. meta.seen is only the day meta sync first registered the title: never an age.",
+	"How long a task has been around, how often it was carried over and when it was closed: the tasks file keeps only the close's day (closedOn, written by the plugin since 0.4.247; none on older lines) and nothing else (no creation date, the day's tidy moves a past date to today); history, done and --history read them from the vault's git (its hourly backups), bounded by two backups, never guessed. Without a git history they answer null and say so; a title rewritten by hand while the task moved starts a new history. meta.seen is only the day meta sync first registered the title: never an age.",
 ];

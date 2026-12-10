@@ -113,7 +113,7 @@ where and how the plugin would put it. `help` has every option.
 - `nest` and `lift` are the screen's own drag into and out of a card: refused (`notAllowed`) where the screen refuses.
   Nesting takes the task's projects off (a step's projects are its task's) and opens a folded parent: `fold` after it.
 - History is read from the vault's git (its hourly backups), never guessed: a moment is `{ after, by }` between two
-  backups; `after: null` means «at least since `by`»; no git means `history: null` (unknown). `meta.seen` is not an age.
+  backups, except a close: a closed task's line keeps its day (`closedOn`), and `closed` is then that day whole; `after: null` means «at least since `by`»; no git means `history: null` (unknown). `meta.seen` is not an age.
 - Nothing is ever deleted: there is no delete command; «не буду» is `status … wont-do`.
 - Never quote refs, pack ids, hashes or JSON field names to Max.
 - `repeat` is the task menu's Repeat page: the core anchors the rule at the task's day and dates an undated task to its

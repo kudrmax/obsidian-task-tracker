@@ -48,7 +48,7 @@ function parse(text: string): TaskDocument {
 
 describe("newTask", () => {
 	it("builds a todo task and applies the patch", () => {
-		expect(newTask("A")).toEqual({ status: "todo", statusChar: " ", text: "A", dueDate: null, slot: null, reminder: "live", repeat: null, labels: [], projects: [], collapsed: false, children: [] });
+		expect(newTask("A")).toEqual({ status: "todo", statusChar: " ", text: "A", dueDate: null, slot: null, reminder: "live", repeat: null, labels: [], projects: [], collapsed: false, closedOn: null, children: [] });
 		expect(newTask("A", { dueDate: D }).dueDate).toBe(D);
 	});
 });
@@ -168,13 +168,23 @@ describe("createInPlace", () => {
 });
 
 describe("edit", () => {
+	it("setStatus writes the day a task closes on and takes it off when it opens again (#95)", () => {
+		const d = parse("## Now\n- [ ] A 📅 2026-10-30\n");
+		const done = setStatus(d, d.tasks("now")[0], "done", "2026-11-01");
+		expect(done.serialize()).toBe("## Now\n- [x] A 📅 2026-10-30 ✅ 2026-11-01\n");
+		expect(done.tasks("now")[0].task.closedOn).toBe("2026-11-01");
+		const givenUp = setStatus(done, done.tasks("now")[0], "cancelled", "2026-11-02");
+		expect(givenUp.serialize()).toBe("## Now\n- [-] A 📅 2026-10-30 ❌ 2026-11-01\n");
+		expect(toggleDone(givenUp, givenUp.tasks("now")[0], "2026-11-03").serialize()).toBe("## Now\n- [ ] A 📅 2026-10-30\n");
+	});
+
 	it("setStatus rewrites the status char", () => {
 		const d = parse("## Now\n- [ ] A\n");
-		expect(setStatus(d, d.tasks("now")[0], "inProgress").serialize()).toBe("## Now\n- [/] A\n");
-		expect(setStatus(d, d.tasks("now")[0], "done").serialize()).toBe("## Now\n- [x] A\n");
-		expect(setStatus(d, d.tasks("now")[0], "cancelled").serialize()).toBe("## Now\n- [-] A\n");
-		const inProgress = setStatus(d, d.tasks("now")[0], "inProgress");
-		expect(setStatus(inProgress, inProgress.tasks("now")[0], "todo").serialize()).toBe("## Now\n- [ ] A\n");
+		expect(setStatus(d, d.tasks("now")[0], "inProgress", "2026-11-01").serialize()).toBe("## Now\n- [/] A\n");
+		expect(setStatus(d, d.tasks("now")[0], "done", "2026-11-01").serialize()).toBe("## Now\n- [x] A ✅ 2026-11-01\n");
+		expect(setStatus(d, d.tasks("now")[0], "cancelled", "2026-11-01").serialize()).toBe("## Now\n- [-] A ❌ 2026-11-01\n");
+		const inProgress = setStatus(d, d.tasks("now")[0], "inProgress", "2026-11-01");
+		expect(setStatus(inProgress, inProgress.tasks("now")[0], "todo", "2026-11-01").serialize()).toBe("## Now\n- [ ] A\n");
 	});
 
 	it("setDueDate sets and removes the due date", () => {
@@ -713,11 +723,11 @@ describe("repeat", () => {
 
 	it("stop closes the task without the field, and no copy follows", () => {
 		const d = parseR("## Now\n- [/] Зал 📅 2026-11-05 🔁 every week on Mon, Wed, Fri\n\n## Soon\n\n## Done\n");
-		const stopped = stop(d, d.tasks("now")[0]);
-		expect(stopped.tasks("now")[0].raw).toBe("- [x] Зал 📅 2026-11-05");
+		const stopped = stop(d, d.tasks("now")[0], "2026-11-01");
+		expect(stopped.tasks("now")[0].raw).toBe("- [x] Зал 📅 2026-11-05 ✅ 2026-11-01");
 		const normalized = normalize(stopped, TODAY);
 		expect(normalized.tasks("soon")).toEqual([]);
-		expect(normalized.tasks("done").map((e) => e.raw)).toEqual(["- [x] Зал 📅 2026-11-05"]);
+		expect(normalized.tasks("done").map((e) => e.raw)).toEqual(["- [x] Зал 📅 2026-11-05 ✅ 2026-11-01"]);
 	});
 });
 
@@ -728,7 +738,7 @@ describe("reminder kind through operations", () => {
 		const d = TaskDocument.parse("## Now\n- [ ] A 🚨 2026-10-30 10:00-11:00\n", SECTIONS, R);
 		const moved = setSlot(d, d.tasks("now")[0], { date: T, start: 720, end: 780 }, T);
 		expect(moved.serialize()).toBe("## Now\n- [ ] A 🚨 2026-10-30 12:00-13:00\n");
-		expect(setStatus(moved, moved.tasks("now")[0], "done").serialize()).toContain("- [x] A 🚨 2026-10-30 12:00-13:00");
+		expect(setStatus(moved, moved.tasks("now")[0], "done", "2026-11-01").serialize()).toContain("- [x] A 🚨 2026-10-30 12:00-13:00");
 	});
 
 	it("a task taken off the time and put back gets the default reminder", () => {
@@ -916,8 +926,8 @@ describe("toggleDone", () => {
 	it("ticks an open task or subtask done and opens a done or given-up one again", () => {
 		const d = doc("## Now\n- [ ] A\n\t- [/] A1\n\t- [x] A2\n\t- [-] A3\n");
 		const [a1, a2, a3] = d.tasks("now")[0].subtasks;
-		expect(toggleDone(d, a1).serialize()).toBe("## Now\n- [ ] A\n\t- [x] A1\n\t- [x] A2\n\t- [-] A3\n");
-		expect(toggleDone(d, a2).serialize()).toBe("## Now\n- [ ] A\n\t- [/] A1\n\t- [ ] A2\n\t- [-] A3\n");
-		expect(toggleDone(d, a3).serialize()).toBe("## Now\n- [ ] A\n\t- [/] A1\n\t- [x] A2\n\t- [ ] A3\n");
+		expect(toggleDone(d, a1, "2026-11-01").serialize()).toBe("## Now\n- [ ] A\n\t- [x] A1 ✅ 2026-11-01\n\t- [x] A2\n\t- [-] A3\n");
+		expect(toggleDone(d, a2, "2026-11-01").serialize()).toBe("## Now\n- [ ] A\n\t- [/] A1\n\t- [ ] A2\n\t- [-] A3\n");
+		expect(toggleDone(d, a3, "2026-11-01").serialize()).toBe("## Now\n- [ ] A\n\t- [/] A1\n\t- [x] A2\n\t- [ ] A3\n");
 	});
 });
