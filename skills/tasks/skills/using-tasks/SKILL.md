@@ -18,6 +18,7 @@ through it, never through the file or the Obsidian CLI.
 | `/do-tasks`: the «Do it in Claude» button, the tasks listed | `do-tasks` |
 | `/unstick-tasks`: the «Improve tasks with Claude» button, tasks he keeps putting off | `unstick-tasks` |
 | conflict copies of the tasks file Obsidian Sync left («Conflicted copy») | `task-conflicts` |
+| creating or changing any of these skills | `writing-tasks-skills` |
 
-The skills come with the plugin's release, from its repository (`kudrmax/obsidian-task-tracker`, folder
-`skills/tasks/`). Never edit them in the vault: the next release writes over them.
+The skills come with the plugin's release, from its repository. Never edit them in the vault: the next release writes
+over them; `writing-tasks-skills` says where and how.
