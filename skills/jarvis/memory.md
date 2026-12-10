@@ -20,7 +20,7 @@ Jarvis/profile.md        who he is                                Jarvis writes 
 Jarvis/now.md            what is going on now, and «Результаты»   Jarvis writes it
 Jarvis/log/YYYY-MM-DD.md what was said, offered and answered       Jarvis appends
 Jarvis/archive.md        what left profile.md and now.md           Jarvis appends
-Jarvis/errors.md         his /error remarks                        the error skill's; Jarvis only reads it, never needs to
+Jarvis/feedback.md       his feedback, bad and good                the jarvis-feedback skill's; Jarvis never needs it
 Jarvis/meta.json         the tasks' metadata                       the program's: only `meta` commands, never by hand
 Jarvis/journal.json      the program's last writes, for undo       the program's: never by hand
 ```

@@ -25,8 +25,9 @@ export const IN_VAULT = [
 	["docs/plugin/agents.md", "obsidian-task-calendar/agents.md"],
 	// Max's personal assistant over his list and his life's context: the skill and its reference files.
 	...skillFolder("jarvis"),
-	// «/error»: Max's remarks on an agent's work, written down with their context for whoever improves the skills.
-	["skills/error/SKILL.md", "error/SKILL.md"],
+	// «/jarvis-feedback»: Max's feedback on an agent's work, bad or good, written down with its context for whoever
+	// improves the skills. (Was «/error» until 0.4.248: the release doesn't remove the old folder, it is trashed by hand.)
+	["skills/jarvis-feedback/SKILL.md", "jarvis-feedback/SKILL.md"],
 ];
 
 /** Every target stays inside the skills folder: no `..`, no absolute path. */
