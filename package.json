@@ -14,6 +14,7 @@
 		"trackpad-selftest": "node scripts/trackpad-selftest.mjs",
 		"e2e": "playwright test",
 		"release": "node scripts/release.mjs",
+		"install-mac": "node scripts/install-mac.mjs",
 		"build:e2e-page": "node scripts/build-e2e-page.mjs"
 	},
 	"license": "MIT",

@@ -75,3 +75,6 @@ for (const [from, to] of IN_VAULT) {
 	if (sha(target) !== sha(from)) fail(`${to} in the vault is not the one built here`);
 }
 console.log(`The agents' program and skills are in ${SKILLS_DIR}.`);
+
+// Into Max's Obsidian: this plugin only, never BRAT's update-all.
+run("node", ["scripts/install-mac.mjs"]);
