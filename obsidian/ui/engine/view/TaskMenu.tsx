@@ -252,12 +252,12 @@ export function taskGroups(layer: Menu, typing: boolean, model: TaskMenuModel, s
 		const look = lookOf(action);
 		return look ? [{ label: look.label, icon: look.icon, disabled: action.disabled, focus: layer.asked !== null && layer.asked === (action.status ?? (action.id === "delete" ? "delete" : null)), onPick: () => look.onPick(action, steps) }] : [];
 	};
-	/** The assistant's rows (Rephrase) and the hand-offs to Claude (Discuss in Claude), last before Delete: drawn as «⋯»'s are, a spinning ring while its run on these tasks waits. */
-	const assistantRows = [
-		...(model.assistant ?? []).map((row) => ({ label: row.label, ...(row.running ? { busy: true } : isIconName(row.icon) ? { icon: row.icon } : {}), className: "tc-assistant-row", onPick: () => steps.pressAssistant(row.id) })),
-		...(model.handoffs ?? []).map((h) => ({ label: h.label, ...(isIconName(h.icon) ? { icon: h.icon } : {}), className: "tc-assistant-row", onPick: () => steps.menuPage(`handoff:${h.id}`) })),
+	/** The assistant's tiles (Rephrase, Split into subtasks) and the hand-offs to Claude, last before Delete: in rows as the menu's other tiles, a spinning ring while its run on these tasks waits. */
+	const assistantTiles: TileSpec[] = [
+		...(model.assistant ?? []).map((row) => ({ label: row.label, icon: isIconName(row.icon) ? row.icon : "sparkles", busy: row.running, onPick: () => steps.pressAssistant(row.id) })),
+		...(model.handoffs ?? []).map((h) => ({ label: h.label, icon: isIconName(h.icon) ? h.icon : "sparkles", onPick: () => steps.menuPage(`handoff:${h.id}`) })),
 	];
-	const assistant = assistantRows.length > 0 ? <RowGroup key="assistant" rows={assistantRows} /> : null;
+	const assistant = assistantTiles.length > 0 ? <TileGroup key="assistant" kind="is-assistant" words rows={tileRows(assistantTiles)} /> : null;
 	for (const { group, actions } of model.layout) {
 		if (group === "remove" && assistant) groups.push(assistant);
 		switch (group) {
@@ -330,6 +330,8 @@ export interface TileSpec {
 	readonly disabled?: boolean;
 	/** Takes the focus as it mounts: what asked a question taken back by Cancel. */
 	readonly focus?: boolean;
+	/** Its run waits: a spinning ring in its icon's place. */
+	readonly busy?: boolean;
 	readonly onPick: () => void;
 }
 
@@ -345,7 +347,7 @@ export function TileGroup({ kind, rows, words = false }: { readonly kind: string
 				<div key={i} className="tc-menu-tile-row">
 					{row.map((tile) => (
 						<button key={tile.label} type="button" role="menuitem" className={`tc-btn tc-menu-tile${tile.on ? " is-on" : ""}`} data-priority={tile.color} disabled={tile.disabled} autoFocus={tile.focus} onClick={tile.onPick}>
-							<Icon name={tile.icon} />
+							{tile.busy ? <span className="tc-spinner" /> : <Icon name={tile.icon} />}
 							<TileLabel text={tile.label} words={words} />
 							{tile.on && tile.color ? (
 								<span className="tc-menu-badge">

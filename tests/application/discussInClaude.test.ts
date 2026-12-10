@@ -136,7 +136,7 @@ describe("Discuss in Claude's row", () => {
 		const { call, old } = await items();
 		const discuss = svc.bulkMenu([{ item: old, from: "day" }, { item: call, from: "inbox" }], await screen()).handoffs[0];
 		expect(discuss?.id).toBe("unstick");
-		expect(discuss?.label).toBe("Discuss in Claude");
+		expect(discuss?.label).toBe("Improve tasks with Claude");
 		expect(discuss?.icon).toBe("sparkles");
 		expect(discuss?.link).toBe(claudeLink(MAC.folder!, discuss!.prompt));
 		expect(discuss?.rows.map((row) => [row.id, row.label, row.icon])).toEqual([
@@ -144,7 +144,9 @@ describe("Discuss in Claude's row", () => {
 			["copy", "Copy prompt", "description"],
 		]);
 		expect(discuss?.copied).toBe("Prompt copied");
-		expect(setup(MAC, true).svc.menu(call, "inbox", await screen()).handoffs).toHaveLength(1);
+		const doIt = svc.bulkMenu([{ item: call, from: "inbox" }], await screen()).handoffs[1];
+		expect([doIt?.id, doIt?.label, doIt?.prompt.split("\n")[0]]).toEqual(["do", "Do it in Claude", "/do-tasks"]);
+		expect(setup(MAC, true).svc.menu(call, "inbox", await screen()).handoffs).toHaveLength(2);
 	});
 
 	it("is not offered when every task is done, nor on the phone", async () => {

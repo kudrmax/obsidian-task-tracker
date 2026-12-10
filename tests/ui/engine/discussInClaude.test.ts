@@ -23,7 +23,7 @@ describe("Discuss in Claude (issue #86)", () => {
 		const [a] = inbox(source.port);
 		store.getState().openMenu(a);
 		const discuss = menuModel(store)!.handoffs![0];
-		expect(discuss.label).toBe("Discuss in Claude");
+		expect(discuss.label).toBe("Improve tasks with Claude");
 		expect(discuss.rows.map((row) => row.id)).toEqual(["copy"]);
 		store.getState().menuPage(`handoff:${discuss.id}`);
 		store.getState().pressHandoff(discuss.id, "copy");

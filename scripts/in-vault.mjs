@@ -21,6 +21,7 @@ export const IN_VAULT = [
 	["skills/obsidian-task-calendar/SKILL.md", "obsidian-task-calendar/SKILL.md"],
 	["skills/task-conflicts/SKILL.md", "task-conflicts/SKILL.md"],
 	["skills/unstick-tasks/SKILL.md", "unstick-tasks/SKILL.md"],
+	["skills/do-tasks/SKILL.md", "do-tasks/SKILL.md"],
 	// The recipes the skills edit the tasks file by: the plugin's own page, one source.
 	["docs/plugin/agents.md", "obsidian-task-calendar/agents.md"],
 	// Max's personal assistant over his list and his life's context: the skill and its reference files.
