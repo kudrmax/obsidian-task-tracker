@@ -268,8 +268,8 @@ export class TaskWrites {
 			reads: keys.length > 0,
 			answer: (s) => {
 				if (!s) return { operation: null, answer: () => [] };
-				const labels = toggledLabels(this.reads.itemsAt(s, keys), name);
-				return this.setLabelsAll(keys.map((key, i) => ({ key, labels: labels[i] })));
+				const all = this.setLabelsAll(toggledLabels(this.reads.itemsAt(s, keys), name));
+				return { operation: all.operation, answer: (change) => all.answer(change).slice(0, keys.length) };
 			},
 		};
 	}

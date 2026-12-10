@@ -59,7 +59,20 @@ export class SnapshotReader implements ScreenReader {
 		const item = this.item(id);
 		if (!item) return null;
 		const screen = this.screen(day);
-		return this.reads.menu(item, from, { today: this.reads.today(), day, offer: screen.offer, projects: screen.projectTree });
+		const model = this.reads.menu(item, from, { today: this.reads.today(), day, offer: screen.offer, projects: screen.projectTree });
+		return { ...model, parents: this.parentsOf(model.statusTasks[0] ?? item) };
+	}
+
+	/** The tasks above `item`, from its top task down to its parent (`TaskMenuModel.parents`). */
+	private parentsOf(item: TaskItem): TaskMenuModel<TaskMenuActionId>["parents"] {
+		if (item.key.path.length === 0) return [];
+		this.items ??= this.answer(this.reads.itemsRead(this.filter));
+		const all = [...this.items.values()];
+		return item.key.path.flatMap((_, depth) => {
+			const path = item.key.path.slice(0, depth);
+			const parent = all.find((each) => each.key.section === item.key.section && each.key.index === item.key.index && each.key.path.length === depth && each.key.path.every((n, i) => n === path[i]));
+			return parent ? [{ id: parent.id, title: parent.title }] : [];
+		});
 	}
 
 	stretch(id: string, day: LocalDate, edge: ResizeEdge, minute: number): StretchSpan | null {

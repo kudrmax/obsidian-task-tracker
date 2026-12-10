@@ -53,6 +53,7 @@ export function menuModelOf(item: TaskItem, model: CoreMenuModel<TaskMenuActionI
 		reminders: model.reminders.map((row) => ({ kind: row.kind, checked: row.checked })),
 		peek: model.peek?.description ?? null,
 		peekTask: model.peek?.id ?? null,
+		parents: model.parents,
 		subtasks,
 	};
 }
@@ -82,6 +83,7 @@ export function bulkMenuModelOf(count: number, model: CoreMenuModel<BulkActionId
 		reminders: [],
 		peek: null,
 		peekTask: null,
+		parents: [],
 		subtasks: [],
 		deleteLabel: words.deleteLabel,
 	};

@@ -328,7 +328,10 @@ export interface TaskCard {
 	readonly text: string;
 	/** `text` with each link's word in its place. */
 	readonly title: string;
-	/** The small line over the title: the folded task's own title, plain, its labels' prefixes before it; null for a card of one line. */
+	/**
+	 * The small line over the title: the task the step lies in, plain — the folded task's title, or «Task › Parent» for a
+	 * step deeper down (Max, issue #89); null for a card of one line. The folded task's labels' prefixes stand before the step.
+	 */
 	readonly over: string | null;
 	/** The step the menu's status tiles write; null: the task's own. */
 	readonly step: TaskItem | null;
@@ -861,6 +864,12 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	 * one, in the bulk menu, and in the menu of the task the full screen shows (its «⋯»: the notes stand on the screen).
 	 */
 	readonly peek: TaskItem | null;
+	/**
+	 * The tasks above the one the status tiles write (`statusTasks[0]`), from the top task down to its parent, each by id
+	 * and plain title: drawn as a path over one task's menu, a tap on one opening that task (Max, issue #89: to its parent
+	 * without unfolding). None for a task of no parent and in the bulk menu.
+	 */
+	readonly parents: readonly { readonly id: string; readonly title: string }[];
 	/** In the settings' order. */
 	readonly labels: { readonly tiles: readonly MenuLabel[] };
 	/** Today, Tomorrow, Pick a date: a move is offered when one of the tasks doesn't stand on its day already; none for tasks put off nowhere. */

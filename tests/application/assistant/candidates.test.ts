@@ -137,7 +137,7 @@ describe("Best task's answer", () => {
 		const { result, listed } = await answered((refOf) => ({ taskRef: refOf("Pick districts"), reason: "Five minutes." }));
 		const belgrade = listed.lists.soon.find((t) => t.title === "Move to Belgrade")!;
 		expect(result.kind === "task" && result.task.id).toBe(belgrade.id);
-		expect(result.kind === "task" && { ...result.card, step: result.card.step?.title }).toEqual({ text: "Pick districts", title: "Pick districts", over: "Move to Belgrade", step: "Pick districts", inProgress: false, hasDescription: true, colors: [] });
+		expect(result.kind === "task" && { ...result.card, step: result.card.step?.title }).toEqual({ text: "Pick districts", title: "Pick districts", over: "Move to Belgrade › Find a flat", step: "Pick districts", inProgress: false, hasDescription: true, colors: [] });
 	});
 
 	it("a step of an unfolded goal's folded subtask is drawn on that subtask's card", async () => {

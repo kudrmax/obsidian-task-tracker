@@ -1,4 +1,4 @@
-import { memo, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { IconName } from "../../shared/icons";
 import { MenuLayer, secondaryClick, useMenuFrom } from "../layers/Layers";
 import { monthGrid, monthOf, monthTitle } from "../layout/month";
@@ -183,7 +183,10 @@ export const TaskMenu = memo(function TaskMenu() {
 							<span className="tc-group-name">{model.title}</span>
 						</div>
 					) : (
-						<MenuCopy id={shown.layer.stack?.of ?? shown.layer.id} look={shown.layer.at.look} notes={model.kind === "task" && !shown.layer.stack && typing === null ? model.peek : null} notesOf={model.kind === "task" ? model.peekTask : null} />
+						<>
+							{model.kind === "task" && !shown.layer.stack && typing === null && model.parents.length > 0 ? <MenuPath parents={model.parents} /> : null}
+							<MenuCopy id={shown.layer.stack?.of ?? shown.layer.id} look={shown.layer.at.look} notes={model.kind === "task" && !shown.layer.stack && typing === null ? model.peek : null} notesOf={model.kind === "task" ? model.peekTask : null} />
+						</>
 					)}
 					{shown.layer.stack ? (
 						<Stack ids={shown.layer.stack.ids} typing={false} renaming={typing === "rename" ? shown.layer.id : null} pressed={shown.layer.id} />
@@ -462,6 +465,23 @@ function MenuCopy({ id, look, notes, notesOf }: { readonly id: string; readonly 
 		<CardFace face={face} onLink={onLink} className={`tc-lifted is-whole${notes ? " has-notes" : ""}`} data-lifted={id}>
 			{notes ? <CopyNotes text={notes} of={notesOf} /> : null}
 		</CardFace>
+	);
+}
+
+/** The tasks above the one the menu shows, over its copy (Max, issue #89): a tap on one opens it full screen, its own menu one «⋯» away. */
+function MenuPath({ parents }: { readonly parents: readonly { readonly id: string; readonly title: string }[] }) {
+	const api = useScreenApi();
+	return (
+		<div className="tc-menu-path">
+			{parents.map((parent, i) => (
+				<Fragment key={parent.id}>
+					{i > 0 ? <span className="tc-menu-path-gap">›</span> : null}
+					<button type="button" className="tc-menu-path-step" onClick={() => api.getState().openFull(parent.id)}>
+						{parent.title}
+					</button>
+				</Fragment>
+			))}
+		</div>
 	);
 }
 
