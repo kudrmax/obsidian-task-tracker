@@ -19,9 +19,12 @@ export interface ClaudeHandoff {
 }
 
 /** The hand-offs a task's menu and the picked tasks' menu offer, in this order, after the assistant's rows. */
-export const CLAUDE_HANDOFFS: readonly ClaudeHandoff[] = [{ id: "unstick", label: "Discuss in Claude", icon: "sparkles", command: "/unstick-tasks" }];
+export const CLAUDE_HANDOFFS: readonly ClaudeHandoff[] = [
+	{ id: "unstick", label: "Improve tasks with Claude", icon: "sparkles", command: "/unstick-tasks" },
+	{ id: "do", label: "Do it in Claude", icon: "progress", command: "/do-tasks" },
+];
 
-/** Discuss in Claude's command: the vault's skill `unstick-tasks` leads the conversation. */
+/** Improve tasks with Claude's command: the vault's skill `unstick-tasks` leads the conversation. */
 export const DISCUSS_COMMAND = CLAUDE_HANDOFFS[0].command;
 
 /**

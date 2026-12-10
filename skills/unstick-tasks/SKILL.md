@@ -1,11 +1,11 @@
 ---
 name: unstick-tasks
-description: A conversation with Max about tasks he keeps not taking or not finishing, opened from the Task Calendar plugin's «Discuss in Claude» button with the tasks listed. Finds out why each one is stuck and ends with a short list of what to change in each task. Use when a message starts with /unstick-tasks, or Max asks to talk through a specific task he keeps putting off.
+description: A conversation with Max about tasks he keeps not taking or not finishing, opened from the Task Calendar plugin's «Improve tasks with Claude» button with the tasks listed. Finds out why each one is stuck and ends with a short list of what to change in each task. Use when a message starts with /unstick-tasks, or Max asks to talk through a specific task he keeps putting off.
 ---
 
 # Unstick tasks
 
-Max picked one or more tasks in Task Calendar and pressed «Discuss in Claude». Something is off with them: he doesn't
+Max picked one or more tasks in Task Calendar and pressed «Improve tasks with Claude». Something is off with them: he doesn't
 take them, or takes them and doesn't finish. Your job is a short conversation that finds the real reason for each and
 ends with concrete changes to the tasks.
 
