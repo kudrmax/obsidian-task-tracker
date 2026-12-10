@@ -77,8 +77,16 @@ export interface Task {
 	readonly projects: readonly string[];
 	/** Its subtasks are folded away on the screen: the marker on its line. Only a task with an open subtask keeps it. */
 	readonly collapsed: boolean;
+	/** The day it was done or given up, written on its line when the plugin closed it; null while open or when never written. */
+	readonly closedOn: LocalDate | null;
 	/** Nested lines (deeper indent than the task), raw, in file order. They travel with the task. */
 	readonly children: readonly string[];
+}
+
+/** A closed task's day as it is set when its status becomes `status`: today on closing, kept while it stays closed, none once open. */
+export function closedOnFor(task: Task, status: TaskStatus, today: LocalDate): LocalDate | null {
+	if (isOpen(status)) return null;
+	return isOpen(task.status) || task.closedOn === null ? today : task.closedOn;
 }
 
 export const STATUS_CHARS: Readonly<Record<TaskStatus, string>> = {

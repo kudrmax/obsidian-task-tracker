@@ -181,6 +181,10 @@
   function canRemind(slot) {
     return slot !== null;
   }
+  function closedOnFor(task, status, today) {
+    if (isOpen(status)) return null;
+    return isOpen(task.status) || task.closedOn === null ? today : task.closedOn;
+  }
   var STATUS_CHARS = {
     todo: " ",
     inProgress: "/",
@@ -661,6 +665,8 @@
 
   // core/domain/TaskLine.ts
   var ANY_DAY = "2000-01-01";
+  var CLOSED_MARKS = { done: "✅", cancelled: "❌" };
+  var CLOSED_RE = new RegExp(`(?:^|\\s+)(?:${CLOSED_MARKS.done}|${CLOSED_MARKS.cancelled})\\s+(\\d{4}-\\d{2}-\\d{2})$`, "u");
   var LINE_RE = /^([ \t]*)([-*+])[ \t]+\[(.)\][ \t]+(.*)$/;
   var DATE = "(\\d{4}-\\d{2}-\\d{2})";
   var TIME = "(\\d{2}:\\d{2})";
@@ -712,7 +718,15 @@
       let reminder = DEFAULT_REMINDER;
       let repeat = null;
       let collapsed = false;
+      let closedOn = null;
       for (; ; ) {
+        const closedMatch = closedOn === null ? CLOSED_RE.exec(text) : null;
+        if (closedMatch) {
+          if (!isValidLocalDate(closedMatch[1])) break;
+          closedOn = closedMatch[1];
+          text = text.slice(0, closedMatch.index);
+          continue;
+        }
         const slotMatch = slot === null ? this.slotRe.exec(text) : null;
         if (slotMatch) {
           const parsed = this.slotOf(slotMatch);
@@ -747,7 +761,7 @@
         }
         break;
       }
-      return { text: text.trim(), dueDate, slot, reminder, repeat, collapsed, unanchored };
+      return { text: text.trim(), dueDate, slot, reminder, repeat, collapsed, closedOn, unanchored };
     }
     slotOf(m) {
       const date = m[2];
@@ -798,7 +812,7 @@
     };
   }
   function fieldStops(markers) {
-    return [markers.dueDate, markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.repeat ?? "", markers.collapsed ?? ""];
+    return [markers.dueDate, markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.repeat ?? "", markers.collapsed ?? "", CLOSED_MARKS.done, CLOSED_MARKS.cancelled];
   }
   function formatTaskLine(parsed, markers) {
     const { indent, bullet, task } = parsed;
@@ -812,6 +826,7 @@
       line += ` ${markerOf(task.reminder, markers)} ${date} ${minutesToHHMM(start)}${end === null ? "" : `-${minutesToHHMM(end > MINUTES_PER_DAY ? end - MINUTES_PER_DAY : end)}`}`;
     }
     if (task.repeat && markers.repeat) line += ` ${markers.repeat} ${task.repeat.format()}`;
+    if (task.closedOn && !isOpen(task.status)) line += ` ${CLOSED_MARKS[task.status === "cancelled" ? "cancelled" : "done"]} ${task.closedOn}`;
     return line;
   }
 
@@ -1623,7 +1638,7 @@
       const first = this.spanOf(entry).line + 1;
       const children = [...entry.task.children];
       const open = (sub) => {
-        const task = { ...sub.task, status: "todo", statusChar: STATUS_CHARS.todo, dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null };
+        const task = { ...sub.task, status: "todo", statusChar: STATUS_CHARS.todo, closedOn: null, dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null };
         children[this.spanOf(sub).line - first] = formatTaskLine({ indent: sub.indent, bullet: sub.bullet, task }, this.markers);
         sub.subtasks.forEach(open);
       };
@@ -2111,7 +2126,7 @@
   var HOUR_MINUTES3 = 60;
   var MINUTE_MS = 6e4;
   function newTask(text, patch2 = {}) {
-    return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, labels: [], projects: [], collapsed: false, children: [], ...patch2 };
+    return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, labels: [], projects: [], collapsed: false, closedOn: null, children: [], ...patch2 };
   }
   function dayOf(task, boundary) {
     return task.dueDate ?? (task.slot ? boundary.dayOfSlot(task.slot) : null);
@@ -2157,8 +2172,8 @@
   function createAtTime(doc, date, today, start, text, boundary = DayBoundary.MIDNIGHT) {
     return createInSlot(doc, { date, start, end: null }, text, { labels: [] }, today, boundary);
   }
-  function setStatus(doc, entry, status) {
-    return patch(doc, entry, { status, statusChar: STATUS_CHARS[status] });
+  function setStatus(doc, entry, status, today) {
+    return patch(doc, entry, { status, statusChar: STATUS_CHARS[status], closedOn: closedOnFor(entry.task, status, today) });
   }
   function anchoredRepeat(rule, date) {
     return Repeat.of(Repeat.anchored(rule, date));
@@ -2180,8 +2195,8 @@
   function withDraftRepeat(task, draft, today, boundary) {
     return draft.repeat === void 0 ? task : repeated(task, draft.repeat, today, boundary);
   }
-  function stop(doc, entry) {
-    return patch(doc, entry, { repeat: null, status: "done", statusChar: STATUS_CHARS.done });
+  function stop(doc, entry, today) {
+    return patch(doc, entry, { repeat: null, status: "done", statusChar: STATUS_CHARS.done, closedOn: closedOnFor(entry.task, "done", today) });
   }
   function setDueDate(doc, entry, date) {
     return patch(doc, entry, { dueDate: date });
@@ -2203,8 +2218,8 @@
   function rename(doc, entry, text) {
     return patch(doc, entry, typed(text, entry.task.labels));
   }
-  function toggleDone(doc, entry) {
-    return setStatus(doc, entry, isOpen(entry.task.status) ? "done" : "todo");
+  function toggleDone(doc, entry, today) {
+    return setStatus(doc, entry, isOpen(entry.task.status) ? "done" : "todo", today);
   }
   function setDescription(doc, entry, markdown) {
     return doc.setDescription(entry, markdown);
@@ -5615,6 +5630,7 @@ ${key.title}`.toLowerCase();
       reminder: entry.task.reminder,
       repeat: entry.task.repeat?.rule ?? null,
       open,
+      closedOn: open ? null : entry.task.closedOn,
       repeatable: repeatable(entry),
       labels,
       colors,
@@ -8382,7 +8398,7 @@ ${key.title}`.toLowerCase();
       return edit !== null && edit.operation(s.doc, s.today, this.settings.get(), s.boundary).serialize() !== s.doc.serialize();
     }
     setStatus(key, status) {
-      return (doc) => setStatus(doc, this.entryOf(doc, key), status);
+      return (doc, today) => setStatus(doc, this.entryOf(doc, key), status, today);
     }
     setDueDate(key, date) {
       return (doc) => setDueDate(doc, this.entryOf(doc, key), date);
@@ -8512,7 +8528,7 @@ ${key.title}`.toLowerCase();
       return (doc, today, _settings, boundary) => setRepeat(doc, this.entryOf(doc, key), rule, today, boundary);
     }
     stop(key) {
-      return (doc) => stop(doc, this.entryOf(doc, key));
+      return (doc, today) => stop(doc, this.entryOf(doc, key), today);
     }
     /** The title as typed (`ops.rename`); null for a blank one. */
     rename(key, text) {
@@ -8525,7 +8541,7 @@ ${key.title}`.toLowerCase();
     }
     /** The circle of a task: done when it is open in the file, else open again. */
     toggleDone(key) {
-      return (doc) => toggleDone(doc, this.entryOf(doc, key));
+      return (doc, today) => toggleDone(doc, this.entryOf(doc, key), today);
     }
     setDescription(key, markdown) {
       return (doc) => setDescription(doc, this.entryOf(doc, key), markdown);
@@ -8652,7 +8668,7 @@ ${key.title}`.toLowerCase();
     step(doc, entry, change, first, second, today, settings, boundary) {
       switch (change.kind) {
         case "status":
-          return setStatus(doc, entry, change.status);
+          return setStatus(doc, entry, change.status, today);
         case "labels":
           return setLabels(doc, entry, change.labels);
         case "project":
@@ -8671,7 +8687,7 @@ ${key.title}`.toLowerCase();
         case "remove":
           return remove(doc, entry);
         case "stop":
-          return stop(doc, entry);
+          return stop(doc, entry, today);
         case "moveBefore":
           return moveBefore(doc, entry, first, change.date, today);
         case "moveToList":

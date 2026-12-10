@@ -178,7 +178,7 @@ describe("a key given before another write moved the lines", () => {
 		await history.undo();
 		await history.undo();
 		await svc.toggleDone(read.B.key);
-		expect(store.text).toContain("- [x] B\n");
+		expect(store.text).toContain("- [x] B ✅ 2026-10-30\n");
 	});
 
 	it("is refused when its line was replaced elsewhere by other tasks, which are new ones", async () => {

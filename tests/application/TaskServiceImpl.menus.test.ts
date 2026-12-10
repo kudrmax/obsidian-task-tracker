@@ -211,7 +211,7 @@ describe("the status tiles of a folded card's menu", () => {
 		const menu = svc.menu(folded, "day", await screenOf(svc));
 		expect(menu.statusTasks.map((task) => task.text)).toEqual(["Проверить"]);
 		await svc.pickStatus(menu.statusTasks.map((task) => task.key), "done");
-		expect(store.text).toContain("- [ ] Порядок 📁\n  - [x] Проверить\n  - [ ] Раскидать\n");
+		expect(store.text).toContain("- [ ] Порядок 📁\n  - [x] Проверить ✅ 2026-10-30\n  - [ ] Раскидать\n");
 		const [after] = (await svc.dayView(T)).list;
 		expect(after.card.title).toBe("Раскидать");
 	});

@@ -17,7 +17,7 @@ describe("documentText", () => {
 		const view = await svc.dayView("2026-10-30");
 		await svc.setStatus(view.slotted[0].key, "done");
 		const rules = new TaskRules(new FakeSettingsStore(), { now: () => NOW });
-		const phone = rules.change(TEXT, (doc) => setStatus(doc, doc.tasks("now").find((e) => e.task.text === "B")!, "done")).text;
+		const phone = rules.change(TEXT, (doc) => setStatus(doc, doc.tasks("now").find((e) => e.task.text === "B")!, "done", "2026-10-30")).text;
 		expect(phone).toBe(store.text);
 	});
 

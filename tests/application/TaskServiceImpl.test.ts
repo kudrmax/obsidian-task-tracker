@@ -68,7 +68,7 @@ describe("writing", () => {
 		const view = await svc.dayView(T);
 		await svc.setStatus(view.list[0].key, "done");
 		expect(store.writes).toBe(1);
-		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] B\n\n## Soon\n\n## Done\n\n- [x] A\n\n## Backlog\n");
+		expect(store.text).toBe("## Inbox\n\n## Now\n\n- [ ] B\n\n## Soon\n\n## Done\n\n- [x] A ✅ 2026-10-30\n\n## Backlog\n");
 	});
 
 	it("rejects a key whose line changed elsewhere, or whose task is gone, and leaves the file alone", async () => {
@@ -1554,7 +1554,7 @@ describe("the full screen's task", () => {
 		await svc.toggleDone(pack.allSubtasks[0].key);
 		await svc.toggleDone(wash.key);
 		await svc.toggleDone(pack.allSubtasks[1].key);
-		expect(store.text).toContain("\t- [ ] Pack\n\t\t- [ ] Laptop\n\t\t- [x] Pass\n\t- [ ] Wash\n");
+		expect(store.text).toContain("\t- [ ] Pack\n\t\t- [ ] Laptop\n\t\t- [x] Pass ✅ 2026-10-30\n\t- [ ] Wash\n");
 	});
 
 	it("rename takes the text as typed and answers with the task as it now stands; a blank or the same title writes nothing", async () => {

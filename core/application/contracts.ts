@@ -230,6 +230,8 @@ export interface TaskItem {
 	readonly repeat: RepeatRule | null;
 	/** Not done and not given up: todo or in progress. */
 	readonly open: boolean;
+	/** The day it was done or given up, as its line says; null while open, or closed before the plugin wrote the day. */
+	readonly closedOn: LocalDate | null;
 	/** The task may be given a rule: an open task or subtask; a closed task repeats no more. */
 	readonly repeatable: boolean;
 	/** The labels the task is tagged with, in the settings' order. */

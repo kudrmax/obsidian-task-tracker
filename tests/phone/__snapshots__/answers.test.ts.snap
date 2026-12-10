@@ -69,7 +69,7 @@ exports[`TaskCalendarPhone's answers > to actions on a task that is no longer th
 
 ## Done
 
-- [x] Quiet 🔕 2026-11-04 13:00
+- [x] Quiet 🔕 2026-11-04 13:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -109,7 +109,7 @@ exports[`TaskCalendarPhone's answers > to actions on a task that is no longer th
 
 ## Done
 
-- [x] Quiet 🔕 2026-11-04 13:00
+- [x] Quiet 🔕 2026-11-04 13:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -149,7 +149,7 @@ exports[`TaskCalendarPhone's answers > to actions on a task that is no longer th
 
 ## Done
 
-- [x] Quiet 🔕 2026-11-04 13:00
+- [x] Quiet 🔕 2026-11-04 13:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -189,7 +189,7 @@ exports[`TaskCalendarPhone's answers > to actions on a task that is no longer th
 
 ## Done
 
-- [x] Quiet 🔕 2026-11-04 13:00
+- [x] Quiet 🔕 2026-11-04 13:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -30656,7 +30656,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] A ring: 2026-11-04 10:00
+- [x] A ring: 2026-11-04 10:00 ✅ 2026-11-04
 ",
   },
   "complete · marks · marks · beforeDayStart · - [ ] A ring: 2026-11-04 10:00 · at nextMorning": {
@@ -30673,7 +30673,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] A ring: 2026-11-04 10:00
+- [x] A ring: 2026-11-04 10:00 ✅ 2026-11-05
 ",
   },
   "complete · marks · marks · beforeDayStart · - [ ] B at: 2026-11-04 11:00-12:00 · at beforeDayStart": {
@@ -30690,7 +30690,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] B at: 2026-11-04 11:00-12:00
+- [x] B at: 2026-11-04 11:00-12:00 ✅ 2026-11-04
 ",
   },
   "complete · marks · marks · beforeDayStart · - [ ] B at: 2026-11-04 11:00-12:00 · at nextMorning": {
@@ -30707,7 +30707,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] B at: 2026-11-04 11:00-12:00
+- [x] B at: 2026-11-04 11:00-12:00 ✅ 2026-11-05
 ",
   },
   "complete · marks · marks · evening · - [ ] A ring: 2026-11-04 10:00 · at beforeDayStart": {
@@ -30724,7 +30724,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] A ring: 2026-11-04 10:00
+- [x] A ring: 2026-11-04 10:00 ✅ 2026-11-04
 ",
   },
   "complete · marks · marks · evening · - [ ] A ring: 2026-11-04 10:00 · at evening": {
@@ -30741,7 +30741,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] A ring: 2026-11-04 10:00
+- [x] A ring: 2026-11-04 10:00 ✅ 2026-11-04
 ",
   },
   "complete · marks · marks · evening · - [ ] A ring: 2026-11-04 10:00 · at nextMorning": {
@@ -30758,7 +30758,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] A ring: 2026-11-04 10:00
+- [x] A ring: 2026-11-04 10:00 ✅ 2026-11-05
 ",
   },
   "complete · marks · marks · evening · - [ ] B at: 2026-11-04 11:00-12:00 · at beforeDayStart": {
@@ -30775,7 +30775,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] B at: 2026-11-04 11:00-12:00
+- [x] B at: 2026-11-04 11:00-12:00 ✅ 2026-11-04
 ",
   },
   "complete · marks · marks · evening · - [ ] B at: 2026-11-04 11:00-12:00 · at evening": {
@@ -30792,7 +30792,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] B at: 2026-11-04 11:00-12:00
+- [x] B at: 2026-11-04 11:00-12:00 ✅ 2026-11-04
 ",
   },
   "complete · marks · marks · evening · - [ ] B at: 2026-11-04 11:00-12:00 · at nextMorning": {
@@ -30809,7 +30809,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] B at: 2026-11-04 11:00-12:00
+- [x] B at: 2026-11-04 11:00-12:00 ✅ 2026-11-05
 ",
   },
   "complete · marks · marks · morning · - [ ] A ring: 2026-11-04 10:00 · at beforeDayStart": {
@@ -30826,7 +30826,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] A ring: 2026-11-04 10:00
+- [x] A ring: 2026-11-04 10:00 ✅ 2026-11-04
 ",
   },
   "complete · marks · marks · morning · - [ ] A ring: 2026-11-04 10:00 · at evening": {
@@ -30843,7 +30843,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] A ring: 2026-11-04 10:00
+- [x] A ring: 2026-11-04 10:00 ✅ 2026-11-04
 ",
   },
   "complete · marks · marks · morning · - [ ] A ring: 2026-11-04 10:00 · at morning": {
@@ -30860,7 +30860,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] A ring: 2026-11-04 10:00
+- [x] A ring: 2026-11-04 10:00 ✅ 2026-11-04
 ",
   },
   "complete · marks · marks · morning · - [ ] A ring: 2026-11-04 10:00 · at nextMorning": {
@@ -30877,7 +30877,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] A ring: 2026-11-04 10:00
+- [x] A ring: 2026-11-04 10:00 ✅ 2026-11-05
 ",
   },
   "complete · marks · marks · morning · - [ ] B at: 2026-11-04 11:00-12:00 · at beforeDayStart": {
@@ -30894,7 +30894,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] B at: 2026-11-04 11:00-12:00
+- [x] B at: 2026-11-04 11:00-12:00 ✅ 2026-11-04
 ",
   },
   "complete · marks · marks · morning · - [ ] B at: 2026-11-04 11:00-12:00 · at evening": {
@@ -30911,7 +30911,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] B at: 2026-11-04 11:00-12:00
+- [x] B at: 2026-11-04 11:00-12:00 ✅ 2026-11-04
 ",
   },
   "complete · marks · marks · morning · - [ ] B at: 2026-11-04 11:00-12:00 · at morning": {
@@ -30928,7 +30928,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] B at: 2026-11-04 11:00-12:00
+- [x] B at: 2026-11-04 11:00-12:00 ✅ 2026-11-04
 ",
   },
   "complete · marks · marks · morning · - [ ] B at: 2026-11-04 11:00-12:00 · at nextMorning": {
@@ -30945,7 +30945,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] B at: 2026-11-04 11:00-12:00
+- [x] B at: 2026-11-04 11:00-12:00 ✅ 2026-11-05
 ",
   },
   "complete · plain · blankJson · beforeDayStart · - [ ] After midnight 🚨 2026-11-05 01:00 · at beforeDayStart": {
@@ -30983,7 +30983,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31023,7 +31023,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31064,7 +31064,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31105,7 +31105,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31145,7 +31145,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31185,7 +31185,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31225,7 +31225,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31265,7 +31265,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31305,7 +31305,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31345,7 +31345,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31385,7 +31385,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31425,7 +31425,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31465,7 +31465,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31505,7 +31505,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31545,7 +31545,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31589,7 +31589,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31629,7 +31629,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31669,7 +31669,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31710,7 +31710,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31751,7 +31751,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31792,7 +31792,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31832,7 +31832,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31872,7 +31872,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31912,7 +31912,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31952,7 +31952,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -31992,7 +31992,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32032,7 +32032,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32072,7 +32072,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32112,7 +32112,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32152,7 +32152,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32192,7 +32192,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32232,7 +32232,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32272,7 +32272,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32312,7 +32312,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32352,7 +32352,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32392,7 +32392,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32432,7 +32432,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32472,7 +32472,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32516,7 +32516,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32556,7 +32556,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32596,7 +32596,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32636,7 +32636,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32677,7 +32677,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32718,7 +32718,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32759,7 +32759,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32800,7 +32800,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32840,7 +32840,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32880,7 +32880,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32920,7 +32920,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -32960,7 +32960,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33000,7 +33000,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33040,7 +33040,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33080,7 +33080,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33120,7 +33120,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33160,7 +33160,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33200,7 +33200,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33240,7 +33240,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33280,7 +33280,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33320,7 +33320,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33360,7 +33360,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33400,7 +33400,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33440,7 +33440,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33480,7 +33480,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33520,7 +33520,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33560,7 +33560,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33600,7 +33600,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33640,7 +33640,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33680,7 +33680,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33720,7 +33720,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33765,7 +33765,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-05 07:00
+- [x] Gym 🚨 2026-11-05 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33805,7 +33805,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33845,7 +33845,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33885,7 +33885,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33926,7 +33926,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -33967,7 +33967,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34007,7 +34007,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34047,7 +34047,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34087,7 +34087,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34127,7 +34127,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34167,7 +34167,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34207,7 +34207,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34247,7 +34247,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34287,7 +34287,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34327,7 +34327,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34367,7 +34367,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34407,7 +34407,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34451,7 +34451,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34491,7 +34491,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34531,7 +34531,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34572,7 +34572,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34613,7 +34613,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34654,7 +34654,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34694,7 +34694,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34734,7 +34734,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34774,7 +34774,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34814,7 +34814,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34854,7 +34854,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34894,7 +34894,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34934,7 +34934,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -34974,7 +34974,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35014,7 +35014,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35054,7 +35054,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35094,7 +35094,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35134,7 +35134,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35174,7 +35174,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35214,7 +35214,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35254,7 +35254,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35294,7 +35294,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35334,7 +35334,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35378,7 +35378,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35418,7 +35418,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35458,7 +35458,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35498,7 +35498,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35539,7 +35539,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35580,7 +35580,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35621,7 +35621,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35662,7 +35662,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35702,7 +35702,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35742,7 +35742,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35782,7 +35782,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35822,7 +35822,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35862,7 +35862,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35902,7 +35902,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35942,7 +35942,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -35982,7 +35982,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36022,7 +36022,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36062,7 +36062,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36102,7 +36102,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36142,7 +36142,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36182,7 +36182,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36222,7 +36222,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36262,7 +36262,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36302,7 +36302,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36342,7 +36342,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36382,7 +36382,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36422,7 +36422,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36462,7 +36462,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36502,7 +36502,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36542,7 +36542,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36582,7 +36582,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36627,7 +36627,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-05 07:00
+- [x] Gym 🚨 2026-11-05 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36667,7 +36667,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36707,7 +36707,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36747,7 +36747,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36788,7 +36788,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-05 07:00
+- [x] Gym 🚨 2026-11-05 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36829,7 +36829,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-05 07:00
+- [x] Gym 🚨 2026-11-05 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36869,7 +36869,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36909,7 +36909,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36949,7 +36949,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -36989,7 +36989,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37029,7 +37029,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37070,7 +37070,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37111,7 +37111,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37152,7 +37152,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37192,7 +37192,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37232,7 +37232,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37272,7 +37272,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37312,7 +37312,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37352,7 +37352,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37392,7 +37392,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37432,7 +37432,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37472,7 +37472,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37512,7 +37512,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37552,7 +37552,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37592,7 +37592,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37632,7 +37632,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37672,7 +37672,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37712,7 +37712,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37752,7 +37752,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37796,7 +37796,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37840,7 +37840,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37880,7 +37880,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37920,7 +37920,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -37960,7 +37960,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38001,7 +38001,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38042,7 +38042,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38083,7 +38083,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38124,7 +38124,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38164,7 +38164,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38204,7 +38204,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38244,7 +38244,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38284,7 +38284,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38324,7 +38324,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38364,7 +38364,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38404,7 +38404,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38444,7 +38444,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38484,7 +38484,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38524,7 +38524,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38564,7 +38564,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38604,7 +38604,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38644,7 +38644,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38684,7 +38684,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38724,7 +38724,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38764,7 +38764,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38804,7 +38804,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38844,7 +38844,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38884,7 +38884,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38924,7 +38924,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -38968,7 +38968,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39008,7 +39008,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39052,7 +39052,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39093,7 +39093,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-05 07:00
+- [x] Gym 🚨 2026-11-05 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39133,7 +39133,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39172,7 +39172,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39212,7 +39212,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39252,7 +39252,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39293,7 +39293,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39332,7 +39332,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39372,7 +39372,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39411,7 +39411,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39451,7 +39451,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39490,7 +39490,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Shop #label/Fast ⏰ 2026-11-04 16:00
+- [x] Shop #label/Fast ⏰ 2026-11-04 16:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39530,7 +39530,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 ## Done
 
 - [x] Closed ⏰ 2026-11-04 14:00
-- [x] Shop #label/Fast ⏰ 2026-11-04 16:00
+- [x] Shop #label/Fast ⏰ 2026-11-04 16:00 ✅ 2026-11-05
 - [x] Long ago
 ",
   },
@@ -39568,7 +39568,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39608,7 +39608,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39647,7 +39647,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39687,7 +39687,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39726,7 +39726,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39766,7 +39766,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39805,7 +39805,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39848,7 +39848,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39887,7 +39887,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39927,7 +39927,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -39967,7 +39967,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40007,7 +40007,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40048,7 +40048,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40087,7 +40087,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40126,7 +40126,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40166,7 +40166,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40205,7 +40205,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40244,7 +40244,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40284,7 +40284,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40323,7 +40323,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Shop #label/Fast ⏰ 2026-11-04 16:00
+- [x] Shop #label/Fast ⏰ 2026-11-04 16:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40362,7 +40362,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Shop #label/Fast ⏰ 2026-11-04 16:00
+- [x] Shop #label/Fast ⏰ 2026-11-04 16:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40402,7 +40402,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 ## Done
 
 - [x] Closed ⏰ 2026-11-04 14:00
-- [x] Shop #label/Fast ⏰ 2026-11-04 16:00
+- [x] Shop #label/Fast ⏰ 2026-11-04 16:00 ✅ 2026-11-05
 - [x] Long ago
 ",
   },
@@ -40440,7 +40440,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40479,7 +40479,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40519,7 +40519,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40558,7 +40558,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40597,7 +40597,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40637,7 +40637,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40676,7 +40676,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40715,7 +40715,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40755,7 +40755,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40794,7 +40794,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40833,7 +40833,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40876,7 +40876,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40915,7 +40915,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40954,7 +40954,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -40994,7 +40994,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] After midnight 🚨 2026-11-05 01:00
+- [x] After midnight 🚨 2026-11-05 01:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41034,7 +41034,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41074,7 +41074,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41114,7 +41114,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41155,7 +41155,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-04 07:00
+- [x] Gym 🚨 2026-11-04 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41194,7 +41194,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41233,7 +41233,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41272,7 +41272,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41312,7 +41312,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Late night ⏰ 2026-11-04 23:30-00:30
+- [x] Late night ⏰ 2026-11-04 23:30-00:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41351,7 +41351,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41390,7 +41390,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41429,7 +41429,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41469,7 +41469,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Pinned 📌 2026-11-04 13:30
+- [x] Pinned 📌 2026-11-04 13:30 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41508,7 +41508,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Shop #label/Fast ⏰ 2026-11-04 16:00
+- [x] Shop #label/Fast ⏰ 2026-11-04 16:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41547,7 +41547,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Shop #label/Fast ⏰ 2026-11-04 16:00
+- [x] Shop #label/Fast ⏰ 2026-11-04 16:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41586,7 +41586,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Shop #label/Fast ⏰ 2026-11-04 16:00
+- [x] Shop #label/Fast ⏰ 2026-11-04 16:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41626,7 +41626,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 ## Done
 
 - [x] Closed ⏰ 2026-11-04 14:00
-- [x] Shop #label/Fast ⏰ 2026-11-04 16:00
+- [x] Shop #label/Fast ⏰ 2026-11-04 16:00 ✅ 2026-11-05
 - [x] Long ago
 ",
   },
@@ -41664,7 +41664,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41703,7 +41703,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41742,7 +41742,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41782,7 +41782,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41821,7 +41821,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41860,7 +41860,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41899,7 +41899,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41939,7 +41939,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Wake 🚨 2026-11-04 12:00
+- [x] Wake 🚨 2026-11-04 12:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -41978,7 +41978,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -42017,7 +42017,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -42056,7 +42056,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -42096,7 +42096,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00
+- [x] p1 Call [[Mom]] ⏰ 2026-11-04 10:00-11:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -42135,7 +42135,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -42174,7 +42174,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -42213,7 +42213,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] p2 Ring later ⏰ 2026-11-04 18:00
+- [x] p2 Ring later ⏰ 2026-11-04 18:00 ✅ 2026-11-04
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -42258,7 +42258,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Gym 🚨 2026-11-05 07:00
+- [x] Gym 🚨 2026-11-05 07:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -42298,7 +42298,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Done
 
-- [x] Tomorrow's slot ⏰ 2026-11-05 09:00
+- [x] Tomorrow's slot ⏰ 2026-11-05 09:00 ✅ 2026-11-05
 - [x] Closed ⏰ 2026-11-04 14:00
 - [x] Long ago
 ",
@@ -42319,7 +42319,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Ночная встреча ⏰ 2026-11-05 02:00
+- [x] Ночная встреча ⏰ 2026-11-05 02:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42343,7 +42343,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Ночная встреча ⏰ 2026-11-05 02:00
+- [x] Ночная встреча ⏰ 2026-11-05 02:00 ✅ 2026-11-05
 
 ## Входящие
 
@@ -42366,7 +42366,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Позвонить ⏰ 2026-11-04 10:00
+- [x] Позвонить ⏰ 2026-11-04 10:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42390,7 +42390,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Позвонить ⏰ 2026-11-04 10:00
+- [x] Позвонить ⏰ 2026-11-04 10:00 ✅ 2026-11-05
 
 ## Входящие
 
@@ -42413,7 +42413,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Рассчитаться 🚨 2026-11-04 11:00
+- [x] Рассчитаться 🚨 2026-11-04 11:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42436,7 +42436,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Рассчитаться 🚨 2026-11-04 11:00
+- [x] Рассчитаться 🚨 2026-11-04 11:00 ✅ 2026-11-05
 
 ## Входящие
 
@@ -42459,7 +42459,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Ночная встреча ⏰ 2026-11-05 02:00
+- [x] Ночная встреча ⏰ 2026-11-05 02:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42482,7 +42482,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Ночная встреча ⏰ 2026-11-05 02:00
+- [x] Ночная встреча ⏰ 2026-11-05 02:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42506,7 +42506,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Ночная встреча ⏰ 2026-11-05 02:00
+- [x] Ночная встреча ⏰ 2026-11-05 02:00 ✅ 2026-11-05
 
 ## Входящие
 
@@ -42529,7 +42529,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Позвонить ⏰ 2026-11-04 10:00
+- [x] Позвонить ⏰ 2026-11-04 10:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42552,7 +42552,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Позвонить ⏰ 2026-11-04 10:00
+- [x] Позвонить ⏰ 2026-11-04 10:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42576,7 +42576,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Позвонить ⏰ 2026-11-04 10:00
+- [x] Позвонить ⏰ 2026-11-04 10:00 ✅ 2026-11-05
 
 ## Входящие
 
@@ -42599,7 +42599,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Рассчитаться 🚨 2026-11-04 11:00
+- [x] Рассчитаться 🚨 2026-11-04 11:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42622,7 +42622,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Рассчитаться 🚨 2026-11-04 11:00
+- [x] Рассчитаться 🚨 2026-11-04 11:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42645,7 +42645,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Рассчитаться 🚨 2026-11-04 11:00
+- [x] Рассчитаться 🚨 2026-11-04 11:00 ✅ 2026-11-05
 
 ## Входящие
 
@@ -42668,7 +42668,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Ночная встреча ⏰ 2026-11-05 02:00
+- [x] Ночная встреча ⏰ 2026-11-05 02:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42691,7 +42691,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Ночная встреча ⏰ 2026-11-05 02:00
+- [x] Ночная встреча ⏰ 2026-11-05 02:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42714,7 +42714,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Ночная встреча ⏰ 2026-11-05 02:00
+- [x] Ночная встреча ⏰ 2026-11-05 02:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42738,7 +42738,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Ночная встреча ⏰ 2026-11-05 02:00
+- [x] Ночная встреча ⏰ 2026-11-05 02:00 ✅ 2026-11-05
 
 ## Входящие
 
@@ -42761,7 +42761,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Позвонить ⏰ 2026-11-04 10:00
+- [x] Позвонить ⏰ 2026-11-04 10:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42784,7 +42784,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Позвонить ⏰ 2026-11-04 10:00
+- [x] Позвонить ⏰ 2026-11-04 10:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42807,7 +42807,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Позвонить ⏰ 2026-11-04 10:00
+- [x] Позвонить ⏰ 2026-11-04 10:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42831,7 +42831,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Позвонить ⏰ 2026-11-04 10:00
+- [x] Позвонить ⏰ 2026-11-04 10:00 ✅ 2026-11-05
 
 ## Входящие
 
@@ -42854,7 +42854,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Рассчитаться 🚨 2026-11-04 11:00
+- [x] Рассчитаться 🚨 2026-11-04 11:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42877,7 +42877,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Рассчитаться 🚨 2026-11-04 11:00
+- [x] Рассчитаться 🚨 2026-11-04 11:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42900,7 +42900,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Рассчитаться 🚨 2026-11-04 11:00
+- [x] Рассчитаться 🚨 2026-11-04 11:00 ✅ 2026-11-04
 
 ## Входящие
 
@@ -42923,7 +42923,7 @@ exports[`TaskCalendarPhone's answers > to reminders and their actions stay as th
 
 ## Готово
 
-- [x] Рассчитаться 🚨 2026-11-04 11:00
+- [x] Рассчитаться 🚨 2026-11-04 11:00 ✅ 2026-11-05
 
 ## Входящие
 

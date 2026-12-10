@@ -237,7 +237,7 @@ describe("refusals", () => {
 		const vault = makeVault({ tasks: WRITE_TASKS });
 		const r = await refs(vault);
 		await run(vault, ["status", r["Plan the trip"].nextStep!.ref, "done"]);
-		expect(tasksOf(vault)).toContain("- [ ] Plan the trip 📁\n\t- [x] Pick dates\n");
+		expect(tasksOf(vault)).toContain("- [ ] Plan the trip 📁\n\t- [x] Pick dates ✅ 2026-11-18\n");
 		const again = await refs(vault);
 		await run(vault, ["status", again["Plan the trip"].ref, "in-progress"]);
 		expect(tasksOf(vault)).toContain("- [/] Plan the trip 📁\n");

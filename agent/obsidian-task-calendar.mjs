@@ -110,6 +110,10 @@ var DEFAULT_REMINDER = "live";
 function canRemind(slot) {
   return slot !== null;
 }
+function closedOnFor(task, status, today) {
+  if (isOpen(status)) return null;
+  return isOpen(task.status) || task.closedOn === null ? today : task.closedOn;
+}
 var STATUS_CHARS = {
   todo: " ",
   inProgress: "/",
@@ -1098,6 +1102,8 @@ function inProject(name, zone) {
 
 // core/domain/TaskLine.ts
 var ANY_DAY = "2000-01-01";
+var CLOSED_MARKS = { done: "✅", cancelled: "❌" };
+var CLOSED_RE = new RegExp(`(?:^|\\s+)(?:${CLOSED_MARKS.done}|${CLOSED_MARKS.cancelled})\\s+(\\d{4}-\\d{2}-\\d{2})$`, "u");
 var LINE_RE = /^([ \t]*)([-*+])[ \t]+\[(.)\][ \t]+(.*)$/;
 var DATE = "(\\d{4}-\\d{2}-\\d{2})";
 var TIME = "(\\d{2}:\\d{2})";
@@ -1149,7 +1155,15 @@ var FieldSlicer = class {
     let reminder = DEFAULT_REMINDER;
     let repeat = null;
     let collapsed = false;
+    let closedOn = null;
     for (; ; ) {
+      const closedMatch = closedOn === null ? CLOSED_RE.exec(text) : null;
+      if (closedMatch) {
+        if (!isValidLocalDate(closedMatch[1])) break;
+        closedOn = closedMatch[1];
+        text = text.slice(0, closedMatch.index);
+        continue;
+      }
       const slotMatch = slot === null ? this.slotRe.exec(text) : null;
       if (slotMatch) {
         const parsed = this.slotOf(slotMatch);
@@ -1184,7 +1198,7 @@ var FieldSlicer = class {
       }
       break;
     }
-    return { text: text.trim(), dueDate, slot, reminder, repeat, collapsed, unanchored };
+    return { text: text.trim(), dueDate, slot, reminder, repeat, collapsed, closedOn, unanchored };
   }
   slotOf(m) {
     const date = m[2];
@@ -1235,7 +1249,7 @@ function readTaskLine(line, markers) {
   };
 }
 function fieldStops(markers) {
-  return [markers.dueDate, markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.repeat ?? "", markers.collapsed ?? ""];
+  return [markers.dueDate, markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.repeat ?? "", markers.collapsed ?? "", CLOSED_MARKS.done, CLOSED_MARKS.cancelled];
 }
 function formatTaskLine(parsed, markers) {
   const { indent, bullet, task } = parsed;
@@ -1249,6 +1263,7 @@ function formatTaskLine(parsed, markers) {
     line += ` ${markerOf(task.reminder, markers)} ${date} ${minutesToHHMM(start3)}${end === null ? "" : `-${minutesToHHMM(end > MINUTES_PER_DAY ? end - MINUTES_PER_DAY : end)}`}`;
   }
   if (task.repeat && markers.repeat) line += ` ${markers.repeat} ${task.repeat.format()}`;
+  if (task.closedOn && !isOpen(task.status)) line += ` ${CLOSED_MARKS[task.status === "cancelled" ? "cancelled" : "done"]} ${task.closedOn}`;
   return line;
 }
 
@@ -2060,7 +2075,7 @@ var TaskDocument = class _TaskDocument {
     const first = this.spanOf(entry).line + 1;
     const children = [...entry.task.children];
     const open = (sub) => {
-      const task = { ...sub.task, status: "todo", statusChar: STATUS_CHARS.todo, dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null };
+      const task = { ...sub.task, status: "todo", statusChar: STATUS_CHARS.todo, closedOn: null, dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null };
       children[this.spanOf(sub).line - first] = formatTaskLine({ indent: sub.indent, bullet: sub.bullet, task }, this.markers);
       sub.subtasks.forEach(open);
     };
@@ -2558,7 +2573,7 @@ function taskTitle(text) {
 var HOUR_MINUTES3 = 60;
 var MINUTE_MS = 6e4;
 function newTask(text, patch2 = {}) {
-  return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, labels: [], projects: [], collapsed: false, children: [], ...patch2 };
+  return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, labels: [], projects: [], collapsed: false, closedOn: null, children: [], ...patch2 };
 }
 function dayOf(task, boundary) {
   return task.dueDate ?? (task.slot ? boundary.dayOfSlot(task.slot) : null);
@@ -2604,8 +2619,8 @@ function createInSlot(doc, slot, text, marks, today, boundary) {
 function createAtTime(doc, date, today, start3, text, boundary = DayBoundary.MIDNIGHT) {
   return createInSlot(doc, { date, start: start3, end: null }, text, { labels: [] }, today, boundary);
 }
-function setStatus(doc, entry, status) {
-  return patch(doc, entry, { status, statusChar: STATUS_CHARS[status] });
+function setStatus(doc, entry, status, today) {
+  return patch(doc, entry, { status, statusChar: STATUS_CHARS[status], closedOn: closedOnFor(entry.task, status, today) });
 }
 function anchoredRepeat(rule, date) {
   return Repeat.of(Repeat.anchored(rule, date));
@@ -2627,8 +2642,8 @@ function withRepeat(task, rule, today, boundary) {
 function withDraftRepeat(task, draft, today, boundary) {
   return draft.repeat === void 0 ? task : repeated(task, draft.repeat, today, boundary);
 }
-function stop(doc, entry) {
-  return patch(doc, entry, { repeat: null, status: "done", statusChar: STATUS_CHARS.done });
+function stop(doc, entry, today) {
+  return patch(doc, entry, { repeat: null, status: "done", statusChar: STATUS_CHARS.done, closedOn: closedOnFor(entry.task, "done", today) });
 }
 function setDueDate(doc, entry, date) {
   return patch(doc, entry, { dueDate: date });
@@ -2650,8 +2665,8 @@ function setReminder(doc, entry, reminder) {
 function rename(doc, entry, text) {
   return patch(doc, entry, typed(text, entry.task.labels));
 }
-function toggleDone(doc, entry) {
-  return setStatus(doc, entry, isOpen(entry.task.status) ? "done" : "todo");
+function toggleDone(doc, entry, today) {
+  return setStatus(doc, entry, isOpen(entry.task.status) ? "done" : "todo", today);
 }
 function setDescription(doc, entry, markdown) {
   return doc.setDescription(entry, markdown);
@@ -3711,6 +3726,7 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
     reminder: entry.task.reminder,
     repeat: entry.task.repeat?.rule ?? null,
     open,
+    closedOn: open ? null : entry.task.closedOn,
     repeatable: repeatable(entry),
     labels,
     colors,
@@ -6449,8 +6465,8 @@ function covers(file, day) {
   if (file.events.length === 0) return false;
   const first = Math.min(...file.events.map((e) => e.start.getTime()));
   const last = Math.max(...file.events.map((e) => e.end.getTime()));
-  const dayEnd = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
-  return first < dayEnd && day.getTime() <= last;
+  const dayEnd2 = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+  return first < dayEnd2 && day.getTime() <= last;
 }
 
 // core/application/calendarDays.ts
@@ -9713,8 +9729,8 @@ var AgentReads = class {
     const histories = await this.readHistories(days);
     const line = this.s.tasks.storedLine(item2, histories.disk)?.line;
     const found = line === void 0 ? void 0 : histories.byLine.get(line);
-    const history = histories.source.none === void 0 && found !== void 0 ? wireHistory(found) : null;
-    const note = histories.source.none ?? (history === null ? NO_LINE : void 0);
+    const history = histories.source.none === void 0 && found !== void 0 ? wireHistory(found, item2.closedOn) : closedOnly(item2.closedOn);
+    const note = history === null ? histories.source.none ?? NO_LINE : void 0;
     return { task: { ref: this.book.refOf(item2.key), title: item2.title, status: STATUS2[item2.status] }, history, source: histories.source, ...note !== void 0 && { note } };
   }
   /** The closed tasks of Done with when each was closed, newest first: `since` a day, at most `limit`; a close no saved version shows is counted apart. */
@@ -9732,15 +9748,17 @@ var AgentReads = class {
     for (const item2 of screen.done) {
       const line = this.s.tasks.storedLine(item2, histories.disk)?.line;
       const history = line === void 0 ? void 0 : histories.byLine.get(line);
-      if (history?.closed == null || history.closed.after === null && history.closed.by !== null) {
+      const versionsBound = history?.closed != null && !(history.closed.after === null && history.closed.by !== null);
+      if (item2.closedOn === null && !versionsBound) {
         unknown++;
         continue;
       }
-      const by = history.closed.by;
+      const closed = item2.closedOn === null ? wireBetween(history.closed) : wholeDay(item2.closedOn);
+      const by = item2.closedOn === null ? history.closed.by : dayEnd(item2.closedOn);
       if (since !== null && by !== null && localDay(by) < since) continue;
       const status = STATUS2[item2.status];
       const projects = item2.projects.map((p) => p.name);
-      found.push({ task: present({ ref: this.book.refOf(item2.key), title: item2.title, status, projects, closed: wireBetween(history.closed), since: wireBetween(history.since) }), by });
+      found.push({ task: present({ ref: this.book.refOf(item2.key), title: item2.title, status, projects, closed, closedOn: item2.closedOn, since: mapNull(history?.since ?? null, wireBetween) }), by });
     }
     found.sort((a, b) => (b.by?.getTime() ?? Number.POSITIVE_INFINITY) - (a.by?.getTime() ?? Number.POSITIVE_INFINITY));
     return { tasks: found.slice(0, limit).map((f) => f.task), more: Math.max(0, found.length - limit), source: histories.source, unknown };
@@ -9808,7 +9826,7 @@ var AgentReads = class {
     if (this.histories.source.none !== void 0) return null;
     const line = this.s.tasks.storedLine(item2, this.histories.disk)?.line;
     const found = line === void 0 ? void 0 : this.histories.byLine.get(line);
-    return found === void 0 ? null : wireHistory(found);
+    return found === void 0 ? closedOnly(item2.closedOn) : wireHistory(found, item2.closedOn);
   }
   /**
    * The conflict copies Sync left beside the tasks file, oldest first: each with the saved version it started from, and
@@ -10027,6 +10045,7 @@ var AgentReads = class {
       title: item2.title,
       text: item2.text === item2.title ? void 0 : item2.text,
       status: STATUS2[item2.status],
+      closedOn: item2.closedOn,
       time: mapNull(
         item2.slot,
         (slot) => defined({
@@ -10110,16 +10129,27 @@ var AgentReads = class {
 function wireBetween(between) {
   return { after: mapNull(between.after, localMoment) ?? null, by: mapNull(between.by, localMoment) ?? null };
 }
-function wireHistory(history) {
+function wireHistory(history, closedOn) {
   const rolled = history.rolledDays;
   return {
     since: wireBetween(history.since),
     rolled: rolled.length,
     ...rolled.length > 0 && { rolledDays: rolled.slice(-ROLLED_SHOWN) },
     slotPassed: history.slotPassed,
-    closed: mapNull(history.closed, wireBetween) ?? null,
+    closed: closedOn === null ? mapNull(history.closed, wireBetween) ?? null : wholeDay(closedOn),
+    ...closedOn !== null && { closedOn },
     ...history.firstPlanned !== null && { firstPlanned: history.firstPlanned }
   };
+}
+function closedOnly(closedOn) {
+  if (closedOn === null) return null;
+  return { since: { after: null, by: null }, rolled: 0, slotPassed: 0, closed: wholeDay(closedOn), closedOn };
+}
+function wholeDay(day) {
+  return { after: `${day}T00:00`, by: `${day}T23:59` };
+}
+function dayEnd(day) {
+  return new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)), 23, 59);
 }
 function localDay(at) {
   return localMoment(at).slice(0, 10);
@@ -10165,9 +10195,9 @@ var HELP_COMMANDS = [
   { command: "task <ref> [--history]", answers: "one task whole: description, every subtask at every depth (closed ones too), where it is stored" },
   {
     command: "history <ref> [--days N]",
-    answers: "the task's history from the vault's git (its hourly backups of the tasks file), the last N days (60; at most 400): since (when it first appears), rolled (how many days it stood open on the day's list and was carried over to the next; rolledDays, the last 10), slotPassed (times a time it had passed undone), closed (when it was done or Won't do; null while open), firstPlanned (the first day it was planned for). A moment is { after, by }: between two saved versions; after null: already so in the first version read (at least since by); by null: only in the file as it stands, after the last backup. source: the versions read; history null with note when the vault keeps no history or no version shows the task"
+    answers: "the task's history from the vault's git (its hourly backups of the tasks file), the last N days (60; at most 400): since (when it first appears), rolled (how many days it stood open on the day's list and was carried over to the next; rolledDays, the last 10), slotPassed (times a time it had passed undone), closed (when it was done or Won't do; null while open; the day its line says, closedOn, whole when it says one), firstPlanned (the first day it was planned for). A moment is { after, by }: between two saved versions; after null: already so in the first version read (at least since by); by null: only in the file as it stands, after the last backup. source: the versions read; history null with note when the vault keeps no history or no version shows the task"
   },
-  { command: "done [--since <day>] [--limit N] [--days N]", answers: "the closed tasks of Done with when each was closed (closed, since as history gives them), newest first, at most N (20), closed on or after <day> (YYYY-MM-DD, yesterday, -N); unknown: how many closed before the history read begins (left out)" },
+  { command: "done [--since <day>] [--limit N] [--days N]", answers: "the closed tasks of Done with when each was closed (closed, since as history gives them; closedOn, the day its line says, before git), newest first, at most N (20), closed on or after <day> (YYYY-MM-DD, yesterday, -N); unknown: how many closed with no day on the line before the history read begins (left out)" },
   {
     command: "conflicts",
     answers: "the conflict copies Obsidian Sync left beside the tasks file, oldest first: each with its device and time (at), the saved version it started from (base, null without a history), stale when it changed nothing since; apply: its changes to tasks the file left alone since the base, ask: its changes to tasks the file changed too, or every difference when base is null; each change with the task's title, what changed (added, removed, done, reopened, moved, edited, subtasks), the task in base, copy and now (the tasks file) as task answers it or null, and the copy's lines"
@@ -10246,7 +10276,7 @@ var HELP_NOTES = [
   "Never parse or edit the tasks file: read and write by the program. A write answers pack (the id undo takes), and for each step what changed with the task before and after (after carries the fresh ref).",
   "In a pack, each step finds its task by the step before: one task may be named in any number of steps; @name names a task an earlier add made (as).",
   "Every write writes today's tidy too (tidied), as the plugin does.",
-  "How long a task has been around, how often it was carried over and when it was closed: the tasks file itself keeps none of it (no creation date, the day's tidy moves a past date to today, Done has no dates); history, done and --history read them from the vault's git (its hourly backups), bounded by two backups, never guessed. Without a git history they answer null and say so; a title rewritten by hand while the task moved starts a new history. meta.seen is only the day meta sync first registered the title: never an age."
+  "How long a task has been around, how often it was carried over and when it was closed: the tasks file keeps only the close's day (closedOn, written by the plugin since 0.4.247; none on older lines) and nothing else (no creation date, the day's tidy moves a past date to today); history, done and --history read them from the vault's git (its hourly backups), bounded by two backups, never guessed. Without a git history they answer null and say so; a title rewritten by hand while the task moved starts a new history. meta.seen is only the day meta sync first registered the title: never an age."
 ];
 
 // core/application/ScreenSettingsImpl.ts
@@ -10917,7 +10947,7 @@ var TaskRules = class {
     return edit !== null && edit.operation(s.doc, s.today, this.settings.get(), s.boundary).serialize() !== s.doc.serialize();
   }
   setStatus(key, status) {
-    return (doc) => setStatus(doc, this.entryOf(doc, key), status);
+    return (doc, today) => setStatus(doc, this.entryOf(doc, key), status, today);
   }
   setDueDate(key, date) {
     return (doc) => setDueDate(doc, this.entryOf(doc, key), date);
@@ -11047,7 +11077,7 @@ var TaskRules = class {
     return (doc, today, _settings, boundary) => setRepeat(doc, this.entryOf(doc, key), rule, today, boundary);
   }
   stop(key) {
-    return (doc) => stop(doc, this.entryOf(doc, key));
+    return (doc, today) => stop(doc, this.entryOf(doc, key), today);
   }
   /** The title as typed (`ops.rename`); null for a blank one. */
   rename(key, text) {
@@ -11060,7 +11090,7 @@ var TaskRules = class {
   }
   /** The circle of a task: done when it is open in the file, else open again. */
   toggleDone(key) {
-    return (doc) => toggleDone(doc, this.entryOf(doc, key));
+    return (doc, today) => toggleDone(doc, this.entryOf(doc, key), today);
   }
   setDescription(key, markdown) {
     return (doc) => setDescription(doc, this.entryOf(doc, key), markdown);
@@ -11187,7 +11217,7 @@ var TaskRules = class {
   step(doc, entry, change2, first, second, today, settings, boundary) {
     switch (change2.kind) {
       case "status":
-        return setStatus(doc, entry, change2.status);
+        return setStatus(doc, entry, change2.status, today);
       case "labels":
         return setLabels(doc, entry, change2.labels);
       case "project":
@@ -11206,7 +11236,7 @@ var TaskRules = class {
       case "remove":
         return remove(doc, entry);
       case "stop":
-        return stop(doc, entry);
+        return stop(doc, entry, today);
       case "moveBefore":
         return moveBefore(doc, entry, first, change2.date, today);
       case "moveToList":
@@ -14052,14 +14082,14 @@ function onReminder(c, id, action) {
 }
 var REMINDERS = {
   list: (c) => new TaskReminders(c.rules, c.clock).ringing(c.tasks()).map(
-    ({ key, startMinute, endMinute, start: start3, dayEnd, title, kind, date }) => ({
+    ({ key, startMinute, endMinute, start: start3, dayEnd: dayEnd2, title, kind, date }) => ({
       id: key.raw,
       title,
       body: reminderTime(startMinute, endMinute),
       kind,
       date,
       startMs: start3.getTime(),
-      dayEndMs: dayEnd.getTime()
+      dayEndMs: dayEnd2.getTime()
     })
   ),
   complete: (c, [id]) => onReminder(c, id, (key) => c.rules.setStatus(key, "done")),

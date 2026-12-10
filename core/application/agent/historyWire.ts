@@ -51,7 +51,10 @@ export interface WireHistory {
 	readonly rolled: number;
 	readonly rolledDays?: readonly LocalDate[];
 	readonly slotPassed: number;
+	/** When it was closed: the day its line says when it says one (that day, whole), else as the saved versions bound it. */
 	readonly closed: WireBetween | null;
+	/** The day it was done or given up, from its line: left out when the line has none. */
+	readonly closedOn?: LocalDate;
 	readonly firstPlanned?: LocalDate;
 }
 
@@ -78,8 +81,12 @@ export interface WireDoneTask {
 	readonly title: string;
 	readonly status: string;
 	readonly projects?: readonly string[];
+	/** The day its line says it closed on, that day whole; else as the saved versions bound it. */
 	readonly closed: WireBetween;
-	readonly since: WireBetween;
+	/** The day it was done or given up, from its line: left out when the line has none. */
+	readonly closedOn?: LocalDate;
+	/** When it first appeared; left out when no saved version shows it. */
+	readonly since?: WireBetween;
 }
 
 /** What `done` answers: the closed tasks, newest close first. */
@@ -87,6 +94,6 @@ export interface WireDone {
 	readonly tasks: readonly WireDoneTask[];
 	readonly more: number;
 	readonly source: WireHistorySource;
-	/** Closed tasks whose close no saved version in the window shows (closed before it began): left out. */
+	/** Closed tasks whose line says no day and whose close no saved version in the window shows (closed before it began): left out. */
 	readonly unknown: number;
 }

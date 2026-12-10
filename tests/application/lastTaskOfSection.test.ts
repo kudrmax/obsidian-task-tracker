@@ -51,7 +51,7 @@ describe("the last task taken out of a section", () => {
 	});
 
 	it("done: Evening goes, the task goes to Done", async () => {
-		expect(await takeB((svc, b) => svc.toggleDone(b))).toBe(file(["- [ ] A", "", "#### Made empty"], ["#### Evening", "- [ ] S 📅 2026-11-03"], ["- [x] B", ""]));
+		expect(await takeB((svc, b) => svc.toggleDone(b))).toBe(file(["- [ ] A", "", "#### Made empty"], ["#### Evening", "- [ ] S 📅 2026-11-03"], ["- [x] B ✅ 2026-10-30", ""]));
 	});
 
 	it("deleted: Evening goes", async () => {

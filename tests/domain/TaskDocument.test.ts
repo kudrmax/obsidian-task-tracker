@@ -13,7 +13,7 @@ function parse(text: string): TaskDocument {
 }
 
 function task(text: string, patch: Partial<Task> = {}): Task {
-	return { status: "todo", statusChar: " ", text, dueDate: null, slot: null, reminder: "notification", repeat: null, labels: [], projects: [], collapsed: false, children: [], ...patch };
+	return { status: "todo", statusChar: " ", text, dueDate: null, slot: null, reminder: "notification", repeat: null, labels: [], projects: [], collapsed: false, closedOn: null, children: [], ...patch };
 }
 
 describe("TaskDocument.parse", () => {

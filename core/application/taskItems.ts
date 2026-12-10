@@ -116,6 +116,7 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 		reminder: entry.task.reminder,
 		repeat: entry.task.repeat?.rule ?? null,
 		open,
+		closedOn: open ? null : entry.task.closedOn,
 		repeatable: repeatable(entry),
 		labels,
 		colors,
