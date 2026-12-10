@@ -8,7 +8,7 @@ import { DEFAULT_VAULT, vaultOf } from "../../agent/compose";
 describe("vaultOf", () => {
 	const root = realpathSync(mkdtempSync(join(tmpdir(), "vault-of-")));
 	const vault = join(root, "Vault");
-	const skill = join(vault, ".claude", "skills", "obsidian-task-calendar");
+	const skill = join(vault, ".claude", "skills", "tasks", "skills", "obsidian-task-calendar");
 	mkdirSync(join(vault, ".obsidian"), { recursive: true });
 	mkdirSync(skill, { recursive: true });
 	const program = join(skill, "obsidian-task-calendar.mjs");

@@ -8,28 +8,32 @@ import { fileURLToPath } from "node:url";
 
 export const REPO = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-/** A skill folder copied whole: every `.md` in it, so a new reference file of the skill goes with it. */
-function skillFolder(name) {
-	return readdirSync(path.join(REPO, "skills", name))
-		.filter((file) => file.endsWith(".md"))
-		.sort()
-		.map((file) => [`skills/${name}/${file}`, `${name}/${file}`]);
+/** The `tasks` plugin of skills, `skills/tasks/`, copied whole into the vault's `.claude/skills/tasks/`: its manifest and
+ * every `.md` of every skill, so a new skill or reference file goes with it. Claude Code loads the folder as the plugin
+ * `tasks` in place (a skills-directory plugin), so its skills read `tasks:<skill>`; Codex finds them through the vault's
+ * `.agents/skills`. */
+function tasksPlugin(dir = "skills/tasks") {
+	return readdirSync(path.join(REPO, dir), { withFileTypes: true })
+		.sort((a, b) => a.name.localeCompare(b.name))
+		.flatMap((entry) => {
+			const from = `${dir}/${entry.name}`;
+			if (entry.isDirectory()) return tasksPlugin(from);
+			return entry.name.endsWith(".md") || entry.name === "plugin.json" ? [[from, from.slice("skills/".length)]] : [];
+		});
 }
 
+/** Where the agents' program lies in the vault, from the skills folder. */
+export const PROGRAM_IN_VAULT = "tasks/skills/obsidian-task-calendar/obsidian-task-calendar.mjs";
+
 export const IN_VAULT = [
-	["agent/obsidian-task-calendar.mjs", "obsidian-task-calendar/obsidian-task-calendar.mjs"],
-	["skills/obsidian-task-calendar/SKILL.md", "obsidian-task-calendar/SKILL.md"],
-	["skills/task-conflicts/SKILL.md", "task-conflicts/SKILL.md"],
-	["skills/unstick-tasks/SKILL.md", "unstick-tasks/SKILL.md"],
-	["skills/do-tasks/SKILL.md", "do-tasks/SKILL.md"],
+	["agent/obsidian-task-calendar.mjs", PROGRAM_IN_VAULT],
 	// The recipes the skills edit the tasks file by: the plugin's own page, one source.
-	["docs/plugin/agents.md", "obsidian-task-calendar/agents.md"],
-	// Max's personal assistant over his list and his life's context: the skill and its reference files.
-	...skillFolder("jarvis"),
-	// «/jarvis-feedback»: Max's feedback on an agent's work, bad or good, written down with its context for whoever
-	// improves the skills. (Was «/error» until 0.4.248: the release doesn't remove the old folder, it is trashed by hand.)
-	["skills/jarvis-feedback/SKILL.md", "jarvis-feedback/SKILL.md"],
+	["docs/plugin/agents.md", "tasks/skills/obsidian-task-calendar/agents.md"],
+	...tasksPlugin(),
 ];
+
+/** The skill folders releases before the `tasks` plugin laid straight into `.claude/skills/`: the release moves them to the bin. */
+export const LEGACY = ["obsidian-task-calendar", "task-conflicts", "unstick-tasks", "do-tasks", "jarvis", "jarvis-feedback", "work-on-task-with-agent"];
 
 /** Every target stays inside the skills folder: no `..`, no absolute path. */
 export function insideSkills(to) {

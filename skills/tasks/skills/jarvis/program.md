@@ -4,7 +4,7 @@ Every read and write of Max's tasks goes through the program of the skill `obsid
 root:
 
 ```bash
-P=.claude/skills/obsidian-task-calendar/obsidian-task-calendar.mjs
+P=.claude/skills/tasks/skills/obsidian-task-calendar/obsidian-task-calendar.mjs
 node $P today --brief
 ```
 
@@ -22,7 +22,7 @@ him to a particular machine.
 The first answer waits on one call, the program's opening read:
 
 ```bash
-P=.claude/skills/obsidian-task-calendar/obsidian-task-calendar.mjs
+P=.claude/skills/tasks/skills/obsidian-task-calendar/obsidian-task-calendar.mjs
 node $P start --done
 ```
 

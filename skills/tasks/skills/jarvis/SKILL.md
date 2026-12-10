@@ -569,7 +569,7 @@ phone, dressing or in the metro: «чё ты так долго думаешь» 
 
 1. **Where you are.** A Claude dialog with the vault reachable: work from its root (the folder with `.obsidian/` and the
    tasks file). The Mac and the phone are both fine; never assume a Mac. Every read and write of tasks goes through the
-   tasks program of the skill `obsidian-task-calendar`, in the vault's `.claude/skills/obsidian-task-calendar/`. When no
+   tasks program of the skill `obsidian-task-calendar`, in the vault's `.claude/skills/tasks/skills/obsidian-task-calendar/`. When no
    shell reaches the vault, say plainly that the vault can't be read from this dialog, without sending him to a machine.
 2. **One read, at once: the program's opening read, `start --done`.** One call answers everything the first answer
    stands on: the day and the hour, Today with its events, every open task (places, next steps, progress, labels,
