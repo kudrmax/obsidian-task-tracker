@@ -74,13 +74,33 @@ export function ownCard(item: OwnTask): TaskCard {
  * The card of a task: a folded task's next step under its own title, small, with the step's marks and `colors`, the
  * task's and the step's together; any other task's own title (Max, issue #71: a folded card is the step he looks at).
  */
-function cardOf(item: OwnTask, step: TaskItem | null, colors: TaskCard["colors"]): TaskCard {
-	return step ? { ...withPrefixes(step), over: withPrefixes(item).title, step, ...marksOf(step), colors } : ownCard(item);
+function cardOf(item: OwnTask, step: TaskItem | null, colors: TaskCard["colors"], worn: readonly LabelLevel[], over: string | null): TaskCard {
+	return step ? { ...withPrefixes({ ...step, labels: worn }), over, step, ...marksOf(step), colors } : ownCard(item);
+}
+
+/**
+ * A folded card's small line: the task the step really lies in, its parent, plain; a step deeper than the folded task's
+ * own subtasks has the folded task before it, «Task › Parent» (Max, issue #89: the step alone, under the folded task's
+ * title, read as nonsense).
+ */
+function overOf(own: string, steps: TaskEntry, step: TaskEntry): string {
+	const parent = parentOf(steps, step);
+	return parent === null || parent === steps ? own : `${own} › ${plainText(parent.task.text)}`;
+}
+
+/** The task right above `step` in the tree under `at`; null when it isn't there. */
+function parentOf(at: TaskEntry, step: TaskEntry): TaskEntry | null {
+	for (const sub of at.subtasks) {
+		if (sub === step || sub.id === step.id) return at;
+		const inner = parentOf(sub, step);
+		if (inner) return inner;
+	}
+	return null;
 }
 
 /** The timeline's block of a task: a folded task's next step, else its own title. */
-function blockOf(item: Pick<TaskItem, "text" | "title" | "labels">, step: TaskItem | null): TaskBlock {
-	return { ...withPrefixes(step ?? item), step };
+function blockOf(item: Pick<TaskItem, "text" | "title" | "labels">, step: TaskItem | null, worn: readonly LabelLevel[]): TaskBlock {
+	return { ...withPrefixes(step ? { ...step, labels: worn } : item), step };
 }
 
 /** The step a folded task shows, by its id, and the task it is drawn on. */
@@ -101,7 +121,9 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 	const step = shown && itemWithId(allSubtasks, shown.id);
 	const colors = markColors(labels);
 	const own = { text: entry.task.text, title: plainText(entry.task.text), labels, status: entry.task.status, description, colors };
-	const cardColors = step ? markColors(levels.labelsOf([...labels, ...step.labels].map((label) => label.name))) : colors;
+	/** A folded card wears its task's labels and its step's, their prefixes before the step it shows (Max, issue #89). */
+	const worn = step ? levels.labelsOf([...labels, ...step.labels].map((label) => label.name)) : labels;
+	const cardColors = step ? markColors(worn) : colors;
 	const projects = levels.projectsOf(entry.projects);
 	return {
 		id: entry.id,
@@ -137,8 +159,8 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 			setProject: entry.path.length === 0,
 			firstStep: open,
 		},
-		card: cardOf(own, step, cardColors),
-		block: blockOf(own, step),
+		card: cardOf(own, step, cardColors, worn, shown && overOf(own.title, entry, shown)),
+		block: blockOf(own, step, worn),
 		firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own), colors },
 		drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
 		subtasks: allSubtasks.filter((sub) => sub.open),

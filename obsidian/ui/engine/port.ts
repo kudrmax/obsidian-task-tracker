@@ -434,6 +434,8 @@ export interface TaskMenuModel {
 	readonly peek: string | null;
 	/** The task whose notes the copy shows (a folded card's shown step, else the task): a tap on them opens it full screen (F129). */
 	readonly peekTask: string | null;
+	/** The tasks above the one the menu shows, top first (the core's `parents`): a path over the copy, a tap opening one full screen (Max, issue #89). */
+	readonly parents: readonly { readonly id: string; readonly title: string }[];
 	/** A calendar's task: its open subtasks, standing between its copy and the panel (F107); none elsewhere. */
 	readonly subtasks: readonly string[];
 	/** The menu for several picked tasks: Delete's words, «Delete N tasks» (F140); absent, Delete. */

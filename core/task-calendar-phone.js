@@ -5142,16 +5142,18 @@ ${key.title}`.toLowerCase();
   }
 
   // core/application/menus.ts
+  function wears(item, name) {
+    return [...item.labels, ...item.card.step?.labels ?? []].some((label) => label.name === name);
+  }
   function labelOn(items, name) {
-    return items.length > 0 && items.every((item) => item.labels.some((label) => label.name === name));
+    return items.length > 0 && items.every((item) => wears(item, name));
   }
   function toggledLabels(items, name) {
     const on = labelOn(items, name);
-    return items.map((item) => {
-      const names = item.labels.map((label) => label.name);
-      if (on) return names.filter((n) => n !== name);
-      return names.includes(name) ? names : [...names, name];
-    });
+    const names = (item) => item.labels.map((label) => label.name);
+    const own = items.map((item) => ({ key: item.key, labels: on ? names(item).filter((n) => n !== name) : wears(item, name) ? names(item) : [...names(item), name] }));
+    const steps = on ? items.flatMap((item) => item.card.step && names(item.card.step).includes(name) ? [{ key: item.card.step.key, labels: names(item.card.step).filter((n) => n !== name) }] : []) : [];
+    return [...own, ...steps];
   }
   var MOVE_ORDER = ["today", "tomorrow", "pick"];
   function quickMoves(item, today) {
@@ -5279,6 +5281,7 @@ ${key.title}`.toLowerCase();
       statuses: menuStatuses(layout),
       statusTasks: statusFor,
       peek: of.kind === "task" && of.from !== "full" && statusFor[0]?.description != null ? statusFor[0] : null,
+      parents: [],
       labels: { tiles: labels.map((label) => ({ label, on: labelOn(items, label.name) })) },
       moves,
       removeDue: items.some((item) => item.can.removeDue),
@@ -5351,11 +5354,23 @@ ${key.title}`.toLowerCase();
   function ownCard(item) {
     return { ...withPrefixes(item), over: null, step: null, ...marksOf(item), colors: item.colors };
   }
-  function cardOf2(item, step, colors) {
-    return step ? { ...withPrefixes(step), over: withPrefixes(item).title, step, ...marksOf(step), colors } : ownCard(item);
+  function cardOf2(item, step, colors, worn, over) {
+    return step ? { ...withPrefixes({ ...step, labels: worn }), over, step, ...marksOf(step), colors } : ownCard(item);
   }
-  function blockOf(item, step) {
-    return { ...withPrefixes(step ?? item), step };
+  function overOf(own, steps, step) {
+    const parent = parentOf(steps, step);
+    return parent === null || parent === steps ? own : `${own} › ${plainText(parent.task.text)}`;
+  }
+  function parentOf(at, step) {
+    for (const sub of at.subtasks) {
+      if (sub === step || sub.id === step.id) return at;
+      const inner = parentOf(sub, step);
+      if (inner) return inner;
+    }
+    return null;
+  }
+  function blockOf(item, step, worn) {
+    return { ...withPrefixes(step ? { ...step, labels: worn } : item), step };
   }
   function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayBoundary.MIDNIGHT, drawn = null) {
     const labels = levels.labelsOf(entry.task.labels);
@@ -5368,7 +5383,8 @@ ${key.title}`.toLowerCase();
     const step = shown3 && itemWithId(allSubtasks, shown3.id);
     const colors = markColors(labels);
     const own = { text: entry.task.text, title: plainText(entry.task.text), labels, status: entry.task.status, description, colors };
-    const cardColors = step ? markColors(levels.labelsOf([...labels, ...step.labels].map((label) => label.name))) : colors;
+    const worn = step ? levels.labelsOf([...labels, ...step.labels].map((label) => label.name)) : labels;
+    const cardColors = step ? markColors(worn) : colors;
     const projects = levels.projectsOf(entry.projects);
     return {
       id: entry.id,
@@ -5404,8 +5420,8 @@ ${key.title}`.toLowerCase();
         setProject: entry.path.length === 0,
         firstStep: open
       },
-      card: cardOf2(own, step, cardColors),
-      block: blockOf(own, step),
+      card: cardOf2(own, step, cardColors, worn, shown3 && overOf(own.title, entry, shown3)),
+      block: blockOf(own, step, worn),
       firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own), colors },
       drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
       subtasks: allSubtasks.filter((sub) => sub.open),
@@ -8781,8 +8797,8 @@ ${key.title}`.toLowerCase();
         reads: keys.length > 0,
         answer: (s) => {
           if (!s) return { operation: null, answer: () => [] };
-          const labels = toggledLabels(this.reads.itemsAt(s, keys), name);
-          return this.setLabelsAll(keys.map((key, i) => ({ key, labels: labels[i] })));
+          const all = this.setLabelsAll(toggledLabels(this.reads.itemsAt(s, keys), name));
+          return { operation: all.operation, answer: (change) => all.answer(change).slice(0, keys.length) };
         }
       };
     }

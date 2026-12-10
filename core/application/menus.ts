@@ -13,19 +13,27 @@ import { type BulkActionId, type MenuContext, type MenuOf, menuActions, statusOf
 import { type SectionOffer, sectionChoice } from "./sections";
 import { isUnder, keyId } from "./taskKeys";
 
-/** The label is on: every task has it. */
-export function labelOn(items: readonly TaskItem[], name: string): boolean {
-	return items.length > 0 && items.every((item) => item.labels.some((label) => label.name === name));
+/** The labels a task's card wears: its own, and a folded card's shown step's too (Max, issue #89). */
+function wears(item: TaskItem, name: string): boolean {
+	return [...item.labels, ...(item.card.step?.labels ?? [])].some((label) => label.name === name);
 }
 
-/** A tap on a label: each task's labels after it, in the order given. On, it goes off them all; else it goes last on each that lacks it. */
-export function toggledLabels(items: readonly TaskItem[], name: string): readonly (readonly string[])[] {
+/** The label is on: every task's card wears it. */
+export function labelOn(items: readonly TaskItem[], name: string): boolean {
+	return items.length > 0 && items.every((item) => wears(item, name));
+}
+
+/**
+ * A tap on a label: the tasks' labels after it, each task by its key. On, it goes off them all, and off a folded card's
+ * shown step too; else it goes last on each task whose card doesn't wear it (a folded task, not its step: it stays
+ * through the steps done, Max, issue #89). The tasks' own come first, in the order given, the steps after them.
+ */
+export function toggledLabels(items: readonly TaskItem[], name: string): readonly { readonly key: TaskKey; readonly labels: readonly string[] }[] {
 	const on = labelOn(items, name);
-	return items.map((item) => {
-		const names = item.labels.map((label) => label.name);
-		if (on) return names.filter((n) => n !== name);
-		return names.includes(name) ? names : [...names, name];
-	});
+	const names = (item: TaskItem) => item.labels.map((label) => label.name);
+	const own = items.map((item) => ({ key: item.key, labels: on ? names(item).filter((n) => n !== name) : wears(item, name) ? names(item) : [...names(item), name] }));
+	const steps = on ? items.flatMap((item) => (item.card.step && names(item.card.step).includes(name) ? [{ key: item.card.step.key, labels: names(item.card.step).filter((n) => n !== name) }] : [])) : [];
+	return [...own, ...steps];
 }
 
 const MOVE_ORDER: readonly QuickMoveId[] = ["today", "tomorrow", "pick"];
@@ -223,6 +231,7 @@ export function taskMenu(items: readonly TaskItem[], today: LocalDate, labels: r
 		statuses: menuStatuses(layout),
 		statusTasks: statusFor,
 		peek: of.kind === "task" && of.from !== "full" && statusFor[0]?.description != null ? statusFor[0] : null,
+		parents: [],
 		labels: { tiles: labels.map((label) => ({ label, on: labelOn(items, label.name) })) },
 		moves,
 		removeDue: items.some((item) => item.can.removeDue),

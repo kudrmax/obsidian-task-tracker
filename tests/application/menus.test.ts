@@ -54,8 +54,8 @@ describe("the labels", () => {
 	it("of one task: its own on; a tap puts one last beside the others and takes one it has off", () => {
 		const one = [item({ labels: [BLUE] })];
 		expect(taskMenu(one, T, LABELS, null).labels.tiles.map((t) => [t.label.name, t.on])).toEqual([["Важное", false], ["Срочное", true]]);
-		expect(toggledLabels(one, "Важное")).toEqual([["Срочное", "Важное"]]);
-		expect(toggledLabels([item({ labels: [RED, BLUE] })], "Важное")).toEqual([["Срочное"]]);
+		expect(toggledLabels(one, "Важное").map((s) => s.labels)).toEqual([["Срочное", "Важное"]]);
+		expect(toggledLabels([item({ labels: [RED, BLUE] })], "Важное").map((s) => s.labels)).toEqual([["Срочное"]]);
 	});
 
 	it("carry a clear label's colour as it is, for the frontends to draw untinted", () => {
@@ -71,8 +71,18 @@ describe("the labels", () => {
 	});
 
 	it("go on each task without it, or off all that have it", () => {
-		expect(toggledLabels([item({ labels: [RED] }), item(), item({ text: "p1 X" })], "Важное")).toEqual([["Важное"], ["Важное"], ["Важное"]]);
-		expect(toggledLabels([item({ labels: [RED] }), item({ labels: [RED, BLUE] })], "Важное")).toEqual([[], ["Срочное"]]);
+		expect(toggledLabels([item({ labels: [RED] }), item(), item({ text: "p1 X" })], "Важное").map((s) => s.labels)).toEqual([["Важное"], ["Важное"], ["Важное"]]);
+		expect(toggledLabels([item({ labels: [RED] }), item({ labels: [RED, BLUE] })], "Важное").map((s) => s.labels)).toEqual([[], ["Срочное"]]);
+	});
+
+	it("of a folded card: on when its task or its shown step has it, off from both; put on the task (Max, issue #89)", () => {
+		const step = item({ text: "Step", labels: [BLUE] });
+		const folded = item({ text: "Task", labels: [RED] });
+		const card = { ...folded, card: { ...folded.card, step } };
+		expect(taskMenu([card], T, LABELS, null).labels.tiles.map((t) => t.on)).toEqual([true, true]);
+		expect(toggledLabels([card], "Срочное")).toEqual([{ key: card.key, labels: ["Важное"] }, { key: step.key, labels: [] }]);
+		const bare = { ...card, labels: [] };
+		expect(toggledLabels([{ ...bare, card: { ...bare.card, step: { ...step, labels: [] } } }], "Важное")).toEqual([{ key: card.key, labels: ["Важное"] }]);
 	});
 
 	it("are the only marks the menu offers: no priority group (issue #73)", () => {

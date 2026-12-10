@@ -3312,16 +3312,18 @@ function isUnder(a, b) {
 }
 
 // core/application/menus.ts
+function wears(item2, name) {
+  return [...item2.labels, ...item2.card.step?.labels ?? []].some((label) => label.name === name);
+}
 function labelOn(items, name) {
-  return items.length > 0 && items.every((item2) => item2.labels.some((label) => label.name === name));
+  return items.length > 0 && items.every((item2) => wears(item2, name));
 }
 function toggledLabels(items, name) {
   const on = labelOn(items, name);
-  return items.map((item2) => {
-    const names = item2.labels.map((label) => label.name);
-    if (on) return names.filter((n) => n !== name);
-    return names.includes(name) ? names : [...names, name];
-  });
+  const names = (item2) => item2.labels.map((label) => label.name);
+  const own = items.map((item2) => ({ key: item2.key, labels: on ? names(item2).filter((n) => n !== name) : wears(item2, name) ? names(item2) : [...names(item2), name] }));
+  const steps = on ? items.flatMap((item2) => item2.card.step && names(item2.card.step).includes(name) ? [{ key: item2.card.step.key, labels: names(item2.card.step).filter((n) => n !== name) }] : []) : [];
+  return [...own, ...steps];
 }
 var MOVE_ORDER = ["today", "tomorrow", "pick"];
 function quickMoves(item2, today) {
@@ -3449,6 +3451,7 @@ function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], 
     statuses: menuStatuses(layout),
     statusTasks: statusFor,
     peek: of.kind === "task" && of.from !== "full" && statusFor[0]?.description != null ? statusFor[0] : null,
+    parents: [],
     labels: { tiles: labels.map((label) => ({ label, on: labelOn(items, label.name) })) },
     moves,
     removeDue: items.some((item2) => item2.can.removeDue),
@@ -4071,11 +4074,23 @@ function marksOf(item2) {
 function ownCard(item2) {
   return { ...withPrefixes(item2), over: null, step: null, ...marksOf(item2), colors: item2.colors };
 }
-function cardOf(item2, step, colors) {
-  return step ? { ...withPrefixes(step), over: withPrefixes(item2).title, step, ...marksOf(step), colors } : ownCard(item2);
+function cardOf(item2, step, colors, worn, over) {
+  return step ? { ...withPrefixes({ ...step, labels: worn }), over, step, ...marksOf(step), colors } : ownCard(item2);
 }
-function blockOf(item2, step) {
-  return { ...withPrefixes(step ?? item2), step };
+function overOf(own, steps, step) {
+  const parent = parentOf(steps, step);
+  return parent === null || parent === steps ? own : `${own} › ${plainText(parent.task.text)}`;
+}
+function parentOf(at, step) {
+  for (const sub of at.subtasks) {
+    if (sub === step || sub.id === step.id) return at;
+    const inner = parentOf(sub, step);
+    if (inner) return inner;
+  }
+  return null;
+}
+function blockOf(item2, step, worn) {
+  return { ...withPrefixes(step ? { ...step, labels: worn } : item2), step };
 }
 function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayBoundary.MIDNIGHT, drawn = null) {
   const labels = levels.labelsOf(entry.task.labels);
@@ -4088,7 +4103,8 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
   const step = shown3 && itemWithId(allSubtasks, shown3.id);
   const colors = markColors(labels);
   const own = { text: entry.task.text, title: plainText(entry.task.text), labels, status: entry.task.status, description, colors };
-  const cardColors = step ? markColors(levels.labelsOf([...labels, ...step.labels].map((label) => label.name))) : colors;
+  const worn = step ? levels.labelsOf([...labels, ...step.labels].map((label) => label.name)) : labels;
+  const cardColors = step ? markColors(worn) : colors;
   const projects = levels.projectsOf(entry.projects);
   return {
     id: entry.id,
@@ -4124,8 +4140,8 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
       setProject: entry.path.length === 0,
       firstStep: open
     },
-    card: cardOf(own, step, cardColors),
-    block: blockOf(own, step),
+    card: cardOf(own, step, cardColors, worn, shown3 && overOf(own.title, entry, shown3)),
+    block: blockOf(own, step, worn),
     firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own), colors },
     drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
     subtasks: allSubtasks.filter((sub) => sub.open),
@@ -10746,8 +10762,8 @@ var TaskWrites = class {
       reads: keys.length > 0,
       answer: (s) => {
         if (!s) return { operation: null, answer: () => [] };
-        const labels = toggledLabels(this.reads.itemsAt(s, keys), name);
-        return this.setLabelsAll(keys.map((key, i) => ({ key, labels: labels[i] })));
+        const all2 = this.setLabelsAll(toggledLabels(this.reads.itemsAt(s, keys), name));
+        return { operation: all2.operation, answer: (change2) => all2.answer(change2).slice(0, keys.length) };
       }
     };
   }
@@ -11204,7 +11220,19 @@ var SnapshotReader = class _SnapshotReader {
     const item2 = this.item(id);
     if (!item2) return null;
     const screen = this.screen(day);
-    return this.reads.menu(item2, from, { today: this.reads.today(), day, offer: screen.offer, projects: screen.projectTree });
+    const model = this.reads.menu(item2, from, { today: this.reads.today(), day, offer: screen.offer, projects: screen.projectTree });
+    return { ...model, parents: this.parentsOf(model.statusTasks[0] ?? item2) };
+  }
+  /** The tasks above `item`, from its top task down to its parent (`TaskMenuModel.parents`). */
+  parentsOf(item2) {
+    if (item2.key.path.length === 0) return [];
+    this.items ??= this.answer(this.reads.itemsRead(this.filter));
+    const all2 = [...this.items.values()];
+    return item2.key.path.flatMap((_, depth) => {
+      const path = item2.key.path.slice(0, depth);
+      const parent = all2.find((each) => each.key.section === item2.key.section && each.key.index === item2.key.index && each.key.path.length === depth && each.key.path.every((n, i) => n === path[i]));
+      return parent ? [{ id: parent.id, title: parent.title }] : [];
+    });
   }
   stretch(id, day, edge, minute) {
     const item2 = this.slotted(id);

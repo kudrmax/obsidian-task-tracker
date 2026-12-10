@@ -246,7 +246,7 @@ describe("stepSubtask writes under the shown step", () => {
 		const { store, history, svc } = setup(file("- [ ] Repair 📁\n\t- [ ] Buy paint\n\t\t- [x] Ask the shop\n\t- [ ] Paint\n"));
 		await svc.stepSubtask((await named(svc, "Repair")).key, "Pick a colour");
 		expect(store.text).toBe(file("- [ ] Repair 📁\n\t- [ ] Buy paint\n\t\t- [x] Ask the shop\n\t\t- [ ] Pick a colour\n\t- [ ] Paint\n"));
-		expect((await named(svc, "Repair")).card).toMatchObject({ over: "Repair", text: "Pick a colour" });
+		expect((await named(svc, "Repair")).card).toMatchObject({ over: "Repair › Buy paint", text: "Pick a colour" });
 		await history.undo();
 		expect(store.text).toBe(file("- [ ] Repair 📁\n\t- [ ] Buy paint\n\t\t- [x] Ask the shop\n\t- [ ] Paint\n"));
 	});

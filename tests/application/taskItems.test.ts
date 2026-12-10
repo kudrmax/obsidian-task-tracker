@@ -212,13 +212,18 @@ describe("toItem with labels' prefixes", () => {
 		expect(item.block).toMatchObject({ text: "🔥⏰ СРОЧНО Call [[Bank]]", title: "🔥⏰ СРОЧНО Call Bank" });
 	});
 
-	it("puts a folded task's own prefixes on its small line and its step's on the step's title", () => {
+	it("puts a folded task's prefixes and its step's before the step it shows, its small line plain (Max, issue #89)", () => {
 		const d = parsed("## Now\n- [ ] Trip #label/Fire 📁\n\t- [ ] Pay #label/Urgent\n");
 		const item = toItem(d.tasks("now")[0], T, levels);
-		expect(item.card).toMatchObject({ over: "🔥 Trip", title: "СРОЧНО Pay", text: "СРОЧНО Pay" });
-		expect(item.block).toMatchObject({ title: "СРОЧНО Pay", text: "СРОЧНО Pay" });
+		expect(item.card).toMatchObject({ over: "Trip", title: "🔥 СРОЧНО Pay", text: "🔥 СРОЧНО Pay" });
+		expect(item.block).toMatchObject({ title: "🔥 СРОЧНО Pay", text: "🔥 СРОЧНО Pay" });
 		expect(item.firstStepCard.over).toBe("🔥 Trip");
 		expect(item.shownTitle).toBe("🔥 Trip");
+	});
+
+	it("names a deeper step's parent on the small line, after the folded task (Max, issue #89)", () => {
+		const d = parsed("## Now\n- [ ] Happiness 📁\n\t- [ ] Read the notes\n\t\t- [ ] Make tasks\n");
+		expect(toItem(d.tasks("now")[0], T, levels).card).toMatchObject({ over: "Happiness › Read the notes", title: "Make tasks" });
 	});
 
 	it("shows the label's prefix before a title starting with p1", () => {
