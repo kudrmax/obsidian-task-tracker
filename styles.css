@@ -1634,8 +1634,6 @@ body.theme-light .task-calendar :is(.tc-event, .tc-allday) { --tc-event-bg: var(
 /* The room under the day kept for the screen's foot, as tall as the room's own padding there: the calendar measures what a person sees by it. */
 .tc-foot-probe { position: absolute; top: 0; left: 0; width: 0; height: var(--tc-foot-fade-day); visibility: hidden; pointer-events: none; }
 .tc-foot-probe.is-fit { height: var(--tc-foot-whole-day); }
-/* How far the all-day rows past the first push the room down: the whole day fits the room as if they were not there, so the scale stays as the days turn (#60). */
-.tc-rows-probe { position: absolute; top: 0; left: 0; width: 0; height: calc(var(--tc-allday-extra-rows) * (var(--tc-allday-h) + var(--tc-allday-gap))); visibility: hidden; pointer-events: none; }
 /* A selected task's dots, pinned on it over every layer (the menu's backdrop too). */
 .tc-pinned { z-index: var(--tc-layer-pinned); }
 .tc-pinned.is-hidden { visibility: hidden; }

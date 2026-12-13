@@ -25,6 +25,9 @@ export const DESIGN = {
 	eventTextGap: 2,
 	/** On the desktop the bar is a capsule next to the field, this far from it; its panels stand as far from it. */
 	deskBarGap: 8,
+	/** An all-day event's row and the gap under it: the rows past the first push the timeline down by as much (#60). */
+	allDayHeight: 22,
+	allDayGap: 4,
 	/** A card's height and the gap between cards at the default card size: the calendar's stack lays its cards out by them. */
 	cardHeight: 35,
 	cardGap: 2,
@@ -58,6 +61,8 @@ export const DESIGN_TOKENS: Readonly<Record<DesignMeasure, string>> = {
 	eventTitleLine: "--tc-leading-block",
 	eventTextGap: "--tc-event-text-gap",
 	deskBarGap: "--tc-desk-bar-gap",
+	allDayHeight: "--tc-allday-h",
+	allDayGap: "--tc-allday-gap",
 	cardHeight: "--tc-card-h",
 	cardGap: "--tc-card-gap",
 	grip: "--tc-grip",
