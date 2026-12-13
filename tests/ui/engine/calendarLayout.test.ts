@@ -3,7 +3,7 @@ import { DESIGN, LAYOUT } from "../../../obsidian/ui/shared/design";
 import { EdgeHeading } from "../../../obsidian/ui/engine/drag/edgeHeading";
 import { edgeMinute, leastLength } from "../../../obsidian/ui/engine/gestures/Resize";
 import { hourOf, roomMeasure } from "../../../obsidian/ui/engine/gestures/Zoom";
-import { CARD, layEvents, layTasks, opening, shadesOn, stackEnd } from "../../../obsidian/ui/engine/layout/calendar";
+import { CARD, layEvents, layTasks, opening, shadesOn } from "../../../obsidian/ui/engine/layout/calendar";
 import { TimeScale } from "../../../obsidian/ui/engine/layout/timeScale";
 import type { Block } from "../../../obsidian/ui/engine/port";
 import { coreSnap } from "./coreRules";
@@ -42,9 +42,13 @@ describe("the calendar's tasks", () => {
 		const [task] = layTasks([{ start: 460, length: null }], events, new TimeScale(DESIGN.hourPx, coreSnap));
 		expect(task.left).toBe(2 * LAYOUT.overlayInset);
 	});
-	it("a stack past midnight lengthens the day", () => {
-		const boxes = layTasks([{ start: 1430, length: null }, { start: 1430, length: null }], [], new TimeScale(DESIGN.hourPx, coreSnap));
-		expect(stackEnd(boxes)).toBeGreaterThan(y(1440));
+	it("nothing runs past the day's end, so the whole day never scrolls (#62)", () => {
+		const floor = y(1440) - DESIGN.itemInset;
+		const boxes = layTasks([{ start: 1410, length: 60 }, { start: 1430, length: null }, { start: 1435, length: null }], [], new TimeScale(DESIGN.hourPx, coreSnap));
+		for (const box of boxes) expect(box.top + box.height).toBeLessThanOrEqual(floor);
+		const whole = new TimeScale(20, coreSnap);
+		const [late] = layTasks([{ start: 1410, length: 60 }], [], whole);
+		expect(late.top + late.height).toBe(whole.y(1440) - DESIGN.itemInset);
 	});
 });
 
@@ -176,6 +180,9 @@ describe("a dot's gesture", () => {
 describe("the room the calendar measures (review 6)", () => {
 	it("what a person sees is the room less its foot; the whole day fits in it under the label's room, whatever the day's height now", () => {
 		expect(roomMeasure(700, 100)).toEqual({ visible: 600, fit: (600 - 2 * DESIGN.labelLift) / 24 });
+	});
+	it("a day with more all-day rows sees less, but the whole day's hour stays: the rows past the first are given back (#60)", () => {
+		expect(roomMeasure(674, 100, 26)).toEqual({ visible: 574, fit: roomMeasure(700, 100).fit });
 	});
 	it("today opens with the now line at half of what is seen, the scroll stopping at the day's ends: no room over the first hour or under the last (Max, 2026-11-19)", () => {
 		expect(opening(600, 1344, 600)).toEqual({ above: 300 });

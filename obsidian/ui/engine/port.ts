@@ -150,7 +150,7 @@ export interface DayData {
 	readonly blocks: readonly Block[];
 	readonly events: readonly DayEvent[];
 	readonly allDay: readonly AllDayEvent[];
-	/** Each hour line's label, from the day's start: «05», «06», … */
+	/** Each hour line's label, from the day's start to the same hour closing it: «05», «06», …, «04», «05». */
 	readonly hours: readonly string[];
 	/** The hour another day opens at, in minutes from the day's start (the «Scroll to hour» setting). */
 	readonly opensAt: number;

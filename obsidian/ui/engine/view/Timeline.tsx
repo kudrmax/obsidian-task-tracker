@@ -6,7 +6,7 @@ import { type Edge, useResize } from "../gestures/Resize";
 import { hourOf, type RoomMeasure, useCalendarZoom } from "../gestures/Zoom";
 import { Pinned, pressedIn, secondaryClick, useMenuFrom } from "../layers/Layers";
 import { pressMark } from "../layers/press";
-import { type EventBox, layEvents, layTasks, opening, type Shade, shadesOn, stackEnd, type TaskBox } from "../layout/calendar";
+import { type EventBox, layEvents, layTasks, opening, type Shade, shadesOn, type TaskBox } from "../layout/calendar";
 import { TimeScale } from "../layout/timeScale";
 import { useRules } from "../rules";
 import { type DayTurn, DayTurnContext } from "../gestures/FollowRibbon";
@@ -56,16 +56,16 @@ export const Timeline = memo(function Timeline() {
 	const [measured, setMeasured] = useState<RoomMeasure | null>(null);
 	const rules = useRules();
 	const scale = useMemo(() => new TimeScale(hourOf(zoom, measured?.fit ?? null, zoomMost), (minute, hourPx, tolerancePx) => rules.snap(minute, hourPx, tolerancePx)), [zoom, measured, zoomMost, rules]);
-	const { boxes, drawn } = useDayLayout(day, extra, scale);
-	const end = stackEnd(boxes);
+	const { drawn } = useDayLayout(day, extra, scale);
 	const ids = useMemo(() => drawn.map(({ block }) => block.id), [drawn]);
 	const room = useRef<HTMLDivElement | null>(null);
 	const foot = useRef<HTMLDivElement | null>(null);
+	const rows = useRef<HTMLDivElement | null>(null);
 	/** The start a task's top `y` pixels under the day's top takes. */
 	const minuteAt = useCallback((y: number) => scale.start(y), [scale]);
 	const drop = useCalendarDrop(minuteAt);
 	const slot = useNewSlot();
-	const measure = useCalendarZoom(room, foot, scale, zoomMost, setMeasured);
+	const measure = useCalendarZoom(room, foot, rows, scale, zoomMost, setMeasured);
 	const setRoom = useCallback(
 		(element: HTMLDivElement | null) => {
 			room.current = element;
@@ -100,7 +100,7 @@ export const Timeline = memo(function Timeline() {
 	const todayDrawn = day.isToday;
 	const nearNow = (minute: number) => todayDrawn && Math.abs(scale.y(minute) - scale.y(now.minute)) < TimeScale.NEAR_NOW;
 	const marks = useMemo(() => scale.marks(), [scale]);
-	const canvas = { [PROPERTY.hour]: px(scale.hourPx), [PROPERTY.stackEnd]: px(end) } as CSSProperties;
+	const canvas = { [PROPERTY.hour]: px(scale.hourPx) } as CSSProperties;
 	/** The context is the day's region's React key too: another project draws the calendar's tasks in place (principle 3). */
 	const context = useScreen((s) => s.contextSeq);
 	const layers = change
@@ -111,9 +111,10 @@ export const Timeline = memo(function Timeline() {
 			<AllDayBand days={change ? [[change.from, outOffset], [change.to, inOffset]] : [[shownDay, null]]} turn={turn} />
 			<div className="tc-timeline" data-timeline="" data-hour-px={scale.hourPx} data-step={scale.step} style={{ [PROPERTY.allDayExtraRows]: String(Math.max(0, day.allDay.length - 1)) } as CSSProperties} ref={setRoom}>
 				<div className="tc-foot-probe" ref={foot} />
+				<div className="tc-rows-probe" ref={rows} />
 				<div className="tc-canvas" style={canvas} ref={setCanvas} {...slot.listeners}>
 					{day.hours.map((label, hour) => (
-						<div key={label} className="tc-hour-mark">
+						<div key={hour} className="tc-hour-mark">
 							<div className={`tc-hour-label${nearNow(hour * 60) ? " is-hidden" : ""}`} style={at(hour * 60, scale)} data-hour={label}>
 								{label}
 							</div>
