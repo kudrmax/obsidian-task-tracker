@@ -168,8 +168,8 @@ export function discussPrompt(tasks: readonly DiscussTask[], limit = PROMPT_LIMI
 }
 
 /**
- * The menu's hand-offs to Claude, each its page ready: offered where Claude Code runs (`host`, null on the phone) while
- * one of the menu's tasks is open, whether a model is chosen or not. Open in Claude only with the vault's folder.
+ * The menu's hand-offs to Claude, each its page ready: offered where the host gives them (`host`, null at the phone's door) while
+ * one of the menu's tasks is open, whether a model is chosen or not. Open in Claude only with the vault's folder (never on the phone, issue #103).
  */
 export function menuHandoffs(items: readonly TaskItem[], places: DiscussPlaces, host: DiscussHost | null, handoffs: readonly ClaudeHandoff[] = CLAUDE_HANDOFFS): readonly MenuHandoff[] {
 	if (host === null) return [];

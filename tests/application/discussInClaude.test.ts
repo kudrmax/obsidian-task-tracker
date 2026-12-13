@@ -149,7 +149,7 @@ describe("Discuss in Claude's row", () => {
 		expect(setup(MAC, true).svc.menu(call, "inbox", await screen()).handoffs).toHaveLength(2);
 	});
 
-	it("is not offered when every task is done, nor on the phone", async () => {
+	it("is not offered when every task is done, nor without a host (the phone's door)", async () => {
 		const { svc, screen, items } = setup();
 		const { old, call } = await items();
 		expect(svc.menu(old, "done", await screen()).handoffs).toEqual([]);

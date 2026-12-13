@@ -442,7 +442,7 @@ export interface TaskMenuModel {
 	readonly deleteLabel?: string;
 	/** The assistant's rows for these tasks (Rephrase), last before Delete, or Stop while its run on them waits; none where no model is served. */
 	readonly assistant?: readonly MoreRow[];
-	/** The hand-offs to Claude (Discuss in Claude, issue #86): each a row after the assistant's, its page's rows; absent where none is offered (the phone). */
+	/** The hand-offs to Claude (Discuss in Claude, issue #86): each a row after the assistant's, its page's rows; absent where none is offered. */
 	readonly handoffs?: readonly MenuHandoff[];
 }
 
