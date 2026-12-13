@@ -1,5 +1,5 @@
 import { DESIGN, LAYOUT } from "../../shared/design";
-import type { TimeScale } from "./timeScale";
+import { TimeScale } from "./timeScale";
 
 /**
  * Where the calendar's tasks and events stand (spec, «Where things stand», «Time scale»): the design's «Задачи на
@@ -150,10 +150,12 @@ export function layTasks(tasks: readonly TaskSpan[], events: readonly EventBox[]
 	const bodies: { readonly top: number; readonly bottom: number; readonly left: number }[] = [];
 	let previous: (typeof boxes)[number] | null = null;
 	let headBottom = -Infinity;
+	/** Nothing runs past the day's end (#62): a card or a length reaching past it stops at it, so the whole day never scrolls. */
+	const floor = scale.y(TimeScale.DAY) - DESIGN.itemInset;
 	for (const [rank, { task, index }] of order.entries()) {
 		const natural = scale.y(task.start) + DESIGN.itemInset;
-		const top = Math.max(natural, headBottom + card.gap);
-		const end = task.length === null ? null : scale.y(task.start + task.length) - DESIGN.itemInset;
+		const top = Math.min(Math.max(natural, headBottom + card.gap), floor - card.height);
+		const end = task.length === null ? null : Math.min(floor, scale.y(task.start + task.length) - DESIGN.itemInset);
 		const height = end === null ? card.height : Math.max(card.height, end - top);
 		headBottom = top + card.height;
 		const parent = bodies.filter((b) => top < b.bottom && top + card.height > b.top).pop();
@@ -191,11 +193,6 @@ export function shadesOn(boxes: readonly TaskBox[], height: readonly (number | n
 			return [{ top: over.top - under.top, left: over.left - under.left, height: over.height }];
 		});
 	});
-}
-
-/** The bottom of the lowest card: a stack running past the day's end lengthens the day. */
-export function stackEnd(boxes: readonly TaskBox[]): number {
-	return boxes.reduce((bottom, box) => Math.max(bottom, box.top + box.height), 0);
 }
 
 /** Where today opens: how far under the room's top the now line stands (the reveal's scroll margin). */

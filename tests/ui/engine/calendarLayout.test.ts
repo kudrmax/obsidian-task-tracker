@@ -3,7 +3,7 @@ import { DESIGN, LAYOUT } from "../../../obsidian/ui/shared/design";
 import { EdgeHeading } from "../../../obsidian/ui/engine/drag/edgeHeading";
 import { edgeMinute, leastLength } from "../../../obsidian/ui/engine/gestures/Resize";
 import { hourOf, roomMeasure } from "../../../obsidian/ui/engine/gestures/Zoom";
-import { CARD, layEvents, layTasks, opening, shadesOn, stackEnd } from "../../../obsidian/ui/engine/layout/calendar";
+import { CARD, layEvents, layTasks, opening, shadesOn } from "../../../obsidian/ui/engine/layout/calendar";
 import { TimeScale } from "../../../obsidian/ui/engine/layout/timeScale";
 import type { Block } from "../../../obsidian/ui/engine/port";
 import { coreSnap } from "./coreRules";
@@ -42,9 +42,13 @@ describe("the calendar's tasks", () => {
 		const [task] = layTasks([{ start: 460, length: null }], events, new TimeScale(DESIGN.hourPx, coreSnap));
 		expect(task.left).toBe(2 * LAYOUT.overlayInset);
 	});
-	it("a stack past midnight lengthens the day", () => {
-		const boxes = layTasks([{ start: 1430, length: null }, { start: 1430, length: null }], [], new TimeScale(DESIGN.hourPx, coreSnap));
-		expect(stackEnd(boxes)).toBeGreaterThan(y(1440));
+	it("nothing runs past the day's end, so the whole day never scrolls (#62)", () => {
+		const floor = y(1440) - DESIGN.itemInset;
+		const boxes = layTasks([{ start: 1410, length: 60 }, { start: 1430, length: null }, { start: 1435, length: null }], [], new TimeScale(DESIGN.hourPx, coreSnap));
+		for (const box of boxes) expect(box.top + box.height).toBeLessThanOrEqual(floor);
+		const whole = new TimeScale(20, coreSnap);
+		const [late] = layTasks([{ start: 1410, length: 60 }], [], whole);
+		expect(late.top + late.height).toBe(whole.y(1440) - DESIGN.itemInset);
 	});
 });
 
