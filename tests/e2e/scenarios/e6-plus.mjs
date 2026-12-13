@@ -119,9 +119,32 @@ export default {
 			await sleep(16);
 		}
 		await sleep(200);
+		const back = await t.cdp.eval(`!!document.querySelector(".tc-plus-ring.is-cross.is-hot")`);
 		await press("up", plus);
 		await sleep(400);
+		t.expect(back, "back over its ring, the ring shows the cross of cancel (issue #59)");
 		t.expect(!(await field()), "let go back on its ring, nothing opens");
+
+		/** Over the calendar too (issue #59): the plus taken out over the calendar and back over its ring cancels, it opens no field at a minute. */
+		await t.cdp.eval(`(async () => { window.__tcStand.step("step-calendar"); await new Promise((r) => setTimeout(r, 700)); return 1; })()`);
+		const onCal = await t.cdp.eval(`(() => { const r = document.querySelector(".task-calendar button.tc-plus").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+		await press("down", onCal);
+		for (let i = 1; i <= 8; i++) {
+			await press("move", { x: onCal.x - i * 20, y: onCal.y - i * 30 });
+			await sleep(16);
+		}
+		const wasOverCalendar = await t.cdp.eval(`document.elementsFromPoint(${onCal.x}, ${onCal.y}).some((e) => e.matches(".tc-timeline, .tc-canvas"))`);
+		for (let i = 7; i >= 0; i--) {
+			await press("move", { x: onCal.x - i * 20, y: onCal.y - i * 30 });
+			await sleep(16);
+		}
+		await sleep(200);
+		const backOnCal = await t.cdp.eval(`!!document.querySelector(".tc-plus-ring.is-cross.is-hot")`);
+		await press("up", onCal);
+		await sleep(400);
+		t.expect(wasOverCalendar, "the plus stands over the calendar");
+		t.expect(backOnCal, "back over its ring from the calendar, the ring shows the cross of cancel (issue #59)");
+		t.expect(!(await field()), "let go back on its ring from the calendar, nothing opens (issue #59)");
 		await t.cdp.eval(`(async () => { window.__tcStand.step("whole-screen"); await new Promise((r) => setTimeout(r, 600)); return 1; })()`);
 	},
 };

@@ -21,9 +21,9 @@ export const PlusButton = memo(function PlusButton({ shown }: { readonly shown: 
 	const inList = useScreen((s) => s.plusAt !== null);
 	const stack = useScreen((s) => s.along.length > 0);
 	if (stack) return <CancelRing />;
-	if (inList) return RING;
+	if (inList) return <PlusRing />;
 	return (
-		<CarriedPlus onTap={() => api.getState().plusTap(shown)} ring={RING} hidden={open}>
+		<CarriedPlus onTap={() => api.getState().plusTap(shown)} ring={<PlusRing />} hidden={open}>
 			<Icon name="plus" />
 		</CarriedPlus>
 	);
@@ -39,12 +39,15 @@ function CancelRing() {
 	);
 }
 
-/** The plus's place while it is carried: a dashed ring. */
-const RING = (
-	<div className="tc-btn is-round tc-plus-ring">
-		<Icon name="plus" />
-	</div>
-);
+/** The plus's place while it is carried (F176): a dashed ring; the plus back over it, the same ring with a cross as a stack's, and let go there nothing opens. */
+function PlusRing() {
+	const { ref, hot } = useCancelTarget();
+	return (
+		<div ref={ref} className={`tc-btn is-round tc-plus-ring${hot ? " is-cross is-hot" : ""}`}>
+			<Icon name={hot ? "cross" : "plus"} />
+		</div>
+	);
+}
 
 /** The focus left for the bar, its panels, the other line, or the same field opened again at its new place: the typing goes on. */
 export function keepsTyping(event: FocusEvent<HTMLElement>): boolean {

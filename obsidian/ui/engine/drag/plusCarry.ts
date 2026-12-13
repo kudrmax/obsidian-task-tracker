@@ -4,7 +4,7 @@ import type { ListId, Row } from "../port";
 import type { Screen } from "../store";
 import type { Carry } from "./carry";
 import { NEW_SLOT, PLUS } from "./sensors";
-import { CALENDAR_TARGET, type CalendarData, containerOf, itemsOf, LIST_TARGET, orderAfter, type Sortable } from "./targets";
+import { CALENDAR_TARGET, CANCEL, type CalendarData, containerOf, itemsOf, LIST_TARGET, orderAfter, type Sortable } from "./targets";
 import { levelAt, levelBetween, type Levels, spotKey, slotOf } from "./tree";
 
 /** An event of the carried plus as dnd-kit gives it. */
@@ -60,7 +60,8 @@ export class PlusCarry {
 		}
 		if (event.active.id === NEW_SLOT) return;
 		screen.setPlusMinute(null);
-		if (!over) return screen.setPlusAt(null);
+		/** Back over its ring (F176), or over no target, the plus is no list's row. */
+		if (!over || over.id === CANCEL) return screen.setPlusAt(null);
 		const overId = String(over.id);
 		const own = containerOf(event.active);
 		const list = overId.startsWith(LIST_TARGET) ? overId.slice(LIST_TARGET.length) : containerOf(over);
@@ -78,13 +79,13 @@ export class PlusCarry {
 		const screen = this.screen();
 		const list = containerOf(event.active);
 		const order = orderAfter(event.active, event.over);
-		const minute = screen.plusMinute;
+		const minute = event.over?.id === CANCEL ? null : screen.plusMinute;
 		screen.setPlusAt(null);
 		screen.setPlusMinute(null);
 		screen.release("drag");
 		if (minute !== null) return landed(() => this.screen().openEntry({ list: "day", before: null, dayOffset: this.screen().dayOffset, at: minute }));
-		/** Let go over nothing (its ring, between the columns), the plus opens nothing. */
-		if (list === null || event.over === null || event.active.id === NEW_SLOT) return;
+		/** Let go over its ring (F176) or over nothing (between the columns), the plus opens nothing. */
+		if (list === null || event.over === null || event.over.id === CANCEL || event.active.id === NEW_SLOT) return;
 		const rows = this.rowsOf(list);
 		const index = order.indexOf(PLUS);
 		const near = (id: string | undefined) => rows.find((row) => row.id === id);
