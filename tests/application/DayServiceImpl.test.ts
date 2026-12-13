@@ -105,9 +105,9 @@ describe("DayServiceImpl", () => {
 		expect([days.offset("2026-11-05", "2026-11-08"), days.offset("2026-11-08", "2026-11-05"), days.offset("2026-10-20", "2026-11-05"), days.offset("2026-11-05", "2026-11-05")]).toEqual([3, -3, 16, 0]);
 	});
 
-	it("labels the timeline's hour lines from the hour the day starts at", () => {
+	it("labels the timeline's hour lines from the hour the day starts at to the same hour closing it", () => {
 		const labels = setUp(new Date(2026, 10, 5, 3, 30), 5).days.hourLabels();
-		expect([labels.length, labels[0], labels[1], labels[18], labels[19], labels[23]]).toEqual([24, "05", "06", "23", "00", "04"]);
+		expect([labels.length, labels[0], labels[1], labels[18], labels[19], labels[23], labels[24]]).toEqual([25, "05", "06", "23", "00", "04", "05"]);
 		expect(setUp(new Date(2026, 10, 5, 3, 30)).days.hourLabels().slice(0, 3)).toEqual(["00", "01", "02"]);
 	});
 
