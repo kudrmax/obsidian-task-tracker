@@ -1682,7 +1682,8 @@ body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-car
 /* Opening runs from the lowered state whatever stood before (a keyframe, not a transition: the block is placed and shown in one frame). */
 /* Every move of the menu runs on the layer's own open time and curve, the panel's (Decision 205, issue #43): no long tail, all together. */
 .tc-level.tc-menu-layer.is-shown .tc-menu-block { transform: none; animation: tc-menu-lift-in var(--tc-duration-menu) var(--tc-ease-out) backwards; transition: top var(--tc-duration-menu) var(--tc-ease-out); }
-.tc-menu-block > .tc-menu-over { position: relative; max-width: 100%; }
+/* The copy grows for its title no wider than its card or the menu, whichever is wider: a longer title wraps inside it, the block staying by its card (#42). */
+.tc-menu-block > .tc-menu-over { position: relative; max-width: min(100%, max(var(--tc-cover-w, 0px), var(--tc-menu-w))); }
 .tc-menu-block { pointer-events: none; }
 .tc-menu-block > :is(.tc-menu-over, .tc-panel) { pointer-events: auto; }
 .tc-menu-block > .tc-panel.is-menu { position: relative; top: auto; flex-shrink: 0; outline: none; }
