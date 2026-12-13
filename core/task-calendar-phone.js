@@ -5528,6 +5528,7 @@ ${key.title}`.toLowerCase();
       statusTasks: statusFor,
       peek: of.kind === "task" && of.from !== "full" && statusFor[0]?.description != null ? statusFor[0] : null,
       parents: [],
+      parentNotes: [],
       labels: { tiles: labels.map((label) => ({ label, on: labelOn(items, label.name) })) },
       moves,
       removeDue: items.some((item) => item.can.removeDue),
@@ -5601,8 +5602,13 @@ ${key.title}`.toLowerCase();
   function ownCard(item) {
     return { ...withPrefixes(item), over: null, step: null, ...marksOf(item), colors: item.colors };
   }
-  function cardOf2(item, step, colors, worn, over) {
-    return step ? { ...withPrefixes({ ...step, labels: worn }), over, step, ...marksOf(step), colors } : ownCard(item);
+  function cardOf2(item, step, colors, worn, over, chainNotes) {
+    return step ? { ...withPrefixes({ ...step, labels: worn }), over, step, ...marksOf(step), hasDescription: step.description !== null || chainNotes, colors } : ownCard(item);
+  }
+  function chainHasNotes(at, step) {
+    const chain = [];
+    for (let parent = parentOf(at, step); parent && parent !== at; parent = parentOf(at, parent)) chain.push(parent);
+    return [at, ...chain].some((entry) => descriptionLines(entry).length > 0);
   }
   function overOf(own, steps, step) {
     const parent = parentOf(steps, step);
@@ -5671,7 +5677,7 @@ ${key.title}`.toLowerCase();
         toList: entry.path.length === 0 && entry.section !== "done" && entry.task.slot === null,
         annotate: open
       },
-      card: cardOf2(own, step, cardColors, worn, shown3 && overOf(own.title, entry, shown3)),
+      card: cardOf2(own, step, cardColors, worn, shown3 && overOf(own.title, entry, shown3), shown3 !== null && chainHasNotes(entry, shown3)),
       block: blockOf(own, step, worn),
       firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own), colors },
       drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,

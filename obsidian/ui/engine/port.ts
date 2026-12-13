@@ -288,6 +288,13 @@ export interface FullRow {
 	readonly open: boolean;
 }
 
+/** A task above the one shown with a description: its id, its title, its description (markdown). Max, issue #100. */
+export interface ParentNotes {
+	readonly id: string;
+	readonly title: string;
+	readonly description: string;
+}
+
 /**
  * A task on the full screen (F239–F249; the design's «Задача на весь экран»): its title, the task it lies in (a level up),
  * its first project (a subtask's its parent's), every subtask unfolded, the faces of the task and of every row, and its
@@ -302,6 +309,8 @@ export interface FullTask {
 	readonly rows: readonly FullRow[];
 	readonly faces: Readonly<Record<string, CardFace>>;
 	readonly notes: { readonly text: string; readonly seq: number };
+	/** The tasks above it with a description, its parent first: their notes under its own (Max, issue #100). */
+	readonly above: readonly ParentNotes[];
 }
 
 /** A rename's field as it opens: where it stands, what its bar starts with (the task's labels and project), its text. */
@@ -436,6 +445,8 @@ export interface TaskMenuModel {
 	readonly peekTask: string | null;
 	/** The tasks above the one the menu shows, top first (the core's `parents`): a path over the copy, a tap opening one full screen (Max, issue #89). */
 	readonly parents: readonly { readonly id: string; readonly title: string }[];
+	/** The tasks above the one the copy's notes are of that have a description, the nearest first (the core's `parentNotes`): their notes under its own, each signed (Max, issue #100). */
+	readonly parentNotes: readonly ParentNotes[];
 	/** A calendar's task: its open subtasks, standing between its copy and the panel (F107); none elsewhere. */
 	readonly subtasks: readonly string[];
 	/** The menu for several picked tasks: Delete's words, «Delete N tasks» (F140); absent, Delete. */

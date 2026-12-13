@@ -232,6 +232,7 @@ export function taskMenu(items: readonly TaskItem[], today: LocalDate, labels: r
 		statusTasks: statusFor,
 		peek: of.kind === "task" && of.from !== "full" && statusFor[0]?.description != null ? statusFor[0] : null,
 		parents: [],
+		parentNotes: [],
 		labels: { tiles: labels.map((label) => ({ label, on: labelOn(items, label.name) })) },
 		moves,
 		removeDue: items.some((item) => item.can.removeDue),

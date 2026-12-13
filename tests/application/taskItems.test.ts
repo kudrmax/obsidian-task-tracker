@@ -121,7 +121,13 @@ describe("toItem", () => {
 	it("marks a card with its own task's progress and description, a folded card with its shown step's", () => {
 		const doc = TaskDocument.parse("## Now\n- [/] Going\n\t- Notes\n- [/] Folded 📁\n\t- Task notes\n\t- [ ] Step\n- [ ] Busy 📁\n\t- [/] Working\n\t\t- Step notes\n- [ ] Plain\n", SECTIONS, { ...M, collapsed: "📁" });
 		const cards = doc.tasks("now").map((e) => toItem(e, T).card);
-		expect(cards.map((c) => [c.over, c.inProgress, c.hasDescription])).toEqual([[null, true, true], ["Folded", false, false], ["Busy", true, true], [null, false, false]]);
+		expect(cards.map((c) => [c.over, c.inProgress, c.hasDescription])).toEqual([[null, true, true], ["Folded", false, true], ["Busy", true, true], [null, false, false]]);
+	});
+
+	/** Max, issue #100: a folded card's description mark says the step or a task of its chain has notes. */
+	it("marks a folded card with a description when a task between it and its step has one", () => {
+		const doc = TaskDocument.parse("## Now\n- [ ] Top 📁\n\t- [ ] Middle\n\t\t- Middle notes\n\t\t- [ ] Step\n- [ ] Bare 📁\n\t- [ ] Middle\n\t\t- [ ] Step\n", SECTIONS, { ...M, collapsed: "📁" });
+		expect(doc.tasks("now").map((e) => toItem(e, T).card.hasDescription)).toEqual([true, false]);
 	});
 
 	it("carries the description of the task and of its subtasks", () => {
