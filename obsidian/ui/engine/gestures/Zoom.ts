@@ -30,26 +30,29 @@ export interface RoomMeasure {
 }
 
 /**
+/**
  * The room's measure: its height less its foot (the room under the day kept for the screen's foot and its fade, as tall as
  * the foot's probe drawn at that height), and the whole day's hour in the room less only the switch's row and Obsidian's
  * chrome (`fitFootHeight`, issue #61: with nothing left to scroll there is nothing to fade, so the whole day reaches down
- * to the row of buttons), under the label's room over the first hour and under the last.
+ * to the row of buttons), under the label's room over the first hour and under the last. The whole day is fitted as if the
+ * day had at most one all-day row (`rowsHeight`, the extra rows' probe, is given back): the scale belongs to the screen, not
+ * to the day, so turning to a day with more all-day events does not change it (#60).
  */
-export function roomMeasure(roomHeight: number, footHeight: number, fitFootHeight: number): RoomMeasure {
+export function roomMeasure(roomHeight: number, footHeight: number, fitFootHeight: number, rowsHeight = 0): RoomMeasure {
 	const visible = Math.max(0, roomHeight - footHeight);
-	const fitRoom = Math.max(0, roomHeight - fitFootHeight);
+	const fitRoom = Math.max(0, roomHeight - fitFootHeight + rowsHeight);
 	return { visible, fit: Math.max(1, (fitRoom - 2 * DESIGN.labelLift) / DESIGN.dayHours) };
 }
 
 /**
  * The pinch on the calendar's room. `room` is the room, `foot` its probe of the foot's height, `fitFoot` that of the foot
- * under the whole day; the day starts the label's
+ * under the whole day, `rows` its probe of how far the all-day rows past the first push it down; the day starts the label's
  * room under the room's content top; `scale` the scale drawn now; `most` the largest hour; `setMeasure` takes the room's
  * measure, taken as it mounts and whenever its size changes (Max's exception to the guard, 2026-11-19: one observer of the
  * room's own size). An interrupted pinch (the calendar unmounted mid-pinch) gives the pointer back and drops its anchor.
  * Returns the room's ref.
  */
-export function useCalendarZoom(room: RefObject<HTMLElement | null>, foot: RefObject<HTMLElement | null>, fitFoot: RefObject<HTMLElement | null>, scale: TimeScale, most: number, setMeasure: (measure: RoomMeasure) => void): (element: HTMLElement | null) => void {
+export function useCalendarZoom(room: RefObject<HTMLElement | null>, foot: RefObject<HTMLElement | null>, fitFoot: RefObject<HTMLElement | null>, rows: RefObject<HTMLElement | null>, scale: TimeScale, most: number, setMeasure: (measure: RoomMeasure) => void): (element: HTMLElement | null) => void {
 	const api = useScreenApi();
 	const rules = useRules();
 	const fit = useRef<number | null>(null);
@@ -85,7 +88,7 @@ export function useCalendarZoom(room: RefObject<HTMLElement | null>, foot: RefOb
 			if (!element || !view) return;
 			let last: RoomMeasure | null = null;
 			const take = () => {
-				const next = roomMeasure(element.clientHeight, foot.current?.clientHeight ?? 0, fitFoot.current?.clientHeight ?? 0);
+				const next = roomMeasure(element.clientHeight, foot.current?.clientHeight ?? 0, fitFoot.current?.clientHeight ?? 0, rows.current?.clientHeight ?? 0);
 				if (last && last.visible === next.visible && last.fit === next.fit) return;
 				last = next;
 				fit.current = next.fit;
@@ -96,7 +99,7 @@ export function useCalendarZoom(room: RefObject<HTMLElement | null>, foot: RefOb
 			observer.observe(element);
 			watch.current = observer;
 		},
-		[foot, fitFoot, setMeasure],
+		[foot, fitFoot, rows, setMeasure],
 	);
 
 	useEffect(
