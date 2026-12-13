@@ -64,6 +64,8 @@ export interface EntryActions {
 	openDescription(): void;
 	/** The description's line typed. */
 	typeDescription(text: string): void;
+	/** The small line's field typed: a folded card's step renamed on it (issue #99). */
+	typeOver(text: string): void;
 	/** New section on the bar: the field writes a section's name instead of a task, or a task again. */
 	toggleSection(): void;
 	/**
@@ -159,6 +161,10 @@ export function entrySlice(kit: Kit<EntryPort & MenuPort & Pick<ScreenRules, "pl
 		typeDescription(description) {
 			const draft = get().draft;
 			if (draft.descriptionLine !== null && draft.descriptionLine !== description) set({ draft: { ...draft, descriptionLine: description } });
+		},
+		typeOver(text) {
+			const draft = get().draft;
+			if (draft.overLine && draft.overLine.text !== text) set({ draft: { ...draft, overLine: { ...draft.overLine, text } } });
 		},
 		toggleSection() {
 			const draft = get().draft;

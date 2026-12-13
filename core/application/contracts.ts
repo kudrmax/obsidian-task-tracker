@@ -292,9 +292,10 @@ export interface TaskItem {
 	readonly firstStepCard: TaskCard;
 	/**
 	 * A folded task's next step (`card.step`, `block.step`), drawn on that task's card and block: the folded task's key and
-	 * its slot, where a rename of the step stands when the step has no card of its own. Null for any other task.
+	 * its slot, where a rename of the step stands when the step has no card of its own, and its own title, plain (the
+	 * card's small line starts with it). Null for any other task.
 	 */
-	readonly drawnOn: { readonly key: TaskKey; readonly slot: Slot | null } | null;
+	readonly drawnOn: { readonly key: TaskKey; readonly slot: Slot | null; readonly title: string } | null;
 
 	/** The open subtasks right under this one, in file order, each with its own. */
 	readonly subtasks: readonly TaskItem[];

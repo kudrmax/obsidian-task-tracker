@@ -5680,7 +5680,7 @@ ${key.title}`.toLowerCase();
       card: cardOf2(own, step, cardColors, worn, shown3 && overOf(own.title, entry, shown3), shown3 !== null && chainHasNotes(entry, shown3)),
       block: blockOf(own, step, worn),
       firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own), colors },
-      drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
+      drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot, title: plainText(drawn.on.task.text) } : null,
       subtasks: allSubtasks.filter((sub) => sub.open),
       allSubtasks,
       progress: progressOf2(entry),
@@ -5804,6 +5804,7 @@ ${key.title}`.toLowerCase();
         repeatable: offered2.has("repeat"),
         repeatDay: repeatDay(place && this.tasks.dayOfPlacement(place), this.look.today()),
         renamed: this.renamed,
+        over: field.over ? { prefix: field.over.prefix, text: field.over.text, line: [field.over.prefix, plainText(field.over.text)].filter((part2) => part2 !== null).join(" ") } : null,
         project: offered2.has("project") ? this.projectButton(field.projects ?? []) : null,
         locksPanel: true
       };
@@ -5984,7 +5985,8 @@ ${key.title}`.toLowerCase();
       const rename2 = renaming ? { item: renaming, home: this.newRun(spot), moved: false, ...face && { face } } : null;
       const projects = renaming ? renaming.projects.map((p) => p.name) : namesOf(this.partProject(spot));
       const run = this.newRun(spot);
-      this.reset({ run, text: renaming?.text ?? "", labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename: rename2, section: false, projects });
+      const over = renaming && face && spot.kind === "list" ? overOf2(renaming) : null;
+      this.reset({ run, text: renaming?.text ?? "", labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename: rename2, section: false, projects, ...over && { over } });
       if (unfold) this.queue(run, { id: this.jobId(), kind: "unfold", run, key: unfold });
     }
     /**
@@ -6016,6 +6018,11 @@ ${key.title}`.toLowerCase();
       const field = this.session.field;
       if (!field || field.description != null || !this.offers("description")) return;
       this.reset({ ...field, description: field.rename?.item.description ?? "" }, true);
+    }
+    /** The small line's field typed (a folded card's step renamed on it): its text, written with the step's by Enter or a tap away. */
+    typeOver(text) {
+      const field = this.session.field;
+      if (field?.over) this.reset({ ...field, over: { ...field.over, text } }, true);
     }
     /** The description's line typed: its text, written with the title by Enter or a tap away. */
     typeDescription(text) {
@@ -6176,6 +6183,8 @@ ${key.title}`.toLowerCase();
         }
         case "rename":
           return { method: "edit", args: [this.keyAt(job.home, job.item), job.draft] };
+        case "retitle":
+          return { method: "rename", args: [job.key, job.text] };
         case "unfold":
           return { method: "unfoldAbove", args: [job.key] };
         case "section": {
@@ -6214,7 +6223,7 @@ ${key.title}`.toLowerCase();
     done(id) {
       const job = this.job(id);
       if (job.kind === "unfold") this.unfolded(job);
-      this.release(job.kind === "rename" ? job.home : job.run);
+      this.release(job.kind === "rename" || job.kind === "retitle" ? job.home : job.run);
       this.session.jobs.splice(this.session.jobs.indexOf(job), 1);
     }
     /**
@@ -6372,6 +6381,8 @@ ${key.title}`.toLowerCase();
       const description = field.description != null && field.description !== (item.description ?? "") ? field.description : null;
       const draft = { text: field.text, placement: this.placement(field), ...!sameNames(field.labels, item.labels.map((l) => l.name)) && { labels: field.labels }, ...!sameRule(field.repeat, item.repeat) && { repeat: field.repeat }, ...projects, ...description !== null && { description } };
       this.queue(home, { id: this.jobId(), kind: "rename", home, item, draft });
+      const over = field.over;
+      if (over && !this.blank(over.text) && over.text.trim() !== over.was.trim()) this.queue(home, { id: this.jobId(), kind: "retitle", home, key: over.key, text: over.text });
     }
     /** `#### name` queued where the field stands; always at the top level. */
     createSection(field) {
@@ -6499,6 +6510,12 @@ ${key.title}`.toLowerCase();
     if (link === null) return null;
     const name = projectName(link);
     return known.find((ref) => projectKey(ref.name) === projectKey(name)) ?? { name, path: [name], note: null, canOpenNote: false, mark: true, folder: false };
+  }
+  function overOf2(step) {
+    const drawn = step.drawnOn;
+    if (!drawn || step.parentKey === null || step.parentText === null) return null;
+    const prefix = samePlace2(step.parentKey, drawn.key) ? null : `${drawn.title} ›`;
+    return { key: step.parentKey, prefix, was: step.parentText, text: step.parentText };
   }
   function faced(rename2) {
     const { item, face } = rename2;
@@ -10188,6 +10205,7 @@ ${key.title}`.toLowerCase();
     "toggleProject",
     "openDescription",
     "typeDescription",
+    "typeOver",
     "indent",
     "toggleSection",
     "enter",

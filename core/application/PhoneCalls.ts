@@ -1017,6 +1017,7 @@ const ENTRY_METHODS: readonly string[] = [
 	"toggleProject",
 	"openDescription",
 	"typeDescription",
+	"typeOver",
 	"indent",
 	"toggleSection",
 	"enter",

@@ -41,6 +41,8 @@ export class CoreEntry {
 	private readonly session: QuickEntrySession;
 	/** The engine's field the live session stands at; null while none is open. */
 	private field: EntryField | null = null;
+	/** A step renamed on its folded task's card or block: the card's id, which the field carries, to the step's own (issue #99). */
+	private readonly stepsOn = new Map<string, string>();
 	private pushed = 0;
 
 	constructor(
@@ -119,7 +121,10 @@ export class CoreEntry {
 		if (!spot) throw new Error(`no place to rename ${id}`);
 		asked.open(spot, item);
 		const state = asked.state!;
-		return { field: this.fieldOf(state, dayOffset), draft: this.draftOf(state), text: state.text };
+		const field = this.fieldOf(state, dayOffset);
+		if (field.renaming !== null && field.renaming !== id) this.stepsOn.set(field.renaming, id);
+		else if (field.renaming !== null) this.stepsOn.delete(field.renaming);
+		return { field, draft: this.draftOf(state), text: state.text };
 	}
 
 	/** The screen let `field` go without a commit: its live session ends as Escape ends it. A field already followed by another (a commit's next) is no longer live, and ending it ends nothing. */
@@ -201,14 +206,18 @@ export class CoreEntry {
 		this.field = after ? this.nextOf(field, after) : null;
 		return {
 			write: written ? this.queue.idle().then(() => this.refresh()) : null,
-			face: renamed && pending && written ? this.pendingFace(this.drawing.face(renamed, null), pending.title, before.marks.colors) : null,
+			face: renamed && pending && written ? this.pendingFace(this.drawing.face(renamed, null), pending.title, before.marks.colors, before.over?.line ?? null) : null,
 			next: this.field,
 			draft: after ? this.draftOf(after) : NO_DRAFT,
 		};
 	}
 
-	/** A renamed card as it shows until the write is drawn (F298): its new title, and its title's line with it where it shows no step. */
-	private pendingFace(face: CardFace, title: string, colors: readonly string[]): CardFace {
+	/**
+	 * A renamed card as it shows until the write is drawn (F298): its new title, and its title's line with it where it shows
+	 * no step; a step renamed on its folded card, the card's two lines as typed (`over`, its small line; issue #99).
+	 */
+	private pendingFace(face: CardFace, title: string, colors: readonly string[], over: string | null): CardFace {
+		if (over !== null) return { ...face, title: over, step: title, colors, parts: textParts(title) };
 		return { ...face, title, colors, parts: face.step === null ? textParts(title) : face.parts };
 	}
 
@@ -273,7 +282,7 @@ export class CoreEntry {
 
 	/** A rename's field at its own card, moved where the bar's place sends it. */
 	private openRename(field: EntryField): void {
-		const item = this.item(field.renaming!);
+		const item = this.item(this.stepsOn.get(field.renaming!) ?? field.renaming!);
 		const spot = this.session.renameSpot(item, field.stack);
 		if (!spot) throw new Error(`no place to rename ${item.id}`);
 		this.session.open(spot, item);
@@ -290,6 +299,7 @@ export class CoreEntry {
 			this.session.openDescription();
 			this.session.typeDescription(draft.descriptionLine);
 		}
+		if (draft.overLine && draft.overLine.text !== state().over?.text) this.session.typeOver(draft.overLine.text);
 		if (draft.section !== (state().section === true) && state().section !== null) this.session.toggleSection();
 		if (!sameRule(draft.repeat, state().repeat)) this.session.setRepeat(draft.repeat);
 	}
@@ -306,7 +316,7 @@ export class CoreEntry {
 	}
 
 	private draftOf(state: EntryState): EntryDraft {
-		return { labels: state.labels, projects: this.projectsOf(state), descriptionLine: state.description, section: state.section === true, repeat: state.repeat };
+		return { labels: state.labels, projects: this.projectsOf(state), descriptionLine: state.description, section: state.section === true, repeat: state.repeat, ...(state.over && { overLine: { prefix: state.over.prefix, text: state.over.text } }) };
 	}
 
 	/** The engine's field for the core's: a list's gap as the card it goes before, a slot as its minute, a stack by its task. */

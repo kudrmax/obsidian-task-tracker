@@ -173,7 +173,7 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 		card: cardOf(own, step, cardColors, worn, shown && overOf(own.title, entry, shown), shown !== null && chainHasNotes(entry, shown)),
 		block: blockOf(own, step, worn),
 		firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own), colors },
-		drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
+		drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot, title: plainText(drawn.on.task.text) } : null,
 		subtasks: allSubtasks.filter((sub) => sub.open),
 		allSubtasks,
 		progress: progressOf(entry),

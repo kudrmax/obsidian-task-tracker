@@ -224,9 +224,10 @@ describe("the menu's fields and the plus, in the store", () => {
 		store.getState().openMenu(moving, "calendar");
 		store.getState().startRename();
 		s = store.getState();
+		/** «Переезд» is folded: its block's Rename renames the step it is named by, a subtask, so no project (issue #99). */
 		expect(s.entry).toMatchObject({ renaming: moving, stack: false });
 		expect(barOf(s.bar!)).toEqual([
-			["marks", ["project", "repeat", "description"]],
+			["marks", ["repeat", "description"]],
 		]);
 		store.getState().openEntry(null);
 		store.getState().openMenu(moving, "calendar");

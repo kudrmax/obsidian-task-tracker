@@ -67,13 +67,16 @@ export const EntryField = memo(function EntryField({ depth, className = "" }: { 
 	const renaming = useScreen((s) => s.entry?.renaming ?? null);
 	const inProgress = useScreen((s) => (renaming ? (s.shown.cards[renaming]?.inProgress ?? false) : false));
 	const describing = useScreen((s) => s.draft.descriptionLine !== null);
+	/** A folded card's step renamed on it: its small line, the task the step lies in, is a field too (issue #99). */
+	const over = useScreen((s) => s.draft.overLine != null);
 	const section = useScreen((s) => s.draft.section);
 	const commitOnLeave = (event: FocusEvent<HTMLDivElement>, text: () => string) => {
 		if (!keepsTyping(event)) api.getState().commitEntry(text(), false);
 	};
 	return (
-		<div ref={setField} {...pressMark("field")} className={`tc-quick-row tc-entry ${className}`.trim()} data-renaming={renaming ?? undefined} data-priority={describing ? (tint ?? undefined) : undefined} style={depth === undefined ? undefined : ({ [PROPERTY.level]: String(depth) } as CSSProperties)}>
+		<div ref={setField} {...pressMark("field")} className={`tc-quick-row tc-entry ${className}`.trim()} data-renaming={renaming ?? undefined} data-priority={describing || over ? (tint ?? undefined) : undefined} style={depth === undefined ? undefined : ({ [PROPERTY.level]: String(depth) } as CSSProperties)}>
 			{inProgress ? <span className="tc-progress-dot" /> : null}
+			{over ? <OverLine onLeave={commitOnLeave} /> : null}
 			{/* New section changes what the field writes: it opens again, its text kept, with the section's placeholder and weight. */}
 			<ObsidianEditor
 				key={section ? "section" : "task"}
@@ -92,6 +95,32 @@ export const EntryField = memo(function EntryField({ depth, className = "" }: { 
 		</div>
 	);
 });
+
+/**
+ * A folded card's small line over its step renamed on it (issue #99): the task the step lies in, its field in the card's
+ * small type, the folded task's title plain before it where the step lies deeper. The caret stays in the step; Enter in
+ * either line or a tap away from both writes both, Escape neither.
+ */
+function OverLine({ onLeave }: { readonly onLeave: (event: FocusEvent<HTMLDivElement>, text: () => string) => void }) {
+	const api = useScreenApi();
+	const [line] = useState(() => api.getState().draft.overLine ?? null);
+	const title = () => api.getState().entryText;
+	if (!line) return null;
+	return (
+		<div className="tc-over-line">
+			{line.prefix ? <span className="tc-over-prefix">{line.prefix}</span> : null}
+			<ObsidianEditor
+				text={line.text}
+				className="tc-quick-field tc-title-field tc-over-field"
+				focus={false}
+				onChange={(typed) => api.getState().typeOver(typed)}
+				onEnter={() => api.getState().commitEntry(title(), true)}
+				onEscape={() => api.getState().escapeEntry()}
+				onLeave={(event) => onLeave(event, title)}
+			/>
+		</div>
+	);
+}
 
 /** The description's line under the title (the core's `openDescription`): it opens with the caret in it, holding what the port gave. */
 function DescriptionLine({ onLeave }: { readonly onLeave: (event: FocusEvent<HTMLDivElement>, text: () => string) => void }) {
