@@ -1,5 +1,5 @@
 import { cardBy } from "../lib/carry.mjs";
-import { closingFaults, menuButton, menuFrames, menuNow, openingFaults } from "../lib/menu.mjs";
+import { closingFaults, menuButton, menuFrames, menuNow, openingFaults, standsOver } from "../lib/menu.mjs";
 
 const LONG = "Длинная задача, у которой название не помещается в колонку и уходит за правый край карточки";
 
@@ -92,7 +92,8 @@ export default {
 			const window = await t.cdp.eval(`({ w: innerWidth, h: innerHeight })`);
 			t.expect(open && !open.titleCut && open.copyText.includes(LONG), `the copy shows the whole title: ${JSON.stringify(open?.titleBox)}`);
 			const left = Math.max(Math.min(card.left, 10), Math.min(card.left, Math.max(card.right, window.w - 10) - (open?.copy.width ?? 0)));
-			t.expect(open && Math.abs(open.copy.top - card.top) <= 1 && Math.abs(open.copy.left - left) <= 1, `its first line stands at the card's height, moved left only as far as the window needs: ${JSON.stringify(open?.copy)} card ${JSON.stringify(card)}`);
+			const stands = open ? await standsOver(t, open, card) : null;
+			t.expect(open && stands.ok && Math.abs(open.copy.left - left) <= 1, `its first line stands at the card's height (or higher by what the panel needs), moved left only as far as the window needs: ${JSON.stringify(open?.copy)} card ${JSON.stringify(card)} room ${JSON.stringify(stands?.room)}`);
 			t.expect(open && open.copy.width >= card.width - 0.5 && open.copy.right <= Math.max(card.right, window.w - 10) + 0.5, `it grows right no further than the window less 10 px: ${JSON.stringify(open?.copy)}`);
 			t.expect(open && (open.copy.width > card.width + 1 || open.copy.height > card.height + 1), `and grows for the title: ${JSON.stringify(open?.copy)}`);
 			await t.shot("long-title");
@@ -110,7 +111,9 @@ export default {
 			t.expect(open.copyText.includes("Обед") && Math.abs(open.copy.height - block.height) <= 1, `the block's copy over the backdrop, its height kept: ${JSON.stringify(open.copy)} vs ${block.height}`);
 			t.expect(!open.words.includes("Section"), `no Section on the calendar: ${JSON.stringify(open.words)}`);
 			const dots = await t.cdp.eval(`document.querySelectorAll(".tc-pinned .tc-grip").length`);
-			t.expect(dots === 2, `the selected block's two dots stand over the menu: ${dots}`);
+			/** The dots stand with the block where the block stands right over it; a phone's room, short of Obsidian's navigation, may raise it above (Decision 120), and the dots stay on the block, not the copy. */
+			const stands = await standsOver(t, open, block);
+			t.expect(stands.ok && dots === (stands.over ? 2 : 0), `the selected block's two dots stand over the menu where the block stands over it: ${dots}, over ${stands.over}`);
 			await t.shot("block-menu");
 			await outside();
 			await t.sleep(400);

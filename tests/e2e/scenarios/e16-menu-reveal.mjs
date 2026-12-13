@@ -1,9 +1,11 @@
-import { menuNow } from "../lib/menu.mjs";
+import { menuNow, standsOver } from "../lib/menu.mjs";
 
 /**
  * E4, the menu over what shows (the design's «Полная карточка», the plugin's `menuRoom`): a card or a block partly out of
  * its column's sight, tapped, is scrolled into it first, and the copy stands over the whole of it; on the phone the menu
- * keeps out of the safe areas (the status bar, the home indicator), set here as an iPhone's by the browser's override.
+ * keeps out of the safe areas (the status bar, the home indicator), set here as an iPhone's by the browser's override, and out
+ * of Obsidian's floating view header and navigation (#104), whose heights Obsidian publishes as --view-top-spacing and
+ * --view-bottom-spacing.
  */
 export default {
 	name: "e16-menu-reveal",
@@ -40,11 +42,14 @@ export default {
 			const block = await t.cdp.eval(`(() => { const b = [...document.querySelectorAll("[data-block]")].find((e) => e.textContent.includes("Обед")); const r = b.getBoundingClientRect(); return { top: r.top, height: r.height }; })()`);
 			const menu = await menuNow(t);
 			t.expect(block.top >= room.top - 1, `the calendar scrolled the block into its sight: ${JSON.stringify(block)} room ${room.top}`);
-			t.expect(menu && Math.abs(menu.copy.top - block.top) <= 1 && Math.abs(menu.copy.height - block.height) <= 1, `the copy is the whole block: ${JSON.stringify(menu?.copy)} block ${JSON.stringify(block)}`);
+			const stands = menu ? await standsOver(t, menu, block) : null;
+			t.expect(menu && stands.ok && Math.abs(menu.copy.height - block.height) <= 1, `the copy is the whole block, over it or higher by what the panel needs: ${JSON.stringify(menu?.copy)} block ${JSON.stringify(block)} room ${JSON.stringify(stands?.room)}`);
 		}
 		if (item === "safe areas") {
 			const set = await t.cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 59, bottom: 34, left: 0, right: 0 } }).then(() => true, () => false);
 			if (!t.expect(set, "the browser takes a safe area override")) return;
+			const header = 120;
+			await t.cdp.eval(`(() => { document.body.style.setProperty("--view-top-spacing", "${header}px"); return 1; })()`);
 			await t.sleep(200);
 			await t.setStop("soon");
 			const title = (await t.oracle.cards("day"))[0];
@@ -53,9 +58,12 @@ export default {
 			await t.sleep(450);
 			const menu = await menuNow(t);
 			const h = await t.cdp.eval("innerHeight");
-			t.expect(menu && menu.panels.every((p) => p.top >= 59 + 10 - 1 && p.bottom <= h - 34 - 10 + 1), `every part of the menu inside the safe areas, 10 px in: ${JSON.stringify(menu?.panels)}`);
+			const top = Math.max(59, header);
+			const bottom = Math.max(34, await t.cdp.eval(`parseFloat(getComputedStyle(document.body).getPropertyValue("--tc-nav-room")) || 0`));
+			t.expect(menu && menu.panels.every((p) => p.top >= top + 10 - 1 && p.bottom <= h - bottom - 10 + 1), `every part of the menu inside the safe areas and below Obsidian's header, above its navigation, 10 px in (top ${top}, bottom ${bottom}): ${JSON.stringify(menu?.panels)}`);
 			await t.shot("safe-areas");
 			await t.cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, bottom: 0, left: 0, right: 0 } }).catch(() => undefined);
+			await t.cdp.eval(`(() => { document.body.style.removeProperty("--view-top-spacing"); return 1; })()`);
 		}
 	},
 };

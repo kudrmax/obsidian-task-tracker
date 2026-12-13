@@ -111,7 +111,8 @@ export function openingFaults(frames, card, { rise = 8, scaleGap = 0.06 } = {}) 
 			const hi = Math.max(card.top, endCopy.top) + 1;
 			if (Math.abs(f.copy.left - card.left) > 1 || f.copy.top < lo || f.copy.top > hi) faults.push(`t=${f.t} the copy off its way from its card: ${f.copy.left},${f.copy.top} vs card ${card.left},${card.top} and place ${endCopy.top}`);
 		}
-		if (prev?.copy && f.copy && f.copy.o > 0.005) {
+		/** Only the copy's drawn frames have a way: an unseen copy already at its place is not a step back. */
+		if (prev?.copy && prev.copy.o > 0.005 && f.copy && f.copy.o > 0.005) {
 			const d = Math.sign(f.copy.top - prev.copy.top);
 			if (d && way && d !== way) faults.push(`t=${f.t} the copy turned back on its way`);
 			if (d) way = d;
@@ -158,6 +159,18 @@ export function closingFaults(frames) {
 }
 
 /** The centre of the first element `selector` finds, as a person aims at it; null while there is none. */
+/**
+ * Where the menu stands against what it opened from (Decision 120): its copy over it, or higher by just what the panel under
+ * it needs, the panel's bottom then on the menu's room (the window less the safe areas and Obsidian's floating chrome) 10 px in.
+ */
+export async function standsOver(t, open, at) {
+	const room = await t.cdp.eval(`(() => { const r = document.querySelector(".tc-level > .tc-safe-room").getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; })()`);
+	const low = Math.max(...open.panels.map((p) => p.bottom));
+	const over = Math.abs(open.copy.top - at.top) <= 1;
+	const raised = open.copy.top < at.top && Math.abs(low - (room.bottom - 10)) <= 1;
+	return { ok: over || raised, over, room };
+}
+
 export function centreOf(t, selector) {
 	return t.cdp.eval(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
 }

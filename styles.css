@@ -204,6 +204,11 @@ body {
 	 */
 	--tc-nav-room: max(0px, var(--view-bottom-spacing, 0px));
 	/*
+	 * The room Obsidian's floating view header (the sidebar button and the view's actions) takes over the top of a phone view,
+	 * from Obsidian itself: --view-top-spacing is the safe area, the header's height and its gap. Zero where the header doesn't float.
+	 */
+	--tc-header-room: max(0px, var(--view-top-spacing, 0px));
+	/*
 	 * Obsidian's desktop status bar lies over the bottom of the window; its height from Obsidian's own measures: the top
 	 * border, the padding above and below, and a text item (word count, backlinks), the small interface type with 3 px above
 	 * and below. It takes room from the view only while it is shown (the rule after this block); on the phone Obsidian hides it.
@@ -1749,8 +1754,8 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 .tc-menu-over:has(> .tc-menu-subtasks.is-handed) > .tc-lifted, .tc-menu-subtasks.is-handed > :not(:has(> .is-pressed, > .tc-quick-row)) { opacity: 0; pointer-events: none; transition: opacity var(--tc-duration-collapse) var(--tc-ease-out); }
 /* The engine's capsule panels on the desktop: Floating UI sets their left and top (fixed, against the capsule), the design's CSS the rest. */
 .tc-quick-bar.is-desk .tc-quick-panel.is-placed { position: fixed; right: auto; bottom: auto; }
-/* The menu's room: the window less the phone's safe areas (the status bar, the home indicator), measured by Floating UI; nothing of the menu goes outside it. */
-.tc-level > .tc-safe-room { position: absolute; top: env(safe-area-inset-top); right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); visibility: hidden; pointer-events: none; }
+/* The menu's room: the window less the phone's safe areas (the status bar, the home indicator) and Obsidian's floating chrome (the view header, the navigation), measured by Floating UI; nothing of the menu goes outside it. */
+.tc-level > .tc-safe-room { position: absolute; top: max(env(safe-area-inset-top), var(--tc-header-room)); right: env(safe-area-inset-right); bottom: max(env(safe-area-inset-bottom), var(--tc-nav-room)); left: env(safe-area-inset-left); visibility: hidden; pointer-events: none; }
 /* A part of the menu too tall for its room scrolls under the finger or the wheel without a scrollbar of its own: the question it asks is brought into sight as it opens. */
 .tc-level.tc-menu-layer .tc-panel { scrollbar-width: none; }
 .tc-level.tc-menu-layer .tc-panel::-webkit-scrollbar { display: none; }
