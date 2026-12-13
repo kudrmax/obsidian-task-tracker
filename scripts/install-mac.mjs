@@ -2,8 +2,8 @@
 // It updates this one plugin through BRAT, never BRAT's update-all (`checkForUpdatesAndUpdate`): that updates every plugin of Max's
 // and runs into GitHub's API limit.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { copyFileSync, mkdtempSync, readFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
 const REPO = "kudrmax/obsidian-task-tracker";
@@ -22,11 +22,12 @@ function installedVersion() {
 	return { manifest, banner };
 }
 
-function updateThroughBrat() {
+function updateThroughBrat(version) {
 	const code = `(async()=>{const brat=app.plugins.plugins['obsidian42-brat'];await brat.betaPlugins.updatePlugin('${REPO}',false,false);await app.plugins.disablePlugin('${ID}');await app.plugins.enablePlugin('${ID}');return app.plugins.manifests['${ID}'].version})()`;
 	try {
-		execFileSync("obsidian", ["eval", `code=${code}`], { cwd: homedir(), encoding: "utf8", stdio: "inherit", timeout: 150_000 });
-		return true;
+		const answer = execFileSync("obsidian", ["eval", `code=${code}`], { cwd: homedir(), encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 150_000 });
+		process.stdout.write(answer);
+		return answer.includes(version);
 	} catch {
 		return false;
 	}
@@ -34,9 +35,11 @@ function updateThroughBrat() {
 
 const version = JSON.parse(readFileSync("manifest.json", "utf8")).version;
 
-if (!updateThroughBrat()) {
-	console.log("The obsidian CLI can't reach Max's Obsidian: copying this build's files instead; the plugin reloads itself when they change.");
-	for (const asset of ASSETS) copyFileSync(asset, path.join(INSTALLED, asset));
+if (!updateThroughBrat(version)) {
+	console.log(`The obsidian CLI can't reach Max's Obsidian: copying the files of the release ${version} from GitHub instead; the plugin reloads itself when they change.`);
+	const release = mkdtempSync(path.join(tmpdir(), `${ID}-${version}-`));
+	execFileSync("gh", ["release", "download", version, "--repo", REPO, "--dir", release, ...ASSETS.flatMap((asset) => ["--pattern", asset])], { stdio: "inherit" });
+	for (const asset of ASSETS) copyFileSync(path.join(release, asset), path.join(INSTALLED, asset));
 }
 
 const { manifest, banner } = installedVersion();

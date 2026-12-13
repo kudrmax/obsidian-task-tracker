@@ -89,6 +89,9 @@ interface Loader {
 	firstTime(what: string): boolean;
 }
 
+/** Loading two native builds and hooking macOS's events takes seconds when the whole suite runs at once (the release timed out at 5 s). */
+const LOADS_NATIVE_HOOKS_MS = 30_000;
+
 describe("the trackpad's native module (Decision 126)", () => {
 	it("is the build of the source beside it: rebuild with `node scripts/build-trackpad.mjs` after changing addon.m", () => {
 		const { sha256 } = JSON.parse(readFileSync(join(NATIVE, "trackpad.node.json"), "utf8")) as { sha256: string };
@@ -120,7 +123,7 @@ describe("the trackpad's native module (Decision 126)", () => {
 		expect(second.take()).toBe("tookOver");
 		expect(first.take()).toBe("tookOver");
 		expect(second.build).toBe(sha256.slice(0, 12));
-	});
+	}, LOADS_NATIVE_HOOKS_MS);
 });
 
 describe("the main process's loader", () => {

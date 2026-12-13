@@ -52,6 +52,11 @@ export class ListCards {
 			ends.set(group.name, cards.length);
 			order.push({ header: group.header ? headerRow(group.id) : null, first, end: cards.length });
 		}
+		/** The tasks outside any section while there are none: written above the first header, so they stand before every group (the core's `gapOfPlace`). */
+		if (!position.has(null)) {
+			position.set(null, -1);
+			ends.set(null, 0);
+		}
 		this.cards = cards;
 		this.sectionNames = names;
 		this.sectionIds = ids;
@@ -68,10 +73,17 @@ export class ListCards {
 	 */
 	gapOf(to: Pick<Destination, "before" | "depth" | "section">): GapPlace | null {
 		const at = to.before === null ? -1 : this.cards.findIndex((card) => card.id === to.before);
-		if (at >= 0) return fitLevel(this.cards, { kind: "gap", index: at, level: to.depth ?? this.cards[at].level, group: this.cards[at].group });
+		/** A card of another section than the one named: the gap is that section's end, the card only drawn after it. */
+		const across = at >= 0 && to.section !== undefined && (this.sectionIds.get(this.cards[at].group) ?? null) !== to.section;
+		if (at >= 0 && !across) return fitLevel(this.cards, { kind: "gap", index: at, level: to.depth ?? this.cards[at].level, group: this.cards[at].group });
 		if (typeof to.section === "string" && !this.sectionNames.has(to.section)) return null;
 		const group = to.section === undefined ? this.lastGroup : to.section === null ? null : this.sectionNames.get(to.section)!;
 		return fitLevel(this.cards, { kind: "gap", index: this.ends.get(group) ?? this.cards.length, level: to.depth ?? 0, group });
+	}
+
+	/** The section a header names by its id (the core's `ListGroup.id`); undefined for one the list no longer has. */
+	groupOf(section: string): GroupName | undefined {
+		return this.sectionNames.get(section);
 	}
 
 	/**
@@ -94,7 +106,7 @@ export class ListCards {
 	 */
 	private rowOf(gap: GapPlace): string | null {
 		const own = this.position.get(gap.group) ?? this.order.length;
-		if (gap.index < (this.order[own]?.end ?? this.cards.length)) return this.cards[gap.index]?.id ?? null;
+		if (own >= 0 && gap.index < (this.order[own]?.end ?? this.cards.length)) return this.cards[gap.index]?.id ?? null;
 		for (const group of this.order.slice(own + 1)) {
 			if (group.header !== null) return group.header;
 			if (group.first < group.end) return this.cards[group.first].id ?? null;

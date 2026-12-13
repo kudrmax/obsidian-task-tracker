@@ -153,7 +153,7 @@ export default {
 		await zoomFrames(() => pinch(0.4, 4), { Стендап: 5 * 60 }, "out");
 		const whole = await hour();
 		/** The whole day fills what a person sees of the calendar: from the room's top to where the screen's foot begins (review 6). */
-		const fits = await t.cdp.eval(`(() => { const room = document.querySelector(".tc-timeline"); const first = room.querySelector('[data-hour="05"]').getBoundingClientRect(); const lines = room.querySelectorAll(".tc-hour-mark > .tc-hour-line:not(.is-minor)"); const last = lines[lines.length - 1].getBoundingClientRect(); const r = room.getBoundingClientRect(); const foot = room.querySelector(".tc-foot-probe").getBoundingClientRect().height; const hour = Number(room.dataset.hourPx); return { top: first.top >= r.top - 1, end: last.top + hour, visibleBottom: r.bottom - foot, hour }; })()`);
+		const fits = await t.cdp.eval(`(() => { const room = document.querySelector(".tc-timeline"); const first = room.querySelector('[data-hour="05"]').getBoundingClientRect(); const lines = room.querySelectorAll(".tc-hour-mark > .tc-hour-line:not(.is-minor)"); const last = lines[lines.length - 1].getBoundingClientRect(); const r = room.getBoundingClientRect(); const foot = room.querySelector(".tc-foot-probe.is-fit").getBoundingClientRect().height; const hour = Number(room.dataset.hourPx); return { top: first.top >= r.top - 1, end: last.top + hour, visibleBottom: r.bottom - foot, hour }; })()`);
 		t.expect(whole < base && fits.top && Math.abs(fits.end - fits.visibleBottom) <= 10, `pinched in past the whole day, it stops at the whole day, which fills what is seen down to the foot: ${JSON.stringify(fits)}`);
 		t.expect((await step()) === 30 || (await step()) === 60, `the snap at the whole day is coarse: ${await step()}`);
 		await t.shot("whole-day");
@@ -337,7 +337,7 @@ async function anchorAtEdges(t) {
 const WHOLE_DAY = `(() => {
 	const room = document.querySelector(".tc-timeline");
 	const r = room.getBoundingClientRect();
-	const foot = room.querySelector(".tc-foot-probe").getBoundingClientRect().height;
+	const foot = room.querySelector(".tc-foot-probe.is-fit").getBoundingClientRect().height;
 	const first = room.querySelector('[data-hour="05"]').parentElement.querySelector(".tc-hour-line").getBoundingClientRect().top;
 	const lines = room.querySelectorAll(".tc-hour-mark > .tc-hour-line:not(.is-minor)");
 	const hour = Number(room.dataset.hourPx);

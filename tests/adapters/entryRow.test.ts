@@ -26,3 +26,29 @@ describe("the field's place among the drawn rows is the core's", () => {
 		expect(engine.port.entryAt({ at, renaming: null, stack: false }).at.row).toBeNull();
 	});
 });
+
+/** Issue #57: a double click on the room above a section's header types a new task in the part above it, not at the list's end. */
+describe("a field opened above a section's header", () => {
+	const text = (inbox: string) => `## Inbox\n${inbox}\n## Now\n\n## Soon\n\n## Backlog\n\n## Done\n`;
+	const headers = (engine: Awaited<ReturnType<typeof corePortOver>>) => engine.port.read(0).lists.inbox.rows.filter((row) => row.kind === "section");
+
+	it("above the first section: outside any section, above its header", async () => {
+		const engine = await corePortOver(text("#### Работа\n- [ ] А\n\n#### Дом\n- [ ] Б\n"), NOW);
+		const [first] = headers(engine);
+		const at = engine.port.aboveSection("inbox", 0, first.kind === "section" ? first.section : "")!;
+		expect(at.section).toBeNull();
+		const field = engine.port.entryAt({ at, renaming: null, stack: false });
+		expect(field.at.row).toBe(first.id);
+		const done = engine.port.commit(field, "Новая", { labels: [], projects: [], descriptionLine: null, section: false, repeat: null }, false);
+		await done.write;
+		expect(engine.file.text).toMatch(/## Inbox\n+- \[ \] Новая\n#### Работа/);
+	});
+
+	it("above a later section: at the end of the section above it", async () => {
+		const engine = await corePortOver(text("#### Работа\n- [ ] А\n\n#### Дом\n- [ ] Б\n"), NOW);
+		const [first, second] = headers(engine);
+		const at = engine.port.aboveSection("inbox", 0, second.kind === "section" ? second.section : "")!;
+		expect(at.section).toBe(first.kind === "section" ? first.section : "");
+		expect(engine.port.entryAt({ at, renaming: null, stack: false }).at.row).toBe(second.id);
+	});
+});

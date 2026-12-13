@@ -543,6 +543,16 @@ export class QuickEntry {
 		return this.endOf(shown.includes("day") ? "day" : (shown.find((column) => column !== "projects") ?? "inbox"));
 	}
 
+	/**
+	 * A double click on the free room above section `group`'s header: the field at the end of the part drawn above it, at
+	 * the top level; above the first section, the list's tasks outside any section (written above its first header).
+	 */
+	openAbove(column: EntryList, group: GroupName): void {
+		const sections = this.look.sections(column);
+		const at = sections.indexOf(group);
+		this.openAt(column, { kind: "task", group: at > 0 ? sections[at - 1] : null, before: null });
+	}
+
 	/** The No tasks plate of empty section `group` tapped: the field of a new task in it. */
 	openIn(column: EntryList, group: GroupName): void {
 		this.openAt(column, { kind: "task", group, before: null });
