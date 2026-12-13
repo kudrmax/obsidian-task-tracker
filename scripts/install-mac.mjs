@@ -22,11 +22,12 @@ function installedVersion() {
 	return { manifest, banner };
 }
 
-function updateThroughBrat() {
+function updateThroughBrat(version) {
 	const code = `(async()=>{const brat=app.plugins.plugins['obsidian42-brat'];await brat.betaPlugins.updatePlugin('${REPO}',false,false);await app.plugins.disablePlugin('${ID}');await app.plugins.enablePlugin('${ID}');return app.plugins.manifests['${ID}'].version})()`;
 	try {
-		execFileSync("obsidian", ["eval", `code=${code}`], { cwd: homedir(), encoding: "utf8", stdio: "inherit", timeout: 150_000 });
-		return true;
+		const answer = execFileSync("obsidian", ["eval", `code=${code}`], { cwd: homedir(), encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 150_000 });
+		process.stdout.write(answer);
+		return answer.includes(version);
 	} catch {
 		return false;
 	}
@@ -34,7 +35,7 @@ function updateThroughBrat() {
 
 const version = JSON.parse(readFileSync("manifest.json", "utf8")).version;
 
-if (!updateThroughBrat()) {
+if (!updateThroughBrat(version)) {
 	console.log("The obsidian CLI can't reach Max's Obsidian: copying this build's files instead; the plugin reloads itself when they change.");
 	for (const asset of ASSETS) copyFileSync(asset, path.join(INSTALLED, asset));
 }
