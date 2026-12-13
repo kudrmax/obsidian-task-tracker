@@ -54,6 +54,7 @@ export function menuModelOf(item: TaskItem, model: CoreMenuModel<TaskMenuActionI
 		peek: model.peek?.description ?? null,
 		peekTask: model.peek?.id ?? null,
 		parents: model.parents,
+		parentNotes: model.parentNotes,
 		subtasks,
 	};
 }
@@ -84,6 +85,7 @@ export function bulkMenuModelOf(count: number, model: CoreMenuModel<BulkActionId
 		peek: null,
 		peekTask: null,
 		parents: [],
+		parentNotes: [],
 		subtasks: [],
 		deleteLabel: words.deleteLabel,
 	};

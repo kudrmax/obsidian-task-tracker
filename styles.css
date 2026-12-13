@@ -1713,6 +1713,16 @@ body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-car
 .tc-level.tc-menu-layer.is-shown .tc-copy-notes { animation: tc-notes-unfold var(--tc-duration-menu) var(--tc-ease-out) backwards; }
 .tc-copy-notes > .tc-notes { min-height: 0; max-height: var(--tc-desc-peek-max); overflow: hidden; pointer-events: auto; animation-name: tc-cut-peek; animation-fill-mode: both; animation-timeline: scroll(self block); }
 .tc-notes { --font-text-size: var(--tc-font-desc-peek); font-size: var(--tc-font-desc-peek); }
+/* The notes of the tasks above the one shown (Max, issue #100): each under its task's title with its own Edit, in the menu's copy and on the full screen; open on the desktop, folded to a line on the phone until tapped. */
+.tc-parent-notes-list { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; gap: var(--tc-notes-gap); margin-top: var(--tc-notes-gap); pointer-events: auto; }
+.tc-full .tc-parent-notes-list { margin-top: var(--tc-full-desc-gap); }
+.tc-parent-notes-head { display: flex; align-items: center; gap: var(--tc-full-parent-gap); min-width: 0; height: var(--tc-full-parent-h); font-size: var(--tc-font-full-parent); color: var(--tc-muted); }
+.tc-parent-notes-head svg { width: var(--tc-full-parent-icon); height: var(--tc-full-parent-icon); flex-shrink: 0; }
+.tc-parent-notes-of { min-width: 0; flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tc-parent-notes-head button.tc-parent-notes-edit { flex-shrink: 0; height: var(--tc-full-parent-h); padding: 0; border: 0; background: none; box-shadow: none; display: flex; align-items: center; color: inherit; cursor: pointer; }
+.tc-parent-notes > .tc-notes { min-height: 0; max-height: var(--tc-desc-peek-max); overflow: hidden; }
+.tc-full .tc-parent-notes > .tc-notes { max-height: none; }
+body.is-mobile .tc-parent-notes:not(.is-open) > .tc-notes { max-height: var(--tc-full-parent-h); }
 .tc-menu-over > .tc-lifted { position: relative; flex: 1 0 auto; }
 .tc-menu-over > .tc-lifted.is-whole { max-width: none; }
 .tc-menu-over > .tc-lifted.is-block { align-items: stretch; }

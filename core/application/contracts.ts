@@ -618,6 +618,13 @@ export { placesInGap } from "./drops";
  * service gives over that read, under the reader's filter, and none reads the file again. Without a tasks file, the
  * screen that says so and no task.
  */
+/** A task above another with its description (`ScreenReader.notesAbove`). */
+export interface TaskNotesAbove {
+	readonly id: string;
+	readonly title: string;
+	readonly description: string;
+}
+
 export interface ScreenReader {
 	/** `TaskService.screen(date, filter)`. */
 	screen(date: LocalDate): ScreenView;
@@ -633,6 +640,12 @@ export interface ScreenReader {
 	takes(origins: readonly DropOrigin[], to: DropTo): boolean;
 	/** `TaskService.menu` of the task `id`, opened `from` a place of the screen of `day`; null for no such task. */
 	menu(id: string, from: MenuFrom, day: LocalDate): TaskMenuModel<TaskMenuActionId> | null;
+	/**
+	 * The tasks above the task `id` that have a description, its parent first, each by id, title as the screen shows it and
+	 * description: drawn under its own notes, each signed with its title, in its menu's copy and on its full screen (Max,
+	 * issue #100). None for no such task or one of no parent.
+	 */
+	notesAbove(id: string): readonly TaskNotesAbove[];
 	/** `TaskService.stretch` of the task `id`; null for no such task or one off the timeline. */
 	stretch(id: string, day: LocalDate, edge: ResizeEdge, minute: number): StretchSpan | null;
 	/** `TaskService.resizedSlot` of the task `id`; null for no such task, one off the timeline, or a time that stays. */
@@ -871,6 +884,8 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	 * without unfolding). None for a task of no parent and in the bulk menu.
 	 */
 	readonly parents: readonly { readonly id: string; readonly title: string }[];
+	/** Those of `parents` that have a description, the nearest first: drawn under the shown task's own notes (`ScreenReader.notesAbove`). */
+	readonly parentNotes: readonly TaskNotesAbove[];
 	/** In the settings' order. */
 	readonly labels: { readonly tiles: readonly MenuLabel[] };
 	/** Today, Tomorrow, Pick a date: a move is offered when one of the tasks doesn't stand on its day already; none for tasks put off nowhere. */
