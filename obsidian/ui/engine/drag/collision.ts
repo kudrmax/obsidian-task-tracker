@@ -38,7 +38,7 @@ const tree: Rule = (args, under, carry) => {
 	return [{ id: args.active.id === PLUS ? TREE_ROOM : hit.id }];
 };
 
-/** A stack over the plus's place, its ring with a cross: let go there, every task goes back (F169). */
+/** A stack over the plus's place, its ring with a cross: let go there, every task goes back (F169); the plus back over its ring, nothing opens (F176). Before the calendar: the ring stands over it. */
 const cancel: Rule = (_, under, carry) => (under.some((h) => h.id === CANCEL) ? over(carry, CANCEL) : undefined);
 
 /** A card over a column's title that takes it is over the title (F159); off it, the title is no longer the target. */
@@ -52,15 +52,8 @@ const title: Rule = (args, under, carry, screen) => {
 /** Over the calendar the target is the calendar itself: the card's place there is at the minute under its top, among no rows. */
 const calendar: Rule = (_, under, carry) => (under.some((h) => h.id === CALENDAR_TARGET || h.id === CALENDAR_ROOM) ? over(carry, CALENDAR_TARGET) : undefined);
 
-/**
- * The plus back over its ring (where the button stood as it was lifted) is over nothing: let go there, nothing opens (the
- * old plugin's F176); the calendar's new place, off the calendar, stands where it last stood there; the plus over no list
- * is no list's row.
- */
+/** The calendar's new place, off the calendar, stands where it last stood there; the plus over no list is no list's row. */
 const plus: Rule = (args, under) => {
-	const ring = args.active.rect.current.initial;
-	const at = args.pointerCoordinates;
-	if (args.active.id === PLUS && ring && at && at.x >= ring.left && at.x <= ring.right && at.y >= ring.top && at.y <= ring.bottom) return [];
 	if (args.active.id === NEW_SLOT) return [];
 	if (args.active.id === PLUS && under.length === 0) return [];
 	return undefined;

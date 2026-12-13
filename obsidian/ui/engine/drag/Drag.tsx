@@ -247,7 +247,7 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 	};
 	const move = (event: DragMoveEvent) => {
 		const { active: lifted, over } = event;
-		if (over?.id === CANCEL) return refused();
+		if (over?.id === CANCEL) return isPlus(lifted.id) ? plusCarry.over(event, over) : refused();
 		if (Math.hypot(event.delta.x, event.delta.y) > LONG_PRESS_TOLERANCE_PX) carry.moved = true;
 		if (tree.over(event)) return;
 		followEdge(over);
@@ -312,8 +312,8 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 		if (liftedNode(lifted.id) !== null || (over && (String(over.id).startsWith(TREE_ROW) || over.id === TREE_ROOM))) return void tree.over(event);
 		followEdge(over);
 		if (liftedSection(lifted) !== null) return;
-		if (over?.id === CANCEL) return refused();
 		if (isPlus(lifted.id)) return plusCarry.over(event, over);
+		if (over?.id === CANCEL) return refused();
 		if (over?.id === CALENDAR_TARGET) return overCalendar(event, over);
 		/** Over a column's title the card stands where the title puts it, at the end of the list's part without a section (F159). */
 		const onTitle = overTitle(over);
