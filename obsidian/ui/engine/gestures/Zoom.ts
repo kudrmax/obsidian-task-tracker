@@ -32,8 +32,8 @@ export interface RoomMeasure {
 /**
  * The room's measure: its height less its foot (the room under the day kept for the screen's foot, as tall as the foot's
  * probe drawn at that height), and the whole day's hour in what is left under the label's room over the first hour and
- * under the last. The whole day is fitted to the room as if the day had at most one all-day row (`rowsHeight`, the extra
- * rows' probe, is given back): the scale belongs to the screen, not to the day, so turning to a day with more all-day
+ * under the last. The whole day is fitted to the room as if the day had at most one all-day row (`rowsHeight`, how far the
+ * rows past the first push the room down, is given back): the scale belongs to the screen, not to the day, so turning to a day with more all-day
  * events does not change it (#60); on such a day the day's last minutes stand under the edge, a scroll away.
  */
 export function roomMeasure(roomHeight: number, footHeight: number, rowsHeight = 0): RoomMeasure {
@@ -42,17 +42,20 @@ export function roomMeasure(roomHeight: number, footHeight: number, rowsHeight =
 }
 
 /**
- * The pinch on the calendar's room. `room` is the room, `foot` its probe of the foot's height, `rows` its probe of how far
- * the all-day rows past the first push it down; the day starts the label's
+ * The pinch on the calendar's room. `room` is the room, `foot` its probe of the foot's height, `extraRows` the day's
+ * all-day rows past the first; the day starts the label's
  * room under the room's content top; `scale` the scale drawn now; `most` the largest hour; `setMeasure` takes the room's
  * measure, taken as it mounts and whenever its size changes (Max's exception to the guard, 2026-11-19: one observer of the
  * room's own size). An interrupted pinch (the calendar unmounted mid-pinch) gives the pointer back and drops its anchor.
  * Returns the room's ref.
  */
-export function useCalendarZoom(room: RefObject<HTMLElement | null>, foot: RefObject<HTMLElement | null>, rows: RefObject<HTMLElement | null>, scale: TimeScale, most: number, setMeasure: (measure: RoomMeasure) => void): (element: HTMLElement | null) => void {
+export function useCalendarZoom(room: RefObject<HTMLElement | null>, foot: RefObject<HTMLElement | null>, extraRows: number, scale: TimeScale, most: number, setMeasure: (measure: RoomMeasure) => void): (element: HTMLElement | null) => void {
 	const api = useScreenApi();
 	const rules = useRules();
 	const fit = useRef<number | null>(null);
+	/** How far the day's all-day rows past the first push the room down, as of the last render: read when the room's size changes. */
+	const pushed = useRef(0);
+	pushed.current = extraRows * (DESIGN.allDayHeight + DESIGN.allDayGap);
 	const drawn = useRef(scale);
 	drawn.current = scale;
 	const anchor = useRef<Anchor | null>(null);
@@ -85,7 +88,7 @@ export function useCalendarZoom(room: RefObject<HTMLElement | null>, foot: RefOb
 			if (!element || !view) return;
 			let last: RoomMeasure | null = null;
 			const take = () => {
-				const next = roomMeasure(element.clientHeight, foot.current?.clientHeight ?? 0, rows.current?.clientHeight ?? 0);
+				const next = roomMeasure(element.clientHeight, foot.current?.clientHeight ?? 0, pushed.current);
 				if (last && last.visible === next.visible && last.fit === next.fit) return;
 				last = next;
 				fit.current = next.fit;
@@ -96,7 +99,7 @@ export function useCalendarZoom(room: RefObject<HTMLElement | null>, foot: RefOb
 			observer.observe(element);
 			watch.current = observer;
 		},
-		[foot, rows, setMeasure],
+		[foot, setMeasure],
 	);
 
 	useEffect(
