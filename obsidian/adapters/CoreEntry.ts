@@ -79,6 +79,15 @@ export class CoreEntry {
 		return this.fieldOf(asked.state, dayOffset).at;
 	}
 
+	/** Where a double click above section `section`'s header opens a field (the core's `openAbove`); null for a section the list no longer has. */
+	above(list: ListId, dayOffset: number, section: string): Destination | null {
+		const group = this.cards(list, dayOffset).groupOf(section);
+		if (group === undefined) return null;
+		const asked = this.asking(dayOffset);
+		asked.openAbove(list, group);
+		return this.fieldOf(asked.state, dayOffset).at;
+	}
+
 	/** A new last subtask of `id`: on the full screen there, else in the list that shows it, else in its menu's stack (a calendar's task): the core's `subtaskSpot`. */
 	subtask(id: string, dayOffset: number, from: MenuFrom): EntryField {
 		if (onFull(from)) return fullField(id, null, dayOffset);

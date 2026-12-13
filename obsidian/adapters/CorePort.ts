@@ -254,6 +254,9 @@ export class CorePort implements ScreenPort {
 	listEnd(list: ShownList, dayOffset: number): Destination | null {
 		return screenListDoes(list).type ? this.entry.end(list as ListId, dayOffset) : null;
 	}
+	aboveSection(list: ShownList, dayOffset: number, section: string): Destination | null {
+		return screenListDoes(list).type ? this.entry.above(list as ListId, dayOffset, section) : null;
+	}
 	subtaskPlace(id: string, dayOffset: number, from: MenuFrom): EntryField {
 		return this.entry.subtask(id, dayOffset, from);
 	}
