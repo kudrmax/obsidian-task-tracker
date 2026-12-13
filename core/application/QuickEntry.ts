@@ -183,6 +183,12 @@ export interface EntryState {
 	/** The renames entered and not yet written (`QuickEntry.renamed`). */
 	readonly renamed: readonly PendingRename[];
 	/**
+	 * A folded card's step renamed on its card (Max, issue #99): the card's small line is a field too, the task the step
+	 * lies in, its `text` typed there and written with the step's; `prefix`, the folded task's title before it when the step
+	 * lies deeper («Task ›»), drawn plain. Null for any other field.
+	 */
+	readonly over: EntryOverLine | null;
+	/**
 	 * The Project button: where the field writes a task of the top level (a list's, a slot's, a rename of one); none for a
 	 * subtask's field, new or renamed (its project is its parent's), nor for a section's name.
 	 */
@@ -204,6 +210,14 @@ export interface PendingRename {
 	readonly key: TaskKey;
 	readonly text: string;
 	readonly title: string;
+}
+
+/** The small line of a folded card renamed on it (`EntryState.over`). */
+export interface EntryOverLine {
+	readonly prefix: string | null;
+	readonly text: string;
+	/** The small line as the card will read once written: the prefix and the text, plain. */
+	readonly line: string;
 }
 
 /** The task's labels a rename leaves on it: those of the draft's names it already has. */
@@ -279,6 +293,14 @@ export interface EntryRun {
 	holds: number;
 }
 
+/** The task over a renamed step on its folded card (`EntryField.over`): its key, the prefix drawn before it, its text as read (`was`) and as typed. */
+export interface EntryOver {
+	readonly key: TaskKey;
+	readonly prefix: string | null;
+	readonly was: string;
+	readonly text: string;
+}
+
 /** A rename: the task, and its own spot (a run), which stays its even when the field moves to another spot. */
 export interface EntryRename {
 	readonly item: TaskItem;
@@ -304,6 +326,8 @@ export interface EntryField {
 	readonly description?: string | null;
 	/** The field writes a section's name (empty sections spec §4). */
 	readonly section: boolean;
+	/** The small line's field of a folded card renamed on it: the task the step lies in, its text as read and as typed. Left out: none. */
+	readonly over?: EntryOver | null;
 	/**
 	 * A place chosen in the bar where the field stays where it stands (the Projects list shows every stage at once): the
 	 * task is written there instead of where its part writes. Left out: none chosen.
@@ -318,6 +342,8 @@ export interface EntryField {
 export type EntryJob =
 	| { readonly id: string; readonly kind: "create"; readonly run: string; readonly line: EntryLine; landing?: EntryList | null; shown?: boolean }
 	| { readonly id: string; readonly kind: "rename"; readonly home: string; readonly item: TaskItem; readonly draft: TaskDraft }
+	/** The task over a renamed step retitled with it (`EntryField.over`). */
+	| { readonly id: string; readonly kind: "retitle"; readonly home: string; readonly key: TaskKey; readonly text: string }
 	| { readonly id: string; readonly kind: "section"; readonly run: string; readonly name: string; readonly column: EntryList; readonly place: GapPlace }
 	/** The tasks `key` is folded away under show their subtasks, so the field typing its subtask stands in the list. */
 	| { readonly id: string; readonly kind: "unfold"; readonly run: string; readonly key: TaskKey };
@@ -334,6 +360,7 @@ export interface EntrySession {
 export type EntryCall =
 	| { readonly method: "createInPlace"; readonly args: readonly [string, NewTaskPlace, RepeatRule | null, readonly string[], (string | readonly string[] | null)?, (ProjectsNodeId | null)?, (string | null)?] }
 	| { readonly method: "edit"; readonly args: readonly [TaskKey, TaskDraft] }
+	| { readonly method: "rename"; readonly args: readonly [TaskKey, string] }
 	| { readonly method: "createSection"; readonly args: readonly [string, Extract<NewTaskPlace, { readonly kind: "list" | "day" }>] }
 	| { readonly method: "unfoldAbove"; readonly args: readonly [TaskKey] };
 
@@ -417,6 +444,7 @@ export class QuickEntry {
 			repeatable: offered.has("repeat"),
 			repeatDay: repeatDay(place && this.tasks.dayOfPlacement(place), this.look.today()),
 			renamed: this.renamed,
+			over: field.over ? { prefix: field.over.prefix, text: field.over.text, line: [field.over.prefix, plainText(field.over.text)].filter((part) => part !== null).join(" ") } : null,
 			project: offered.has("project") ? this.projectButton(field.projects ?? []) : null,
 			locksPanel: true,
 		};
@@ -610,7 +638,8 @@ export class QuickEntry {
 		const rename = renaming ? { item: renaming, home: this.newRun(spot), moved: false, ...(face && { face }) } : null;
 		const projects = renaming ? renaming.projects.map((p) => p.name) : namesOf(this.partProject(spot));
 		const run = this.newRun(spot);
-		this.reset({ run, text: renaming?.text ?? "", labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename, section: false, projects });
+		const over = renaming && face && spot.kind === "list" ? overOf(renaming) : null;
+		this.reset({ run, text: renaming?.text ?? "", labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename, section: false, projects, ...(over && { over }) });
 		if (unfold) this.queue(run, { id: this.jobId(), kind: "unfold", run, key: unfold });
 	}
 
@@ -645,6 +674,12 @@ export class QuickEntry {
 		const field = this.session.field;
 		if (!field || field.description != null || !this.offers("description")) return;
 		this.reset({ ...field, description: field.rename?.item.description ?? "" }, true);
+	}
+
+	/** The small line's field typed (a folded card's step renamed on it): its text, written with the step's by Enter or a tap away. */
+	typeOver(text: string): void {
+		const field = this.session.field;
+		if (field?.over) this.reset({ ...field, over: { ...field.over, text } }, true);
 	}
 
 	/** The description's line typed: its text, written with the title by Enter or a tap away. */
@@ -823,6 +858,8 @@ export class QuickEntry {
 			}
 			case "rename":
 				return { method: "edit", args: [this.keyAt(job.home, job.item), job.draft] };
+			case "retitle":
+				return { method: "rename", args: [job.key, job.text] };
 			case "unfold":
 				return { method: "unfoldAbove", args: [job.key] };
 			case "section": {
@@ -864,7 +901,7 @@ export class QuickEntry {
 	done(id: string): void {
 		const job = this.job(id);
 		if (job.kind === "unfold") this.unfolded(job);
-		this.release(job.kind === "rename" ? job.home : job.run);
+		this.release(job.kind === "rename" || job.kind === "retitle" ? job.home : job.run);
 		this.session.jobs.splice(this.session.jobs.indexOf(job), 1);
 	}
 
@@ -1047,6 +1084,8 @@ export class QuickEntry {
 		const description = field.description != null && field.description !== (item.description ?? "") ? field.description : null;
 		const draft: TaskDraft = { text: field.text, placement: this.placement(field), ...(!sameNames(field.labels, item.labels.map((l) => l.name)) && { labels: field.labels }), ...(!sameRule(field.repeat, item.repeat) && { repeat: field.repeat }), ...projects, ...(description !== null && { description }) };
 		this.queue(home, { id: this.jobId(), kind: "rename", home, item, draft });
+		const over = field.over;
+		if (over && !this.blank(over.text) && over.text.trim() !== over.was.trim()) this.queue(home, { id: this.jobId(), kind: "retitle", home, key: over.key, text: over.text });
 	}
 
 	/** `#### name` queued where the field stands; always at the top level. */
@@ -1206,6 +1245,17 @@ function refOf(link: string | null, known: readonly ProjectRef[]): ProjectRef | 
 }
 
 /** The renamed task as its field stands: in the place of its result's card, that card's key and id. */
+/**
+ * The small line's field of a step renamed on its folded card: the task the step lies in, with the folded task's title
+ * before it when that is another (as the card's line reads, «Task › Parent», Max, issue #89).
+ */
+function overOf(step: TaskItem): EntryOver | null {
+	const drawn = step.drawnOn;
+	if (!drawn || step.parentKey === null || step.parentText === null) return null;
+	const prefix = samePlace(step.parentKey, drawn.key) ? null : `${drawn.title} ›`;
+	return { key: step.parentKey, prefix, was: step.parentText, text: step.parentText };
+}
+
 function faced(rename: EntryRename): TaskItem {
 	const { item, face } = rename;
 	return face ? { ...item, key: face, id: face.id ?? item.id } : item;

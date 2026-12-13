@@ -1006,6 +1006,14 @@ body.is-phone .tc-quick-field.tc-title-field .markdown-source-view.mod-cm6 > .cm
 :is(.task-calendar, .tc-menu-subtasks) .tc-entry:has(> .tc-desc-field) > .tc-quick-field { background: none; box-shadow: none; }
 :is(.task-calendar, .tc-menu-subtasks) .tc-entry:has(> .tc-desc-field) > .tc-quick-field:not(.tc-desc-field) { min-height: 0; padding-bottom: var(--tc-space-2); }
 :is(.task-calendar, .tc-menu-subtasks) .tc-entry > .tc-quick-field.tc-desc-field { min-height: 0; padding-top: var(--tc-notes-gap); padding-bottom: var(--tc-notes-pad-bottom); font-family: var(--tc-font-desc); font-size: var(--tc-font-desc-peek); line-height: var(--tc-desc-leading); color: var(--tc-desc-ink); }
+/* A folded card's step renamed on it (issue #99): one card, its small line a field over the step's, in the card's small, quieter type. */
+:is(.task-calendar, .tc-menu-subtasks) .tc-entry:has(> .tc-over-line) { border-radius: var(--tc-radius-card); background: var(--tc-card-bg); box-shadow: var(--tc-ring-selected); }
+:is(.task-calendar, .tc-menu-subtasks) .tc-entry[data-priority]:has(> .tc-over-line) { background: var(--tc-priority-fill); }
+:is(.task-calendar, .tc-menu-subtasks) .tc-entry:has(> .tc-over-line) > .tc-quick-field { min-height: 0; padding-top: 0; background: none; box-shadow: none; }
+.tc-over-line { display: flex; align-items: baseline; gap: var(--tc-card-over-gap); min-width: 0; padding: var(--tc-block-pad-top) var(--tc-card-pad-end) 0 var(--tc-card-pad-start); font-size: var(--tc-font-card-over); line-height: var(--tc-leading-card-over); color: var(--tc-muted); }
+[data-priority] > .tc-over-line { color: var(--tc-priority-meta); }
+.tc-over-prefix { flex: none; white-space: nowrap; }
+:is(.task-calendar, .tc-menu-subtasks) .tc-over-line > .tc-quick-field.tc-over-field { flex: 1; min-width: 0; min-height: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; font-size: inherit; line-height: inherit; color: inherit; }
 body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdrop.is-shown) .mobile-toolbar { z-index: var(--tc-layer-editor); }
 .tc-quick-field.tc-title-field .cm-placeholder { color: var(--tc-muted); }
 .tc-quick-field.tc-title-field .cm-cursor { border-left-color: var(--tc-accent); }

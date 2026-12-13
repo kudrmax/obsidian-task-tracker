@@ -119,6 +119,8 @@ class FakeTasks {
 	editAnswer: TaskItem | null = null;
 	/** The renames the view was told of: the text the task had, the text it has now. */
 	readonly renamed: [string, string][] = [];
+	/** The titles written alone (`rename`): a folded card's small line renamed with its step. */
+	readonly retitled: { key: TaskKey; text: string }[] = [];
 
 	entry(): QuickEntrySession {
 		const titles = entryMarks(this.labels);
@@ -140,6 +142,10 @@ class FakeTasks {
 					if (!this.cards.some((c) => c.key === k)) throw new StaleTaskError();
 					this.edits.push({ key: k, draft });
 					return this.editAnswer;
+				},
+				rename: async (k, text) => {
+					this.retitled.push({ key: k, text });
+					return null;
 				},
 				placementOf: () => ({ kind: "now" }),
 				placementOfDay: (date) => (date === DAY ? { kind: "now" } : { kind: "date", date }),
@@ -1166,6 +1172,64 @@ describe("QuickEntrySession", () => {
 			expect(entry.renameSpot({ ...item("A"), slot: SLOT }, false)).toEqual({ kind: "slot", slot: SLOT });
 			expect(entry.renameSpot(item("A"), false)).toBeNull();
 		});
+	});
+});
+
+describe("a folded card's step renamed on it (issue #99)", () => {
+	const root: TaskKey = { section: "now", index: 0, path: [], raw: "Root" };
+	const parent: TaskKey = { section: "now", index: 0, path: [0], raw: "Parent" };
+	const stepKey: TaskKey = { section: "now", index: 0, path: [0, 0], raw: "Step" };
+	/** The step, drawn on Root's folded card, lying under `under` (the folded task itself, or a task deeper down). */
+	function step(under: TaskKey, underText: string): TaskItem {
+		return { ...item("Step"), key: stepKey, isSubtask: true, parentKey: under, parentText: underText, drawnOn: { key: root, slot: null, title: "Root" } };
+	}
+	/** Root's folded card on the day's list, the step's key handed out too so its edit lands. */
+	function opened(renamed: TaskItem): { tasks: FakeTasks; entry: QuickEntrySession } {
+		const tasks = new FakeTasks([]);
+		tasks.cards = [{ key: root, level: 0, group: null }];
+		const entry = tasks.entry();
+		entry.open(entry.renameSpot(renamed, false)!, renamed);
+		tasks.cards = [...tasks.cards, { key: stepKey, level: 1, group: null }];
+		return { tasks, entry };
+	}
+
+	it("the small line is a field: the task the step lies in, the folded task plain before it when that is another", () => {
+		expect(opened(step(root, "Root")).entry.state?.over).toEqual({ prefix: null, text: "Root", line: "Root" });
+		expect(opened(step(parent, "Parent")).entry.state?.over).toEqual({ prefix: "Root ›", text: "Parent", line: "Root › Parent" });
+	});
+
+	it("Enter writes the step and the task over it; a small line unchanged or blank writes the step alone", async () => {
+		const both = opened(step(parent, "Parent"));
+		both.entry.type("Step 2");
+		both.entry.typeOver("Parent 2");
+		expect(both.entry.state?.over?.line).toBe("Root › Parent 2");
+		both.entry.enter();
+		await both.entry.idle();
+		expect(both.tasks.edits.map((e) => e.draft.text)).toEqual(["Step 2"]);
+		expect(both.tasks.retitled).toEqual([{ key: parent, text: "Parent 2" }]);
+		expect(both.entry.state).toBeNull();
+		for (const typed of ["Parent", "  "]) {
+			const alone = opened(step(parent, "Parent"));
+			alone.entry.typeOver(typed);
+			alone.entry.blur();
+			await alone.entry.idle();
+			expect(alone.tasks.edits).toHaveLength(1);
+			expect(alone.tasks.retitled).toEqual([]);
+		}
+	});
+
+	it("Escape writes neither; a task with a card of its own has no small line", async () => {
+		const { tasks, entry } = opened(step(root, "Root"));
+		entry.typeOver("Other");
+		entry.escape();
+		await entry.idle();
+		expect(tasks.retitled).toEqual([]);
+		const own = new FakeTasks([]);
+		own.cards = [{ key: stepKey, level: 0, group: null }];
+		const plain = own.entry();
+		const renamed = step(root, "Root");
+		plain.open(plain.renameSpot(renamed, false)!, renamed);
+		expect(plain.state?.over).toBeNull();
 	});
 });
 

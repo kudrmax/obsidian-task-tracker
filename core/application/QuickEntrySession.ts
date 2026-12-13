@@ -9,7 +9,7 @@ import { type EntryDrawing, type EntryJob, type EntryLook, type EntrySpot, type 
 export { ENTRY_PLACES, type EntryAt, type EntryBarAction, type EntryBarGroup, type EntryDrawing, type EntryProject, type EntrySpot, type EntryState, type ListEntry, type PendingRename, type PendingText, type PlaceChoice, type PlaceMove, type StackAt, type StackEntry } from "./QuickEntry";
 
 /** What the session reads from the service: the marks, the places and the writes. */
-export type QuickEntryTasks = EntryTasks & Pick<TaskService, "createWithId" | "createSection" | "edit"> & Partial<Pick<TaskService, "unfoldAbove">>;
+export type QuickEntryTasks = EntryTasks & Pick<TaskService, "createWithId" | "createSection" | "edit"> & Partial<Pick<TaskService, "unfoldAbove" | "rename">>;
 
 /** What the session reads from the screen, and tells it. */
 export interface QuickEntryView extends EntryLook {
@@ -152,6 +152,11 @@ export class QuickEntrySession {
 		this.entry.typeDescription(text);
 	}
 
+	/** The small line's field typed (a folded card's step renamed on it). */
+	typeOver(text: string): void {
+		this.entry.typeOver(text);
+	}
+
 	indent(delta: 1 | -1): void {
 		this.entry.indent(delta);
 	}
@@ -213,6 +218,9 @@ export class QuickEntrySession {
 				if (now && job.kind === "rename") this.view.renamed?.(job.item, now);
 				return;
 			}
+			case "rename":
+				await this.tasks.rename?.(...call.args);
+				return;
 			case "createSection":
 				await this.tasks.createSection(...call.args);
 				await this.view.fresh();

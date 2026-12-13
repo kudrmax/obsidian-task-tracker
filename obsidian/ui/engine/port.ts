@@ -255,6 +255,11 @@ export interface EntryDraft {
 	readonly section: boolean;
 	/** The rule the task is written with (the bar's Repeat), none without one. */
 	readonly repeat: RepeatRule | null;
+	/**
+	 * A folded card's step renamed on its card (issue #99): its small line is a field too, the task the step lies in, typed
+	 * (`text`) and written with the step's; `prefix`, the folded task's title drawn plain before it. Null or left out: none.
+	 */
+	readonly overLine?: { readonly prefix: string | null; readonly text: string } | null;
 }
 
 /**

@@ -192,14 +192,18 @@ export class CoreEntry {
 		this.field = after ? this.nextOf(field, after) : null;
 		return {
 			write: written ? this.queue.idle().then(() => this.refresh()) : null,
-			face: renamed && pending && written ? this.pendingFace(this.drawing.face(renamed, null), pending.title, before.marks.colors) : null,
+			face: renamed && pending && written ? this.pendingFace(this.drawing.face(renamed, null), pending.title, before.marks.colors, before.over?.line ?? null) : null,
 			next: this.field,
 			draft: after ? this.draftOf(after) : NO_DRAFT,
 		};
 	}
 
-	/** A renamed card as it shows until the write is drawn (F298): its new title, and its title's line with it where it shows no step. */
-	private pendingFace(face: CardFace, title: string, colors: readonly string[]): CardFace {
+	/**
+	 * A renamed card as it shows until the write is drawn (F298): its new title, and its title's line with it where it shows
+	 * no step; a step renamed on its folded card, the card's two lines as typed (`over`, its small line; issue #99).
+	 */
+	private pendingFace(face: CardFace, title: string, colors: readonly string[], over: string | null): CardFace {
+		if (over !== null) return { ...face, title: over, step: title, colors, parts: textParts(title) };
 		return { ...face, title, colors, parts: face.step === null ? textParts(title) : face.parts };
 	}
 
@@ -281,6 +285,7 @@ export class CoreEntry {
 			this.session.openDescription();
 			this.session.typeDescription(draft.descriptionLine);
 		}
+		if (draft.overLine && draft.overLine.text !== state().over?.text) this.session.typeOver(draft.overLine.text);
 		if (draft.section !== (state().section === true) && state().section !== null) this.session.toggleSection();
 		if (!sameRule(draft.repeat, state().repeat)) this.session.setRepeat(draft.repeat);
 	}
@@ -297,7 +302,7 @@ export class CoreEntry {
 	}
 
 	private draftOf(state: EntryState): EntryDraft {
-		return { labels: state.labels, projects: this.projectsOf(state), descriptionLine: state.description, section: state.section === true, repeat: state.repeat };
+		return { labels: state.labels, projects: this.projectsOf(state), descriptionLine: state.description, section: state.section === true, repeat: state.repeat, ...(state.over && { overLine: { prefix: state.over.prefix, text: state.over.text } }) };
 	}
 
 	/** The engine's field for the core's: a list's gap as the card it goes before, a slot as its minute, a stack by its task. */
