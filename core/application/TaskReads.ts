@@ -164,7 +164,7 @@ export class TaskReads {
 		private readonly labelPrefixes = true,
 		/** The assistant serves a model for a task's menu (AI first step); none where left out (the phone's door). */
 		private readonly assistant: () => boolean = () => false,
-		/** Where Discuss in Claude opens Claude Code; null where it runs none (the phone, the phone's door). */
+		/** Where Discuss in Claude opens Claude Code; null where none is offered (the phone's door); on Obsidian's phone it has no folder: only Copy prompt. */
 		private readonly discussHost: () => DiscussHost | null = () => null,
 	) {}
 

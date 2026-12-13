@@ -905,7 +905,7 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	readonly repeat: RepeatRow;
 	/** Delete, offered on every task (null: not offered); it asks first in one task's menu, the bulk menu's Delete N tasks writes at once. */
 	readonly remove: { readonly confirm: boolean } | null;
-	/** The hand-offs to Claude (Discuss in Claude), drawn after the assistant's rows: on the Mac while one of the menu's tasks is open; none where not offered (the phone). */
+	/** The hand-offs to Claude (Discuss in Claude), drawn after the assistant's rows: while one of the menu's tasks is open, on the phone with Copy prompt only (issue #103); none where not offered (the phone's door). */
 	readonly handoffs: readonly MenuHandoff[];
 }
 

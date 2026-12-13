@@ -156,7 +156,7 @@ Claude видит выбранные задачи и их открытые по�
 
 Задачу, которую раз за разом не берёшь или не доделываешь, проще разобрать разговором. **Improve tasks with Claude** открывает такой разговор в Claude Desktop: новую сессию Claude Code в папке волта с готовым запросом про выбранные задачи. Модель в плагине при этом не работает: ни ожидания, ни кольца на «⋯», ни Stop.
 
-1. Плитка **Improve tasks with Claude** (значок искорок) — в меню задачи и в меню выбранных задач (Select tasks), в ряду плиток Claude перед Delete. Она есть и без выбранной модели на странице Settings → Assistant. Только на Mac: на iPhone плитки нет. Задача закрыта (Done, Won't do) — плитки нет; среди выбранных закрытые просто не попадают в запрос.
+1. Плитка **Improve tasks with Claude** (значок искорок) — в меню задачи и в меню выбранных задач (Select tasks), в ряду плиток Claude перед Delete. Она есть и без выбранной модели на странице Settings → Assistant. На iPhone плитка тоже есть, но на её странице только Copy prompt: открыть Claude Code ссылкой с телефона нельзя, а запрос можно вставить в Claude на телефоне. Задача закрыта (Done, Won't do) — плитки нет; среди выбранных закрытые просто не попадают в запрос.
 2. Тап открывает страницу меню, как Reminder: сверху строка назад «Improve tasks with Claude», под ней две строки.
 3. **Open in Claude** — меню закрывается (Select tasks заканчивается), открывается Claude Desktop: он спрашивает, можно ли работать в папке волта, и показывает новую сессию Code с запросом в поле ввода. Отправляет запрос сам Макс (Enter).
 4. **Copy prompt** — меню закрывается, запрос в буфере обмена, окошко «Prompt copied». Это запасной путь, если ссылка не открылась: вставить запрос в сессию Claude в папке волта самому. Если у волта нет папки на диске, на странице только Copy prompt.
@@ -194,7 +194,7 @@ Improve tasks with Claude и Do it in Claude — «передачи в Claude»:
 
 ## На iPhone
 
-В Obsidian на iPhone строк Best task, Find by topic, плиток Improve tasks with Claude, Do it in Claude и AI first step нет, фильтра по теме тоже, и ничего для ассистента не загружается. Страница Settings → Assistant там открывается: под выбором модели написано «Claude works in Obsidian on the Mac.», настроек Claude (модель, путь) нет, а Timeout, промпты, Label и Skip label можно править: они синхронизируются на Mac.
+В Obsidian на iPhone строк Best task, Find by topic, плиток Rephrase, Split into subtasks и AI first step нет (им нужна модель на Mac), фильтра по теме тоже, и ничего для ассистента не загружается. Страница Settings → Assistant там открывается: под выбором модели написано «Claude works in Obsidian on the Mac.», настроек Claude (модель, путь) нет, а Timeout, промпты, Label и Skip label можно править: они синхронизируются на Mac. Плитки Improve tasks with Claude и Do it in Claude на iPhone есть, с одной строкой Copy prompt.
 
 ## Что нужно на Mac
 
