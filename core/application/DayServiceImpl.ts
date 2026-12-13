@@ -115,7 +115,8 @@ export class DayServiceImpl implements DayService {
 	}
 
 	hourLabels(): readonly string[] {
-		return hourLabels(this.boundary());
+		const labels = hourLabels(this.boundary());
+		return [...labels, labels[0]];
 	}
 
 	offset(from: LocalDate, to: LocalDate): number {

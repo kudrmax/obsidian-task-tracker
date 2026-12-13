@@ -119,7 +119,9 @@ public final class Vault: TasksVault, @unchecked Sendable {
             coordinator().coordinate(writingItemAt: file, options: .forMerging, error: &coordination) { url in
                 do {
                     guard try String(contentsOf: url, encoding: .utf8) == old else { return }
-                    try tasks.write(to: url, atomically: true, encoding: .utf8)
+                    // The same text is not written again: Sync takes a file written on a phone that has not yet caught
+                    // up for a change and keeps the stale text as a Conflicted copy (#56).
+                    if tasks != old { try tasks.write(to: url, atomically: true, encoding: .utf8) }
                     own.text = tasks
                     written = true
                 } catch {
@@ -181,6 +183,7 @@ public final class Vault: TasksVault, @unchecked Sendable {
             var failure: Error?
             var coordination: NSError?
             coordinator().coordinate(writingItemAt: file, options: .forReplacing, error: &coordination) { url in
+                if (try? String(contentsOf: url, encoding: .utf8)) == text { return }
                 do { try text.write(to: url, atomically: true, encoding: .utf8) } catch { failure = error }
             }
             if let error = coordination ?? failure { throw error }

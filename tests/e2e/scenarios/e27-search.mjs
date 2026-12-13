@@ -30,6 +30,11 @@ export default {
 		};
 		const searchOpen = () => t.cdp.eval(`!!document.querySelector(".tc-search.is-shown")`);
 		const found = () => t.cdp.eval(`[...document.querySelectorAll(".tc-search .tc-search-results .tc-list-item > *, .tc-search .tc-search-results > .tc-search-empty")].map((e) => e.classList.contains("tc-group-head") ? "## " + e.textContent.trim() : e.querySelector(".tc-card-title")?.textContent ?? e.textContent.trim())`);
+		/**
+		 * The columns in sight, Backlog left out: it is drawn under Inbox in Inbox's own column, and its title stands left of
+		 * Inbox's (Inbox's carries the projects' folder), so the oracle's left-to-right order would put it first (#72).
+		 */
+		const columns = async () => (await t.oracle.columns()).filter((title) => title !== "Backlog");
 		const ringed = () => t.cdp.eval(`[...document.querySelectorAll(".task-calendar .tc-card.is-found, .task-calendar .tc-block-card.is-found")].map((e) => e.querySelector(".tc-card-title").textContent)`);
 
 		if (item === "more") {
@@ -153,7 +158,7 @@ export default {
 			await t.sleep(900);
 			t.expect(!(await searchOpen()), "a pick closes the search");
 			t.expect(JSON.stringify(await ringed()) === JSON.stringify([list[1]]), `the found card wears the ring: ${JSON.stringify(await ringed())}`);
-			t.expect((await t.oracle.columns())[0] === "Inbox", `the screen goes to Inbox: ${JSON.stringify(await t.oracle.columns())}`);
+			t.expect(JSON.stringify(await columns()) === JSON.stringify(["Inbox", "Soon"]), `the screen goes to Inbox: ${JSON.stringify(await t.oracle.columns())}`);
 			await tap({ x: (await t.oracle.rect(".task-calendar")).x, y: (await t.oracle.rect(".task-calendar")).top + 20 });
 			await t.sleep(300);
 			t.expect((await ringed()).length === 0, "a touch of the screen lets the ring go");
@@ -167,7 +172,7 @@ export default {
 		if (!t.expect(doneRow !== null, `«${done}» is found under Done`)) return;
 		await tap(doneRow);
 		await t.sleep(1000);
-		t.expect(JSON.stringify(await t.oracle.columns()) === JSON.stringify(["Done", "Inbox"]), `Done stands left of Inbox: ${JSON.stringify(await t.oracle.columns())}`);
+		t.expect(JSON.stringify(await columns()) === JSON.stringify(["Done", "Inbox"]), `Done stands left of Inbox: ${JSON.stringify(await t.oracle.columns())}`);
 		t.expect((await ringed()).includes(done), `the found card of Done wears the ring: ${JSON.stringify(await ringed())}`);
 		const pill = await t.cdp.eval(`(() => { const wheel = document.querySelector(".task-calendar > .tc-seg"); const pill = wheel.querySelector(".tc-seg-pill").getBoundingClientRect(); return [...wheel.querySelectorAll(".tc-seg-view .tc-seg-icon")].filter((e) => { const r = e.getBoundingClientRect(); const x = r.left + r.width / 2; return x > pill.left && x < pill.right; }).map((e) => e.getAttribute("aria-label")); })()`);
 		t.expect(pill.length === 1, `at Done the wheel's pill narrows to Inbox alone (F257): ${JSON.stringify(pill)}`);
@@ -178,10 +183,10 @@ export default {
 			await t.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
 		}
 		await t.sleep(800);
-		t.expect(JSON.stringify(await t.oracle.columns()) === JSON.stringify(["Inbox", "Soon"]), `a swipe on leaves Done for Inbox: ${JSON.stringify(await t.oracle.columns())}`);
+		t.expect(JSON.stringify(await columns()) === JSON.stringify(["Inbox", "Soon"]), `a swipe on leaves Done for Inbox: ${JSON.stringify(await t.oracle.columns())}`);
 		if (t.platform === "phone") await t.input.swipe({ x: view.x - 120, y: view.y }, { x: view.x + 100, y: view.y }, { steps: 8 });
 		else await t.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowLeft", code: "ArrowLeft", windowsVirtualKeyCode: 37 });
 		await t.sleep(800);
-		t.expect(JSON.stringify(await t.oracle.columns()) === JSON.stringify(["Inbox", "Soon"]), `Done is gone until the next search: ${JSON.stringify(await t.oracle.columns())}`);
+		t.expect(JSON.stringify(await columns()) === JSON.stringify(["Inbox", "Soon"]), `Done is gone until the next search: ${JSON.stringify(await t.oracle.columns())}`);
 	},
 };
