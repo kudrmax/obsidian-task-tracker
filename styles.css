@@ -1580,7 +1580,9 @@ body.is-mobile .task-calendar > button.tc-view-btn { left: calc(var(--tc-foot-mi
 .tc-list-item { display: flow-root; padding-bottom: var(--tc-card-gap); }
 /* A row leaving (Decision 132): it fades where it stands and takes no press. */
 .task-calendar .is-leaving { pointer-events: none; }
-.tc-list-item > .tc-group-head, .tc-list-item > .tc-drag-source > .tc-group-head, .tc-list-item > .tc-group-slot { margin-top: var(--tc-section-gap); }
+.tc-list-item > .tc-group-head, .tc-list-item > .tc-group-slot { margin-top: var(--tc-section-gap); }
+/* The room above a section's header (#57): the list's free room, out of the header's press; a double click there types a new task in the part above it. */
+.tc-section-gap { height: var(--tc-section-gap); }
 /* A filtered list with nothing in it (F64): a dashed plate where its first card would stand, saying so. */
 .tc-group-empty { flex-shrink: 0; height: var(--tc-card-h); box-sizing: border-box; overflow: hidden; border: var(--tc-hairline) dashed var(--tc-dash); border-radius: var(--tc-radius-card); background: var(--tc-bg); padding: 0 var(--tc-card-pad-end) 0 var(--tc-card-pad-start); display: flex; align-items: center; white-space: nowrap; font-size: var(--tc-font-body); color: var(--tc-muted); cursor: pointer; }
 /* A section renamed where its header stands (F62): the field takes the header's height and place, so nothing under it moves. */

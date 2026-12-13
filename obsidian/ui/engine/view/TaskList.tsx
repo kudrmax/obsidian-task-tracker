@@ -149,8 +149,17 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 			ref={setRoom}
 			data-list={list}
 			onPointerDown={(event) => void (mouse.current = event.pointerType === "mouse")}
-			/** A mouse's double click on the list's free room, between or under the cards, opens a new task at its end (F67); a card, a header or a field keeps its own. */
-			onDoubleClick={(event) => mouse.current && !(event.target as Element).closest(".tc-drag-source, .tc-group-head, .tc-quick-row") && api.getState().openAtEnd(list)}
+			/**
+			 * A mouse's double click on the list's free room, between or under the cards, opens a new task at its end (F67); the
+			 * room above a section's header, where the port puts it there (#57); a card, a header or a field keeps its own.
+			 */
+			onDoubleClick={(event) => {
+				const target = event.target as Element;
+				if (!mouse.current || target.closest(".tc-drag-source, .tc-group-head, .tc-quick-row")) return;
+				const above = target.closest<HTMLElement>(".tc-section-gap")?.dataset.section;
+				if (above === undefined) api.getState().openAtEnd(list);
+				else api.getState().openAbove(list, above);
+			}}
 		>
 			{plate !== null && drawn.length === 0 ? (
 				/** A filtered list with nothing in it says so (F64); a tap types a new task at its end. */
@@ -231,7 +240,10 @@ function SectionHead({ row }: { readonly row: SectionRow }) {
 				<ObsidianEditor text={row.title} className="tc-quick-field tc-title-field is-section tc-section-name" placeholder="Section name" onEnter={(text) => api.getState().endSectionName("enter", text)} onEscape={() => api.getState().endSectionName("escape", "")} onLeave={(_, text) => api.getState().endSectionName("blur", text())} />
 			</div>
 		);
+	/** The room above the header is the list's free room, out of the header's press (#57): only the header itself opens its menu. */
 	return (
+		<>
+		<div className="tc-section-gap" data-section={row.section} />
 		<SortableRow id={row.id} lifts={row.reorder} onTap={row.menu ? (target) => openSectionMenu(list, row.id, pressedIn(target, ".tc-group-head")) : undefined}>
 			<div className={`tc-group-head${row.ungrouped ? " is-ungrouped" : ""}`}>
 				<span className="tc-group-name">{row.title}</span>
@@ -246,6 +258,7 @@ function SectionHead({ row }: { readonly row: SectionRow }) {
 				</div>
 			)}
 		</SortableRow>
+		</>
 	);
 }
 

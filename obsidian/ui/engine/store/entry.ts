@@ -75,6 +75,8 @@ export interface EntryActions {
 	plusTap(shown: readonly ListId[]): void;
 	/** A mouse's double click on a list's free room: a new task's field at the list's end (F67, `docs/plugin/tasks.md`). */
 	openAtEnd(list: ShownList): void;
+	/** A mouse's double click on the free room above section `section`'s header: a new task's field where the port puts it (issue #57). */
+	openAbove(list: ShownList, section: string): void;
 	/** The field one level deeper (1) or shallower (-1), as Tab and Shift+Tab do. */
 	indentEntry(by: -1 | 1): void;
 	/**
@@ -179,6 +181,10 @@ export function entrySlice(kit: Kit<EntryPort & MenuPort & Pick<ScreenRules, "pl
 		},
 		openAtEnd(list) {
 			const at = port.listEnd(list, get().dayOffset);
+			if (at) get().openEntry(at);
+		},
+		openAbove(list, section) {
+			const at = port.aboveSection(list, get().dayOffset, section);
 			if (at) get().openEntry(at);
 		},
 		indentEntry(by) {
