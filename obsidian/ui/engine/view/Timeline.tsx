@@ -61,11 +61,12 @@ export const Timeline = memo(function Timeline() {
 	const ids = useMemo(() => drawn.map(({ block }) => block.id), [drawn]);
 	const room = useRef<HTMLDivElement | null>(null);
 	const foot = useRef<HTMLDivElement | null>(null);
+	const fitFoot = useRef<HTMLDivElement | null>(null);
 	/** The start a task's top `y` pixels under the day's top takes. */
 	const minuteAt = useCallback((y: number) => scale.start(y), [scale]);
 	const drop = useCalendarDrop(minuteAt);
 	const slot = useNewSlot();
-	const measure = useCalendarZoom(room, foot, scale, zoomMost, setMeasured);
+	const measure = useCalendarZoom(room, foot, fitFoot, scale, zoomMost, setMeasured);
 	const setRoom = useCallback(
 		(element: HTMLDivElement | null) => {
 			room.current = element;
@@ -109,8 +110,9 @@ export const Timeline = memo(function Timeline() {
 	return (
 		<CalendarBlocks ids={ids}>
 			<AllDayBand days={change ? [[change.from, outOffset], [change.to, inOffset]] : [[shownDay, null]]} turn={turn} />
-			<div className="tc-timeline" data-timeline="" data-hour-px={scale.hourPx} data-step={scale.step} style={{ [PROPERTY.allDayExtraRows]: String(Math.max(0, day.allDay.length - 1)) } as CSSProperties} ref={setRoom}>
+			<div className={`tc-timeline${measured && scale.hourPx <= measured.fit ? " is-whole-day" : ""}`} data-timeline="" data-hour-px={scale.hourPx} data-step={scale.step} style={{ [PROPERTY.allDayExtraRows]: String(Math.max(0, day.allDay.length - 1)) } as CSSProperties} ref={setRoom}>
 				<div className="tc-foot-probe" ref={foot} />
+				<div className="tc-foot-probe is-fit" ref={fitFoot} />
 				<div className="tc-canvas" style={canvas} ref={setCanvas} {...slot.listeners}>
 					{day.hours.map((label, hour) => (
 						<div key={label} className="tc-hour-mark">
