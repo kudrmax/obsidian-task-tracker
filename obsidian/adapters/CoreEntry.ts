@@ -41,6 +41,8 @@ export class CoreEntry {
 	private readonly session: QuickEntrySession;
 	/** The engine's field the live session stands at; null while none is open. */
 	private field: EntryField | null = null;
+	/** A step renamed on its folded task's card or block: the card's id, which the field carries, to the step's own (issue #99). */
+	private readonly stepsOn = new Map<string, string>();
 	private pushed = 0;
 
 	constructor(
@@ -110,7 +112,10 @@ export class CoreEntry {
 		if (!spot) throw new Error(`no place to rename ${id}`);
 		asked.open(spot, item);
 		const state = asked.state!;
-		return { field: this.fieldOf(state, dayOffset), draft: this.draftOf(state), text: state.text };
+		const field = this.fieldOf(state, dayOffset);
+		if (field.renaming !== null && field.renaming !== id) this.stepsOn.set(field.renaming, id);
+		else if (field.renaming !== null) this.stepsOn.delete(field.renaming);
+		return { field, draft: this.draftOf(state), text: state.text };
 	}
 
 	/** The screen let `field` go without a commit: its live session ends as Escape ends it. A field already followed by another (a commit's next) is no longer live, and ending it ends nothing. */
@@ -268,7 +273,7 @@ export class CoreEntry {
 
 	/** A rename's field at its own card, moved where the bar's place sends it. */
 	private openRename(field: EntryField): void {
-		const item = this.item(field.renaming!);
+		const item = this.item(this.stepsOn.get(field.renaming!) ?? field.renaming!);
 		const spot = this.session.renameSpot(item, field.stack);
 		if (!spot) throw new Error(`no place to rename ${item.id}`);
 		this.session.open(spot, item);

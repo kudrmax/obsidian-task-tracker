@@ -164,7 +164,9 @@ export function menuSlice(kit: Kit<MenuPort & EntryPort & ScreenReads>, repeat: 
 		startRename() {
 			const layer = menuNow();
 			if (!layer) return;
-			const { field, draft, text } = port.rename(layer.id, layer.from, get().dayOffset);
+			/** A folded card's menu renames the step it shows, on the card, both its lines fields (Max, issue #99). */
+			const renamed = layer.model.kind === "task" ? (layer.model.shown ?? layer.id) : layer.id;
+			const { field, draft, text } = port.rename(renamed, layer.from, get().dayOffset);
 			set({ entry: field, draft, entryText: text, entrySeq: get().entrySeq + 1, ...(field.stack ? restating({ ...layer, asking: null }) : shutting("menu")) });
 		},
 		renameOnDoubleClick() {
