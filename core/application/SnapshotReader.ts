@@ -1,5 +1,5 @@
 import type { LocalDate, Slot } from "../domain/Task";
-import type { CarryState, ColumnList, ViewChoice, DropColumn, GroupedList, GroupName, GroupPlace, DroppedTask, DropOrigin, DropPreview, DropTo, MenuFrom, ProjectsNodeId, ScreenReader, ScreenView, TaskItem, TaskMenuModel } from "./contracts";
+import type { CarryState, ColumnList, ViewChoice, DropColumn, GroupedList, GroupName, GroupPlace, DroppedTask, DropOrigin, DropPreview, DropTo, MenuFrom, ProjectsNodeId, ScreenReader, ScreenView, TaskItem, TaskMenuModel, TaskNotesAbove } from "./contracts";
 import type { TaskMenuActionId } from "./taskActions";
 import type { Read, TaskReads } from "./TaskReads";
 import type { TaskWrites } from "./TaskWrites";
@@ -60,18 +60,31 @@ export class SnapshotReader implements ScreenReader {
 		if (!item) return null;
 		const screen = this.screen(day);
 		const model = this.reads.menu(item, from, { today: this.reads.today(), day, offer: screen.offer, projects: screen.projectTree });
-		return { ...model, parents: this.parentsOf(model.statusTasks[0] ?? item) };
+		const shown = model.statusTasks[0] ?? item;
+		return { ...model, parents: this.parentsOf(shown).map((parent) => ({ id: parent.id, title: parent.title })), parentNotes: this.notesOf(shown) };
+	}
+
+	notesAbove(id: string): readonly TaskNotesAbove[] {
+		const item = this.item(id);
+		return item ? this.notesOf(item) : [];
+	}
+
+	/** The tasks above `item` with a description, its parent first (`notesAbove`). */
+	private notesOf(item: TaskItem): readonly TaskNotesAbove[] {
+		return this.parentsOf(item)
+			.reverse()
+			.flatMap((parent) => (parent.description === null ? [] : [{ id: parent.id, title: parent.title, description: parent.description }]));
 	}
 
 	/** The tasks above `item`, from its top task down to its parent (`TaskMenuModel.parents`). */
-	private parentsOf(item: TaskItem): TaskMenuModel<TaskMenuActionId>["parents"] {
+	private parentsOf(item: TaskItem): TaskItem[] {
 		if (item.key.path.length === 0) return [];
 		this.items ??= this.answer(this.reads.itemsRead(this.filter));
 		const all = [...this.items.values()];
 		return item.key.path.flatMap((_, depth) => {
 			const path = item.key.path.slice(0, depth);
 			const parent = all.find((each) => each.key.section === item.key.section && each.key.index === item.key.index && each.key.path.length === depth && each.key.path.every((n, i) => n === path[i]));
-			return parent ? [{ id: parent.id, title: parent.title }] : [];
+			return parent ? [parent] : [];
 		});
 	}
 

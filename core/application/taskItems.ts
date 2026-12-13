@@ -1,5 +1,5 @@
 import { canPostpone, canRemoveDue, dayOfTask } from "../domain/Days";
-import { descriptionMarkdown } from "../domain/description";
+import { descriptionLines, descriptionMarkdown } from "../domain/description";
 import { type LabelLevel, prefixedTitle } from "../domain/Label";
 import { DayBoundary } from "../domain/DayBoundary";
 import { dayOf, hasOpenSubtask } from "../domain/operations";
@@ -74,8 +74,15 @@ export function ownCard(item: OwnTask): TaskCard {
  * The card of a task: a folded task's next step under its own title, small, with the step's marks and `colors`, the
  * task's and the step's together; any other task's own title (Max, issue #71: a folded card is the step he looks at).
  */
-function cardOf(item: OwnTask, step: TaskItem | null, colors: TaskCard["colors"], worn: readonly LabelLevel[], over: string | null): TaskCard {
-	return step ? { ...withPrefixes({ ...step, labels: worn }), over, step, ...marksOf(step), colors } : ownCard(item);
+function cardOf(item: OwnTask, step: TaskItem | null, colors: TaskCard["colors"], worn: readonly LabelLevel[], over: string | null, chainNotes: boolean): TaskCard {
+	return step ? { ...withPrefixes({ ...step, labels: worn }), over, step, ...marksOf(step), hasDescription: step.description !== null || chainNotes, colors } : ownCard(item);
+}
+
+/** Whether the folded task or a task between it and its step has a description (Max, issue #100: the card's mark says the chain has notes). */
+function chainHasNotes(at: TaskEntry, step: TaskEntry): boolean {
+	const chain: TaskEntry[] = [];
+	for (let parent = parentOf(at, step); parent && parent !== at; parent = parentOf(at, parent)) chain.push(parent);
+	return [at, ...chain].some((entry) => descriptionLines(entry).length > 0);
 }
 
 /**
@@ -163,7 +170,7 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 			toList: entry.path.length === 0 && entry.section !== "done" && entry.task.slot === null,
 			annotate: open,
 		},
-		card: cardOf(own, step, cardColors, worn, shown && overOf(own.title, entry, shown)),
+		card: cardOf(own, step, cardColors, worn, shown && overOf(own.title, entry, shown), shown !== null && chainHasNotes(entry, shown)),
 		block: blockOf(own, step, worn),
 		firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own), colors },
 		drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,

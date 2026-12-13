@@ -2,7 +2,7 @@ import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } 
 import type { IconName } from "../../shared/icons";
 import { MenuLayer, secondaryClick, useMenuFrom } from "../layers/Layers";
 import { monthGrid, monthOf, monthTitle } from "../layout/month";
-import type { ListPlaceId, MenuAction, MenuActionGroup, MenuHandoffRow, MenuStatusId, ReminderKind, RepeatChange, TaskMenuActionId, TaskMenuModel } from "../port";
+import type { ListPlaceId, MenuAction, MenuActionGroup, MenuHandoffRow, MenuStatusId, ParentNotes, ReminderKind, RepeatChange, TaskMenuActionId, TaskMenuModel } from "../port";
 import { type Asking, type BlockLook, layerOf, type Menu, useScreen, useScreenApi } from "../store";
 import { CardFace, type OnLink } from "./Card";
 import { useHost } from "./host";
@@ -10,6 +10,7 @@ import { Icon } from "./Icon";
 import { Row, RowGroup } from "./MenuRows";
 import { isIconName } from "../../shared/icons";
 import { MovingRow, MovingRows } from "./MovingRow";
+import { ParentNotesList } from "./ParentNotes";
 import { NewProjectRow, ProjectNameField, ProjectRows } from "./Projects";
 import { EntryField } from "./QuickAdd";
 import { RepeatPanel } from "./Repeat";
@@ -185,7 +186,7 @@ export const TaskMenu = memo(function TaskMenu() {
 					) : (
 						<>
 							{model.kind === "task" && !shown.layer.stack && typing === null && model.parents.length > 0 ? <MenuPath parents={model.parents} /> : null}
-							<MenuCopy id={shown.layer.stack?.of ?? shown.layer.id} look={shown.layer.at.look} notes={model.kind === "task" && !shown.layer.stack && typing === null ? model.peek : null} notesOf={model.kind === "task" ? model.peekTask : null} />
+							<MenuCopy id={shown.layer.stack?.of ?? shown.layer.id} look={shown.layer.at.look} notes={model.kind === "task" && !shown.layer.stack && typing === null ? model.peek : null} notesOf={model.kind === "task" ? model.peekTask : null} parents={model.kind === "task" && !shown.layer.stack && typing === null ? model.parentNotes : NO_PARENTS} />
 						</>
 					)}
 					{shown.layer.stack ? (
@@ -444,9 +445,10 @@ export function MonthGrid({ today, picked, first, onPick }: { readonly today: st
 /**
  * The copy of what was pressed over the backdrop, unchanged but for its whole title (the design's «Полная карточка»): a
  * list's card, a calendar's block in its look there, or an event (F90). A task's notes stand in it under the title, in
- * Obsidian's own markdown as on the full screen, the copy as wide as the menu (Decision 124, Max's variant 2).
+ * Obsidian's own markdown as on the full screen, the copy as wide as the menu (Decision 124, Max's variant 2); under them
+ * the notes of the tasks above it, each signed (Max, issue #100).
  */
-function MenuCopy({ id, look, notes, notesOf }: { readonly id: string; readonly look: BlockLook | null; readonly notes: string | null; readonly notesOf: string | null }) {
+function MenuCopy({ id, look, notes, notesOf, parents }: { readonly id: string; readonly look: BlockLook | null; readonly notes: string | null; readonly notesOf: string | null; readonly parents: readonly ParentNotes[] }) {
 	const api = useScreenApi();
 	const { notes: vault, win } = useHost();
 	/** A link of the title tapped (F78): the menu closes, a note opens in a new tab, an address in the browser. */
@@ -471,20 +473,30 @@ function MenuCopy({ id, look, notes, notesOf }: { readonly id: string; readonly 
 			</div>
 		);
 	if (!face) return null;
+	const hasNotes = notes !== null || parents.length > 0;
+	const allNotes = (
+		<>
+			{notes ? <CopyNotes text={notes} of={notesOf} /> : null}
+			<ParentNotesList parents={parents} onLink={() => api.getState().closeLayer()} />
+		</>
+	);
 	if (block)
 		return (
-			<div className={`tc-lifted is-block is-whole${notes ? " has-notes" : ""}`} data-lifted={id}>
+			<div className={`tc-lifted is-block is-whole${hasNotes ? " has-notes" : ""}`} data-lifted={id}>
 				<CardFace face={face} block={look ?? { corner: null, pill: null, clock: block.clock }} onLink={onLink} className={`tc-block-card${selected ? " is-selected" : ""}`}>
-					{notes ? <CopyNotes text={notes} of={notesOf} /> : null}
+					{allNotes}
 				</CardFace>
 			</div>
 		);
 	return (
-		<CardFace face={face} onLink={onLink} className={`tc-lifted is-whole${notes ? " has-notes" : ""}`} data-lifted={id}>
-			{notes ? <CopyNotes text={notes} of={notesOf} /> : null}
+		<CardFace face={face} onLink={onLink} className={`tc-lifted is-whole${hasNotes ? " has-notes" : ""}`} data-lifted={id}>
+			{allNotes}
 		</CardFace>
 	);
 }
+
+/** No notes above: the copy of a stacked or typed-in task draws none of its parents'. */
+const NO_PARENTS: readonly ParentNotes[] = [];
 
 /** The tasks above the one the menu shows, over its copy (Max, issue #89): a tap on one opens it full screen, its own menu one «⋯» away. */
 function MenuPath({ parents }: { readonly parents: readonly { readonly id: string; readonly title: string }[] }) {
