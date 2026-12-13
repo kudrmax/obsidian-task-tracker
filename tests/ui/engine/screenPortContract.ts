@@ -35,7 +35,7 @@ export function describeScreenPort(name: string, make: PortMaker): void {
 				expect(typeof data.lists[list].title).toBe("string");
 				for (const row of data.lists[list].rows) if (row.kind === "task") expect(data.cards[row.id]?.id).toBe(row.id);
 			}
-			expect(data.day.hours).toHaveLength(24);
+			expect(data.day.hours).toHaveLength(25);
 			expect(data.day.isToday).toBe(true);
 			for (const block of data.day.blocks) expect(data.cards[block.id]?.id).toBe(block.id);
 			expect(port.read(1).day.isToday).toBe(false);

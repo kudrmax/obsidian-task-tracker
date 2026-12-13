@@ -441,6 +441,7 @@ body {
 	--tc-tile-words-pad: calc((var(--tc-menu-tile-h) - var(--tc-menu-tile-icon) - var(--tc-space-6) - var(--tc-tile-leading)) / 2);
 	/* The hidden copy a tile label is measured by, at this share of its size (short enough to fit any tile), and a container's whole width. */
 	--tc-tile-probe-scale: 0.25;
+	--tc-tile-lines: 2;
 	--tc-cq-whole: 100cqi;
 	--tc-weight-menu-tile: 500;
 	/* A label too long for its tile fades out from here to the tile's edge padding. */
@@ -1628,6 +1629,8 @@ body.theme-light .task-calendar :is(.tc-event, .tc-allday) { --tc-event-bg: var(
 .tc-reveal { position: absolute; top: var(--tc-y); left: 0; width: 0; height: 0; pointer-events: none; scroll-margin-top: var(--tc-anchor-offset); }
 /* The room under the day kept for the screen's foot, as tall as the room's own padding there: the calendar measures what a person sees by it. */
 .tc-foot-probe { position: absolute; top: 0; left: 0; width: 0; height: var(--tc-foot-fade-day); visibility: hidden; pointer-events: none; }
+/* How far the all-day rows past the first push the room down: the whole day fits the room as if they were not there, so the scale stays as the days turn (#60). */
+.tc-rows-probe { position: absolute; top: 0; left: 0; width: 0; height: calc(var(--tc-allday-extra-rows) * (var(--tc-allday-h) + var(--tc-allday-gap))); visibility: hidden; pointer-events: none; }
 /* A selected task's dots, pinned on it over every layer (the menu's backdrop too). */
 .tc-pinned { z-index: var(--tc-layer-pinned); }
 .tc-pinned.is-hidden { visibility: hidden; }
@@ -1677,13 +1680,13 @@ body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-car
 @keyframes tc-menu-panel-in { from { opacity: 0; transform: translate3d(0, calc(-1 * var(--tc-menu-rise)), 0) scale(var(--tc-menu-scale)); } }
 .tc-menu-block { position: fixed; z-index: var(--tc-layer-panel); width: max-content; max-width: calc(100% - 2 * var(--tc-whole-margin)); display: flex; flex-direction: column; align-items: flex-start; gap: var(--tc-menu-gap); outline: none; transform: translate3d(0, var(--tc-menu-lift), 0); transition: transform var(--tc-duration-collapse) var(--tc-ease-out); }
 /* Opening runs from the lowered state whatever stood before (a keyframe, not a transition: the block is placed and shown in one frame). */
-/* The lift is the long way of the two (up to a screen): the slide's time and the fly's curve, easing in and settling softly. */
-.tc-level.tc-menu-layer.is-shown .tc-menu-block { transform: none; animation: tc-menu-lift-in var(--tc-duration-slide) var(--tc-ease-fly) backwards; transition: top var(--tc-duration-slide) var(--tc-ease-fly); }
+/* Every move of the menu runs on the layer's own open time and curve, the panel's (Decision 205, issue #43): no long tail, all together. */
+.tc-level.tc-menu-layer.is-shown .tc-menu-block { transform: none; animation: tc-menu-lift-in var(--tc-duration-menu) var(--tc-ease-out) backwards; transition: top var(--tc-duration-menu) var(--tc-ease-out); }
 .tc-menu-block > .tc-menu-over { position: relative; max-width: 100%; }
 .tc-menu-block { pointer-events: none; }
 .tc-menu-block > :is(.tc-menu-over, .tc-panel) { pointer-events: auto; }
 .tc-menu-block > .tc-panel.is-menu { position: relative; top: auto; flex-shrink: 0; outline: none; }
-.tc-menu-block > .tc-panel.is-menu.is-shown { animation: tc-menu-panel-in var(--tc-duration-menu) var(--tc-ease-out) backwards; transition: height var(--tc-duration-slide) var(--tc-ease-fly); }
+.tc-menu-block > .tc-panel.is-menu.is-shown { animation: tc-menu-panel-in var(--tc-duration-menu) var(--tc-ease-out) backwards; transition: height var(--tc-duration-menu) var(--tc-ease-out); }
 .tc-menu-block > .tc-panel.is-empty { display: none; }
 /*
  * A task's notes in the menu's copy (Decision 124, Max's variant 2): under the title, in Obsidian's markdown as on the full
@@ -1699,7 +1702,7 @@ body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-car
 .tc-menu-over > .tc-lifted.has-notes { flex-wrap: wrap; padding-bottom: var(--tc-notes-pad-bottom); }
 .tc-menu-over > .tc-lifted.has-notes .tc-block-card { flex-wrap: wrap; padding-bottom: var(--tc-notes-pad-bottom); }
 .tc-copy-notes { flex: 0 0 100%; min-width: 0; display: grid; grid-template-rows: 1fr; margin-top: var(--tc-notes-gap); }
-.tc-level.tc-menu-layer.is-shown .tc-copy-notes { animation: tc-notes-unfold var(--tc-duration-slide) var(--tc-ease-fly) backwards; }
+.tc-level.tc-menu-layer.is-shown .tc-copy-notes { animation: tc-notes-unfold var(--tc-duration-menu) var(--tc-ease-out) backwards; }
 .tc-copy-notes > .tc-notes { min-height: 0; max-height: var(--tc-desc-peek-max); overflow: hidden; pointer-events: auto; animation-name: tc-cut-peek; animation-fill-mode: both; animation-timeline: scroll(self block); }
 .tc-notes { --font-text-size: var(--tc-font-desc-peek); font-size: var(--tc-font-desc-peek); }
 /* The notes of the tasks above the one shown (Max, issue #100): each under its task's title with its own Edit, in the menu's copy and on the full screen; open on the desktop, folded to a line on the phone until tapped. */
@@ -1748,8 +1751,10 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 .tc-tile-fit > .tc-tile-probe { flex: none; visibility: hidden; white-space: nowrap; font-size: calc(var(--tc-tile-font) * var(--tc-tile-probe-scale)); font-weight: var(--tc-weight-menu-tile); }
 .tc-tile-fit > .tc-tile-room > .tc-menu-tile-label { --tc-fit-left: var(--tc-cq-whole); display: block; width: var(--tc-fit-whole); padding: 0; overflow: visible; line-height: var(--tc-tile-leading); animation: none; font-size: min(var(--tc-tile-font), calc(var(--tc-tile-font) * var(--tc-tile-probe-scale) * tan(atan2(var(--tc-fit-whole), var(--tc-fit-whole) - var(--tc-fit-left))))); }
 /* Tiles whose names break between words (the place tiles): the icon stands where a one-line tile centres it, a second line makes the row taller. */
-.tc-panel .tc-menu-tiles.is-words button.tc-menu-tile { height: auto; min-height: var(--tc-menu-tile-h); justify-content: flex-start; padding-top: var(--tc-tile-words-pad); padding-bottom: var(--tc-tile-words-pad); }
+.tc-panel .tc-menu-tiles:is(.is-words, .is-clamp) button.tc-menu-tile { height: auto; min-height: var(--tc-menu-tile-h); justify-content: flex-start; padding-top: var(--tc-tile-words-pad); padding-bottom: var(--tc-tile-words-pad); }
 .tc-menu-tiles.is-words .tc-tile-fit > .tc-tile-room > .tc-menu-tile-label { white-space: normal; text-wrap: balance; overflow-wrap: normal; }
+/* A label's name (#67): at the tile's own size, broken by its language (`lang`), two lines at most, then an ellipsis. */
+:is(.tc-menu-layer, .tc-quick-panel) .tc-menu-tiles.is-clamp .tc-menu-tile-label.is-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--tc-tile-lines); line-clamp: var(--tc-tile-lines); padding: 0 var(--tc-tile-room); overflow: hidden; white-space: normal; text-wrap: balance; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; line-height: var(--tc-tile-leading); animation: none; }
 /* Edit's tiles are the smaller ones (Max's menu, 2026-11-20): a lower tile, a smaller icon and label. */
 .tc-panel .tc-menu-tiles.is-edit button.tc-menu-tile { height: var(--tc-menu-tile-h-small); gap: var(--tc-space-4); }
 .tc-menu-tiles.is-edit .tc-menu-tile > svg { width: var(--tc-menu-tile-icon-small); height: var(--tc-menu-tile-icon-small); }

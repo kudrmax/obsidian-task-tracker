@@ -8,6 +8,8 @@ export class FakeVault {
 	created: string[] = [];
 	reads = 0;
 	cachedReads = 0;
+	/** Files written, in order. */
+	written: string[] = [];
 	private readonly listeners = new Map<EventRef, { name: VaultEvent; callback: FileListener }>();
 
 	getFiles(): TFile[] {
@@ -31,6 +33,7 @@ export class FakeVault {
 	async process(file: TFile, fn: (data: string) => string): Promise<string> {
 		const next = fn(this.files.get(file.path)!);
 		this.files.set(file.path, next);
+		this.written.push(file.path);
 		return next;
 	}
 

@@ -9599,7 +9599,8 @@ var DayServiceImpl = class {
     return clockOf(this.boundary(), minute);
   }
   hourLabels() {
-    return hourLabels(this.boundary());
+    const labels = hourLabels(this.boundary());
+    return [...labels, labels[0]];
   }
   offset(from, to) {
     return daysBetween(from, to);

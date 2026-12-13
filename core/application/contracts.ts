@@ -2100,7 +2100,7 @@ export interface DayService {
 	firstDueDay(): LocalDate;
 	/** The clock `minute` minutes after the day's start, by the hour the day starts at: `"14:15"`; past midnight from `"00:00"`. */
 	clockAt(minute: number): string;
-	/** The labels of the timeline's hour lines, from the hour the day starts at: `"05"`, `"06"`, …, `"04"`. */
+	/** The labels of the timeline's hour lines, from the hour the day starts at to the same hour closing it: `"05"`, `"06"`, …, `"04"`, `"05"` (25). */
 	hourLabels(): readonly string[];
 	/** Whole days from `from` to `to`, negative for an earlier `to`: `offset("2026-11-05", "2026-11-08")` → 3. */
 	offset(from: LocalDate, to: LocalDate): number;

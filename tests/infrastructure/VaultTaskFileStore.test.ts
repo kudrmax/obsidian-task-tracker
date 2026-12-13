@@ -33,6 +33,21 @@ describe("VaultTaskFileStore", () => {
 		expect(vault.files.get("TODOs Tasks.md")).toBe("## Now\n- [ ] A\n");
 	});
 
+	it("leaves the file unwritten when the text stays the same (#56)", async () => {
+		const { vault, store } = setup();
+		vault.files.set("TODOs Tasks.md", "## Now\n");
+		await store.write((text) => text);
+		expect(vault.written).toEqual([]);
+		await store.write((text) => text + "- [ ] A\n");
+		expect(vault.written).toEqual(["TODOs Tasks.md"]);
+	});
+
+	it("passes on an error thrown by the change", async () => {
+		const { vault, store } = setup();
+		vault.files.set("TODOs Tasks.md", "## Now\n");
+		await expect(store.write(() => { throw new Error("boom"); })).rejects.toThrow("boom");
+	});
+
 	it("write on a missing file throws TasksFileMissingError with the path", async () => {
 		const { store } = setup("x/y.md");
 		await expect(store.write((t) => t)).rejects.toMatchObject({ name: "TasksFileMissingError", path: "x/y.md" });

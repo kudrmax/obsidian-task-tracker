@@ -267,7 +267,7 @@ export function taskGroups(layer: Menu, typing: boolean, model: TaskMenuModel, s
 				else groups.push(<TileGroup key={group} kind={actions.length > 3 ? "is-status is-four" : "is-status"} rows={[actions.flatMap(tile)]} />);
 				break;
 			case "labels":
-				groups.push(<TileGroup key={group} kind="is-label" rows={tileRows(model.labels.map((label) => ({ label: label.title, icon: "label" as const, color: label.color, on: label.on, disabled: actions[0]?.disabled, onPick: () => steps.actHere({ kind: "label", name: label.name }) })))} />);
+				groups.push(<TileGroup key={group} kind="is-label" clamp rows={tileRows(model.labels.map((label) => ({ label: label.title, icon: "label" as const, color: label.color, on: label.on, disabled: actions[0]?.disabled, onPick: () => steps.actHere({ kind: "label", name: label.name }) })))} />);
 				break;
 			case "copy":
 				/** The copy stands over the whole panel (Decision 120): its place among the groups draws nothing. */
@@ -310,7 +310,8 @@ export function taskGroups(layer: Menu, typing: boolean, model: TaskMenuModel, s
  * border): a label too long for its tile is drawn smaller until it fits, never cut. The stylesheet measures it (`tc-tile-fit`,
  * a hidden copy at a known fraction of the size and container units), so no size is read from the page.
  */
-function TileLabel({ text, words }: { readonly text: string; readonly words: boolean }) {
+function TileLabel({ text, words, clamp }: { readonly text: string; readonly words: boolean; readonly clamp: boolean }) {
+	if (clamp) return <ClampedLabel text={text} />;
 	const measured = words ? text.split(" ").reduce((long, word) => (word.length > long.length ? word : long), "") : text;
 	return (
 		<span className="tc-tile-fit">
@@ -321,6 +322,20 @@ function TileLabel({ text, words }: { readonly text: string; readonly words: boo
 		</span>
 	);
 }
+
+/**
+ * A tile's label at the tile's own size, never drawn smaller (Max, #67: the labels' long names shrank to unreadable): it
+ * breaks between words and, by its language, inside a long word, takes at most two lines and ends in an ellipsis past them.
+ */
+function ClampedLabel({ text }: { readonly text: string }) {
+	return (
+		<span className="tc-menu-tile-label is-clamp" lang={CYRILLIC.test(text) ? "ru" : "en"}>
+			{text}
+		</span>
+	);
+}
+
+const CYRILLIC = /[\u0400-\u04FF]/;
 
 export interface TileSpec {
 	readonly label: string;
@@ -340,16 +355,17 @@ export interface TileSpec {
 /**
  * Tiles in rows. `words` (the place tiles, the lists' names): a name breaks between its words before it would be drawn
  * smaller, so every tile's name stands at the tile's own size where its longest word fits; the row grows to the tallest.
+ * `clamp` (the labels' names): never smaller, at most two lines, then an ellipsis (`ClampedLabel`).
  */
-export function TileGroup({ kind, rows, words = false }: { readonly kind: string; readonly rows: readonly (readonly TileSpec[])[]; readonly words?: boolean }) {
+export function TileGroup({ kind, rows, words = false, clamp = false }: { readonly kind: string; readonly rows: readonly (readonly TileSpec[])[]; readonly words?: boolean; readonly clamp?: boolean }) {
 	return (
-		<div className={`tc-menu-tiles ${kind}${words ? " is-words" : ""}`}>
+		<div className={`tc-menu-tiles ${kind}${words ? " is-words" : ""}${clamp ? " is-clamp" : ""}`}>
 			{rows.map((row, i) => (
 				<div key={i} className="tc-menu-tile-row">
 					{row.map((tile) => (
 						<button key={tile.label} type="button" role="menuitem" className={`tc-btn tc-menu-tile${tile.on ? " is-on" : ""}`} data-priority={tile.color} disabled={tile.disabled} autoFocus={tile.focus} onClick={tile.onPick}>
 							{tile.busy ? <span className="tc-spinner" /> : <Icon name={tile.icon} />}
-							<TileLabel text={tile.label} words={words} />
+							<TileLabel text={tile.label} words={words} clamp={clamp} />
 							{tile.on && tile.color ? (
 								<span className="tc-menu-badge">
 									<Icon name="cross" />
