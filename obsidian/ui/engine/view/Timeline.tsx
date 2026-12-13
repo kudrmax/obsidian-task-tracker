@@ -113,7 +113,7 @@ export const Timeline = memo(function Timeline() {
 				<div className="tc-foot-probe" ref={foot} />
 				<div className="tc-canvas" style={canvas} ref={setCanvas} {...slot.listeners}>
 					{day.hours.map((label, hour) => (
-						<div key={label} className="tc-hour-mark">
+						<div key={hour} className="tc-hour-mark">
 							<div className={`tc-hour-label${nearNow(hour * 60) ? " is-hidden" : ""}`} style={at(hour * 60, scale)} data-hour={label}>
 								{label}
 							</div>
