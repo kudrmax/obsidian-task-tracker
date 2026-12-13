@@ -253,11 +253,15 @@ function blockIn(safe: MutableRefObject<HTMLElement | null>, panel: MutableRefOb
 			const copyEl = elements.floating.firstElementChild;
 			const panelEl = panel.current;
 			const copy = copyEl ? await platform.getDimensions(copyEl) : { width: rects.reference.width, height: rects.reference.height };
-			const copyWidth = keepWidth ? rects.reference.width : Math.max(copy.width, rects.reference.width);
+			/** The pressed thing's part inside the room: a timeline block running past the window's edge (#88) gives its copy only what shows, less the window's margin, so the block keeps inside. */
+			const end = rects.reference.x + rects.reference.width;
+			const at = rects.reference.x < room.left ? room.left + DESIGN.wholeMargin : rects.reference.x;
+			const shows = Math.max(0, (end > room.right ? room.right - DESIGN.wholeMargin : end) - at);
+			const copyWidth = keepWidth ? shows : Math.max(copy.width, shows);
 			const copyHeight = Math.max(copy.height, rects.reference.height);
 			const start = (at: number, size: number, grown: number, from: number, to: number) => Math.max(Math.min(at, from + DESIGN.wholeMargin), Math.min(at, Math.max(at + size, to - DESIGN.wholeMargin) - grown));
 			const panelWidth = panelEl ? (await platform.getDimensions(panelEl)).width : 0;
-			const x = start(rects.reference.x, rects.reference.width, copyWidth, room.left, room.right);
+			const x = start(at, shows, copyWidth, room.left, room.right);
 			const over = start(rects.reference.y, rects.reference.height, copyHeight, room.top, room.bottom);
 			const groups = panelEl ? [...panelEl.children] : [];
 			const page = (await Promise.all(groups.map(async (group) => (await platform.getDimensions(group)).height))).reduce((a, b) => a + b, 0);
@@ -266,7 +270,7 @@ function blockIn(safe: MutableRefObject<HTMLElement | null>, panel: MutableRefOb
 			const panelRoom = Math.max(0, room.bottom - DESIGN.wholeMargin - (y + copyHeight + DESIGN.menuGap));
 			/** The panel keeps to the window's gap at the right; under a copy as wide as it or wider (a task's notes in it), it stands on the copy's left edge. */
 			const panelShift = copyWidth >= panelWidth - 0.5 ? 0 : Math.min(0, room.right - DESIGN.menuGap - (x + panelWidth));
-			const data: BlockPlace = { y, lift: rects.reference.y - y, coverWidth: rects.reference.width, coverHeight: rects.reference.height, panelShift, panelRoom, panelHeight: Math.min(panelRoom, page), groups: groups.length };
+			const data: BlockPlace = { y, lift: rects.reference.y - y, coverWidth: shows, coverHeight: rects.reference.height, panelShift, panelRoom, panelHeight: Math.min(panelRoom, page), groups: groups.length };
 			return { x, y, data };
 		},
 	};
