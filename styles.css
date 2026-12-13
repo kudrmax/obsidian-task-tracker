@@ -1677,13 +1677,13 @@ body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-car
 @keyframes tc-menu-panel-in { from { opacity: 0; transform: translate3d(0, calc(-1 * var(--tc-menu-rise)), 0) scale(var(--tc-menu-scale)); } }
 .tc-menu-block { position: fixed; z-index: var(--tc-layer-panel); width: max-content; max-width: calc(100% - 2 * var(--tc-whole-margin)); display: flex; flex-direction: column; align-items: flex-start; gap: var(--tc-menu-gap); outline: none; transform: translate3d(0, var(--tc-menu-lift), 0); transition: transform var(--tc-duration-collapse) var(--tc-ease-out); }
 /* Opening runs from the lowered state whatever stood before (a keyframe, not a transition: the block is placed and shown in one frame). */
-/* The lift is the long way of the two (up to a screen): the slide's time and the fly's curve, easing in and settling softly. */
-.tc-level.tc-menu-layer.is-shown .tc-menu-block { transform: none; animation: tc-menu-lift-in var(--tc-duration-slide) var(--tc-ease-fly) backwards; transition: top var(--tc-duration-slide) var(--tc-ease-fly); }
+/* Every move of the menu runs on the layer's own open time and curve, the panel's (Decision 205, issue #43): no long tail, all together. */
+.tc-level.tc-menu-layer.is-shown .tc-menu-block { transform: none; animation: tc-menu-lift-in var(--tc-duration-menu) var(--tc-ease-out) backwards; transition: top var(--tc-duration-menu) var(--tc-ease-out); }
 .tc-menu-block > .tc-menu-over { position: relative; max-width: 100%; }
 .tc-menu-block { pointer-events: none; }
 .tc-menu-block > :is(.tc-menu-over, .tc-panel) { pointer-events: auto; }
 .tc-menu-block > .tc-panel.is-menu { position: relative; top: auto; flex-shrink: 0; outline: none; }
-.tc-menu-block > .tc-panel.is-menu.is-shown { animation: tc-menu-panel-in var(--tc-duration-menu) var(--tc-ease-out) backwards; transition: height var(--tc-duration-slide) var(--tc-ease-fly); }
+.tc-menu-block > .tc-panel.is-menu.is-shown { animation: tc-menu-panel-in var(--tc-duration-menu) var(--tc-ease-out) backwards; transition: height var(--tc-duration-menu) var(--tc-ease-out); }
 .tc-menu-block > .tc-panel.is-empty { display: none; }
 /*
  * A task's notes in the menu's copy (Decision 124, Max's variant 2): under the title, in Obsidian's markdown as on the full
@@ -1699,7 +1699,7 @@ body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-car
 .tc-menu-over > .tc-lifted.has-notes { flex-wrap: wrap; padding-bottom: var(--tc-notes-pad-bottom); }
 .tc-menu-over > .tc-lifted.has-notes .tc-block-card { flex-wrap: wrap; padding-bottom: var(--tc-notes-pad-bottom); }
 .tc-copy-notes { flex: 0 0 100%; min-width: 0; display: grid; grid-template-rows: 1fr; margin-top: var(--tc-notes-gap); }
-.tc-level.tc-menu-layer.is-shown .tc-copy-notes { animation: tc-notes-unfold var(--tc-duration-slide) var(--tc-ease-fly) backwards; }
+.tc-level.tc-menu-layer.is-shown .tc-copy-notes { animation: tc-notes-unfold var(--tc-duration-menu) var(--tc-ease-out) backwards; }
 .tc-copy-notes > .tc-notes { min-height: 0; max-height: var(--tc-desc-peek-max); overflow: hidden; pointer-events: auto; animation-name: tc-cut-peek; animation-fill-mode: both; animation-timeline: scroll(self block); }
 .tc-notes { --font-text-size: var(--tc-font-desc-peek); font-size: var(--tc-font-desc-peek); }
 .tc-menu-over > .tc-lifted { position: relative; flex: 1 0 auto; }
