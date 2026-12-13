@@ -13582,7 +13582,7 @@ function composeCore(ports) {
   const identity = new TaskIdentity();
   const undo = new UndoHistory(ports.tasksFile, identity, ports.history);
   const servesTask = () => assistant.offers("task").length > 0;
-  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask, () => ports.isPhone() ? null : { folder: ports.vaultFolder?.() ?? null });
+  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask, () => ({ folder: ports.vaultFolder?.() ?? null }));
   const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
   const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker, ports.timers);
   const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });
