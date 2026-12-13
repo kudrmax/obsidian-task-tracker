@@ -112,8 +112,6 @@ export const PROPERTY = {
 	length: "--tc-len",
 	/** A task card's left edge in the items area: further in when it lies over another card or an event. */
 	x: "--tc-x",
-	/** The bottom of the last task card: a stack that runs past midnight lengthens the day. */
-	stackEnd: "--tc-stack-end",
 	/** An event's paint in each theme, as the port gives it: the stylesheet takes the theme's own. */
 	eventBgDark: "--tc-event-bg-dark",
 	eventBarDark: "--tc-event-bar-dark",
