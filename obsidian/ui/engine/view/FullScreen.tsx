@@ -7,6 +7,7 @@ import { CardFace } from "./Card";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
 import { ObsidianEditor } from "./ObsidianEditor";
+import { ParentNotesList } from "./ParentNotes";
 import { EntryField } from "./QuickAdd";
 
 /** Something typed in: an editor's own element. */
@@ -91,6 +92,7 @@ function FullColumn({ task, notesFocus }: { readonly task: FullTask; readonly no
 			) : null}
 			<FullList task={task} />
 			<FullNotes key={`${task.id}:${task.notes.seq}:${notesFocus}`} text={task.notes.text} focus={focus} />
+			<ParentNotesList key={`above-${task.id}`} parents={task.above} />
 		</div>
 	);
 }

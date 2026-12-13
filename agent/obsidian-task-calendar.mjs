@@ -3624,6 +3624,7 @@ function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], 
     statusTasks: statusFor,
     peek: of.kind === "task" && of.from !== "full" && statusFor[0]?.description != null ? statusFor[0] : null,
     parents: [],
+    parentNotes: [],
     labels: { tiles: labels.map((label) => ({ label, on: labelOn(items, label.name) })) },
     moves,
     removeDue: items.some((item2) => item2.can.removeDue),
@@ -3697,8 +3698,13 @@ function marksOf(item2) {
 function ownCard(item2) {
   return { ...withPrefixes(item2), over: null, step: null, ...marksOf(item2), colors: item2.colors };
 }
-function cardOf(item2, step, colors, worn, over) {
-  return step ? { ...withPrefixes({ ...step, labels: worn }), over, step, ...marksOf(step), colors } : ownCard(item2);
+function cardOf(item2, step, colors, worn, over, chainNotes) {
+  return step ? { ...withPrefixes({ ...step, labels: worn }), over, step, ...marksOf(step), hasDescription: step.description !== null || chainNotes, colors } : ownCard(item2);
+}
+function chainHasNotes(at, step) {
+  const chain = [];
+  for (let parent = parentOf(at, step); parent && parent !== at; parent = parentOf(at, parent)) chain.push(parent);
+  return [at, ...chain].some((entry) => descriptionLines(entry).length > 0);
 }
 function overOf(own, steps, step) {
   const parent = parentOf(steps, step);
@@ -3767,7 +3773,7 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
       toList: entry.path.length === 0 && entry.section !== "done" && entry.task.slot === null,
       annotate: open
     },
-    card: cardOf(own, step, cardColors, worn, shown3 && overOf(own.title, entry, shown3)),
+    card: cardOf(own, step, cardColors, worn, shown3 && overOf(own.title, entry, shown3), shown3 !== null && chainHasNotes(entry, shown3)),
     block: blockOf(own, step, worn),
     firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own), colors },
     drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot } : null,
@@ -4125,6 +4131,15 @@ var QuickEntry = class {
     }
     if (shown3.some(keepsField)) return null;
     return this.endOf(shown3.includes("day") ? "day" : shown3.find((column) => column !== "projects") ?? "inbox");
+  }
+  /**
+   * A double click on the free room above section `group`'s header: the field at the end of the part drawn above it, at
+   * the top level; above the first section, the list's tasks outside any section (written above its first header).
+   */
+  openAbove(column, group) {
+    const sections = this.look.sections(column);
+    const at = sections.indexOf(group);
+    this.openAt(column, { kind: "task", group: at > 0 ? sections[at - 1] : null, before: null });
   }
   /** The No tasks plate of empty section `group` tapped: the field of a new task in it. */
   openIn(column, group) {
@@ -12781,7 +12796,16 @@ var SnapshotReader = class _SnapshotReader {
     if (!item2) return null;
     const screen = this.screen(day);
     const model = this.reads.menu(item2, from, { today: this.reads.today(), day, offer: screen.offer, projects: screen.projectTree });
-    return { ...model, parents: this.parentsOf(model.statusTasks[0] ?? item2) };
+    const shown3 = model.statusTasks[0] ?? item2;
+    return { ...model, parents: this.parentsOf(shown3).map((parent) => ({ id: parent.id, title: parent.title })), parentNotes: this.notesOf(shown3) };
+  }
+  notesAbove(id) {
+    const item2 = this.item(id);
+    return item2 ? this.notesOf(item2) : [];
+  }
+  /** The tasks above `item` with a description, its parent first (`notesAbove`). */
+  notesOf(item2) {
+    return this.parentsOf(item2).reverse().flatMap((parent) => parent.description === null ? [] : [{ id: parent.id, title: parent.title, description: parent.description }]);
   }
   /** The tasks above `item`, from its top task down to its parent (`TaskMenuModel.parents`). */
   parentsOf(item2) {
@@ -12791,7 +12815,7 @@ var SnapshotReader = class _SnapshotReader {
     return item2.key.path.flatMap((_, depth) => {
       const path = item2.key.path.slice(0, depth);
       const parent = all2.find((each) => each.key.section === item2.key.section && each.key.index === item2.key.index && each.key.path.length === depth && each.key.path.every((n, i) => n === path[i]));
-      return parent ? [{ id: parent.id, title: parent.title }] : [];
+      return parent ? [parent] : [];
     });
   }
   stretch(id, day, edge, minute) {

@@ -79,6 +79,11 @@ export class QuickEntrySession {
 		return this.entry.plusOpens();
 	}
 
+	/** A double click on the free room above section `group`'s header (`QuickEntry.openAbove`). */
+	openAbove(column: EntryList, group: GroupName): void {
+		this.entry.openAbove(column, group);
+	}
+
 	openIn(column: EntryList, group: GroupName): void {
 		this.entry.openIn(column, group);
 	}
