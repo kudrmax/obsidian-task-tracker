@@ -181,6 +181,9 @@ describe("the room the calendar measures (review 6)", () => {
 	it("what a person sees is the room less its foot; the whole day fits in it under the label's room, whatever the day's height now", () => {
 		expect(roomMeasure(700, 100)).toEqual({ visible: 600, fit: (600 - 2 * DESIGN.labelLift) / 24 });
 	});
+	it("a day with more all-day rows sees less, but the whole day's hour stays: the rows past the first are given back (#60)", () => {
+		expect(roomMeasure(674, 100, 26)).toEqual({ visible: 574, fit: roomMeasure(700, 100).fit });
+	});
 	it("today opens with the now line at half of what is seen, the scroll stopping at the day's ends: no room over the first hour or under the last (Max, 2026-11-19)", () => {
 		expect(opening(600, 1344, 600)).toEqual({ above: 300 });
 		expect(opening(10, 1344, 600)).toEqual({ above: 300 });
