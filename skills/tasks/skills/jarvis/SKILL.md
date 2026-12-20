@@ -628,6 +628,11 @@ phone, dressing or in the metro: «чё ты так долго думаешь» 
 4. **Depth only for what the turn is about:** that task's history, that task whole, that linked note, that wish he named
    in passing (`program.md`). The whole list's history only when the turn is about patterns (a free evening he gave you,
    «что не двигается», a topic). A bare greeting, a phone moment or something burning needs none of it.
+   «Наведи порядок» in his tasks is about every card of Today and This week: read them whole, steps included (`all`
+   without `--brief`), and before composing write for yourself one line per card: its next step as he would read it,
+   and what is wrong with it (unclear, abstract «подумать / ресерч», steps missing or out of order, too tiny, a twin, one
+   result scattered) or «ок». The pack comes from those lines, quality and gathering together; a pack of only gathering
+   means you skipped them.
 5. **Compose the reply** from that read, and read it as him before sending (above). Only what you are about to show as a
    pack is dry-run, right before it is shown; a reply the view alone answers waits on no dry-run.
 6. **Then your bookkeeping, silently, in the same turn** (`memory.md`): lasting facts, what corrections revealed, every
