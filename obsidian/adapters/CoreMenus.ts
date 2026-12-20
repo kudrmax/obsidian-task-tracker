@@ -118,11 +118,11 @@ export class CoreMenus implements MenuPort {
 		return this.write(items, this.coreBulkMenu(items, dayOffset), action, "picked");
 	}
 
-	firstStepView(id: string, dayOffset: number): ScreenData {
+	firstStepView(id: string, dayOffset: number, under = false): ScreenData {
 		const item = this.screen.item(id);
 		const date = this.screen.dateOf(dayOffset);
 		if (!item) return this.screen.read(dayOffset);
-		return this.screen.draw(date, this.screen.core.tasks.firstStepScreen(this.screen.reader.screen(date), item.key));
+		return this.screen.draw(date, this.screen.core.tasks.firstStepScreen(this.screen.reader.screen(date), item.key, under));
 	}
 
 	firstStep(id: string, text: string): Promise<void> {

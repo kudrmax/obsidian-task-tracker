@@ -895,9 +895,10 @@ export interface MenuPort {
 	act(id: string, action: MenuAction, from: MenuFrom, dayOffset: number): Promise<string | null>;
 	/**
 	 * The screen while First step's field is open on the task `id` (F199, the core's `firstStepScreen`): the task folded,
-	 * its subtasks gone under its card, its card two lines, its own title small over an empty step.
+	 * its subtasks gone under its card, its card two lines, where the step will stand small over an empty step (`under`:
+	 * Subtask's field, on the step the card shows).
 	 */
-	firstStepView(id: string, dayOffset: number): ScreenData;
+	firstStepView(id: string, dayOffset: number, under?: boolean): ScreenData;
 	/** First step's text written as the task's first subtask, the task folded on it (the core's `firstStep`; a blank text writes nothing). */
 	firstStep(id: string, text: string): Promise<void>;
 	/** Subtask's text on a folded card written as the last subtask of the step it shows, the card still folded (the core's `stepSubtask`). */

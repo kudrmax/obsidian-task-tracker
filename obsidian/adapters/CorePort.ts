@@ -322,8 +322,8 @@ export class CorePort implements ScreenPort {
 		this.menus.handoff(handoff, row);
 	}
 
-	firstStepView(id: string, dayOffset: number): ScreenData {
-		return this.menus.firstStepView(id, dayOffset);
+	firstStepView(id: string, dayOffset: number, under = false): ScreenData {
+		return this.menus.firstStepView(id, dayOffset, under);
 	}
 	firstStep(id: string, text: string): Promise<void> {
 		return this.menus.firstStep(id, text);
