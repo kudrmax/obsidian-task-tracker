@@ -1704,7 +1704,8 @@ body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-car
  * screen, the copy as wide as the menu (it fades in at that width, its title not reflowing); a long note fades at its foot.
  * Opening, the notes unfold under the title as the block lifts.
  */
-@keyframes tc-notes-unfold { from { grid-template-rows: 0fr; opacity: 0; } }
+/* The unfold only clips and fades: the copy stands at its whole height from its first frame, so the block is placed once and never moves again for its notes (issue #70). */
+@keyframes tc-notes-unfold { from { clip-path: inset(0 0 100% 0); opacity: 0; } }
 .tc-menu-over { min-width: var(--tc-cover-w); }
 .tc-menu-over:has(> .tc-lifted.has-notes) { width: max(var(--tc-cover-w), var(--tc-menu-w)); }
 .tc-menu-path { position: absolute; bottom: 100%; left: 0; max-width: 100%; margin-bottom: var(--tc-space-6); display: flex; align-items: center; gap: var(--tc-space-6); overflow: hidden; white-space: nowrap; pointer-events: auto; font-size: var(--tc-font-full-parent); color: var(--tc-muted); }
