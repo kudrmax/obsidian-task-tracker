@@ -1,6 +1,6 @@
 /**
  * The marks on a card (docs/plugin/screen.md «Карточка задачи»; F70–F74): a repeating task wears the repeat's mark by its
- * date, or alone in the corner; a task in a project wears its folder, named on the Mac by its tooltip, and a tap on it
+ * date, or without a date among the card's marks, two to a column (#87); a task in a project wears its folder, named on the Mac by its tooltip, and a tap on it
  * chooses the project in the filter instead of opening the menu; under the chosen project no card wears it; in Select
  * tasks a tap on it picks the task. A link in a title shows by its word in the accent; the card's tap is the card's, and
  * only the menu's copy opens it (F77, F78).
@@ -19,8 +19,8 @@ export default {
 		await t.stand('addFromOutside("inbox", "Купить краску 🗂️ Дом")');
 		await t.stand('addFromOutside("inbox", "Прочитать [[Статья о красках|статью]] вечером")');
 		await t.sleep(900);
-		const repeat = await t.cdp.eval(`(() => { const c = ${card("Полить цветы")}; const due = c?.querySelector(".tc-due"); return due ? { only: due.classList.contains("is-repeat-only"), mark: !!due.querySelector(".tc-due-repeat") } : null; })()`);
-		t.expect(repeat?.mark && repeat.only, `a repeating task without a date wears the repeat's mark alone in its corner (F70): ${JSON.stringify(repeat)}`);
+		const repeat = await t.cdp.eval(`(() => { const c = ${card("Полить цветы")}; return c ? { due: !!c.querySelector(".tc-due"), mark: !!c.querySelector(".tc-marks .tc-meta-repeat") } : null; })()`);
+		t.expect(repeat?.mark && !repeat.due, `a repeating task without a date wears the repeat's mark among the card's marks, no date column (F70, #87): ${JSON.stringify(repeat)}`);
 
 		const linked = await t.cdp.eval(`(() => { const c = ${card("Прочитать статью вечером")}; const l = c?.querySelector(".tc-link"); if (!l) return null; const r = l.getBoundingClientRect(); return { word: l.textContent, accent: getComputedStyle(l).color !== getComputedStyle(c.querySelector(".tc-card-title")).color, x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
 		if (t.expect(linked?.word === "статью" && linked.accent, `a link in a title shows by its word in the accent (F77): ${JSON.stringify(linked)}`)) {
