@@ -313,7 +313,7 @@ export type OnLink = (link: Extract<TextPart, { readonly kind: "note" | "url" }>
  * A title's line as typed, each link by its word in the accent (F77). On a card a link is only its word, the tap the
  * card's; in the menu's copy (`onLink`) a tap on it opens it: a note in a new tab, an address in the browser (F78).
  */
-function Title({ parts, onLink }: { readonly parts: readonly TextPart[]; readonly onLink?: OnLink }) {
+export function Title({ parts, onLink }: { readonly parts: readonly TextPart[]; readonly onLink?: OnLink }) {
 	return (
 		<>
 			{parts.map((part, i) =>

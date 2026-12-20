@@ -3,7 +3,7 @@ import { PROPERTY } from "../../shared/design";
 import { Sheet, useMenuFrom } from "../layers/Layers";
 import type { FullRow, FullTask } from "../port";
 import { layerOf, useScreen, useScreenApi } from "../store";
-import { CardFace, PickCircle } from "./Card";
+import { CardFace, type OnLink, PickCircle, Title } from "./Card";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
 import { ObsidianEditor } from "./ObsidianEditor";
@@ -75,6 +75,12 @@ function FullColumn({ task, notesFocus }: { readonly task: FullTask; readonly no
 	const asked = useRef(0);
 	const focus = notesFocus > asked.current;
 	asked.current = notesFocus;
+	const { notes: vault, win } = useHost();
+	/** A link of the title tapped (F78): a note opens in a new tab, an address in the browser. */
+	const onLink: OnLink = (link) => {
+		if (link.kind === "note") vault?.open(link.target);
+		else win.open(link.target, "_blank", "noopener");
+	};
 	return (
 		<div className="tc-full-column">
 			{task.parent ? (
@@ -83,7 +89,7 @@ function FullColumn({ task, notesFocus }: { readonly task: FullTask; readonly no
 					<span className="tc-full-parent-text">{task.parent.title}</span>
 				</button>
 			) : null}
-			<div className="tc-full-title">{at?.kind === "title" ? <EntryField key={`title-${entrySeq}`} className="tc-full-title-field" /> : task.title}</div>
+			<div className="tc-full-title">{at?.kind === "title" ? <EntryField key={`title-${entrySeq}`} className="tc-full-title-field" /> : <Title parts={task.titleParts} onLink={onLink} />}</div>
 			{task.project ? (
 				<button type="button" className="tc-full-project" onClick={() => api.getState().showProject(task.project!.node)}>
 					<Icon name="project" />
