@@ -1,4 +1,4 @@
-import { isOpen, type LocalDate, type Slot } from "../domain/Task";
+import { isOpen, type LocalDate, type SectionKey, type Slot } from "../domain/Task";
 import { matchLines } from "../domain/LineMatch";
 import { flatten } from "../domain/TaskDocument";
 import type { FileVersion } from "./agent/conflictWire";
@@ -16,6 +16,10 @@ interface State {
 	readonly due: LocalDate | null;
 	readonly slot: Slot | null;
 	readonly today: boolean;
+	/** The list it lies in. */
+	readonly section: SectionKey;
+	/** Its lines and place as saved: a change in them is a change of the task. */
+	readonly look: string;
 }
 
 /** One task's life through the versions, as it is gathered. */
@@ -28,6 +32,11 @@ interface Life {
 	readonly onToday: Set<LocalDate>;
 	/** The last day it was open. */
 	lastOpen: LocalDate | null;
+	/** The days it was put off while open: its planned day moved later, or it left the day's list for a later one. */
+	readonly postponedDays: LocalDate[];
+	/** Since when it is as it stands: the versions bounding its last change. */
+	changed: Between;
+	first: State | null;
 	last: State | null;
 }
 
@@ -57,9 +66,10 @@ export class TaskHistories implements HistoryRules {
 			const nextLives = next.map((unit, i): Life => {
 				if (same) return lives[i];
 				const before = from.get(unit);
-				return (before && byUnit.get(before)) ?? { since: { after: at, by: version.saved ? version.at : null }, closed: null, slotPassed: 0, firstPlanned: null, onToday: new Set(), lastOpen: null, last: null };
+				const since = { after: at, by: version.saved ? version.at : null };
+				return (before && byUnit.get(before)) ?? { since, closed: null, slotPassed: 0, firstPlanned: null, onToday: new Set(), lastOpen: null, postponedDays: [], changed: since, first: null, last: null };
 			});
-			next.forEach((unit, i) => live(nextLives[i], stateOf(unit, version, day, boundary.dayOfSlot.bind(boundary))));
+			next.forEach((unit, i) => live(nextLives[i], stateOf(unit, version, day, boundary.dayOfSlot.bind(boundary)), at));
 			units = next;
 			lives = nextLives;
 			text = version.text;
@@ -71,7 +81,16 @@ export class TaskHistories implements HistoryRules {
 			const line = Number(unit.entry.id.slice(1));
 			const life = lives[i];
 			const rolledDays = [...life.onToday].filter((d) => d < today && life.lastOpen !== null && d < life.lastOpen).sort();
-			histories.set(line, { since: life.since, rolledDays, slotPassed: life.slotPassed, closed: life.last?.open === false ? life.closed : null, firstPlanned: life.firstPlanned });
+			histories.set(line, {
+				since: life.since,
+				rolledDays,
+				slotPassed: life.slotPassed,
+				closed: life.last?.open === false ? life.closed : null,
+				firstPlanned: life.firstPlanned,
+				firstPlace: life.since.after === null || life.first === null ? null : life.first.today ? "today" : life.first.section,
+				postponedDays: life.postponedDays,
+				changed: life.changed,
+			});
 		});
 		return histories;
 	}
@@ -122,12 +141,18 @@ function stateOf(unit: Unit, version: FileVersion & { readonly saved: boolean },
 	const open = isOpen(task.status);
 	const slotDay = task.slot === null ? null : dayOfSlot(task.slot);
 	const today = open && (section === "now" || (task.dueDate !== null && task.dueDate <= day) || (slotDay !== null && slotDay <= day));
-	return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today };
+	return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, section, look: JSON.stringify([section, unit.entry.group, unit.lines]) };
 }
 
-/** The version's state of the task taken into its life: a close, a reopen, a time that passed, a day on the day's list. */
-function live(life: Life, state: State): void {
+/**
+ * The version's state of the task taken into its life: a close, a reopen, a time that passed, a day on the day's list, a
+ * day it was put off, a change; `before`, the saved version before this one.
+ */
+function live(life: Life, state: State, before: Date | null): void {
 	const last = life.last;
+	life.first ??= state;
+	if (last !== null && last.look !== state.look) life.changed = { after: before, by: state.saved ? state.at : null };
+	if (last !== null && last.open && state.open && postponed(last, state)) life.postponedDays.push(state.day);
 	const by = state.saved ? state.at : null;
 	if (last !== null && last.open && !state.open) life.closed = { after: last.at, by };
 	if (last === null && !state.open) life.closed = { after: life.since.after, by };
@@ -142,4 +167,15 @@ function live(life: Life, state: State): void {
 /** The time the task had was on a day before `day`: the day's tidy took it away (`erasePastSlots`). */
 function slotDayBefore(last: State, day: LocalDate): boolean {
 	return last.slot !== null && last.slot.date < day;
+}
+
+/**
+ * Put off between two open states: its planned day moved later, past the version's own day (a past day moved onto the
+ * version's day is the day's tidy carrying it, counted in `rolledDays`), or it left the day's list for another list.
+ */
+function postponed(last: State, state: State): boolean {
+	const was = last.due ?? last.slot?.date ?? null;
+	const is = state.due ?? state.slot?.date ?? null;
+	if (was !== null && is !== null && is > was && is > state.day) return true;
+	return last.today && !state.today && state.section !== "done";
 }

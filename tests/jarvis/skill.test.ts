@@ -155,6 +155,7 @@ describe("what the skill tells the program", () => {
 			...paths(program(vault, "all", "--brief", "--history")),
 			...paths(program(vault, "history", ref("Отчёт для курса"))),
 			...paths(program(vault, "done")),
+			...paths(program(vault, "review")),
 			...paths(program(vault, "start")),
 			...paths(program(vault, "start", "--done")),
 			...paths(program(vault, "journal")),

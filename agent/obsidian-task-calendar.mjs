@@ -2818,9 +2818,9 @@ function toSoon(doc, entry, date, today) {
   return date === today ? undated.moveEntry(sameEntryIn(undated, entry), doc.datedSoon(), "end") : undated;
 }
 function putOff(doc, entry, date, today) {
-  const postponed = patch(doc, entry, { dueDate: date, slot: null });
+  const postponed2 = patch(doc, entry, { dueDate: date, slot: null });
   const section = date <= today ? "now" : doc.datedSoon(entry.section);
-  return entry.section === section ? postponed : postponed.moveEntry(sameEntryIn(postponed, entry), section, "end");
+  return entry.section === section ? postponed2 : postponed2.moveEntry(sameEntryIn(postponed2, entry), section, "end");
 }
 function groupIndex(doc, list, name) {
   const groups = doc.groups(list);
@@ -9699,6 +9699,13 @@ var DAYS_IN_WEEK2 = 7;
 var NEAR_DAYS = 3;
 var DAY_MS2 = 24 * 60 * 60 * 1e3;
 var MOST_DAYS = 62;
+var REVIEW_DAYS = 7;
+var REVIEW_CLOSED_SHOWN = 60;
+var REVIEW_ADDED_SHOWN = 40;
+var REVIEW_MOVED_SHOWN = 15;
+var REVIEW_STUCK_SHOWN = 20;
+var NO_PROJECT2 = "no project";
+var REVIEW_PLACE = { inbox: "inbox", now: "today", today: "today", soon: "soon", soonNear: "thisWeek", soonFar: "thisMonth", backlog: "backlog", done: "done" };
 var HISTORY_DAYS = 60;
 var MOST_HISTORY_DAYS = 400;
 var DONE_LIMIT = 20;
@@ -9818,6 +9825,102 @@ var AgentReads = class {
     }
     found.sort((a, b) => (b.by?.getTime() ?? Number.POSITIVE_INFINITY) - (a.by?.getTime() ?? Number.POSITIVE_INFINITY));
     return { tasks: found.slice(0, limit).map((f) => f.task), more: Math.max(0, found.length - limit), source: histories.source, unknown };
+  }
+  /**
+   * A look back over the last `days` days up to today (7 by default), counted the same way every time from the vault's
+   * saved versions: what was closed (by project and label), what was added and where it first appeared, what was carried
+   * over or put off (most first), and what lies in Soon's lists unchanged since before the window (longest first).
+   */
+  async review(days = REVIEW_DAYS) {
+    if (!Number.isInteger(days) || days < 1 || days > MOST_DAYS) throw new AgentError("badArgument", `--days takes a whole number from 1 to ${MOST_DAYS}`);
+    await this.needFile();
+    const today = this.s.days.today();
+    const from = days === 1 ? today : this.dayNamed(`-${days - 1}`);
+    const inWindow = (day) => day >= from && day <= today;
+    const histories = await this.readHistories(Math.max(HISTORY_DAYS, days + 1));
+    const dayOf2 = (at) => at === null ? today : localDay(at);
+    const screen = await this.s.tasks.screen(today);
+    const open = await this.s.tasks.openTasks();
+    const historyOf = (item2) => {
+      const line = this.s.tasks.storedLine(item2, histories.disk)?.line;
+      return line === void 0 ? void 0 : histories.byLine.get(line);
+    };
+    const ref = (item2) => this.book.refOf(item2.key);
+    const closed = [];
+    let unknownDay = 0;
+    for (const item2 of screen.done) {
+      const history = historyOf(item2);
+      const bound = history?.closed != null && history.closed.after !== null;
+      const day = item2.closedOn ?? (bound ? dayOf2(history.closed.by) : null);
+      if (day === null) {
+        unknownDay++;
+        continue;
+      }
+      if (!inWindow(day)) continue;
+      const status = item2.status === "cancelled" ? "wontDo" : "done";
+      closed.push({ day, task: present({ ref: ref(item2), title: item2.title, status, closedOn: day, projects: item2.projects.map((p) => p.name), labels: item2.labels.map((l) => labelTitle(l.name)) }) });
+    }
+    closed.sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : 0);
+    const counts2 = (names) => {
+      const by = /* @__PURE__ */ new Map();
+      for (const { task } of closed) for (const name of names(task)) {
+        const count = by.get(name) ?? { done: 0, wontDo: 0 };
+        count[task.status]++;
+        by.set(name, count);
+      }
+      return [...by].map(([name, c]) => ({ name, ...c })).sort((a, b) => b.done + b.wontDo - (a.done + a.wontDo));
+    };
+    const everyone = [...open.map(({ item: item2, place }) => ({ item: item2, place })), ...screen.done.map((item2) => ({ item: item2, place: null }))];
+    const added = [];
+    const addedFrom = {};
+    const moved3 = [];
+    const stuck = [];
+    for (const { item: item2, place } of everyone) {
+      const history = historyOf(item2);
+      if (history === void 0) continue;
+      const status = STATUS2[item2.status];
+      if (history.since.after !== null && inWindow(dayOf2(history.since.by))) {
+        const first = mapNull(history.firstPlace, (p) => REVIEW_PLACE[p]) ?? null;
+        if (first !== null) addedFrom[first] = (addedFrom[first] ?? 0) + 1;
+        added.push({ ref: ref(item2), title: item2.title, status, addedOn: dayOf2(history.since.by), from: first });
+      }
+      const carried2 = history.rolledDays.filter(inWindow).length;
+      const postponed2 = history.postponedDays.filter(inWindow).length;
+      if (carried2 + postponed2 > 0)
+        moved3.push({ moves: carried2 + postponed2, task: present({ ref: ref(item2), title: item2.title, status, carried: carried2, postponed: postponed2, movesEver: history.rolledDays.length + history.postponedDays.length, since: wireBetween(history.since) }) });
+      if (place !== null && (place.kind === "soon" || place.kind === "soonNear" || place.kind === "soonFar")) {
+        const never = history.changed.after === null;
+        const day = dayOf2(history.changed.by);
+        if (day < from)
+          stuck.push(present({ ref: ref(item2), title: item2.title, list: mapNull(this.s.tasks.soonPart(item2), (part2) => this.s.tasks.listName(part2)) ?? "soon", unchangedSince: never ? null : day, unchangedDays: daysFrom2(day, today), atLeast: never || void 0, since: wireBetween(history.since) }));
+      }
+    }
+    added.sort((a, b) => a.addedOn < b.addedOn ? 1 : a.addedOn > b.addedOn ? -1 : 0);
+    moved3.sort((a, b) => b.moves - a.moves || b.task.movesEver - a.task.movesEver);
+    stuck.sort((a, b) => b.unchangedDays - a.unchangedDays);
+    const isOpenNow = (t) => t.status === "open" || t.status === "inProgress";
+    return present({
+      window: { from, to: today, days },
+      source: histories.source,
+      closed: {
+        done: closed.filter((c) => c.task.status === "done").length,
+        wontDo: closed.filter((c) => c.task.status === "wontDo").length,
+        unknownDay,
+        byProject: counts2((t) => t.projects === void 0 || t.projects.length === 0 ? [NO_PROJECT2] : t.projects),
+        byLabel: counts2((t) => t.labels ?? []),
+        tasks: closed.slice(0, REVIEW_CLOSED_SHOWN).map((c) => c.task),
+        more: Math.max(0, closed.length - REVIEW_CLOSED_SHOWN)
+      },
+      added: { count: added.length, from: addedFrom, stillOpen: added.filter(isOpenNow).length, closed: added.filter((t) => !isOpenNow(t)).length, tasks: added.slice(0, REVIEW_ADDED_SHOWN), more: Math.max(0, added.length - REVIEW_ADDED_SHOWN) },
+      moves: {
+        carried: moved3.reduce((n, m) => n + m.task.carried, 0),
+        postponed: moved3.reduce((n, m) => n + m.task.postponed, 0),
+        tasks: moved3.slice(0, REVIEW_MOVED_SHOWN).map((m) => m.task),
+        more: Math.max(0, moved3.length - REVIEW_MOVED_SHOWN)
+      },
+      stuck: { tasks: stuck.slice(0, REVIEW_STUCK_SHOWN), more: Math.max(0, stuck.length - REVIEW_STUCK_SHOWN) },
+      note: histories.source.none
+    });
   }
   /** The whole tree: every project with its path, folder or not, its status and note, done projects last, nothing folded away. */
   async projects() {
@@ -10255,6 +10358,10 @@ var HELP_COMMANDS = [
   },
   { command: "done [--since <day>] [--limit N] [--days N]", answers: "the closed tasks of Done with when each was closed (closed, since as history gives them; closedOn, the day its line says, before git), newest first, at most N (20), closed on or after <day> (YYYY-MM-DD, yesterday, -N); unknown: how many closed with no day on the line before the history read begins (left out)" },
   {
+    command: "review [--days N]",
+    answers: "a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) unchanged since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no change in the history read). Lists are cut, more counts the rest. Writes nothing"
+  },
+  {
     command: "conflicts",
     answers: "the conflict copies Obsidian Sync left beside the tasks file, oldest first: each with its device and time (at), the saved version it started from (base, null without a history), stale when it changed nothing since; apply: its changes to tasks the file left alone since the base, ask: its changes to tasks the file changed too, or every difference when base is null; each change with the task's title, what changed (added, removed, done, reopened, moved, edited, subtasks), the task in base, copy and now (the tasks file) as task answers it or null, and the copy's lines"
   },
@@ -10614,9 +10721,10 @@ var TaskHistories = class {
       const nextLives = next.map((unit, i) => {
         if (same3) return lives[i];
         const before = from.get(unit);
-        return (before && byUnit.get(before)) ?? { since: { after: at, by: version.saved ? version.at : null }, closed: null, slotPassed: 0, firstPlanned: null, onToday: /* @__PURE__ */ new Set(), lastOpen: null, last: null };
+        const since = { after: at, by: version.saved ? version.at : null };
+        return (before && byUnit.get(before)) ?? { since, closed: null, slotPassed: 0, firstPlanned: null, onToday: /* @__PURE__ */ new Set(), lastOpen: null, postponedDays: [], changed: since, first: null, last: null };
       });
-      next.forEach((unit, i) => live(nextLives[i], stateOf(unit, version, day, boundary.dayOfSlot.bind(boundary))));
+      next.forEach((unit, i) => live(nextLives[i], stateOf(unit, version, day, boundary.dayOfSlot.bind(boundary)), at));
       units = next;
       lives = nextLives;
       text = version.text;
@@ -10628,7 +10736,16 @@ var TaskHistories = class {
       const line = Number(unit.entry.id.slice(1));
       const life = lives[i];
       const rolledDays = [...life.onToday].filter((d) => d < today && life.lastOpen !== null && d < life.lastOpen).sort();
-      histories.set(line, { since: life.since, rolledDays, slotPassed: life.slotPassed, closed: life.last?.open === false ? life.closed : null, firstPlanned: life.firstPlanned });
+      histories.set(line, {
+        since: life.since,
+        rolledDays,
+        slotPassed: life.slotPassed,
+        closed: life.last?.open === false ? life.closed : null,
+        firstPlanned: life.firstPlanned,
+        firstPlace: life.since.after === null || life.first === null ? null : life.first.today ? "today" : life.first.section,
+        postponedDays: life.postponedDays,
+        changed: life.changed
+      });
     });
     return histories;
   }
@@ -10670,10 +10787,13 @@ function stateOf(unit, version, day, dayOfSlot) {
   const open = isOpen(task.status);
   const slotDay = task.slot === null ? null : dayOfSlot(task.slot);
   const today = open && (section === "now" || task.dueDate !== null && task.dueDate <= day || slotDay !== null && slotDay <= day);
-  return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today };
+  return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, section, look: JSON.stringify([section, unit.entry.group, unit.lines]) };
 }
-function live(life, state) {
+function live(life, state, before) {
   const last = life.last;
+  life.first ??= state;
+  if (last !== null && last.look !== state.look) life.changed = { after: before, by: state.saved ? state.at : null };
+  if (last !== null && last.open && state.open && postponed(last, state)) life.postponedDays.push(state.day);
   const by = state.saved ? state.at : null;
   if (last !== null && last.open && !state.open) life.closed = { after: last.at, by };
   if (last === null && !state.open) life.closed = { after: life.since.after, by };
@@ -10686,6 +10806,12 @@ function live(life, state) {
 }
 function slotDayBefore(last, day) {
   return last.slot !== null && last.slot.date < day;
+}
+function postponed(last, state) {
+  const was = last.due ?? last.slot?.date ?? null;
+  const is = state.due ?? state.slot?.date ?? null;
+  if (was !== null && is !== null && is > was && is > state.day) return true;
+  return last.today && !state.today && state.section !== "done";
 }
 
 // core/application/agentDrops.ts
@@ -14457,6 +14583,7 @@ var OTHERS = {
   task: ["--history"],
   history: ["--days"],
   done: ["--since", "--limit", "--days"],
+  review: ["--days"],
   conflicts: [],
   help: [],
   apply: ["--dry-run", "--skip-stale"],
@@ -14544,6 +14671,8 @@ async function answer(program, p) {
       const limit = whole(value("--limit"));
       return agent.done({ ...since !== void 0 && { since }, ...days !== void 0 && { days }, ...limit !== void 0 && { limit } });
     }
+    case "review":
+      return none(p) ?? agent.review(whole(value("--days")));
     case "conflicts":
       return none(p) ?? agent.conflicts();
     case "help":

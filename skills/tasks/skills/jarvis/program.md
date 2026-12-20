@@ -71,6 +71,11 @@ node -e 'console.log((Date.parse(process.argv[2]) - Date.parse(process.argv[1]))
   `closed` (null while open), `firstPlanned`. `--days N` reaches further back (60 by default).
 - `node $P done --since <day>`: what was closed since that day, newest first, each with `closed`. At the start of a
   conversation it comes with `start --done` (two weeks); what lies after the last log's day is new since you talked: steps he ticked by hand are steps done, and each moves a result.
+- `node $P review`: a look back over the last 7 days (`--days N`), counted by the program the same way every time: what
+  was closed (`closed`, by project and label), what was added and where it first landed (`added.from`: inbox, straight
+  onto today, a list), what was carried over or put off (`moves`, most first), what lies in This week / This month
+  unchanged since before the window (`stuck`, longest first). Only when he asks how the week went or where it went
+  (below, «A look back at the week»); never count these yourself from `done` or `--history`.
 - `node $P task <ref>` for one task whole (description, every step, closed ones too); `search <text>` (matches the words
   literally: a topic is found by reading `all` for meaning); `project <name>`.
 - His own notes on a result being discussed, once per conversation: search the vault's Markdown for the result's own
