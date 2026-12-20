@@ -136,7 +136,8 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 	const items = virtualizer.getVirtualItems();
 	/** The room held under the rows (F66), kept from the last draw as React keeps information from previous renders. */
 	const [held, setHeld] = useState(NO_HOLD);
-	const hold = scrollHold(held, virtualizer.getTotalSize(), virtualizer.scrollOffset ?? 0);
+	const view = (virtualizer.scrollRect?.height ?? Number.POSITIVE_INFINITY) - footRoom;
+	const hold = scrollHold(held, virtualizer.getTotalSize(), virtualizer.scrollOffset ?? 0, view);
 	if (hold !== held) setHeld(hold);
 	const height = Math.max(hold.total, hold.floor);
 	/** Its cards show Select tasks' circle (the port's, F135): a list's, not Done's. */
