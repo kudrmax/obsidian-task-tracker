@@ -90,12 +90,34 @@ function FirstStepCard({ face, block, depth }: { readonly face: Face; readonly b
 	);
 }
 
-/** The circle Select tasks shows at a list card's start (the design's «Выбор задач»): empty, or the accent with a check once picked; out of sight otherwise. */
-const PICK_CIRCLE = (
-	<span className="tc-pick" aria-hidden="true">
-		<Icon name="check" />
-	</span>
-);
+/**
+ * A list card's circle, the one circle of a card (the design's «Выбор задач»): empty, or the accent with a check. In Select
+ * tasks it shows a picked card, out of sight otherwise; on the full screen it stands on every subtask, checked once it is
+ * done, and a tap on it (`onTick`) ticks it in place of the card's own tap (F241).
+ */
+export function PickCircle({ onTick, label }: { readonly onTick?: () => void; readonly label?: string }) {
+	if (!onTick)
+		return (
+			<span className="tc-pick" aria-hidden="true">
+				<Icon name="check" />
+			</span>
+		);
+	return (
+		<span
+			className="tc-pick"
+			role="button"
+			aria-label={label}
+			onClick={(event) => {
+				event.stopPropagation();
+				onTick();
+			}}
+		>
+			<Icon name="check" />
+		</span>
+	);
+}
+
+const PICK_CIRCLE = <PickCircle />;
 
 /** A card's colours as the stylesheet reads them: the first tints it; several also carry each, painted as stripes or a blend. */
 function colorMarks(colors: readonly string[]): Readonly<Record<`data-${string}`, string | undefined>> {
