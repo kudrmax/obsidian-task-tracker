@@ -45,12 +45,13 @@ export interface MountedScreen {
 	readonly store: ScreenStore;
 	/** The element the screen is drawn in. */
 	readonly el: HTMLElement;
+	/** The element went to another window (a leaf moved to a pop-out): the screen is drawn anew in its window, its store kept. */
+	moved(): void;
 	unmount(): void;
 }
 
-/** The engine's screen in `el`: its own store over the port, in the element's own document and window. */
+/** The engine's screen in `el`: its own store over the port, in the element's own document and window, the one it stands in now. */
 export function mountScreen(el: HTMLElement, { port, place, app, sourcePath, haptics, zoom, listShare, treeWidth = NO_TREE_WIDTH, markdown, desk, notice, fingers = null, context, notes = null }: MountOptions): MountedScreen {
-	const doc = el.ownerDocument;
 	const store = createScreenStore(port, zoom.kept ?? DESIGN.hourPx, listShare.kept ?? undefined, context, desk, treeWidth.kept);
 	const keep = store.subscribe((s, was) => {
 		if (s.zoom !== was.zoom && s.gesture !== "zoom") zoom.keep(s.zoom);
@@ -61,10 +62,19 @@ export function mountScreen(el: HTMLElement, { port, place, app, sourcePath, hap
 		}
 	});
 	const root = createRoot(el);
-	root.render(<TaskScreen store={store} rules={port} place={place} host={{ doc, win: doc.defaultView ?? window, layerRoot: doc.body, app, sourcePath, haptics, zoomMost: zoom.most, markdown, desk, notice, fingers, notes }} />);
+	let drawn = 0;
+	const draw = () => {
+		const doc = el.ownerDocument;
+		root.render(<TaskScreen key={drawn} store={store} rules={port} place={place} host={{ doc, win: doc.defaultView ?? window, layerRoot: doc.body, app, sourcePath, haptics, zoomMost: zoom.most, markdown, desk, notice, fingers, notes }} />);
+	};
+	draw();
 	return {
 		store,
 		el,
+		moved: () => {
+			drawn += 1;
+			draw();
+		},
 		unmount: () => {
 			keep();
 			root.unmount();
