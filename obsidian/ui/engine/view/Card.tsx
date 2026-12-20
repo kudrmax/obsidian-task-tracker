@@ -205,23 +205,7 @@ function CardInsides({ face, block, lines, onFold, onProject, onLink }: { readon
 				</div>
 			)}
 			{face.project ? <ProjectMark project={face.project} onPick={onProject} /> : null}
-			{face.count || face.description ? (
-				<span className={`tc-meta${face.count && face.description ? " is-pair" : ""}`}>
-					{face.count ? (
-						<span
-							className="tc-count"
-							onClick={
-								onFold &&
-								((event) => {
-									event.stopPropagation();
-									onFold();
-								})
-							}
-						>{`${face.count.done}/${face.count.total}`}</span>
-					) : null}
-					{face.description ? <Icon name="description" className="tc-desc-mark" /> : null}
-				</span>
-			) : null}
+			<Marks face={face} repeat={!block && face.repeats && !face.due} onFold={onFold} />
 			{block ? (
 				<>
 					<span className={`tc-block-meta${block.corner ? "" : " is-hidden"}`}>
@@ -231,9 +215,9 @@ function CardInsides({ face, block, lines, onFold, onProject, onLink }: { readon
 					<span className="tc-block-pill">{block.pill}</span>
 					<span className="tc-slot-time">{block.clock}</span>
 				</>
-			) : face.due || face.repeats ? (
+			) : face.due ? (
 				<Due due={face.due} repeats={face.repeats} />
-			) : face.stage ? (
+			) : face.stage && !face.repeats ? (
 				<span className="tc-stage-mark" role="img" aria-label={face.stage.name}>
 					<Icon name={face.stage.mark} />
 				</span>
@@ -267,11 +251,48 @@ function ProjectMark({ project, onPick }: { readonly project: NonNullable<Face["
 	);
 }
 
-/** The corner's date, its day over its month, the repeat's mark beside the day; a repeat with no date its mark alone (F69, F70). */
-function Due({ due, repeats }: { readonly due: Face["due"]; readonly repeats: boolean }) {
-	const day = due ? <span className="tc-due-day">{due.day}</span> : null;
+/**
+ * The card's small marks right of the title (#87): the subtask counter, the description's mark, the repeat's mark of a list card
+ * with no date, laid out two to a column, the columns close together. One component draws them all, so every card stacks
+ * them the same way.
+ */
+function Marks({ face, repeat, onFold }: { readonly face: Face; readonly repeat: boolean; readonly onFold?: () => void }) {
+	const marks: ReactNode[] = [];
+	if (face.count)
+		marks.push(
+			<span
+				key="count"
+				className="tc-count"
+				onClick={
+					onFold &&
+					((event) => {
+						event.stopPropagation();
+						onFold();
+					})
+				}
+			>{`${face.count.done}/${face.count.total}`}</span>,
+		);
+	if (face.description) marks.push(<Icon key="description" name="description" className="tc-desc-mark" />);
+	if (repeat) marks.push(<Icon key="repeat" name="repeat" className="tc-meta-repeat" />);
+	if (marks.length === 0) return null;
+	const columns: ReactNode[][] = [];
+	for (let i = 0; i < marks.length; i += 2) columns.push(marks.slice(i, i + 2));
 	return (
-		<span className={`tc-due${due ? "" : " is-repeat-only"}`}>
+		<span className="tc-marks">
+			{columns.map((column, i) => (
+				<span key={i} className={`tc-meta${column.length === 2 ? " is-pair" : ""}`}>
+					{column}
+				</span>
+			))}
+		</span>
+	);
+}
+
+/** The corner's date, its day over its month, the repeat's mark beside the day (F69, F70). */
+function Due({ due, repeats }: { readonly due: NonNullable<Face["due"]>; readonly repeats: boolean }) {
+	const day = <span className="tc-due-day">{due.day}</span>;
+	return (
+		<span className="tc-due">
 			{repeats ? (
 				<span className="tc-due-top">
 					{day}
@@ -280,7 +301,7 @@ function Due({ due, repeats }: { readonly due: Face["due"]; readonly repeats: bo
 			) : (
 				day
 			)}
-			{due ? <span className="tc-due-mon">{due.month}</span> : null}
+			<span className="tc-due-mon">{due.month}</span>
 		</span>
 	);
 }
