@@ -110,6 +110,16 @@ function blockOf(item: Pick<TaskItem, "text" | "title" | "labels">, step: TaskIt
 	return { ...withPrefixes(step ? { ...step, labels: worn } : item), step };
 }
 
+/** Where a step typed in First step's field will stand (issue #101): the small line over the field. */
+function firstIn(title: string): string {
+	return `first in „${title}“`;
+}
+
+/** The card First step's field is drawn as: a folded card whose small line says where the step will stand, its step line the field. */
+function fieldCard(over: string, own: Pick<TaskItem, "status" | "description">, colors: TaskItem["colors"]): TaskCard {
+	return { text: "", title: "", over, step: null, ...marksOf(own), colors };
+}
+
 /** The step a folded task shows, by its id, and the task it is drawn on. */
 interface DrawnStep {
 	readonly id: string;
@@ -172,7 +182,8 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 		},
 		card: cardOf(own, step, cardColors, worn, shown && overOf(own.title, entry, shown), shown !== null && chainHasNotes(entry, shown)),
 		block: blockOf(own, step, worn),
-		firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own), colors },
+		firstStepCard: fieldCard(firstIn(withPrefixes(own).title), own, colors),
+		stepSubtaskCard: step && fieldCard(firstIn(step.shownTitle), own, colors),
 		drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot, title: plainText(drawn.on.task.text) } : null,
 		subtasks: allSubtasks.filter((sub) => sub.open),
 		allSubtasks,

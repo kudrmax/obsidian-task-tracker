@@ -3201,57 +3201,57 @@ ${e.calendar}`;
 
   // core/application/firstStepTyping.ts
   var FIELD_BLOCK = { text: "", title: "", step: null };
-  function typing(item) {
-    return { ...item, collapsed: true, card: item.firstStepCard, block: FIELD_BLOCK };
+  function typing(item, under) {
+    return { ...item, collapsed: true, card: under && item.stepSubtaskCard || item.firstStepCard, block: FIELD_BLOCK };
   }
-  function typedIn(items, id) {
+  function typedIn(items, id, under) {
     let changed3 = false;
     const next = items.map((item) => {
-      const drawn = typedItem(item, id);
+      const drawn = typedItem(item, id, under);
       if (drawn !== item) changed3 = true;
       return drawn;
     });
     return changed3 ? next : items;
   }
-  function typedItem(item, id) {
-    if (keyId(item.key) === id) return typing(item);
-    const subtasks = typedIn(item.subtasks, id);
-    const allSubtasks = typedIn(item.allSubtasks, id);
+  function typedItem(item, id, under) {
+    if (keyId(item.key) === id) return typing(item, under);
+    const subtasks = typedIn(item.subtasks, id, under);
+    const allSubtasks = typedIn(item.allSubtasks, id, under);
     return subtasks === item.subtasks && allSubtasks === item.allSubtasks ? item : { ...item, subtasks, allSubtasks };
   }
-  function firstStepScreen(view, key) {
+  function firstStepScreen(view, key, under = false) {
     const id = keyId(key);
-    const list = typedIn(view.day.list, id);
-    const slotted2 = typedIn(view.day.slotted, id);
-    const soon = typedIn(view.soon, id);
-    const inbox = typedIn(view.inbox, id);
-    const backlog = typedIn(view.backlog, id);
+    const list = typedIn(view.day.list, id, under);
+    const slotted2 = typedIn(view.day.slotted, id, under);
+    const soon = typedIn(view.soon, id, under);
+    const inbox = typedIn(view.inbox, id, under);
+    const backlog = typedIn(view.backlog, id, under);
     const same = list === view.day.list && slotted2 === view.day.slotted && soon === view.soon && inbox === view.inbox && backlog === view.backlog;
     return same ? view : { ...view, day: { ...view.day, list, slotted: slotted2 }, soon, inbox, backlog };
   }
-  function typedRows(rows, id) {
+  function typedRows(rows, id, under) {
     const out = [];
-    let under = null;
+    let inside = null;
     for (const row of rows) {
-      if (under !== null && row.level > under) continue;
-      under = null;
+      if (inside !== null && row.level > inside) continue;
+      inside = null;
       if (keyId(row.item.key) !== id) {
         out.push(row);
         continue;
       }
-      under = row.level;
-      out.push({ ...row, item: typing(row.item), card: row.card && { ...row.card, item: typing(row.card.item) } });
+      inside = row.level;
+      out.push({ ...row, item: typing(row.item, under), card: row.card && { ...row.card, item: typing(row.card.item, under) } });
     }
     return out.length === rows.length && out.every((row, i) => row === rows[i]) ? rows : out;
   }
-  function typedSection(section, id) {
-    const rows = typedRows(section.rows, id);
+  function typedSection(section, id, under) {
+    const rows = typedRows(section.rows, id, under);
     if (rows === section.rows) return section;
-    return { ...section, rows, cards: section.cards.map((card) => keyId(card.item.key) === id ? { ...card, item: typing(card.item) } : card) };
+    return { ...section, rows, cards: section.cards.map((card) => keyId(card.item.key) === id ? { ...card, item: typing(card.item, under) } : card) };
   }
-  function firstStepProjects(view, key) {
+  function firstStepProjects(view, key, under = false) {
     const id = keyId(key);
-    const sections = view.sections.map((section) => typedSection(section, id));
+    const sections = view.sections.map((section) => typedSection(section, id, under));
     return sections.every((section, i) => section === view.sections[i]) ? view : { ...view, sections };
   }
 
@@ -5622,6 +5622,12 @@ ${key.title}`.toLowerCase();
   function blockOf(item, step, worn) {
     return { ...withPrefixes(step ? { ...step, labels: worn } : item), step };
   }
+  function firstIn(title) {
+    return `first in „${title}“`;
+  }
+  function fieldCard(over, own, colors) {
+    return { text: "", title: "", over, step: null, ...marksOf(own), colors };
+  }
   function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayBoundary.MIDNIGHT, drawn = null) {
     const labels = levels.labelsOf(entry.task.labels);
     const open = isOpen(entry.task.status);
@@ -5676,7 +5682,8 @@ ${key.title}`.toLowerCase();
       },
       card: cardOf2(own, step, cardColors, worn, shown3 && overOf(own.title, entry, shown3), shown3 !== null && chainHasNotes(entry, shown3)),
       block: blockOf(own, step, worn),
-      firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own), colors },
+      firstStepCard: fieldCard(firstIn(withPrefixes(own).title), own, colors),
+      stepSubtaskCard: step && fieldCard(firstIn(step.shownTitle), own, colors),
       drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot, title: plainText(drawn.on.task.text) } : null,
       subtasks: allSubtasks.filter((sub) => sub.open),
       allSubtasks,
@@ -9699,8 +9706,8 @@ ${key.title}`.toLowerCase();
     createSubtask: (c, [parent, draft]) => c.run(c.writes.createSubtask(parent, draft)),
     firstStep: (c, [key, text]) => c.run(c.writes.firstStep(key, text)),
     stepSubtask: (c, [key, text]) => c.run(c.writes.stepSubtask(key, text)),
-    firstStepScreen: (_c, [view, key]) => firstStepScreen(view, key),
-    firstStepProjects: (_c, [view, key]) => firstStepProjects(view, key),
+    firstStepScreen: (_c, [view, key, under]) => firstStepScreen(view, key, under === true),
+    firstStepProjects: (_c, [view, key, under]) => firstStepProjects(view, key, under === true),
     edit: (c, [key, draft]) => c.run(c.writes.edit(KEPT(c), key, draft)),
     placementOf: (c, [item]) => c.reads.placementOf(item),
     dayColumn: (c, [date]) => c.reads.dayColumn(date),

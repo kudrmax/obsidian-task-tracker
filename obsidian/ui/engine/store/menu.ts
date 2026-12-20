@@ -265,7 +265,7 @@ export function menuSlice(kit: Kit<MenuPort & EntryPort & ScreenReads>, repeat: 
 			const layer = menuNow();
 			if (layer?.model.kind !== "task") return;
 			const { dayOffset } = get();
-			const view = share(get().read, port.firstStepView(layer.id, dayOffset));
+			const view = share(get().read, port.firstStepView(layer.id, dayOffset, under));
 			set({ ...closed(get()), firstStep: layer.id, firstStepUnder: under, read: view, shown: share(get().shown, view), selected: null });
 		},
 		endFirstStep(how, text) {

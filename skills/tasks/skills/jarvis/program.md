@@ -30,7 +30,7 @@ It answers everything the first answer stands on, in one JSON object: `date` and
 moment), `today` (as `today --brief`), `all` (as `all --brief`), `near` (the tasks of Today and those dated today,
 tomorrow and the day after, each whole, as `task <ref>` gives it: its description and every step), `done` (as `done
 --since -14 --limit 200`: what was closed in the two weeks the logs cover, so it needs no log read first) and `memory`,
-your files read as text: `profile`, `now`, `archive` (null when missing), `log` (the newest file of `Jarvis/log/`, its
+your files read as text: `profile`, `now`, `words`, `archive` (null when missing), `log` (the newest file of `Jarvis/log/`, its
 name and text) and `earlierLogs` (the other logs of the two weeks, newest first). `folder` false, or `profile` null, is
 the first run (`memory.md`). What was closed since your last talk is what lies after `log`'s day. Don't read these files
 again yourself, nor run the separate reads: that is the whole picture for the first answer. `start` alone, without

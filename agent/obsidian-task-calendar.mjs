@@ -3721,6 +3721,12 @@ function parentOf(at, step) {
 function blockOf(item2, step, worn) {
   return { ...withPrefixes(step ? { ...step, labels: worn } : item2), step };
 }
+function firstIn(title) {
+  return `first in „${title}“`;
+}
+function fieldCard(over, own, colors) {
+  return { text: "", title: "", over, step: null, ...marksOf(own), colors };
+}
 function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayBoundary.MIDNIGHT, drawn = null) {
   const labels = levels.labelsOf(entry.task.labels);
   const open = isOpen(entry.task.status);
@@ -3775,7 +3781,8 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
     },
     card: cardOf(own, step, cardColors, worn, shown3 && overOf(own.title, entry, shown3), shown3 !== null && chainHasNotes(entry, shown3)),
     block: blockOf(own, step, worn),
-    firstStepCard: { text: "", title: "", over: withPrefixes(own).title, step: null, ...marksOf(own), colors },
+    firstStepCard: fieldCard(firstIn(withPrefixes(own).title), own, colors),
+    stepSubtaskCard: step && fieldCard(firstIn(step.shownTitle), own, colors),
     drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot, title: plainText(drawn.on.task.text) } : null,
     subtasks: allSubtasks.filter((sub) => sub.open),
     allSubtasks,
@@ -11371,57 +11378,57 @@ var TextTaskFile = class {
 
 // core/application/firstStepTyping.ts
 var FIELD_BLOCK = { text: "", title: "", step: null };
-function typing(item2) {
-  return { ...item2, collapsed: true, card: item2.firstStepCard, block: FIELD_BLOCK };
+function typing(item2, under) {
+  return { ...item2, collapsed: true, card: under && item2.stepSubtaskCard || item2.firstStepCard, block: FIELD_BLOCK };
 }
-function typedIn(items, id) {
+function typedIn(items, id, under) {
   let changed4 = false;
   const next = items.map((item2) => {
-    const drawn = typedItem(item2, id);
+    const drawn = typedItem(item2, id, under);
     if (drawn !== item2) changed4 = true;
     return drawn;
   });
   return changed4 ? next : items;
 }
-function typedItem(item2, id) {
-  if (keyId(item2.key) === id) return typing(item2);
-  const subtasks = typedIn(item2.subtasks, id);
-  const allSubtasks = typedIn(item2.allSubtasks, id);
+function typedItem(item2, id, under) {
+  if (keyId(item2.key) === id) return typing(item2, under);
+  const subtasks = typedIn(item2.subtasks, id, under);
+  const allSubtasks = typedIn(item2.allSubtasks, id, under);
   return subtasks === item2.subtasks && allSubtasks === item2.allSubtasks ? item2 : { ...item2, subtasks, allSubtasks };
 }
-function firstStepScreen(view, key) {
+function firstStepScreen(view, key, under = false) {
   const id = keyId(key);
-  const list = typedIn(view.day.list, id);
-  const slotted2 = typedIn(view.day.slotted, id);
-  const soon = typedIn(view.soon, id);
-  const inbox = typedIn(view.inbox, id);
-  const backlog = typedIn(view.backlog, id);
+  const list = typedIn(view.day.list, id, under);
+  const slotted2 = typedIn(view.day.slotted, id, under);
+  const soon = typedIn(view.soon, id, under);
+  const inbox = typedIn(view.inbox, id, under);
+  const backlog = typedIn(view.backlog, id, under);
   const same3 = list === view.day.list && slotted2 === view.day.slotted && soon === view.soon && inbox === view.inbox && backlog === view.backlog;
   return same3 ? view : { ...view, day: { ...view.day, list, slotted: slotted2 }, soon, inbox, backlog };
 }
-function typedRows(rows, id) {
+function typedRows(rows, id, under) {
   const out = [];
-  let under = null;
+  let inside = null;
   for (const row of rows) {
-    if (under !== null && row.level > under) continue;
-    under = null;
+    if (inside !== null && row.level > inside) continue;
+    inside = null;
     if (keyId(row.item.key) !== id) {
       out.push(row);
       continue;
     }
-    under = row.level;
-    out.push({ ...row, item: typing(row.item), card: row.card && { ...row.card, item: typing(row.card.item) } });
+    inside = row.level;
+    out.push({ ...row, item: typing(row.item, under), card: row.card && { ...row.card, item: typing(row.card.item, under) } });
   }
   return out.length === rows.length && out.every((row, i) => row === rows[i]) ? rows : out;
 }
-function typedSection(section, id) {
-  const rows = typedRows(section.rows, id);
+function typedSection(section, id, under) {
+  const rows = typedRows(section.rows, id, under);
   if (rows === section.rows) return section;
-  return { ...section, rows, cards: section.cards.map((card) => keyId(card.item.key) === id ? { ...card, item: typing(card.item) } : card) };
+  return { ...section, rows, cards: section.cards.map((card) => keyId(card.item.key) === id ? { ...card, item: typing(card.item, under) } : card) };
 }
-function firstStepProjects(view, key) {
+function firstStepProjects(view, key, under = false) {
   const id = keyId(key);
-  const sections = view.sections.map((section) => typedSection(section, id));
+  const sections = view.sections.map((section) => typedSection(section, id, under));
   return sections.every((section, i) => section === view.sections[i]) ? view : { ...view, sections };
 }
 
@@ -13102,11 +13109,11 @@ var TaskServiceImpl = class {
   stepSubtask(key, text) {
     return this.run(this.writes.stepSubtask(key, text));
   }
-  firstStepScreen(view, key) {
-    return firstStepScreen(view, key);
+  firstStepScreen(view, key, under = false) {
+    return firstStepScreen(view, key, under);
   }
-  firstStepProjects(view, key) {
-    return firstStepProjects(view, key);
+  firstStepProjects(view, key, under = false) {
+    return firstStepProjects(view, key, under);
   }
   async edit(key, draft) {
     return this.run(this.writes.edit(await this.snapshot(), key, draft));
@@ -13814,8 +13821,8 @@ var TASKS = {
   createSubtask: (c, [parent, draft]) => c.run(c.writes.createSubtask(parent, draft)),
   firstStep: (c, [key, text]) => c.run(c.writes.firstStep(key, text)),
   stepSubtask: (c, [key, text]) => c.run(c.writes.stepSubtask(key, text)),
-  firstStepScreen: (_c, [view, key]) => firstStepScreen(view, key),
-  firstStepProjects: (_c, [view, key]) => firstStepProjects(view, key),
+  firstStepScreen: (_c, [view, key, under]) => firstStepScreen(view, key, under === true),
+  firstStepProjects: (_c, [view, key, under]) => firstStepProjects(view, key, under === true),
   edit: (c, [key, draft]) => c.run(c.writes.edit(KEPT(c), key, draft)),
   placementOf: (c, [item2]) => c.reads.placementOf(item2),
   dayColumn: (c, [date]) => c.reads.dayColumn(date),
@@ -15209,7 +15216,7 @@ async function jarvisMemory(folder, day) {
       return null;
     }
   };
-  if (!existsSync(folder)) return { folder: false, profile: null, now: null, archive: null, log: null, earlierLogs: [] };
+  if (!existsSync(folder)) return { folder: false, profile: null, now: null, words: null, archive: null, log: null, earlierLogs: [] };
   let names = [];
   try {
     names = (await readdir2(join2(folder, "log"))).filter((name) => LOG_NAME.test(name)).sort().reverse();
@@ -15227,6 +15234,7 @@ async function jarvisMemory(folder, day) {
     folder: true,
     profile: await text(join2(folder, "profile.md")),
     now: await text(join2(folder, "now.md")),
+    words: await text(join2(folder, "words.md")),
     archive: await text(join2(folder, "archive.md")),
     log: newest === void 0 ? null : await logOf(newest),
     earlierLogs

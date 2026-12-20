@@ -59,7 +59,8 @@ describe("toItem", () => {
 			drawnOn: null,
 			card: { text: "Slotted today", title: "Slotted today", over: null, step: null, inProgress: true, hasDescription: false, colors: [] },
 			block: { text: "Slotted today", title: "Slotted today", step: null },
-			firstStepCard: { text: "", title: "", over: "Slotted today", step: null, inProgress: true, hasDescription: false, colors: [] },
+			firstStepCard: { text: "", title: "", over: "first in „Slotted today“", step: null, inProgress: true, hasDescription: false, colors: [] },
+			stepSubtaskCard: null,
 			subtasks: [],
 			allSubtasks: [],
 			progress: null,
@@ -246,7 +247,8 @@ describe("toItem with labels' prefixes", () => {
 		const item = toItem(d.tasks("now")[0], T, levels);
 		expect(item.card).toMatchObject({ over: "Trip", title: "🔥 СРОЧНО Pay", text: "🔥 СРОЧНО Pay" });
 		expect(item.block).toMatchObject({ title: "🔥 СРОЧНО Pay", text: "🔥 СРОЧНО Pay" });
-		expect(item.firstStepCard.over).toBe("🔥 Trip");
+		expect(item.firstStepCard.over).toBe("first in „🔥 Trip“");
+		expect(item.stepSubtaskCard?.over).toBe("first in „СРОЧНО Pay“");
 		expect(item.shownTitle).toBe("🔥 Trip");
 	});
 

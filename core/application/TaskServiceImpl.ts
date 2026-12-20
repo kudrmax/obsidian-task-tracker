@@ -439,12 +439,12 @@ export class TaskServiceImpl implements TaskService {
 		return this.run(this.writes.stepSubtask(key, text));
 	}
 
-	firstStepScreen(view: ScreenView, key: TaskKey): ScreenView {
-		return firstStepScreen(view, key);
+	firstStepScreen(view: ScreenView, key: TaskKey, under = false): ScreenView {
+		return firstStepScreen(view, key, under);
 	}
 
-	firstStepProjects(view: ProjectsView, key: TaskKey): ProjectsView {
-		return firstStepProjects(view, key);
+	firstStepProjects(view: ProjectsView, key: TaskKey, under = false): ProjectsView {
+		return firstStepProjects(view, key, under);
 	}
 
 	async edit(key: TaskKey, draft: TaskDraft): Promise<TaskItem | null> {
