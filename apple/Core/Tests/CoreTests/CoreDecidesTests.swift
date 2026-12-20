@@ -36,11 +36,11 @@ import Testing
         #expect(menu.project.value == "No project")
     }
 
-    @Test func theDividerHoldsToTheMiddleOnlyWhenBroughtSlowly() throws {
+    /// #64: the divider holds to no middle; it stands under the finger however slow.
+    @Test func theDividerStandsUnderTheFinger() throws {
         let board = TaskBoard(core: core, vault: FakeVault(Self.file))
         let widths = try board.listWidths(share: 0.3, viewWidth: 390, dividerWidth: 0)
-        #expect(try board.dividerAt(widths.center + 5, widths: widths, speed: 0.01) == DividerStop(width: widths.center, snapped: true))
-        #expect(try board.dividerAt(widths.center + 5, widths: widths, speed: 1).snapped == false)
+        #expect(try board.dividerAt(widths.center + 5, widths: widths, speed: 0.01) == DividerStop(width: widths.center + 5, snapped: false))
     }
 
     @Test func aSwipeGoesNoFurtherThanTheNextPlace() throws {

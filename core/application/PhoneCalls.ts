@@ -51,7 +51,7 @@ import { onTheDay, REPEAT_WORDS, repeatSentence } from "./repeatWords";
 import { canPick, listCardMenuFrom } from "./menus";
 import { liftedPicks, NO_PICKS, pressedBeside, setPicking, tapPick } from "./picks";
 import { originOf } from "./projectsLift";
-import { DEFAULT_LIST_SHARE, DIVIDER_SNAP, dividerAt, LIST_WIDTHS, listShareOf, listWidths, treeWidths } from "./listWidth";
+import { CAREFUL_SPEED, DEFAULT_LIST_SHARE, dividerAt, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, treeWidths } from "./listWidth";
 import { foundDrawsDone, screenCardFrom, screenListColumn, screenListDoes, searchShowsPaths } from "./screenLists";
 import { missingFileWords, pickedWords } from "./screenWords";
 import { topicCleared, topicStarted } from "./topicFilter";
@@ -938,7 +938,8 @@ const RULES: Readonly<Record<string, (...args: A[]) => unknown>> = {
 	grownStart,
 	listWidths,
 	listShareOf,
-	dividerAt,
+	/** The app reads `{ width, snapped }`: the divider holds to no middle now, so `snapped` is always false. */
+	dividerAt: (wanted: number, widths: ListWidths) => ({ width: dividerAt(wanted, widths), snapped: false }),
 	repeatSentence,
 	onTheDay,
 	canPick,
@@ -962,7 +963,7 @@ const RULES: Readonly<Record<string, (...args: A[]) => unknown>> = {
 };
 
 /** contracts.ts's runtime constants, as the UI reads them. */
-const CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, DEFAULT_LIST_SHARE, DESCRIPTION_PAUSE_MS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
+const CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, DEFAULT_LIST_SHARE, DESCRIPTION_PAUSE_MS, REPEAT_WORDS, CAREFUL_SPEED, MOST_CARD_COLORS, NO_DAY_EVENTS };
 
 /** What the timeline reads of `data.json` beside the shared settings: the zoom's levels, so a host never parses the file. */
 const TIMELINE: Readonly<Record<string, Handler>> = {

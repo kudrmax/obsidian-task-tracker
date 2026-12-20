@@ -89,7 +89,7 @@ export { textParts, type TextPart } from "../domain/TaskText";
 import type { LabelPaint, ScreenBehaviour, SectionNames } from "../settings";
 export type { LabelPaint, ScreenBehaviour, SectionNames } from "../settings";
 /** The list column's width beside the calendar: drawn, its bounds, its middle, and the share a divider let go saves. */
-export { DEFAULT_LIST_SHARE, DIVIDER_SNAP, dividerAt, type DividerStop, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, treeWidths } from "./listWidth";
+export { CAREFUL_SPEED, DEFAULT_LIST_SHARE, dividerAt, LIST_WIDTHS, listShareOf, type ListWidths, listWidths, treeWidths } from "./listWidth";
 export type { Clock } from "./ports";
 
 /** A label, and the colours it may be drawn in, in the order the settings offer them. */

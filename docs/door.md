@@ -1052,11 +1052,9 @@ tree's bounds and middle beside the lists, a `listWidths` answer `dividerAt` tak
 own `dividerWidth`, within the design's bounds on a phone and growing on a wider window, the bounds a drag of the divider
 moves within, and the width that centres it; `listWidths(0.5, 390, 16)` → `{ width: 187, min: 110, max: 280, center:
 187 }`), `listShareOf(width, viewWidth, dividerWidth)` (the share a divider let go at `width` saves),
-`dividerAt(wanted, widths, speed)` (where the dragged divider stands: `widths` a `listWidths` answer, `speed` the
-finger's in points or px per ms; brought within `DIVIDER_SNAP.distance` of the middle slower than
-`DIVIDER_SNAP.slowSpeed` it holds to `center`, else it stands at `wanted` rounded, within `min` and `max`; answers
-`{ width, snapped }`, and a host gives a tap of haptics as `snapped` turns on; `dividerAt(190, { width: 187, min: 110,
-max: 280, center: 187 }, 0.01)` → `{ width: 187, snapped: true }`), `keyId(key)` (a string naming the task as read, its line included); the paints every frontend draws alike: `shadesOf(color, theme)` (a label's `ink`, a card's
+`dividerAt(wanted, widths, speed)` (where the dragged divider stands: `widths` a `listWidths` answer; it stands at
+`wanted` rounded, within `min` and `max`, holding to no middle (#64): `speed` is no longer read and `snapped` is always
+false; `dividerAt(190, { width: 187, min: 110, max: 280, center: 187 }, 0.01)` → `{ width: 190, snapped: false }`), `keyId(key)` (a string naming the task as read, its line included); the paints every frontend draws alike: `shadesOf(color, theme)` (a label's `ink`, a card's
 `fill`, its date and dot's `meta`), `inkOf`, `eventHex(event)`, `bgAlphaFor(source)`, `eventColors(hex,
 bgAlpha, theme)` (an event's `bg`, `bar`, `text`); `dayTitle(date, relation, today)` (`Today`, `Tue, 3 Nov`) and
 `dueLabel(date)` (a card's corner: `{ day, month }`); `eventLevels(spans)` (how deep each event lies over the others); `stackTasks(tasks, events, hourPx, card, insets)` (each task card's top, height and left edge on the timeline: they never share the width), `overlayLeft(level, insets)`, `stackCorner(box, slotStart, span)` (what a stack card shows on the right: its start when stacked, its duration when shorter than one; null for neither), `timeParts`, `durationParts`; a past event's paint: `pastEventPaint(ground, text, theme)` (`{ bg, bar, text }` as
@@ -1111,7 +1109,7 @@ a quick-entry chip and a label row's sample draw it untinted, and `TaskItem.colo
 `DEFAULT_ZOOM_LEVELS` and `DEFAULT_ZOOM_HOUR` (the zoom a timeline opens at before a pinch settled on another),
 `CARD_HEIGHTS`, `CARD_GAPS` and `DEFAULT_CARD_SIZE` (the Cards bounds and defaults), `LIST_WIDTHS` (`{ min: 110,
 max: 280 }`), `DEFAULT_LIST_SHARE` (`0.5`: the divider's share before a device kept one), `DESCRIPTION_PAUSE_MS` (`600`: the
-pause after the last key before the description is written), `DIVIDER_SNAP` (`{ distance: 8, slowSpeed: 0.08 }`), `MOST_CARD_COLORS` (4), `REPEAT_WORDS` (the repeat page's words: `kinds` `{ schedule: "Schedule", afterDone: "After done" }`,
+pause after the last key before the description is written), `CAREFUL_SPEED` (0.08, px or points per ms: slower, a finger is careful), `MOST_CARD_COLORS` (4), `REPEAT_WORDS` (the repeat page's words: `kinds` `{ schedule: "Schedule", afterDone: "After done" }`,
 `every` `"Every"`, `units` `{ day: "days", week: "weeks", month: "months" }`, `weekdays` Monday first `{ short: "Mon",
 name: "Monday", letter: "M" }`, `remove` `"Remove repeat"`),
 `NO_DAY_EVENTS` (a day before any calendar file was read, as `calendars.events` answers it: no events, no statuses, `alert` `"none"`, its `words`),

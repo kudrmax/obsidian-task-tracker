@@ -10,7 +10,8 @@ const RECORD = `(() => { window.__tcDivider = []; let run = true; const tick = (
 /**
  * E2, the divider (F51–F53; docs/plugin/screen.md, «Лента колонок»; the design's «Разделитель»; CLAUDE.md, «Behaviours Max
  * had to ask for twice»): at the day and its calendar the divider sets the list's width, dragged by its handle or its line;
- * brought slowly near the middle it holds there, a fast drag passes by; it stays within the core's bounds and is kept on
+ * it follows the hand everywhere, near the middle too, holding to nothing (Max, #64); on the phone a finger takes it
+ * anywhere in a 44-wide strip around its line and never swipes the ribbon from there; it stays within the core's bounds and is kept on
  * the device; the calendar takes the rest. At Inbox and at Soon the two columns split the window in half whatever the
  * divider was set to, and between Soon and the calendar the list and the divider go from the one to the other with the
  * strip. Past the calendar a narrower list's pages still follow the fingers one to one.
@@ -51,16 +52,20 @@ export default {
 		t.expect(JSON.stringify(await t.oracle.columns()) === JSON.stringify(["Today"]), `a drag of the divider never swipes the ribbon: ${JSON.stringify(await t.oracle.columns())}`);
 		t.expect(held.length === 0, `frames of the divider dragged: ${JSON.stringify(held.slice(0, 3))}`);
 
-		const line = await t.oracle.rect(".tc-rule-strip.is-divider");
+		const line = await t.oracle.rect(LINE);
 		const low = { x: line.x, y: line.top + line.height * 0.75 };
 		await drag(low, { x: low.x + narrower - 4, y: low.y }, { steps: 40, stepMs: 40 });
 		await t.sleep(400);
-		t.expect(near(await list(), half, 0.5), `brought slowly near the middle by its line, it holds to the middle: ${await list()} for ${half}`);
+		t.expect(near(await list(), half - 4, 1.5), `brought slowly near the middle by its line, it stays under the hand, held by nothing: ${await list()} for ${half - 4}`);
 
-		const middle = await t.oracle.rect(HANDLE);
-		await drag(middle, { x: middle.x + 40, y: middle.y }, { steps: 4, stepMs: 10 });
+		const strip = await t.oracle.rect(".tc-rule-strip.is-divider");
+		t.expect(near(strip.width, phone ? 44 : DIVIDER, 0.5), `a hand takes the divider ${phone ? 44 : DIVIDER} wide: ${strip.width}`);
+		/** Beside the line, past the old 16-wide strip on the phone: still the divider's, never the ribbon's swipe. */
+		const beside = { x: strip.x - (phone ? 18 : 0), y: strip.top + strip.height * 0.5 };
+		await drag(beside, { x: beside.x + 44, y: beside.y }, { steps: 4, stepMs: 10 });
 		await t.sleep(400);
-		t.expect(near(await list(), half + 40, 1.5), `a fast drag passes the middle by: ${await list()} for ${half + 40}`);
+		t.expect(near(await list(), half + 40, 1.5), `taken beside its line and dragged fast, it follows the hand: ${await list()} for ${half + 40}`);
+		t.expect(JSON.stringify(await t.oracle.columns()) === JSON.stringify(["Today"]), `nor does it swipe the ribbon: ${JSON.stringify(await t.oracle.columns())}`);
 
 		const bounds = listWidths(0.5, view.width, DIVIDER);
 		const wide = await t.oracle.rect(HANDLE);

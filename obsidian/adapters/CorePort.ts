@@ -1,4 +1,4 @@
-import { DEFAULT_LIST_SHARE, type FunnelModel, SWIPE_FLICK_SPEED, type Zoom, zoomAfterPinch, DIVIDER_SNAP, dividerAt, type DividerStop, endsSelection, LIST_WIDTHS, layoutShareAt, layoutWidths, type LayoutWidths, levelsBetween, liftedPicks, subtreeEnd, listShareOf, type ListWidths, listWidths, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, screenCardFrom, screenListColumn, screenListDoes, setPicking, tapPick, treeWidths, type AssistantOutcome, type CalendarPoll, type UndoOutcome, undoNotice, type ViewChoice, type ViewLayout, type ViewMode } from "../../core/application/contracts";
+import { DEFAULT_LIST_SHARE, type FunnelModel, SWIPE_FLICK_SPEED, type Zoom, zoomAfterPinch, CAREFUL_SPEED, dividerAt, endsSelection, LIST_WIDTHS, layoutShareAt, layoutWidths, type LayoutWidths, levelsBetween, liftedPicks, subtreeEnd, listShareOf, type ListWidths, listWidths, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, screenCardFrom, screenListColumn, screenListDoes, setPicking, tapPick, treeWidths, type AssistantOutcome, type CalendarPoll, type UndoOutcome, undoNotice, type ViewChoice, type ViewLayout, type ViewMode } from "../../core/application/contracts";
 import type { Answer, FunnelList, FunnelPlace, FunnelSpot, AnswerField, CarryEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, FoundGroup, FullEntryAt, FullTask, LevelRange, ListAbilities, ListId, MenuAction, MenuHandoff, MenuHandoffRow, MenuFrom, MenuModel, MoreRow, Now, PlaceId, ProjectsData, RenameStart, RepeatChange, RepeatPage, Revealed, ScreenContext, ScreenData, ScreenPort, SectionNameEnd, ShownList, TaskMenuModel, TreeLanding } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
 import { CoreFind } from "./CoreFind";
@@ -199,7 +199,7 @@ export class CorePort implements ScreenPort {
 	}
 
 	readonly listBounds = LIST_WIDTHS;
-	readonly slowSpeed = DIVIDER_SNAP.slowSpeed;
+	readonly slowSpeed = CAREFUL_SPEED;
 	readonly openingShare = DEFAULT_LIST_SHARE;
 	layoutWidths(layout: ViewLayout, share: number, viewWidth: number, dividerWidth: number): LayoutWidths | null {
 		return layoutWidths(layout, share, viewWidth, dividerWidth);
@@ -216,8 +216,8 @@ export class CorePort implements ScreenPort {
 	treeWidths(viewWidth: number, dividerWidth: number): ListWidths {
 		return treeWidths(viewWidth, dividerWidth);
 	}
-	dividerAt(wanted: number, widths: ListWidths, speed: number): DividerStop {
-		return dividerAt(wanted, widths, speed);
+	dividerAt(wanted: number, widths: ListWidths): number {
+		return dividerAt(wanted, widths);
 	}
 
 	preview(id: string, to: Destination): ScreenData {

@@ -1,11 +1,11 @@
-import type { DividerStop, EntryBarGroup, FunnelModel, FunnelPlace, FunnelSpot, PickKeys, Picks, PickTap, FieldActionId, ListWidths, MenuActionGroup, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, StripColumn, TaskMenuActionId, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday, WheelKey, Zoom } from "../../../core/application/contracts";
+import type { EntryBarGroup, FunnelModel, FunnelPlace, FunnelSpot, PickKeys, Picks, PickTap, FieldActionId, ListWidths, MenuActionGroup, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, RepeatDraft, RepeatKind, RepeatRule, RepeatUnit, StripColumn, TaskMenuActionId, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday, WheelKey, Zoom } from "../../../core/application/contracts";
 
 /**
  * The task actions are the core's (`core/application/taskActions.ts`, task actions spec): the ids, the groups and the
  * offered actions a surface lays out. The port answers with them; the engine keeps only each action's look and handler,
  * an exhaustive `Record` over the surface's ids. Types only: the engine runs no code of the core.
  */
-export type { DividerStop, EntryBarGroup, FunnelModel, FunnelPlace, FunnelSpot, PickKeys, Picks, FieldActionId, MenuActionGroup, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, StripColumn, TaskMenuActionId, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday, WheelKey };
+export type { EntryBarGroup, FunnelModel, FunnelPlace, FunnelSpot, PickKeys, Picks, FieldActionId, MenuActionGroup, LayoutColumnId, LayoutWidths, MenuStatusId, RepeatChange, StripColumn, TaskMenuActionId, TextPart, UndoOutcome, ViewChoice, ViewLayout, ViewMode, Weekday, WheelKey };
 
 /**
  * The screen's one port (docs/superpowers/specs/2026-11-18-ui-engine.md, «The owners», «Data and writes»): what the screen
@@ -781,7 +781,7 @@ export interface LayoutPort {
 	layoutWidths(layout: ViewLayout, share: number, viewWidth: number, dividerWidth: number): LayoutWidths | null;
 	/** The share a still layout's divider let go at `at` saves (the core's `layoutShareAt`). */
 	layoutShareAt(layout: ViewLayout, at: number, viewWidth: number, dividerWidth: number): number | null;
-	/** Slower than this, px/ms, a finger is careful (the core's `DIVIDER_SNAP.slowSpeed`): the divider holds to the middle, the wheel turns freely. */
+	/** Slower than this, px/ms, a finger is careful (the core's `CAREFUL_SPEED`): the wheel turns freely. */
 	readonly slowSpeed: number;
 	/** The day list's width beside the calendar (the core's `listWidth`, core audit pair E8): its bounds on a phone, the width `share` draws in a window `viewWidth` wide. */
 	readonly listBounds: { readonly min: number; readonly max: number };
@@ -791,8 +791,8 @@ export interface LayoutPort {
 	readonly openingShare: number;
 	/** The projects tree's bounds and middle beside the lists (the core's `treeWidths`): what its divider moves within. */
 	treeWidths(viewWidth: number, dividerWidth: number): ListWidths;
-	/** Where the divider dragged to make the list `wanted` wide stands, the finger moving at `speed` px/ms: held to the middle when brought there slowly. */
-	dividerAt(wanted: number, widths: ListWidths, speed: number): DividerStop;
+	/** The list's width where the divider dragged to make it `wanted` wide stands: under the finger, within the bounds. */
+	dividerAt(wanted: number, widths: ListWidths): number;
 }
 
 /** A carried card, a stretched block and a lifted section: the place previewed, refused or taken, and the one write at the drop. */

@@ -183,12 +183,11 @@ function TreePanel() {
 
 /** The tree's divider (F54): dragged by its line or its handle it sets the tree's width, held to the middle as the list's divider is. */
 function TreeDivider({ panel }: { readonly panel: RefObject<HTMLDivElement | null> }) {
-	const { haptics } = useHost();
 	const drawn = () => {
 		const { view, calendar: tree } = drawnWidths(panel.current?.parentElement ?? null, panel.current);
 		return { view, list: tree - DESIGN.dividerWidth };
 	};
-	const bind = useDivider(drawn, () => haptics.tap(), 1, TREE_DIVIDER);
+	const bind = useDivider(drawn, 1, TREE_DIVIDER);
 	const handlers = bind();
 	const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
 		event.stopPropagation();

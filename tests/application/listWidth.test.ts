@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allColumnsDividerAt, allColumnsShare, allColumnsWidthAt, allColumnsWidths, DIVIDER_SNAP, dividerAt, listShareOf, listWidths } from "../../core/application/listWidth";
+import { allColumnsDividerAt, allColumnsShare, allColumnsWidthAt, allColumnsWidths, dividerAt, listShareOf, listWidths } from "../../core/application/listWidth";
 
 const DIVIDER = 16;
 
@@ -23,24 +23,16 @@ describe("the list column's width", () => {
 describe("dividerAt", () => {
 	const phone = listWidths(0.5, 390, 16);
 
-	it("holds to the middle when brought slowly near it", () => {
-		expect(dividerAt(phone.center + 6, phone, 0.02)).toEqual({ width: phone.center, snapped: true });
-		expect(dividerAt(phone.center - 8, phone, 0.02)).toEqual({ width: phone.center, snapped: true });
-	});
-
-	it("passes the middle when fast, or further than the snap's distance", () => {
-		expect(dividerAt(phone.center + 6, phone, DIVIDER_SNAP.slowSpeed)).toEqual({ width: phone.center + 6, snapped: false });
-		expect(dividerAt(phone.center + 9.4, phone, 0)).toEqual({ width: phone.center + 9, snapped: false });
+	/** Max, #64: a hold at the middle that switched on and off with the finger's speed made the divider tremble and lag. */
+	it("stands right under the finger, near the middle too, however slow", () => {
+		expect(dividerAt(phone.center + 6, phone)).toBe(phone.center + 6);
+		expect(dividerAt(phone.center - 3, phone)).toBe(phone.center - 3);
+		expect(dividerAt(phone.center + 9.4, phone)).toBe(phone.center + 9);
 	});
 
 	it("stays within the bounds", () => {
-		expect(dividerAt(20, phone, 0.5)).toEqual({ width: phone.min, snapped: false });
-		expect(dividerAt(1000, phone, 0.5)).toEqual({ width: phone.max, snapped: false });
-	});
-
-	it("does not hold to a middle out of reach", () => {
-		const narrow = { width: 150, min: 110, max: 160, center: 187 };
-		expect(dividerAt(185, narrow, 0)).toEqual({ width: 160, snapped: false });
+		expect(dividerAt(20, phone)).toBe(phone.min);
+		expect(dividerAt(1000, phone)).toBe(phone.max);
 	});
 });
 
