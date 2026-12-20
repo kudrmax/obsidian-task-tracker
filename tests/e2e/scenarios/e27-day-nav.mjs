@@ -87,7 +87,7 @@ export default {
 		await isDay(1, "Next day");
 		t.expect(!(await nowLine()), "Next day: the calendar is tomorrow's too, no now line (F48)");
 		t.expect(one.every((f) => f.arrows[0] === one[0].arrows[0]), `the arrow back stands still while the day turns: ${JSON.stringify([...new Set(one.map((f) => f.arrows[0]))])}`);
-		t.expect(new Set(one.map((f) => f.arrows[1])).size <= 2, `the arrow on moves once, to the end of the new day's title, never with the pages: ${JSON.stringify([...new Set(one.map((f) => f.arrows[1]))])}`);
+		t.expect(one.every((f) => f.arrows[1] === one[0].arrows[1]), `the arrow on stands still from Today to Tomorrow too, so a quick second tap finds it (issue #45): ${JSON.stringify([...new Set(one.map((f) => f.arrows[1]))])}`);
 		t.expect(one.some((f) => f.titles.length === 2), "the day turned as a page: both days' titles were in sight on some frame");
 		t.expect((await hours()) === hoursBefore, "the hours stand still");
 
