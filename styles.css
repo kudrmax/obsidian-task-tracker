@@ -595,7 +595,6 @@ body {
 	--tc-block-pad-top: calc((var(--tc-card-h) - var(--tc-leading-card)) / 2);
 	--tc-select-ring: 1.5px;
 	/* The full-screen task's circle stands this far from its title, past the card's own gap. */
-	--tc-full-pick-gap: var(--tc-space-2);
 	--tc-ring-selected: inset 0 0 0 var(--tc-select-ring) var(--tc-accent);
 	--tc-meta-w: 14px;
 	--tc-meta-lift: 1px;
@@ -1307,7 +1306,7 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 :is(.tc-quick-panel, .tc-menu-layer .tc-panel) .tc-menu-tiles.is-place .tc-menu-tile.is-on { background-color: var(--tc-place-on-bg); box-shadow: inset 0 0 0 var(--tc-select-ring) var(--tc-ink-strong); }
 
 .tc-desc-text { font-family: var(--tc-font-desc); font-size: var(--tc-desc-size); line-height: var(--tc-desc-leading); color: var(--tc-desc-ink); overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
-.tc-lifted.is-closed > .tc-card-title { color: var(--tc-muted); text-decoration: line-through; }
+:is(.tc-lifted, .tc-full-list > .tc-card).is-closed > .tc-card-title { color: var(--tc-muted); text-decoration: line-through; }
 /* Obsidian's editor keeps a note's margins and, on the phone, room for the view's header: here it is a field under the title. */
 .task-calendar .tc-desc-text.is-editing { --file-margins: 0; --view-top-spacing-markdown: 0; --view-bottom-spacing-markdown: 0; }
 .task-calendar .tc-desc-text.is-editing .markdown-source-view.mod-cm6, .task-calendar .tc-desc-text.is-editing .markdown-source-view.mod-cm6 .cm-editor, .task-calendar .tc-desc-text.is-editing .markdown-source-view.mod-cm6 .cm-scroller, .task-calendar .tc-desc-text.is-editing .markdown-source-view.mod-cm6 .cm-sizer, .task-calendar .tc-desc-text.is-editing .markdown-source-view.mod-cm6 .cm-contentContainer { padding: 0; margin: 0; max-width: none; min-height: 0; }
@@ -1810,14 +1809,7 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 .tc-full-title .tc-entry .tc-quick-field { min-height: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; font-size: var(--tc-font-full-title); font-weight: var(--tc-weight-bold); line-height: var(--tc-leading-full-title); }
 .tc-full-title .tc-quick-field.tc-title-field .markdown-source-view.mod-cm6 .cm-line { font-weight: var(--tc-weight-bold); }
 .tc-full-list { margin-top: var(--tc-full-title-gap); display: flex; flex-direction: column; gap: var(--tc-card-gap); }
-.tc-full-list > .tc-card { padding-left: var(--tc-pick-pad-start); }
 .tc-full-list > :is(.tc-card, .tc-quick-row) { flex-shrink: 0; margin-left: calc(var(--tc-level) * var(--tc-subtask-indent)); }
-.tc-full-list > .tc-card > .tc-progress-dot { display: none; }
-.tc-full .tc-card > .tc-full-tick { order: -1; display: flex; width: var(--tc-pick-size); height: var(--tc-pick-size); flex-shrink: 0; box-sizing: border-box; margin: 0 var(--tc-full-pick-gap) 0 0; padding: 0; border: var(--tc-pick-ring) solid var(--tc-muted); border-radius: var(--tc-radius-circle); background: none; box-shadow: none; color: var(--tc-on-accent); align-items: center; justify-content: center; cursor: pointer; }
-.tc-full .tc-card > .tc-full-tick svg { width: var(--tc-pick-check); height: var(--tc-pick-check); stroke: currentColor; stroke-width: var(--tc-stroke-pick); visibility: hidden; }
-.tc-full .tc-card[data-mark="done"] > .tc-full-tick { border-color: transparent; background: var(--tc-accent); }
-.tc-full .tc-card[data-mark="done"] > .tc-full-tick svg { visibility: visible; }
-.tc-full .tc-card.is-closed > .tc-card-title { color: var(--tc-muted); text-decoration: line-through; }
 .tc-full-desc { margin-top: var(--tc-full-desc-gap); }
 .tc-full .tc-capsule, .tc-full button.tc-plus { position: absolute; bottom: calc(var(--tc-chrome-room) + var(--tc-foot-gap) + (var(--tc-wheel) - var(--tc-plus-size)) / 2); z-index: var(--tc-layer-plus); }
 .tc-full .tc-capsule { left: var(--tc-space-16); }
@@ -1839,14 +1831,15 @@ button.tc-btn.tc-select-menu.is-off { background: var(--tc-track-bg); color: var
 .tc-control-copy.is-shown { opacity: 1; }
 .tc-control-copy.is-closing { opacity: 0; transition-duration: var(--tc-duration-collapse); }
 
-/* A list card's circle: out of sight, and in Select tasks on a list whose cards can be picked, before the title; picked, the accent with its check. */
+/* A list card's circle: out of sight; before the title in Select tasks on a list whose cards can be picked and on every subtask of the full screen; picked or done, the accent with its check. */
 .tc-card > .tc-pick { order: -1; display: flex; width: 0; height: var(--tc-pick-size); flex-shrink: 0; box-sizing: border-box; margin-right: calc(-1 * var(--tc-space-6)); border: 0 solid var(--tc-muted); border-radius: var(--tc-radius-circle); color: var(--tc-on-accent); align-items: center; justify-content: center; opacity: 0; overflow: hidden; transition: width var(--tc-duration-collapse) var(--tc-ease-out), margin var(--tc-duration-collapse) var(--tc-ease-out), border-width var(--tc-duration-collapse) var(--tc-ease-out), opacity var(--tc-duration-collapse) var(--tc-ease-out), background-color var(--tc-duration-collapse) var(--tc-ease-out); }
 .tc-pick svg { width: var(--tc-pick-check); height: var(--tc-pick-check); stroke: currentColor; stroke-width: var(--tc-stroke-pick); visibility: hidden; }
-.task-calendar.is-selecting .tc-list.is-pickable .tc-card > .tc-pick { width: var(--tc-pick-size); margin-right: var(--tc-pick-gap); border-width: var(--tc-pick-ring); opacity: 1; }
-.task-calendar.is-selecting .tc-list.is-pickable .tc-card { padding-left: var(--tc-pick-pad-start); }
+.task-calendar.is-selecting .tc-list.is-pickable .tc-card > .tc-pick, .tc-full-list > .tc-card > .tc-pick { width: var(--tc-pick-size); margin-right: var(--tc-pick-gap); border-width: var(--tc-pick-ring); opacity: 1; }
+.task-calendar.is-selecting .tc-list.is-pickable .tc-card, .tc-full-list > .tc-card { padding-left: var(--tc-pick-pad-start); }
 .task-calendar.is-selecting .tc-list.is-pickable .tc-card > .tc-progress-dot { opacity: 0; }
-.tc-card.is-selected > .tc-pick { border-color: transparent; background: var(--tc-accent); }
-.tc-card.is-selected > .tc-pick svg { visibility: visible; }
+.tc-full-list > .tc-card > .tc-pick { cursor: pointer; }
+:is(.tc-card.is-selected, .tc-full-list > .tc-card[data-mark="done"]) > .tc-pick { border-color: transparent; background: var(--tc-accent); }
+.tc-card.is-selected > .tc-pick svg, .tc-full-list > .tc-card[data-mark="done"] > .tc-pick svg { visibility: visible; }
 
 /* A panel opened from a control: «⋯»'s menu and the menu for picked tasks, scrolling within the room it has. */
 .tc-panel.tc-popover { overflow-y: auto; overscroll-behavior: contain; transform-origin: 0 100%; }
