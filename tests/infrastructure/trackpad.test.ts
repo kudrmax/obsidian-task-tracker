@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { build } from "esbuild";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CRASH_NOTICE, type FingerSignal, MacTrackpadFingers, RESTART_NOTICE } from "../../obsidian/infrastructure/trackpad/MacTrackpadFingers";
 import { TrackpadSwitch } from "../../obsidian/infrastructure/trackpad/TrackpadSwitch";
 
@@ -297,6 +297,11 @@ function heard(fingers: MacTrackpadFingers) {
 }
 
 describe("MacTrackpadFingers", () => {
+	// The module loads only on macOS; the native side is faked here, so the tests run on any OS as if on a Mac.
+	const platform = Object.getOwnPropertyDescriptor(process, "platform") as PropertyDescriptor;
+	beforeAll(() => Object.defineProperty(process, "platform", { ...platform, value: "darwin" }));
+	afterAll(() => Object.defineProperty(process, "platform", platform));
+
 	it("writes the module into Obsidian's own folder, outside every vault, under its content's name", () => {
 		const obsidian = new Obsidian();
 		obsidian.builds("A", nativeBuild("aaa", "fresh"));
