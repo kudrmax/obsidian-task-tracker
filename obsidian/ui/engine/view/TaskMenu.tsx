@@ -1,4 +1,4 @@
-import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { IconName } from "../../shared/icons";
 import { MenuLayer, secondaryClick, useMenuFrom } from "../layers/Layers";
 import { monthGrid, monthOf, monthTitle } from "../layout/month";
@@ -524,7 +524,8 @@ function CopyNotes({ text, of }: { readonly text: string; readonly of: string | 
 	const api = useScreenApi();
 	const { markdown, sourcePath } = useHost();
 	const el = useRef<HTMLDivElement>(null);
-	useEffect(() => (el.current ? markdown(text, el.current, sourcePath) : undefined), [markdown, text, sourcePath]);
+	/** Drawn before the menu measures its block (a child's layout effect runs before the layer's), so the block is placed with the notes' whole height and never moves for them (issue #70). */
+	useLayoutEffect(() => (el.current ? markdown(text, el.current, sourcePath) : undefined), [markdown, text, sourcePath]);
 	return (
 		<div className="tc-copy-notes">
 			<div ref={el} className="tc-desc-text tc-notes markdown-rendered" onClick={(event) => ((event.target as Element).closest("a") ? api.getState().closeLayer() : of !== null && api.getState().openFull(of))} />
