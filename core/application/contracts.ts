@@ -285,11 +285,18 @@ export interface TaskItem {
 	/** How the timeline's block draws it and whose menu a tap opens: a folded task's next step. */
 	readonly block: TaskBlock;
 	/**
-	 * The card First step's field is drawn as, from the menu's tap until the field closes: a folded card whose `over` is
-	 * the task's own title, plain, and whose step line (`text`, `title`, empty) is the field. `step` is null: the field
-	 * writes `TaskService.firstStep(key, text)`, not a status.
+	 * The card First step's field is drawn as, from the menu's tap until the field closes: a folded card whose `over` says
+	 * where the step will stand («first in „Task“», the task's title with its labels' prefixes; issue #101) and whose
+	 * step line (`text`, `title`, empty) is the field. `step` is null: the field writes `TaskService.firstStep(key, text)`,
+	 * not a status.
 	 */
 	readonly firstStepCard: TaskCard;
+	/**
+	 * The same card for Subtask on a folded card (`TaskMenuModel.subtaskOnStep`, writing `stepSubtask`): its `over`
+	 * names the step the subtask goes in («first in „Step“»: the step has no open subtask, or it would not be the step).
+	 * Null for a task that shows no step.
+	 */
+	readonly stepSubtaskCard: TaskCard | null;
 	/**
 	 * A folded task's next step (`card.step`, `block.step`), drawn on that task's card and block: the folded task's key and
 	 * its slot, where a rename of the step stands when the step has no card of its own, and its own title, plain (the
@@ -1580,9 +1587,9 @@ export interface TaskService {
 	 * its `card` its `firstStepCard` and its `block` the field's (empty, no step). Reads no file: the UI passes the view
 	 * it draws and the key, and draws `view` again once the field closes. `view` itself when the task is not on it.
 	 */
-	firstStepScreen(view: ScreenView, key: TaskKey): ScreenView;
+	firstStepScreen(view: ScreenView, key: TaskKey, under?: boolean): ScreenView;
 	/** The Projects screen's list the same way: the task's row (and card) folded, the rows of its subtasks left out; `view` itself when it is not on it. */
-	firstStepProjects(view: ProjectsView, key: TaskKey): ProjectsView;
+	firstStepProjects(view: ProjectsView, key: TaskKey, under?: boolean): ProjectsView;
 	/**
 	 * The task sheet on an existing task: new text and placement in one write. The slot stays. A placement equal to the
 	 * task's current one leaves its position in the file alone; a different one moves it as `create` would place it.

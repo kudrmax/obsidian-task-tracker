@@ -141,7 +141,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			/** Done left behind (the ribbon went on to Inbox): it is drawn no more, in place, from the next read on (F257). */
 			const context = s.context.done && s.stop !== "done" ? { ...s.context, done: false } : s.context;
 			if (context !== s.context) port.setContext(context);
-			const next = share(s.read, s.firstStep === null ? port.read(s.dayOffset) : port.firstStepView(s.firstStep, s.dayOffset));
+			const next = share(s.read, s.firstStep === null ? port.read(s.dayOffset) : port.firstStepView(s.firstStep, s.dayOffset, s.firstStepUnder));
 			const known = s.read.cards;
 			/** A read that changed nothing (a write's read-back after its own change came) keeps what came and went in the last one. */
 			const same = next === s.read;

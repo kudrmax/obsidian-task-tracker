@@ -140,12 +140,21 @@ describe("the First step row", () => {
 });
 
 describe("the card First step's field is drawn on", () => {
-	it("is a folded card: over it the task's own title, plain; its step line the field", async () => {
+	it("is a folded card: over it where the step will stand, in the task's own title, plain (issue #101); its step line the field", async () => {
 		const { svc } = setup(file("- [ ] Read [[Deep Work]]\n- [ ] Trip 📁\n\t- [ ] Pack\n\t\t- [ ] Socks\n"));
 		const read = await named(svc, "Read [[Deep Work]]");
-		expect(read.firstStepCard).toEqual({ text: "", title: "", over: "Read Deep Work", step: null, inProgress: false, hasDescription: false, colors: [] });
-		expect((await named(svc, "Trip")).firstStepCard.over).toBe("Trip");
-		expect((await named(svc, "Pack")).firstStepCard.over).toBe("Pack");
+		expect(read.firstStepCard).toEqual({ text: "", title: "", over: "first in „Read Deep Work“", step: null, inProgress: false, hasDescription: false, colors: [] });
+		expect((await named(svc, "Trip")).firstStepCard.over).toBe("first in „Trip“");
+		expect((await named(svc, "Pack")).firstStepCard.over).toBe("first in „Pack“");
+	});
+
+	it("for Subtask on a folded card names the step it goes in (issue #101); none for a task that shows no step", async () => {
+		const { svc } = setup(file("- [ ] Read\n- [ ] Trip 📁\n\t- [ ] Pack\n\t\t- [ ] Socks\n"));
+		expect((await named(svc, "Trip")).stepSubtaskCard).toEqual({ text: "", title: "", over: "first in „Socks“", step: null, inProgress: false, hasDescription: false, colors: [] });
+		expect((await named(svc, "Read")).stepSubtaskCard).toBeNull();
+		const view = await svc.screen(T);
+		const trip = view.day.list.find((item) => item.text === "Trip")!;
+		expect(svc.firstStepScreen(view, trip.key, true).day.list.find((item) => item.text === "Trip")).toMatchObject({ collapsed: true, card: { over: "first in „Socks“", text: "" } });
 	});
 });
 
@@ -166,7 +175,7 @@ describe("the screen while First step's field is open (Max, 11-15: the task fold
 		const { svc } = setup(file("- [ ] Taxes\n"));
 		const view = await svc.screen(T);
 		const typing = svc.firstStepScreen(view, view.day.list[0].key);
-		expect(typing.day.list[0]).toMatchObject({ collapsed: true, card: { over: "Taxes", text: "", title: "", step: null } });
+		expect(typing.day.list[0]).toMatchObject({ collapsed: true, card: { over: "first in „Taxes“", text: "", title: "", step: null } });
 	});
 
 	it("draws an already folded task with the field in place of its shown step", async () => {
@@ -174,7 +183,7 @@ describe("the screen while First step's field is open (Max, 11-15: the task fold
 		const view = await svc.screen(T);
 		expect(view.day.list[0].card.text).toBe("Pack");
 		const typing = svc.firstStepScreen(view, view.day.list[0].key);
-		expect(typing.day.list[0]).toMatchObject({ collapsed: true, card: { over: "Trip", text: "", step: null } });
+		expect(typing.day.list[0]).toMatchObject({ collapsed: true, card: { over: "first in „Trip“", text: "", step: null } });
 	});
 
 	it("folds a subtask at depth, its task and the others as they were", async () => {
@@ -184,7 +193,7 @@ describe("the screen while First step's field is open (Max, 11-15: the task fold
 		const typing = svc.firstStepScreen(view, kitchen.key);
 		expect(ids(typing.day.list)).toEqual(["Move", "Kitchen", "Bath"]);
 		expect(typing.day.list[0].collapsed).toBe(false);
-		expect(typing.day.list[0].subtasks[0]).toMatchObject({ collapsed: true, card: { over: "Kitchen", text: "" } });
+		expect(typing.day.list[0].subtasks[0]).toMatchObject({ collapsed: true, card: { over: "first in „Kitchen“", text: "" } });
 		expect(typing.day.list[0].subtasks[1]).toBe(view.day.list[0].subtasks[1]);
 	});
 
@@ -216,7 +225,7 @@ describe("the screen while First step's field is open (Max, 11-15: the task fold
 		const after = typing.sections.flatMap((s) => s.rows);
 		expect(after.map((r) => r.item.text)).toEqual(rows.map((r) => r.item.text).filter((t) => t !== "Pack" && t !== "Socks"));
 		const folded = after.find((r) => r.item.text === "Trip")!;
-		expect(folded.item).toMatchObject({ collapsed: true, card: { over: "Trip", text: "" } });
+		expect(folded.item).toMatchObject({ collapsed: true, card: { over: "first in „Trip“", text: "" } });
 		expect(folded.card?.item.collapsed).toBe(true);
 		expect(typing.sections.flatMap((s) => s.cards).find((c) => c.item.text === "Trip")?.item.collapsed).toBe(true);
 	});

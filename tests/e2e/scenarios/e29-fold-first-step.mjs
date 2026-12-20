@@ -77,8 +77,8 @@ export default {
 			await tap(await cardOf(t, "Позвонить маме"));
 			await tap(await menuButton(t, "First step"));
 			await t.sleep(500);
-			const card = await cardOf(t, "Позвонить маме");
-			t.expect(card?.field && card.folded, `the menu closes and the card folds, its second line the field: ${JSON.stringify(card)}`);
+			const card = await cardOf(t, "first in „Позвонить маме“");
+			t.expect(card?.field && card.folded, `the menu closes and the card folds, its second line the field, where the step will stand over it (issue #101): ${JSON.stringify(card)}`);
 			t.expect(await t.cdp.eval(`!!document.activeElement?.closest(".tc-first-step-field")`), "the caret is in it");
 			await t.cdp.send("Input.insertText", { text: "Найти номер" });
 			await t.shot("first-step");
