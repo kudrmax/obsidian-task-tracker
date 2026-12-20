@@ -632,7 +632,9 @@ phone, dressing or in the metro: «чё ты так долго думаешь» 
    without `--brief`), and before composing write for yourself one line per card: its next step as he would read it,
    and what is wrong with it (unclear, abstract «подумать / ресерч», steps missing or out of order, too tiny, a twin, one
    result scattered) or «ок». The pack comes from those lines, quality and gathering together; a pack of only gathering
-   means you skipped them.
+   means you skipped them. Here his request sets the pack's size: every card whose line is not «ок» gets its item
+   (grouped by card or result), not only the few that fit one look; and what you say Today and This week will look like
+   after «да» must be true of this pack, card by card, never a promise the pack doesn't carry.
 5. **Compose the reply** from that read, and read it as him before sending (above). Only what you are about to show as a
    pack is dry-run, right before it is shown; a reply the view alone answers waits on no dry-run.
 6. **Then your bookkeeping, silently, in the same turn** (`memory.md`): lasting facts, what corrections revealed, every
