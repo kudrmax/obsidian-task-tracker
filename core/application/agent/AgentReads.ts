@@ -329,7 +329,7 @@ export class AgentReads {
 				continue;
 			}
 			if (!inWindow(day)) continue;
-			const status = item.status === "cancelled" ? "wontDo" : "done";
+			const status = STATUS[item.status] as WireReviewClosed["status"];
 			closed.push({ day, task: present({ ref: ref(item), title: item.title, status, closedOn: day, projects: item.projects.map((p) => p.name), labels: item.labels.map((l) => labelTitle(l.name)) }) as WireReviewClosed });
 		}
 		closed.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
@@ -345,6 +345,7 @@ export class AgentReads {
 
 		const everyone = [...open.map(({ item, place }) => ({ item, place: place as TaskPlace | null })), ...screen.done.map((item) => ({ item, place: null }))];
 		const added: WireReviewAdded[] = [];
+		let addedStillOpen = 0;
 		const addedFrom: Partial<Record<WireReviewPlace, number>> = {};
 		const moved: { readonly task: WireReviewMoved; readonly moves: number }[] = [];
 		const stuck: WireReviewStuck[] = [];
@@ -356,6 +357,7 @@ export class AgentReads {
 				const first = mapNull(history.firstPlace, (p) => REVIEW_PLACE[p]) ?? null;
 				if (first !== null) addedFrom[first] = (addedFrom[first] ?? 0) + 1;
 				added.push({ ref: ref(item), title: item.title, status, addedOn: dayOf(history.since.by), from: first });
+				if (item.open) addedStillOpen++;
 			}
 			const carried = history.rolledDays.filter(inWindow).length;
 			const postponed = history.postponedDays.filter(inWindow).length;
@@ -371,20 +373,21 @@ export class AgentReads {
 		added.sort((a, b) => (a.addedOn < b.addedOn ? 1 : a.addedOn > b.addedOn ? -1 : 0));
 		moved.sort((a, b) => b.moves - a.moves || b.task.movesEver - a.task.movesEver);
 		stuck.sort((a, b) => b.unchangedDays - a.unchangedDays);
-		const isOpenNow = (t: WireReviewAdded) => t.status === "open" || t.status === "inProgress";
+		const closedAs = { done: 0, wontDo: 0 };
+		for (const { task } of closed) closedAs[task.status]++;
 		return present({
 			window: { from, to: today, days },
 			source: histories.source,
 			closed: {
-				done: closed.filter((c) => c.task.status === "done").length,
-				wontDo: closed.filter((c) => c.task.status === "wontDo").length,
+				done: closedAs.done,
+				wontDo: closedAs.wontDo,
 				unknownDay,
 				byProject: counts((t) => (t.projects === undefined || t.projects.length === 0 ? [NO_PROJECT] : t.projects)),
 				byLabel: counts((t) => t.labels ?? []),
 				tasks: closed.slice(0, REVIEW_CLOSED_SHOWN).map((c) => c.task),
 				more: Math.max(0, closed.length - REVIEW_CLOSED_SHOWN),
 			},
-			added: { count: added.length, from: addedFrom, stillOpen: added.filter(isOpenNow).length, closed: added.filter((t) => !isOpenNow(t)).length, tasks: added.slice(0, REVIEW_ADDED_SHOWN), more: Math.max(0, added.length - REVIEW_ADDED_SHOWN) },
+			added: { count: added.length, from: addedFrom, stillOpen: addedStillOpen, closed: added.length - addedStillOpen, tasks: added.slice(0, REVIEW_ADDED_SHOWN), more: Math.max(0, added.length - REVIEW_ADDED_SHOWN) },
 			moves: {
 				carried: moved.reduce((n, m) => n + m.task.carried, 0),
 				postponed: moved.reduce((n, m) => n + m.task.postponed, 0),
