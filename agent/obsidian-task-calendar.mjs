@@ -411,8 +411,8 @@ var MIN_SLOT_MINUTES = 5;
 function clampSlot(start3, end) {
   const duration = end === null ? null : end - start3;
   const latest = MINUTES_PER_DAY - (duration ?? MIN_SLOT_MINUTES);
-  const moved3 = Math.min(latest, Math.max(0, start3));
-  return { start: moved3, end: duration === null ? null : moved3 + duration };
+  const moved4 = Math.min(latest, Math.max(0, start3));
+  return { start: moved4, end: duration === null ? null : moved4 + duration };
 }
 var DayBoundary = class _DayBoundary {
   static {
@@ -1928,9 +1928,9 @@ var TaskDocument = class _TaskDocument {
     return made.sort((a, b) => tagNumber(a.id) - tagNumber(b.id))[0];
   }
   /** Where each of `moved`, tasks of `before`, stands after a change moved them, by its tag; undefined when it is gone. */
-  movedSince(_before, moved3) {
+  movedSince(_before, moved4) {
     const all2 = new Map(flatten(this.allTasks()).map((entry) => [entry.id, entry]));
-    return moved3.map((entry) => all2.get(entry.id));
+    return moved4.map((entry) => all2.get(entry.id));
   }
   insert(section, position, task) {
     const line = this.insertionLine(section, position);
@@ -1982,10 +1982,10 @@ var TaskDocument = class _TaskDocument {
    */
   moveEntry(entry, section, position, projects) {
     const span = this.spanOf(entry);
-    const moved3 = this.ownRows(entry, span, "", projects ?? (entry.path.length > 0 ? entry.projects : entry.task.projects));
+    const moved4 = this.ownRows(entry, span, "", projects ?? (entry.path.length > 0 ? entry.projects : entry.task.projects));
     const without = this.withRows(this.splice(span.line, span.lineCount, []));
     const target = without.insertionLine(section, this.positionAfterRemoval(entry, section, position));
-    return this.leftBy(entry, without.withRows(without.splice(target, 0, moved3)));
+    return this.leftBy(entry, without.withRows(without.splice(target, 0, moved4)));
   }
   /** An empty `#### name` before group `before`; `before` equal to the number of groups puts it last. */
   addGroup(section, name, before) {
@@ -1997,15 +1997,15 @@ var TaskDocument = class _TaskDocument {
    * The `moved` tasks of group `index`, with their subtasks and in their order, go under a new `#### name` right after the
    * group's last line that stays; the rest of the group stays as it is, even when nothing is left in it. Nothing to move is `addGroup` after the group.
    */
-  splitGroup(section, index, name, moved3) {
-    if (moved3.length === 0) return this.addGroup(section, name, index + 1);
+  splitGroup(section, index, name, moved4) {
+    if (moved4.length === 0) return this.addGroup(section, name, index + 1);
     const block = this.blockOf(section, index);
-    const spans = moved3.map((entry) => this.spanOf(entry));
+    const spans = moved4.map((entry) => this.spanOf(entry));
     const inMoved = (line) => spans.some((span) => line >= span.line && line < span.line + span.lineCount);
     let at = block.end;
     while (at > block.start && (this.lines[at - 1].trim() === "" || inMoved(at - 1))) at--;
     if (at === block.start) at = Math.min(...spans.map((span) => span.line));
-    const rows = moved3.flatMap((entry, i) => reindented(this.rows.slice(spans[i].line, spans[i].line + spans[i].lineCount), entry.indent, ""));
+    const rows = moved4.flatMap((entry, i) => reindented(this.rows.slice(spans[i].line, spans[i].line + spans[i].lineCount), entry.indent, ""));
     const kept = this.rows.filter((_, line) => !inMoved(line));
     const mint = this.mint();
     kept.splice(at - spans.filter((span) => span.line < at).reduce((sum, span) => sum + span.lineCount, 0), 0, ...mint.rows([`#### ${name}`]), ...rows);
@@ -2023,8 +2023,8 @@ var TaskDocument = class _TaskDocument {
     const cut = this.cutOf(section, from);
     const apart2 = mint.rows(Array(cut.to - cut.from - (content.last - (block.headingLine ?? content.first))).fill(""));
     const last = before === this.blockLists.get(section).length;
-    const moved3 = last ? [...apart2, ...core] : [...core, ...apart2];
-    return this.withRows(this.cutAndInsert(cut, this.groupStartLine(section, before), moved3), mint);
+    const moved4 = last ? [...apart2, ...core] : [...core, ...apart2];
+    return this.withRows(this.cutAndInsert(cut, this.groupStartLine(section, before), moved4), mint);
   }
   renameGroup(section, index, name) {
     const line = this.blockOf(section, index).headingLine;
@@ -2035,8 +2035,8 @@ var TaskDocument = class _TaskDocument {
   mergeGroup(section, from, into2, at) {
     if (from === into2) throw new Error("A group merges into another one");
     const content = this.contentOf(this.blockOf(section, from));
-    const moved3 = this.rows.slice(content.first, content.last);
-    return this.withRows(this.cutAndInsert(this.cutOf(section, from), this.groupInsertionLine(section, into2, at), moved3));
+    const moved4 = this.rows.slice(content.first, content.last);
+    return this.withRows(this.cutAndInsert(this.cutOf(section, from), this.groupInsertionLine(section, into2, at), moved4));
   }
   /** A group with nothing but blank lines goes, its blank lines with it unless they part the list from the next one. */
   deleteGroup(section, index) {
@@ -2051,9 +2051,9 @@ var TaskDocument = class _TaskDocument {
     if (contains(entry, parent)) throw new Error(`A task cannot go under itself: ${entry.raw}`);
     const span = this.spanOf(entry);
     const target = before ? this.spanOf(before).line : this.endOf(parent);
-    const moved3 = this.ownRows(entry, span, this.childIndent(parent), []);
+    const moved4 = this.ownRows(entry, span, this.childIndent(parent), []);
     const without = this.splice(span.line, span.lineCount, []);
-    without.splice(target > span.line ? target - span.lineCount : target, 0, ...moved3);
+    without.splice(target > span.line ? target - span.lineCount : target, 0, ...moved4);
     return this.leftBy(entry, this.withRows(without));
   }
   /**
@@ -2274,10 +2274,10 @@ var TaskDocument = class _TaskDocument {
     return { from, to: Math.max(start3, content.last) };
   }
   /** Removes the cut and puts `moved` in at `target`, a line of the document before the cut. */
-  cutAndInsert(cut, target, moved3) {
+  cutAndInsert(cut, target, moved4) {
     const size = cut.to - cut.from;
     const rows = this.splice(cut.from, size, []);
-    rows.splice(target >= cut.to ? target - size : Math.min(target, cut.from), 0, ...moved3);
+    rows.splice(target >= cut.to ? target - size : Math.min(target, cut.from), 0, ...moved4);
     return rows;
   }
   /** The first line under the block's heading that is not blank; its end when there is none. */
@@ -2526,8 +2526,8 @@ function addProject(doc, name, place) {
 }
 function moveProject(doc, name, place) {
   const tree = doc.projectTree().withMissing(taskProjects(doc));
-  const moved3 = tree.moved(name, place);
-  return moved3 === tree ? doc : doc.withProjectTree(moved3);
+  const moved4 = tree.moved(name, place);
+  return moved4 === tree ? doc : doc.withProjectTree(moved4);
 }
 function hasOwnTasks(doc, name) {
   const key = projectKey(name);
@@ -2596,9 +2596,9 @@ function samePlace2(a, b) {
 function leavingItsTask(operation) {
   return (doc, entry, ...rest) => {
     if (entry.path.length === 0) return operation(doc, entry, ...rest);
-    const moved3 = doc.moveEntry(entry, entry.section, "end");
-    const ungrouped = moved3.groups(entry.section)[ungroupedIndex(moved3.groups(entry.section))].entries;
-    return operation(moved3, ungrouped[ungrouped.length - 1], ...rest);
+    const moved4 = doc.moveEntry(entry, entry.section, "end");
+    const ungrouped = moved4.groups(entry.section)[ungroupedIndex(moved4.groups(entry.section))].entries;
+    return operation(moved4, ungrouped[ungrouped.length - 1], ...rest);
   };
 }
 function moveInto(doc, entry, section, index, today) {
@@ -2921,8 +2921,8 @@ function moveGroupTo(doc, list, group, place) {
   const before = place === "end" ? doc.groups(list).length : groupIndex(doc, list, place.before);
   if (before === from) return doc;
   if (before > 0) return doc.moveGroup(list, from, before);
-  const moved3 = doc.moveGroup(list, from, 1);
-  return doc.groups(list)[0].entries.length === 0 ? moved3 : moved3.moveGroup(list, 0, 2);
+  const moved4 = doc.moveGroup(list, from, 1);
+  return doc.groups(list)[0].entries.length === 0 ? moved4 : moved4.moveGroup(list, 0, 2);
 }
 function renameGroup(doc, list, from, to, ungrouped) {
   const name = to.trim();
@@ -3865,11 +3865,11 @@ function shownLists(place, split3) {
   return table[placeOfSplit(place, split3)] ?? [];
 }
 var SWIPE_FLICK_SPEED = 0.3;
-function swipeLanding(moved3, distance, speed) {
-  if (moved3 === 0) return 0;
-  const shift = moved3 > 0 ? 1 : -1;
+function swipeLanding(moved4, distance, speed) {
+  if (moved4 === 0) return 0;
+  const shift = moved4 > 0 ? 1 : -1;
   if (Math.abs(speed) >= SWIPE_FLICK_SPEED) return Math.sign(speed) === shift ? shift : 0;
-  return Math.abs(moved3) * 2 >= distance ? shift : 0;
+  return Math.abs(moved4) * 2 >= distance ? shift : 0;
 }
 
 // core/application/newTaskPlaces.ts
@@ -5614,8 +5614,8 @@ function carriedAt(state, at, now, tree, doc) {
   const over = carry.over && sameNode2(carry.over.node, at.node) ? carry.over : { node: at.node, since: now, done: false };
   if (!over.done && acts) {
     if (now - over.since >= PROJECTS_HOVER_MS) {
-      const moved3 = carry.plus === true ? unfolded2(next, row.node) : hovered(next, tree, doc, rows, row.node);
-      return { state: { ...moved3, carry: { ...moved3.carry, over: { ...over, done: true } } }, wait };
+      const moved4 = carry.plus === true ? unfolded2(next, row.node) : hovered(next, tree, doc, rows, row.node);
+      return { state: { ...moved4, carry: { ...moved4.carry, over: { ...over, done: true } } }, wait };
     }
     wait = least(wait, PROJECTS_HOVER_MS - (now - over.since));
   }
@@ -7224,13 +7224,13 @@ var AgentWrites = class {
     const note = parent !== null ? await this.nest(item2, parent, idOf(step.before, named.before)) : step.do === "lift" ? await this.lift(step, item2) : await this.write(step, item2);
     const after = await this.wired(id);
     const changed4 = changedFields(before, after);
-    const moved3 = changed4.length === 0 && await this.s.text() !== was;
+    const moved4 = changed4.length === 0 && await this.s.text() !== was;
     const effects = parent !== null && changed4.length > 0 ? this.s.drops.nestEffects(item2, parent) : void 0;
     const answer2 = {
       do: step.do,
       task: after?.ref ?? before.ref,
       changed: changed4,
-      ...changed4.length === 0 && { note: moved3 ? NOTHING.moved : note ?? NOTHING.same },
+      ...changed4.length === 0 && { note: moved4 ? NOTHING.moved : note ?? NOTHING.same },
       ...effects !== void 0 && { effects },
       before,
       after,
@@ -9873,7 +9873,7 @@ var AgentReads = class {
     const everyone = [...open.map(({ item: item2, place }) => ({ item: item2, place })), ...screen.done.map((item2) => ({ item: item2, place: null }))];
     const added = [];
     const addedFrom = {};
-    const moved3 = [];
+    const moved4 = [];
     const stuck = [];
     for (const { item: item2, place } of everyone) {
       const history = historyOf(item2);
@@ -9887,7 +9887,7 @@ var AgentReads = class {
       const carried2 = history.rolledDays.filter(inWindow).length;
       const postponed2 = history.postponedDays.filter(inWindow).length;
       if (carried2 + postponed2 > 0)
-        moved3.push({ moves: carried2 + postponed2, task: present({ ref: ref(item2), title: item2.title, status, carried: carried2, postponed: postponed2, movesEver: history.rolledDays.length + history.postponedDays.length, since: wireBetween(history.since) }) });
+        moved4.push({ moves: carried2 + postponed2, task: present({ ref: ref(item2), title: item2.title, status, carried: carried2, postponed: postponed2, movesEver: history.rolledDays.length + history.postponedDays.length, since: wireBetween(history.since) }) });
       if (place !== null && (place.kind === "soon" || place.kind === "soonNear" || place.kind === "soonFar")) {
         const never = history.changed.after === null;
         const day = dayOf2(history.changed.by);
@@ -9896,7 +9896,7 @@ var AgentReads = class {
       }
     }
     added.sort((a, b) => a.addedOn < b.addedOn ? 1 : a.addedOn > b.addedOn ? -1 : 0);
-    moved3.sort((a, b) => b.moves - a.moves || b.task.movesEver - a.task.movesEver);
+    moved4.sort((a, b) => b.moves - a.moves || b.task.movesEver - a.task.movesEver);
     stuck.sort((a, b) => b.unchangedDays - a.unchangedDays);
     const isOpenNow = (t) => t.status === "open" || t.status === "inProgress";
     return present({
@@ -9913,13 +9913,13 @@ var AgentReads = class {
       },
       added: { count: added.length, from: addedFrom, stillOpen: added.filter(isOpenNow).length, closed: added.filter((t) => !isOpenNow(t)).length, tasks: added.slice(0, REVIEW_ADDED_SHOWN), more: Math.max(0, added.length - REVIEW_ADDED_SHOWN) },
       moves: {
-        carried: moved3.reduce((n, m) => n + m.task.carried, 0),
-        postponed: moved3.reduce((n, m) => n + m.task.postponed, 0),
-        tasks: moved3.slice(0, REVIEW_MOVED_SHOWN).map((m) => m.task),
-        more: Math.max(0, moved3.length - REVIEW_MOVED_SHOWN)
+        carried: moved4.reduce((n, m) => n + m.task.carried, 0),
+        postponed: moved4.reduce((n, m) => n + m.task.postponed, 0),
+        tasks: moved4.slice(0, REVIEW_MOVED_SHOWN).map((m) => m.task),
+        more: Math.max(0, moved4.length - REVIEW_MOVED_SHOWN)
       },
       stuck: { tasks: stuck.slice(0, REVIEW_STUCK_SHOWN), more: Math.max(0, stuck.length - REVIEW_STUCK_SHOWN) },
-      note: histories.source.none
+      note: histories.source.none ?? staleBackups(histories.source, today)
     });
   }
   /** The whole tree: every project with its path, folder or not, its status and note, done projects last, nothing folded away. */
@@ -10285,6 +10285,11 @@ var AgentReads = class {
     }
   }
 };
+function staleBackups(source, today) {
+  const last = source.to?.slice(0, 10);
+  if (last === void 0 || daysFrom2(last, today) <= 1) return void 0;
+  return `the vault's backups stop at ${source.to}: what changed since is seen only as the file stands now, in one step, so the days of adds, closes and moves after it are rougher`;
+}
 function wireBetween(between) {
   return { after: mapNull(between.after, localMoment) ?? null, by: mapNull(between.by, localMoment) ?? null };
 }
@@ -10359,7 +10364,7 @@ var HELP_COMMANDS = [
   { command: "done [--since <day>] [--limit N] [--days N]", answers: "the closed tasks of Done with when each was closed (closed, since as history gives them; closedOn, the day its line says, before git), newest first, at most N (20), closed on or after <day> (YYYY-MM-DD, yesterday, -N); unknown: how many closed with no day on the line before the history read begins (left out)" },
   {
     command: "review [--days N]",
-    answers: "a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) unchanged since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no change in the history read). Lists are cut, more counts the rest. Writes nothing"
+    answers: "a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, a later list: This week to This month to Backlog, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) not moved (status, place or day, title, steps; labels, projects and headings inside a list don't count) since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no move in the history read). Lists are cut, more counts the rest; note: when the backups stopped more than a day ago. Writes nothing"
   },
   {
     command: "conflicts",
@@ -10787,12 +10792,12 @@ function stateOf(unit, version, day, dayOfSlot) {
   const open = isOpen(task.status);
   const slotDay = task.slot === null ? null : dayOfSlot(task.slot);
   const today = open && (section === "now" || task.dueDate !== null && task.dueDate <= day || slotDay !== null && slotDay <= day);
-  return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, section, look: JSON.stringify([section, unit.entry.group, unit.lines]) };
+  return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, section, look: JSON.stringify([unit.aspects.status, task.dueDate !== null && task.dueDate < day ? day : task.dueDate, slotDay !== null && slotDay < day ? null : task.slot, unit.aspects.text, unit.aspects.nested]) };
 }
 function live(life, state, before) {
   const last = life.last;
   life.first ??= state;
-  if (last !== null && last.look !== state.look) life.changed = { after: before, by: state.saved ? state.at : null };
+  if (last !== null && moved3(last, state)) life.changed = { after: before, by: state.saved ? state.at : null };
   if (last !== null && last.open && state.open && postponed(last, state)) life.postponedDays.push(state.day);
   const by = state.saved ? state.at : null;
   if (last !== null && last.open && !state.open) life.closed = { after: last.at, by };
@@ -10811,7 +10816,16 @@ function postponed(last, state) {
   const was = last.due ?? last.slot?.date ?? null;
   const is = state.due ?? state.slot?.date ?? null;
   if (was !== null && is !== null && is > was && is > state.day) return true;
+  const from = LATER[last.section];
+  const to = LATER[state.section];
+  if (from !== void 0 && to !== void 0 && to > from) return true;
   return last.today && !state.today && state.section !== "done";
+}
+var LATER = { now: 0, soonNear: 1, soon: 2, soonFar: 2, backlog: 3 };
+function moved3(last, state) {
+  if (last.look !== state.look) return true;
+  if (last.section === state.section) return false;
+  return !(isSoon(last.section) && isSoon(state.section) && (last.section === "soon" || state.section === "soon"));
 }
 
 // core/application/agentDrops.ts
@@ -10987,8 +11001,8 @@ var TaskRules = class {
   tidied(doc, at) {
     const notes = this.legacy.list();
     const mark = at.settings.resultMark;
-    const moved3 = this.legacy.ready() && awaitsMove(doc, notes, mark) ? withTasksInTree(movedToProjects(doc, notes, mark)) : doc;
-    return normalize(moved3, at.today, at.boundary, usablePresets(at.settings.groups.presets));
+    const moved4 = this.legacy.ready() && awaitsMove(doc, notes, mark) ? withTasksInTree(movedToProjects(doc, notes, mark)) : doc;
+    return normalize(moved4, at.today, at.boundary, usablePresets(at.settings.groups.presets));
   }
   /** The document after `operation` on `doc`, already read and normalized at `at`, normalized again. */
   changeOf(doc, operation, at = this.moment()) {
@@ -11117,8 +11131,8 @@ var TaskRules = class {
       const placed2 = placeTask(tagged, entry, { ...draft, text: EntryTags.marked(taskTitle(draft.text), 0) }, today, void 0, boundary);
       const written = tags.find(placed2, 0);
       const edited2 = written && draft.description !== void 0 ? setDescription(placed2, written, draft.description) : placed2;
-      const moved3 = tags.find(edited2, 0);
-      place = moved3 && { section: moved3.section, index: moved3.index, path: moved3.path, raw: "" };
+      const moved4 = tags.find(edited2, 0);
+      place = moved4 && { section: moved4.section, index: moved4.index, path: moved4.path, raw: "" };
       return tags.untag(edited2);
     };
     return { operation, place: () => place };
@@ -11176,8 +11190,8 @@ var TaskRules = class {
       const named = addProject(doc, clean, { parent: null, before: null });
       const found = named.projectTree().find(clean).node.name;
       if (isFolder(named, found)) return named;
-      const moved3 = holders.map((entry) => named.byId(entry.id));
-      return this.rewrite(named, moved3, (projects) => withProject(projects, found, true));
+      const moved4 = holders.map((entry) => named.byId(entry.id));
+      return this.rewrite(named, moved4, (projects) => withProject(projects, found, true));
     };
   }
   /** Cards let go on the tree: each one's `from` gives way to `to` (null: taken off), the others kept; a task's cards in turn; a folder: nothing. */
@@ -11469,8 +11483,8 @@ var TaskRules = class {
     const notes = this.legacy.list();
     const mark = settings.resultMark;
     if (!this.legacy.ready()) return awaitsMove(after, notes, mark) ? after : withTasksInTree(after);
-    const moved3 = awaitsMove(before, notes, mark) ? movedToProjects(after, notes, mark) : after;
-    return withTasksInTree(moved3);
+    const moved4 = awaitsMove(before, notes, mark) ? movedToProjects(after, notes, mark) : after;
+    return withTasksInTree(moved4);
   }
   written(doc, operation, at, writes = true) {
     const { settings, today, boundary } = at;
@@ -12735,8 +12749,8 @@ var TaskWrites = class {
       if (now === null || now === under || now === "done") return after;
       const entries = tasks.map((task) => this.rules.entryOf(doc, task.key));
       const cards = entries.flatMap((entry) => {
-        const moved3 = after.byId(entry.id);
-        return moved3 ? [{ key: keyOf(moved3), from: under === null || under === "none" ? null : shownUnder(entry, under, tree, doc, this.reads.subprojects()) }] : [];
+        const moved4 = after.byId(entry.id);
+        return moved4 ? [{ key: keyOf(moved4), from: under === null || under === "none" ? null : shownUnder(entry, under, tree, doc, this.reads.subprojects()) }] : [];
       });
       const relabel = this.rules.dropOnProject(cards, now === "none" ? null : projectOfNode(now));
       return relabel ? relabel(after, today, settings, boundary) : after;
@@ -12749,8 +12763,8 @@ var TaskWrites = class {
       operation: write.operation,
       answer: (change2) => {
         if (!change2) return tasks.map((task) => task.key);
-        const moved3 = tasks.map((task) => this.rules.entryOf(change2.before, task.key));
-        return change2.after.movedSince(change2.before, moved3).flatMap((entry) => entry ? [keyOf(entry)] : []);
+        const moved4 = tasks.map((task) => this.rules.entryOf(change2.before, task.key));
+        return change2.after.movedSince(change2.before, moved4).flatMap((entry) => entry ? [keyOf(entry)] : []);
       }
     };
   }

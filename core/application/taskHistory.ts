@@ -1,4 +1,4 @@
-import { isOpen, type LocalDate, type SectionKey, type Slot } from "../domain/Task";
+import { isOpen, isSoon, type LocalDate, type SectionKey, type Slot } from "../domain/Task";
 import { matchLines } from "../domain/LineMatch";
 import { flatten } from "../domain/TaskDocument";
 import type { FileVersion } from "./agent/conflictWire";
@@ -18,7 +18,7 @@ interface State {
 	readonly today: boolean;
 	/** The list it lies in. */
 	readonly section: SectionKey;
-	/** Its lines and place as saved: a change in them is a change of the task. */
+	/** What moving it changes besides its list: its status, its day (a past one as the day's tidy carries it), title and steps; not its labels, projects or reminder, which a tidy-up of the list changes in bulk. */
 	readonly look: string;
 }
 
@@ -141,7 +141,7 @@ function stateOf(unit: Unit, version: FileVersion & { readonly saved: boolean },
 	const open = isOpen(task.status);
 	const slotDay = task.slot === null ? null : dayOfSlot(task.slot);
 	const today = open && (section === "now" || (task.dueDate !== null && task.dueDate <= day) || (slotDay !== null && slotDay <= day));
-	return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, section, look: JSON.stringify([section, unit.entry.group, unit.lines]) };
+	return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, section, look: JSON.stringify([unit.aspects.status, task.dueDate !== null && task.dueDate < day ? day : task.dueDate, slotDay !== null && slotDay < day ? null : task.slot, unit.aspects.text, unit.aspects.nested]) };
 }
 
 /**
@@ -151,7 +151,7 @@ function stateOf(unit: Unit, version: FileVersion & { readonly saved: boolean },
 function live(life: Life, state: State, before: Date | null): void {
 	const last = life.last;
 	life.first ??= state;
-	if (last !== null && last.look !== state.look) life.changed = { after: before, by: state.saved ? state.at : null };
+	if (last !== null && moved(last, state)) life.changed = { after: before, by: state.saved ? state.at : null };
 	if (last !== null && last.open && state.open && postponed(last, state)) life.postponedDays.push(state.day);
 	const by = state.saved ? state.at : null;
 	if (last !== null && last.open && !state.open) life.closed = { after: last.at, by };
@@ -171,11 +171,29 @@ function slotDayBefore(last: State, day: LocalDate): boolean {
 
 /**
  * Put off between two open states: its planned day moved later, past the version's own day (a past day moved onto the
- * version's day is the day's tidy carrying it, counted in `rolledDays`), or it left the day's list for another list.
+ * version's day is the day's tidy carrying it, counted in `rolledDays`), it went to a later list (This week to This
+ * month, to Backlog), or it left the day's list.
  */
 function postponed(last: State, state: State): boolean {
 	const was = last.due ?? last.slot?.date ?? null;
 	const is = state.due ?? state.slot?.date ?? null;
 	if (was !== null && is !== null && is > was && is > state.day) return true;
+	const from = LATER[last.section];
+	const to = LATER[state.section];
+	if (from !== undefined && to !== undefined && to > from) return true;
 	return last.today && !state.today && state.section !== "done";
+}
+
+/** How far off a list puts a task: Now, This week, Soon or This month, Backlog. Inbox is not yet decided, so not here. */
+const LATER: Partial<Record<SectionKey, number>> = { now: 0, soonNear: 1, soon: 2, soonFar: 2, backlog: 3 };
+
+/**
+ * The task moved between two states: its status, day, title or steps changed, or its list. A heading inside the list
+ * is filing, not a move; and Soon split in two (or joined back) is the setting: plain Soon against one of its parts is
+ * the same place.
+ */
+function moved(last: State, state: State): boolean {
+	if (last.look !== state.look) return true;
+	if (last.section === state.section) return false;
+	return !(isSoon(last.section) && isSoon(state.section) && (last.section === "soon" || state.section === "soon"));
 }

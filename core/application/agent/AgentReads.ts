@@ -392,7 +392,7 @@ export class AgentReads {
 				more: Math.max(0, moved.length - REVIEW_MOVED_SHOWN),
 			},
 			stuck: { tasks: stuck.slice(0, REVIEW_STUCK_SHOWN), more: Math.max(0, stuck.length - REVIEW_STUCK_SHOWN) },
-			note: histories.source.none,
+			note: histories.source.none ?? staleBackups(histories.source, today),
 		}) as WireReview;
 	}
 
@@ -793,6 +793,13 @@ export class AgentReads {
 	}
 }
 
+/** Why `review` is rougher than usual: the vault's backups stopped more than a day before today. */
+function staleBackups(source: WireHistorySource, today: LocalDate): string | undefined {
+	const last = source.to?.slice(0, 10);
+	if (last === undefined || daysFrom(last, today) <= 1) return undefined;
+	return `the vault's backups stop at ${source.to}: what changed since is seen only as the file stands now, in one step, so the days of adds, closes and moves after it are rougher`;
+}
+
 /** A moment the versions bound on the wire. */
 function wireBetween(between: Between): WireBetween {
 	return { after: mapNull(between.after, localMoment) ?? null, by: mapNull(between.by, localMoment) ?? null };
@@ -891,7 +898,7 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{
 		command: "review [--days N]",
 		answers:
-			"a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) unchanged since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no change in the history read). Lists are cut, more counts the rest. Writes nothing",
+			"a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, a later list: This week to This month to Backlog, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) not moved (status, place or day, title, steps; labels, projects and headings inside a list don't count) since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no move in the history read). Lists are cut, more counts the rest; note: when the backups stopped more than a day ago. Writes nothing",
 	},
 	{
 		command: "conflicts",

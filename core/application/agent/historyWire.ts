@@ -28,7 +28,7 @@ export interface TaskHistory {
 	readonly firstPlace: SectionKey | "today" | null;
 	/** The days it was put off while open (its planned day moved later, or it left the day's list), oldest first. */
 	readonly postponedDays: readonly LocalDate[];
-	/** Its last change (its lines or its place) as the versions bound it; its `since` when it never changed. */
+	/** Its last move (status, place or day, title, steps) as the versions bound it; its `since` when it never moved. */
 	readonly changed: Between;
 }
 
@@ -141,7 +141,7 @@ export interface WireReviewMoved {
 	readonly status: string;
 	/** Days it stood open on the day's list in the window and was carried to the next. */
 	readonly carried: number;
-	/** Times it was put off in the window: its day moved later, or it left the day's list. */
+	/** Times it was put off in the window: its day moved later, a later list (This week to This month, Backlog), or it left the day's list. */
 	readonly postponed: number;
 	/** Its moves over the whole history read (carried + put off), the window's and before. */
 	readonly movesEver: number;
