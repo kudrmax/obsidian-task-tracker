@@ -15359,7 +15359,7 @@ async function jarvisMemory(folder, day) {
       return null;
     }
   };
-  if (!existsSync(folder)) return { folder: false, profile: null, now: null, archive: null, log: null, earlierLogs: [] };
+  if (!existsSync(folder)) return { folder: false, profile: null, now: null, words: null, archive: null, log: null, earlierLogs: [] };
   let names = [];
   try {
     names = (await readdir2(join2(folder, "log"))).filter((name) => LOG_NAME.test(name)).sort().reverse();
@@ -15377,6 +15377,7 @@ async function jarvisMemory(folder, day) {
     folder: true,
     profile: await text(join2(folder, "profile.md")),
     now: await text(join2(folder, "now.md")),
+    words: await text(join2(folder, "words.md")),
     archive: await text(join2(folder, "archive.md")),
     log: newest === void 0 ? null : await logOf(newest),
     earlierLogs
