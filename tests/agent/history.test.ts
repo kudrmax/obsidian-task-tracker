@@ -89,4 +89,48 @@ describe("history", () => {
 		expect(one.note).toBeUndefined();
 		expect((await run(vault, ["task", done.tasks[0].ref], NOW)).answer.task.closedOn).toBe("2026-11-12");
 	});
+
+	it("review: a week's closes, additions, moves and stuck tasks, the same numbers every run", { timeout: MS }, async () => {
+		const vault = backedUp();
+		const review = (await run(vault, ["review"], NOW)).answer;
+		expect(review.window).toEqual({ from: "2026-11-07", to: "2026-11-13", days: 7 });
+		expect(review.closed).toMatchObject({ done: 2, wontDo: 0, unknownDay: 0, byProject: [{ name: "no project", done: 2, wontDo: 0 }], more: 0 });
+		expect(review.closed.tasks.map((t: { title: string; closedOn: string }) => [t.title, t.closedOn])).toEqual([
+			["Pay rent", "2026-11-13"],
+			["Old chore", "2026-11-12"],
+		]);
+		expect(review.added).toMatchObject({ count: 2, from: { today: 1, backlog: 1 }, stillOpen: 1, closed: 1 });
+		expect(review.added.tasks.map((t: { title: string; addedOn: string; from: string }) => [t.title, t.addedOn, t.from])).toEqual([
+			["New idea", "2026-11-13", "backlog"],
+			["Pay rent", "2026-11-11", "today"],
+		]);
+		expect(review.moves).toMatchObject({ carried: 4, postponed: 0 });
+		expect(review.moves.tasks[0]).toMatchObject({ title: "Call mom", carried: 2, postponed: 0, movesEver: 2 });
+		expect(review.stuck.tasks).toEqual([]);
+		expect((await run(vault, ["review"], NOW)).answer).toEqual(review);
+		expect((await run(vault, ["review", "--days", "1"], NOW)).answer.closed.tasks.map((t: { title: string }) => t.title)).toEqual(["Pay rent"]);
+		expect((await run(vault, ["review", "--days", "0"], NOW)).answer.error.code).toBe("badArgument");
+	});
+
+	it("review: Soon's tasks unchanged since before the window are stuck, longest first; a day moved further is put off", { timeout: MS }, async () => {
+		const vault = makeVault({ tasks: "" });
+		git(vault, ["init", "-q"]);
+		const soon = (...tasks: string[]) => file("## Inbox", "", "## Now", "", "## Soon", "", ...tasks, "", "## Backlog", "", "## Done", "");
+		for (const [when, text] of [
+			[new Date(2026, 9, 20, 12), soon("- [ ] Learn Spanish", "- [ ] Sell the sofa", "- [ ] Book dentist 📅 2026-11-20")],
+			[new Date(2026, 10, 1, 12), soon("- [ ] Learn Spanish", "- [ ] Sell the old sofa", "- [ ] Book dentist 📅 2026-11-20")],
+			[new Date(2026, 10, 12, 12), soon("- [ ] Learn Spanish", "- [ ] Sell the old sofa", "- [ ] Fresh one", "- [ ] Book dentist 📅 2026-11-27")],
+		] as const) {
+			writeFileSync(join(vault, FILE), text);
+			git(vault, ["add", FILE]);
+			git(vault, ["commit", "-q", "-m", "backup"], when);
+		}
+		const review = (await run(vault, ["review"], NOW)).answer;
+		expect(review.moves.tasks).toEqual([expect.objectContaining({ title: "Book dentist", carried: 0, postponed: 1 })]);
+		const stuck = review.stuck;
+		expect(stuck.tasks.map((t: Record<string, unknown>) => [t.title, t.list, t.unchangedSince, t.unchangedDays, t.atLeast])).toEqual([
+			["Learn Spanish", "soon", undefined, 24, true],
+			["Sell the old sofa", "soon", "2026-11-01", 12, undefined],
+		]);
+	});
 });

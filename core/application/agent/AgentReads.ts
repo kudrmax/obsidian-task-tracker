@@ -20,7 +20,24 @@ import {
 } from "../contracts";
 import type { LocalDate, ReminderKind, TaskKey, TaskPlace } from "../contracts";
 import { AgentMeta, metaFrom, type MetaFile, type WireMeta } from "./agentMeta";
-import type { Between, HistoryRules, TaskHistory, WireBetween, WireDone, WireDoneTask, WireHistory, WireHistoryAnswer, WireHistorySource } from "./historyWire";
+import type {
+	Between,
+	HistoryRules,
+	TaskHistory,
+	WireBetween,
+	WireDone,
+	WireDoneTask,
+	WireHistory,
+	WireHistoryAnswer,
+	WireHistorySource,
+	WireReview,
+	WireReviewAdded,
+	WireReviewClosed,
+	WireReviewCount,
+	WireReviewMoved,
+	WireReviewPlace,
+	WireReviewStuck,
+} from "./historyWire";
 import {
 	BASE_WINDOW_DAYS,
 	type ConflictChange,
@@ -125,6 +142,17 @@ const DAYS_IN_WEEK = 7;
 const NEAR_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MOST_DAYS = 62;
+/** The days `review` looks back over by default: a week, today included. */
+const REVIEW_DAYS = 7;
+/** How many of each list `review` names; the rest it counts as `more`. */
+const REVIEW_CLOSED_SHOWN = 60;
+const REVIEW_ADDED_SHOWN = 40;
+const REVIEW_MOVED_SHOWN = 15;
+const REVIEW_STUCK_SHOWN = 20;
+/** The name `review` counts tasks without a project under. */
+const NO_PROJECT = "no project";
+/** Where a task first appeared, in `review`'s words. */
+const REVIEW_PLACE: Readonly<Record<SectionKey | "today", WireReviewPlace>> = { inbox: "inbox", now: "today", today: "today", soon: "soon", soonNear: "thisWeek", soonFar: "thisMonth", backlog: "backlog", done: "done" };
 /** How far back a history is read by default: two months of hourly backups. */
 const HISTORY_DAYS = 60;
 /** The farthest back a history is read. */
@@ -267,6 +295,105 @@ export class AgentReads {
 		}
 		found.sort((a, b) => (b.by?.getTime() ?? Number.POSITIVE_INFINITY) - (a.by?.getTime() ?? Number.POSITIVE_INFINITY));
 		return { tasks: found.slice(0, limit).map((f) => f.task), more: Math.max(0, found.length - limit), source: histories.source, unknown };
+	}
+
+	/**
+	 * A look back over the last `days` days up to today (7 by default), counted the same way every time from the vault's
+	 * saved versions: what was closed (by project and label), what was added and where it first appeared, what was carried
+	 * over or put off (most first), and what lies in Soon's lists unchanged since before the window (longest first).
+	 */
+	async review(days = REVIEW_DAYS): Promise<WireReview> {
+		if (!Number.isInteger(days) || days < 1 || days > MOST_DAYS) throw new AgentError("badArgument", `--days takes a whole number from 1 to ${MOST_DAYS}`);
+		await this.needFile();
+		const today = this.s.days.today();
+		const from = days === 1 ? today : this.dayNamed(`-${days - 1}`);
+		const inWindow = (day: LocalDate) => day >= from && day <= today;
+		const histories = await this.readHistories(Math.max(HISTORY_DAYS, days + 1));
+		const dayOf = (at: Date | null) => (at === null ? today : localDay(at));
+		const screen = await this.s.tasks.screen(today);
+		const open = await this.s.tasks.openTasks();
+		const historyOf = (item: TaskItem) => {
+			const line = this.s.tasks.storedLine(item, histories.disk)?.line;
+			return line === undefined ? undefined : histories.byLine.get(line);
+		};
+		const ref = (item: TaskItem) => this.book.refOf(item.key);
+
+		const closed: { readonly task: WireReviewClosed; readonly day: LocalDate }[] = [];
+		let unknownDay = 0;
+		for (const item of screen.done) {
+			const history = historyOf(item);
+			const bound = history?.closed != null && history.closed.after !== null;
+			const day = item.closedOn ?? (bound ? dayOf(history!.closed!.by) : null);
+			if (day === null) {
+				unknownDay++;
+				continue;
+			}
+			if (!inWindow(day)) continue;
+			const status = item.status === "cancelled" ? "wontDo" : "done";
+			closed.push({ day, task: present({ ref: ref(item), title: item.title, status, closedOn: day, projects: item.projects.map((p) => p.name), labels: item.labels.map((l) => labelTitle(l.name)) }) as WireReviewClosed });
+		}
+		closed.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+		const counts = (names: (task: WireReviewClosed) => readonly string[]): WireReviewCount[] => {
+			const by = new Map<string, { done: number; wontDo: number }>();
+			for (const { task } of closed) for (const name of names(task)) {
+				const count = by.get(name) ?? { done: 0, wontDo: 0 };
+				count[task.status]++;
+				by.set(name, count);
+			}
+			return [...by].map(([name, c]) => ({ name, ...c })).sort((a, b) => b.done + b.wontDo - (a.done + a.wontDo));
+		};
+
+		const everyone = [...open.map(({ item, place }) => ({ item, place: place as TaskPlace | null })), ...screen.done.map((item) => ({ item, place: null }))];
+		const added: WireReviewAdded[] = [];
+		const addedFrom: Partial<Record<WireReviewPlace, number>> = {};
+		const moved: { readonly task: WireReviewMoved; readonly moves: number }[] = [];
+		const stuck: WireReviewStuck[] = [];
+		for (const { item, place } of everyone) {
+			const history = historyOf(item);
+			if (history === undefined) continue;
+			const status = STATUS[item.status];
+			if (history.since.after !== null && inWindow(dayOf(history.since.by))) {
+				const first = mapNull(history.firstPlace, (p) => REVIEW_PLACE[p]) ?? null;
+				if (first !== null) addedFrom[first] = (addedFrom[first] ?? 0) + 1;
+				added.push({ ref: ref(item), title: item.title, status, addedOn: dayOf(history.since.by), from: first });
+			}
+			const carried = history.rolledDays.filter(inWindow).length;
+			const postponed = history.postponedDays.filter(inWindow).length;
+			if (carried + postponed > 0)
+				moved.push({ moves: carried + postponed, task: present({ ref: ref(item), title: item.title, status, carried, postponed, movesEver: history.rolledDays.length + history.postponedDays.length, since: wireBetween(history.since) }) as WireReviewMoved });
+			if (place !== null && (place.kind === "soon" || place.kind === "soonNear" || place.kind === "soonFar")) {
+				const never = history.changed.after === null;
+				const day = dayOf(history.changed.by);
+				if (day < from)
+					stuck.push(present({ ref: ref(item), title: item.title, list: mapNull(this.s.tasks.soonPart(item), (part) => this.s.tasks.listName(part)) ?? "soon", unchangedSince: never ? null : day, unchangedDays: daysFrom(day, today), atLeast: never || undefined, since: wireBetween(history.since) }) as WireReviewStuck);
+			}
+		}
+		added.sort((a, b) => (a.addedOn < b.addedOn ? 1 : a.addedOn > b.addedOn ? -1 : 0));
+		moved.sort((a, b) => b.moves - a.moves || b.task.movesEver - a.task.movesEver);
+		stuck.sort((a, b) => b.unchangedDays - a.unchangedDays);
+		const isOpenNow = (t: WireReviewAdded) => t.status === "open" || t.status === "inProgress";
+		return present({
+			window: { from, to: today, days },
+			source: histories.source,
+			closed: {
+				done: closed.filter((c) => c.task.status === "done").length,
+				wontDo: closed.filter((c) => c.task.status === "wontDo").length,
+				unknownDay,
+				byProject: counts((t) => (t.projects === undefined || t.projects.length === 0 ? [NO_PROJECT] : t.projects)),
+				byLabel: counts((t) => t.labels ?? []),
+				tasks: closed.slice(0, REVIEW_CLOSED_SHOWN).map((c) => c.task),
+				more: Math.max(0, closed.length - REVIEW_CLOSED_SHOWN),
+			},
+			added: { count: added.length, from: addedFrom, stillOpen: added.filter(isOpenNow).length, closed: added.filter((t) => !isOpenNow(t)).length, tasks: added.slice(0, REVIEW_ADDED_SHOWN), more: Math.max(0, added.length - REVIEW_ADDED_SHOWN) },
+			moves: {
+				carried: moved.reduce((n, m) => n + m.task.carried, 0),
+				postponed: moved.reduce((n, m) => n + m.task.postponed, 0),
+				tasks: moved.slice(0, REVIEW_MOVED_SHOWN).map((m) => m.task),
+				more: Math.max(0, moved.length - REVIEW_MOVED_SHOWN),
+			},
+			stuck: { tasks: stuck.slice(0, REVIEW_STUCK_SHOWN), more: Math.max(0, stuck.length - REVIEW_STUCK_SHOWN) },
+			note: histories.source.none ?? staleBackups(histories.source, today),
+		}) as WireReview;
 	}
 
 	/** The whole tree: every project with its path, folder or not, its status and note, done projects last, nothing folded away. */
@@ -666,6 +793,13 @@ export class AgentReads {
 	}
 }
 
+/** Why `review` is rougher than usual: the vault's backups stopped more than a day before today. */
+function staleBackups(source: WireHistorySource, today: LocalDate): string | undefined {
+	const last = source.to?.slice(0, 10);
+	if (last === undefined || daysFrom(last, today) <= 1) return undefined;
+	return `the vault's backups stop at ${source.to}: what changed since is seen only as the file stands now, in one step, so the days of adds, closes and moves after it are rougher`;
+}
+
 /** A moment the versions bound on the wire. */
 function wireBetween(between: Between): WireBetween {
 	return { after: mapNull(between.after, localMoment) ?? null, by: mapNull(between.by, localMoment) ?? null };
@@ -761,6 +895,11 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 			"the task's history from the vault's git (its hourly backups of the tasks file), the last N days (60; at most 400): since (when it first appears), rolled (how many days it stood open on the day's list and was carried over to the next; rolledDays, the last 10), slotPassed (times a time it had passed undone), closed (when it was done or Won't do; null while open; the day its line says, closedOn, whole when it says one), firstPlanned (the first day it was planned for). A moment is { after, by }: between two saved versions; after null: already so in the first version read (at least since by); by null: only in the file as it stands, after the last backup. source: the versions read; history null with note when the vault keeps no history or no version shows the task",
 	},
 	{ command: "done [--since <day>] [--limit N] [--days N]", answers: "the closed tasks of Done with when each was closed (closed, since as history gives them; closedOn, the day its line says, before git), newest first, at most N (20), closed on or after <day> (YYYY-MM-DD, yesterday, -N); unknown: how many closed with no day on the line before the history read begins (left out)" },
+	{
+		command: "review [--days N]",
+		answers:
+			"a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, a later list: This week to This month to Backlog, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) not moved (status, place or day, title, steps; labels, projects and headings inside a list don't count) since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no move in the history read). Lists are cut, more counts the rest; note: when the backups stopped more than a day ago. Writes nothing",
+	},
 	{
 		command: "conflicts",
 		answers:
