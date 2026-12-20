@@ -34,6 +34,7 @@ Max's labels.
 | one task whole | `task <ref>` (`--history`: its history too) |
 | since when a task exists, how often it was carried over, when it was closed | `history <ref>` (`--days N`); `--history` on `all`, `today`, `task` |
 | what was done, and when | `done` (`--since <day>`, `--limit N`) |
+| how the week went: closed, added, carried over, stuck | `review` (`--days N`, 7 by default) |
 | Sync's conflict copies of the tasks file | `conflicts`: see the skill `task-conflicts` |
 
 `--brief` on the list commands, `project` and `search` drops descriptions and subtasks (`nextStep`, `progress`, `trace`,

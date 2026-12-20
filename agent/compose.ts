@@ -195,7 +195,7 @@ async function jarvisMemory(folder: string, day: string): Promise<WireMemory> {
 			return null;
 		}
 	};
-	if (!existsSync(folder)) return { folder: false, profile: null, now: null, archive: null, log: null, earlierLogs: [] };
+	if (!existsSync(folder)) return { folder: false, profile: null, now: null, words: null, archive: null, log: null, earlierLogs: [] };
 	let names: string[] = [];
 	try {
 		names = (await readdir(join(folder, "log"))).filter((name) => LOG_NAME.test(name)).sort().reverse();
@@ -213,6 +213,7 @@ async function jarvisMemory(folder: string, day: string): Promise<WireMemory> {
 		folder: true,
 		profile: await text(join(folder, "profile.md")),
 		now: await text(join(folder, "now.md")),
+		words: await text(join(folder, "words.md")),
 		archive: await text(join(folder, "archive.md")),
 		log: newest === undefined ? null : await logOf(newest),
 		earlierLogs,

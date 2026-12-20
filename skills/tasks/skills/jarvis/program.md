@@ -30,7 +30,7 @@ It answers everything the first answer stands on, in one JSON object: `date` and
 moment), `today` (as `today --brief`), `all` (as `all --brief`), `near` (the tasks of Today and those dated today,
 tomorrow and the day after, each whole, as `task <ref>` gives it: its description and every step), `done` (as `done
 --since -14 --limit 200`: what was closed in the two weeks the logs cover, so it needs no log read first) and `memory`,
-your files read as text: `profile`, `now`, `archive` (null when missing), `log` (the newest file of `Jarvis/log/`, its
+your files read as text: `profile`, `now`, `words`, `archive` (null when missing), `log` (the newest file of `Jarvis/log/`, its
 name and text) and `earlierLogs` (the other logs of the two weeks, newest first). `folder` false, or `profile` null, is
 the first run (`memory.md`). What was closed since your last talk is what lies after `log`'s day. Don't read these files
 again yourself, nor run the separate reads: that is the whole picture for the first answer. `start` alone, without
@@ -71,6 +71,11 @@ node -e 'console.log((Date.parse(process.argv[2]) - Date.parse(process.argv[1]))
   `closed` (null while open), `firstPlanned`. `--days N` reaches further back (60 by default).
 - `node $P done --since <day>`: what was closed since that day, newest first, each with `closed`. At the start of a
   conversation it comes with `start --done` (two weeks); what lies after the last log's day is new since you talked: steps he ticked by hand are steps done, and each moves a result.
+- `node $P review`: a look back over the last 7 days (`--days N`), counted by the program the same way every time: what
+  was closed (`closed`, by project and label), what was added and where it first landed (`added.from`: inbox, straight
+  onto today, a list), what was carried over or put off (`moves`, most first), what lies in This week / This month
+  unchanged since before the window (`stuck`, longest first). Only when he asks how the week went or where it went
+  (below, «A look back at the week»); never count these yourself from `done` or `--history`.
 - `node $P task <ref>` for one task whole (description, every step, closed ones too); `search <text>` (matches the words
   literally: a topic is found by reading `all` for meaning); `project <name>`.
 - His own notes on a result being discussed, once per conversation: search the vault's Markdown for the result's own

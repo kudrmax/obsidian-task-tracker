@@ -69,8 +69,8 @@ export default {
 			await t.sleep(900);
 			const tree = await treeOf(t, "Спланировать отпуск");
 			t.expect(tree[0]?.startsWith("- [ ]") && tree.some((line) => line.includes("[x] Выбрать даты")), `Done closes the step, not the task: ${JSON.stringify(tree)}`);
-			const next = await cardOf(t, "Спланировать отпуск");
-			t.expect(next?.step === "Сравнить цены", `the card brings the next step: ${JSON.stringify(next)}`);
+			const next = await cardOf(t, "Спланировать отпуск › Купить билеты");
+			t.expect(next?.step === "Сравнить цены", `the card brings the next step, the folded task and the step's parent over it (issue #89): ${JSON.stringify(next)}`);
 		}
 
 		if (item === "first step") {

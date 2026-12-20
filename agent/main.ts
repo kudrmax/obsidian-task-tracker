@@ -45,14 +45,15 @@ export interface WireLog {
 }
 
 /**
- * Jarvis's memory as `start` answers it: whether `Jarvis/` is there at all (none: the first run), `profile.md`, `now.md`
- * and `archive.md` as text, null when missing; the newest log whatever its age, and the earlier logs of the two weeks
+ * Jarvis's memory as `start` answers it: whether `Jarvis/` is there at all (none: the first run), `profile.md`, `now.md`,
+ * `words.md` (his own words: what they mean when he writes them) and `archive.md` as text, null when missing; the newest log whatever its age, and the earlier logs of the two weeks
  * before the plugin's day, newest first (the skill's memory.md: the last two weeks of logs).
  */
 export interface WireMemory {
 	readonly folder: boolean;
 	readonly profile: string | null;
 	readonly now: string | null;
+	readonly words: string | null;
 	readonly archive: string | null;
 	readonly log: WireLog | null;
 	readonly earlierLogs: readonly WireLog[];
@@ -135,6 +136,7 @@ const OTHERS: Readonly<Record<string, readonly string[]>> = {
 	task: ["--history"],
 	history: ["--days"],
 	done: ["--since", "--limit", "--days"],
+	review: ["--days"],
 	conflicts: [],
 	help: [],
 	apply: ["--dry-run", "--skip-stale"],
@@ -231,6 +233,8 @@ async function answer(program: AgentProgram, p: Parsed): Promise<unknown> {
 			const limit = whole(value("--limit"));
 			return agent.done({ ...(since !== undefined && { since }), ...(days !== undefined && { days }), ...(limit !== undefined && { limit }) });
 		}
+		case "review":
+			return none(p) ?? agent.review(whole(value("--days")));
 		case "conflicts":
 			return none(p) ?? agent.conflicts();
 		case "help":

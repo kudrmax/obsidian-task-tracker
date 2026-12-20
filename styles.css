@@ -304,6 +304,9 @@ body {
 	--tc-tile-off-opacity: 0.35;
 	/* A subtask's card stands this much further in per level. */
 	--tc-subtask-indent: 20px;
+	/* The first levels stand in by the full step; each deeper one only by the short step, so a narrow column keeps room for the title (#109). */
+	--tc-subtask-full-levels: 2;
+	--tc-subtask-indent-deep: var(--tc-space-6);
 	/* A branch runs up through the gap and a little under the card above, to the curve of its bottom. */
 	--tc-branch-rise: calc(var(--tc-card-gap) + 2px);
 	/* Pressed, a card shows its whole title: it stretches to the right past its column, up to this far from the window's edges. */
@@ -341,6 +344,8 @@ body {
 	--tc-tree-more-gap: var(--tc-space-4);
 	/* The stage's mark on a card in By project: in the date's place and of its width. */
 	--tc-stage-mark-w: var(--tc-due-w);
+	/* The small marks stand this far off the title's faded end, so a cut letter never touches the counter (#111). */
+	--tc-marks-off-title: var(--tc-space-4);
 	--tc-stroke-stage-mark: var(--tc-stroke-2);
 	/* On the desktop (D1, D2): the titles larger, the tree a column of its own width, its sides further in than on the phone. */
 	--tc-desk-projects-title-top: 18px;
@@ -368,6 +373,8 @@ body {
 	--tc-top-row-h: var(--tc-projects-top);
 	--tc-stage-top: 0px;
 	--tc-head-lead: 0px;
+	/* Where the titles' row starts right of the folder button: a title the strip carries in or out stays out from under it. */
+	--tc-head-room: 0px;
 	--tc-folder-btn: var(--tc-day-row);
 	--tc-folder-icon: var(--tc-icon-l);
 	--tc-stroke-folder: var(--tc-stroke-2-2);
@@ -953,11 +960,14 @@ body.is-mobile .task-calendar.is-entering > :is(.tc-seg, button.tc-view-btn, but
 /* A section lifted: its tasks fold away with its header. A task lifted waits as a dashed place where it stood, its subtasks folded away under it; no other card moves, the drop line shows the place. */
 .tc-card.is-folded { height: 0; margin-bottom: calc(-1 * var(--tc-card-gap)); opacity: 0; }
 .tc-card.is-lifted { visibility: hidden; }
-.tc-list > .tc-card, .tc-list > .tc-quick-row, .tc-list-item > .tc-card, .tc-drag-source > .tc-card { margin-left: calc(var(--tc-level) * var(--tc-subtask-indent)); overflow: visible; clip-path: inset(calc(-1 * var(--tc-branch-rise)) 0 0 calc(-1 * var(--tc-level) * var(--tc-subtask-indent))); }
+/* How far a card or a quick row stands in at its level (`--tc-indent-level`, the row's own unless it is landing elsewhere): the full step per level up to --tc-subtask-full-levels, the short step after (#109). */
+:is(.tc-card, .tc-quick-row) { --tc-indent-level: var(--tc-level); --tc-indent-x: min(calc(var(--tc-indent-level) * var(--tc-subtask-indent)), calc(var(--tc-subtask-full-levels) * var(--tc-subtask-indent) + (var(--tc-indent-level) - var(--tc-subtask-full-levels)) * var(--tc-subtask-indent-deep))); }
+.tc-list > .tc-card, .tc-list > .tc-quick-row, .tc-list-item > .tc-card, .tc-drag-source > .tc-card { margin-left: var(--tc-indent-x); overflow: visible; clip-path: inset(calc(-1 * var(--tc-branch-rise)) 0 0 calc(-1 * var(--tc-indent-x))); }
 /* A card another one is dragged over: it will take it as its last subtask. */
 /* The card's small marks (#87): two to a column, the columns close together; a column after the first only as wide as its marks. */
 .tc-marks { flex-shrink: 0; display: flex; align-items: center; gap: var(--tc-meta-gap); }
 .tc-meta + .tc-meta { min-width: 0; }
+:is(.tc-card-title, .tc-card-lines, .tc-hit-text) + .tc-marks { margin-left: var(--tc-marks-off-title); }
 .tc-meta-repeat { display: block; flex-shrink: 0; width: var(--tc-due-repeat-size); height: var(--tc-due-repeat-size); stroke-width: var(--tc-stroke-due-repeat); }
 [data-priority] .tc-meta-repeat { color: var(--tc-priority-meta); }
 .tc-meta { flex-shrink: 0; min-width: var(--tc-meta-min); display: flex; flex-direction: column; align-items: center; gap: var(--tc-meta-gap); color: var(--tc-muted); }
@@ -1374,8 +1384,8 @@ body:not(.is-mobile) .task-calendar { --tc-tree-width: var(--tc-desk-tree-width)
 .task-calendar.has-tree-width, body:not(.is-mobile) .task-calendar.has-tree-width { --tc-tree-width: var(--tc-tree-kept); }
 body:not(.is-mobile) .task-calendar.has-top-row { --tc-top-row-top: var(--tc-desk-top-row-top); }
 .task-calendar.has-top-row { --tc-stage-top: var(--tc-top-row-h); }
-.task-calendar.has-head-lead { --tc-head-lead: calc(var(--tc-folder-btn) + var(--tc-space-4)); }
-.task-calendar.has-head-lead.has-dock { --tc-head-lead: 0px; }
+.task-calendar.has-head-lead { --tc-head-lead: calc(var(--tc-folder-btn) + var(--tc-space-4)); --tc-head-room: calc(var(--tc-space-10) + var(--tc-folder-btn)); }
+.task-calendar.has-head-lead.has-dock { --tc-head-lead: 0px; --tc-head-room: 0px; }
 .task-calendar.has-dock { --tc-stage-left: calc(var(--tc-dock-width) + var(--tc-divider)); --tc-filter-left: calc(var(--tc-stage-left) + var(--tc-space-4)); }
 .task-calendar.has-dock > .tc-capsule { left: var(--tc-desk-projects-side); }
 
@@ -1388,6 +1398,8 @@ body:not(.is-mobile) .task-calendar.has-top-row { --tc-top-row-top: var(--tc-des
 .task-calendar .tc-ribbon-track > .tc-stage-col:not(.is-done, .is-timeline) { --tc-lead: calc(var(--tc-head-lead) * max(0, min(1 - var(--tc-ribbon-at) + var(--tc-strip-col), 1 + var(--tc-ribbon-at) - var(--tc-strip-col)))); }
 .task-calendar .tc-ribbon-track > .tc-stage-col.is-day { --tc-lead: calc(var(--tc-head-lead) * max(0, min(1, 1 + var(--tc-ribbon-at) - var(--tc-strip-col)))); }
 .tc-stage-col > .tc-stage-head > .tc-head-title, .tc-day-nav > button.tc-arrow:first-child { margin-left: var(--tc-lead); }
+/* The strip carries titles past the window's left edge: the titles' row is cut at the button's right edge, so none crosses under it (#47). */
+.task-calendar > .tc-ribbon:has(> .tc-ribbon-track) { clip-path: polygon(var(--tc-head-room) 0, 100% 0, 100% 100%, 0 100%, 0 var(--tc-columns-head), var(--tc-head-room) var(--tc-columns-head)); }
 .task-calendar > button.tc-btn.tc-folder-btn { position: absolute; left: var(--tc-space-10); top: var(--tc-top-row-top); z-index: var(--tc-layer-switch); width: var(--tc-folder-btn); height: var(--tc-folder-btn); border-radius: var(--tc-radius-circle); display: flex; align-items: center; justify-content: center; padding: 0; color: var(--tc-ink-soft); }
 .task-calendar > button.tc-btn.tc-folder-btn.is-on { background: var(--tc-ink-strong); color: var(--tc-on-strong); }
 .tc-folder-btn svg, .tc-filter-clear svg { width: var(--tc-folder-icon); height: var(--tc-folder-icon); stroke-width: var(--tc-stroke-folder); }
@@ -1458,6 +1470,8 @@ body:not(.is-mobile) .tc-tree-column { padding: 0 var(--tc-desk-projects-near) 0
 .tc-tree-float.is-line { height: var(--tc-tree-line-h); padding: var(--tc-tree-line-pad); border-radius: var(--tc-radius-tree-line); font-size: var(--tc-font-tree-line); }
 /* By project (F229–F233): a card's stage mark in the date's place. */
 .tc-stage-mark { width: var(--tc-stage-mark-w); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--tc-muted); }
+/* In By project a subtask has no stage's mark: its card keeps the mark's place empty, so its marks stand in one column with its parent's (#110). */
+.tc-list[data-list="projects"] .tc-card:not(:has(> .tc-stage-mark, > .tc-due))::after { content: ""; width: var(--tc-stage-mark-w); flex-shrink: 0; }
 .tc-stage-mark svg { width: var(--tc-icon-s); height: var(--tc-icon-s); stroke-width: var(--tc-stroke-stage-mark); }
 
 .tc-panel.is-view { width: var(--tc-view-menu-w); }
@@ -1683,7 +1697,7 @@ body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-car
 /* The plate: compact around the grab's x, at the top of the carried box, or lower on a tall block so the finger stays on it. */
 .tc-carried > .tc-card { width: min(var(--tc-carried-w), 100%); margin-left: clamp(0px, calc(var(--tc-grab-x) - var(--tc-carried-w) / 2), calc(100% - var(--tc-carried-w))); margin-top: max(0px, calc(var(--tc-grab-y) - var(--tc-card-h))); background: var(--tc-float-bg); box-shadow: var(--tc-shadow-lift); cursor: grabbing; transition: width var(--tc-duration-fly) var(--tc-ease-fly), height var(--tc-duration-fly) var(--tc-ease-fly), margin-left var(--tc-duration-fly) var(--tc-ease-fly), margin-top var(--tc-duration-fly) var(--tc-ease-fly), padding-top var(--tc-duration-fly) var(--tc-ease-fly), background-color var(--tc-duration-fly) var(--tc-ease-fly), box-shadow var(--tc-duration-fly) var(--tc-ease-fly); }
 /* Let go, it flies in as the task where it lands: the place's width at its level; onto the calendar, the block itself, its height and its title at the top. */
-.tc-overlay.is-dropping .tc-carried > .tc-card { width: calc(var(--tc-landing-w, 100%) - var(--tc-landing-level) * var(--tc-subtask-indent)); margin-left: calc(var(--tc-landing-level) * var(--tc-subtask-indent)); margin-top: 0px; background: var(--tc-card-bg); box-shadow: none; }
+.tc-overlay.is-dropping .tc-carried > .tc-card { --tc-indent-level: var(--tc-landing-level); width: calc(var(--tc-landing-w, 100%) - var(--tc-indent-x)); margin-left: var(--tc-indent-x); margin-top: 0px; background: var(--tc-card-bg); box-shadow: none; }
 .tc-overlay.is-dropping .tc-carried.is-block > .tc-card { height: var(--tc-landing-h); align-items: flex-start; padding-top: var(--tc-block-pad-top); }
 /* A folded task lands on the calendar named by its step alone (F94): the line of its own title folds away in the flight. */
 .tc-carried .tc-card-over { transition: height var(--tc-duration-fly) var(--tc-ease-fly), opacity var(--tc-duration-fly) var(--tc-ease-fly); }
@@ -1692,7 +1706,7 @@ body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-car
 .tc-overlay.is-dropping .tc-carried > .tc-card[data-priority] { background: var(--tc-priority-fill); }
 /* The field the plus opens, over the screen's foot, left of the plus. */
 /* The new task's field stands in its list as a row, at its level. */
-.tc-list-item > .tc-quick-row { margin-left: calc(var(--tc-level) * var(--tc-subtask-indent)); min-height: var(--tc-card-h); }
+.tc-list-item > .tc-quick-row { margin-left: var(--tc-indent-x); min-height: var(--tc-card-h); }
 
 /* The engine's task menu (E4). Floating UI places each part (its left and top inline, measured before it shows); the design's classes run the motion: the backdrop, the copy over it and the panel fade in together in --tc-duration-menu, the panel growing out from the copy, and fade out together in --tc-duration-collapse. */
 .tc-menu-over { position: fixed; z-index: var(--tc-layer-panel); width: max-content; max-width: calc(100% - 2 * var(--tc-whole-margin)); display: flex; flex-direction: column; pointer-events: none; opacity: 0; transition: opacity var(--tc-duration-menu) var(--tc-ease-out); }
@@ -1828,7 +1842,7 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 .tc-full-title .tc-entry .tc-quick-field { min-height: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; font-size: var(--tc-font-full-title); font-weight: var(--tc-weight-bold); line-height: var(--tc-leading-full-title); }
 .tc-full-title .tc-quick-field.tc-title-field .markdown-source-view.mod-cm6 .cm-line { font-weight: var(--tc-weight-bold); }
 .tc-full-list { margin-top: var(--tc-full-title-gap); display: flex; flex-direction: column; gap: var(--tc-card-gap); }
-.tc-full-list > :is(.tc-card, .tc-quick-row) { flex-shrink: 0; margin-left: calc(var(--tc-level) * var(--tc-subtask-indent)); }
+.tc-full-list > :is(.tc-card, .tc-quick-row) { flex-shrink: 0; margin-left: var(--tc-indent-x); }
 .tc-full-desc { margin-top: var(--tc-full-desc-gap); }
 .tc-full .tc-capsule, .tc-full button.tc-plus { position: absolute; bottom: calc(var(--tc-chrome-room) + var(--tc-foot-gap) + (var(--tc-wheel) - var(--tc-plus-size)) / 2); z-index: var(--tc-layer-plus); }
 .tc-full .tc-capsule { left: var(--tc-space-16); }

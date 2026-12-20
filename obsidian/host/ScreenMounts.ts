@@ -30,7 +30,7 @@ export interface ScreenParts {
 
 /** The screens one host has mounted, each over the same parts: the plugin's, the stand's and the checks' page's one way to mount `TaskScreen`. */
 export class ScreenMounts {
-	private readonly screens = new Map<MountedScreen, { readonly port: CorePort; readonly el: HTMLElement }>();
+	private readonly screens = new Map<MountedScreen, { readonly port: CorePort; readonly el: HTMLElement; readonly unfollow: () => void }>();
 
 	constructor(readonly parts: ScreenParts) {}
 
@@ -39,7 +39,9 @@ export class ScreenMounts {
 		const { device, app, haptics, markdown, notice, desk, fingers, notes } = this.parts;
 		const port = this.parts.port.within(context, { wide: desk, note: place === "note" ? sourcePath : null });
 		const screen = mountScreen(el, { port, place, app, sourcePath, haptics, zoom: device.zoom(), listShare: { kept: device.listShare(), keep: (share) => void device.keepListShare(share) }, treeWidth: { kept: device.treeWidth(), keep: (width) => void device.keepTreeWidth(width) }, markdown, notice, desk, fingers, context, notes });
-		this.screens.set(screen, { port, el });
+		/** A leaf or a note moved to another window takes its element there: the screen follows it (#47). */
+		const unfollow = el.onWindowMigrated?.(() => screen.moved()) ?? (() => undefined);
+		this.screens.set(screen, { port, el, unfollow });
 		return screen;
 	}
 
@@ -48,6 +50,7 @@ export class ScreenMounts {
 		const mounted = screen && this.screens.get(screen);
 		if (!screen || !mounted) return;
 		this.screens.delete(screen);
+		mounted.unfollow();
 		screen.unmount();
 		mounted.port.release();
 	}
