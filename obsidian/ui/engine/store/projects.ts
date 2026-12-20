@@ -1,5 +1,5 @@
 import { DESIGN } from "../../shared/design";
-import type { DividerStop, LayoutPort, ProjectsData, ProjectsPort, ScreenReads } from "../port";
+import type { LayoutPort, ProjectsData, ProjectsPort, ScreenReads } from "../port";
 import type { Kit } from "./kit";
 import { layerOf, openLayer, restateLayer, shutLayer } from "./layers";
 
@@ -47,10 +47,8 @@ export interface ProjectsActions {
 	startProjectRename(): void;
 	/** The name's field ended: Enter with `name` writes it (another project's name is refused by the port), Escape (null) writes nothing. */
 	endProjectRename(name: string | null): void;
-	/** The tree's width that puts its divider in the middle of a view `viewWidth` wide (the port's rule, as the list's divider's). */
-	treeMiddle(viewWidth: number): number;
-	/** The tree's divider dragged to make it `wanted` wide at `speed` px/ms: where the port's rule stands it (F54). */
-	dragTree(wanted: number, viewWidth: number, speed: number): DividerStop;
+	/** The tree's divider dragged to make it `wanted` wide: where the port's rule stands it (F54). */
+	dragTree(wanted: number, viewWidth: number): void;
 	followTree(follow: boolean): void;
 	/** Cards (or the plus) lifted where the tree may take them: the port keeps the carry (F221–F226). */
 	startCarry(ids: readonly string[], plus: boolean): void;
@@ -163,13 +161,9 @@ export function projectsSlice(kit: Kit<ProjectsPort & LayoutPort & ScreenReads>,
 		},
 		treeWidth,
 		treeFollow: false,
-		treeMiddle(viewWidth) {
-			return port.treeWidths(viewWidth, DESIGN.dividerWidth).center;
-		},
-		dragTree(wanted, viewWidth, speed) {
-			const stop = port.dividerAt(wanted, port.treeWidths(viewWidth, DESIGN.dividerWidth), speed);
-			if (stop.width !== get().treeWidth) set({ treeWidth: stop.width });
-			return stop;
+		dragTree(wanted, viewWidth) {
+			const width = port.dividerAt(wanted, port.treeWidths(viewWidth, DESIGN.dividerWidth));
+			if (width !== get().treeWidth) set({ treeWidth: width });
 		},
 		followTree(follow) {
 			if (get().treeFollow !== follow) set({ treeFollow: follow });

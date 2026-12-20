@@ -4830,12 +4830,9 @@ function listShareOf(width, viewWidth, dividerWidth) {
 function treeWidths(viewWidth, dividerWidth) {
   return listWidths(0, viewWidth, dividerWidth);
 }
-var DIVIDER_SNAP = { distance: 8, slowSpeed: 0.08 };
-function dividerAt(wanted, widths, speed) {
-  const reachable = widths.center >= widths.min && widths.center <= widths.max;
-  const snapped2 = reachable && speed < DIVIDER_SNAP.slowSpeed && Math.abs(wanted - widths.center) <= DIVIDER_SNAP.distance;
-  const width = snapped2 ? widths.center : Math.round(wanted);
-  return { width: Math.min(widths.max, Math.max(widths.min, width)), snapped: snapped2 };
+var CAREFUL_SPEED = 0.08;
+function dividerAt(wanted, widths) {
+  return Math.min(widths.max, Math.max(widths.min, Math.round(wanted)));
 }
 function allColumnsWidths(share, viewWidth, dividerWidth, lists = 3) {
   const room = viewWidth - lists * dividerWidth;
@@ -14260,7 +14257,8 @@ var RULES = {
   grownStart,
   listWidths,
   listShareOf,
-  dividerAt,
+  /** The app reads `{ width, snapped }`: the divider holds to no middle now, so `snapped` is always false. */
+  dividerAt: (wanted, widths) => ({ width: dividerAt(wanted, widths), snapped: false }),
   repeatSentence,
   onTheDay,
   canPick,
@@ -14282,7 +14280,7 @@ var RULES = {
   originOf,
   undoNotice
 };
-var CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, DEFAULT_LIST_SHARE, DESCRIPTION_PAUSE_MS, REPEAT_WORDS, DIVIDER_SNAP, MOST_CARD_COLORS, NO_DAY_EVENTS };
+var CONSTANTS = { PROJECTS_HOVER_MS, PROJECTS_INDENT, REMINDER_KINDS, MINUTES_PER_DAY, DESCRIPTION_TEMPLATE, PRIORITY_COLORS, CLEAR_COLOR, EVENT_BG_ALPHA, LISTS: GROUPED_LISTS, NO_PICKS, DEFAULT_ZOOM_LEVELS, DEFAULT_ZOOM_HOUR, SHOWN_LISTS, FUNNEL_PLACES, ROW_LISTS, VIEW_WORDS, SWIPE_FLICK_SPEED, CARD_HEIGHTS, CARD_GAPS, DEFAULT_CARD_SIZE, LIST_WIDTHS, DEFAULT_LIST_SHARE, DESCRIPTION_PAUSE_MS, REPEAT_WORDS, CAREFUL_SPEED, MOST_CARD_COLORS, NO_DAY_EVENTS };
 var TIMELINE = {
   zoomLevels: (c) => zoomLevelsOf(c.context.settings?.trim() ? JSON.parse(c.context.settings) : null)
 };

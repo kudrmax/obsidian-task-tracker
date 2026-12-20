@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { LIST_WIDTHS, listWidths as coreListWidths } from "../../../core/application/listWidth";
-import { SNAP_MS } from "../../../obsidian/ui/engine/gestures/Divider";
 import { CALENDAR, dayColumnWidth, landingWidth, placesAfter, ruleShift } from "../../../obsidian/ui/engine/layout/columns";
 import { createScreenStore } from "../../../obsidian/ui/engine/store";
 import { standPort } from "./standPort";
@@ -21,11 +20,11 @@ describe("the divider's share on the screen", () => {
 
 	it("is set where the port's rule stands the divider", async () => {
 		const store = await screen();
-		const fast = store.getState().dragDivider(120, 390, 1);
-		expect(fast).toEqual({ width: 120, snapped: false });
+		store.getState().dragDivider(120, 390);
 		expect(store.getState().listShare).toBe(120 / 374);
-		expect(store.getState().dragDivider(190, 390, 0.01)).toEqual({ width: 187, snapped: true });
-		expect(store.getState().dragDivider(40, 390, 1).width).toBe(110);
+		store.getState().dragDivider(190, 390);
+		expect(store.getState().listShare).toBe(190 / 374);
+		store.getState().dragDivider(40, 390);
 		expect(store.getState().listShare).toBe(110 / 374);
 	});
 
@@ -37,15 +36,6 @@ describe("the divider's share on the screen", () => {
 		store.getState().release("divider");
 		expect(store.getState().claim("ribbon")).toBe(true);
 		expect(store.getState().claim("divider")).toBe(false);
-	});
-
-	it("knows where the middle is, as the port's rule puts it", async () => {
-		expect((await screen(0.3)).getState().dividerMiddle(390)).toBe(187);
-	});
-
-	it("glides a step into the middle as long as the design's snap", () => {
-		const css = readFileSync(join(__dirname, "..", "..", "..", "styles.css"), "utf8");
-		expect(css).toContain(`--tc-duration-snap: ${SNAP_MS}ms;`);
 	});
 });
 

@@ -1,6 +1,6 @@
 import { DESIGN } from "../../shared/design";
 import { type Stop, Strip } from "../layout/columns";
-import type { DividerStop, FunnelModel, LayoutPort, LayoutWidths, ScreenData, ScreenReads, ScreenRules } from "../port";
+import type { FunnelModel, LayoutPort, LayoutWidths, ScreenData, ScreenReads, ScreenRules } from "../port";
 import { share } from "./share";
 import { type Kit, NONE, type Zoom } from "./kit";
 
@@ -45,15 +45,13 @@ export interface RibbonActions {
 	/** Reads the days `offsets` (other than the shown one) for the pages a finger draws into sight, kept as the days turned away from are. */
 	peekDays(offsets: readonly number[]): void;
 	setZoom(zoom: Zoom): void;
-	/** The list's width that puts the divider in the middle of a ribbon `viewWidth` wide (the port's rule). */
-	dividerMiddle(viewWidth: number): number;
 	/** A still layout's columns' widths at the divider's `share`, in a view `viewWidth` wide (the core's, through the port); null for the ribbon. */
 	stillWidths(viewWidth: number, share: number): LayoutWidths | null;
 	/**
-	 * The divider dragged to stand `wanted` px from the view's left (on the ribbon, the list that wide) at `speed` px/ms:
-	 * where the layout's rule (the port's) stands it, the share set to it.
+	 * The divider dragged to stand `wanted` px from the view's left (on the ribbon, the list that wide): where the layout's
+	 * rule (the port's) stands it, the share set to it.
 	 */
-	dragDivider(wanted: number, viewWidth: number, speed: number): DividerStop;
+	dragDivider(wanted: number, viewWidth: number): void;
 	followList(follow: boolean): void;
 }
 
@@ -120,17 +118,12 @@ export function ribbonSlice(kit: Kit<ScreenReads & LayoutPort & Pick<ScreenRules
 		setZoom(next) {
 			if (get().zoom !== next) set({ zoom: next });
 		},
-		dividerMiddle(viewWidth) {
-			return dividerWidths(viewWidth).center;
-		},
 		stillWidths(viewWidth, share) {
 			return port.layoutWidths(get().view.layout, share, viewWidth, DESIGN.dividerWidth);
 		},
-		dragDivider(wanted, viewWidth, speed) {
-			const stop = port.dividerAt(wanted, dividerWidths(viewWidth), speed);
-			const next = shareAt(stop.width, viewWidth);
+		dragDivider(wanted, viewWidth) {
+			const next = shareAt(port.dividerAt(wanted, dividerWidths(viewWidth)), viewWidth);
 			if (next !== get().listShare) set({ listShare: next });
-			return stop;
 		},
 		followList(follow) {
 			if (get().listFollow !== follow) set({ listFollow: follow });

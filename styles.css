@@ -198,7 +198,9 @@ body {
 	--tc-handle-w: 10px;
 	--tc-handle-h: 52px;
 	--tc-handle-top: 260px;
-	--tc-handle-left: 3px;
+	/* How wide a draggable divider takes a press, its line and handle in its middle: the line's own width under a mouse, Apple's least touch target under a finger (#64). */
+	--tc-divider-hit: var(--tc-divider);
+	--tc-divider-hit-touch: 44px;
 	/*
 	 * The room Obsidian keeps under a view for its phone navigation, from Obsidian itself: --view-bottom-spacing is the safe
 	 * area, the navigation's height and, with the keyboard up, less the keyboard. It is set only where the navigation floats
@@ -912,7 +914,7 @@ body.is-mobile .task-calendar > .tc-seg { left: calc(var(--tc-foot-mid) + (var(-
 .tc-panel { box-sizing: border-box; background: var(--tc-panel-bg); box-shadow: var(--tc-shadow-panel); }
 
 .tc-divider-line { width: var(--tc-hairline); height: 100%; background: var(--tc-line); }
-.task-calendar .tc-divider-handle { position: absolute; top: var(--tc-handle-top); left: var(--tc-handle-left); width: var(--tc-handle-w); height: var(--tc-handle-h); border-radius: var(--tc-radius-handle); background: var(--tc-handle); cursor: col-resize; }
+.task-calendar .tc-divider-handle { position: absolute; top: var(--tc-handle-top); left: calc(50% - var(--tc-handle-w) / 2); width: var(--tc-handle-w); height: var(--tc-handle-h); border-radius: var(--tc-radius-handle); background: var(--tc-handle); cursor: col-resize; }
 
 /* A list of cards scrolls in the room its column's foot leaves; no row ever shrinks. While a task is typed the foot steps aside and the list's end leaves room over the bar. */
 .tc-list { position: relative; flex: 1 1 0; min-height: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; display: flex; flex-direction: column; gap: var(--tc-card-gap); }
@@ -1583,6 +1585,8 @@ body.is-mobile .task-calendar > button.tc-view-btn { left: calc(var(--tc-foot-mi
 /* The lines between the columns take their own width, as the core's widths count them. */
 .tc-all-columns > .tc-rule { width: var(--tc-divider); }
 .tc-all-columns > .tc-rule > .tc-rule-strip { left: 0; }
+.task-calendar .tc-rule-strip.is-divider { left: calc(50% - var(--tc-divider-hit) / 2); width: var(--tc-divider-hit); }
+body.is-mobile .task-calendar { --tc-divider-hit: var(--tc-divider-hit-touch); }
 
 .task-calendar .tc-timeline { overflow-x: hidden; }
 .tc-now-lane { position: absolute; top: 0; bottom: 0; left: var(--tc-items-left); right: var(--tc-items-right); z-index: var(--tc-layer-now); pointer-events: none; }

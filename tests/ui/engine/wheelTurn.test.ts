@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DIVIDER_SNAP } from "../../../core/application/contracts";
+import { CAREFUL_SPEED } from "../../../core/application/contracts";
 import { CAREFUL_MS, WheelTurn } from "../../../obsidian/ui/engine/gestures/WheelTurn";
 
 const STEP = 38;
-/** The core's slow speed (`DIVIDER_SNAP.slowSpeed`), as the port gives it. */
-const SLOW = DIVIDER_SNAP.slowSpeed;
+/** The core's slow speed (`CAREFUL_SPEED`), as the port gives it. */
+const SLOW = CAREFUL_SPEED;
 
 /** A finger moved from `x0` by `dx` over `ms`, sampled every 8 ms. */
 function drag(turn: WheelTurn, x0: number, dx: number, ms: number, t0 = 0): number {

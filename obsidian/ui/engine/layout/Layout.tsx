@@ -256,7 +256,7 @@ function ColumnRule({ at, leftAt }: { readonly at: RibbonAt; readonly leftAt: (a
 function ListDivider({ at, ribbon, calendar, shift }: { readonly at: RibbonAt; readonly ribbon: RefObject<HTMLDivElement | null>; readonly calendar: RefObject<HTMLElement | null>; readonly shift: (at: number) => string }) {
 	return (
 		<StripRule at={at} leftAt={shift}>
-			<DividerStrip ribbon={ribbon} calendar={calendar} beside={DESIGN.dividerWidth / 2} own />
+			<DividerStrip ribbon={ribbon} calendar={calendar} beside={DESIGN.dividerWidth / 2} />
 		</StripRule>
 	);
 }
@@ -269,24 +269,23 @@ function ListDivider({ at, ribbon, calendar, shift }: { readonly at: RibbonAt; r
 function StillDivider({ ribbon, calendar }: { readonly ribbon: RefObject<HTMLDivElement | null>; readonly calendar: RefObject<HTMLElement | null> }) {
 	return (
 		<div className="tc-rule">
-			<DividerStrip ribbon={ribbon} calendar={calendar} beside={DESIGN.dividerWidth} own={false} />
+			<DividerStrip ribbon={ribbon} calendar={calendar} beside={DESIGN.dividerWidth} />
 		</div>
 	);
 }
 
 /**
  * A divider's strip with its line and handle, dragged by `useDivider`: the list's width read as the view less the
- * calendar and `beside` px of the divider. `own`: its press is its own, so the ribbon under it never begins a swipe from it.
+ * calendar and `beside` px of the divider. Its press is its own, so the ribbon under it never begins a swipe from it (#64).
  */
-function DividerStrip({ ribbon, calendar, beside, own }: { readonly ribbon: RefObject<HTMLDivElement | null>; readonly calendar: RefObject<HTMLElement | null>; readonly beside: number; readonly own: boolean }) {
-	const { haptics } = useHost();
+function DividerStrip({ ribbon, calendar, beside }: { readonly ribbon: RefObject<HTMLDivElement | null>; readonly calendar: RefObject<HTMLElement | null>; readonly beside: number }) {
 	const drawn = () => {
 		const widths = drawnWidths(ribbon.current, calendar.current);
 		return { view: widths.view, list: widths.view - widths.calendar - beside };
 	};
-	const handlers = useDivider(drawn, () => haptics.tap())();
+	const handlers = useDivider(drawn)();
 	const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-		if (own) event.stopPropagation();
+		event.stopPropagation();
 		handlers.onPointerDown?.(event);
 	};
 	return (
