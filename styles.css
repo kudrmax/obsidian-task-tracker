@@ -862,7 +862,8 @@ button.tc-btn.is-swatch { width: var(--tc-swatch); height: var(--tc-swatch); fle
 button.tc-btn.is-swatch.is-on { box-shadow: 0 0 0 var(--tc-swatch-ring) var(--tc-swatch-halo), 0 0 0 calc(2 * var(--tc-swatch-ring)) var(--tc-priority-ink); }
 button.tc-btn.is-swatch.tc-swatch-clear { background: var(--tc-swatch-clear); box-shadow: inset 0 0 0 var(--tc-swatch-ring) var(--tc-muted); }
 button.tc-btn.is-swatch.tc-swatch-clear.is-on { box-shadow: inset 0 0 0 var(--tc-swatch-ring) var(--tc-muted), 0 0 0 var(--tc-swatch-ring) var(--tc-swatch-halo), 0 0 0 calc(2 * var(--tc-swatch-ring)) var(--tc-ink-strong); }
-.task-calendar svg { display: block; }
+/* The plugin's own icons stand as blocks; the notes are Obsidian's markdown, whose icons (a list callout's, a link's) stay inline as in a note. */
+.task-calendar svg:not(:where(.tc-desc-text svg)) { display: block; }
 
 .task-calendar .tc-head-title { min-width: 0; height: var(--tc-day-row); line-height: var(--tc-day-row); padding: 0 var(--tc-space-4); border-radius: var(--tc-radius-text-btn); color: var(--tc-text); font-size: var(--tc-font-title); font-weight: var(--tc-weight-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* A task carried onto a column's title: the title lights as an empty section's plate does under a drop, in its own rounded box. */
