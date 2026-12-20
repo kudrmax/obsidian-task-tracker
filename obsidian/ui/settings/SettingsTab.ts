@@ -2,7 +2,7 @@ import { ExtraButtonComponent, Notice, Plugin, PluginSettingTab, Setting, setIco
 import { type AssistantService, type CalendarService, type CountField, type GoogleAccount, isPresetColor, type LabelColor, type LabelPaint, labelTitle, type Marker, prefixedTitle, PRIORITY_COLORS, type PresetColor, type PriorityColor, type SectionNames, type SettingsForm, type SettingsService, type Theme, type WorkCalendarSetup } from "../../../core/application/contracts";
 import { inkOf, showPriorityColors, tintOf } from "../paint/priorityColors";
 import { Swatch } from "./Swatch";
-import { el } from "./dom";
+import { el, keepingScroll } from "./dom";
 import { mountSortableRows } from "../engine/drag/SortableRows";
 import { DURATION, tokenMs } from "../shared/design";
 import { SettingsPage } from "./SettingsPage";
@@ -98,7 +98,7 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		containerEl.empty();
 		this.drawnTheme = this.theme;
 		this.themeWatch ??= this.app.workspace.on("css-change", () => {
-			if (this.drawnTheme !== null && this.drawnTheme !== this.theme) this.display();
+			if (this.drawnTheme !== null && this.drawnTheme !== this.theme) this.redraw();
 		});
 		this.labelsGroup(containerEl);
 		this.sectionsGroup(containerEl);
@@ -135,7 +135,7 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		this.closePage();
 		const page = new SettingsPage(this.app, name, build, () => {
 			if (this.page === page) this.page = null;
-			this.display();
+			this.redraw();
 		});
 		this.page = page;
 		page.open();
@@ -368,7 +368,12 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 	/** A change that adds, drops or reorders rows: once written, the rows are drawn anew. */
 	private async redrawn(change: Promise<void>): Promise<void> {
 		await change;
-		this.display();
+		this.redraw();
+	}
+
+	/** The tab drawn anew where it is scrolled to, so a change made far down doesn't throw the page to its top. */
+	private redraw(): void {
+		keepingScroll(this.containerEl, () => this.display());
 	}
 
 	private dayPage(el: HTMLElement): void {
