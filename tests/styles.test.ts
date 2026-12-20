@@ -438,6 +438,12 @@ describe("styles.css keeps to its design system", () => {
 		expect(hidden?.value).toBe("none");
 	});
 
+	it("hides the bottom row while a task is typed on the phone, so it never shows through the bar over the keyboard (#78)", () => {
+		const row = sheet.rules.find((d) => d.selector.includes(".is-entering") && d.property === "visibility");
+		expect(row?.selector).toBe("body.is-mobile .task-calendar.is-entering > :is(.tc-seg, button.tc-view-btn, button.tc-plus, .tc-capsule, button.tc-select-menu)");
+		expect(row?.value).toBe("hidden");
+	});
+
 	it("lifts each shift button over the bar's ground, as the desktop dissolves their group into the bar", () => {
 		const lifted = sheet.rules
 			.filter((d) => d.property === "z-index" && d.value === "var(--tc-layer-bar-button)")

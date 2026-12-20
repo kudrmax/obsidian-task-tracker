@@ -884,6 +884,8 @@ button.tc-btn.is-swatch.tc-swatch-clear.is-on { box-shadow: inset 0 0 0 var(--tc
 .tc-control-copy > .tc-seg { position: relative; }
 .task-calendar > .tc-seg { position: absolute; left: calc(var(--tc-stage-mid) - var(--tc-seg-btn-w) - var(--tc-wheel-pad) - var(--tc-seg-before) * var(--tc-seg-btn-w)); bottom: calc(var(--tc-chrome-room) + var(--tc-foot-gap) - var(--tc-keyboard-room)); z-index: var(--tc-layer-switch); }
 body.is-mobile .task-calendar > .tc-seg { left: calc(var(--tc-foot-mid) + (var(--tc-plus-size) + var(--tc-view-gap)) / 2 - var(--tc-seg-w) / 2); }
+/* While a task is typed on the phone the bottom row waits under the keyboard; the quick bar and its panels stand over it, not quite opaque, so the row is hidden until the typing ends (#78). */
+body.is-mobile .task-calendar.is-entering > :is(.tc-seg, button.tc-view-btn, button.tc-plus, .tc-capsule, button.tc-select-menu) { visibility: hidden; }
 .tc-seg { width: var(--tc-seg-w); height: var(--tc-wheel); box-sizing: border-box; border-radius: var(--tc-radius-wheel); background: var(--tc-track-bg); box-shadow: var(--tc-shadow-control); overflow: hidden; touch-action: none; cursor: pointer; outline: none; -webkit-user-select: none; user-select: none; }
 .tc-seg-view { position: absolute; top: var(--tc-wheel-pad); left: var(--tc-wheel-pad); right: var(--tc-wheel-pad); height: var(--tc-wheel-btn-h); overflow: hidden; }
 .tc-seg-pill { position: absolute; top: var(--tc-wheel-pad); left: calc(var(--tc-wheel-pad) + var(--tc-seg-before) * var(--tc-seg-btn-w)); width: calc((2 - var(--tc-wheel-done)) * var(--tc-seg-btn-w)); height: var(--tc-wheel-btn-h); border-radius: var(--tc-radius-wheel-btn); background: var(--tc-ink-strong); overflow: hidden; pointer-events: none; }
