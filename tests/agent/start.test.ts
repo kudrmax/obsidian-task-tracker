@@ -6,7 +6,7 @@ import { makeVault, run, snapshotOf, T } from "./vault";
 /** Every read of a test starts the program over the vault afresh: past vitest's 5 s on a busy machine. */
 const READS_MS = 30_000;
 
-/** A vault with Jarvis's memory: profile, now, archive, logs of several days (one older than two weeks) and a stray file in log/. */
+/** A vault with Jarvis's memory: profile, now, words, archive, logs of several days (one older than two weeks) and a stray file in log/. */
 function vaultWithMemory(): string {
 	const vault = makeVault();
 	const write = (path: string, text: string) => {
@@ -15,6 +15,7 @@ function vaultWithMemory(): string {
 	};
 	write("profile.md", "# Кто я\n");
 	write("now.md", "# Что сейчас\n\n## Результаты\n");
+	write("words.md", "# Его слова\n\n- **Хоровуха** · хоровухи — хор, где он пел\n");
 	write("archive.md", "# Архив\n");
 	write("log/2026-11-17.md", "## 20:00\n- вчера\n");
 	write("log/2026-11-10.md", "## 09:00\n- неделю назад\n");
@@ -48,12 +49,13 @@ describe("start", () => {
 		expect(withDone.doneLeftOut).toBeUndefined();
 	});
 
-	it("reads Jarvis's memory as text: profile, now, archive, the newest log, the earlier logs of two weeks newest first", { timeout: READS_MS }, async () => {
+	it("reads Jarvis's memory as text: profile, now, words, archive, the newest log, the earlier logs of two weeks newest first", { timeout: READS_MS }, async () => {
 		const { answer } = await run(vaultWithMemory(), ["start"]);
 		expect(answer.memory).toEqual({
 			folder: true,
 			profile: "# Кто я\n",
 			now: "# Что сейчас\n\n## Результаты\n",
+			words: "# Его слова\n\n- **Хоровуха** · хоровухи — хор, где он пел\n",
 			archive: "# Архив\n",
 			log: { name: "2026-11-17.md", text: "## 20:00\n- вчера\n" },
 			earlierLogs: [{ name: "2026-11-10.md", text: "## 09:00\n- неделю назад\n" }],
@@ -65,13 +67,13 @@ describe("start", () => {
 		mkdirSync(join(vault, "Jarvis", "log"), { recursive: true });
 		writeFileSync(join(vault, "Jarvis", "log", "2026-09-01.md"), "old\n");
 		const { answer } = await run(vault, ["start"]);
-		expect(answer.memory).toEqual({ folder: true, profile: null, now: null, archive: null, log: { name: "2026-09-01.md", text: "old\n" }, earlierLogs: [] });
+		expect(answer.memory).toEqual({ folder: true, profile: null, now: null, words: null, archive: null, log: { name: "2026-09-01.md", text: "old\n" }, earlierLogs: [] });
 	});
 
 	it("on a vault without Jarvis/ (the first run): the folder is not there, every file null", { timeout: READS_MS }, async () => {
 		const { answer, code } = await run(makeVault(), ["start"]);
 		expect(code).toBe(0);
-		expect(answer.memory).toEqual({ folder: false, profile: null, now: null, archive: null, log: null, earlierLogs: [] });
+		expect(answer.memory).toEqual({ folder: false, profile: null, now: null, words: null, archive: null, log: null, earlierLogs: [] });
 		expect(answer.all.tasks.length).toBeGreaterThan(0);
 	});
 
