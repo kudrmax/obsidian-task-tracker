@@ -105,11 +105,11 @@ function ProjectMenu({ menu, reference }: { readonly menu: ProjectMenuData; read
 									notes?.open(menu.note!.link);
 								},
 							},
-							{ label: menu.detachLabel, onPick: () => steps.setProjectNote(null) },
+							{ label: menu.detachLabel, icon: "cross", onPick: () => steps.setProjectNote(null) },
 						]}
 					/>
 				) : notes ? (
-					<RowGroup key="note" rows={[{ label: menu.attachLabel, icon: "openFile", onPick: attach }]} />
+					<RowGroup key="note" rows={[{ label: menu.attachLabel, icon: "plus", onPick: attach }]} />
 				) : null,
 				<Row key="delete" label={menu.remove.label} icon="delete" className="is-danger is-apart" onPick={() => steps.askDeleteProject(true)} />,
 			];

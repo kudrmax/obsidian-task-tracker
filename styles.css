@@ -1132,7 +1132,7 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-lifted .tc-card-title { pointer-events: auto; cursor: text; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 /* A link of a title by its word in the accent (F77); only the menu's copy opens it (F78). */
 .tc-link { color: var(--tc-accent); }
-.tc-lifted .tc-link { cursor: pointer; }
+:is(.tc-lifted, .tc-full-title) .tc-link { cursor: pointer; }
 
 .tc-lifted.is-head { background: none; border-radius: 0; padding: 0 var(--tc-space-4) 0 var(--tc-card-pad-start); align-items: flex-end; }
 .tc-lifted.is-block { background: none; padding: 0; border-radius: 0; overflow: visible; }

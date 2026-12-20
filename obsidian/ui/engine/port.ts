@@ -308,6 +308,8 @@ export interface ParentNotes {
 export interface FullTask {
 	readonly id: string;
 	readonly title: string;
+	/** The title as drawn, each link by its word in the accent (F77, the core's `textParts`). */
+	readonly titleParts: readonly TextPart[];
 	readonly parent: { readonly id: string; readonly title: string } | null;
 	/** Its project under the title: its name, and its node of the projects' tree a tap chooses (F243); null without one. */
 	readonly project: { readonly name: string; readonly node: string } | null;

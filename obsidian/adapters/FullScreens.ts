@@ -1,4 +1,4 @@
-import { DESCRIPTION_PAUSE_MS, DescriptionDraft, projectNodeOf, type ScreenReader, type TaskItem, type TaskService } from "../../core/application/contracts";
+import { DESCRIPTION_PAUSE_MS, DescriptionDraft, prefixedTitle, projectNodeOf, type ScreenReader, textParts, type TaskItem, type TaskService } from "../../core/application/contracts";
 import type { FullTask } from "../ui/engine/port";
 import type { ScreenDrawing } from "./ScreenDrawing";
 
@@ -41,6 +41,7 @@ export class FullScreens {
 		return {
 			id,
 			title: item.shownTitle,
+			titleParts: textParts(prefixedTitle(item.labels, item.text)),
 			parent: parent && { id: parent.id, title: parent.shownTitle },
 			project: tree.project ? { name: tree.project.name, node: projectNodeOf(tree.project.name) } : null,
 			rows: tree.rows.map((row) => ({ id: row.item.id, depth: row.level, status: row.item.status, open: row.item.open })),
