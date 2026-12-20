@@ -3,7 +3,7 @@ import { PROPERTY } from "../../shared/design";
 import { Sheet, useMenuFrom } from "../layers/Layers";
 import type { FullRow, FullTask } from "../port";
 import { layerOf, useScreen, useScreenApi } from "../store";
-import { CardFace } from "./Card";
+import { CardFace, PickCircle } from "./Card";
 import { useHost } from "./host";
 import { Icon } from "./Icon";
 import { ObsidianEditor } from "./ObsidianEditor";
@@ -107,7 +107,7 @@ function FullList({ task }: { readonly task: FullTask }) {
 	return rows.length > 0 ? <div className="tc-full-list">{rows}</div> : null;
 }
 
-/** A subtask's card as in a list, its circle first: a tap on the circle ticks it, on the card opens its menu (F241, F242). */
+/** A subtask's card as in a list, the list card's circle first (`PickCircle`): a tap on the circle ticks it, on the card opens its menu (F241, F242). */
 function FullCard({ row, task }: { readonly row: FullRow; readonly task: FullTask }) {
 	const api = useScreenApi();
 	const openMenuFrom = useMenuFrom();
@@ -115,17 +115,7 @@ function FullCard({ row, task }: { readonly row: FullRow; readonly task: FullTas
 	if (!face) return null;
 	return (
 		<CardFace face={face} className={`tc-card tc-full-card${row.open ? "" : " is-closed"}`} data-mark={row.status} style={{ [PROPERTY.level]: String(row.depth) } as CSSProperties} onClick={(event) => openMenuFrom(row.id, "fullSubtask", event.currentTarget)}>
-			<button
-				type="button"
-				className="tc-full-tick"
-				aria-label={row.open ? "Done" : "Not done"}
-				onClick={(event) => {
-					event.stopPropagation();
-					api.getState().tick(row.id);
-				}}
-			>
-				<Icon name="check" />
-			</button>
+			<PickCircle label={row.open ? "Done" : "Not done"} onTick={() => api.getState().tick(row.id)} />
 		</CardFace>
 	);
 }
