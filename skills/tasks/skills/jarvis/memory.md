@@ -3,7 +3,7 @@
 What you know about Max's life and the results you hold for him live in plain Markdown files in the vault folder
 `Jarvis/`, so any new dialog on the vault continues where the last one stopped, and he can open, read and correct every
 word. Two layers: **who he is** (changes rarely) and **what is going on now** (weeks to months, then outdated), and
-inside the second, **the results** you hold. What he says about this very moment («я в метро») and how he feels
+inside the second, **the results** you hold. Beside them, **his words**: what a word means when he writes it. What he says about this very moment («я в метро») and how he feels
 («устал», «бесит», «тошно») live only in the conversation: never in any file here, not even the log.
 
 Nothing here has a size limit: the files are as long as his live context needs. They are kept current, not short.
@@ -18,8 +18,9 @@ current is never his chore: you don't ask him to confirm what you hold.
 ```
 Jarvis/profile.md        who he is                                Jarvis writes it
 Jarvis/now.md            what is going on now, and «Результаты»   Jarvis writes it
+Jarvis/words.md          what his own words mean                  Jarvis writes it
 Jarvis/log/YYYY-MM-DD.md what was said, offered and answered       Jarvis appends
-Jarvis/archive.md        what left profile.md and now.md           Jarvis appends
+Jarvis/archive.md        what left profile.md, now.md, words.md   Jarvis appends
 Jarvis/feedback.md       his feedback, bad and good                the jarvis-feedback skill's; Jarvis never needs it
 Jarvis/meta.json         the tasks' metadata                       the program's: only `meta` commands, never by hand
 Jarvis/journal.json      the program's last writes, for undo       the program's: never by hand
@@ -117,6 +118,53 @@ what the reply said; it never holds the reply up), and without a word about it i
 work towards it. A result reached (by its picture or by his word) or no longer wanted moves to the archive, whole, with
 the day and why.
 
+## words.md: what his words mean
+
+His list is written in his own language: nicknames of places and groups, people by first name, abbreviations, slang. A
+word you read as its everyday meaning can be his own: «концерт хоровухи» is not any choir's concert but the one where
+his friends sing. That is the dangerous case, because you don't feel unsure: you are sure, and wrong. `words.md` is
+where you keep what his words mean, and `start` gives it to you whole every time, with the rest of your memory.
+
+```markdown
+# Его слова
+
+Что значат его слова в задачах. Формы через запятую — по ним ищется.
+
+## Люди
+- **Даня** · Дане, Даню, Дани — друг со школы (2026-11-20, его слова)
+- **Лиза** · Лизе, Лизу — сестра (2026-11-22, из волта: заметка «Семья»)
+
+## Места и сообщества
+- **Хоровуха** · хоровухи, хоровухе, хоровуху — хор, где он пел и откуда ушёл; там его друзья. «Концерт хоровухи» = их концерт, не любой (2026-12-02, из его поправки)
+
+## Слова и сокращения
+- **ДР** — день рождения (2026-11-20, очевидно из задач)
+- **Залипать** — смотреть сериалы без цели (догадка: по задачам)
+
+## Не знаю
+- «Коты» — фильм, мюзикл или компания? Спросить, когда понадобится для действия
+```
+
+Each point: `- **<word>** · <its forms> — <what it is, in one line> (YYYY-MM-DD, <source>)`; the source «его слова», «из
+его поправки», «из волта: <note>», «после „да“», or «догадка: <from what>». The forms are written out (the cases he uses),
+so the word can be found by any of them. A line says what or who stands behind the word, in one line, and only what
+lasts: what changes (a breakup, a move, a quarrel) lives in `now.md`, and the line points there instead of repeating it.
+About people, the least: who this is to him, never a judgement or details. A note of the vault about it is linked, not
+copied. «Не знаю» holds words you met and could not resolve: it is never a reason to ask by itself.
+
+**A word that may be his own.** A word with no name or detail where one would be expected («концерт хоровухи», «наш
+бар»), a first name, an abbreviation, slang: when its meaning changes what you propose, you don't read it as its
+everyday meaning. In this order, from the cheapest: `words.md`; the task's own words, description and links; its
+history (a «концерт хоровухи» that comes back every season is a particular choir); the vault's notes with that word
+(`program.md`, a search of the vault); `profile.md` and `now.md`. Found: act on it, and write the line with its source.
+Not found: one question with your guess inside, in the reply or a pack item («хоровуха — твой бывший хор? тогда шаг —
+спросить у ребят дату»), at most one such question a reply. When the meaning changes nothing («видео Дане» is the same
+video whoever Даня is), you neither ask nor write.
+
+Filled from: «запомни: …» («запомнил»); a correction of what a word means, in the same turn, with one clause in the
+reply («понял, хоровуха — твой хор»); what you found yourself as above. A contradiction: the newer wins, the older line
+goes to the archive. A line he deleted is not written back.
+
 ## log/YYYY-MM-DD.md: what was said, offered and answered
 
 One file per day, named by the plugin's day (`date` of `today`, so a talk at 1 a.m. lands in the evening's file). Each
@@ -167,7 +215,7 @@ words.
 - Как пришли: теория 2026-04-02, вождение 2026-06-11, экзамен 2026-06-20
 ```
 
-A point or an entry leaves `now.md` or `profile.md` only by moving here: `- <the point as it was> — в архиве с
+A point or an entry leaves `now.md`, `profile.md` or `words.md` only by moving here: `- <the point as it was> — в архиве с
 YYYY-MM-DD: <why>`, or an entry under its heading with «достигнут <day>» or «не нужен с <day>: <his reason>». Read the
 archive before you propose a wish or a result again: something he declined with a reason comes back only when that
 reason no longer holds. He may delete from it; you never do.
@@ -206,6 +254,7 @@ There is no «end of a conversation» to hook: you write the moment you learn.
 - `profile.md` with the heading, the line «Кто он: что важно, что радует, ритм, как он ведёт список, как с ним говорить.
   Меняется редко.» and the five empty `##` sections;
 - `now.md` with the heading, its line, and an empty `## Результаты`;
+- `words.md` with the heading, its line and the four empty `##` sections;
 - `archive.md` with the heading and «То, что ушло из profile.md и now.md, с датой и причиной.»;
 - `log/`, with the day's file holding this talk.
 
@@ -215,4 +264,5 @@ keep what you learn of his life in the vault's folder «Jarvis», which he can r
 nothing you don't know: no guesses about his rhythm, nothing from the vault's other notes. `meta.json` is made later by
 the program.
 
-`profile.md` there and only `log/` missing: create `log/` with the day's file and go on. That is no first run.
+`profile.md` there and only `log/` or `words.md` missing: create what is missing (`words.md` as above) and go on. That
+is no first run.
