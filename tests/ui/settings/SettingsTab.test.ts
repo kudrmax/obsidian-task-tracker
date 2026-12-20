@@ -324,6 +324,23 @@ describe("the settings tab: the labels", () => {
 		expect(labelRows()[0].querySelector("button[data-priority='blue']")!.className).toContain("is-on");
 	});
 
+	it("stays where it is scrolled to when a colour is picked", async () => {
+		const box = document.createElement("div");
+		box.appendChild(tab.containerEl);
+		tab.containerEl.scrollTop = 300;
+		box.scrollTop = 120;
+		// A browser clamps the scroll while the tab is empty; happy-dom doesn't, so the drawing does it here.
+		const draw = tab.display.bind(tab);
+		vi.spyOn(tab, "display").mockImplementation(() => {
+			tab.containerEl.scrollTop = box.scrollTop = 0;
+			draw();
+		});
+		labelRows()[0].querySelector<HTMLElement>("button[data-priority='blue']")!.click();
+		await settled();
+		expect(labelRows()[0].querySelector("button[data-priority='blue']")!.className).toContain("is-on");
+		expect([tab.containerEl.scrollTop, box.scrollTop]).toEqual([300, 120]);
+	});
+
 	it("recolours by a code on leaving the field: any colour, a preset's shade in this theme as that preset", async () => {
 		const code = () => labelRows()[0].querySelector<HTMLInputElement>(".tc-level-hex-input")!;
 		expect(code().value).toBe("FF453A");
