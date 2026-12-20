@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useIsPresent } from "motion/react";
+import { AnimatePresence, motion, useInstantLayoutTransition, useIsPresent } from "motion/react";
 import { createContext, type CSSProperties, type ForwardedRef, forwardRef, type ReactNode, useCallback, useContext, useEffect, useRef } from "react";
 import { PROPERTY } from "../../shared/design";
 import { EASE_OUT, GLIDE, LAYER_MS } from "../layers/motion";
@@ -79,6 +79,21 @@ function useChanged(value: string): boolean {
 		drawn.current = value;
 	});
 	return drawn.current !== value;
+}
+
+/**
+ * Another context drawn in place (principle 3, Decision 132): the old context's rows unmount and the new one's mount with
+ * other layout ids, so nothing glides from one to the other. A row with a layout id takes Motion's snapshot of itself as
+ * it unmounts (a forced style and layout for every row), all wasted here; Motion's instant layout transition skips the
+ * measures of the commit that swaps the contexts (#44, Decision 182's leftover). Called in the render that sees the new
+ * `context`, before React's commit unmounts the old rows; the next commit's update lifts the block.
+ */
+export function useDrawnInPlace(context: number): void {
+	const instant = useInstantLayoutTransition();
+	const drawn = useRef(context);
+	if (drawn.current === context) return;
+	drawn.current = context;
+	instant();
 }
 
 /**

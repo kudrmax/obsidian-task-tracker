@@ -10,7 +10,7 @@ import { useRules } from "../rules";
 import type { EntryField as Field, Row, SectionRow, ShownList } from "../port";
 import { DayContext, useData, useScreen, useScreenApi } from "../store";
 import { Card } from "./Card";
-import { MovingRow, MovingRows } from "./MovingRow";
+import { MovingRow, MovingRows, useDrawnInPlace } from "./MovingRow";
 import { NameInPlace, ObsidianEditor } from "./ObsidianEditor";
 import { useHost } from "./host";
 import { EntryField } from "./QuickAdd";
@@ -30,6 +30,7 @@ const SCROLL_FADE = DESIGN.cardHeight / 2;
 
 export const TaskList = memo(function TaskList({ list }: { readonly list: ShownList }) {
 	const context = useScreen((s) => s.contextSeq);
+	useDrawnInPlace(context);
 	return <ContextList key={context} list={list} context={context} />;
 });
 
