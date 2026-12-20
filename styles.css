@@ -183,6 +183,8 @@ body {
 	--tc-half-column: calc((100% - var(--tc-stage-left) - var(--tc-divider)) / 2);
 	/* The day's arrows either side of its title (the design's «Колонка дня»): narrow beside the day's list, the chevron in them. */
 	--tc-arrow-narrow: 28px;
+	/* The day's title between its arrows takes at least this room (Wed, 28 Sep in bold), so the arrow on stands still from Today to Tomorrow to the dates (F46). */
+	--tc-day-title-least: 7em;
 	/* A menu's title row: the View menu's over its modes, «N tasks» over the menu for picked tasks. */
 	--tc-menu-title-h: 40px;
 	/* The view button's icon. */
@@ -1519,7 +1521,9 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
 .tc-day-lane { position: relative; flex: 1 1 0; min-height: 0; overflow: clip; }
 /*
  * The day's arrows stand still over its turning pages (F41, F46): the previous day's at the title's start, the next day's right
- * after the shown day's title (drawn unseen between them for its width); each page's title starts past the first arrow.
+ * after the room of the day's title (the shown day's title drawn unseen between them, at least `--tc-day-title-least` wide, so
+ * Today, Tomorrow and the dates of the year leave the arrow on in one place and a quick second tap finds it); each page's
+ * title starts past the first arrow.
  */
 .tc-day-nav { position: absolute; top: 0; left: 0; right: 0; height: var(--tc-day-row); box-sizing: border-box; padding: var(--tc-column-pad-ribbon); display: flex; align-items: center; gap: var(--tc-space-2); }
 .tc-day-nav:not(.is-standing) { pointer-events: none; }
@@ -1532,6 +1536,8 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
 /* Over the calendar (Rows): the arrows and the day's title standing in the calendar's head row. */
 .tc-day-nav.is-standing { position: relative; padding: 0; flex: 1 1 auto; min-width: 0; }
 .tc-day-nav.is-standing > .tc-head-title { padding: 0; }
+/* The title's least room, standing or unseen: an empty line under the title as wide as the room, so the arrow on keeps its place. */
+.tc-day-nav > :is(.tc-day-nav-title, .tc-head-title)::after { content: ""; display: block; width: var(--tc-day-title-least); height: 0; }
 
 /* The view button (F11): round as the plus, on the bottom row in the wheel's place, the menu «View» over it. */
 .task-calendar > button.tc-view-btn { position: absolute; bottom: calc(var(--tc-chrome-room) + var(--tc-foot-gap) + (var(--tc-wheel) - var(--tc-plus-size)) / 2 - var(--tc-keyboard-room)); z-index: var(--tc-layer-plus); transition: opacity var(--tc-duration-collapse) var(--tc-ease-out), transform var(--tc-duration-collapse) var(--tc-ease-out); }
