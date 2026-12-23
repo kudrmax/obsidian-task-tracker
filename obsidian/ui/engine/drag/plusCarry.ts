@@ -5,7 +5,7 @@ import type { Screen } from "../store";
 import type { Carry } from "./carry";
 import { NEW_SLOT, PLUS } from "./sensors";
 import { CALENDAR_TARGET, CANCEL, type CalendarData, containerOf, itemsOf, LIST_TARGET, orderAfter, type Sortable } from "./targets";
-import { levelAt, levelBetween, type Levels, spotKey, slotOf } from "./tree";
+import { closedHead, levelAt, levelBetween, type Levels, spotKey, slotOf } from "./tree";
 
 /** An event of the carried plus as dnd-kit gives it. */
 interface PlusEvent {
@@ -66,12 +66,19 @@ export class PlusCarry {
 		const own = containerOf(event.active);
 		const list = overId.startsWith(LIST_TARGET) ? overId.slice(LIST_TARGET.length) : containerOf(over);
 		if (list === null || list === own) return;
-		if (overId.startsWith(LIST_TARGET)) return screen.setPlusAt({ into: list as ListId, index: this.rowsOf(list).length });
+		if (overId.startsWith(LIST_TARGET)) return screen.setPlusAt({ into: list as ListId, index: this.endOf(list) });
 		const order = itemsOf(over).filter((id) => id !== PLUS);
 		const pointerY = (getEventCoordinates(event.activatorEvent)?.y ?? 0) + event.delta.y;
 		const below = pointerY > over.rect.top + over.rect.height / 2;
 		this.carry.justMoved = true;
-		screen.setPlusAt({ into: list as ListId, index: order.indexOf(overId) + (below ? 1 : 0) });
+		screen.setPlusAt({ into: list as ListId, index: Math.min(order.indexOf(overId) + (below ? 1 : 0), this.endOf(list)) });
+	}
+
+	/** Where the rows a new task is put among end: at the section nothing is put in, else at the list's end. */
+	private endOf(list: string): number {
+		const rows = this.rowsOf(list);
+		const closed = rows.findIndex((row) => row.id === closedHead(rows));
+		return closed < 0 ? rows.length : closed;
 	}
 
 	/** The plus let go: the field opens at its minute, or where the rows parted for it at the level its swipes there set; `landed` ticks as it opens. */

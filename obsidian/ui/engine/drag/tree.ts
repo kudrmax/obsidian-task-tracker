@@ -151,6 +151,16 @@ export function finalOrder(ids: readonly string[], activeIndex: number, overInde
 	return arrayMove([...ids], activeIndex, overIndex < 0 ? activeIndex : overIndex);
 }
 
+/** The header of the section nothing is put in (`SectionRow.closed`), the list's last; null without one. */
+export const closedHead = (rows: readonly { readonly id: string; readonly kind: string; readonly closed?: boolean }[]): string | null => rows.find((row) => row.closed)?.id ?? null;
+
+/** `order` with the task `id` let go in the closed section `closed` at `level` where the port puts it: right above that section; under a task of it (a deeper level), and anywhere else, as it stands. */
+export function aboveClosed(order: readonly string[], closed: string | null, id: string, level: number): readonly string[] {
+	const head = closed === null ? -1 : order.indexOf(closed);
+	const at = order.indexOf(id);
+	return head < 0 || level > 0 || at < head ? order : arrayMove([...order], at, head);
+}
+
 /**
  * How far each row moves for the carried card to stand where `final` puts it: the room the rows before it take in the
  * final order less the room they take now, the rows in flow one under another. `heightAt` gives the height of the row at

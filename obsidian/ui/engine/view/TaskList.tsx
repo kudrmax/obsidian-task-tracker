@@ -3,7 +3,7 @@ import { type CSSProperties, memo, type ReactNode, useCallback, useContext, useE
 import { DESIGN, PROPERTY } from "../../shared/design";
 import { PLUS, SortableList, SortableRow } from "../drag/rows";
 import { useListTarget } from "../drag/targets";
-import { descendantsOf, foldedUnder, type Subtree } from "../drag/tree";
+import { closedHead, descendantsOf, foldedUnder, type Subtree } from "../drag/tree";
 import { pressedIn, useMenuFrom, useSectionMenuFrom } from "../layers/Layers";
 import { ROW_PX, useDrawnBox } from "../layout/columns";
 import { useRules } from "../rules";
@@ -69,6 +69,8 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 	/** Every row is in the sortable list: headers move aside like cards; a card goes after a header into its section. */
 	const ids = useMemo(() => withPlus.map((row) => row.id), [withPlus]);
 	const sections = useMemo(() => new Set(withPlus.flatMap((row) => (row.kind === "section" ? [row.id] : []))), [withPlus]);
+	/** The header of the section nothing is put in (Decide later), always the last. */
+	const closed = useMemo(() => closedHead(withPlus), [withPlus]);
 	const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
 	/** A day's page beside the shown one (the day turn draws them ahead) is no place to drop on: its target stands apart. */
 	const away = useScreen((s) => (day !== null && day !== s.dayOffset ? day : null));
@@ -163,7 +165,7 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 				else api.getState().openAbove(list, above);
 			}}
 		>
-			{plate !== null && drawn.length === 0 ? (
+			{plate !== null && (drawn[0]?.id ?? null) === closed ? (
 				/** A filtered list with nothing in it says so (F64); a tap types a new task at its end. */
 				<div className="tc-group-empty" role="button" onClick={() => api.getState().openAtEnd(list)}>
 					{plate}
@@ -171,7 +173,7 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 			) : null}
 			<div className="tc-list-items" style={{ height }}>
 				<div className="tc-list-block" style={{ transform: `translateY(${items[0]?.start ?? 0}px)` }}>
-					<SortableList list={list} ids={ids} sections={sections}>
+					<SortableList list={list} ids={ids} sections={sections} closed={closed}>
 						<MovingRows gone={gone}>
 							{items.map((item) => {
 								const row = drawn[item.index];
@@ -269,13 +271,18 @@ type Drawn = Row | { readonly kind: "entry"; readonly id: string; readonly depth
 
 /**
  * The task sent to New section from its menu (`naming`), with its subtasks, waiting at the list's end under the new
- * section's name field (the design's «Поле имени»); the rows as they are in a list that doesn't hold it.
+ * section's name field (the design's «Поле имени»), above the section nothing is put in, which goes while the task was all
+ * it held; the rows as they are in a list that doesn't hold it.
  */
 function withNaming(subtree: Subtree, all: readonly Drawn[], naming: string | null): readonly Drawn[] {
 	if (naming === null || !all.some((row) => row.id === naming)) return all;
 	const under = descendantsOf(subtree, all.filter((row): row is Row => row.kind === "task" || row.kind === "section"), naming);
 	const goes = (row: Drawn) => row.id === naming || under.has(row.id);
-	return [...all.filter((row) => !goes(row)), { kind: "naming", id: NAMING }, ...all.filter(goes)];
+	const stay = all.filter((row) => !goes(row));
+	const head = stay.findIndex((row) => row.id === closedHead(all));
+	const end = head < 0 ? stay.length : head;
+	const last = stay.slice(end);
+	return [...stay.slice(0, end), { kind: "naming", id: NAMING }, ...all.filter(goes), ...(last.length > 1 ? last : [])];
 }
 
 /** The row of a new section's name. */

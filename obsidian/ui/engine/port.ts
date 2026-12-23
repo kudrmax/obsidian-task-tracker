@@ -74,8 +74,10 @@ export interface SectionRow {
 	readonly list: ListId;
 	readonly title: string;
 	readonly tasks: number;
-	/** The tasks outside any section: its name in the quieter ink. */
+	/** No section of the file (the tasks outside any, Decide later): its name in the quieter ink. */
 	readonly ungrouped: boolean;
+	/** Always the list's last, and nothing is put in it (Decide later): what is let go there goes above it. */
+	readonly closed: boolean;
 	readonly menu: { readonly rename: boolean; readonly remove: boolean } | null;
 	/** A long press lifts it to move it among its list's sections (the core's `ListGroup.reorder`); never a part of By project. */
 	readonly reorder: boolean;
@@ -86,7 +88,7 @@ export interface SectionRow {
 export interface ListData {
 	readonly title: string;
 	readonly rows: readonly Row[];
-	/** The No tasks plate drawn while the list draws nothing (F64): its words under a filter; null for none. A tap on it types a new task at the list's end. */
+	/** The No tasks plate drawn while the list draws nothing but a `closed` section (F64): its words under a filter; null for none. A tap on it types a new task at the list's end. */
 	readonly plate: string | null;
 }
 

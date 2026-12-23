@@ -62,12 +62,12 @@ export class ScreenDrawing {
 		const title = this.dayTitle(date);
 		return {
 			lists: {
-				inbox: this.list("inbox", this.tasks.listName("inbox"), lists.inbox, screen, cards, null, plates.inbox),
-				backlog: this.list("backlog", this.tasks.listName("backlog"), lists.backlog, screen, cards, null, plates.backlog),
-				soon: this.list("soon", this.tasks.listName("soon"), lists.soon, screen, cards, null, plates.soon),
-				soonFar: this.list("soonFar", this.tasks.listName("soonFar"), lists.soonFar, screen, cards, null, plates.soonFar ?? null),
-				soonNear: this.list("soonNear", this.tasks.listName("soonNear"), lists.soonNear, screen, cards, null, plates.soonNear ?? null),
-				day: this.list("day", title, lists.day, screen, cards, date, plates.day),
+				inbox: this.list("inbox", this.tasks.listName("inbox"), lists.inbox, cards, null, plates.inbox),
+				backlog: this.list("backlog", this.tasks.listName("backlog"), lists.backlog, cards, null, plates.backlog),
+				soon: this.list("soon", this.tasks.listName("soon"), lists.soon, cards, null, plates.soon),
+				soonFar: this.list("soonFar", this.tasks.listName("soonFar"), lists.soonFar, cards, null, plates.soonFar ?? null),
+				soonNear: this.list("soonNear", this.tasks.listName("soonNear"), lists.soonNear, cards, null, plates.soonNear ?? null),
+				day: this.list("day", title, lists.day, cards, date, plates.day),
 				done: { title: this.tasks.listName("done"), rows: source.done ? screen.done.map((item) => this.row(item, cards)) : [], plate: null },
 				projects: NO_LIST,
 			},
@@ -117,16 +117,16 @@ export class ScreenDrawing {
 		return { kind: "task", id: item.id, depth: 0 };
 	}
 
-	private list(which: ListId, title: string, column: ColumnList, screen: ScreenView, cards: Record<string, CardFace>, day: LocalDate | null, plate: string | null): ListData {
+	private list(which: ListId, title: string, column: ColumnList, cards: Record<string, CardFace>, day: LocalDate | null, plate: string | null): ListData {
 		const rows: Row[] = [];
 		for (const group of column.groups) {
-			if (group.header) rows.push({ kind: "section", id: this.headerRow(which, day, group.id), section: group.id, list: which, reorder: group.reorder, title: group.name ?? screen.offer.ungrouped, tasks: group.items.length, ungrouped: group.name === null, menu: group.menu && { rename: group.menu.rename, remove: group.menu.remove }, plate: null });
+			if (group.header) rows.push({ kind: "section", id: this.headerRow(which, day, group.id), section: group.id, list: which, reorder: group.reorder, title: group.title, tasks: group.items.length, ungrouped: group.kind !== "section", closed: group.kind === "decideLater", menu: group.menu && { rename: group.menu.rename, remove: group.menu.remove }, plate: null });
 			for (const { item, level } of group.rows) {
 				cards[item.id] = this.face(item, day);
 				rows.push({ kind: "task", id: item.id, depth: level });
 			}
 		}
-		return { title, rows, plate: rows.length === 0 ? plate : null };
+		return { title, rows, plate: column.groups.every((group) => group.kind === "decideLater" || (!group.header && group.rows.length === 0)) ? plate : null };
 	}
 
 	private block(item: TaskItem, date: LocalDate, cards: Record<string, CardFace>, held: ScreenSource["held"]): Block {

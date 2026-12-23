@@ -11,7 +11,7 @@ import { collisionOf } from "./collision";
 import { PlusCarry } from "./plusCarry";
 import { TreeCarry } from "./treeCarry";
 import { holdsPointer, LONG_PRESS_TOLERANCE_PX, NEW_SLOT, PLUS, PlusTouchSensor, type PressOptions, PressMouseSensor, PressTouchSensor, TouchPresses } from "./sensors";
-import { descendantsOf, foldedUnder, levelAt, levelBetween, type Levels, sectionBefore, sectionOrder, spotKey, type Slot, slotOf, type Subtree, SwipeLevel } from "./tree";
+import { closedHead, descendantsOf, foldedUnder, levelAt, levelBetween, type Levels, sectionBefore, sectionOrder, spotKey, type Slot, slotOf, type Subtree, SwipeLevel } from "./tree";
 import { CALENDAR, CALENDAR_ROOM, CALENDAR_TARGET, CANCEL, type CalendarData, containerOf, crossing, isPlus, itemsOf, LIST_TARGET, liftedNode, orderAfter, type Sortable, TITLE_TARGET, type TitleData, TREE_ROOM, TREE_ROW } from "./targets";
 import type { RowData } from "./rows";
 
@@ -147,7 +147,7 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 	useEffect(() => {
 		carry.justMoved = false;
 	}, [lists, plusAt]);
-	const collision = useMemo(() => collisionOf(carry, { sectionsOf: (list) => sectionsOf(list), liftedSection: (lifted) => liftedSection(lifted), titleTakes: (lifted, data) => titleTakes(lifted, data) }), [carry]);
+	const collision = useMemo(() => collisionOf(carry, { sectionsOf: (list) => movedAmong(list), liftedSection: (lifted) => liftedSection(lifted), titleTakes: (lifted, data) => titleTakes(lifted, data) }), [carry]);
 
 	/** Where a card let go on a column's title goes (F159): the port's, for the day the title shows; null where it takes none. */
 	const titleTo = (data: TitleData | undefined): Destination | null => (data ? rules.titleDrop(data.list, data.day ?? api.getState().dayOffset) : null);
@@ -165,6 +165,11 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 	const rowsOf = (list: string) => api.getState().shown.lists[list as ListId]?.rows ?? [];
 	/** The headers of `list`'s sections as drawn. */
 	const sectionsOf = (list: string): ReadonlySet<string> => new Set(rowsOf(list).flatMap((row) => (row.kind === "section" ? [row.id] : [])));
+	/** The headers a lifted section goes between: every one but the last section's nothing is put under. */
+	const movedAmong = (list: string): ReadonlySet<string> => {
+		const closed = closedHead(rowsOf(list));
+		return new Set([...sectionsOf(list)].filter((head) => head !== closed));
+	};
 	/** The list of the section lifted (F63), or null when what is lifted is no section's header. */
 	const liftedSection = (lifted: Sortable): string | null => {
 		const list = containerOf(lifted);

@@ -1,9 +1,9 @@
-import { fitLevel, type GapPlace, type GroupName, type ListCard, type ListPlace, placeOfDrop, subtreeEnd } from "../../core/application/contracts";
+import { fitLevel, type GapPlace, type GroupName, type ListCard, type ListGroupKind, type ListPlace, placeOfDrop, subtreeEnd } from "../../core/application/contracts";
 import type { Destination } from "../ui/engine/port";
 
 /** A list's groups as `ListCards` reads them: a funnel column's (`ColumnList`), or By project's parts (`ProjectsList`). */
 export interface CardGroups {
-	readonly groups: readonly { readonly id: string; readonly name: GroupName; readonly header: boolean; readonly rows: readonly { readonly item: { readonly id: string; readonly key: ListCard["key"] }; readonly level: number }[] }[];
+	readonly groups: readonly { readonly id: string; readonly kind?: ListGroupKind; readonly name: GroupName; readonly header: boolean; readonly rows: readonly { readonly item: { readonly id: string; readonly key: ListCard["key"] }; readonly level: number }[] }[];
 }
 
 /**
@@ -18,7 +18,10 @@ export class ListCards {
 	private readonly sectionIds: ReadonlyMap<GroupName, string>;
 	/** Where each section's cards end among all the cards: its end's gap. */
 	private readonly ends: ReadonlyMap<GroupName, number>;
+	/** The last group a task is put in: Decide later, always under it, takes none. */
 	private readonly lastGroup: GroupName;
+	/** The Decide later section among the groups, by its place in `order`; null without one. */
+	private readonly putOff: number | null;
 	/** The groups in order: the row its header is drawn as (null: none drawn), and where its cards start and end among all. */
 	private readonly order: readonly { readonly header: string | null; readonly first: number; readonly end: number }[];
 	/** Each group's place in `order`. */
@@ -63,15 +66,29 @@ export class ListCards {
 		this.ends = ends;
 		this.order = order;
 		this.position = position;
-		this.lastGroup = column.groups.length ? column.groups[column.groups.length - 1].name : null;
+		const putOff = column.groups.findIndex((group) => group.kind === "decideLater");
+		this.putOff = putOff < 0 ? null : putOff;
+		const takes = column.groups.filter((group) => group.kind !== "decideLater");
+		this.lastGroup = takes.length ? takes[takes.length - 1].name : null;
 	}
 
 	/**
 	 * The gap `to` names: before its card (its level by default), else the end of its section (the last one when none is
 	 * named; the tasks outside any for null), the level fitted. Null for a section the list no longer has (removed since, or
-	 * never there): no place, the place refuses, as a drop on a header that is gone.
+	 * never there): no place, the place refuses, as a drop on a header that is gone. A task's own place in Decide later is the
+	 * end of the last section above it, but for the card left out let go where it stood.
 	 */
 	gapOf(to: Pick<Destination, "before" | "depth" | "section">): GapPlace | null {
+		const gap = this.namedGap(to);
+		if (!gap || gap.level > 0 || this.position.get(gap.group) !== this.putOff || this.isHome(gap)) return gap;
+		return { kind: "gap", index: this.ends.get(this.lastGroup) ?? 0, level: 0, group: this.lastGroup };
+	}
+
+	private isHome(gap: GapPlace): boolean {
+		return this.home !== null && placeOfDrop(this.cards, gap, this.home) === null;
+	}
+
+	private namedGap(to: Pick<Destination, "before" | "depth" | "section">): GapPlace | null {
 		const at = to.before === null ? -1 : this.cards.findIndex((card) => card.id === to.before);
 		/** A card of another section than the one named: the gap is that section's end, the card only drawn after it. */
 		const across = at >= 0 && to.section !== undefined && (this.sectionIds.get(this.cards[at].group) ?? null) !== to.section;
