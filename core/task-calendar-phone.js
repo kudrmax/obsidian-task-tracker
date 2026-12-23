@@ -720,7 +720,7 @@
       let reminder = DEFAULT_REMINDER;
       let repeat = null;
       let collapsed = false;
-      let decideLater = null;
+      let decideLater2 = null;
       let closedOn = null;
       for (; ; ) {
         const closedMatch = closedOn === null ? CLOSED_RE.exec(text) : null;
@@ -752,11 +752,11 @@
           text = text.slice(0, collapsedMatch.index);
           continue;
         }
-        const decideLaterMatch = decideLater === null ? this.decideLaterRe?.exec(text) ?? null : null;
+        const decideLaterMatch = decideLater2 === null ? this.decideLaterRe?.exec(text) ?? null : null;
         if (decideLaterMatch) {
           const interval = Number(decideLaterMatch[1]);
           if (!Number.isSafeInteger(interval)) break;
-          decideLater = interval;
+          decideLater2 = interval;
           text = text.slice(0, decideLaterMatch.index);
           continue;
         }
@@ -772,7 +772,7 @@
         }
         break;
       }
-      return { text: text.trim(), dueDate, slot, reminder, repeat, collapsed, decideLater, closedOn, unanchored };
+      return { text: text.trim(), dueDate, slot, reminder, repeat, collapsed, decideLater: decideLater2, closedOn, unanchored };
     }
     slotOf(m) {
       const date = m[2];
@@ -2142,10 +2142,13 @@
     const { task, path, group } = entry;
     return path.length === 0 && group === null && isOpen(task.status) && task.dueDate !== null && task.slot === null && task.repeat === null;
   }
+  function canDecideLater(whole) {
+    return isOpen(whole.task.status) && whole.task.repeat === null;
+  }
   function taken(entry) {
     const repeat = entry.task.repeat !== null && !keepsRepeat(entry);
-    const decideLater = entry.task.decideLater !== null && !keepsDecideLater(entry);
-    return repeat || decideLater ? { ...repeat && { repeat: null }, ...decideLater && { decideLater: null } } : null;
+    const decideLater2 = entry.task.decideLater !== null && !keepsDecideLater(entry);
+    return repeat || decideLater2 ? { ...repeat && { repeat: null }, ...decideLater2 && { decideLater: null } } : null;
   }
   function wholeTaskFieldsOnly(doc) {
     const changes = flatten(doc.allTasks()).flatMap((entry) => {
@@ -2187,6 +2190,13 @@
       return operation(moved2, ungrouped[ungrouped.length - 1], ...rest);
     };
   }
+  function placing(operation) {
+    return (doc, entry, ...rest) => {
+      if (entry.task.decideLater === null) return operation(doc, entry, ...rest);
+      const plain = patch(doc, entry, { decideLater: null });
+      return operation(plain, sameEntryIn(plain, entry), ...rest);
+    };
+  }
   function moveInto(doc, entry, section, index, today) {
     if (section !== "now" || entry.task.dueDate === today) return doc.moveEntry(entry, section, index);
     const dated = patch(doc, entry, { dueDate: today });
@@ -2213,8 +2223,9 @@
   }
   function setRepeat(doc, entry, rule, today, boundary = DayBoundary.MIDNIGHT) {
     const whole = wholeTaskOf(doc, entry);
-    return doc.replace(whole, repeated(whole.task, rule, today, boundary));
+    return rule === null ? patch(doc, whole, { repeat: null }) : repeatBy(doc, whole, rule, today, boundary);
   }
+  var repeatBy = placing((doc, entry, rule, today, boundary) => doc.replace(entry, repeated(entry.task, rule, today, boundary)));
   function repeated(task, rule, today, boundary) {
     if (rule === null) return { ...task, repeat: null };
     const day = dayOf(task, boundary);
@@ -2232,7 +2243,11 @@
   function stop(doc, entry, today) {
     return patch(doc, entry, { repeat: null, status: "done", statusChar: STATUS_CHARS.done, closedOn: closedOnFor(entry.task, "done", today) });
   }
-  function setDueDate(doc, entry, date) {
+  function decideLater(doc, entry, { date, interval }) {
+    const deferred = patch(doc, entry, { dueDate: date, slot: null, reminder: DEFAULT_REMINDER, decideLater: interval });
+    return deferred.moveEntry(sameEntryIn(deferred, entry), deferred.datedSoon(), "end");
+  }
+  function dueOn(doc, entry, date) {
     return patch(doc, entry, { dueDate: date });
   }
   function setLabels(doc, entry, labels) {
@@ -2266,7 +2281,7 @@
   function remove(doc, entry) {
     return doc.removeEntry(entry);
   }
-  function moveBefore(doc, entry, before, date, today) {
+  function putBefore(doc, entry, before, date, today) {
     if (before === null) return moveInto(doc, entry, listSection(doc, date, today), "end", today);
     if (samePlace(before, entry)) return doc;
     return moveInto(doc, entry, before.section, before.index, today);
@@ -2287,9 +2302,11 @@
     const opened = patch(doc, parent, { collapsed: false });
     return operation(opened, (entry) => sameEntryIn(opened, entry));
   }
-  function nest(doc, entry, parent, before) {
+  function putUnder(doc, entry, parent, before) {
     if (before && samePlace(before, entry)) return doc;
-    return intoUnfolded(doc, parent, (d, same) => d.nestEntry(same(entry), same(parent), before && same(before)));
+    const once = patch(doc, entry, { repeat: null });
+    const now = (e) => sameEntryIn(once, e);
+    return intoUnfolded(once, now(parent), (d, same) => d.nestEntry(same(now(entry)), same(now(parent)), before && same(now(before))));
   }
   function subtaskDueDate(placement, inherited, today) {
     if (samePlacement(placement, inherited)) return null;
@@ -2334,7 +2351,7 @@
     return { date: localDateOf(at), start, end: slot.end === null ? null : start + (slot.end - slot.start) };
   }
   function toList(doc, entry, date, today) {
-    return date === today ? moveInto(doc, entry, "now", "end", today) : setDueDate(doc, entry, date);
+    return date === today ? moveInto(doc, entry, "now", "end", today) : dueOn(doc, entry, date);
   }
   function placementOfEntry(entry, today) {
     if (entry.task.dueDate === today) return { kind: "now" };
@@ -2370,12 +2387,17 @@
     }
     if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today);
     const same = samePlacement(placementOfEntry(entry, today), draft.placement);
-    const changed3 = { ...entry.task, ...draftMarks(entry.task, draft), ...same ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
+    return (same && !draft.repeat ? draftedTask : placing(draftedTask))(doc, entry, draft, today, boundary);
+  }
+  function draftedTask(doc, entry, draft, today, boundary) {
+    const { section, dueDate } = placementTarget(doc, draft.placement, today, entry.section);
+    const same = samePlacement(placementOfEntry(entry, today), draft.placement);
+    const changed3 = { ...entry.task, ...draftMarks(entry.task, draft), ...same ? {} : { dueDate }, ...isUndated(section) ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
     const edited = doc.replace(entry, withDraftRepeat(changed3, draft, today, boundary));
     if (same || entry.section === section) return edited;
     return edited.moveEntry(sameEntryIn(edited, entry), section, "end");
   }
-  function sendTo(doc, entry, placement, today) {
+  function toPlacement(doc, entry, placement, today) {
     if (entry.path.length > 0 || samePlacement(placementOfEntry(entry, today), placement)) return doc;
     const { section, dueDate } = placementTarget(doc, placement, today, entry.section);
     const edited = doc.replace(entry, { ...entry.task, dueDate, ...isUndated(section) ? { slot: null } : {} });
@@ -2401,7 +2423,7 @@
     return prepared.moveEntry(sameEntryIn(prepared, entry), section, "end");
   }
   function toSoon(doc, entry, date, today) {
-    const undated = setDueDate(doc, entry, null);
+    const undated = dueOn(doc, entry, null);
     return date === today ? undated.moveEntry(sameEntryIn(undated, entry), doc.datedSoon(), "end") : undated;
   }
   function putOff(doc, entry, date, today) {
@@ -2432,7 +2454,7 @@
   function staysFar(doc, entry, list, today, date) {
     return entry.path.length === 0 && entry.section === "soonFar" && list === "soonNear" && doc.soonSplit() && date !== null && date > today;
   }
-  function moveToGroup(doc, entry, list, group, before, today, date = null) {
+  function intoGroup(doc, entry, list, group, before, today, date = null) {
     if (before !== null && entry.path.length === 0 && before.section === entry.section && before.index === entry.index) return doc;
     if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
     const entered = patch(doc, entry, enteringList(list, today, date));
@@ -2471,7 +2493,7 @@
       }
     }
   }
-  function createGroup(doc, entry, list, name, groups, today, date = null) {
+  function intoNewGroup(doc, entry, list, name, groups, today, date = null) {
     const trimmed = name.trim();
     if (trimmed === "") return doc;
     if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
@@ -2520,11 +2542,17 @@
   function removeGroup(doc, list, name) {
     return doc.mergeGroup(list, groupIndex(doc, list, name), ungroupedIndex(doc.groups(list)), "end");
   }
-  var setSlot = leavingItsTask(placeOnTimeline);
-  var moveToList = leavingItsTask(toList);
-  var moveToSoon = leavingItsTask(toSoon);
-  var postpone = leavingItsTask(putOff);
-  var moveToEnd = leavingItsTask(toEnd);
+  var setDueDate = placing(dueOn);
+  var moveBefore = placing(putBefore);
+  var nest = placing(putUnder);
+  var sendTo = placing(toPlacement);
+  var moveToGroup = placing(intoGroup);
+  var createGroup = placing(intoNewGroup);
+  var setSlot = placing(leavingItsTask(placeOnTimeline));
+  var moveToList = placing(leavingItsTask(toList));
+  var moveToSoon = placing(leavingItsTask(toSoon));
+  var postpone = placing(leavingItsTask(putOff));
+  var moveToEnd = placing(leavingItsTask(toEnd));
 
   // core/domain/recurrence.ts
   function closedWithRepeat(entry) {
@@ -2607,7 +2635,7 @@
     for (; ; ) {
       const entry = doc.tasks("soon").find((e) => e.group !== null);
       if (!entry?.group) return gatherAtStart(doc, "soonNear", (e) => e.section === "soon");
-      doc = intoGroup(doc, entry, "soonNear", entry.group, presets);
+      doc = intoGroup2(doc, entry, "soonNear", entry.group, presets);
     }
   }
   function dueToNow(doc, today, boundary, presets) {
@@ -2621,10 +2649,10 @@
     for (; ; ) {
       const entry = doc.soonKeys().flatMap((key) => doc.tasks(key)).find((e) => e.group !== null && came(e));
       if (!entry?.group) return gatherAtStart(doc, "now", came);
-      doc = intoGroup(doc, entry, "now", entry.group, presets);
+      doc = intoGroup2(doc, entry, "now", entry.group, presets);
     }
   }
-  function intoGroup(doc, entry, list, name, presets) {
+  function intoGroup2(doc, entry, list, name, presets) {
     let index = doc.groups(list).findIndex((g) => g.index > 0 && g.name === name);
     if (index < 0) {
       const groups = doc.groups(list);
@@ -3247,9 +3275,9 @@ ${e.calendar}`;
   function typedIn(items, id, under) {
     let changed3 = false;
     const next = items.map((item) => {
-      const drawn = typedItem(item, id, under);
-      if (drawn !== item) changed3 = true;
-      return drawn;
+      const drawn2 = typedItem(item, id, under);
+      if (drawn2 !== item) changed3 = true;
+      return drawn2;
     });
     return changed3 ? next : items;
   }
@@ -4563,10 +4591,10 @@ ${key.title}`.toLowerCase();
   }
   var OWN = "own";
   function part(key, title, path, depth, cards, newTask2, takes2 = true) {
-    const drawn = cards.map((card) => ({ id: `${key}/${card.item.id}`, ...card }));
-    const rows = drawn.flatMap((card) => [{ id: card.id, item: card.item, level: 0, card, drop: card.drop }, ...subtaskRows(key, card.item, 1, card.from)]);
+    const drawn2 = cards.map((card) => ({ id: `${key}/${card.item.id}`, ...card }));
+    const rows = drawn2.flatMap((card) => [{ id: card.id, item: card.item, level: 0, card, drop: card.drop }, ...subtaskRows(key, card.item, 1, card.from)]);
     const header = title !== null;
-    return { key, group: header ? key : null, title, header, opens: header, takes: takes2, empty: drawn.length === 0, plate: false, path, depth, cards: drawn, rows, newTask: newTask2 };
+    return { key, group: header ? key : null, title, header, opens: header, takes: takes2, empty: drawn2.length === 0, plate: false, path, depth, cards: drawn2, rows, newTask: newTask2 };
   }
   function projectPart(key, placed, path, depth, cards, newTask2) {
     const { folder, name } = placed.node;
@@ -5397,17 +5425,17 @@ ${key.title}`.toLowerCase();
     return groups.map((g) => groupOf(g.name, g.items, true, sectionId(g.name, sections)));
   }
   function withEmptySections(groups, sections) {
-    const drawn = [...groups];
+    const drawn2 = [...groups];
     sections.forEach((section, i) => {
-      if (!section.empty || drawn.some((g) => g.name === section.name)) return;
+      if (!section.empty || drawn2.some((g) => g.name === section.name)) return;
       const above = new Set(sections.slice(0, i).map((s) => s.name));
       let at = 0;
-      drawn.forEach((g, j) => {
+      drawn2.forEach((g, j) => {
         if (above.has(g.name)) at = j + 1;
       });
-      drawn.splice(at, 0, groupOf(section.name, [], true, section.id));
+      drawn2.splice(at, 0, groupOf(section.name, [], true, section.id));
     });
-    return drawn;
+    return drawn2;
   }
   function shownSections(groups, sections) {
     const shown3 = groups.reduce((all, name) => all.some((g) => g.name === name) ? all : [...all, groupOf(name, [])], []);
@@ -5668,12 +5696,12 @@ ${key.title}`.toLowerCase();
   function fieldCard(over, own, colors) {
     return { text: "", title: "", over, step: null, ...marksOf(own), colors };
   }
-  function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayBoundary.MIDNIGHT, drawn = null) {
+  function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayBoundary.MIDNIGHT, drawn2 = null) {
     const labels = levels.labelsOf(entry.task.labels);
     const open = isOpen(entry.task.status);
     const collapsed = entry.task.collapsed && hasOpenSubtask(entry);
     const shown3 = collapsed && open ? nextStep(entry) : null;
-    const drawnBelow = shown3 ? { id: shown3.id, on: entry } : drawn;
+    const drawnBelow = shown3 ? { id: shown3.id, on: entry } : drawn2;
     const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
     const description = descriptionMarkdown(entry);
     const step = shown3 && itemWithId(allSubtasks, shown3.id);
@@ -5724,7 +5752,7 @@ ${key.title}`.toLowerCase();
       block: blockOf(own, step, worn),
       firstStepCard: fieldCard(firstIn(withPrefixes(own).title), own, colors),
       stepSubtaskCard: step && fieldCard(firstIn(step.shownTitle), own, colors),
-      drawnOn: drawn?.id === entry.id ? { key: keyOf(drawn.on), slot: drawn.on.task.slot, title: plainText(drawn.on.task.text) } : null,
+      drawnOn: drawn2?.id === entry.id ? { key: keyOf(drawn2.on), slot: drawn2.on.task.slot, title: plainText(drawn2.on.task.text) } : null,
       subtasks: allSubtasks.filter((sub) => sub.open),
       allSubtasks,
       progress: progressOf2(entry),
@@ -5891,8 +5919,8 @@ ${key.title}`.toLowerCase();
      * What `column`'s list draws for the field: none when it stands elsewhere. `drawn` is what the list is about to draw
      * (the look's cards and sections when left out); `at` is where among them the field stands.
      */
-    listEntry(column, drawn) {
-      const drawing = drawn ?? { cards: this.look.cards(column), sections: this.look.sections(column) };
+    listEntry(column, drawn2) {
+      const drawing = drawn2 ?? { cards: this.look.cards(column), sections: this.look.sections(column) };
       const state = this.state;
       const list = state && listSpot(state.spot);
       if (!state || !list || list.column !== column) return null;
@@ -6556,9 +6584,9 @@ ${key.title}`.toLowerCase();
     return known.find((ref) => projectKey(ref.name) === projectKey(name)) ?? { name, path: [name], note: null, canOpenNote: false, mark: true, folder: false };
   }
   function overOf2(step) {
-    const drawn = step.drawnOn;
-    if (!drawn || step.parentKey === null || step.parentText === null) return null;
-    const prefix = samePlace2(step.parentKey, drawn.key) ? null : `${drawn.title} ›`;
+    const drawn2 = step.drawnOn;
+    if (!drawn2 || step.parentKey === null || step.parentText === null) return null;
+    const prefix = samePlace2(step.parentKey, drawn2.key) ? null : `${drawn2.title} ›`;
     return { key: step.parentKey, prefix, was: step.parentText, text: step.parentText };
   }
   function faced(rename2) {
@@ -7157,6 +7185,9 @@ ${key.title}`.toLowerCase();
     const found = linked.find((note) => projectKey(withoutMd(note.path)) === wanted) ?? linked.find((note) => projectKey(withoutMd(note.path)).endsWith(`/${wanted}`)) ?? linked.find((note) => projectKey(note.name) === wanted);
     return found ? { name: found.name, path: found.path, link: found.link } : null;
   }
+
+  // core/application/ports.ts
+  var systemRandom = { next: () => Math.random() };
 
   // core/application/ScreenSettingsImpl.ts
   function screenSettingsOf(settings) {
@@ -8252,6 +8283,27 @@ ${key.title}`.toLowerCase();
     return String.fromCharCode(MARK, FIRST + n);
   }
 
+  // core/domain/decideLater.ts
+  var LADDER = [3, 7, 14];
+  var SPREAD_SHARE = 5;
+  function nextInterval(last) {
+    return LADDER.find((step) => step > (last ?? 0)) ?? LADDER[LADDER.length - 1];
+  }
+  function spreadDays(step, random) {
+    const spread = Math.ceil(step / SPREAD_SHARE);
+    return step - spread + Math.floor(random * (2 * spread + 1));
+  }
+  function firstDecideLaterDay(today) {
+    return addDays(today, 1);
+  }
+  function automaticDeferral(last, today, random) {
+    const interval = nextInterval(last);
+    return { date: addDays(today, spreadDays(interval, random)), interval };
+  }
+  function deferralTo(date, today) {
+    return date < firstDecideLaterDay(today) ? null : { date, interval: daysBetween(today, date) };
+  }
+
   // core/application/TaskRules.ts
   var MOVES = /* @__PURE__ */ new Set(["place", "postpone", "moveBefore", "moveToList", "moveToSoon", "moveToEnd", "moveToGroup", "createGroup", "nest", "reorder"]);
   function refsOf(change) {
@@ -8406,11 +8458,11 @@ ${key.title}`.toLowerCase();
       if (index < 0) throw new StaleTaskError();
       return index;
     }
-    /** Section `name` of the task's list, null outside any; a task of Soon keeps its due date. A task of Done goes nowhere. */
+    /** Section `name` of the task's list, null outside any; a task of Soon keeps its due date. A task of Done goes nowhere, nor one already there: a task in Decide later is in no section yet, No section too. */
     sectionChange(entry, typed2) {
       const list = entry.section;
       const name = typed2 === null ? null : typed2.trim();
-      if (list === "done" || name === "" || entry.group === name) return null;
+      if (list === "done" || name === "" || entry.group === name && entry.task.decideLater === null) return null;
       const date = (isSoon(list) ? entry.task.dueDate : null) ?? void 0;
       return name === null ? { kind: "moveToGroup", list, group: null, before: null, date } : { kind: "createGroup", list, name, date };
     }
@@ -8591,6 +8643,24 @@ ${key.title}`.toLowerCase();
     }
     rewrite(doc, holders, change) {
       return doc.replaceAll(holders.map((entry) => [entry, { ...entry.task, projects: uniqueNames(change(entry.task.projects)) }]));
+    }
+    /**
+     * Decide later on the whole tasks the keys name that may be put off, each once, in the file's order: until `date`, or
+     * (null) Automatically, each by its own of `draws`, one a key. A day before tomorrow puts nothing off.
+     */
+    decideLater(keys, date, draws) {
+      if (keys.length === 0) return null;
+      return (doc, today) => {
+        const wholes = this.holders(doc, keys).filter(canDecideLater).sort((a, b) => doc.lineOf(a) - doc.lineOf(b));
+        return wholes.reduce((current, whole, i) => {
+          const deferral = date === null ? automaticDeferral(whole.task.decideLater, today, draws[i]) : deferralTo(date, today);
+          return deferral ? decideLater(current, current.byId(whole.id), deferral) : current;
+        }, doc);
+      };
+    }
+    /** The keys of the whole tasks the keys name, each once. */
+    wholeKeys(doc, keys) {
+      return this.holders(doc, keys).map(keyOf);
     }
     /** The top tasks the keys name, each once. */
     holders(doc, keys) {
@@ -8932,9 +9002,10 @@ ${key.title}`.toLowerCase();
   }
   var nothing = (operation) => ({ operation, answer: () => void 0 });
   var TaskWrites = class {
-    constructor(rules, reads) {
+    constructor(rules, reads, random) {
       this.rules = rules;
       this.reads = reads;
+      this.random = random;
     }
     createInList(date, text) {
       return nothing(this.rules.createInList(date, text));
@@ -9123,7 +9194,11 @@ ${key.title}`.toLowerCase();
       const steps = this.reads.itemsAt(s, keys).flatMap((item) => item.can.postpone && !item.isSubtask ? [{ key: item.key, change: { kind: "place", placement } }] : []);
       return steps.length === 0 ? nothing(null) : this.applyAll(steps);
     }
-    setRepeatAll(s, keys, rule) {
+    decideLater(keys, date) {
+      return nothing(this.rules.decideLater(keys, date, keys.map(() => this.random.next())));
+    }
+    setRepeatAll(s, picked2, rule) {
+      const keys = this.rules.wholeKeys(s.doc, picked2);
       const steps = this.reads.itemsAt(s, keys).flatMap((item) => item.repeatable ? [{ key: item.key, change: { kind: "repeat", rule } }] : []);
       if (steps.length === 0) return nothing(null);
       if (keys.length === 1) return this.setRepeat(steps[0].key, rule);
@@ -9572,6 +9647,14 @@ ${key.title}`.toLowerCase();
     return date === today ? { kind: "now", minute: boundary.offsetOf(date, now) } : { kind: "hour", minute: boundary.offsetOfHour(hour) };
   }
 
+  // core/application/writeNotice.ts
+  var REPEAT_REMOVED = "Repeat removed";
+  function writeNotice({ before, after }) {
+    const repeating = before.allTasks().filter((entry) => entry.task.repeat !== null);
+    if (repeating.length === 0) return null;
+    return after.movedSince(before, repeating).some((entry) => entry !== void 0 && entry.path.length > 0) ? REPEAT_REMOVED : null;
+  }
+
   // core/application/PhoneCalls.ts
   var DoorError = class extends Error {
     constructor(code, message) {
@@ -9581,6 +9664,10 @@ ${key.title}`.toLowerCase();
   };
   function settingsOf(json) {
     return settingsFrom(json.trim() === "" ? null : JSON.parse(json));
+  }
+  function drawn(numbers) {
+    const left = [...numbers];
+    return { next: () => left.shift() ?? systemRandom.next() };
   }
   var Call = class {
     constructor(context) {
@@ -9601,7 +9688,7 @@ ${key.title}`.toLowerCase();
       this.identity = new TaskIdentity(context.ids);
       this.rules = new TaskRules(store, clock, this.identity, context.ids !== void 0, { list: () => context.projects ?? [], ready: () => true });
       this.reads = new TaskReads(this.rules, store, clock, { tree: () => this.tree(), screen: () => this.projectsScreen }, true, false);
-      this.writes = new TaskWrites(this.rules, this.reads);
+      this.writes = new TaskWrites(this.rules, this.reads, drawn(context.random ?? []));
       this.text = context.tasks ?? null;
     }
     /** What the call ended with besides its result: the identity of the tasks when it changed. */
@@ -9682,6 +9769,8 @@ ${key.title}`.toLowerCase();
       if (!operation) return write.answer(null);
       let change = null;
       this.write((text) => (change = this.rules.change(text, operation)).text);
+      const notice = writeNotice(change);
+      if (notice) this.effects.notice = notice;
       return write.answer({ before: change.before, after: change.after });
     }
     /** The tasks text a step back or forward leaves; its tasks keep who they were: read before the step, and after it for the answer's ids. */
@@ -9863,6 +9952,7 @@ ${key.title}`.toLowerCase();
     menu: (c, [item, from, screen]) => c.reads.menu(item, from, screen),
     bulkMenu: (c, [picked2, screen]) => c.reads.bulkMenu(picked2, screen),
     pickStatus: (c, [keys, id]) => c.run(c.writes.pickStatus(keys, id)),
+    decideLater: (c, [keys, date]) => c.run(c.writes.decideLater(keys, date ?? null)),
     postponeAll: (c, [keys, date]) => c.run(c.writes.postponeAll(KEPT(c), keys, date)),
     sendTo: (c, [keys, placement]) => c.run(c.writes.sendTo(KEPT(c), keys, placement)),
     setRepeatAll: (c, [keys, rule]) => c.run(c.writes.setRepeatAll(KEPT(c), keys, rule ?? null)),

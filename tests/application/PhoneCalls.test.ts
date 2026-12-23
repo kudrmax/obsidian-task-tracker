@@ -180,6 +180,7 @@ const TASK_CASES: readonly Case[] = [
 	{ method: "pickStatus", args: (s) => [[key(s, "Lunch")], "stop"] },
 	{ method: "pickStatus", args: (s) => [[key(s, "Idea"), key(s, "Later")], "wontDo"] },
 	{ method: "postponeAll", args: (s) => [[key(s, "Shop"), key(s, "Long ago")], LATER] },
+	{ method: "decideLater", args: (s) => [[key(s, "Idea"), key(s, "Child one")], LATER] },
 	{ method: "sendTo", args: (s) => [[key(s, "Idea"), key(s, "Someday")], { kind: "backlog" }] },
 	{ method: "setRepeatAll", args: (s) => [[key(s, "Idea"), key(s, "Later")], { kind: "schedule", every: 1, unit: "day", days: [], dayOfMonth: null, from: null }] },
 	{ method: "removeAll", args: (s) => [[key(s, "Idea"), key(s, "Someday")]] },

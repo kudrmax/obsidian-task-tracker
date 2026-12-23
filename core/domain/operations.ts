@@ -11,6 +11,7 @@ import { isFolder } from "./ProjectWrites";
 import { Repeat, type RepeatRule } from "./Repeat";
 import { closedOnFor, DEFAULT_REMINDER, isOpen, isSoon, STATUS_CHARS, type GroupName, type LocalDate, type ReminderKind, type SectionKey, type Slot, type Task, type TaskStatus } from "./Task";
 import { taskTitle } from "./TaskTitle";
+import type { Deferral } from "./decideLater";
 import { wholeTaskOf } from "./wholeTask";
 import { type InsertPosition, type TaskDocument, type TaskEntry, type TaskGroup, ungroupedIndex } from "./TaskDocument";
 
@@ -57,6 +58,19 @@ function leavingItsTask<A extends unknown[]>(operation: EntryOperation<A>): Entr
 		const moved = doc.moveEntry(entry, entry.section, "end");
 		const ungrouped = moved.groups(entry.section)[ungroupedIndex(moved.groups(entry.section))].entries;
 		return operation(moved, ungrouped[ungrouped.length - 1], ...rest);
+	};
+}
+
+/**
+ * Placing a task takes it out of Decide later: its marker goes first, then `operation` runs, so one that finds the task
+ * already there still leaves it a plain task. The one spot that ends the state; every operation that places a task (its
+ * list, section, day, time or parent) or gives it a rule is exported through it.
+ */
+function placing<A extends unknown[]>(operation: EntryOperation<A>): EntryOperation<A> {
+	return (doc, entry, ...rest) => {
+		if (entry.task.decideLater === null) return operation(doc, entry, ...rest);
+		const plain = patch(doc, entry, { decideLater: null });
+		return operation(plain, sameEntryIn(plain, entry), ...rest);
 	};
 }
 
@@ -109,8 +123,10 @@ function anchoredRepeat(rule: RepeatRule, date: LocalDate): Repeat {
  */
 export function setRepeat(doc: TaskDocument, entry: TaskEntry, rule: RepeatRule | null, today: LocalDate, boundary = DayBoundary.MIDNIGHT): TaskDocument {
 	const whole = wholeTaskOf(doc, entry);
-	return doc.replace(whole, repeated(whole.task, rule, today, boundary));
+	return rule === null ? patch(doc, whole, { repeat: null }) : repeatBy(doc, whole, rule, today, boundary);
 }
+
+const repeatBy = placing((doc: TaskDocument, entry: TaskEntry, rule: RepeatRule, today: LocalDate, boundary: DayBoundary) => doc.replace(entry, repeated(entry.task, rule, today, boundary)));
 
 /** The task with the rule set as `setRepeat` sets it. */
 function repeated(task: Task, rule: RepeatRule | null, today: LocalDate, boundary: DayBoundary): Task {
@@ -137,7 +153,16 @@ export function stop(doc: TaskDocument, entry: TaskEntry, today: LocalDate): Tas
 	return patch(doc, entry, { repeat: null, status: "done", statusChar: STATUS_CHARS.done, closedOn: closedOnFor(entry.task, "done", today) });
 }
 
-export function setDueDate(doc: TaskDocument, entry: TaskEntry, date: LocalDate | null): TaskDocument {
+/**
+ * Decide later: the task waits for the deferral's day and nothing else, its time and reminder gone, last among the tasks
+ * outside any section where dated tasks wait. It always moves there, whatever list or section it stood in.
+ */
+export function decideLater(doc: TaskDocument, entry: TaskEntry, { date, interval }: Deferral): TaskDocument {
+	const deferred = patch(doc, entry, { dueDate: date, slot: null, reminder: DEFAULT_REMINDER, decideLater: interval });
+	return deferred.moveEntry(sameEntryIn(deferred, entry), deferred.datedSoon(), "end");
+}
+
+function dueOn(doc: TaskDocument, entry: TaskEntry, date: LocalDate | null): TaskDocument {
 	return patch(doc, entry, { dueDate: date });
 }
 
@@ -199,7 +224,7 @@ export function remove(doc: TaskDocument, entry: TaskEntry): TaskDocument {
 	return doc.removeEntry(entry);
 }
 
-export function moveBefore(
+function putBefore(
 	doc: TaskDocument,
 	entry: TaskEntry,
 	before: TaskEntry | null,
@@ -238,10 +263,12 @@ function intoUnfolded(doc: TaskDocument, parent: TaskEntry, operation: (doc: Tas
 	return operation(opened, (entry) => sameEntryIn(opened, entry));
 }
 
-/** Under `parent`, right before its subtask `before` or last, with all the entry's own subtasks. */
-export function nest(doc: TaskDocument, entry: TaskEntry, parent: TaskEntry, before: TaskEntry | null): TaskDocument {
+/** Under `parent`, right before its subtask `before` or last, with all the entry's own subtasks. A subtask repeats by no rule of its own: the task's goes. */
+function putUnder(doc: TaskDocument, entry: TaskEntry, parent: TaskEntry, before: TaskEntry | null): TaskDocument {
 	if (before && samePlace(before, entry)) return doc;
-	return intoUnfolded(doc, parent, (d, same) => d.nestEntry(same(entry), same(parent), before && same(before)));
+	const once = patch(doc, entry, { repeat: null });
+	const now = (e: TaskEntry) => sameEntryIn(once, e);
+	return intoUnfolded(once, now(parent), (d, same) => d.nestEntry(same(now(entry)), same(now(parent)), before && same(now(before))));
 }
 
 /** The due date a subtask takes from the sheet: none for the place it would have anyway, today's for Now, the day for Date. */
@@ -310,7 +337,7 @@ export function snoozedSlot(slot: Slot, now: Date, minutes: number): Slot {
 }
 
 function toList(doc: TaskDocument, entry: TaskEntry, date: LocalDate, today: LocalDate): TaskDocument {
-	return date === today ? moveInto(doc, entry, "now", "end", today) : setDueDate(doc, entry, date);
+	return date === today ? moveInto(doc, entry, "now", "end", today) : dueOn(doc, entry, date);
 }
 
 /** Today's due date is the Now tile: Now is today. */
@@ -357,7 +384,14 @@ export function placeTask(doc: TaskDocument, entry: TaskEntry | null, draft: Tas
 	}
 	if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today);
 	const same = samePlacement(placementOfEntry(entry, today), draft.placement);
-	const changed = { ...entry.task, ...draftMarks(entry.task, draft), ...(same ? {} : { dueDate }), ...(unsorted ? { slot: null } : {}), ...(draftProjects(doc, draft, entry.task.projects) !== undefined && { projects: draftProjects(doc, draft, entry.task.projects)! }) };
+	return (same && !draft.repeat ? draftedTask : placing(draftedTask))(doc, entry, draft, today, boundary);
+}
+
+/** The task as the draft says, its marks and its place; the place it has already moves nothing. */
+function draftedTask(doc: TaskDocument, entry: TaskEntry, draft: TaskDraft, today: LocalDate, boundary: DayBoundary): TaskDocument {
+	const { section, dueDate } = placementTarget(doc, draft.placement, today, entry.section);
+	const same = samePlacement(placementOfEntry(entry, today), draft.placement);
+	const changed = { ...entry.task, ...draftMarks(entry.task, draft), ...(same ? {} : { dueDate }), ...(isUndated(section) ? { slot: null } : {}), ...(draftProjects(doc, draft, entry.task.projects) !== undefined && { projects: draftProjects(doc, draft, entry.task.projects)! }) };
 	const edited = doc.replace(entry, withDraftRepeat(changed, draft, today, boundary));
 	if (same || entry.section === section) return edited;
 	return edited.moveEntry(sameEntryIn(edited, entry), section, "end");
@@ -367,7 +401,7 @@ export function placeTask(doc: TaskDocument, entry: TaskEntry | null, draft: Tas
  * The task sent to `placement` as it is, its marks kept, as the field's place button sends a renamed one: a list's end, its
  * due date and slot gone into Inbox and Backlog; Now or a day by its due date. A subtask stands under its task: it stays.
  */
-export function sendTo(doc: TaskDocument, entry: TaskEntry, placement: Placement, today: LocalDate): TaskDocument {
+function toPlacement(doc: TaskDocument, entry: TaskEntry, placement: Placement, today: LocalDate): TaskDocument {
 	if (entry.path.length > 0 || samePlacement(placementOfEntry(entry, today), placement)) return doc;
 	const { section, dueDate } = placementTarget(doc, placement, today, entry.section);
 	const edited = doc.replace(entry, { ...entry.task, dueDate, ...(isUndated(section) ? { slot: null } : {}) });
@@ -411,7 +445,7 @@ function toEnd(doc: TaskDocument, entry: TaskEntry, section: EndList): TaskDocum
 
 /** The Soon column holds tasks without a date: the task loses it, and today's one also leaves Now for the end of Soon. */
 function toSoon(doc: TaskDocument, entry: TaskEntry, date: LocalDate, today: LocalDate): TaskDocument {
-	const undated = setDueDate(doc, entry, null);
+	const undated = dueOn(doc, entry, null);
 	return date === today ? undated.moveEntry(sameEntryIn(undated, entry), doc.datedSoon(), "end") : undated;
 }
 
@@ -465,7 +499,7 @@ function staysFar(doc: TaskDocument, entry: TaskEntry, list: GroupedList, today:
  * `before`: a task of `list` the card goes right before; one of another list (a later day's column shows Now's tasks too)
  * puts it at the end of `group`. `date`: the day of the column dropped on. A subtask taken out keeps its parent's projects.
  */
-export function moveToGroup(doc: TaskDocument, entry: TaskEntry, list: GroupedList, group: GroupName, before: TaskEntry | null, today: LocalDate, date: LocalDate | null = null): TaskDocument {
+function intoGroup(doc: TaskDocument, entry: TaskEntry, list: GroupedList, group: GroupName, before: TaskEntry | null, today: LocalDate, date: LocalDate | null = null): TaskDocument {
 	if (before !== null && entry.path.length === 0 && before.section === entry.section && before.index === entry.index) return doc;
 	if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
 	const entered = patch(doc, entry, enteringList(list, today, date));
@@ -524,7 +558,7 @@ export function createInPlace(doc: TaskDocument, typedText: string, place: Creat
 	}
 }
 
-export function createGroup(doc: TaskDocument, entry: TaskEntry, list: GroupedList, name: string, groups: GroupSettings, today: LocalDate, date: LocalDate | null = null): TaskDocument {
+function intoNewGroup(doc: TaskDocument, entry: TaskEntry, list: GroupedList, name: string, groups: GroupSettings, today: LocalDate, date: LocalDate | null = null): TaskDocument {
 	const trimmed = name.trim();
 	if (trimmed === "") return doc;
 	if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
@@ -588,8 +622,14 @@ export function removeGroup(doc: TaskDocument, list: GroupedList, name: string):
 	return doc.mergeGroup(list, groupIndex(doc, list, name), ungroupedIndex(doc.groups(list)), "end");
 }
 
-export const setSlot = leavingItsTask(placeOnTimeline);
-export const moveToList = leavingItsTask(toList);
-export const moveToSoon = leavingItsTask(toSoon);
-export const postpone = leavingItsTask(putOff);
-export const moveToEnd = leavingItsTask(toEnd);
+export const setDueDate = placing(dueOn);
+export const moveBefore = placing(putBefore);
+export const nest = placing(putUnder);
+export const sendTo = placing(toPlacement);
+export const moveToGroup = placing(intoGroup);
+export const createGroup = placing(intoNewGroup);
+export const setSlot = placing(leavingItsTask(placeOnTimeline));
+export const moveToList = placing(leavingItsTask(toList));
+export const moveToSoon = placing(leavingItsTask(toSoon));
+export const postpone = placing(leavingItsTask(putOff));
+export const moveToEnd = placing(leavingItsTask(toEnd));

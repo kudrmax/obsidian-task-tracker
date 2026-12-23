@@ -72,7 +72,8 @@ import {
 	SoonPart,
 } from "./contracts";
 import type { SectionOffer } from "./sections";
-import { type Clock, memoryProjectsScreen, NO_PROJECTS, type Projects, type ProjectsScreenStore, type SettingsStore, type TaskFileStore } from "./ports";
+import { type Clock, memoryProjectsScreen, NO_PROJECTS, type Projects, type ProjectsScreenStore, type Random, type SettingsStore, systemRandom, type TaskFileStore } from "./ports";
+import { writeNotice } from "./writeNotice";
 import { ProjectIndex, projectTreeOf } from "./projects";
 import { everyFilterCleared, filterCleared, picked, projectOfNode, renamedIn, selected } from "./projectsScreen";
 import { toggledSubprojects, withMode } from "./viewModes";
@@ -109,6 +110,7 @@ interface Normalized {
  */
 export class TaskServiceImpl implements TaskService {
 	private readonly listeners = new Set<() => void>();
+	private readonly noticeListeners = new Set<(text: string) => void>();
 	private unsubscribeStore: (() => void) | null = null;
 	private unsubscribeSettings: (() => void) | null = null;
 	private unsubscribeProjects: (() => void) | null = null;
@@ -133,10 +135,11 @@ export class TaskServiceImpl implements TaskService {
 		assistant: () => boolean = () => false,
 		/** Where Discuss in Claude opens Claude Code (`composeCore`); null where it runs none, as when left out. */
 		discussHost: () => DiscussHost | null = () => null,
+		random: Random = systemRandom,
 	) {
 		this.rules = new TaskRules(settings, clock, identity, true, { list: () => legacyProjects.list(), ready: () => legacyProjects.ready?.() ?? true });
 		this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows, true, assistant, discussHost);
-		this.writes = new TaskWrites(this.rules, this.reads);
+		this.writes = new TaskWrites(this.rules, this.reads, random);
 		this.dropGesture();
 	}
 
@@ -574,6 +577,10 @@ export class TaskServiceImpl implements TaskService {
 		return this.run(this.writes.setRepeatAll(await this.snapshot(), keys, rule));
 	}
 
+	decideLater(keys: readonly TaskKey[], date: LocalDate | null): Promise<void> {
+		return this.run(this.writes.decideLater(keys, date));
+	}
+
 	async postponeAll(keys: readonly TaskKey[], date: LocalDate): Promise<void> {
 		return this.run(this.writes.postponeAll(await this.snapshot(), keys, date));
 	}
@@ -802,6 +809,11 @@ export class TaskServiceImpl implements TaskService {
 		};
 	}
 
+	onNotice(listener: (text: string) => void): () => void {
+		this.noticeListeners.add(listener);
+		return () => this.noticeListeners.delete(listener);
+	}
+
 	onShownChange(listener: (change: ShownChange) => void): () => void {
 		let seen = this.settings.get();
 		return this.settings.onChange(() => {
@@ -840,7 +852,10 @@ export class TaskServiceImpl implements TaskService {
 
 	/** A write as one action: its operation written once, then its answer over the document before and after. */
 	private async run<R>(write: Write<R>): Promise<R> {
-		return write.answer(await this.mutate(write.operation));
+		const change = await this.mutate(write.operation);
+		const notice = change && writeNotice(change);
+		if (notice) for (const listener of this.noticeListeners) listener(notice);
+		return write.answer(change);
 	}
 
 	/**

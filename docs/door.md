@@ -53,11 +53,12 @@ are numbers, every moment is epoch milliseconds (`…Ms`).
 | `projects` | the notes that had the project tag, `ProjectNote` `{ name, path, link }`, as `rules.projectNotes` answers them over the vault's notes: read only by the one move to projects (at the first read of a file without `## Projects`, and whenever old `🗂️ [[…]]` fields appear: see «Projects»). The door takes them as complete. Left out: none |
 | `projectsScreen` | `ProjectsScreenState`, what this device keeps of the Projects screen (the node chosen, the segment, the folded branches), as the last answer gave it; left out: All chosen, By project, nothing folded |
 | `ids` | `TaskIdState`, who the tasks and sections are, as the last answer gave it; left out before the first (every task and section then gets a new id) |
+| `random` | numbers in [0, 1), taken in turn by what the call leaves to chance (Decide later's spread); left out or used up: the engine's own. A host leaves it out, a test fixes it |
 
 **Answer** (`DoorAnswer`):
 
 ```
-{ "ok": true, "result": …, "tasks"?: "<new text>", "step"?: true, "history"?: {…}, "settings"?: "<new data.json>", "projectsScreen"?: {…}, "ids"?: {…} }
+{ "ok": true, "result": …, "tasks"?: "<new text>", "step"?: true, "history"?: {…}, "settings"?: "<new data.json>", "projectsScreen"?: {…}, "ids"?: {…}, "notice"?: "Repeat removed" }
 { "ok": false, "error": { "code": "staleTask" | "tasksFileMissing" | "blank" | "unknownMethod" | "badArguments" | "failed", "message": "…" } }
 ```
 
@@ -69,6 +70,9 @@ are numbers, every moment is epoch milliseconds (`…Ms`).
   otherwise it reads the file again and calls again. A read can change the file too: `tasks.screen` and `tasks.lineOf`
   tidy it for today first (yesterday's slots go, closed tasks go to Done), as the plugin does.
 - `step`: the write is an action undo takes back; tidying is none. With it comes `history`.
+- `notice`: the write took something from a task unasked, in words to show as `rules.undoNotice`'s are: `"Repeat removed"`
+  when a repeating task went under another one, by whatever call. `result` keeps its shape. The plugin gets the same from
+  `TaskService.onNotice`.
 - `settings`: the call changed the settings (a calendar shown or hidden; the phone carrying the old choice of calendars
   over, once). The host writes this text as `data.json`; every key it does not know is kept.
 - `projectsScreen`: the call changed what this device keeps of the Projects screen (`tasks.pickProjectNode`,
@@ -102,7 +106,7 @@ change. A leading `p1` is text, as any word. A `data.json` with `priorities` rea
 
 ### `tasks.*`: `TaskService`
 
-Every method of `TaskService` but `onChange`, `onShownChange` and `reader` (the host watches its files and `data.json`), by its name and with its arguments: `tasks.screen(date)`,
+Every method of `TaskService` but `onChange`, `onNotice`, `onShownChange` and `reader` (the host watches its files and `data.json`), by its name and with its arguments: `tasks.screen(date)`,
 `tasks.search(query)`, `tasks.menu(item, from, screen)` (its `groups`: the order the menu is drawn in, the plugin's), `tasks.drop(tasks, to, day)`, `tasks.createInPlace(text,
 place, repeat?, labels?)`, … (every one `methods()` lists). The answers are those of the plugin's
 TaskServiceImpl over the same text, as `tests/application/PhoneCalls.test.ts` checks method by method.
@@ -551,6 +555,14 @@ absent on each surface: one task's menu, the bulk menu, the field, the full scre
 - `TaskMenuModel.repeatOf` `{ repeat, repeatDay }`: what the Repeat page starts from (the shared rule, else none). The
   bulk menu's page writes `tasks.setRepeatAll(keys, rule)`, e.g. `tasks.setRepeatAll([a, b], { kind: "schedule",
   every: 1, unit: "day", days: [], dayOfMonth: null, from: null })`: on each task that may repeat. One write.
+
+#### Decide later, and Repeat on the whole task (2026-12-23)
+
+- `tasks.decideLater(keys, date)`: each key's whole task (a subtask's top-most parent), once, is put off until `date`, or
+  with `null` (Automatically) by the next step of 3, 7 and 14 days, spread by chance, each by its own; its time and reminder
+  go. One that is closed or repeats stays as it is; a `date` before tomorrow puts nothing off. One write. Example:
+  `tasks.decideLater([key], null)` → `- [ ] Idea 🤔 3 📅 2026-12-26`.
+- `tasks.setRepeat` and `tasks.setRepeatAll` on a subtask write its top-most parent, each parent once.
 
 #### Ids: who a task or a section is
 

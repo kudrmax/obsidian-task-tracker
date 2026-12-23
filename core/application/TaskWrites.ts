@@ -28,6 +28,7 @@ import type {
 	TaskStep,
 } from "./contracts";
 import { dropMoves, type DropMove, readDrop } from "./drops";
+import type { Random } from "./ports";
 import { tileStatus, toggledLabels } from "./menus";
 import type { Read, Snapshot, TaskReads } from "./TaskReads";
 import type { Operation, TaskRules } from "./TaskRules";
@@ -73,6 +74,7 @@ export class TaskWrites {
 	constructor(
 		private readonly rules: TaskRules,
 		private readonly reads: TaskReads,
+		private readonly random: Random,
 	) {}
 
 	createInList(date: LocalDate, text: string): Write<void> {
@@ -299,7 +301,12 @@ export class TaskWrites {
 		return steps.length === 0 ? nothing(null) : this.applyAll(steps);
 	}
 
-	setRepeatAll(s: Snapshot, keys: readonly TaskKey[], rule: RepeatRule | null): Write<void> {
+	decideLater(keys: readonly TaskKey[], date: LocalDate | null): Write<void> {
+		return nothing(this.rules.decideLater(keys, date, keys.map(() => this.random.next())));
+	}
+
+	setRepeatAll(s: Snapshot, picked: readonly TaskKey[], rule: RepeatRule | null): Write<void> {
+		const keys = this.rules.wholeKeys(s.doc, picked);
 		const steps = this.reads.itemsAt(s, keys).flatMap((item): TaskStep[] => (item.repeatable ? [{ key: item.key, change: { kind: "repeat", rule } }] : []));
 		if (steps.length === 0) return nothing(null);
 		if (keys.length === 1) return this.setRepeat(steps[0].key, rule);

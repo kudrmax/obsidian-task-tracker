@@ -17,6 +17,11 @@ export function keepsDecideLater(entry: TaskEntry): boolean {
 	return path.length === 0 && group === null && isOpen(task.status) && task.dueDate !== null && task.slot === null && task.repeat === null;
 }
 
+/** Decide later takes an open whole task that does not repeat, wherever it stands and whatever time it has. */
+export function canDecideLater(whole: TaskEntry): boolean {
+	return isOpen(whole.task.status) && whole.task.repeat === null;
+}
+
 /** The whole-task fields the entry's line holds and may not, taken off; null when it holds none of those. */
 function taken(entry: TaskEntry): Partial<Task> | null {
 	const repeat = entry.task.repeat !== null && !keepsRepeat(entry);

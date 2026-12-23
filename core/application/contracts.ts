@@ -1831,7 +1831,14 @@ export interface TaskService {
 	 * there as it is, its marks kept: to the end of Inbox, Backlog or Soon, or Now. One write.
 	 */
 	sendTo(keys: readonly TaskKey[], placement: Placement): Promise<void>;
-	/** The bulk menu's Repeat page: the rule on each task that may repeat (null takes it off), as `setRepeat` sets it; the rest stay. One write. */
+	/**
+	 * Decide later in a menu of these tasks: each one's whole task (a subtask's top-most parent), once, is put off to `date`,
+	 * or (null, Automatically) by the next step of 3, 7 and 14 days, spread, each by its own; its time and reminder go, and on
+	 * its day it stands in the day's last section, Decide later, until it is placed anywhere else. One that is closed or
+	 * repeats stays as it is, and a day before tomorrow (`firstDecideLaterDay`) puts nothing off. One write.
+	 */
+	decideLater(keys: readonly TaskKey[], date: LocalDate | null): Promise<void>;
+	/** The bulk menu's Repeat page: the rule on each whole task that may repeat, once (null takes it off), as `setRepeat` sets it; the rest stay. One write. */
 	setRepeatAll(keys: readonly TaskKey[], rule: RepeatRule | null): Promise<void>;
 	/**
 	 * The menu of one task, opened `from` a place of `screen` (see `TaskMenuModel`): a card of a column that shows its
@@ -1855,7 +1862,7 @@ export interface TaskService {
 	/** The tasks a subtask sits under show their subtasks again, so its card stands in the list. */
 	unfoldAbove(key: TaskKey): Promise<void>;
 	/**
-	 * Sets or replaces the task's repeat rule; null takes it off. A schedule on an undated task gives it the first suitable
+	 * Sets or replaces the rule of the whole task (a subtask's top-most parent); null takes it off. A schedule on an undated task gives it the first suitable
 	 * day as its due date, and the rule is anchored at the task's day. Closing a task that repeats writes its next copy in the same write.
 	 */
 	setRepeat(key: TaskKey, rule: RepeatRule | null): Promise<void>;
@@ -1908,7 +1915,7 @@ export interface TaskService {
 	 * for `date`. Into Now it comes due today. A subtask leaves its task and becomes a task.
 	 */
 	moveBefore(key: TaskKey, before: TaskKey | null, date: LocalDate): Promise<void>;
-	/** Puts `key`, with its own subtasks, among `parent`'s subtasks right before `before` (one of them), or last. */
+	/** Puts `key`, with its own subtasks, among `parent`'s subtasks right before `before` (one of them), or last. A repeating task loses its rule there, and `onNotice` says so. */
 	nest(key: TaskKey, parent: TaskKey, before: TaskKey | null): Promise<void>;
 
 	/**
@@ -2060,6 +2067,12 @@ export interface TaskService {
 
 	/** Fires after the file changed, by the plugin or by hand. Returns the unsubscribe. */
 	onChange(listener: () => void): () => void;
+	/**
+	 * Fires once a write is in the file when it took something from a task unasked, with the words for a notice, to show as
+	 * `undoNotice`'s are: "Repeat removed", a repeating task put under another one by any call. A step back or forward says
+	 * nothing here. Returns the unsubscribe.
+	 */
+	onNotice(listener: (text: string) => void): () => void;
 	/**
 	 * Fires once per change of the settings that changes what the screen shows, with what it changes (`ShownChange`); a
 	 * setting no screen shows (the assistant, Google's token) fires nothing. The one subscription a screen needs to the

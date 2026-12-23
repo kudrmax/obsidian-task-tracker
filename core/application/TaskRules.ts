@@ -25,7 +25,8 @@ import {
 } from "./contracts";
 import { boundaryOf, markersOf, parseText, readingKey, sectionNames } from "./documentText";
 import { fieldStops } from "../domain/TaskLine";
-import { wholeTaskOf } from "../domain/wholeTask";
+import { automaticDeferral, deferralTo } from "../domain/decideLater";
+import { canDecideLater, wholeTaskOf } from "../domain/wholeTask";
 import * as projectWrites from "../domain/ProjectWrites";
 import { cleanProjectName, namesProject, uniqueNames } from "../domain/Project";
 import type { TreePlace } from "../domain/ProjectTree";
@@ -256,11 +257,11 @@ export class TaskRules {
 		return index;
 	}
 
-	/** Section `name` of the task's list, null outside any; a task of Soon keeps its due date. A task of Done goes nowhere. */
+	/** Section `name` of the task's list, null outside any; a task of Soon keeps its due date. A task of Done goes nowhere, nor one already there: a task in Decide later is in no section yet, No section too. */
 	sectionChange(entry: TaskEntry, typed: GroupName): Extract<TaskChange, { readonly kind: "moveToGroup" | "createGroup" }> | null {
 		const list = entry.section;
 		const name = typed === null ? null : typed.trim();
-		if (list === "done" || name === "" || entry.group === name) return null;
+		if (list === "done" || name === "" || (entry.group === name && entry.task.decideLater === null)) return null;
 		const date = (isSoon(list) ? entry.task.dueDate : null) ?? undefined;
 		return name === null ? { kind: "moveToGroup", list, group: null, before: null, date } : { kind: "createGroup", list, name, date };
 	}
@@ -469,6 +470,26 @@ export class TaskRules {
 
 	private rewrite(doc: TaskDocument, holders: readonly TaskEntry[], change: (projects: readonly string[]) => readonly string[]): TaskDocument {
 		return doc.replaceAll(holders.map((entry) => [entry, { ...entry.task, projects: uniqueNames(change(entry.task.projects)) }] as const));
+	}
+
+	/**
+	 * Decide later on the whole tasks the keys name that may be put off, each once, in the file's order: until `date`, or
+	 * (null) Automatically, each by its own of `draws`, one a key. A day before tomorrow puts nothing off.
+	 */
+	decideLater(keys: readonly TaskKey[], date: LocalDate | null, draws: readonly number[]): Operation | null {
+		if (keys.length === 0) return null;
+		return (doc, today) => {
+			const wholes = this.holders(doc, keys).filter(canDecideLater).sort((a, b) => doc.lineOf(a) - doc.lineOf(b));
+			return wholes.reduce((current, whole, i) => {
+				const deferral = date === null ? automaticDeferral(whole.task.decideLater, today, draws[i]) : deferralTo(date, today);
+				return deferral ? ops.decideLater(current, current.byId(whole.id)!, deferral) : current;
+			}, doc);
+		};
+	}
+
+	/** The keys of the whole tasks the keys name, each once. */
+	wholeKeys(doc: TaskDocument, keys: readonly TaskKey[]): readonly TaskKey[] {
+		return this.holders(doc, keys).map(keyOf);
 	}
 
 	/** The top tasks the keys name, each once. */
