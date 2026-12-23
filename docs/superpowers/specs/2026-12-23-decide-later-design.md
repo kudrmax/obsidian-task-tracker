@@ -262,6 +262,13 @@ calls.
 36. **backend:** Agent: a task's `decideLater` is the interval in days; the day's section carries `decideLater: true`, which tells it from a section Max named the same.
 37. **backend:** Agent: `repeat` and `decide-later` named by a step answer about the whole task (`task`, `before`, `after`, `changed`), its title in `effects.wholeTask`; the journal names that task too. `nest` says `effects.repeatRemoved`.
 38. **backend:** Agent: in a pack the day of `decide-later` is `to`. Automatic draws anew in each run, so a dry run's day may differ from the real one; the help and the skill say so.
+39. **frontend:** The action's icon is a clock, new in `obsidian/ui/shared/icons.ts`: none of the set reads as «later» (the hourglass is Soon, the dots are More). The page's tile has the same one.
+40. **frontend:** The page's calendar marks no day as picked, also for a task already put off: a tap always puts off anew.
+41. **frontend:** A card held over the section opens its place above the section, where it will land. Held between a put-off task and its steps, or swiped a level in, it goes under that task as a step, as under any task.
+42. **frontend:** With several screens open «Repeat removed» shows once, by the first of them.
+43. **frontend:** A line turned into a subtask while the Repeat panel is open closes the panel; its rule does not come back when the line is moved out again.
+44. **frontend:** A section dragged below everything goes last of the sections, above Decide later. The new section's name field stands there too.
+45. **frontend:** The empty state of 15 is the list's own: nothing on an unfiltered day, the «No tasks» plate under a filter.
 
 ## Build order
 
