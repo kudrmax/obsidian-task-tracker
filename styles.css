@@ -1806,7 +1806,7 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 .tc-panel .tc-menu-tiles:is(.is-words, .is-clamp) button.tc-menu-tile { height: auto; min-height: var(--tc-menu-tile-h); justify-content: flex-start; padding-top: var(--tc-tile-words-pad); padding-bottom: var(--tc-tile-words-pad); }
 .tc-menu-tiles.is-words .tc-tile-fit > .tc-tile-room > .tc-menu-tile-label { white-space: normal; text-wrap: balance; overflow-wrap: normal; }
 /* A label's name (#67): at the tile's own size, broken by its language (`lang`), two lines at most, then an ellipsis. */
-:is(.tc-menu-layer, .tc-quick-panel) .tc-menu-tiles.is-clamp .tc-menu-tile-label.is-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--tc-tile-lines); line-clamp: var(--tc-tile-lines); padding: 0 var(--tc-tile-room); overflow: hidden; white-space: normal; text-wrap: balance; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; line-height: var(--tc-tile-leading); animation: none; }
+.tc-panel .tc-menu-tiles.is-clamp .tc-menu-tile-label.is-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--tc-tile-lines); line-clamp: var(--tc-tile-lines); padding: 0 var(--tc-tile-room); overflow: hidden; white-space: normal; text-wrap: balance; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; line-height: var(--tc-tile-leading); animation: none; }
 /* Edit's tiles are the smaller ones (Max's menu, 2026-11-20): a lower tile, a smaller icon and label. */
 .tc-panel .tc-menu-tiles.is-edit button.tc-menu-tile { height: var(--tc-menu-tile-h-small); gap: var(--tc-space-4); }
 .tc-menu-tiles.is-edit .tc-menu-tile > svg { width: var(--tc-menu-tile-icon-small); height: var(--tc-menu-tile-icon-small); }
