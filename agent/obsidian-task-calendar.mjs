@@ -1633,8 +1633,8 @@ var ProjectTree = class _ProjectTree {
   /** The project renamed; a blank name, or one another project has, leaves the tree as it is. */
   renamed(from, to) {
     const found = this.find(from);
-    const taken = this.find(to);
-    if (!found || taken && taken.node !== found.node) return this;
+    const taken2 = this.find(to);
+    if (!found || taken2 && taken2.node !== found.node) return this;
     return new _ProjectTree(mapped(this.roots, found.node.name, (node) => ({ ...node, name: to })));
   }
   /** The note attached to a project (its link), or taken off with null. */
@@ -2567,9 +2567,6 @@ function swappedProjects(projects, from, to) {
   const swapped = projects.flatMap((p, i) => i !== at ? [p] : to === null || has2 ? [] : [to]);
   return uniqueNames(swapped);
 }
-function projectHolder(doc, entry) {
-  return entry.path.length === 0 ? entry : doc.find(entry.section, entry.index, []);
-}
 
 // core/domain/TaskTitle.ts
 var LINE_BREAK = /\s*(?:\r\n|[\n\r\u2028\u2029])\s*/gu;
@@ -2579,6 +2576,30 @@ function oneLine2(text) {
 var LINE_MARKERS = /^(?:(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?|\[.\]\s+|#{1,6}\s+|>\s*)+/u;
 function taskTitle(text) {
   return oneLine2(text).trim().replace(LINE_MARKERS, "").trim();
+}
+
+// core/domain/wholeTask.ts
+function wholeTaskOf(doc, entry) {
+  return entry.path.length === 0 ? entry : doc.find(entry.section, entry.index, []);
+}
+function keepsRepeat(entry) {
+  return entry.path.length === 0;
+}
+function keepsDecideLater(entry) {
+  const { task, path, group } = entry;
+  return path.length === 0 && group === null && isOpen(task.status) && task.dueDate !== null && task.slot === null && task.repeat === null;
+}
+function taken(entry) {
+  const repeat = entry.task.repeat !== null && !keepsRepeat(entry);
+  const decideLater = entry.task.decideLater !== null && !keepsDecideLater(entry);
+  return repeat || decideLater ? { ...repeat && { repeat: null }, ...decideLater && { decideLater: null } } : null;
+}
+function wholeTaskFieldsOnly(doc) {
+  const changes = flatten(doc.allTasks()).flatMap((entry) => {
+    const fields = taken(entry);
+    return fields ? [[entry, { ...entry.task, ...fields }]] : [];
+  });
+  return changes.length === 0 ? doc : doc.replaceAll(changes);
 }
 
 // core/domain/operations.ts
@@ -2638,7 +2659,8 @@ function anchoredRepeat(rule, date) {
   return Repeat.of(Repeat.anchored(rule, date));
 }
 function setRepeat(doc, entry, rule, today, boundary = DayBoundary.MIDNIGHT) {
-  return doc.replace(entry, repeated(entry.task, rule, today, boundary));
+  const whole2 = wholeTaskOf(doc, entry);
+  return doc.replace(whole2, repeated(whole2.task, rule, today, boundary));
 }
 function repeated(task, rule, today, boundary) {
   if (rule === null) return { ...task, repeat: null };
@@ -2793,7 +2815,7 @@ function placeTask(doc, entry, draft, today, slot, boundary = DayBoundary.MIDNIG
     const { text, ...marks } = typed(draft.text, draft.labels ?? []);
     return doc.insert(section, "end", withDraftRepeat(newTask(text, { dueDate, slot: unsorted ? null : slot ?? null, ...marks, projects: draftProjects(doc, draft, []) ?? [] }), draft, today, boundary));
   }
-  if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today, boundary);
+  if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today);
   const same3 = samePlacement(placementOfEntry(entry, today), draft.placement);
   const changed4 = { ...entry.task, ...draftMarks(entry.task, draft), ...same3 ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
   const edited2 = doc.replace(entry, withDraftRepeat(changed4, draft, today, boundary));
@@ -2806,10 +2828,10 @@ function sendTo(doc, entry, placement, today) {
   const edited2 = doc.replace(entry, { ...entry.task, dueDate, ...isUndated(section) ? { slot: null } : {} });
   return entry.section === section ? edited2 : edited2.moveEntry(sameEntryIn(edited2, entry), section, "end");
 }
-function placeSubtask(doc, entry, draft, today, boundary) {
+function placeSubtask(doc, entry, draft, today) {
   const current = placementOfEntry(entry, today);
   const dueDate = samePlacement(current, draft.placement) ? entry.task.dueDate : subtaskDueDate(draft.placement, current, today);
-  return doc.replace(entry, withDraftRepeat({ ...entry.task, ...draftMarks(entry.task, draft), dueDate }, draft, today, boundary));
+  return doc.replace(entry, { ...entry.task, ...draftMarks(entry.task, draft), dueDate });
 }
 function typed(text, labels) {
   return { text: taskTitle(text), labels };
@@ -2881,7 +2903,7 @@ function createInPlace(doc, typedText, place, today, boundary, repeat, labels = 
       return intoUnfolded(
         doc,
         place.parent,
-        (d, same3) => d.insertUnder(same3(place.parent), withRepeat(newTask(text, marks), repeat, today, boundary), place.before && same3(place.before))
+        (d, same3) => d.insertUnder(same3(place.parent), newTask(text, marks), place.before && same3(place.before))
       );
     case "slot": {
       const made = createInSlot(doc, place.slot, text, { ...marks, projects }, today, boundary);
@@ -7570,9 +7592,9 @@ var AgentWrites = class {
   packId(step, journal) {
     const at = this.s.clock.now();
     const base = `p${at.getFullYear()}${pad23(at.getMonth() + 1)}${pad23(at.getDate())}-${pad23(at.getHours())}${pad23(at.getMinutes())}${pad23(at.getSeconds())}-${textHash(JSON.stringify(step)).slice(0, 4)}`;
-    const taken = new Set((journal?.packs ?? []).map((p) => p.id));
+    const taken2 = new Set((journal?.packs ?? []).map((p) => p.id));
     let id = base;
-    for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+    for (let n = 2; taken2.has(id); n++) id = `${base}-${n}`;
     return id;
   }
   moment() {
@@ -9208,8 +9230,8 @@ var SettingsServiceImpl = class {
     const name = labelNameOf(title);
     if (name === "") return "A label needs a name";
     if (!usableLabelName(name)) return "A label's name can't have #";
-    const taken = this.settings.labels.find((label, i) => i !== index && label.name === name);
-    return taken ? `${title.trim()} already names a label` : null;
+    const taken2 = this.settings.labels.find((label, i) => i !== index && label.name === name);
+    return taken2 ? `${title.trim()} already names a label` : null;
   }
   async renameLabel(index, title) {
     const from = this.settings.labels[index]?.name;
@@ -9364,7 +9386,7 @@ function closedWithRepeat(entry) {
 }
 function recurClosed(doc, today, boundary) {
   for (; ; ) {
-    const entry = GROUPED_LISTS.flatMap((s) => flatten(doc.tasks(s))).find(closedWithRepeat);
+    const entry = GROUPED_LISTS.flatMap((s) => doc.tasks(s)).find(closedWithRepeat);
     if (!entry || !doc.hasSection(doc.datedSoon(entry.section))) return doc;
     const { task } = entry;
     const copy = newTask(task.text, {
@@ -9519,8 +9541,12 @@ function unfoldEmpty(doc) {
   if (empty.length === 0) return doc;
   return doc.replaceAll(empty.map((e) => [e, { ...e.task, collapsed: false }]));
 }
+function wholeTaskFields(doc) {
+  return untilSettled(doc, wholeTaskFieldsOnly);
+}
 function normalize(doc, today, boundary = DayBoundary.MIDNIGHT, presets = []) {
-  const listed2 = dueToNow(aboveIntoNear(datedOutOfUndated(closedToDone(recurClosed(pastDatesToToday(erasePastSlots(doc, today, boundary), today), today, boundary))), presets), today, boundary, presets);
+  const present2 = pastDatesToToday(erasePastSlots(wholeTaskFields(doc), today, boundary), today);
+  const listed2 = dueToNow(aboveIntoNear(datedOutOfUndated(closedToDone(recurClosed(present2, today, boundary))), presets), today, boundary, presets);
   const result = unfoldEmpty(normalizeGroups(listed2, today)).spacedHeadings();
   if (result === doc) return doc;
   return result.serialize() === doc.serialize() ? doc : result;
@@ -10637,10 +10663,10 @@ function when(task, today) {
 }
 function pair(one3, two) {
   const pairs = /* @__PURE__ */ new Map();
-  const taken = /* @__PURE__ */ new Set();
+  const taken2 = /* @__PURE__ */ new Set();
   const by = (key) => {
     const waiting = /* @__PURE__ */ new Map();
-    for (const u of two) if (!taken.has(u)) waiting.set(key(u), [...waiting.get(key(u)) ?? [], u]);
+    for (const u of two) if (!taken2.has(u)) waiting.set(key(u), [...waiting.get(key(u)) ?? [], u]);
     for (const u of one3) {
       if (pairs.has(u)) continue;
       const all2 = waiting.get(key(u)) ?? [];
@@ -10649,12 +10675,12 @@ function pair(one3, two) {
       const match = candidates.reduce((best, c) => kinship(u, c) > kinship(u, best) ? c : best);
       all2.splice(all2.indexOf(match), 1);
       pairs.set(u, match);
-      taken.add(match);
+      taken2.add(match);
     }
   };
   by((u) => u.whole);
   by((u) => u.name);
-  const free = (b, a) => !pairs.has(one3[b]) && !taken.has(two[a]);
+  const free = (b, a) => !pairs.has(one3[b]) && !taken2.has(two[a]);
   for (const [b, a] of matchLines(
     one3.map((u) => u.entry.raw),
     two.map((u) => u.entry.raw),
@@ -10662,7 +10688,7 @@ function pair(one3, two) {
   )) {
     if (free(b, a)) {
       pairs.set(one3[b], two[a]);
-      taken.add(two[a]);
+      taken2.add(two[a]);
     }
   }
   return pairs;
@@ -10776,13 +10802,13 @@ var TaskHistories = class {
   }
 };
 function outlinePaired(one3, oneText, two, twoText, pairs) {
-  const taken = new Set(pairs.values());
+  const taken2 = new Set(pairs.values());
   const a = outline(one3, oneText);
   const b = outline(two, twoText);
   const free = (x, y) => {
     const u = a[x].unit;
     const v = b[y].unit;
-    return u === null ? v === null : v !== null && !pairs.has(u) && !taken.has(v);
+    return u === null ? v === null : v !== null && !pairs.has(u) && !taken2.has(v);
   };
   const all2 = new Map(pairs);
   for (const [x, y] of matchLines(
@@ -10794,7 +10820,7 @@ function outlinePaired(one3, oneText, two, twoText, pairs) {
     const v = b[y].unit;
     if (u !== null && v !== null && free(x, y)) {
       all2.set(u, v);
-      taken.add(v);
+      taken2.add(v);
     }
   }
   return all2;
@@ -11221,7 +11247,7 @@ var TaskRules = class {
       if (isFolder(doc, to)) return doc;
       const changed4 = /* @__PURE__ */ new Map();
       for (const card of cards) {
-        const entry = projectHolder(doc, this.entryOf(doc, card.key));
+        const entry = wholeTaskOf(doc, this.entryOf(doc, card.key));
         const projects = changed4.get(entry.id)?.projects ?? entry.task.projects;
         changed4.set(entry.id, { entry, projects: swappedProjects(projects, card.from, to) });
       }
@@ -11264,7 +11290,7 @@ var TaskRules = class {
   /** The top tasks the keys name, each once. */
   holders(doc, keys) {
     const seen = /* @__PURE__ */ new Set();
-    return keys.map((key) => projectHolder(doc, this.entryOf(doc, key))).filter((entry) => !seen.has(entry.id) && (seen.add(entry.id), true));
+    return keys.map((key) => wholeTaskOf(doc, this.entryOf(doc, key))).filter((entry) => !seen.has(entry.id) && (seen.add(entry.id), true));
   }
   setReminder(key, reminder) {
     return (doc) => setReminder(doc, this.entryOf(doc, key), reminder);
@@ -11442,7 +11468,7 @@ var TaskRules = class {
         return reorder(doc, entry, change2.group, first);
       case "swapProject": {
         if (isFolder(doc, change2.to)) return doc;
-        const holder = projectHolder(doc, entry);
+        const holder = wholeTaskOf(doc, entry);
         return doc.replace(holder, { ...holder.task, projects: swappedProjects(holder.task.projects, change2.from, change2.to) });
       }
       case "dueDate":

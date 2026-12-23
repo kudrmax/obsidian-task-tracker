@@ -25,6 +25,7 @@ import {
 } from "./contracts";
 import { boundaryOf, markersOf, parseText, readingKey, sectionNames } from "./documentText";
 import { fieldStops } from "../domain/TaskLine";
+import { wholeTaskOf } from "../domain/wholeTask";
 import * as projectWrites from "../domain/ProjectWrites";
 import { cleanProjectName, namesProject, uniqueNames } from "../domain/Project";
 import type { TreePlace } from "../domain/ProjectTree";
@@ -421,7 +422,7 @@ export class TaskRules {
 			if (projectWrites.isFolder(doc, to)) return doc;
 			const changed = new Map<string, { entry: TaskEntry; projects: readonly string[] }>();
 			for (const card of cards) {
-				const entry = projectWrites.projectHolder(doc, this.entryOf(doc, card.key));
+				const entry = wholeTaskOf(doc, this.entryOf(doc, card.key));
 				const projects = changed.get(entry.id)?.projects ?? entry.task.projects;
 				changed.set(entry.id, { entry, projects: projectWrites.swappedProjects(projects, card.from, to) });
 			}
@@ -473,7 +474,7 @@ export class TaskRules {
 	/** The top tasks the keys name, each once. */
 	private holders(doc: TaskDocument, keys: readonly TaskKey[]): TaskEntry[] {
 		const seen = new Set<string>();
-		return keys.map((key) => projectWrites.projectHolder(doc, this.entryOf(doc, key))).filter((entry) => !seen.has(entry.id) && (seen.add(entry.id), true));
+		return keys.map((key) => wholeTaskOf(doc, this.entryOf(doc, key))).filter((entry) => !seen.has(entry.id) && (seen.add(entry.id), true));
 	}
 
 	setReminder(key: TaskKey, reminder: ReminderKind): Operation {
@@ -684,7 +685,7 @@ export class TaskRules {
 				return ops.reorder(doc, entry, change.group, first);
 			case "swapProject": {
 				if (projectWrites.isFolder(doc, change.to)) return doc;
-				const holder = projectWrites.projectHolder(doc, entry);
+				const holder = wholeTaskOf(doc, entry);
 				return doc.replace(holder, { ...holder.task, projects: projectWrites.swappedProjects(holder.task.projects, change.from, change.to) });
 			}
 			case "dueDate":

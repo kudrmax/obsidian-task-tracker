@@ -1196,8 +1196,8 @@
     /** The project renamed; a blank name, or one another project has, leaves the tree as it is. */
     renamed(from, to) {
       const found = this.find(from);
-      const taken = this.find(to);
-      if (!found || taken && taken.node !== found.node) return this;
+      const taken2 = this.find(to);
+      if (!found || taken2 && taken2.node !== found.node) return this;
       return new _ProjectTree(mapped(this.roots, found.node.name, (node) => ({ ...node, name: to })));
     }
     /** The note attached to a project (its link), or taken off with null. */
@@ -2130,8 +2130,29 @@
     const swapped = projects.flatMap((p, i) => i !== at ? [p] : to === null || has ? [] : [to]);
     return uniqueNames(swapped);
   }
-  function projectHolder(doc, entry) {
+
+  // core/domain/wholeTask.ts
+  function wholeTaskOf(doc, entry) {
     return entry.path.length === 0 ? entry : doc.find(entry.section, entry.index, []);
+  }
+  function keepsRepeat(entry) {
+    return entry.path.length === 0;
+  }
+  function keepsDecideLater(entry) {
+    const { task, path, group } = entry;
+    return path.length === 0 && group === null && isOpen(task.status) && task.dueDate !== null && task.slot === null && task.repeat === null;
+  }
+  function taken(entry) {
+    const repeat = entry.task.repeat !== null && !keepsRepeat(entry);
+    const decideLater = entry.task.decideLater !== null && !keepsDecideLater(entry);
+    return repeat || decideLater ? { ...repeat && { repeat: null }, ...decideLater && { decideLater: null } } : null;
+  }
+  function wholeTaskFieldsOnly(doc) {
+    const changes = flatten(doc.allTasks()).flatMap((entry) => {
+      const fields = taken(entry);
+      return fields ? [[entry, { ...entry.task, ...fields }]] : [];
+    });
+    return changes.length === 0 ? doc : doc.replaceAll(changes);
   }
 
   // core/domain/operations.ts
@@ -2191,7 +2212,8 @@
     return Repeat.of(Repeat.anchored(rule, date));
   }
   function setRepeat(doc, entry, rule, today, boundary = DayBoundary.MIDNIGHT) {
-    return doc.replace(entry, repeated(entry.task, rule, today, boundary));
+    const whole = wholeTaskOf(doc, entry);
+    return doc.replace(whole, repeated(whole.task, rule, today, boundary));
   }
   function repeated(task, rule, today, boundary) {
     if (rule === null) return { ...task, repeat: null };
@@ -2346,7 +2368,7 @@
       const { text, ...marks } = typed(draft.text, draft.labels ?? []);
       return doc.insert(section, "end", withDraftRepeat(newTask(text, { dueDate, slot: unsorted ? null : slot ?? null, ...marks, projects: draftProjects(doc, draft, []) ?? [] }), draft, today, boundary));
     }
-    if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today, boundary);
+    if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today);
     const same = samePlacement(placementOfEntry(entry, today), draft.placement);
     const changed3 = { ...entry.task, ...draftMarks(entry.task, draft), ...same ? {} : { dueDate }, ...unsorted ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
     const edited = doc.replace(entry, withDraftRepeat(changed3, draft, today, boundary));
@@ -2359,10 +2381,10 @@
     const edited = doc.replace(entry, { ...entry.task, dueDate, ...isUndated(section) ? { slot: null } : {} });
     return entry.section === section ? edited : edited.moveEntry(sameEntryIn(edited, entry), section, "end");
   }
-  function placeSubtask(doc, entry, draft, today, boundary) {
+  function placeSubtask(doc, entry, draft, today) {
     const current = placementOfEntry(entry, today);
     const dueDate = samePlacement(current, draft.placement) ? entry.task.dueDate : subtaskDueDate(draft.placement, current, today);
-    return doc.replace(entry, withDraftRepeat({ ...entry.task, ...draftMarks(entry.task, draft), dueDate }, draft, today, boundary));
+    return doc.replace(entry, { ...entry.task, ...draftMarks(entry.task, draft), dueDate });
   }
   function typed(text, labels) {
     return { text: taskTitle(text), labels };
@@ -2434,7 +2456,7 @@
         return intoUnfolded(
           doc,
           place.parent,
-          (d, same) => d.insertUnder(same(place.parent), withRepeat(newTask(text, marks), repeat, today, boundary), place.before && same(place.before))
+          (d, same) => d.insertUnder(same(place.parent), newTask(text, marks), place.before && same(place.before))
         );
       case "slot": {
         const made = createInSlot(doc, place.slot, text, { ...marks, projects }, today, boundary);
@@ -2510,7 +2532,7 @@
   }
   function recurClosed(doc, today, boundary) {
     for (; ; ) {
-      const entry = GROUPED_LISTS.flatMap((s) => flatten(doc.tasks(s))).find(closedWithRepeat);
+      const entry = GROUPED_LISTS.flatMap((s) => doc.tasks(s)).find(closedWithRepeat);
       if (!entry || !doc.hasSection(doc.datedSoon(entry.section))) return doc;
       const { task } = entry;
       const copy = newTask(task.text, {
@@ -2665,8 +2687,12 @@
     if (empty.length === 0) return doc;
     return doc.replaceAll(empty.map((e) => [e, { ...e.task, collapsed: false }]));
   }
+  function wholeTaskFields(doc) {
+    return untilSettled(doc, wholeTaskFieldsOnly);
+  }
   function normalize(doc, today, boundary = DayBoundary.MIDNIGHT, presets = []) {
-    const listed2 = dueToNow(aboveIntoNear(datedOutOfUndated(closedToDone(recurClosed(pastDatesToToday(erasePastSlots(doc, today, boundary), today), today, boundary))), presets), today, boundary, presets);
+    const present = pastDatesToToday(erasePastSlots(wholeTaskFields(doc), today, boundary), today);
+    const listed2 = dueToNow(aboveIntoNear(datedOutOfUndated(closedToDone(recurClosed(present, today, boundary))), presets), today, boundary, presets);
     const result = unfoldEmpty(normalizeGroups(listed2, today)).spacedHeadings();
     if (result === doc) return doc;
     return result.serialize() === doc.serialize() ? doc : result;
@@ -7273,8 +7299,8 @@ ${key.title}`.toLowerCase();
       const name = labelNameOf(title);
       if (name === "") return "A label needs a name";
       if (!usableLabelName(name)) return "A label's name can't have #";
-      const taken = this.settings.labels.find((label, i) => i !== index && label.name === name);
-      return taken ? `${title.trim()} already names a label` : null;
+      const taken2 = this.settings.labels.find((label, i) => i !== index && label.name === name);
+      return taken2 ? `${title.trim()} already names a label` : null;
     }
     async renameLabel(index, title) {
       const from = this.settings.labels[index]?.name;
@@ -8526,7 +8552,7 @@ ${key.title}`.toLowerCase();
         if (isFolder(doc, to)) return doc;
         const changed3 = /* @__PURE__ */ new Map();
         for (const card of cards) {
-          const entry = projectHolder(doc, this.entryOf(doc, card.key));
+          const entry = wholeTaskOf(doc, this.entryOf(doc, card.key));
           const projects = changed3.get(entry.id)?.projects ?? entry.task.projects;
           changed3.set(entry.id, { entry, projects: swappedProjects(projects, card.from, to) });
         }
@@ -8569,7 +8595,7 @@ ${key.title}`.toLowerCase();
     /** The top tasks the keys name, each once. */
     holders(doc, keys) {
       const seen = /* @__PURE__ */ new Set();
-      return keys.map((key) => projectHolder(doc, this.entryOf(doc, key))).filter((entry) => !seen.has(entry.id) && (seen.add(entry.id), true));
+      return keys.map((key) => wholeTaskOf(doc, this.entryOf(doc, key))).filter((entry) => !seen.has(entry.id) && (seen.add(entry.id), true));
     }
     setReminder(key, reminder) {
       return (doc) => setReminder(doc, this.entryOf(doc, key), reminder);
@@ -8747,7 +8773,7 @@ ${key.title}`.toLowerCase();
           return reorder(doc, entry, change.group, first);
         case "swapProject": {
           if (isFolder(doc, change.to)) return doc;
-          const holder = projectHolder(doc, entry);
+          const holder = wholeTaskOf(doc, entry);
           return doc.replace(holder, { ...holder.task, projects: swappedProjects(holder.task.projects, change.from, change.to) });
         }
         case "dueDate":

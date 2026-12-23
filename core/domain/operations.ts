@@ -11,6 +11,7 @@ import { isFolder } from "./ProjectWrites";
 import { Repeat, type RepeatRule } from "./Repeat";
 import { closedOnFor, DEFAULT_REMINDER, isOpen, isSoon, STATUS_CHARS, type GroupName, type LocalDate, type ReminderKind, type SectionKey, type Slot, type Task, type TaskStatus } from "./Task";
 import { taskTitle } from "./TaskTitle";
+import { wholeTaskOf } from "./wholeTask";
 import { type InsertPosition, type TaskDocument, type TaskEntry, type TaskGroup, ungroupedIndex } from "./TaskDocument";
 
 const HOUR_MINUTES = 60;
@@ -104,9 +105,11 @@ function anchoredRepeat(rule: RepeatRule, date: LocalDate): Repeat {
 /**
  * Spec §3.5: sets or replaces the rule; a schedule on an undated task gives it `first(today)` and anchors there; on a dated
  * task anchors at its due date, else its slot's day. After done leaves an undated task without a date. Null takes the rule away.
+ * A subtask's is set on its whole task.
  */
 export function setRepeat(doc: TaskDocument, entry: TaskEntry, rule: RepeatRule | null, today: LocalDate, boundary = DayBoundary.MIDNIGHT): TaskDocument {
-	return doc.replace(entry, repeated(entry.task, rule, today, boundary));
+	const whole = wholeTaskOf(doc, entry);
+	return doc.replace(whole, repeated(whole.task, rule, today, boundary));
 }
 
 /** The task with the rule set as `setRepeat` sets it. */
@@ -352,7 +355,7 @@ export function placeTask(doc: TaskDocument, entry: TaskEntry | null, draft: Tas
 		const { text, ...marks } = typed(draft.text, draft.labels ?? []);
 		return doc.insert(section, "end", withDraftRepeat(newTask(text, { dueDate, slot: unsorted ? null : (slot ?? null), ...marks, projects: draftProjects(doc, draft, []) ?? [] }), draft, today, boundary));
 	}
-	if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today, boundary);
+	if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today);
 	const same = samePlacement(placementOfEntry(entry, today), draft.placement);
 	const changed = { ...entry.task, ...draftMarks(entry.task, draft), ...(same ? {} : { dueDate }), ...(unsorted ? { slot: null } : {}), ...(draftProjects(doc, draft, entry.task.projects) !== undefined && { projects: draftProjects(doc, draft, entry.task.projects)! }) };
 	const edited = doc.replace(entry, withDraftRepeat(changed, draft, today, boundary));
@@ -371,11 +374,11 @@ export function sendTo(doc: TaskDocument, entry: TaskEntry, placement: Placement
 	return entry.section === section ? edited : edited.moveEntry(sameEntryIn(edited, entry), section, "end");
 }
 
-/** A subtask stays under its task: another placement only gives it a due date of its own, or takes it away. */
-function placeSubtask(doc: TaskDocument, entry: TaskEntry, draft: TaskDraft, today: LocalDate, boundary: DayBoundary): TaskDocument {
+/** A subtask stays under its task: another placement only gives it a due date of its own, or takes it away. The draft's repeat is not a subtask's to take. */
+function placeSubtask(doc: TaskDocument, entry: TaskEntry, draft: TaskDraft, today: LocalDate): TaskDocument {
 	const current = placementOfEntry(entry, today);
 	const dueDate = samePlacement(current, draft.placement) ? entry.task.dueDate : subtaskDueDate(draft.placement, current, today);
-	return doc.replace(entry, withDraftRepeat({ ...entry.task, ...draftMarks(entry.task, draft), dueDate }, draft, today, boundary));
+	return doc.replace(entry, { ...entry.task, ...draftMarks(entry.task, draft), dueDate });
 }
 
 /** What a title typed is written with: its labels. */
@@ -497,7 +500,7 @@ export type CreatePlace =
 	| { kind: "slot"; slot: Slot };
 
 /**
- * A new task at `place`; `repeat` is set as `setRepeat` sets it, on a task or a subtask; a slot takes none. `own`, the task's projects whatever the place's; a subtask takes none.
+ * A new task at `place`; `repeat` is set as `setRepeat` sets it on a task of its own; a subtask takes none. `own`, the task's projects whatever the place's; a subtask takes none.
  */
 export function createInPlace(doc: TaskDocument, typedText: string, place: CreatePlace, today: LocalDate, boundary: DayBoundary, repeat?: RepeatRule | null, labels: readonly string[] = [], own?: readonly string[]): TaskDocument {
 	const { text, ...marks } = typed(typedText, labels);
@@ -505,7 +508,7 @@ export function createInPlace(doc: TaskDocument, typedText: string, place: Creat
 	switch (place.kind) {
 		case "subtask":
 			return intoUnfolded(doc, place.parent, (d, same) =>
-				d.insertUnder(same(place.parent), withRepeat(newTask(text, marks), repeat, today, boundary), place.before && same(place.before)),
+				d.insertUnder(same(place.parent), newTask(text, marks), place.before && same(place.before)),
 			);
 		case "slot": {
 			const made = createInSlot(doc, place.slot, text, { ...marks, projects }, today, boundary);

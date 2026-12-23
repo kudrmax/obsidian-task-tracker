@@ -64,13 +64,16 @@ describe("repeat: the Repeat page's write, byte for byte", () => {
 		});
 	}
 
-	it("a step repeats as the page lets it: a subtask of an open task", async () => {
+	it("on a step it sets the whole task's repeat, as the page does", async () => {
 		const vault = makeVault({ tasks: WRITE_TASKS });
 		const trip = (await run(vault, ["task", (await refs(vault))["Plan the trip"].ref])).answer.task;
 		const { answer, code } = await run(vault, ["repeat", trip.subtasks[0].ref, "every day"]);
 		expect(code).toBe(0);
-		expect(tasksOf(vault)).toBe(await byCore(async (t, f) => t.setRepeat((await f("Pick dates")).key, rule({}))));
-		expect(answer.items[0].steps[0].after).toMatchObject({ title: "Pick dates", repeat: "Every day" });
+		expect(answer.error).toBeUndefined();
+		expect(tasksOf(vault)).toBe(await byCore(async (t, f) => t.setRepeat((await f("Plan the trip")).key, rule({}))));
+		const whole = (await run(vault, ["task", (await refs(vault))["Plan the trip"].ref])).answer.task;
+		expect(whole).toMatchObject({ title: "Plan the trip", repeat: "Every day" });
+		expect(whole.subtasks[0]).not.toHaveProperty("repeat");
 	});
 });
 

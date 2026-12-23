@@ -179,8 +179,3 @@ export function swappedProjects(projects: readonly string[], from: string | null
 	const swapped = projects.flatMap((p, i) => (i !== at ? [p] : to === null || has ? [] : [to]));
 	return uniqueNames(swapped);
 }
-
-/** The top-level task a project change of `entry` writes: a subtask's projects are its top task's. */
-export function projectHolder(doc: TaskDocument, entry: TaskEntry): TaskEntry {
-	return entry.path.length === 0 ? entry : doc.find(entry.section, entry.index, [])!;
-}
