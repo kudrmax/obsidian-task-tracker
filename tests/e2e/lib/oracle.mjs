@@ -73,7 +73,7 @@ export function tasksOf(text, list) {
 		const m = /^- \[(.)\] (.*)$/.exec(line);
 		if (!m) continue;
 		const fields = m[2];
-		const title = fields.split(/ (?:📅|📌|⏰|🚨|🔕|🔁|🗂️|📁)/u)[0].replace(/^p[12] /, "").replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2").replace(/\[\[([^\]]*)\]\]/g, "$1").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim();
+		const title = fields.split(/ (?:📅|📌|⏰|🚨|🔕|🔁|🗂️|📁|✅|❌)/u)[0].replace(/^p[12] /, "").replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2").replace(/\[\[([^\]]*)\]\]/g, "$1").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim();
 		tasks.push({ title, status: m[1], dated: fields.includes("📅"), timed: /📌|⏰|🚨|🔕/u.test(fields), section });
 	}
 	return tasks;
