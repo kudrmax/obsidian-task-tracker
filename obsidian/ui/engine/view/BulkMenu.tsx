@@ -4,7 +4,7 @@ import type { MenuAction } from "../port";
 import { layerOf, useScreen, useScreenApi } from "../store";
 import { useHost } from "./host";
 import { ControlCopy } from "./Capsule";
-import { taskGroups } from "./TaskMenu";
+import { hasMonth, taskGroups } from "./TaskMenu";
 
 /**
  * Where the menu for every picked task stands (the design's «Массовые действия», «Выбор задач»): over the circle in the
@@ -46,7 +46,7 @@ export const BulkMenu = memo(function BulkMenu() {
 			placement={by.placement}
 			copy={by.copy ? <ControlCopy of={by.copy} /> : null}
 			label="Picked tasks menu"
-			className={`is-menu is-task is-bulk${shown.page === "picker" ? " is-picker" : ""}`}
+			className={`is-menu is-task is-bulk${hasMonth(shown.page) ? " is-picker" : ""}`}
 		>
 			<div className="tc-menu-title">{model.title}</div>
 			{taskGroups(shown, false, model, steps)}

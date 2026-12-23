@@ -33,6 +33,7 @@ function sharedOf(model: CoreMenuModel<TaskMenuActionId> | CoreMenuModel<BulkAct
 		labels: model.labels.tiles.map(labelTileOf),
 		date: { today, picked: model.dueDate, first, removable: model.removeDue },
 		places: model.places.flatMap((choice) => (choice.kind === "date" ? [] : [{ id: choice.kind as ListPlaceId, title: names(choice.kind), on: choice.on }])),
+		decideLater: model.decideLater && { automatic: model.decideLater.automatic, first: model.decideLater.firstDay },
 		sections: sectionPageOf(model),
 		repeat: repeatPageFor(model.repeatOf.repeatDay, model.repeatOf.repeat),
 		project: projectPageOf(model.project),

@@ -1,6 +1,6 @@
 import { type DayService, type DropColumn, screenListColumn, type EntryList, type EntryState, type LocalDate, type MenuProject, type ProjectsNodeId, type Placement, type QuickEntryView, QuickEntrySession, type ScreenReader, sameRule, type TaskItem, type TaskService, textParts, type WriteLine } from "../../core/application/contracts";
 import type { WriteQueue } from "./WriteQueue";
-import type { CardFace, Destination, EntryBar, EntryCommit, EntryDraft, EntryField, FullEntryAt, ListId, MenuFrom, PlaceId, RenameStart } from "../ui/engine/port";
+import type { CardFace, Destination, EntryBar, EntryCommit, EntryDraft, EntryField, EntryShift, FullEntryAt, ListId, MenuFrom, PlaceId, RenameStart } from "../ui/engine/port";
 import type { ProjectsList } from "./ProjectsList";
 import { ListCards } from "./ListCards";
 import { projectPageOf, repeatPageFor } from "./menuModel";
@@ -99,14 +99,14 @@ export class CoreEntry {
 		return { ...field, at: { ...field.at, under: id } };
 	}
 
-	/** The field a level in or out by the session's own shift (`indent`), as far as its neighbours let it; null where the bar offers no such shift. */
-	shift(field: EntryField, draft: EntryDraft, text: string, by: 1 | -1): EntryField | null {
+	/** The field a level in or out by the session's own shift (`indent`), as far as its neighbours let it, and what is set there; null where the bar offers no such shift. */
+	shift(field: EntryField, draft: EntryDraft, text: string, by: 1 | -1): EntryShift | null {
 		const state = this.follow(field, draft, text);
 		const offered = state.bar.some((group) => group.actions.some((action) => action.id === (by > 0 ? "indent" : "outdent") && !action.disabled));
 		if (!offered) return null;
 		this.session.indent(by);
 		this.field = { ...this.fieldOf(this.session.state, field.at.dayOffset), renaming: field.renaming };
-		return this.field;
+		return { field: this.field, draft: this.draftOf(this.session.state!) };
 	}
 
 	rename(id: string, from: MenuFrom, dayOffset: number): RenameStart {

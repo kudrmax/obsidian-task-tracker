@@ -24,6 +24,10 @@ export interface MockTask {
 	folded?: boolean;
 	/** Its projects, each written `🗂️ Name`. */
 	projects?: string[];
+	/** Put off with Decide later: its last interval in days. */
+	later?: number;
+	/** Its repeat rule as the file has it: `every 2 days`. */
+	repeat?: string;
 	/** How a timed task reminds; none set: Live Activity, as a task first put on a time gets. */
 	reminder?: "live" | "notification" | "alarm" | "none";
 }
@@ -179,7 +183,7 @@ export function fileText(file: MockFile, clock: Date): string {
 		/** The date a slot's start falls on by the clock: past midnight the calendar's next date (docs/plugin/file.md). */
 		const slotDate = (due: string, start: number) => (DAY_START_HOUR * 60 + start >= 24 * 60 ? dateOf(addDays(new Date(`${due}T00:00`), 1)) : due);
 		const slot = (due: string, s: NonNullable<MockTask["slot"]>) => ` 📌 ${slotDate(due, s.start)} ${time(s.start)}${s.end === null ? "" : `-${time(s.end)}`}`;
-		const fields = [t.title, t.due ? ` 📅 ${t.due}` : "", t.slot ? slot(t.due ?? dateOf(day), t.slot) : "", (t.projects ?? []).map((name) => ` 🗂️ ${name}`).join(""), t.folded ? " 📁" : ""].join("");
+		const fields = [t.title, t.later ? ` 🤔 ${t.later}` : "", t.repeat ? ` 🔁 ${t.repeat}` : "", t.due ? ` 📅 ${t.due}` : "", t.slot ? slot(t.due ?? dateOf(day), t.slot) : "", (t.projects ?? []).map((name) => ` 🗂️ ${name}`).join(""), t.folded ? " 📁" : ""].join("");
 		const own = `${"\t".repeat(depth)}- [${t.status}] ${fields}`;
 		const description = t.description ? t.description.split("\n").map((line) => `${"\t".repeat(depth + 1)}- ${line}`) : [];
 		return [own, ...description, ...t.children.flatMap((c) => line(c, depth + 1))];
@@ -301,6 +305,38 @@ export function calendarFile(clock: Date): MockFile {
 		{ id: "ev5", title: "Синк с Олей", start: ahead(465), end: ahead(465) + 30, color: CALENDAR_COLORS.google },
 	].filter((e) => e.end <= DAY);
 	file.allDay = [{ id: "ad1", title: "День рождения Кости", color: CALENDAR_COLORS.green }];
+	return file;
+}
+
+/**
+ * The stand's Decide later step: today's list with a repeating task with a step, one with a step to put it under, a
+ * section Max named the same, and two tasks put off to today, one with steps; two days on, a day with a task of its own
+ * and one put off; three days on, a day with nothing but one put off.
+ */
+export function decideLaterFile(clock: Date): MockFile {
+	const file = oneColumnFile();
+	const day = dayOf(clock);
+	const today = dateOf(day);
+	const plain = (id: string, title: string, due: string | null, more: Partial<MockTask> = {}): MockTask => ({ id, title, status: " ", due, slot: null, description: null, children: [], ...more });
+	file.now = [
+		{
+			id: "q-s1",
+			name: null,
+			tasks: [
+				...["Погладить рубашку", "Сварить суп", "Помыть окна"].map((title, i) => plain(`q${i + 1}`, title, today)),
+				plain("r4", "Тренировка", today, { repeat: "every 2 days", children: [plain("r5", "Собрать сумку", null)] }),
+				plain("r6", "Переезд", today, { children: [plain("r7", "Найти грузчиков", null)] }),
+				plain("q4", "Записать итоги года", today, { later: 7, projects: ["Дом"] }),
+				plain("q5", "Сменить тариф", today, { later: 3, children: [plain("q6", "Сравнить операторов", null), plain("q7", "Позвонить в поддержку", null)] }),
+			],
+		},
+		{ id: "q-s2", name: "Decide later", tasks: [plain("q8", "Выбрать обои", today)] },
+	];
+	file.soon[0].tasks = [
+		plain("r1", "Забрать посылку", dateOf(addDays(day, 2))),
+		plain("r2", "Начать вести блог", dateOf(addDays(day, 2)), { later: 14 }),
+		plain("r3", "Купить гитару", dateOf(addDays(day, 3)), { later: 3 }),
+	];
 	return file;
 }
 

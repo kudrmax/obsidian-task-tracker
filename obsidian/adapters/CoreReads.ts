@@ -97,7 +97,7 @@ export class CoreReads {
 	) {
 		this.drawing = new ScreenDrawing(core.tasks, core.days, core.calendars, core.tasksFile);
 		this.queue = new WriteQueue(core.onError);
-		this.offs = [core.tasks.onChange(() => void this.refresh()), core.tasks.onShownChange((change) => this.settingsChanged(change)), core.days.onDayChange((change) => this.dayChanged(change)), core.undo.onChange(() => this.changed()), core.calendars.onChange(() => this.forgetEvents()), ...(core.more ? [core.more.onChange(() => this.changed())] : [])];
+		this.offs = [core.tasks.onChange(() => void this.refresh()), core.tasks.onShownChange((change) => this.settingsChanged(change)), core.tasks.onNotice((text) => this.tell(text)), core.days.onDayChange((change) => this.dayChanged(change)), core.undo.onChange(() => this.changed()), core.calendars.onChange(() => this.forgetEvents()), ...(core.more ? [core.more.onChange(() => this.changed())] : [])];
 	}
 
 	/** A screen's port in `context`, told of every change from now on. */
@@ -290,6 +290,11 @@ export class CoreReads {
 		this.events.clear();
 		this.asked.clear();
 		this.changed();
+	}
+
+	/** What a write took from a task unasked, said once however many screens show: the first screen that hears it. */
+	private tell(text: string): void {
+		[...this.screens].some((view) => view.told(text));
 	}
 
 	private changed(): void {

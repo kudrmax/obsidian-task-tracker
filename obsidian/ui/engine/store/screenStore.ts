@@ -58,7 +58,7 @@ interface ScreenState {
 	/** Whether Undo has a step to take back and Redo one to do again (the port's answers, read with the data): Undo is dim without one (F267). */
 	readonly canUndo: boolean;
 	readonly canRedo: boolean;
-	/** A notice to show once per `seq` (the port's words): «Can’t undo: the tasks file changed». */
+	/** A notice to show once per `seq` (the port's words): «Can’t undo: the tasks file changed», «Repeat removed». */
 	readonly notice: { readonly text: string; readonly seq: number } | null;
 	/** A task to bring into sight in its list, once per `seq`. */
 	readonly reveal: { readonly id: string; readonly seq: number } | null;
@@ -189,13 +189,14 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 		};
 		const repeat = new MenuRepeat(port, get, write);
 
+		const tell = (text: string) => set({ notice: { text, seq: (get().notice?.seq ?? 0) + 1 } });
 		/** Undo or Redo through the port, one more write; a step the file changed under is refused with the port's notice. */
 		const retrace = (step: "undo" | "redo") => {
 			if (!(step === "undo" ? port.canUndo() : port.canRedo())) return;
 			write(
 				(step === "undo" ? port.undo() : port.redo()).then((outcome: UndoOutcome) => {
 					const text = port.undoNotice(step, outcome);
-					if (text) set({ notice: { text, seq: (get().notice?.seq ?? 0) + 1 } });
+					if (text) tell(text);
 				}),
 			);
 		};
@@ -260,6 +261,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			},
 			start() {
 				const off = port.subscribe(refresh);
+				const offNotice = port.onNotice(tell);
 				const offToday = port.onDayStartMoved(() => get().backToToday());
 				/** Each minute the clock moves and the screen reads again: what rides the now line moves with it, what is over fades. */
 				const tick = () => {
@@ -273,6 +275,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 					if (get().entry) get().commitEntry(get().entryText, false);
 					off();
 					offToday();
+					offNotice();
 					offMinute();
 					get().scrollToward(null);
 					get().layerGone();
