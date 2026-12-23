@@ -493,7 +493,7 @@ describe("the code keeps to the design system", () => {
 	 * names; Obsidian's own body classes apart.
 	 */
 	it("styles no state class the code never writes", () => {
-		const OBSIDIAN = new Set(["is-mobile", "is-phone"]);
+		const OBSIDIAN = new Set(["is-mobile", "is-phone", "is-frameless", "is-hidden-frameless", "is-fullscreen"]);
 		const written = code.files.map(({ text }) => text).join("\n");
 		const named = `${written}\n${new Code(join(__dirname, "..", "core", "application")).files.map(({ text }) => text).join("\n")}`;
 		const read = new Set(sheet.rules.flatMap((d) => [...d.selector.matchAll(/\.((?:is|has)-[\w-]+)/g)].map(([, name]) => name)));

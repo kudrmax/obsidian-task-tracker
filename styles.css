@@ -213,6 +213,12 @@ body {
 	 */
 	--tc-header-room: max(0px, var(--view-top-spacing, 0px));
 	/*
+	 * The strip at the top of a desktop window that drags it, where a press moves the window and never reaches the page:
+	 * Obsidian's row of tabs, and its title bar above the row when it is shown. The header room there (the rules after this block).
+	 */
+	--tc-window-strip: var(--header-height, 0px);
+	--tc-window-strip-titled: calc(var(--titlebar-height, 0px) + var(--header-height, 0px));
+	/*
 	 * Obsidian's desktop status bar lies over the bottom of the window; its height from Obsidian's own measures: the top
 	 * border, the padding above and below, and a text item (word count, backlinks), the small interface type with 3 px above
 	 * and below. It takes room from the view only while it is shown (the rule after this block); on the phone Obsidian hides it.
@@ -823,6 +829,8 @@ body.theme-light {
 
 /* While Obsidian shows its desktop status bar (the view marks the body; it hides it on the phone, and a plugin may hide it), the bottom row stands over it. */
 body:not(.is-mobile).tc-status-bar-shown { --tc-status-room: var(--tc-status-bar); }
+body.is-frameless:not(.is-mobile, .is-fullscreen) { --tc-header-room: var(--tc-window-strip); }
+body.is-frameless:not(.is-mobile, .is-fullscreen, .is-hidden-frameless) { --tc-header-room: var(--tc-window-strip-titled); }
 /* Obsidian marks the body while its keyboard slides; sliding in, it has already said how tall the keyboard will stand. */
 body.is-mobile.keyboard-animating { --tc-keyboard-lift: var(--tc-keyboard-room); }
 /* While a task is typed on the phone our bar stands on the keyboard instead of Obsidian's toolbar, which the field, being an Obsidian editor, would bring. */
@@ -1813,7 +1821,7 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 .tc-menu-over:has(> .tc-menu-subtasks.is-handed) > .tc-lifted, .tc-menu-subtasks.is-handed > :not(:has(> .is-pressed, > .tc-quick-row)) { opacity: 0; pointer-events: none; transition: opacity var(--tc-duration-collapse) var(--tc-ease-out); }
 /* The engine's capsule panels on the desktop: Floating UI sets their left and top (fixed, against the capsule), the design's CSS the rest. */
 .tc-quick-bar.is-desk .tc-quick-panel.is-placed { position: fixed; right: auto; bottom: auto; }
-/* The menu's room: the window less the phone's safe areas (the status bar, the home indicator) and Obsidian's floating chrome (the view header, the navigation), measured by Floating UI; nothing of the menu goes outside it. */
+/* The menu's room: the window less the phone's safe areas (the status bar, the home indicator) and Obsidian's floating chrome (the view header, the navigation) and the strip that drags a desktop window, measured by Floating UI; nothing of the menu goes outside it. */
 .tc-level > .tc-safe-room { position: absolute; top: max(env(safe-area-inset-top), var(--tc-header-room)); right: env(safe-area-inset-right); bottom: max(env(safe-area-inset-bottom), var(--tc-nav-room)); left: env(safe-area-inset-left); visibility: hidden; pointer-events: none; }
 /* A part of the menu too tall for its room scrolls under the finger or the wheel without a scrollbar of its own: the question it asks is brought into sight as it opens. */
 .tc-level.tc-menu-layer .tc-panel { scrollbar-width: none; }

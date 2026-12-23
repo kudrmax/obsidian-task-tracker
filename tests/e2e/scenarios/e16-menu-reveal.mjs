@@ -5,12 +5,13 @@ import { menuNow, standsOver } from "../lib/menu.mjs";
  * its column's sight, tapped, is scrolled into it first, and the copy stands over the whole of it; on the phone the menu
  * keeps out of the safe areas (the status bar, the home indicator), set here as an iPhone's by the browser's override, and out
  * of Obsidian's floating view header and navigation (#104), whose heights Obsidian publishes as --view-top-spacing and
- * --view-bottom-spacing.
+ * --view-bottom-spacing. On the desktop it keeps under the strip at the window's top that drags the window: a press on the
+ * copy there moved the window instead of selecting the title (Max, 2026-12-23, #69 again).
  */
 export default {
 	name: "e16-menu-reveal",
 	features: ["E4: the menu over a card partly out of sight, and inside the phone's safe areas"],
-	cases: ["list", "calendar", "safe areas"],
+	cases: ["list", "calendar", "safe areas", "window strip"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		if (item === "list") {
@@ -64,6 +65,27 @@ export default {
 			await t.shot("safe-areas");
 			await t.cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, bottom: 0, left: 0, right: 0 } }).catch(() => undefined);
 			await t.cdp.eval(`(() => { document.body.style.removeProperty("--view-top-spacing"); return 1; })()`);
+		}
+		if (item === "window strip" && t.platform !== "phone") {
+			const strip = 40;
+			/** A window lower than the menu is tall, so the block reaches its top. */
+			await t.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 560, deviceScaleFactor: 1, mobile: false });
+			await t.cdp.eval(`(() => { document.body.classList.add("is-frameless", "is-hidden-frameless"); document.body.style.setProperty("--header-height", "${strip}px"); return 1; })()`);
+			await t.setStop("inbox");
+			/** The lowest card wholly in sight: its menu has the least room under it, so the block goes as high as it may. */
+			const low = await t.cdp.eval(`(() => { const s = document.querySelector('[data-list="inbox"]'); const box = s.getBoundingClientRect(); const r = [...s.querySelectorAll(".tc-card[data-id]")].map((c) => c.getBoundingClientRect()).filter((r) => r.bottom < Math.min(box.bottom, innerHeight)).at(-1); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+			await tap(low);
+			await t.sleep(850);
+			const menu = await menuNow(t);
+			t.expect(menu && Math.abs(menu.copy.top - (strip + 10)) <= 1, `a tall menu's copy stands right under the strip that drags the window (${strip} px), 10 px in: ${JSON.stringify(menu?.copy)}`);
+			const text = await t.cdp.eval(`(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector(".tc-lifted .tc-card-title")); const b = r.getBoundingClientRect(); return { left: b.left, right: b.right, y: b.top + b.height / 2 }; })()`);
+			await t.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: text.left + 1, y: text.y, button: "left", clickCount: 1 });
+			await t.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: text.right + 4, y: text.y, button: "left", buttons: 1 });
+			await t.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: text.right + 4, y: text.y, button: "left", clickCount: 1 });
+			const picked = await t.cdp.eval("getSelection().toString()");
+			t.expect(picked.length > 0 && menu.copyText.includes(picked), `the mouse selects the title there: «${picked}»`);
+			await t.cdp.eval(`(() => { document.body.classList.remove("is-frameless", "is-hidden-frameless"); document.body.style.removeProperty("--header-height"); return 1; })()`);
+			await t.cdp.send("Emulation.clearDeviceMetricsOverride");
 		}
 	},
 };
