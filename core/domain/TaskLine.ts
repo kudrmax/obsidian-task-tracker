@@ -221,6 +221,21 @@ function readTaskLine(line: string, markers: Markers): ParsedTaskLine | null {
 	};
 }
 
+/** An emoji's variation selector: it draws nothing, and a mark with it after is no field's mark. */
+const PLAIN_EMOJI = "\uFE0F";
+const typedMarks = new WeakMap<Markers, RegExp>();
+
+/**
+ * The title as the line holds it: «🤔 3» in it, which would be read as the Decide later field, stays text, drawn just as
+ * typed. Every line is written through here, so no title, typed or pasted, puts a task off or loses its end.
+ */
+function titleOnLine(text: string, markers: Markers): string {
+	if (!markers.decideLater || !text.includes(markers.decideLater)) return text;
+	let field = typedMarks.get(markers);
+	if (!field) typedMarks.set(markers, (field = new RegExp(`(?:^|\\s)${decideLaterField(markers.decideLater, plainMarks(markers))}`, "gu")));
+	return text.replace(field, `$&${PLAIN_EMOJI}`);
+}
+
 const stopsOf = new WeakMap<Markers, readonly string[]>();
 
 /** The marks of the fields a project's name runs up to, as patterns: Decide later's only where it is a field. */
@@ -231,11 +246,20 @@ export function fieldStops(markers: Markers): readonly string[] {
 }
 
 function stopPatterns(markers: Markers): readonly string[] {
-	const marks = [markers.dueDate, markers.slot, markers.alarmSlot, markers.liveSlot, markers.silentSlot, markers.repeat, markers.collapsed, CLOSED_MARKS.done, CLOSED_MARKS.cancelled].flatMap((mark) => (mark ? [escapeRegExp(mark)] : []));
-	if (!markers.decideLater) return marks;
-	const mark = escapeRegExp(markers.decideLater);
+	const marks = plainMarks(markers);
+	return markers.decideLater ? [...marks, decideLaterField(markers.decideLater, marks)] : marks;
+}
+
+/** The marks that end a name wherever they stand as a word. */
+function plainMarks(markers: Markers): readonly string[] {
+	return [markers.dueDate, markers.slot, markers.alarmSlot, markers.liveSlot, markers.silentSlot, markers.repeat, markers.collapsed, CLOSED_MARKS.done, CLOSED_MARKS.cancelled].flatMap((mark) => (mark ? [escapeRegExp(mark)] : []));
+}
+
+/** Decide later's mark where it is a field: before a positive whole number with nothing but fields and tags after it. */
+function decideLaterField(marker: string, marks: readonly string[]): string {
+	const mark = escapeRegExp(marker);
 	const next = `(?:(?:${[PROJECT_MARK, ...marks, mark].join("|")})(?=\\s|$)|#\\S)`;
-	return [...marks, `${mark}(?=\\s+${POSITIVE_WHOLE}(?:\\s*$|\\s+${next}))`];
+	return `${mark}(?=\\s+${POSITIVE_WHOLE}(?:\\s*$|\\s+${next}))`;
 }
 
 /**
@@ -244,7 +268,7 @@ function stopPatterns(markers: Markers): readonly string[] {
  */
 export function formatTaskLine(parsed: ParsedTaskLine, markers: Markers): string {
 	const { indent, bullet, task } = parsed;
-	let line = `${indent}${bullet} [${task.statusChar}] ${task.text}`;
+	let line = `${indent}${bullet} [${task.statusChar}] ${titleOnLine(task.text, markers)}`;
 	if (task.decideLater !== null && markers.decideLater) line += ` ${markers.decideLater} ${task.decideLater}`;
 	line += projectFields(task.projects);
 	if (task.labels.length > 0 && markers.labelTag) line += labelTags(markers.labelTag, task.labels);

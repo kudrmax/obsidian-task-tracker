@@ -1281,6 +1281,14 @@ function readTaskLine(line, markers) {
     task: { status: statusOf(statusChar), statusChar, ...fields, labels: tagged.labels, projects: named.projects, children: [] }
   };
 }
+var PLAIN_EMOJI = "️";
+var typedMarks = /* @__PURE__ */ new WeakMap();
+function titleOnLine(text, markers) {
+  if (!markers.decideLater || !text.includes(markers.decideLater)) return text;
+  let field = typedMarks.get(markers);
+  if (!field) typedMarks.set(markers, field = new RegExp(`(?:^|\\s)${decideLaterField(markers.decideLater, plainMarks(markers))}`, "gu"));
+  return text.replace(field, `$&${PLAIN_EMOJI}`);
+}
 var stopsOf = /* @__PURE__ */ new WeakMap();
 function fieldStops(markers) {
   let stops = stopsOf.get(markers);
@@ -1288,15 +1296,20 @@ function fieldStops(markers) {
   return stops;
 }
 function stopPatterns(markers) {
-  const marks = [markers.dueDate, markers.slot, markers.alarmSlot, markers.liveSlot, markers.silentSlot, markers.repeat, markers.collapsed, CLOSED_MARKS.done, CLOSED_MARKS.cancelled].flatMap((mark2) => mark2 ? [escapeRegExp2(mark2)] : []);
-  if (!markers.decideLater) return marks;
-  const mark = escapeRegExp2(markers.decideLater);
+  const marks = plainMarks(markers);
+  return markers.decideLater ? [...marks, decideLaterField(markers.decideLater, marks)] : marks;
+}
+function plainMarks(markers) {
+  return [markers.dueDate, markers.slot, markers.alarmSlot, markers.liveSlot, markers.silentSlot, markers.repeat, markers.collapsed, CLOSED_MARKS.done, CLOSED_MARKS.cancelled].flatMap((mark) => mark ? [escapeRegExp2(mark)] : []);
+}
+function decideLaterField(marker, marks) {
+  const mark = escapeRegExp2(marker);
   const next = `(?:(?:${[PROJECT_MARK, ...marks, mark].join("|")})(?=\\s|$)|#\\S)`;
-  return [...marks, `${mark}(?=\\s+${POSITIVE_WHOLE}(?:\\s*$|\\s+${next}))`];
+  return `${mark}(?=\\s+${POSITIVE_WHOLE}(?:\\s*$|\\s+${next}))`;
 }
 function formatTaskLine(parsed, markers) {
   const { indent, bullet, task } = parsed;
-  let line = `${indent}${bullet} [${task.statusChar}] ${task.text}`;
+  let line = `${indent}${bullet} [${task.statusChar}] ${titleOnLine(task.text, markers)}`;
   if (task.decideLater !== null && markers.decideLater) line += ` ${markers.decideLater} ${task.decideLater}`;
   line += projectFields(task.projects);
   if (task.labels.length > 0 && markers.labelTag) line += labelTags(markers.labelTag, task.labels);

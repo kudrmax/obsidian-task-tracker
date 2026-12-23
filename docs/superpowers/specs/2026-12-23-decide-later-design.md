@@ -269,6 +269,8 @@ calls.
 43. **frontend:** A line turned into a subtask while the Repeat panel is open closes the panel; its rule does not come back when the line is moved out again.
 44. **frontend:** A section dragged below everything goes last of the sections, above Decide later. The new section's name field stands there too.
 45. **frontend:** The empty state of 15 is the list's own: nothing on an unfiltered day, the «No tasks» plate under a filter.
+46. **backend:** `🤔` without a number ends no project name: the name stops at `🤔 N` only where that is a field (a positive whole number of at most 15 digits, then the end, another field or a tag). The marker written several times on one line is one field, the last.
+47. **backend:** `🤔 N` typed in the plugin as a title stays the title. The other markers give no usable precedent: the plugin's field checks none of them, so a typed `📅 2026-12-30` becomes the date and a typed `📁` is erased. This corrects 19, whose refusal exists only in the agent's program. A line is written with an invisible variation selector (U+FE0F) after such a `🤔`, in the one place that writes lines, so it looks as typed, puts nothing off and loses nothing.
 
 ## Build order
 
