@@ -112,10 +112,10 @@ describe("history", () => {
 		expect((await run(vault, ["review", "--days", "0"], NOW)).answer.error.code).toBe("badArgument");
 	});
 
-	it("review: Soon's tasks unchanged since before the window are stuck, longest first; a day moved further is put off", { timeout: MS }, async () => {
+	it("review: Soon's tasks unchanged since before the window are stuck, longest first, never one waiting in Decide later; a day moved further is postponed", { timeout: MS }, async () => {
 		const vault = makeVault({ tasks: "" });
 		git(vault, ["init", "-q"]);
-		const soon = (...tasks: string[]) => file("## Inbox", "", "## Now", "", "## Soon", "", ...tasks, "", "## Backlog", "", "## Done", "");
+		const soon = (...tasks: string[]) => file("## Inbox", "", "## Now", "", "## Soon", "", ...tasks, "- [ ] Put off 🤔 60 📅 2026-12-10", "", "## Backlog", "", "## Done", "");
 		for (const [when, text] of [
 			[new Date(2026, 9, 20, 12), soon("- [ ] Learn Spanish", "- [ ] Sell the sofa", "- [ ] Book dentist 📅 2026-11-20")],
 			[new Date(2026, 10, 1, 12), soon("- [ ] Learn Spanish", "- [ ] Sell the old sofa", "- [ ] Book dentist 📅 2026-11-20")],

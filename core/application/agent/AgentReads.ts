@@ -14,6 +14,7 @@ import {
 	repeatSentence,
 	type ScreenSettingsStore,
 	type SectionKey,
+	type ListGroup,
 	type TaskItem,
 	type TaskService,
 	type TaskStatus,
@@ -646,9 +647,12 @@ export class AgentReads {
 		return { list, parts };
 	}
 
-	private async sections(groups: readonly { readonly name: string | null; readonly items: readonly TaskItem[] }[]): Promise<WireSection[]> {
+	private async sections(groups: readonly ListGroup[]): Promise<WireSection[]> {
 		const sections: WireSection[] = [];
-		for (const group of groups) sections.push({ name: group.name, tasks: await this.placed(group.items) });
+		for (const group of groups) {
+			const tasks = await this.placed(group.items);
+			sections.push(group.kind === "decideLater" ? { name: group.title, decideLater: true, tasks } : { name: group.name, tasks });
+		}
 		return sections;
 	}
 
@@ -721,6 +725,7 @@ export class AgentReads {
 			section: top ? item.group : null,
 			labels: item.labels.map((label) => labelTitle(label.name)),
 			repeat: mapNull(item.repeat, repeatSentence),
+			decideLater: item.decideLater,
 			description: item.description,
 			trace: mapNull(this.s.traceOf(item.description), (trace) => trace),
 			descHash: descHash(item.description ?? undefined),
@@ -881,7 +886,7 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 		answers:
 			"the opening read of a conversation in one answer, fast (no git): date and now (the plugin's day and the moment), today (as today --brief), all (as all --brief), near: dates (today, tomorrow, the day after) and tasks, every open task dated on one of them or in Today's list, each whole as task <ref> gives it, its full description and every step included (no task call needed before a first reply); memory: Jarvis's files in the vault's Jarvis/ as text, folder (false: no Jarvis/ yet, the first run), profile, now, archive (null when missing), log (the newest file of Jarvis/log/: name and text; null without one), earlierLogs (the other logs of the 14 days before date, newest first); done: null with doneLeftOut saying why (the closed tasks' dates come from git); --done: done as done --since -14 --limit 200 answers it (reads git, about a second or more). Writes nothing",
 	},
-	{ command: "today", answers: "the day as Max sees it at Now–calendar: the day's list in its sections, the timeline, the day's meetings" },
+	{ command: "today", answers: "the day as Max sees it at Now–calendar: the day's list in its sections (last, decideLater: true, the tasks put off to this day), the timeline, the day's meetings" },
 	{ command: "day <date>", answers: "the same for one day; <date>: YYYY-MM-DD, today, tomorrow, yesterday, +N, -N" },
 	{ command: "week [this | next | <date>] [--days N]", answers: "day for each day: this / next = Monday to Sunday of this / next week (no --days); a date = N days from it (7 by default); nothing = 7 days from today" },
 	{ command: "soon", answers: "the Soon column in its sections; with Soon split in two (Max's setting), parts instead: This month then This week (their names as Max set them), each in its sections" },
@@ -927,7 +932,7 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{
 		command: "nest <ref> <parent-ref> [--before <step-ref>]",
 		answers:
-			"the task, with its subtasks and description, becomes a step of the parent: last, or right before one of the parent's steps (--before); the screen's drag into a card, its check and its write. The core takes the task's own projects off its line (a step's projects are its task's: give a result task its project on add) and opens a folded parent (fold it after, in the same pack, to keep it folded); its date stays on its line. A step put under its own task again is a reorder. Refused (notAllowed) where the screen refuses: under itself or its own step, a closed task, a task on a time (time <ref> none first), a parent in Inbox or Backlog for a dated task, a closed parent. The answer carries the parent after it (parent) and effects: projectsRemoved, parentUnfolded",
+			"the task, with its subtasks and description, becomes a step of the parent: last, or right before one of the parent's steps (--before); the screen's drag into a card, its check and its write. The core takes the task's own projects off its line (a step's projects are its task's: give a result task its project on add) and opens a folded parent (fold it after, in the same pack, to keep it folded); its date stays on its line. A step put under its own task again is a reorder. Refused (notAllowed) where the screen refuses: under itself or its own step, a closed task, a task on a time (time <ref> none first), a parent in Inbox or Backlog for a dated task, a closed parent. The answer carries the parent after it (parent) and effects: projectsRemoved, parentUnfolded, repeatRemoved (a step has no repeat of its own)",
 	},
 	{
 		command: "lift <step-ref> <place> [--section <name>]",
@@ -937,7 +942,12 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{
 		command: "repeat <ref> <rule> / repeat <ref> none",
 		answers:
-			"the task menu's Repeat page: the task repeats by the rule (set or replaced), or no more; a step repeats as a task does, a closed task not (notAllowed). The rule in the product's words: every day, every 3 days, every week, every week on Mon, Wed, every 2 weeks on Mon, Fri, every month, every month on the 5th, every 2 months on the 5th, every 3 days when done (after done: counted from the day it is done), daily, weekly, monthly, or as a task's repeat is answered (On the 5th, Every 3 weeks after done); a week or a month without its days takes the task's day's. The core anchors it at the task's day and dates an undated task to its first day. In a pack: { do: repeat, task, rule }, rule null to take it off. The answer's after.repeat says the rule; anything else is badArgument listing the forms",
+			"the task menu's Repeat page: the task repeats by the rule (set or replaced), or no more; only a whole task repeats: on a step the rule is written to the task it belongs to, which the answer is then about (before, after, effects.wholeTask its title); a closed task doesn't repeat (notAllowed). The rule in the product's words: every day, every 3 days, every week, every week on Mon, Wed, every 2 weeks on Mon, Fri, every month, every month on the 5th, every 2 months on the 5th, every 3 days when done (after done: counted from the day it is done), daily, weekly, monthly, or as a task's repeat is answered (On the 5th, Every 3 weeks after done); a week or a month without its days takes the task's day's. The core anchors it at the task's day and dates an undated task to its first day. In a pack: { do: repeat, task, rule }, rule null to take it off. The answer's after.repeat says the rule; anything else is badArgument listing the forms",
+	},
+	{
+		command: "decide-later <ref> [<day>]",
+		answers:
+			"the task menu's Decide later: a task Max can't decide about now is put off, out of sight until its day, then stands in that day's Decide later section, last. Without a day the core picks it: about 3 days away, then 7, then 14 (from the task's last interval), a little chance in each run, so a dry run's day is not the real run's; <day>: tomorrow or later, that very day. The whole task goes, a step named or not (effects.wholeTask); its time and section are left. Any move, time, section or date set ends it. Refused (notAllowed): a closed or a repeating task. In a pack: { do: decide-later, task, to? }",
 	},
 	{ command: "apply <file | -> [--skip-stale]", answers: "a pack: { steps: [ { do, task?, item?, as?, …the command's options by name } ] }, all written at once or not at all, one undo step; --skip-stale leaves out the items whose task changed since the read" },
 	{ command: "undo <pack>", answers: "takes back that pack (the id a write answered), whatever came since kept; undoConflict when its lines changed since: nothing written" },
@@ -984,6 +994,7 @@ const HELP_NOTES: readonly string[] = [
 	"date is the day the task stands on: its slot's day, else today for Now, else its due date; due is its due date, only when it differs. A date is a plan, not a deadline: nothing is overdue.",
 	"A task with a due date and a slot on another day shows on both days, as the screen shows it: in the due day's list and on the slot day's timeline (date is the slot's day in both), so week lists it twice.",
 	"time.startsAt is the full moment: a day runs from dayStart to dayStart next morning, so a slot after midnight belongs to the night before. time.passed: the task rides the now line (an open task of today whose start has passed).",
+	"decideLater on a task: Max put the decision about it off, the last interval in days; it waits for its day and is seen there in the section Decide later. The days it waits or stands there are not carried or postponed in the history and the review.",
 	"A folded task (collapsed) shows its nextStep on its card and its timeline block, the task's own title small above it; Done closes the step. subtasks lists the open subtasks, the step marked next.",
 	"With Soon split in two, every task lying in Soon has part: This month (later, the left column) or This week (sooner, the right one), a dated one too; a task the plugin dates into Soon goes to This week unless it is in This month.",
 	"A ref names a task by its line, its section and its parents' lines: it survives other tasks' changes and goes stale when its own task (or a parent) changed: read again.",

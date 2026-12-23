@@ -150,6 +150,7 @@ describe("what the skill tells the program", () => {
 		const kept = (program(vault, "meta", "set", dentist, "--minutes", "10", "--by", "max"), program(vault, "meta", "set", dentist, "--minutes", "30"));
 		program(vault, "meta", "set", ref("Страховка"), "--minutes", "unknown");
 		const nested = program(vault, "nest", ref("Повесить полку в коридоре"), ref("Разобрать балкон"), "--dry-run");
+		const putOff = program(vault, "decide-later", dentist, "--dry-run");
 		const fields = new Set([
 			...paths(program(vault, "today", "--brief")),
 			...paths(program(vault, "all", "--brief", "--history")),
@@ -161,6 +162,7 @@ describe("what the skill tells the program", () => {
 			...paths(program(vault, "journal")),
 			...paths(kept),
 			...paths(nested),
+			...paths(putOff),
 		]);
 		const errors = unionOf("core/application/agent/agentWire.ts", "AgentErrorCode");
 		const named = [...TEXT.matchAll(/`([a-z]+(?:[A-Z][a-z]+)+|[a-z]+\.[a-zA-Z]+)`/g)].map(([, word]) => word).filter((word) => !/\.(md|json)$/.test(word));

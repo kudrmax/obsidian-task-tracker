@@ -34,6 +34,7 @@ import type {
 	JournalPack,
 	JournalStep,
 	PackRun,
+	StepEffects,
 	TitleMove,
 	WireField,
 	WireItemAnswer,
@@ -42,6 +43,7 @@ import type {
 	WireSkipped,
 	WireStepAnswer,
 	WireUndoAnswer,
+	WriteCommand,
 	WriteOutcome,
 	WriteStep,
 } from "./writeWire";
@@ -80,7 +82,7 @@ const JOURNAL_SHOWN = 10;
 
 const STATUS: Readonly<Record<string, TaskStatus>> = { open: "todo", "in-progress": "inProgress", done: "done", "wont-do": "cancelled" };
 
-const FIELDS: readonly WireField[] = ["title", "status", "place", "date", "due", "time", "section", "part", "labels", "projects", "repeat", "description", "subtasks", "collapsed", "nextStep"];
+const FIELDS: readonly WireField[] = ["title", "status", "place", "date", "due", "time", "section", "part", "labels", "projects", "repeat", "decideLater", "description", "subtasks", "collapsed", "nextStep"];
 
 /** Why the core's `TaskItem.can` (or the task's state) refuses a step, by what refuses it. */
 const NOT_ALLOWED = {
@@ -98,6 +100,7 @@ const NOT_ALLOWED = {
 	nestTakes: "the parent does not take this task, as on the screen: under a task of Inbox or Backlog only a task of Inbox, Backlog or undated Soon; under a closed task none; move the task or the parent first",
 	liftTop: "the task is no step: lift takes a subtask out of its task (a task moves by move)",
 	repeat: "the task is closed: a closed task repeats no more; reopen it first",
+	decideLater: "a closed task is put off no more, and a repeating one comes back by itself: reopen it, or take its repeat off (repeat <ref> none), first",
 	liftTakes: "that list does not take this step, as on the screen: Inbox and Backlog take only a step of a task in Inbox, Backlog or undated Soon; lift it to soon or a day, then move it",
 } as const;
 
@@ -119,6 +122,9 @@ const USE_INSTEAD: Readonly<Record<TypedStructure, string>> = {
 	status: "a status goes by status, never in the text",
 	checkbox: "a checkbox line is a subtask: make it by subtasks (or first-step), never in a description",
 };
+
+/** The writes of the whole task, whichever of its steps they name (Decide later spec, Decisions 9 and 11). */
+const WHOLE_TASK: ReadonlySet<WriteCommand> = new Set(["repeat", "decide-later"]);
 
 /** The rules `repeat` takes, for its refusal. */
 const REPEAT_FORMS = "repeat takes a rule in the product's words: every day, every 3 days, every week (on the task's weekday), every week on Mon, Wed, every 2 weeks on Mon, Fri, every month (on the task's day), every month on the 5th, every 2 months on the 5th, every 3 days when done (or after done: counted from the day it is done), daily, weekly, monthly; none (null in a pack) takes the repeat off";
@@ -392,8 +398,9 @@ export class AgentWrites {
 			const after = await this.wired(id);
 			return { answer: { do: step.do, task: after?.ref ?? "", ...(step.as !== undefined && { as: step.as }), changed: [...FIELDS.filter((f) => after?.[f] !== undefined)], after }, top: false };
 		}
-		const id = idOf(step.task, named.task)!;
-		const item = await this.itemOf({ id });
+		const asked = idOf(step.task, named.task)!;
+		const item = WHOLE_TASK.has(step.do) ? await this.wholeOf(asked) : await this.itemOf({ id: asked });
+		const id = item.id;
 		const before = (await this.s.reads.taskAt(item.key))!;
 		const was = await this.s.text();
 		const parent = step.do === "nest" ? await this.itemOf({ id: idOf(step.under, named.under)! }) : null;
@@ -401,7 +408,8 @@ export class AgentWrites {
 		const after = await this.wired(id);
 		const changed = changedFields(before, after);
 		const moved = changed.length === 0 && (await this.s.text()) !== was;
-		const effects = parent !== null && changed.length > 0 ? this.s.drops.nestEffects(item, parent) : undefined;
+		const nested = parent !== null && changed.length > 0 ? this.s.drops.nestEffects(item, parent) : undefined;
+		const effects: StepEffects | undefined = id === asked ? nested : { wholeTask: item.title };
 		const answer: WireStepAnswer = {
 			do: step.do,
 			task: after?.ref ?? before.ref,
@@ -488,6 +496,8 @@ export class AgentWrites {
 				return this.assign(step, item);
 			case "repeat":
 				return this.repeat(step, item);
+			case "decide-later":
+				return this.decideLater(step, item);
 			case "describe":
 				await this.describe(key, { kind: "own", markdown: this.plain(step.markdown ?? step.text ?? "", "description") });
 				return undefined;
@@ -631,7 +641,7 @@ export class AgentWrites {
 	/**
 	 * The task menu's Repeat page: the rule set or replaced, or taken off (`none`, null), by the very write the page makes
 	 * (`setRepeat`, the rule without its anchor, which the core sets at the task's day); its rule again writes nothing, as
-	 * the page writes nothing then. A closed task repeats no more; on a step the rule is its whole task's.
+	 * the page writes nothing then. A closed task repeats no more.
 	 */
 	private async repeat(step: WriteStep, item: TaskItem): Promise<string | undefined> {
 		const words = step.rule === null ? "none" : (step.rule ?? "").trim();
@@ -640,6 +650,15 @@ export class AgentWrites {
 		if (!item.whole.repeatable) throw notAllowed("repeat");
 		if (sameRule(rule, item.whole.repeat)) return rule === null ? "the task has no repeat already" : "the task repeats so already";
 		await this.s.tasks.setRepeat(item.key, rule);
+		return undefined;
+	}
+
+	/** The task menu's Decide later: put off to a day, or by the core's own next interval (no day). */
+	private async decideLater(step: WriteStep, item: TaskItem): Promise<string | undefined> {
+		const date = step.to === undefined ? null : this.dayNamed(step.to);
+		if (date !== null && this.s.days.side(date) === "today") throw new AgentError("badArgument", "a task is put off to tomorrow or a later day");
+		if (!item.can.decideLater) throw notAllowed("decideLater");
+		await this.s.tasks.decideLater([item.key], date);
 		return undefined;
 	}
 
@@ -721,21 +740,23 @@ export class AgentWrites {
 	/** The task with this id for this run, closed ones and subtasks too. */
 	private async itemOf(named: Named): Promise<TaskItem> {
 		const item = await this.byId(named.id);
-		if (item === null) throw new AgentError("staleTask", "the task is gone: read again");
+		if (item === null) throw gone();
 		return item;
 	}
 
+	/** The whole task the one with this id belongs to: itself, or the top task it is a step of. */
+	private async wholeOf(id: string): Promise<TaskItem> {
+		const whole = (await this.wholeTasks()).find((task) => within([task], id) !== null);
+		if (whole === undefined) throw gone();
+		return whole;
+	}
+
 	private async byId(id: string): Promise<TaskItem | null> {
-		const items = [...(await this.s.tasks.openTasks()).map((t) => t.item), ...(await this.s.tasks.doneView())];
-		const find = (list: readonly TaskItem[]): TaskItem | null => {
-			for (const item of list) {
-				if (item.id === id) return item;
-				const inner = find(item.allSubtasks);
-				if (inner) return inner;
-			}
-			return null;
-		};
-		return find(items);
+		return within(await this.wholeTasks(), id);
+	}
+
+	private async wholeTasks(): Promise<readonly TaskItem[]> {
+		return [...(await this.s.tasks.openTasks()).map((t) => t.item), ...(await this.s.tasks.doneView())];
 	}
 
 	/** The task as `task <ref>` answers it now; null when it is gone. */
@@ -780,6 +801,19 @@ function nestedTitle(answer: WireStepAnswer, open: readonly string[], titleKey: 
 	if (answer.do !== "nest" || answer.before === undefined || answer.after === null || answer.changed.length === 0) return [];
 	const title = answer.before.title;
 	return open.filter((t) => titleKey(t) === titleKey(title)).length === 1 ? [title] : [];
+}
+
+/** The task with this id among these and their subtasks at every depth. */
+function within(items: readonly TaskItem[], id: string): TaskItem | null {
+	for (const item of items) {
+		const found = item.id === id ? item : within(item.allSubtasks, id);
+		if (found) return found;
+	}
+	return null;
+}
+
+function gone(): AgentError {
+	return new AgentError("staleTask", "the task is gone: read again");
 }
 
 function notAllowed(why: keyof typeof NOT_ALLOWED): AgentError {

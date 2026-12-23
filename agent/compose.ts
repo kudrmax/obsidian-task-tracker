@@ -236,7 +236,7 @@ async function readStdin(): Promise<string> {
 }
 
 /** The program's composition for the options a command line gives. */
-export function agentFor(clock?: Clock, vault: string = DEFAULT_VAULT, more: Pick<AgentHost, "replace" | "stdin" | "beforeCommit" | "lockWait"> = {}): (options: ProgramOptions) => Promise<AgentProgram> {
+export function agentFor(clock?: Clock, vault: string = DEFAULT_VAULT, more: Pick<AgentHost, "replace" | "stdin" | "beforeCommit" | "lockWait" | "random"> = {}): (options: ProgramOptions) => Promise<AgentProgram> {
 	return (options) => composeProgram({ vault: options.vault ?? vault, subprojects: options.subprojects, ...(clock && { clock }), ...more });
 }
 

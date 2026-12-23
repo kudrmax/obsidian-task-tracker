@@ -19,7 +19,7 @@ export const AGENT_DROPS: AgentDropRules = {
 	openStepTitles: (tasks) => tasks.flatMap((task) => stepTitles(task.allSubtasks)),
 	nestEffects(item, parent): NestEffects | undefined {
 		const own = item.isSubtask ? [] : item.projects.map((project) => project.name);
-		const effects = { ...(own.length > 0 && { projectsRemoved: own }), ...(parent.collapsed && { parentUnfolded: true as const }) };
+		const effects = { ...(own.length > 0 && { projectsRemoved: own }), ...(parent.collapsed && { parentUnfolded: true as const }), ...(item.repeat !== null && { repeatRemoved: true as const }) };
 		return Object.keys(effects).length > 0 ? effects : undefined;
 	},
 };

@@ -1837,12 +1837,12 @@ var TaskDocument = class _TaskDocument {
     const mint = this.mint();
     const lines = mint.rows(treeLines(tree, span.unit));
     if (span.heading === null) return this.withRows(this.newTreeRows(lines, mint), mint);
-    const gone = new Set(span.items);
+    const gone2 = new Set(span.items);
     for (const extra of span.extra) {
       if (!extra.bare) continue;
-      for (let i = extra.heading; i < extra.end; i++) gone.add(i);
+      for (let i = extra.heading; i < extra.end; i++) gone2.add(i);
     }
-    const kept = this.rows.map((row, i) => ({ row, i })).filter(({ i }) => !gone.has(i));
+    const kept = this.rows.map((row, i) => ({ row, i })).filter(({ i }) => !gone2.has(i));
     const rows = kept.map(({ row }) => row);
     const firstOwn = span.own.length > 0 ? kept.findIndex(({ i }) => i > span.own[0]) : -1;
     let at = span.own.length > 0 ? firstOwn < 0 ? rows.length : firstOwn : kept.findIndex(({ i }) => i === span.heading) + 1;
@@ -7073,7 +7073,7 @@ function stepOf(task) {
 var JOURNAL_PACKS = 50;
 var JOURNAL_SHOWN = 10;
 var STATUS = { open: "todo", "in-progress": "inProgress", done: "done", "wont-do": "cancelled" };
-var FIELDS = ["title", "status", "place", "date", "due", "time", "section", "part", "labels", "projects", "repeat", "description", "subtasks", "collapsed", "nextStep"];
+var FIELDS = ["title", "status", "place", "date", "due", "time", "section", "part", "labels", "projects", "repeat", "decideLater", "description", "subtasks", "collapsed", "nextStep"];
 var NOT_ALLOWED = {
   move: "a subtask stands under its task, a closed task lies in Done: name the task, or reopen it first",
   toList: "the task stands on the timeline: a list takes no time; take its time off first (time <ref> none), then move it",
@@ -7089,6 +7089,7 @@ var NOT_ALLOWED = {
   nestTakes: "the parent does not take this task, as on the screen: under a task of Inbox or Backlog only a task of Inbox, Backlog or undated Soon; under a closed task none; move the task or the parent first",
   liftTop: "the task is no step: lift takes a subtask out of its task (a task moves by move)",
   repeat: "the task is closed: a closed task repeats no more; reopen it first",
+  decideLater: "a closed task is put off no more, and a repeating one comes back by itself: reopen it, or take its repeat off (repeat <ref> none), first",
   liftTakes: "that list does not take this step, as on the screen: Inbox and Backlog take only a step of a task in Inbox, Backlog or undated Soon; lift it to soon or a day, then move it"
 };
 var REFUSED = { inside: "nestInside", closed: "closed", timed: "timed", notStep: "liftTop" };
@@ -7104,6 +7105,7 @@ var USE_INSTEAD = {
   status: "a status goes by status, never in the text",
   checkbox: "a checkbox line is a subtask: make it by subtasks (or first-step), never in a description"
 };
+var WHOLE_TASK = /* @__PURE__ */ new Set(["repeat", "decide-later"]);
 var REPEAT_FORMS = "repeat takes a rule in the product's words: every day, every 3 days, every week (on the task's weekday), every week on Mon, Wed, every 2 weeks on Mon, Fri, every month (on the task's day), every month on the 5th, every 2 months on the 5th, every 3 days when done (or after done: counted from the day it is done), daily, weekly, monthly; none (null in a pack) takes the repeat off";
 var NOTHING = {
   same: "nothing to write: the task already is so",
@@ -7341,8 +7343,9 @@ var AgentWrites = class {
       const after2 = await this.wired(id2);
       return { answer: { do: step.do, task: after2?.ref ?? "", ...step.as !== void 0 && { as: step.as }, changed: [...FIELDS.filter((f) => after2?.[f] !== void 0)], after: after2 }, top: false };
     }
-    const id = idOf(step.task, named.task);
-    const item2 = await this.itemOf({ id });
+    const asked = idOf(step.task, named.task);
+    const item2 = WHOLE_TASK.has(step.do) ? await this.wholeOf(asked) : await this.itemOf({ id: asked });
+    const id = item2.id;
     const before = await this.s.reads.taskAt(item2.key);
     const was = await this.s.text();
     const parent = step.do === "nest" ? await this.itemOf({ id: idOf(step.under, named.under) }) : null;
@@ -7350,7 +7353,8 @@ var AgentWrites = class {
     const after = await this.wired(id);
     const changed4 = changedFields(before, after);
     const moved4 = changed4.length === 0 && await this.s.text() !== was;
-    const effects = parent !== null && changed4.length > 0 ? this.s.drops.nestEffects(item2, parent) : void 0;
+    const nested = parent !== null && changed4.length > 0 ? this.s.drops.nestEffects(item2, parent) : void 0;
+    const effects = id === asked ? nested : { wholeTask: item2.title };
     const answer2 = {
       do: step.do,
       task: after?.ref ?? before.ref,
@@ -7435,6 +7439,8 @@ var AgentWrites = class {
         return this.assign(step, item2);
       case "repeat":
         return this.repeat(step, item2);
+      case "decide-later":
+        return this.decideLater(step, item2);
       case "describe":
         await this.describe(key, { kind: "own", markdown: this.plain(step.markdown ?? step.text ?? "", "description") });
         return void 0;
@@ -7570,7 +7576,7 @@ var AgentWrites = class {
   /**
    * The task menu's Repeat page: the rule set or replaced, or taken off (`none`, null), by the very write the page makes
    * (`setRepeat`, the rule without its anchor, which the core sets at the task's day); its rule again writes nothing, as
-   * the page writes nothing then. A closed task repeats no more; on a step the rule is its whole task's.
+   * the page writes nothing then. A closed task repeats no more.
    */
   async repeat(step, item2) {
     const words = step.rule === null ? "none" : (step.rule ?? "").trim();
@@ -7579,6 +7585,14 @@ var AgentWrites = class {
     if (!item2.whole.repeatable) throw notAllowed("repeat");
     if (sameRule(rule, item2.whole.repeat)) return rule === null ? "the task has no repeat already" : "the task repeats so already";
     await this.s.tasks.setRepeat(item2.key, rule);
+    return void 0;
+  }
+  /** The task menu's Decide later: put off to a day, or by the core's own next interval (no day). */
+  async decideLater(step, item2) {
+    const date = step.to === void 0 ? null : this.dayNamed(step.to);
+    if (date !== null && this.s.days.side(date) === "today") throw new AgentError("badArgument", "a task is put off to tomorrow or a later day");
+    if (!item2.can.decideLater) throw notAllowed("decideLater");
+    await this.s.tasks.decideLater([item2.key], date);
     return void 0;
   }
   /** A place a task is put in: a list (`soon` while Soon is split is its near part) or a day not past. */
@@ -7652,20 +7666,20 @@ var AgentWrites = class {
   /** The task with this id for this run, closed ones and subtasks too. */
   async itemOf(named) {
     const item2 = await this.byId(named.id);
-    if (item2 === null) throw new AgentError("staleTask", "the task is gone: read again");
+    if (item2 === null) throw gone();
     return item2;
   }
+  /** The whole task the one with this id belongs to: itself, or the top task it is a step of. */
+  async wholeOf(id) {
+    const whole2 = (await this.wholeTasks()).find((task) => within([task], id) !== null);
+    if (whole2 === void 0) throw gone();
+    return whole2;
+  }
   async byId(id) {
-    const items = [...(await this.s.tasks.openTasks()).map((t) => t.item), ...await this.s.tasks.doneView()];
-    const find2 = (list) => {
-      for (const item2 of list) {
-        if (item2.id === id) return item2;
-        const inner = find2(item2.allSubtasks);
-        if (inner) return inner;
-      }
-      return null;
-    };
-    return find2(items);
+    return within(await this.wholeTasks(), id);
+  }
+  async wholeTasks() {
+    return [...(await this.s.tasks.openTasks()).map((t) => t.item), ...await this.s.tasks.doneView()];
   }
   /** The task as `task <ref>` answers it now; null when it is gone. */
   async wired(id) {
@@ -7700,6 +7714,16 @@ function nestedTitle(answer2, open, titleKey2) {
   if (answer2.do !== "nest" || answer2.before === void 0 || answer2.after === null || answer2.changed.length === 0) return [];
   const title = answer2.before.title;
   return open.filter((t) => titleKey2(t) === titleKey2(title)).length === 1 ? [title] : [];
+}
+function within(items, id) {
+  for (const item2 of items) {
+    const found = item2.id === id ? item2 : within(item2.allSubtasks, id);
+    if (found) return found;
+  }
+  return null;
+}
+function gone() {
+  return new AgentError("staleTask", "the task is gone: read again");
 }
 function notAllowed(why) {
   return new AgentError("notAllowed", NOT_ALLOWED[why]);
@@ -10285,7 +10309,10 @@ var AgentReads = class {
   }
   async sections(groups) {
     const sections = [];
-    for (const group of groups) sections.push({ name: group.name, tasks: await this.placed(group.items) });
+    for (const group of groups) {
+      const tasks = await this.placed(group.items);
+      sections.push(group.kind === "decideLater" ? { name: group.title, decideLater: true, tasks } : { name: group.name, tasks });
+    }
     return sections;
   }
   async parts(sections, done) {
@@ -10354,6 +10381,7 @@ var AgentReads = class {
       section: top ? item2.group : null,
       labels: item2.labels.map((label) => labelTitle(label.name)),
       repeat: mapNull(item2.repeat, repeatSentence),
+      decideLater: item2.decideLater,
       description: item2.description,
       trace: mapNull(this.s.traceOf(item2.description), (trace) => trace),
       descHash: descHash(item2.description ?? void 0),
@@ -10481,7 +10509,7 @@ var HELP_COMMANDS = [
     command: "start [--done]",
     answers: "the opening read of a conversation in one answer, fast (no git): date and now (the plugin's day and the moment), today (as today --brief), all (as all --brief), near: dates (today, tomorrow, the day after) and tasks, every open task dated on one of them or in Today's list, each whole as task <ref> gives it, its full description and every step included (no task call needed before a first reply); memory: Jarvis's files in the vault's Jarvis/ as text, folder (false: no Jarvis/ yet, the first run), profile, now, archive (null when missing), log (the newest file of Jarvis/log/: name and text; null without one), earlierLogs (the other logs of the 14 days before date, newest first); done: null with doneLeftOut saying why (the closed tasks' dates come from git); --done: done as done --since -14 --limit 200 answers it (reads git, about a second or more). Writes nothing"
   },
-  { command: "today", answers: "the day as Max sees it at Now–calendar: the day's list in its sections, the timeline, the day's meetings" },
+  { command: "today", answers: "the day as Max sees it at Now–calendar: the day's list in its sections (last, decideLater: true, the tasks put off to this day), the timeline, the day's meetings" },
   { command: "day <date>", answers: "the same for one day; <date>: YYYY-MM-DD, today, tomorrow, yesterday, +N, -N" },
   { command: "week [this | next | <date>] [--days N]", answers: "day for each day: this / next = Monday to Sunday of this / next week (no --days); a date = N days from it (7 by default); nothing = 7 days from today" },
   { command: "soon", answers: "the Soon column in its sections; with Soon split in two (Max's setting), parts instead: This month then This week (their names as Max set them), each in its sections" },
@@ -10523,7 +10551,7 @@ var HELP_COMMANDS = [
   { command: "trace <ref> [--dialog <link>] [--result <note>] [--stopped <text> --desc <hash>]", answers: "the work trace of work-on-task-with-agent: a dialog link, a result note, where the work stopped" },
   {
     command: "nest <ref> <parent-ref> [--before <step-ref>]",
-    answers: "the task, with its subtasks and description, becomes a step of the parent: last, or right before one of the parent's steps (--before); the screen's drag into a card, its check and its write. The core takes the task's own projects off its line (a step's projects are its task's: give a result task its project on add) and opens a folded parent (fold it after, in the same pack, to keep it folded); its date stays on its line. A step put under its own task again is a reorder. Refused (notAllowed) where the screen refuses: under itself or its own step, a closed task, a task on a time (time <ref> none first), a parent in Inbox or Backlog for a dated task, a closed parent. The answer carries the parent after it (parent) and effects: projectsRemoved, parentUnfolded"
+    answers: "the task, with its subtasks and description, becomes a step of the parent: last, or right before one of the parent's steps (--before); the screen's drag into a card, its check and its write. The core takes the task's own projects off its line (a step's projects are its task's: give a result task its project on add) and opens a folded parent (fold it after, in the same pack, to keep it folded); its date stays on its line. A step put under its own task again is a reorder. Refused (notAllowed) where the screen refuses: under itself or its own step, a closed task, a task on a time (time <ref> none first), a parent in Inbox or Backlog for a dated task, a closed parent. The answer carries the parent after it (parent) and effects: projectsRemoved, parentUnfolded, repeatRemoved (a step has no repeat of its own)"
   },
   {
     command: "lift <step-ref> <place> [--section <name>]",
@@ -10531,7 +10559,11 @@ var HELP_COMMANDS = [
   },
   {
     command: "repeat <ref> <rule> / repeat <ref> none",
-    answers: "the task menu's Repeat page: the task repeats by the rule (set or replaced), or no more; a step repeats as a task does, a closed task not (notAllowed). The rule in the product's words: every day, every 3 days, every week, every week on Mon, Wed, every 2 weeks on Mon, Fri, every month, every month on the 5th, every 2 months on the 5th, every 3 days when done (after done: counted from the day it is done), daily, weekly, monthly, or as a task's repeat is answered (On the 5th, Every 3 weeks after done); a week or a month without its days takes the task's day's. The core anchors it at the task's day and dates an undated task to its first day. In a pack: { do: repeat, task, rule }, rule null to take it off. The answer's after.repeat says the rule; anything else is badArgument listing the forms"
+    answers: "the task menu's Repeat page: the task repeats by the rule (set or replaced), or no more; only a whole task repeats: on a step the rule is written to the task it belongs to, which the answer is then about (before, after, effects.wholeTask its title); a closed task doesn't repeat (notAllowed). The rule in the product's words: every day, every 3 days, every week, every week on Mon, Wed, every 2 weeks on Mon, Fri, every month, every month on the 5th, every 2 months on the 5th, every 3 days when done (after done: counted from the day it is done), daily, weekly, monthly, or as a task's repeat is answered (On the 5th, Every 3 weeks after done); a week or a month without its days takes the task's day's. The core anchors it at the task's day and dates an undated task to its first day. In a pack: { do: repeat, task, rule }, rule null to take it off. The answer's after.repeat says the rule; anything else is badArgument listing the forms"
+  },
+  {
+    command: "decide-later <ref> [<day>]",
+    answers: "the task menu's Decide later: a task Max can't decide about now is put off, out of sight until its day, then stands in that day's Decide later section, last. Without a day the core picks it: about 3 days away, then 7, then 14 (from the task's last interval), a little chance in each run, so a dry run's day is not the real run's; <day>: tomorrow or later, that very day. The whole task goes, a step named or not (effects.wholeTask); its time and section are left. Any move, time, section or date set ends it. Refused (notAllowed): a closed or a repeating task. In a pack: { do: decide-later, task, to? }"
   },
   { command: "apply <file | -> [--skip-stale]", answers: "a pack: { steps: [ { do, task?, item?, as?, …the command's options by name } ] }, all written at once or not at all, one undo step; --skip-stale leaves out the items whose task changed since the read" },
   { command: "undo <pack>", answers: "takes back that pack (the id a write answered), whatever came since kept; undoConflict when its lines changed since: nothing written" },
@@ -10573,6 +10605,7 @@ var HELP_NOTES = [
   "date is the day the task stands on: its slot's day, else today for Now, else its due date; due is its due date, only when it differs. A date is a plan, not a deadline: nothing is overdue.",
   "A task with a due date and a slot on another day shows on both days, as the screen shows it: in the due day's list and on the slot day's timeline (date is the slot's day in both), so week lists it twice.",
   "time.startsAt is the full moment: a day runs from dayStart to dayStart next morning, so a slot after midnight belongs to the night before. time.passed: the task rides the now line (an open task of today whose start has passed).",
+  "decideLater on a task: Max put the decision about it off, the last interval in days; it waits for its day and is seen there in the section Decide later. The days it waits or stands there are not carried or postponed in the history and the review.",
   "A folded task (collapsed) shows its nextStep on its card and its timeline block, the task's own title small above it; Done closes the step. subtasks lists the open subtasks, the step marked next.",
   "With Soon split in two, every task lying in Soon has part: This month (later, the left column) or This week (sooner, the right one), a dated one too; a task the plugin dates into Soon goes to This week unless it is in This month.",
   "A ref names a task by its line, its section and its parents' lines: it survives other tasks' changes and goes stale when its own task (or a parent) changed: read again.",
@@ -10987,7 +11020,7 @@ var AGENT_DROPS = {
   openStepTitles: (tasks) => tasks.flatMap((task) => stepTitles(task.allSubtasks)),
   nestEffects(item2, parent) {
     const own = item2.isSubtask ? [] : item2.projects.map((project) => project.name);
-    const effects = { ...own.length > 0 && { projectsRemoved: own }, ...parent.collapsed && { parentUnfolded: true } };
+    const effects = { ...own.length > 0 && { projectsRemoved: own }, ...parent.collapsed && { parentUnfolded: true }, ...item2.repeat !== null && { repeatRemoved: true } };
     return Object.keys(effects).length > 0 ? effects : void 0;
   }
 };
@@ -14789,7 +14822,8 @@ var WRITES = {
   trace: { options: ["--dialog", "--result", "--stopped", "--desc"], words: "none", ref: true },
   nest: { options: ["--before"], words: "text", ref: true, field: "under" },
   lift: { options: ["--section"], words: "text", ref: true, field: "to" },
-  repeat: { options: [], words: "text", ref: true, field: "rule" }
+  repeat: { options: [], words: "text", ref: true, field: "rule" },
+  "decide-later": { options: [], words: "textOrNone", ref: true, field: "to" }
 };
 var OTHERS = {
   today: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
@@ -14972,7 +15006,7 @@ function stepOf3(p) {
   const task = shape.ref ? words.shift() : void 0;
   if (shape.ref && task === void 0) throw new UsageError("badArgument", `${command} takes a task's ref first`);
   if (shape.words === "none" && words.length > 0) throw new UsageError("badArgument", `${command} takes no words after the ref: ${words.join(" ")}`);
-  if (shape.words !== "none" && words.length === 0) throw new UsageError("badArgument", `${command} takes a text after ${shape.ref ? "the ref" : "the command"}`);
+  if ((shape.words === "text" || shape.words === "texts") && words.length === 0) throw new UsageError("badArgument", `${command} takes a text after ${shape.ref ? "the ref" : "the command"}`);
   if (command === "nest" && words.length !== 1) throw new UsageError("badArgument", "nest takes the task's ref, then the parent's ref: nest <ref> <parent-ref> [--before <step-ref>]");
   if (command === "lift" && words.length !== 1) throw new UsageError("badArgument", "lift takes the step's ref, then a place: lift <ref> <place> [--section <name>]");
   const text = words.join(" ");
@@ -14980,7 +15014,7 @@ function stepOf3(p) {
   const list = (option) => p.values.get(option);
   const step = { do: command, task };
   if (shape.words === "texts") step.texts = words;
-  else if (shape.words === "text") step[shape.field ?? "text"] = text;
+  else if (words.length > 0) step[shape.field ?? "text"] = text;
   const options = { "--to": "to", "--section": "section", "--under": "under", "--time": "time", "--note": "note", "--day": "day", "--desc": "desc", "--dialog": "dialog", "--result": "result", "--stopped": "stopped", "--before": "before" };
   for (const [option, field] of Object.entries(options)) if (value(option) !== void 0) step[field] = value(option);
   if (list("--project")) step.project = list("--project");

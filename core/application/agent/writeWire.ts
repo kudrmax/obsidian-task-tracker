@@ -2,7 +2,7 @@ import type { TaskItem, UndoState } from "../contracts";
 import type { WireTask } from "./agentWire";
 
 /** The write commands of the program, each a step of a pack. */
-export type WriteCommand = "add" | "rename" | "first-step" | "subtasks" | "fold" | "unfold" | "move" | "time" | "undate" | "status" | "section" | "label" | "assign" | "describe" | "note" | "context" | "trace" | "nest" | "lift" | "repeat";
+export type WriteCommand = "add" | "rename" | "first-step" | "subtasks" | "fold" | "unfold" | "move" | "time" | "undate" | "status" | "section" | "label" | "assign" | "describe" | "note" | "context" | "trace" | "nest" | "lift" | "repeat" | "decide-later";
 
 /** A status as a write names it. */
 export type WriteStatus = "open" | "in-progress" | "done" | "wont-do";
@@ -19,6 +19,7 @@ export interface WriteStep {
 	readonly as?: string;
 	readonly text?: string;
 	readonly texts?: readonly string[];
+	/** The place of `add`, `move`, `lift`; the day of `decide-later` (none: the core picks it). */
 	readonly to?: string;
 	readonly section?: string;
 	readonly under?: string;
@@ -49,7 +50,15 @@ export interface PackRun {
 }
 
 /** The wire fields a step's `changed` names. */
-export type WireField = "title" | "status" | "place" | "date" | "due" | "time" | "section" | "part" | "labels" | "projects" | "repeat" | "description" | "subtasks" | "collapsed" | "nextStep";
+export type WireField = "title" | "status" | "place" | "date" | "due" | "time" | "section" | "part" | "labels" | "projects" | "repeat" | "decideLater" | "description" | "subtasks" | "collapsed" | "nextStep";
+
+/**
+ * What a step's write did that its own words do not say. `nest`: `NestEffects`. `repeat` and `decide-later` named a step:
+ * `wholeTask`, the title of the task it belongs to, which is the one written and answered (`task`, `before`, `after`).
+ */
+export interface StepEffects extends NestEffects {
+	readonly wholeTask?: string;
+}
 
 /** One step as written: the task before and after (`after` with its fresh ref; none before an `add`), and what changed. */
 export interface WireStepAnswer {
@@ -62,8 +71,8 @@ export interface WireStepAnswer {
 	readonly after: WireTask | null;
 	/** `nest`: the parent as it stands after the step, its subtasks with the task among them. */
 	readonly parent?: WireTask | null;
-	/** `nest`: what the core did besides: the task's own projects taken off its line (a step's are its task's), a folded parent opened. */
-	readonly effects?: NestEffects;
+	/** What the core did besides, or to which task: see `StepEffects`. */
+	readonly effects?: StepEffects;
 }
 
 export interface WireItemAnswer {
@@ -145,6 +154,8 @@ export interface WriteOutcome<A> {
 export interface NestEffects {
 	readonly projectsRemoved?: readonly string[];
 	readonly parentUnfolded?: true;
+	/** A step repeats only with its whole task: the nested task's own repeat is gone. */
+	readonly repeatRemoved?: true;
 }
 
 /** Why the program does not drag a task where it is asked to: into itself, a closed one, one on a time, a task that is no step. */
