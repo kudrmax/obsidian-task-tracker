@@ -245,6 +245,23 @@ calls.
     the slicer's cache key and `sameOwnLine`; typed text may not contain it, as with the other markers.
 20. **History:** a put-off task moved by hand from the section to a later day is an ordinary postponement and counts.
 21. **In the menu of a put-off task on its day** the Section page marks nothing as current.
+22. **backend:** The marker's setting is `decideLaterMarker`, last of the markers. An interval beyond a safe integer or with leading zeros stays text.
+23. **backend:** The two predicates live in `core/domain/wholeTask.ts` and run before every other normalization rule, in every list, Done included.
+24. **backend:** `tasks.decideLater(keys, date | null)`, null = Automatically. One draw per key, taken before the write. A date before tomorrow or a task that cannot be put off writes nothing, without an error.
+25. **backend:** `setRepeat(null)` does not end the state: there is no rule to lose. Any rule set does.
+26. **backend:** «Repeat removed» is derived from the document before and after any write, not from the drop alone: `TaskService.onNotice(listener)` in the plugin, `notice` in the door's answer. The answers of `drop` and `nest` keep their shape.
+27. **backend:** The door takes `random` (numbers in [0, 1)) in its context, for tests; without it, or when used up, the engine's own chance.
+28. **backend:** The reserved name is «Decide later» and U+FEFF: trimming and heading parsing strip that mark, so no section can hold it.
+29. **backend:** What is addressed to the section goes to the end of the last section the screen shows (a filter included), also when aimed before one of its cards. Moving, renaming or removing the section itself writes nothing.
+30. **backend:** `TaskItem.repeatable` is false for a step; the whole task's rule, day and availability are in `TaskItem.whole`.
+31. **backend:** For a task put off, the Section page's `choice.current` is the reserved name and no option is checked.
+32. **backend:** The legacy `edits` leave Repeat out of a bulk menu as soon as one of the picked is a step.
+33. **backend:** Sync conflicts: a marker that differs between two open sides reads as «moved».
+34. **backend:** History: the day a task is put off to is not a planned day, and the day it was put off is not carried over; entering and leaving the state are changes of the task.
+35. **backend:** Quick entry: Enter after renaming a card in the section opens the next line above the section; a step's line there cannot be outdented into it; a repeat in a draft that ends as a step is ignored.
+36. **backend:** Agent: a task's `decideLater` is the interval in days; the day's section carries `decideLater: true`, which tells it from a section Max named the same.
+37. **backend:** Agent: `repeat` and `decide-later` named by a step answer about the whole task (`task`, `before`, `after`, `changed`), its title in `effects.wholeTask`; the journal names that task too. `nest` says `effects.repeatRemoved`.
+38. **backend:** Agent: in a pack the day of `decide-later` is `to`. Automatic draws anew in each run, so a dry run's day may differ from the real one; the help and the skill say so.
 
 ## Build order
 
