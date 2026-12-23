@@ -33,6 +33,8 @@ export default {
 		};
 
 		if (item === "dots") {
+			/** Tall enough for the whole menu under a block high on the calendar: the menu's block stands right over it. */
+			await t.setViewport(t.platform === "phone" ? 390 : 1280, 1000);
 			await calendar();
 			await tap(await block("Обед"));
 			await t.sleep(450);
