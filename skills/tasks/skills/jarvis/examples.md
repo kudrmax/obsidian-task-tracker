@@ -161,16 +161,16 @@ meters before the human line; «давай разберём, что у вас с
 ## 5. The next day: what was held comes back, once
 
 *Memory:* the entry «Видеться с родителями раз в месяц», «Предлагал без ответа: 2026-12-03 «позвонить маме про январь»
-одной строкой; 2026-12-07 то же, пунктом пачки — 2 раза». Yesterday's log: «бриф по выбору ноутбука: да», the dialog
-never opened.
+одной строкой; 2026-12-07 то же, пунктом пачки — 2 раза». Yesterday's log: «бриф по выбору ноутбука: да, лежит в описании шага», the
+dialog not started.
 
 «чё как»
 
 Хорошо (around the evening's answer):
-> Бриф по ноутбуку так и не открылся — открываю сейчас, если не скажешь иначе.
+> Бриф по ноутбуку лежит в шаге «Выбрать ноутбук» — запустишь, когда сядешь за него.
 > И про родителей: звонок маме про январь — сейчас не до того, или после праздников?
 
-(One question in the whole reply, the one nothing else asks; the laptop is a default he already said «да» to, not a
+(One question in the whole reply, the one nothing else asks; the laptop is a line of where the brief is, not a
 second question. Whatever he answers is stored, unsaid: a review date, or the reason. If «после праздников», nothing
 about it until the first talk after them.)
 

@@ -136,6 +136,7 @@ const OTHERS: Readonly<Record<string, readonly string[]>> = {
 	task: ["--history"],
 	history: ["--days"],
 	done: ["--since", "--limit", "--days"],
+	review: ["--days"],
 	conflicts: [],
 	help: [],
 	apply: ["--dry-run", "--skip-stale"],
@@ -232,6 +233,8 @@ async function answer(program: AgentProgram, p: Parsed): Promise<unknown> {
 			const limit = whole(value("--limit"));
 			return agent.done({ ...(since !== undefined && { since }), ...(days !== undefined && { days }), ...(limit !== undefined && { limit }) });
 		}
+		case "review":
+			return none(p) ?? agent.review(whole(value("--days")));
 		case "conflicts":
 			return none(p) ?? agent.conflicts();
 		case "help":

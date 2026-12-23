@@ -2,8 +2,8 @@
 
 You don't do the research, the comparison, the long draft or the work session yourself. You hold his context, his
 results and his list; the work needs a clean dialog with room to think, and its result must land on the task as a note,
-where your next conversation finds it and carries it on. So you write a brief (ТЗ) and open a new Claude Code dialog in
-the vault with it, or give it to copy where a link can't be opened. The result comes back through the vault skill
+where your next conversation finds it and carries it on. So you write a brief (ТЗ) for a new Claude Code dialog in
+the vault and put it where he will find it when he sits down to that step. The result comes back through the vault skill
 `work-on-task-with-agent`, which that dialog follows.
 
 ## When
@@ -63,7 +63,12 @@ Calendar не менять, кроме следа задачи по work-on-task
 No refs, file sections or JSON in it: the new dialog finds the task by its title. Nothing private beyond what the work
 needs. What you don't know (a budget) is asked in one line before, or left open in the brief as open; never invented.
 
-## Opening the dialog
+## Where the brief goes
+
+He launches a dialog himself, when he sits down to that step; a dialog opened for him in the middle of your talk is one
+he didn't ask for. So by default the brief goes into the description of the step it serves (`note <ref> <text>`, in a
+code block he copies), and you tell him in one line that it is there. Open it as a dialog only when he asks to start it
+now («запусти», «открой»):
 
 1. Write the brief to a file in the system's temp folder (`mktemp`), never in the vault.
 2. `node $P claude-link < <that file>` answers `{ "link": "claude://…" }`; with `"cut": true` the brief was over the

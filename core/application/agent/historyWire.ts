@@ -1,4 +1,5 @@
 import type { LocalDate } from "../contracts";
+import type { SectionKey } from "../contracts";
 import type { FileVersion } from "./conflictWire";
 
 /**
@@ -23,6 +24,12 @@ export interface TaskHistory {
 	readonly closed: Between | null;
 	/** The first day it was planned for (a due date or a time's day) in the versions read; null for none. */
 	readonly firstPlanned: LocalDate | null;
+	/** Where it first appeared: on the day's list (`today`) or in its list; null when already there in the first version read. */
+	readonly firstPlace: SectionKey | "today" | null;
+	/** The days it was put off while open (its planned day moved later, or it left the day's list), oldest first. */
+	readonly postponedDays: readonly LocalDate[];
+	/** Its last move (status, place or day, title, steps) as the versions bound it; its `since` when it never moved. */
+	readonly changed: Between;
 }
 
 /** The pairing of the tasks of every saved version, line to line, as the core tells one task from another (`pair` of the sync conflicts). */
@@ -96,4 +103,99 @@ export interface WireDone {
 	readonly source: WireHistorySource;
 	/** Closed tasks whose line says no day and whose close no saved version in the window shows (closed before it began): left out. */
 	readonly unknown: number;
+}
+
+/** Where a task first appeared, on the wire: Inbox, straight onto the day's list, a list of Soon (its part by name), Backlog. */
+export type WireReviewPlace = "inbox" | "today" | "soon" | "thisWeek" | "thisMonth" | "backlog" | "done";
+
+/** A closed task in `review`. */
+export interface WireReviewClosed {
+	readonly ref: string;
+	readonly title: string;
+	readonly status: "done" | "wontDo";
+	readonly closedOn: LocalDate | null;
+	readonly projects?: readonly string[];
+	readonly labels?: readonly string[];
+}
+
+/** Counts of the closed tasks by one key (a project, a label), most first. */
+export interface WireReviewCount {
+	readonly name: string;
+	readonly done: number;
+	readonly wontDo: number;
+}
+
+/** A task added in the window: where it first appeared and what it is now. */
+export interface WireReviewAdded {
+	readonly ref: string;
+	readonly title: string;
+	readonly status: string;
+	readonly addedOn: LocalDate;
+	readonly from: WireReviewPlace | null;
+}
+
+/** A task put off or carried over in the window. */
+export interface WireReviewMoved {
+	readonly ref: string;
+	readonly title: string;
+	readonly status: string;
+	/** Days it stood open on the day's list in the window and was carried to the next. */
+	readonly carried: number;
+	/** Times it was put off in the window: its day moved later, a later list (This week to This month, Backlog), or it left the day's list. */
+	readonly postponed: number;
+	/** Its moves over the whole history read (carried + put off), the window's and before. */
+	readonly movesEver: number;
+	readonly since?: WireBetween;
+}
+
+/** An open task of This week / This month (or Soon) that has not changed since before the window. */
+export interface WireReviewStuck {
+	readonly ref: string;
+	readonly title: string;
+	/** Its list: the part of Soon by Max's name for it, or soon. */
+	readonly list: string;
+	/** The day of its last change (its lines or place), as the versions bound it. */
+	readonly unchangedSince: LocalDate | null;
+	/** Whole days since that change; at least, when it never changed in the history read. */
+	readonly unchangedDays: number;
+	/** True: no change in the whole history read, so it is older than `unchangedDays`. */
+	readonly atLeast?: boolean;
+	readonly since?: WireBetween;
+}
+
+/** What `review` answers: one window's numbers, computed the same way every time. */
+export interface WireReview {
+	readonly window: { readonly from: LocalDate; readonly to: LocalDate; readonly days: number };
+	readonly source: WireHistorySource;
+	readonly closed: {
+		readonly done: number;
+		readonly wontDo: number;
+		/** Closed tasks whose day of closing is not known (no date on the line, before the history read): not counted. */
+		readonly unknownDay: number;
+		readonly byProject: readonly WireReviewCount[];
+		readonly byLabel: readonly WireReviewCount[];
+		readonly tasks: readonly WireReviewClosed[];
+		readonly more: number;
+	};
+	readonly added: {
+		readonly count: number;
+		readonly from: Readonly<Partial<Record<WireReviewPlace, number>>>;
+		readonly stillOpen: number;
+		readonly closed: number;
+		readonly tasks: readonly WireReviewAdded[];
+		readonly more: number;
+	};
+	readonly moves: {
+		readonly carried: number;
+		readonly postponed: number;
+		/** The tasks moved in the window, most moves first. */
+		readonly tasks: readonly WireReviewMoved[];
+		readonly more: number;
+	};
+	readonly stuck: {
+		/** Open tasks of Soon (This week, This month) unchanged since before the window, longest first. */
+		readonly tasks: readonly WireReviewStuck[];
+		readonly more: number;
+	};
+	readonly note?: string;
 }
