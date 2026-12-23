@@ -3335,9 +3335,19 @@ var TASK_ACTIONS = {
     name: "Repeat",
     writes: "whole",
     places: {
-      taskMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.every((item2) => item2.repeatable)) },
-      bulkMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.some((item2) => item2.repeatable)) },
+      taskMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.every((item2) => item2.whole.repeatable)) },
+      bulkMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.some((item2) => item2.whole.repeatable)) },
       field: { group: "marks", order: 1, offer: (ctx) => shown(ctx.task && ctx.topLevel && (ctx.renaming?.repeatable ?? true)) },
+      fullScreen: { absent: IN_THE_MENU }
+    }
+  },
+  decideLater: {
+    name: "Decide later",
+    writes: "whole",
+    places: {
+      taskMenu: { group: "when", order: 4, offer: (ctx) => shown(ctx.items.every((item2) => item2.can.decideLater)) },
+      bulkMenu: { group: "when", order: 4, offer: (ctx) => shown(ctx.items.some((item2) => item2.can.decideLater)) },
+      field: { absent: "A decision is put off on a task already written; the field gives a new task its place." },
       fullScreen: { absent: IN_THE_MENU }
     }
   },
@@ -3345,7 +3355,7 @@ var TASK_ACTIONS = {
     name: "Reminder",
     writes: "whole",
     places: {
-      taskMenu: { group: "when", order: 4, offer: (ctx) => shown(ctx.items.every((item2) => item2.can.remind)) },
+      taskMenu: { group: "when", order: 5, offer: (ctx) => shown(ctx.items.every((item2) => item2.can.remind)) },
       bulkMenu: { absent: "A reminder belongs to one task on a time; each is set in its own menu." },
       field: { absent: "A reminder belongs to a task on a time; it is set in the task's menu once the task is written." },
       fullScreen: { absent: IN_THE_MENU }
@@ -3674,7 +3684,7 @@ function sectionChoice(tasks, offer) {
   const first = tasks[0];
   const list = first?.list;
   if (!first || list === "done" || tasks.some((task) => task.isSubtask || task.list !== list)) return null;
-  return { names: offer.lists[list] ?? [], current: first.group, ungrouped: offer.ungrouped };
+  return { names: offer.lists[list] ?? [], current: drawnGroup(first), ungrouped: offer.ungrouped };
 }
 
 // core/application/menus.ts
@@ -3756,7 +3766,7 @@ function menuStatuses(layout) {
 function menuSections(items, offer, of) {
   const choice = offer ? sectionChoice(items, offer) : null;
   if (!choice) return null;
-  const shared = items.every((item2) => item2.group === choice.current);
+  const shared = items.every((item2) => drawnGroup(item2) === choice.current);
   const names = [...choice.names, null];
   return { choice, options: names.map((name) => ({ name, checked: shared && name === choice.current })), create: of.kind === "task" };
 }
@@ -3792,13 +3802,14 @@ function projectPage(chosen, known, disabled = false) {
 }
 var MENU_GROUPS = ["statuses", "labels", "moves", "edits", "opens", "remove"];
 function sharedRule(items) {
-  const first = items[0]?.repeat ?? null;
-  return items.every((item2) => sameRule(item2.repeat, first)) ? first : null;
+  const first = items[0]?.whole.repeat ?? null;
+  return items.every((item2) => sameRule(item2.whole.repeat, first)) ? first : null;
 }
 function repeatOf(items, today) {
-  const holder = items.find((item2) => item2.repeatable) ?? items[0];
-  return { repeat: sharedRule(items), repeatDay: holder?.repeatDay ?? today };
+  const holder = items.find((item2) => item2.whole.repeatable) ?? items[0];
+  return { repeat: sharedRule(items), repeatDay: holder?.whole.repeatDay ?? today };
 }
+var AUTOMATICALLY = "Automatically";
 function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = [], places = ENTRY_PLACES, assistant = false, handoffs = []) {
   const sections = menuSections(items, offer, of);
   const statusFor = statusTasks(items, of, froms);
@@ -3807,13 +3818,14 @@ function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], 
   const ctx = { items, statusTasks: statusFor, of, today, sections, project, labels: labels.length, assistant };
   const layout = menuLayout(ctx, statusFor, moves);
   const offered2 = offeredIds(layout);
-  const edits = OLD_EDITS.filter((id) => offered2.has(id));
+  const edits = OLD_EDITS.filter((id) => offered2.has(id) && (id !== "repeat" || items.every((item2) => !item2.isSubtask)));
   return {
     layout,
     groups: MENU_GROUPS,
     opens: OLD_OPENS.filter((id) => offered2.has(id)),
     places: placeable(items) && offered2.has("pickDate") ? listChoices(placements, places) : [],
     repeatOf: repeatOf(items, today),
+    decideLater: offered2.has("decideLater") ? { automatic: AUTOMATICALLY, firstDay: firstDecideLaterDay(today) } : null,
     statuses: menuStatuses(layout),
     statusTasks: statusFor,
     peek: of.kind === "task" && of.from !== "full" && statusFor[0]?.description != null ? statusFor[0] : null,
@@ -10615,7 +10627,7 @@ function memoryProjectsScreen(start3 = {}) {
 
 // core/application/syncConflicts.ts
 var COPY_NAME = / \(Conflicted copy (.+?) +(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\)\.md$/;
-var ASPECTS = ["status", "place", "text", "labels", "projects", "repeat", "reminder", "collapsed", "nested"];
+var ASPECTS = ["status", "place", "text", "labels", "projects", "repeat", "decideLater", "reminder", "collapsed", "nested"];
 var SyncConflicts = class {
   constructor(rules) {
     this.rules = rules;
@@ -10728,6 +10740,7 @@ function unitOf2(entry, today) {
     labels: JSON.stringify(task.labels),
     projects: JSON.stringify(task.projects),
     repeat: task.repeat?.format() ?? "",
+    decideLater: String(task.decideLater ?? ""),
     reminder: task.reminder,
     collapsed: String(task.collapsed),
     nested: JSON.stringify(task.children)
@@ -10818,7 +10831,7 @@ function moved2(from, to) {
   const [dueB, slotB] = when(b.task, to.today);
   const dated = dueA !== dueB || slotA?.date !== slotB?.date || slotA?.start !== slotB?.start || slotA?.end !== slotB?.end;
   const placed2 = a.section !== "done" && b.section !== "done" && (a.section !== b.section || a.group !== b.group);
-  return dated || placed2;
+  return dated || placed2 || isOpen(a.task.status) && isOpen(b.task.status) && a.task.decideLater !== b.task.decideLater;
 }
 function edited(a, b) {
   const status = isOpen(a.status) === isOpen(b.status) && a.status !== b.status;
@@ -10837,13 +10850,15 @@ var TaskHistories = class {
     const { settings, boundary } = this.rules.moment();
     const all2 = [...versions.map((v) => ({ ...v, saved: true })), { ...now, saved: false }];
     let units = [];
+    let doc = parseText("", settings);
     let lives = [];
     let text = null;
     let at = null;
     for (const version of all2) {
       const day = boundary.dayOf(version.at);
       const same3 = version.text === text;
-      const next = same3 ? units : flatten(parseText(version.text, settings).allTasks()).map((entry) => unitOf2(entry, day));
+      if (!same3) doc = parseText(version.text, settings);
+      const next = same3 ? units : flatten(doc.allTasks()).map((entry) => unitOf2(entry, day));
       const paired = same3 || text === null ? null : outlinePaired(units, text, next, version.text, pair(units, next));
       const byUnit = new Map(units.map((u, i) => [u, lives[i]]));
       const from = new Map([...paired ?? []].map(([one3, two]) => [two, one3]));
@@ -10853,7 +10868,7 @@ var TaskHistories = class {
         const since = { after: at, by: version.saved ? version.at : null };
         return (before && byUnit.get(before)) ?? { since, closed: null, slotPassed: 0, firstPlanned: null, onToday: /* @__PURE__ */ new Set(), lastOpen: null, postponedDays: [], changed: since, first: null, last: null };
       });
-      next.forEach((unit, i) => live(nextLives[i], stateOf(unit, version, day, boundary.dayOfSlot.bind(boundary)), at));
+      next.forEach((unit, i) => live(nextLives[i], stateOf(unit, isPutOff(doc, unit.entry), version, day, boundary.dayOfSlot.bind(boundary)), at));
       units = next;
       lives = nextLives;
       text = version.text;
@@ -10911,12 +10926,16 @@ function outline(units, text) {
     return raw.startsWith("#") ? [{ raw, unit: null }] : [];
   });
 }
-function stateOf(unit, version, day, dayOfSlot) {
+function isPutOff(doc, entry) {
+  const whole2 = wholeTaskOf(doc, entry);
+  return whole2.task.decideLater !== null && keepsDecideLater(whole2);
+}
+function stateOf(unit, putOff2, version, day, dayOfSlot) {
   const { task, section } = unit.entry;
   const open = isOpen(task.status);
   const slotDay = task.slot === null ? null : dayOfSlot(task.slot);
   const today = open && (section === "now" || task.dueDate !== null && task.dueDate <= day || slotDay !== null && slotDay <= day);
-  return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, section, look: JSON.stringify([unit.aspects.status, task.dueDate !== null && task.dueDate < day ? day : task.dueDate, slotDay !== null && slotDay < day ? null : task.slot, unit.aspects.text, unit.aspects.nested]) };
+  return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, putOff: putOff2, section, look: JSON.stringify([unit.aspects.status, task.dueDate !== null && task.dueDate < day ? day : task.dueDate, slotDay !== null && slotDay < day ? null : task.slot, unit.aspects.text, unit.aspects.nested, unit.aspects.decideLater]) };
 }
 function live(life, state, before) {
   const last = life.last;
@@ -10928,8 +10947,9 @@ function live(life, state, before) {
   if (last === null && !state.open) life.closed = { after: life.since.after, by };
   if (state.open) life.closed = null;
   if (last !== null && last.open && state.open && last.slot !== null && state.slot === null && slotDayBefore(last, state.day)) life.slotPassed++;
-  life.firstPlanned ??= state.due ?? state.slot?.date ?? null;
-  if (state.today) life.onToday.add(state.day);
+  if (!state.putOff) life.firstPlanned ??= state.due ?? state.slot?.date ?? null;
+  if (last !== null && !last.putOff && state.putOff) life.onToday.delete(state.day);
+  if (state.today && !state.putOff) life.onToday.add(state.day);
   if (state.open) life.lastOpen = state.day;
   life.last = state;
 }
@@ -10937,6 +10957,7 @@ function slotDayBefore(last, day) {
   return last.slot !== null && last.slot.date < day;
 }
 function postponed(last, state) {
+  if (state.putOff) return false;
   const was = last.due ?? last.slot?.date ?? null;
   const is = state.due ?? state.slot?.date ?? null;
   if (was !== null && is !== null && is > was && is > state.day) return true;

@@ -55,7 +55,7 @@ describe("one task's menu, as Max ordered it (2026-11-20)", () => {
 			["statuses", ["done", "progress", "wontDo"]],
 			["labels", ["label"]],
 			["copy", []],
-			["when", ["tomorrow", "pickDate", "repeat"]],
+			["when", ["tomorrow", "pickDate", "repeat", "decideLater"]],
 			["edit", ["rename", "description", "project"]],
 			["rows", ["firstStep", "subtask", "openFull", "openInObsidian"]],
 			["remove", ["delete"]],
@@ -67,7 +67,7 @@ describe("one task's menu, as Max ordered it (2026-11-20)", () => {
 		const timed = item({ can: { ...item().can, remind: true } });
 		const model = taskMenu([timed], T, [], offer, { kind: "task", from: "day" });
 		expect(shape(model).filter(([g]) => g === "when" || g === "edit")).toEqual([
-			["when", ["tomorrow", "pickDate", "repeat", "reminder"]],
+			["when", ["tomorrow", "pickDate", "repeat", "decideLater", "reminder"]],
 			["edit", ["rename", "description", "project", "section"]],
 		]);
 	});
@@ -79,11 +79,13 @@ describe("one task's menu, as Max ordered it (2026-11-20)", () => {
 			["tomorrow", TOMORROW],
 			["pickDate", null],
 			["repeat", null],
+			["decideLater", null],
 		]);
 		expect(when(item({ day: TOMORROW, dueDate: TOMORROW }))).toEqual([
 			["today", T],
 			["pickDate", null],
 			["repeat", null],
+			["decideLater", null],
 		]);
 	});
 
@@ -121,7 +123,7 @@ describe("the bulk menu", () => {
 		const model = taskMenu([item(), item()], T, [], null, { kind: "bulk" });
 		expect(shape(model)).toEqual([
 			["statuses", ["done", "progress", "wontDo"]],
-			["when", ["tomorrow", "pickDate", "repeat"]],
+			["when", ["tomorrow", "pickDate", "repeat", "decideLater"]],
 			["edit", ["project"]],
 			["remove", ["delete"]],
 		]);

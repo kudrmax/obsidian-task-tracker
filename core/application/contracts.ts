@@ -861,10 +861,18 @@ export interface MenuActionGroup<Id extends TaskActionId = TaskActionId> {
 /** Open full screen and Open in Obsidian, the rows that leave the menu for the task elsewhere. */
 export type MenuOpenId = Extract<TaskActionId, "openFull" | "openInObsidian">;
 
-/** What the bulk menu's or one task's Repeat page starts from: the rule the tasks share (none when they differ), and the day a new one is drawn from. */
+/** What the bulk menu's or one task's Repeat page starts from: the rule the tasks share, a step's its whole task's (none when they differ), and the day a new one is drawn from. */
 export interface MenuRepeatOf {
 	readonly repeat: RepeatRule | null;
 	readonly repeatDay: LocalDate;
+}
+
+/** The Decide later page: a tile that lets the core pick the day (`TaskService.decideLater` with null), over the calendar of the days it may be put off to. */
+export interface MenuDecideLater {
+	/** The tile's title. */
+	readonly automatic: string;
+	/** The first day that may be picked: tomorrow; those before it are greyed. */
+	readonly firstDay: LocalDate;
 }
 
 /** What a task's menu or the bulk menu offers, every row of it; `Id`, the actions its surface may offer. */
@@ -879,6 +887,8 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	readonly places: readonly PlaceChoice[];
 	/** What the Repeat page starts from; its rule is written by `setRepeat` for one task, `setRepeatAll` for the picked ones. */
 	readonly repeatOf: MenuRepeatOf;
+	/** The Decide later page; null where the menu does not offer it. */
+	readonly decideLater: MenuDecideLater | null;
 	/** Done, the progress tile, Won't do, in this order; Stop last on one task that may be stopped. A task done or given up has them all too. */
 	readonly statuses: readonly MenuStatus[];
 	/**
@@ -918,7 +928,7 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	 */
 	readonly project: MenuProject;
 	/**
-	 * One task's: Rename; Reminder (a task on a time); Add description (one without any); Repeat (one that may repeat);
+	 * One task's: Rename; Reminder (a task on a time); Add description (one without any); Repeat (one that may repeat, never a step);
 	 * Section (with `sections`); Project, always; Add subtask, except for a subtask of a timeline card's stack; First step
 	 * (`firstStep`, right after Add subtask) on an open task (`can.firstStep`) opened from a list column or the timeline,
 	 * a folded card's for the whole task, never the step it shows (none from a stack, Done or the full screen). The bulk
@@ -933,7 +943,7 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	readonly subtaskOnStep: boolean;
 	/** The Reminder page's rows, Off last; none without the Reminder row. */
 	readonly reminders: readonly MenuReminder[];
-	/** The Repeat row's value, the first task's rule worded: empty with none. */
+	/** The Repeat row's value, the rule of `repeatOf` worded: empty with none. */
 	readonly repeat: RepeatRow;
 	/** Delete, offered on every task (null: not offered); it asks first in one task's menu, the bulk menu's Delete N tasks writes at once. */
 	readonly remove: { readonly confirm: boolean } | null;

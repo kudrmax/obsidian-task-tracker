@@ -575,6 +575,12 @@ absent on each surface: one task's menu, the bulk menu, the field, the full scre
 - That name is taken wherever a section's is (`tasks.drop`, `tasks.createInPlace`, `tasks.createSection`, the entry's
   places): what is put there goes to the end of the last section above it. `tasks.moveGroup`, `tasks.renameGroup` and
   `tasks.removeGroup` leave it alone.
+- The action `decideLater` («Decide later») stands in the menu's `layout` alone, group `when`, right after `repeat`; `moves`
+  and `edits` never name it. `TaskMenuModel.decideLater` is its page: `{ automatic: "Automatically", firstDay: "2026-12-24" }`,
+  the tile that writes `tasks.decideLater(keys, null)` and the first day the calendar lets be picked; `null` where it is not
+  offered.
+- `TaskMenuModel.repeatOf` and `repeat` are the whole task's, a subtask's menu too; `edits` leaves Repeat out for a subtask.
+- `TaskMenuModel.sections` of a task put off has no option `checked`, and its `choice.current` is the section's name.
 - `entry.*`: a subtask's field, new or renamed, takes no repeat (`repeatable: false`, a rule chosen before Tab is dropped).
 
 #### Ids: who a task or a section is

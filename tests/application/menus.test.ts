@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SectionOffer, TaskItem, TaskKey } from "../../core/application/contracts";
 import { canPick, carriedWith, labelOn, menuOffer, quickMoves, taskMenu, tileStatus, toggledLabels } from "../../core/application/menus";
+import { addDays } from "../../core/domain/LocalDate";
 import { onDay } from "../fakes/itemOnDay";
 
 const T = "2026-11-03";
@@ -266,5 +267,48 @@ describe("the notes by one task's menu", () => {
 		expect(taskMenu([task], T, [], null, { kind: "task", from: "day" }).peek?.id).toBe(task.id);
 		expect(taskMenu([task], T, [], null, { kind: "task", from: "fullSubtask" }).peek?.id).toBe(task.id);
 		expect(taskMenu([task], T, [], null, { kind: "task", from: "full" }).peek).toBeNull();
+	});
+});
+
+describe("Decide later and Repeat in a task's menu", () => {
+	const EVERY_DAY = { kind: "schedule", every: 1, unit: "day", days: [], dayOfMonth: null, from: null } as const;
+	const step = (more: Partial<TaskItem> = {}) => item({ isSubtask: true, repeatable: false, whole: { repeat: EVERY_DAY, repeatDay: "2026-12-30", repeatable: true }, ...more });
+	const when = (items: TaskItem[], of: Parameters<typeof taskMenu>[4]) => taskMenu(items, T, [], null, of).layout.find((g) => g.group === "when")?.actions.map((a) => a.id) ?? [];
+	const one = { kind: "task", from: "day" } as const;
+	const bulk = { kind: "bulk" } as const;
+	const not = () => item({ can: { ...item().can, decideLater: false } });
+
+	it("offers Decide later right after Repeat to a task that may be put off, to several while one may", () => {
+		expect(when([item()], one).slice(-2)).toEqual(["repeat", "decideLater"]);
+		expect(when([not()], one)).not.toContain("decideLater");
+		expect(when([item(), not()], bulk)).toContain("decideLater");
+		expect(when([not(), not()], bulk)).not.toContain("decideLater");
+	});
+
+	it("gives its page the Automatically tile and tomorrow as the first day; none where it is not offered", () => {
+		expect(taskMenu([item()], T, [], null, one).decideLater).toEqual({ automatic: "Automatically", firstDay: addDays(T, 1) });
+		expect(taskMenu([not()], T, [], null, one).decideLater).toBeNull();
+	});
+
+	it("names no Decide later among the older menu's rows", () => {
+		const menu = taskMenu([item()], T, [], null, one);
+		expect(JSON.stringify([menu.moves, menu.edits, menu.opens, menu.groups])).not.toContain("decideLater");
+	});
+
+	it("offers Repeat on a step as on its whole task, with that task's rule and day; the older menu does not", () => {
+		const menu = taskMenu([step()], T, [], null, one);
+		expect(when([step()], one)).toContain("repeat");
+		expect(menu.repeatOf).toEqual({ repeat: EVERY_DAY, repeatDay: "2026-12-30" });
+		expect(menu.repeat).toEqual({ value: "Every day", days: null });
+		expect(menu.edits).not.toContain("repeat");
+		expect(when([step({ whole: { repeat: null, repeatDay: T, repeatable: false } })], one)).not.toContain("repeat");
+		expect(taskMenu([step(), item()], T, [], null, bulk).edits).not.toContain("repeat");
+	});
+
+	it("marks no section as the place of a task put off", () => {
+		const offer = { lists: { now: ["Home"], soon: [], inbox: [], backlog: [] }, ungrouped: "No section" };
+		const options = (of: TaskItem) => taskMenu([of], T, [], offer, one).sections!.options.map((o) => [o.name, o.checked]);
+		expect(options(item({ list: "now", group: null }))).toEqual([["Home", false], [null, true]]);
+		expect(options(item({ list: "now", group: null, decideLater: 3 }))).toEqual([["Home", false], [null, false]]);
 	});
 });

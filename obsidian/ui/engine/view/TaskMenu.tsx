@@ -82,6 +82,7 @@ const MENU_ACTIONS: Readonly<Record<TaskMenuActionId, ActionLook | { readonly ti
 	tomorrow: { label: "Tomorrow", icon: "tomorrow", onPick: day },
 	pickDate: { label: "Pick a date", icon: "calendar", onPick: (_, steps) => steps.menuPage("picker") },
 	repeat: { label: "Repeat", icon: "repeat", onPick: (_, steps) => steps.menuPage("repeat") },
+	decideLater: { label: "Decide later", icon: "calendar", onPick: () => undefined },
 	reminder: { label: "Reminder", icon: "reminder", onPick: (_, steps) => steps.menuPage("reminders") },
 	rename: { label: "Rename", icon: "rename", onPick: (_, steps) => steps.startRename() },
 	description: { label: "Notes", icon: "description", onPick: (_, steps) => steps.startNotes() },

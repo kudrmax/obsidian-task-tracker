@@ -44,7 +44,7 @@ describe("the stand's task menu, read from the core's table (task actions spec)"
 		expect(shape(taskMenu(p, "Задача с описанием"))).toEqual([
 			["statuses", ["done", "progress", "wontDo"]],
 			["copy", []],
-			["when", ["tomorrow", "pickDate", "repeat"]],
+			["when", ["tomorrow", "pickDate", "repeat", "decideLater"]],
 			["edit", ["rename", "project", "section"]],
 			["rows", ["firstStep", "subtask", "openFull", "openInObsidian"]],
 			["remove", ["delete"]],
@@ -67,11 +67,11 @@ describe("the stand's task menu, read from the core's table (task actions spec)"
 	it("offers no day tile for the day a task stands on, each tile with the day it writes; Remove due date only off today", async () => {
 		const p = await port();
 		const today = taskMenu(p, "Задача с описанием");
-		expect(ids(today, "when")).toEqual(["tomorrow", "pickDate", "repeat"]);
+		expect(ids(today, "when")).toEqual(["tomorrow", "pickDate", "repeat", "decideLater"]);
 		expect(today.layout.find((g) => g.group === "when")!.actions[0].date).toBe("2026-11-19");
 		expect(today.date.removable).toBe(false);
 		const inbox = taskMenu(p, p.read(0).cards[p.read(0).lists.inbox.rows.find((r) => r.kind === "task")!.id].title);
-		expect(ids(inbox, "when")).toEqual(["today", "tomorrow", "pickDate", "repeat"]);
+		expect(ids(inbox, "when")).toEqual(["today", "tomorrow", "pickDate", "repeat", "decideLater"]);
 	});
 
 	it("offers Reminder on a timed task, Description on one without, Section where the column shows sections", async () => {

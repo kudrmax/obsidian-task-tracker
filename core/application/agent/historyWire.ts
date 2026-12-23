@@ -16,19 +16,19 @@ export interface Between {
 export interface TaskHistory {
 	/** When the task first appeared. */
 	readonly since: Between;
-	/** The days it stood on the day's list (Now, or due or timed that day or earlier), open, and was still open on a later day: each a day it was carried over. */
+	/** The days it stood on the day's list (Now, or due or timed that day or earlier), open, and was still open on a later day: each a day it was carried over; never one in Decide later. */
 	readonly rolledDays: readonly LocalDate[];
 	/** How many times a time it was given passed with it open, so the day's tidy took the time away. */
 	readonly slotPassed: number;
 	/** When it was closed (done or Won't do), for a task closed now; null for an open one. */
 	readonly closed: Between | null;
-	/** The first day it was planned for (a due date or a time's day) in the versions read; null for none. */
+	/** The first day it was planned for (a due date or a time's day) in the versions read; null for none. A day Decide later put it off to is no plan. */
 	readonly firstPlanned: LocalDate | null;
 	/** Where it first appeared: on the day's list (`today`) or in its list; null when already there in the first version read. */
 	readonly firstPlace: SectionKey | "today" | null;
-	/** The days it was put off while open (its planned day moved later, or it left the day's list), oldest first. */
+	/** The days it was put off while open (its planned day moved later, or it left the day's list), oldest first; Decide later does not count. */
 	readonly postponedDays: readonly LocalDate[];
-	/** Its last move (status, place or day, title, steps) as the versions bound it; its `since` when it never moved. */
+	/** Its last move (status, place or day, Decide later, title, steps) as the versions bound it; its `since` when it never moved. */
 	readonly changed: Between;
 }
 

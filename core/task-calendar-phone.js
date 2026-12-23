@@ -5242,9 +5242,19 @@ ${key.title}`.toLowerCase();
       name: "Repeat",
       writes: "whole",
       places: {
-        taskMenu: { group: "when", order: 3, offer: (ctx) => shown2(ctx.items.every((item) => item.repeatable)) },
-        bulkMenu: { group: "when", order: 3, offer: (ctx) => shown2(ctx.items.some((item) => item.repeatable)) },
+        taskMenu: { group: "when", order: 3, offer: (ctx) => shown2(ctx.items.every((item) => item.whole.repeatable)) },
+        bulkMenu: { group: "when", order: 3, offer: (ctx) => shown2(ctx.items.some((item) => item.whole.repeatable)) },
         field: { group: "marks", order: 1, offer: (ctx) => shown2(ctx.task && ctx.topLevel && (ctx.renaming?.repeatable ?? true)) },
+        fullScreen: { absent: IN_THE_MENU }
+      }
+    },
+    decideLater: {
+      name: "Decide later",
+      writes: "whole",
+      places: {
+        taskMenu: { group: "when", order: 4, offer: (ctx) => shown2(ctx.items.every((item) => item.can.decideLater)) },
+        bulkMenu: { group: "when", order: 4, offer: (ctx) => shown2(ctx.items.some((item) => item.can.decideLater)) },
+        field: { absent: "A decision is put off on a task already written; the field gives a new task its place." },
         fullScreen: { absent: IN_THE_MENU }
       }
     },
@@ -5252,7 +5262,7 @@ ${key.title}`.toLowerCase();
       name: "Reminder",
       writes: "whole",
       places: {
-        taskMenu: { group: "when", order: 4, offer: (ctx) => shown2(ctx.items.every((item) => item.can.remind)) },
+        taskMenu: { group: "when", order: 5, offer: (ctx) => shown2(ctx.items.every((item) => item.can.remind)) },
         bulkMenu: { absent: "A reminder belongs to one task on a time; each is set in its own menu." },
         field: { absent: "A reminder belongs to a task on a time; it is set in the task's menu once the task is written." },
         fullScreen: { absent: IN_THE_MENU }
@@ -5482,7 +5492,7 @@ ${key.title}`.toLowerCase();
     const first = tasks[0];
     const list = first?.list;
     if (!first || list === "done" || tasks.some((task) => task.isSubtask || task.list !== list)) return null;
-    return { names: offer.lists[list] ?? [], current: first.group, ungrouped: offer.ungrouped };
+    return { names: offer.lists[list] ?? [], current: drawnGroup(first), ungrouped: offer.ungrouped };
   }
 
   // core/application/menus.ts
@@ -5564,7 +5574,7 @@ ${key.title}`.toLowerCase();
   function menuSections(items, offer, of) {
     const choice = offer ? sectionChoice(items, offer) : null;
     if (!choice) return null;
-    const shared = items.every((item) => item.group === choice.current);
+    const shared = items.every((item) => drawnGroup(item) === choice.current);
     const names = [...choice.names, null];
     return { choice, options: names.map((name) => ({ name, checked: shared && name === choice.current })), create: of.kind === "task" };
   }
@@ -5600,13 +5610,14 @@ ${key.title}`.toLowerCase();
   }
   var MENU_GROUPS = ["statuses", "labels", "moves", "edits", "opens", "remove"];
   function sharedRule(items) {
-    const first = items[0]?.repeat ?? null;
-    return items.every((item) => sameRule(item.repeat, first)) ? first : null;
+    const first = items[0]?.whole.repeat ?? null;
+    return items.every((item) => sameRule(item.whole.repeat, first)) ? first : null;
   }
   function repeatOf(items, today) {
-    const holder = items.find((item) => item.repeatable) ?? items[0];
-    return { repeat: sharedRule(items), repeatDay: holder?.repeatDay ?? today };
+    const holder = items.find((item) => item.whole.repeatable) ?? items[0];
+    return { repeat: sharedRule(items), repeatDay: holder?.whole.repeatDay ?? today };
   }
+  var AUTOMATICALLY = "Automatically";
   function taskMenu(items, today, labels, offer, of = A_LIST_CARD, projects = [], froms = [], placements = [], places = ENTRY_PLACES, assistant = false, handoffs = []) {
     const sections = menuSections(items, offer, of);
     const statusFor = statusTasks(items, of, froms);
@@ -5615,13 +5626,14 @@ ${key.title}`.toLowerCase();
     const ctx = { items, statusTasks: statusFor, of, today, sections, project, labels: labels.length, assistant };
     const layout = menuLayout(ctx, statusFor, moves);
     const offered2 = offeredIds(layout);
-    const edits = OLD_EDITS.filter((id) => offered2.has(id));
+    const edits = OLD_EDITS.filter((id) => offered2.has(id) && (id !== "repeat" || items.every((item) => !item.isSubtask)));
     return {
       layout,
       groups: MENU_GROUPS,
       opens: OLD_OPENS.filter((id) => offered2.has(id)),
       places: placeable(items) && offered2.has("pickDate") ? listChoices(placements, places) : [],
       repeatOf: repeatOf(items, today),
+      decideLater: offered2.has("decideLater") ? { automatic: AUTOMATICALLY, firstDay: firstDecideLaterDay(today) } : null,
       statuses: menuStatuses(layout),
       statusTasks: statusFor,
       peek: of.kind === "task" && of.from !== "full" && statusFor[0]?.description != null ? statusFor[0] : null,

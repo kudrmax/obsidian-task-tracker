@@ -1,6 +1,7 @@
 import { isOpen, isSoon, type LocalDate, type SectionKey, type Slot } from "../domain/Task";
 import { matchLines } from "../domain/LineMatch";
-import { flatten } from "../domain/TaskDocument";
+import { flatten, type TaskDocument, type TaskEntry } from "../domain/TaskDocument";
+import { keepsDecideLater, wholeTaskOf } from "../domain/wholeTask";
 import type { FileVersion } from "./agent/conflictWire";
 import type { Between, HistoryRules, TaskHistory } from "./agent/historyWire";
 import { parseText } from "./documentText";
@@ -16,9 +17,11 @@ interface State {
 	readonly due: LocalDate | null;
 	readonly slot: Slot | null;
 	readonly today: boolean;
+	/** Put off by Decide later, itself or its whole task. */
+	readonly putOff: boolean;
 	/** The list it lies in. */
 	readonly section: SectionKey;
-	/** What moving it changes besides its list: its status, its day (a past one as the day's tidy carries it), title and steps; not its labels, projects or reminder, which a tidy-up of the list changes in bulk. */
+	/** What moving it changes besides its list: its status, its day (a past one as the day's tidy carries it), title, steps and Decide later; not its labels, projects or reminder, which a tidy-up of the list changes in bulk. */
 	readonly look: string;
 }
 
@@ -28,11 +31,11 @@ interface Life {
 	closed: Between | null;
 	slotPassed: number;
 	firstPlanned: LocalDate | null;
-	/** The days it stood open on the day's list. */
+	/** The days it stood open on the day's list, not in Decide later. */
 	readonly onToday: Set<LocalDate>;
 	/** The last day it was open. */
 	lastOpen: LocalDate | null;
-	/** The days it was put off while open: its planned day moved later, or it left the day's list for a later one. */
+	/** The days it was put off while open: its planned day moved later, or it left the day's list for a later one; Decide later is no postponement. */
 	readonly postponedDays: LocalDate[];
 	/** Since when it is as it stands: the versions bounding its last change. */
 	changed: Between;
@@ -53,13 +56,15 @@ export class TaskHistories implements HistoryRules {
 		const { settings, boundary } = this.rules.moment();
 		const all = [...versions.map((v) => ({ ...v, saved: true })), { ...now, saved: false }];
 		let units: readonly Unit[] = [];
+		let doc = parseText("", settings);
 		let lives: Life[] = [];
 		let text: string | null = null;
 		let at: Date | null = null;
 		for (const version of all) {
 			const day = boundary.dayOf(version.at);
 			const same = version.text === text;
-			const next = same ? units : flatten(parseText(version.text, settings).allTasks()).map((entry) => unitOf(entry, day));
+			if (!same) doc = parseText(version.text, settings);
+			const next = same ? units : flatten(doc.allTasks()).map((entry) => unitOf(entry, day));
 			const paired = same || text === null ? null : outlinePaired(units, text, next, version.text, pair(units, next));
 			const byUnit = new Map<Unit, Life>(units.map((u, i) => [u, lives[i]]));
 			const from = new Map<Unit, Unit>([...(paired ?? [])].map(([one, two]) => [two, one]));
@@ -69,7 +74,7 @@ export class TaskHistories implements HistoryRules {
 				const since = { after: at, by: version.saved ? version.at : null };
 				return (before && byUnit.get(before)) ?? { since, closed: null, slotPassed: 0, firstPlanned: null, onToday: new Set(), lastOpen: null, postponedDays: [], changed: since, first: null, last: null };
 			});
-			next.forEach((unit, i) => live(nextLives[i], stateOf(unit, version, day, boundary.dayOfSlot.bind(boundary)), at));
+			next.forEach((unit, i) => live(nextLives[i], stateOf(unit, isPutOff(doc, unit.entry), version, day, boundary.dayOfSlot.bind(boundary)), at));
 			units = next;
 			lives = nextLives;
 			text = version.text;
@@ -136,12 +141,18 @@ function outline(units: readonly Unit[], text: string): { readonly raw: string; 
 	});
 }
 
-function stateOf(unit: Unit, version: FileVersion & { readonly saved: boolean }, day: LocalDate, dayOfSlot: (slot: Slot) => LocalDate): State {
+/** The task waits for its day by Decide later, or is a step of one that does. */
+function isPutOff(doc: TaskDocument, entry: TaskEntry): boolean {
+	const whole = wholeTaskOf(doc, entry);
+	return whole.task.decideLater !== null && keepsDecideLater(whole);
+}
+
+function stateOf(unit: Unit, putOff: boolean, version: FileVersion & { readonly saved: boolean }, day: LocalDate, dayOfSlot: (slot: Slot) => LocalDate): State {
 	const { task, section } = unit.entry;
 	const open = isOpen(task.status);
 	const slotDay = task.slot === null ? null : dayOfSlot(task.slot);
 	const today = open && (section === "now" || (task.dueDate !== null && task.dueDate <= day) || (slotDay !== null && slotDay <= day));
-	return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, section, look: JSON.stringify([unit.aspects.status, task.dueDate !== null && task.dueDate < day ? day : task.dueDate, slotDay !== null && slotDay < day ? null : task.slot, unit.aspects.text, unit.aspects.nested]) };
+	return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, putOff, section, look: JSON.stringify([unit.aspects.status, task.dueDate !== null && task.dueDate < day ? day : task.dueDate, slotDay !== null && slotDay < day ? null : task.slot, unit.aspects.text, unit.aspects.nested, unit.aspects.decideLater]) };
 }
 
 /**
@@ -158,8 +169,9 @@ function live(life: Life, state: State, before: Date | null): void {
 	if (last === null && !state.open) life.closed = { after: life.since.after, by };
 	if (state.open) life.closed = null;
 	if (last !== null && last.open && state.open && last.slot !== null && state.slot === null && slotDayBefore(last, state.day)) life.slotPassed++;
-	life.firstPlanned ??= state.due ?? state.slot?.date ?? null;
-	if (state.today) life.onToday.add(state.day);
+	if (!state.putOff) life.firstPlanned ??= state.due ?? state.slot?.date ?? null;
+	if (last !== null && !last.putOff && state.putOff) life.onToday.delete(state.day);
+	if (state.today && !state.putOff) life.onToday.add(state.day);
 	if (state.open) life.lastOpen = state.day;
 	life.last = state;
 }
@@ -172,9 +184,10 @@ function slotDayBefore(last: State, day: LocalDate): boolean {
 /**
  * Put off between two open states: its planned day moved later, past the version's own day (a past day moved onto the
  * version's day is the day's tidy carrying it, counted in `rolledDays`), it went to a later list (This week to This
- * month, to Backlog), or it left the day's list.
+ * month, to Backlog), or it left the day's list. Put off by Decide later it is not: the decision waits on purpose.
  */
 function postponed(last: State, state: State): boolean {
+	if (state.putOff) return false;
 	const was = last.due ?? last.slot?.date ?? null;
 	const is = state.due ?? state.slot?.date ?? null;
 	if (was !== null && is !== null && is > was && is > state.day) return true;

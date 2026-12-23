@@ -1,5 +1,5 @@
 import type { GroupName } from "../domain/Task";
-import { DECIDE_LATER_GROUP } from "../domain/decideLater";
+import { DECIDE_LATER_GROUP, drawnGroup } from "../domain/decideLater";
 import { DEFAULT_SETTINGS } from "../settings";
 import type { ListSection, PerList, TaskItem } from "./contracts";
 
@@ -131,6 +131,7 @@ export function shownSections(groups: readonly GroupName[], sections: readonly L
 export interface SectionChoice {
 	/** The sections the list has, in its order, then the presets it lacks, in the settings' order. */
 	readonly names: readonly string[];
+	/** The first task's section; Decide later's name for a task put off, which is none of those offered. */
 	readonly current: GroupName;
 	/** The name of the tasks outside any section. */
 	readonly ungrouped: string;
@@ -158,5 +159,5 @@ export function sectionChoice(tasks: readonly TaskItem[], offer: SectionOffer): 
 	const first = tasks[0];
 	const list = first?.list;
 	if (!first || list === "done" || tasks.some((task) => task.isSubtask || task.list !== list)) return null;
-	return { names: offer.lists[list] ?? [], current: first.group, ungrouped: offer.ungrouped };
+	return { names: offer.lists[list] ?? [], current: drawnGroup(first), ungrouped: offer.ungrouped };
 }
