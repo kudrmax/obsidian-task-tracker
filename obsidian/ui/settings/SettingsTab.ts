@@ -29,6 +29,7 @@ const MARKERS: Readonly<Record<Marker, readonly [string, string]>> = {
 	silentSlotMarker: ["No-reminder marker", "Precedes the time slot of a task the phone does not remind of."],
 	repeatMarker: ["Repeat marker", "Precedes the repeat rule on a task line."],
 	collapsedMarker: ["Collapsed marker", "Marks a task whose subtasks are hidden."],
+	decideLaterMarker: ["Decide later marker", "Precedes the last interval, in days, of a task put off with Decide later."],
 };
 
 const PAINT_NAMES: Readonly<Record<LabelPaint, string>> = { stripes: "Stripes", blend: "Blend" };

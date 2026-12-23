@@ -45,6 +45,8 @@ export interface FileFormatSettings {
 	readonly repeatMarker: string;
 	/** Stands among the fields of a task whose subtasks are folded away. */
 	readonly collapsedMarker: string;
+	/** Precedes the last interval, in days, of a task put off with Decide later. */
+	readonly decideLaterMarker: string;
 	/** The word a result's line started with before results went (`🎯`): read only by the one move to projects, which takes it off the lines. */
 	readonly resultMark: string;
 	/** The tag folder of the labels: a task tagged `#<labelTag>/<name>` has the label of that name. */
@@ -147,6 +149,7 @@ export const DEFAULT_SETTINGS: TaskCalendarSettings = {
 	silentSlotMarker: "🔕",
 	repeatMarker: "🔁",
 	collapsedMarker: "📁",
+	decideLaterMarker: "🤔",
 	workCalendarFile: "calendar/work.json",
 	workCalendarTitles: [],
 	hiddenCalendars: [],

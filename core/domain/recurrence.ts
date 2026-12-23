@@ -2,20 +2,19 @@ import { GROUPED_LISTS } from "./Lists";
 import type { DayBoundary } from "./DayBoundary";
 import { dayOf, newTask } from "./operations";
 import type { GroupName, LocalDate, SectionKey, Task } from "./Task";
-import { flatten, type TaskDocument, type TaskEntry } from "./TaskDocument";
-
+import type { TaskDocument, TaskEntry } from "./TaskDocument";
 
 function closedWithRepeat(entry: TaskEntry): boolean {
 	return (entry.task.status === "done" || entry.task.status === "cancelled") && entry.task.repeat !== null;
 }
 
 /**
- * Spec §3.3: a closed task or subtask with a repeat in Inbox/Backlog/Now/Soon loses its field; its copy goes to the end
- * of Soon as a task of its own, in the section of the same name. A subtask's copy has no parent.
+ * Spec §3.3: a closed task with a repeat in Inbox/Backlog/Now/Soon loses its field; its copy goes to the end of Soon, in
+ * the section of the same name. A subtask leaves no copy: a repeat is the whole task's.
  */
 export function recurClosed(doc: TaskDocument, today: LocalDate, boundary: DayBoundary): TaskDocument {
 	for (;;) {
-		const entry = GROUPED_LISTS.flatMap((s) => flatten(doc.tasks(s))).find(closedWithRepeat);
+		const entry = GROUPED_LISTS.flatMap((s) => doc.tasks(s)).find(closedWithRepeat);
 		if (!entry || !doc.hasSection(doc.datedSoon(entry.section))) return doc;
 		const { task } = entry;
 		const copy = newTask(task.text, {

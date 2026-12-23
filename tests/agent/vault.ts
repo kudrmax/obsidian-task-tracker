@@ -4,7 +4,7 @@ import { dirname, join, relative } from "node:path";
 import { agentFor, composeAgent } from "../../agent/compose";
 import { runProgram } from "../../agent/main";
 import type { AgentReads } from "../../core/application/contracts";
-import type { Clock } from "../../core/application/ports";
+import type { Clock, Random } from "../../core/application/ports";
 import type { Replace } from "../../agent/nodePorts";
 
 /** Wednesday, 18 November 2026, 13:05: the day starts at 5, the plugin's default. */
@@ -109,8 +109,8 @@ export function snapshotOf(vault: string): Record<string, string> {
 }
 
 /** The program's answer to a command line over `vault` at `now`: its JSON, read back, and its exit code. `stdin`: what `-` reads. */
-export async function run(vault: string, argv: readonly string[], now: Date = NOW, more: { readonly stdin?: string; readonly replace?: Replace; readonly beforeCommit?: () => Promise<void>; readonly lockWait?: number } = {}): Promise<{ readonly answer: any; readonly code: number }> {
-	const { text, code } = await runProgram([...argv, "--vault", vault], agentFor(clockAt(now), undefined, { ...(more.stdin !== undefined && { stdin: async () => more.stdin! }), ...(more.replace && { replace: more.replace }), ...(more.beforeCommit && { beforeCommit: more.beforeCommit }), ...(more.lockWait !== undefined && { lockWait: more.lockWait }) }));
+export async function run(vault: string, argv: readonly string[], now: Date = NOW, more: { readonly stdin?: string; readonly replace?: Replace; readonly beforeCommit?: () => Promise<void>; readonly lockWait?: number; readonly random?: Random } = {}): Promise<{ readonly answer: any; readonly code: number }> {
+	const { text, code } = await runProgram([...argv, "--vault", vault], agentFor(clockAt(now), undefined, { ...(more.stdin !== undefined && { stdin: async () => more.stdin! }), ...(more.replace && { replace: more.replace }), ...(more.beforeCommit && { beforeCommit: more.beforeCommit }), ...(more.lockWait !== undefined && { lockWait: more.lockWait }), ...(more.random && { random: more.random }) }));
 	return { answer: JSON.parse(text), code };
 }
 

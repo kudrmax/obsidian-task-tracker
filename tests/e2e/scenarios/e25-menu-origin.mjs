@@ -39,6 +39,8 @@ export default {
 
 		if (item === "beside a note") {
 			if (t.platform === "phone") return;
+			/** Tall enough for the whole menu under the list's first card: the block stands right over the card (Decision 120). */
+			await t.setViewport(1280, 1000);
 			await t.setStop("inbox");
 			await t.cdp.eval(`(async () => { window.__tcStand.openNoteBeside(); await new Promise((r) => setTimeout(r, 500)); return 1; })()`);
 			const card = await t.cdp.eval(`(() => { const el = document.querySelector('.workspace-leaf-content [data-list="inbox"] .tc-card[data-id]'); const twin = document.querySelectorAll('[data-id="' + el.dataset.id + '"]').length; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, top: r.top, twin }; })()`);

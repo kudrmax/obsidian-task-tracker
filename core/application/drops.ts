@@ -1,3 +1,4 @@
+import { DECIDE_LATER_GROUP } from "../domain/decideLater";
 import type { LocalDate } from "../domain/Task";
 import type { ColumnSections, DropColumn, DroppedTask, DropFrom, DropOrigin, DropTo, TaskChange, TaskKey, TaskStep } from "./contracts";
 import type { ListPlace } from "./nesting";
@@ -8,11 +9,12 @@ export type ReadDrop = Exclude<DropTo, { readonly kind: "place" }>;
 /**
  * What a gap of `column` means, the column showing the sections `sections` (`columnSections`): a place under a task nests
  * there; another goes into its section of the list the column shows those of; in a column without sections before its
- * next task, or at the end (a null place: a column that places nothing in a gap).
+ * next task, or at the end (a null place: a column that places nothing in a gap). Among the cards of Decide later there is no
+ * place: a gap there is that section's end.
  */
 export function readDrop(to: DropTo, sections: (column: DropColumn) => ColumnSections | null): ReadDrop {
-	if (to.kind !== "place") return to;
-	return listDrop(to.column, to.place, to.place ? sections(to.column) : null);
+	const read = to.kind === "place" ? listDrop(to.column, to.place, to.place ? sections(to.column) : null) : to;
+	return read.kind === "group" && read.group === DECIDE_LATER_GROUP ? { ...read, before: null } : read;
 }
 
 function listDrop(column: DropColumn, place: ListPlace | null, sections: ColumnSections | null): ReadDrop {

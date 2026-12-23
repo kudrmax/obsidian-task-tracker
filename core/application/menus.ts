@@ -1,4 +1,5 @@
 import { repeatRow } from "./repeatWords";
+import { drawnGroup, firstDecideLaterDay } from "../domain/decideLater";
 import { addDays } from "../domain/LocalDate";
 import type { LabelLevel } from "../domain/Label";
 import { type LocalDate, nextProgress, REMINDER_KINDS, type SectionKey, type TaskStatus } from "../domain/Task";
@@ -110,7 +111,7 @@ function statusTasks(items: readonly TaskItem[], of: MenuOf, froms: readonly Men
 	return items.map((item, i) => statusTask(item, of.kind === "task" ? of.from : (froms[i] ?? "full")));
 }
 
-/** The older menu's edit rows, in its order: each one the table offers. */
+/** The older menu's edit rows, in its order: each one the table offers, but Repeat on a step, whose sheet there reads the step alone. */
 const OLD_EDITS: readonly MenuEditId[] = ["rename", "reminder", "description", "repeat", "section", "project", "subtask", "firstStep"];
 const OLD_OPENS: readonly MenuOpenId[] = ["openFull", "openInObsidian"];
 
@@ -143,7 +144,7 @@ function menuStatuses(layout: readonly MenuActionGroup[]): readonly MenuStatus[]
 function menuSections(items: readonly TaskItem[], offer: SectionOffer | null, of: MenuOf): MenuSections | null {
 	const choice = offer ? sectionChoice(items, offer) : null;
 	if (!choice) return null;
-	const shared = items.every((item) => item.group === choice.current);
+	const shared = items.every((item) => drawnGroup(item) === choice.current);
 	const names = [...choice.names, null];
 	return { choice, options: names.map((name) => ({ name, checked: shared && name === choice.current })), create: of.kind === "task" };
 }
@@ -196,17 +197,20 @@ export function projectPage(chosen: readonly (readonly ProjectRef[])[], known: r
 /** The menu's groups top to bottom, the same in every frontend. */
 export const MENU_GROUPS: readonly MenuGroupId[] = ["statuses", "labels", "moves", "edits", "opens", "remove"];
 
-/** The rule every task shares, none when they differ. */
+/** The rule every task shares, a step's its whole task's; none when they differ. */
 function sharedRule(items: readonly TaskItem[]): RepeatRule | null {
-	const first = items[0]?.repeat ?? null;
-	return items.every((item) => sameRule(item.repeat, first)) ? first : null;
+	const first = items[0]?.whole.repeat ?? null;
+	return items.every((item) => sameRule(item.whole.repeat, first)) ? first : null;
 }
 
 /** What the Repeat page starts from: the shared rule, and the first task's day that may repeat (else the first's, else today). */
 function repeatOf(items: readonly TaskItem[], today: LocalDate): MenuRepeatOf {
-	const holder = items.find((item) => item.repeatable) ?? items[0];
-	return { repeat: sharedRule(items), repeatDay: holder?.repeatDay ?? today };
+	const holder = items.find((item) => item.whole.repeatable) ?? items[0];
+	return { repeat: sharedRule(items), repeatDay: holder?.whole.repeatDay ?? today };
 }
+
+/** The Decide later page's tile that lets the core pick the day. */
+export const AUTOMATICALLY = "Automatically";
 
 /**
  * The menu of one task or of several picked at once: what each group offers, what is on, what can't be pressed, what
@@ -221,13 +225,14 @@ export function taskMenu(items: readonly TaskItem[], today: LocalDate, labels: r
 	const ctx: MenuContext = { items, statusTasks: statusFor, of, today, sections, project, labels: labels.length, assistant };
 	const layout = menuLayout(ctx, statusFor, moves);
 	const offered = offeredIds(layout);
-	const edits = OLD_EDITS.filter((id) => offered.has(id));
+	const edits = OLD_EDITS.filter((id) => offered.has(id) && (id !== "repeat" || items.every((item) => !item.isSubtask)));
 	return {
 		layout,
 		groups: MENU_GROUPS,
 		opens: OLD_OPENS.filter((id) => offered.has(id)),
 		places: placeable(items) && offered.has("pickDate") ? listChoices(placements, places) : [],
 		repeatOf: repeatOf(items, today),
+		decideLater: offered.has("decideLater") ? { automatic: AUTOMATICALLY, firstDay: firstDecideLaterDay(today) } : null,
 		statuses: menuStatuses(layout),
 		statusTasks: statusFor,
 		peek: of.kind === "task" && of.from !== "full" && statusFor[0]?.description != null ? statusFor[0] : null,

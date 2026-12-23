@@ -22,7 +22,7 @@ export interface Unit {
 
 type Pairs = ReadonlyMap<Unit, Unit>;
 
-const ASPECTS = ["status", "place", "text", "labels", "projects", "repeat", "reminder", "collapsed", "nested"] as const;
+const ASPECTS = ["status", "place", "text", "labels", "projects", "repeat", "decideLater", "reminder", "collapsed", "nested"] as const;
 
 type Aspects = Readonly<Record<(typeof ASPECTS)[number], string>>;
 
@@ -152,6 +152,7 @@ export function unitOf(entry: TaskEntry, today: LocalDate): Unit {
 		labels: JSON.stringify(task.labels),
 		projects: JSON.stringify(task.projects),
 		repeat: task.repeat?.format() ?? "",
+		decideLater: String(task.decideLater ?? ""),
 		reminder: task.reminder,
 		collapsed: String(task.collapsed),
 		nested: JSON.stringify(task.children),
@@ -268,7 +269,7 @@ function kindsOf(from: Unit | null, to: Unit | null): ConflictChangeKind[] {
 	return kinds.length > 0 ? kinds : ["edited"];
 }
 
-/** Another day or time, or another list or section; going to Done or out of it is the task's done or reopened. */
+/** Another day or time, another list or section, put off by Decide later or out of it; going to Done or out of it is the task's done or reopened. */
 function moved(from: Unit, to: Unit): boolean {
 	const a = from.entry;
 	const b = to.entry;
@@ -276,7 +277,7 @@ function moved(from: Unit, to: Unit): boolean {
 	const [dueB, slotB] = when(b.task, to.today);
 	const dated = dueA !== dueB || slotA?.date !== slotB?.date || slotA?.start !== slotB?.start || slotA?.end !== slotB?.end;
 	const placed = a.section !== "done" && b.section !== "done" && (a.section !== b.section || a.group !== b.group);
-	return dated || placed;
+	return dated || placed || (isOpen(a.task.status) && isOpen(b.task.status) && a.task.decideLater !== b.task.decideLater);
 }
 
 function edited(a: Task, b: Task): boolean {

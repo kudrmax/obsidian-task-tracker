@@ -46,3 +46,41 @@ describe("TaskHistories", () => {
 		expect(none("Call mom")?.since).toEqual({ after: null, by: null });
 	});
 });
+
+/** A task's life over noons of days and the file now: the lines it stood as, by the day. */
+function lifeOf(...lines: (readonly [day: number, line: string, list?: "now" | "soon" | "inbox"])[]) {
+	const text = (line: string, list = "now") => file("## Inbox", "", ...(list === "inbox" ? line.split("\n") : []), "", "## Now", "", ...(list === "now" ? line.split("\n") : []), "", "## Soon", "", ...(list === "soon" ? line.split("\n") : []), "", "## Backlog", "", "## Done", "");
+	const versions = lines.slice(0, -1).map(([day, line, list]) => ({ at: at(day), text: text(line, list) }));
+	const [day, line, list] = lines[lines.length - 1];
+	const stored = text(line, list);
+	const byLine = new TaskHistories(new TaskRules(new FakeSettingsStore(), { now: () => at(day) })).histories(versions, { at: at(day), text: stored });
+	return (title: string) => byLine.get(stored.split("\n").findIndex((l) => l.includes(title)))!;
+}
+
+describe("a task put off by Decide later", () => {
+	it("counts neither the deferral nor the days it waits in the section, its steps' neither", () => {
+		const step = "\n\t- [ ] Step";
+		const of = lifeOf(
+			[2, `- [ ] Muse${step}`, "inbox"],
+			[3, `- [ ] Muse 🤔 3 📅 2026-11-05${step}`, "soon"],
+			[5, `- [ ] Muse 🤔 3 📅 2026-11-05${step}`],
+			[6, `- [ ] Muse 🤔 3 📅 2026-11-06${step}`],
+			[7, `- [ ] Muse 🤔 7 📅 2026-11-14${step}`, "soon"],
+			[8, `- [ ] Muse 🤔 7 📅 2026-11-14${step}`, "soon"],
+		);
+		expect(of("Muse")).toMatchObject({ rolledDays: [], postponedDays: [], firstPlanned: null, changed: { after: at(6), by: at(7) } });
+		expect(of("Step")).toMatchObject({ rolledDays: [], postponedDays: [] });
+	});
+
+	it("the days on the day's list before it count, the day it was put off does not", () => {
+		const of = lifeOf([3, "- [ ] Muse 📅 2026-11-03"], [4, "- [ ] Muse 📅 2026-11-04"], [4.3, "- [ ] Muse 🤔 3 📅 2026-11-07", "soon"], [6, "- [ ] Muse 🤔 3 📅 2026-11-07", "soon"]);
+		expect(of("Muse")).toMatchObject({ rolledDays: ["2026-11-03"], postponedDays: [], firstPlanned: "2026-11-03" });
+	});
+
+	it("moved by hand from the section, to a later day it is put off as any task, into the day's list it has moved", () => {
+		const waited = [[4, "- [ ] Muse 🤔 3 📅 2026-11-07", "soon"], [7, "- [ ] Muse 🤔 3 📅 2026-11-07"]] as const;
+		expect(lifeOf(...waited, [8, "- [ ] Muse 📅 2026-11-12", "soon"], [9, "- [ ] Muse 📅 2026-11-12", "soon"])("Muse")).toMatchObject({ rolledDays: [], postponedDays: ["2026-11-08"] });
+		expect(lifeOf(...waited, [7.3, "- [ ] Muse 📅 2026-11-07"], [8, "- [ ] Muse 📅 2026-11-08"])("Muse")).toMatchObject({ rolledDays: ["2026-11-07"], postponedDays: [] });
+		expect(lifeOf(...waited, [7.3, "- [ ] Muse 📅 2026-11-07"], [7.6, "- [ ] Muse 📅 2026-11-07"])("Muse").changed).toEqual({ after: at(7), by: at(7.3) });
+	});
+});

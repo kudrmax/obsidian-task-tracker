@@ -1080,7 +1080,7 @@ describe("QuickEntrySession", () => {
 			expect(entry.choosePlace({ kind: "backlog" })).toEqual({ column: "backlog", day: null });
 		});
 
-		it("a new rule starts from the field's day, else today; a slot repeats too (Max, 2026-11-20); only a list's field shifts", () => {
+		it("a new rule starts from the field's day, else today; a slot repeats too (Max, 2026-11-20); only a list's field shifts; a subtask's takes no rule", () => {
 			const tasks = new FakeTasks(["A"]);
 			tasks.day = "2026-11-05";
 			const entry = tasks.entry();
@@ -1091,7 +1091,20 @@ describe("QuickEntrySession", () => {
 			entry.open({ kind: "slot", slot: SLOT });
 			expect(entry.state).toMatchObject({ repeatable: true, indents: false });
 			entry.open({ kind: "stack", parent: key("A") });
-			expect(entry.state).toMatchObject({ repeatable: true, indents: false });
+			expect(entry.state).toMatchObject({ repeatable: false, indents: false });
+		});
+
+		it("a rule chosen goes once the line becomes a subtask, and none is taken there", () => {
+			const rule = { kind: "schedule", every: 1, unit: "day", days: [], dayOfMonth: null, from: null } as const;
+			const entry = new FakeTasks(["A"]).entry();
+			entry.open(at(1));
+			entry.setRepeat(rule);
+			expect(entry.state).toMatchObject({ repeatable: true, repeat: rule });
+			entry.indent(1);
+			expect(entry.state).toMatchObject({ repeatable: false, repeat: null });
+			entry.setRepeat(rule);
+			entry.indent(-1);
+			expect(entry.state).toMatchObject({ repeatable: true, repeat: null });
 		});
 	});
 

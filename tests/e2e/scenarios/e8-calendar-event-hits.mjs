@@ -36,6 +36,8 @@ export default {
 	features: ["E3: a press on an event's title is that event's, never a later event's unseen box (Decision 57)"],
 	cases: Object.keys(ZOOMS),
 	async run(t, zoom) {
+		/** On the phone's whole day the made-up evening leaves «Звонок с клиентом» a gap between the tasks only at a lower hour: a shorter screen draws it. */
+		if (zoom === "wholeDay" && t.platform === "phone") await t.setViewport(390, 780);
 		await t.setClock("12:00");
 		await t.cdp.eval(`(() => { localStorage.clear(); localStorage.setItem("task-calendar-stand:device", ${JSON.stringify(JSON.stringify({ zoom: ZOOMS[zoom] }))}); return 1; })()`);
 		await t.open();

@@ -21,6 +21,14 @@ export interface Clock {
 
 export const systemClock: Clock = { now: () => new Date() };
 
+/** Chance, drawn before a write runs: a write may run again over a changed file and must then mean the same. */
+export interface Random {
+	/** A number in [0, 1), each as likely as another. */
+	next(): number;
+}
+
+export const systemRandom: Random = { next: () => Math.random() };
+
 /** Runs `tick` every `ms` until the returned stop is called. */
 export interface Ticker {
 	every(ms: number, tick: () => void): () => void;

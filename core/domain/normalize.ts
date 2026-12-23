@@ -5,6 +5,7 @@ import { isOpen, isSoon, type LocalDate, type SectionKey, type Slot, type Task }
 import { hasOpenSubtask, presetPlace } from "./operations";
 import { recurClosed } from "./recurrence";
 import { flatten, type TaskDocument, type TaskEntry, ungroupedIndex } from "./TaskDocument";
+import { wholeTaskFieldsOnly } from "./wholeTask";
 
 /** A rewritten line can show another date or slot that was text before it: the rule runs again until nothing changes. */
 function untilSettled(doc: TaskDocument, pass: (doc: TaskDocument) => TaskDocument): TaskDocument {
@@ -183,9 +184,15 @@ function unfoldEmpty(doc: TaskDocument): TaskDocument {
 	return doc.replaceAll(empty.map((e) => [e, { ...e.task, collapsed: false }] as const));
 }
 
+/** Runs first, so a subtask's old repeat neither keeps its hours nor leaves a copy. */
+function wholeTaskFields(doc: TaskDocument): TaskDocument {
+	return untilSettled(doc, wholeTaskFieldsOnly);
+}
+
 /** `presets`: the section presets in their order, for a section rule 4 has to make in Now. */
 export function normalize(doc: TaskDocument, today: LocalDate, boundary = DayBoundary.MIDNIGHT, presets: readonly string[] = []): TaskDocument {
-	const listed = dueToNow(aboveIntoNear(datedOutOfUndated(closedToDone(recurClosed(pastDatesToToday(erasePastSlots(doc, today, boundary), today), today, boundary))), presets), today, boundary, presets);
+	const present = pastDatesToToday(erasePastSlots(wholeTaskFields(doc), today, boundary), today);
+	const listed = dueToNow(aboveIntoNear(datedOutOfUndated(closedToDone(recurClosed(present, today, boundary))), presets), today, boundary, presets);
 	const result = unfoldEmpty(normalizeGroups(listed, today)).spacedHeadings();
 	if (result === doc) return doc;
 	return result.serialize() === doc.serialize() ? doc : result;

@@ -124,13 +124,14 @@ export class CoreMoves implements DragPort {
 		return this.screen.draw(date, this.screen.reader.groupPreview(move.list, move.name, move.place, date));
 	}
 
-	/** Where the section lifted goes let go before `before` (the core's `groupPlaceOf` over the headers the column draws); null at its own place. */
+	/** Where the section lifted goes let go before `before` (the core's `groupPlaceOf` over the headers the column draws, Decide later's their end); null at its own place. */
 	private groupMove(list: ListId, dayOffset: number, section: string, before: string | null) {
 		const found = this.screen.columnOf(list, dayOffset);
 		if (!found) return null;
-		const groups = found.column.groups.filter((g) => g.header);
+		const headers = found.column.groups.filter((g) => g.header);
+		const groups = headers.filter((g) => g.kind !== "decideLater");
 		const lifted = groups.findIndex((g) => g.id === section);
-		const slot = before === null ? groups.length : groups.findIndex((g) => g.id === before);
+		const slot = before === null ? groups.length : headers.findIndex((g) => g.id === before);
 		if (lifted < 0 || slot < 0) return null;
 		const place = groupPlaceOf(groups.map((g) => g.name), lifted, slot);
 		return place && { list: found.list, name: groups[lifted].name, place };

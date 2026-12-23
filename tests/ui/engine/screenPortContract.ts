@@ -167,9 +167,9 @@ export function describeScreenPort(name: string, make: PortMaker): void {
 			const draft = { labels: [], projects: [], descriptionLine: null, section: false, repeat: null };
 			const field = { at: port.listEnd("inbox", 0)!, renaming: null, stack: false };
 			const shifted = port.entryShift(field, draft, "", 1);
-			expect(shifted?.at.depth).toBe(1);
-			expect(port.entryShift(shifted!, draft, "", 1)).toBeNull();
-			expect(port.entryShift(shifted!, draft, "", -1)?.at.depth).toBe(0);
+			expect(shifted?.field.at.depth).toBe(1);
+			expect(port.entryShift(shifted!.field, draft, "", 1)).toBeNull();
+			expect(port.entryShift(shifted!.field, draft, "", -1)?.field.at.depth).toBe(0);
 			expect(port.entryShift(field, draft, "", -1)).toBeNull();
 		});
 

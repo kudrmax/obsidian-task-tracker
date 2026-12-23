@@ -74,8 +74,10 @@ export interface SectionRow {
 	readonly list: ListId;
 	readonly title: string;
 	readonly tasks: number;
-	/** The tasks outside any section: its name in the quieter ink. */
+	/** No section of the file (the tasks outside any, Decide later): its name in the quieter ink. */
 	readonly ungrouped: boolean;
+	/** Always the list's last, and nothing is put in it (Decide later): what is let go there goes above it. */
+	readonly closed: boolean;
 	readonly menu: { readonly rename: boolean; readonly remove: boolean } | null;
 	/** A long press lifts it to move it among its list's sections (the core's `ListGroup.reorder`); never a part of By project. */
 	readonly reorder: boolean;
@@ -86,7 +88,7 @@ export interface SectionRow {
 export interface ListData {
 	readonly title: string;
 	readonly rows: readonly Row[];
-	/** The No tasks plate drawn while the list draws nothing (F64): its words under a filter; null for none. A tap on it types a new task at the list's end. */
+	/** The No tasks plate drawn while the list draws nothing but a `closed` section (F64): its words under a filter; null for none. A tap on it types a new task at the list's end. */
 	readonly plate: string | null;
 }
 
@@ -280,6 +282,12 @@ export interface EntryField {
 	readonly full?: boolean;
 }
 
+/** The field shifted a level, and what is set in it there. */
+export interface EntryShift {
+	readonly field: EntryField;
+	readonly draft: EntryDraft;
+}
+
 /** Where the full screen draws its field (the core's `StackEntry`): in the title (the task shown renamed), or among its rows at `index`, a card renamed in its place or a new subtask at its depth. */
 export type FullEntryAt = { readonly kind: "title" } | { readonly kind: "row" | "new"; readonly index: number; readonly depth: number };
 
@@ -434,6 +442,8 @@ export interface TaskMenuModel {
 	readonly date: { readonly today: string; readonly picked: string | null; readonly first: string; readonly removable: boolean };
 	/** Pick a date's list tiles above the month (the core's `places`), each on while the task goes there; none for a subtask. */
 	readonly places: readonly { readonly id: ListPlaceId; readonly title: string; readonly on: boolean }[];
+	/** The Decide later page: its tile's title, and the first day that can be picked (`YYYY-MM-DD`); null where it isn't offered. */
+	readonly decideLater: { readonly automatic: string; readonly first: string } | null;
 	/** The Project page (F122, F123): the tree, each project checked while the task has it, folders not to be chosen. */
 	readonly project: ProjectPage;
 	/** The Reminder page's kinds, the task's own checked. */
@@ -520,6 +530,8 @@ export type MenuAction =
 	 * core's `RepeatPage`, F120).
 	 */
 	| { readonly kind: "repeat"; readonly rule: RepeatRule | null }
+	/** Put off until a day of the Decide later page (`YYYY-MM-DD`), or by its tile (null): the core picks the day. */
+	| { readonly kind: "decideLater"; readonly date: string | null }
 	/** A project of the Project page: on beside the task's others, or off (the core's `toggleProject`); null: No project, all off. */
 	| { readonly kind: "project"; readonly name: string | null }
 	/** «New project…» named `name` (F220): made at the tree's top unless the tree has it, and the task gets it (the core's `newProject`). */
@@ -753,6 +765,8 @@ export interface ScreenReads {
 	subscribe(listener: () => void): () => void;
 	/** Fires when the day starts at another hour (the settings' Day starts at): the screen opens today afresh (F50). Returns the unsubscribe. */
 	onDayStartMoved(listener: () => void): () => void;
+	/** `listener` when a write took something from a task unasked («Repeat removed»), with the words to show once. Returns the stop. */
+	onNotice(listener: (text: string) => void): () => void;
 	/** The present minute from today's start and the clock's time as the now line writes it: «14:20». */
 	now(): Now;
 	/** `listener` at the start of every minute by the port's clock (the core's `onMinute`): the store's one minute tick. Returns the stop. */
@@ -843,8 +857,8 @@ export interface EntryPort {
 	aboveSection(list: ShownList, dayOffset: number, section: string): Destination | null;
 	/** Where Add subtask opens the field of a new last subtask of `id` opened `from` there: in its list under its last subtask, a level deeper (F124); a calendar task's in its menu's stack (F108). */
 	subtaskPlace(id: string, dayOffset: number, from: MenuFrom): EntryField;
-	/** The field shifted a level in (1) or out (-1) as the rules let it (its depth fitted between its neighbours), with what is set and typed; null where it can't go. */
-	entryShift(field: EntryField, draft: EntryDraft, text: string, by: 1 | -1): EntryField | null;
+	/** The field shifted a level in (1) or out (-1) as the rules let it (its depth fitted between its neighbours), with what is set and typed, and what stays set there (a subtask takes no repeat); null where it can't go. */
+	entryShift(field: EntryField, draft: EntryDraft, text: string, by: 1 | -1): EntryShift | null;
 	/** The field opened at `field`'s place as the core opens it: the place fitted, and where it stands among the drawn rows (`Destination.row`). */
 	entryAt(field: EntryField): EntryField;
 	/** What a new task's field at `field` starts with set: in a project's screen its project, in a list's part that part's (the core's quick entry). */

@@ -171,6 +171,7 @@ function sameOwnLine(a: Task, b: Task): boolean {
 		a.slot?.end === b.slot?.end &&
 		a.reminder === b.reminder &&
 		a.collapsed === b.collapsed &&
+		a.decideLater === b.decideLater &&
 		sameLines(a.projects, b.projects)
 	);
 }

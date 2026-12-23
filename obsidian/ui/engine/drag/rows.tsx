@@ -7,7 +7,7 @@ import type { ShownList } from "../port";
 import { secondaryClick, useFocusWhen } from "../layers/Layers";
 import { useScreen } from "../store";
 import { PLUS } from "./sensors";
-import { finalOrder, sectionOrder, shiftsOf } from "./tree";
+import { aboveClosed, finalOrder, sectionOrder, shiftsOf } from "./tree";
 export { PLUS } from "./sensors";
 import { CALENDAR } from "./targets";
 
@@ -34,9 +34,10 @@ export const STAY = () => false;
 export const STAND_STILL: SortingStrategy = () => null;
 
 
-/** A list's sortable tasks: `ids` keeps its identity between draws, or dnd-kit stops gliding (stage 0, finding 4). */
-export function SortableList({ list, ids, sections, children }: { readonly list: ShownList; readonly ids: readonly string[]; readonly sections: ReadonlySet<string>; readonly children: ReactNode }) {
-	const strategy = useMemo(() => finalOrderStrategy(ids, sections), [ids, sections]);
+/** A list's sortable tasks: `ids` keeps its identity between draws, or dnd-kit stops gliding (stage 0, finding 4). `closed`: the header of the section nothing is put in. */
+export function SortableList({ list, ids, sections, closed, children }: { readonly list: ShownList; readonly ids: readonly string[]; readonly sections: ReadonlySet<string>; readonly closed: string | null; readonly children: ReactNode }) {
+	const level = useScreen((s) => (closed === null ? 0 : (s.liftedDepth ?? 0)));
+	const strategy = useMemo(() => finalOrderStrategy(ids, sections, closed, level), [ids, sections, closed, level]);
 	return (
 		<SortableContext id={list} items={ids as string[]} strategy={strategy}>
 			{children}
@@ -113,9 +114,10 @@ export function CarriedPlus({ onTap, children, ring, hidden = false }: { readonl
  * dnd-kit's sorting strategy for a list, as its strategies are written (`SortingStrategy`): each row moves to where the
  * list's final order puts it once the carried card is let go where it stands (`finalOrder`), the rows in flow one under
  * another, so what the rows show while the card is held is what the list will be. Headers move aside like cards: under
- * an empty section's header the card's place opens as it does anywhere.
+ * an empty section's header the card's place opens as it does anywhere; carried at `level` over the section `closed`, it
+ * opens above that section (`aboveClosed`), but for the card's own place there.
  */
-export function finalOrderStrategy(ids: readonly string[], sections: ReadonlySet<string>): SortingStrategy {
+export function finalOrderStrategy(ids: readonly string[], sections: ReadonlySet<string>, closed: string | null = null, level = 0): SortingStrategy {
 	let key = "";
 	let measured: unknown = null;
 	let shifts: ReadonlyMap<string, number> = new Map();
@@ -126,7 +128,7 @@ export function finalOrderStrategy(ids: readonly string[], sections: ReadonlySet
 		if (nextKey !== key || rects !== measured) {
 			key = nextKey;
 			measured = rects;
-			const final = sections.has(ids[activeIndex]) ? sectionOrder(ids, sections, activeIndex, overIndex) : finalOrder(ids, activeIndex, overIndex);
+			const final = sections.has(ids[activeIndex]) ? sectionOrder(ids, sections, activeIndex, overIndex) : overIndex < 0 || overIndex === activeIndex ? ids : aboveClosed(finalOrder(ids, activeIndex, overIndex), closed, ids[activeIndex], level);
 			shifts = shiftsOf(ids, final, (at) => rects[at]?.height ?? (at === activeIndex ? activeNodeRect?.height : undefined) ?? ROW_PX);
 		}
 		const y = shifts.get(ids[index]) ?? 0;

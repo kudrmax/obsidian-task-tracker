@@ -82,6 +82,7 @@ const MENU_ACTIONS: Readonly<Record<TaskMenuActionId, ActionLook | { readonly ti
 	tomorrow: { label: "Tomorrow", icon: "tomorrow", onPick: day },
 	pickDate: { label: "Pick a date", icon: "calendar", onPick: (_, steps) => steps.menuPage("picker") },
 	repeat: { label: "Repeat", icon: "repeat", onPick: (_, steps) => steps.menuPage("repeat") },
+	decideLater: { label: "Decide later", icon: "later", onPick: (_, steps) => steps.menuPage("decideLater") },
 	reminder: { label: "Reminder", icon: "reminder", onPick: (_, steps) => steps.menuPage("reminders") },
 	rename: { label: "Rename", icon: "rename", onPick: (_, steps) => steps.startRename() },
 	description: { label: "Notes", icon: "description", onPick: (_, steps) => steps.startNotes() },
@@ -197,7 +198,7 @@ export const TaskMenu = memo(function TaskMenu() {
 				</>
 			}
 			groups={groups}
-			panelClass={model.kind === "event" ? "is-event" : model.kind === "section" ? "is-section" : shown.layer.page === "picker" ? "is-task is-picker" : shown.layer.page === "repeat" ? "is-task is-repeat" : "is-task"}
+			panelClass={model.kind === "event" ? "is-event" : model.kind === "section" ? "is-section" : hasMonth(shown.layer.page) ? "is-task is-picker" : shown.layer.page === "repeat" ? "is-task is-repeat" : "is-task"}
 			page={`${shown.layer.id}:${shown.layer.page}`}
 			shape={shown.layer.asking ?? ""}
 			keepWidth={model.kind === "event"}
@@ -205,7 +206,10 @@ export const TaskMenu = memo(function TaskMenu() {
 	);
 });
 
-/** The groups of a task's menu on its page (the menu itself, Pick a date, the Reminder kinds, the projects and a new one's name), all under its copy. */
+/** The pages with a month to pick a day in: Pick a date and Decide later, one width and one room around them. */
+export const hasMonth = (page: Menu["page"]): boolean => page === "picker" || page === "decideLater";
+
+/** The groups of a task's menu on its page (the menu itself, Pick a date, Decide later, the Reminder kinds, the projects and a new one's name), all under its copy. */
 export function taskGroups(layer: Menu, typing: boolean, model: TaskMenuModel, steps: MenuSteps): readonly ReactNode[] {
 	const { pick } = steps;
 	/** Typing in the menu: the panel gives its room to the field (the plugin's `giveToField`). */
@@ -217,6 +221,13 @@ export function taskGroups(layer: Menu, typing: boolean, model: TaskMenuModel, s
 				{model.places.length > 0 ? <TileGroup kind="is-place" words rows={placeRows(model.places.map((list) => ({ label: list.title, icon: PLACE_ICONS[list.id], on: list.on, list: true, onPick: () => pick({ kind: "sendTo", list: list.id }) })))} /> : null}
 				<MonthPage key={`month-${layer.id}`} model={model} pick={pick} />
 				{model.date.removable ? <Row label="Remove due date" icon="removeDue" className="tc-picker-remove" onPick={() => pick({ kind: "date", date: null })} /> : null}
+			</div>,
+		];
+	if (layer.page === "decideLater" && model.decideLater)
+		return [
+			<div key="decide-later" className="tc-picker-page">
+				<TileGroup kind="is-place" words rows={[[{ label: model.decideLater.automatic, icon: "later", onPick: () => pick({ kind: "decideLater", date: null }) }]]} />
+				<MonthGrid key={`later-${layer.id}`} today={model.date.today} picked={null} first={model.decideLater.first} onPick={(date) => pick({ kind: "decideLater", date })} />
 			</div>,
 		];
 	if (layer.page === "projects")

@@ -1,4 +1,6 @@
 import type { GroupName } from "../domain/Task";
+import { DECIDE_LATER_GROUP, drawnGroup } from "../domain/decideLater";
+import { DEFAULT_SETTINGS } from "../settings";
 import type { ListSection, PerList, TaskItem } from "./contracts";
 
 /** A task of a list at its depth: 0 for a task, one more for each task above a subtask. */
@@ -7,10 +9,17 @@ export interface ListRow {
 	readonly level: number;
 }
 
+/** What a group of a list is: a section of the file, the tasks outside any, or the tasks put off to the day, always last. */
+export type ListGroupKind = "section" | "none" | "decideLater";
+
 /** The tasks of one section of a list, in file order. */
 export interface ListGroup {
+	readonly kind: ListGroupKind;
+	/** What its header reads: the section's name, the settings' word for the tasks outside any, Decide later. */
+	readonly title: string;
 	/** Its section's `ListSection.id`: who it is through a rename; the same for the section in every group that draws it. */
 	readonly id: string;
+	/** The section's name; null outside any; Decide later's is one no section can have (`DECIDE_LATER_GROUP`). */
 	readonly name: GroupName;
 	readonly items: readonly TaskItem[];
 	/** The rows its column draws: each task, then its open subtasks a level deeper, unless they are folded away. */
@@ -18,12 +27,12 @@ export interface ListGroup {
 	/** A section with no task: its header stands over the No tasks plate. No section is never empty. */
 	readonly empty: boolean;
 	/**
-	 * What its header's menu offers, the section it names: a section is renamed or removed; No section has no menu (null).
+	 * What its header's menu offers, the section it names: a section is renamed or removed; No section and Decide later have no menu (null).
 	 */
 	readonly menu: { readonly section: string; readonly rename: boolean; readonly remove: boolean } | null;
-	/** It draws a header: a section of a list that shows them. */
+	/** It draws a header: a section of a list that shows them; Decide later always does, and turns on no other's. */
 	readonly header: boolean;
-	/** A long press lifts its header to move it among the list's sections, No section too: any header. */
+	/** A long press lifts its header to move it among the list's sections, No section too: any header but Decide later's. */
 	readonly reorder: boolean;
 }
 
@@ -40,9 +49,20 @@ export function sectionId(name: GroupName, sections: readonly ListSection[]): st
 	return sections.find((s) => s.name === name)?.id ?? `section:${name}`;
 }
 
-function groupOf(name: GroupName, items: readonly TaskItem[], header = true, id = sectionId(name, [])): ListGroup {
+/** The id of the Decide later section, in every list. */
+export const DECIDE_LATER_ID = "decideLater";
+
+/** The word on the Decide later section's header. */
+export const DECIDE_LATER_TITLE = "Decide later";
+
+function groupOf(name: GroupName, items: readonly TaskItem[], header = true, id = sectionId(name, []), ungrouped = DEFAULT_SETTINGS.groups.ungrouped): ListGroup {
 	const section = name !== null;
-	return { id, name, items, rows: rowsOf(items), empty: section && items.length === 0, menu: section ? { section: name, rename: true, remove: true } : null, header, reorder: header };
+	return { id, kind: section ? "section" : "none", title: name ?? ungrouped, name, items, rows: rowsOf(items), empty: section && items.length === 0, menu: section ? { section: name, rename: true, remove: true } : null, header, reorder: header };
+}
+
+/** The tasks put off to the day, in a section of their own. */
+function decideLaterGroup(items: readonly TaskItem[]): ListGroup {
+	return { id: DECIDE_LATER_ID, kind: "decideLater", title: DECIDE_LATER_TITLE, name: DECIDE_LATER_GROUP, items, rows: rowsOf(items), empty: false, menu: null, header: true, reorder: false };
 }
 
 /**
@@ -50,7 +70,10 @@ function groupOf(name: GroupName, items: readonly TaskItem[], header = true, id 
  * drawn as its heading over the No tasks plate (empty sections spec §5.2).
  */
 export interface ListView {
-	/** Once the column shows a section, an empty one too; the tasks outside any alone need none (sections spec §5.1). */
+	/**
+	 * Once the column shows a section, an empty one or Decide later too; the tasks outside any alone need none (sections
+	 * spec §5.1). For a reader with one flag for every header: which headers are drawn is each group's own `header`.
+	 */
 	readonly showsHeaders: boolean;
 	readonly groups: readonly ListGroup[];
 }
@@ -59,23 +82,26 @@ export interface ListView {
  * The tasks of a list in its sections. A list that shows sections has each section's tasks where the section first shows (a
  * later day's column lists Now's tasks before Soon's, and a section's tasks gather where it first shows), and its list's
  * empty sections, each right after the last group drawn that stands above it in the file (`sections`, in file order;
- * empty sections spec §5). One that shows none: all its tasks outside any.
+ * empty sections spec §5). One that shows none: all its tasks outside any. The tasks put off stand last, in Decide later,
+ * and the rest is drawn as if they were not there. `ungrouped`, the word for the tasks outside any section.
  */
-export function listView(items: readonly TaskItem[], sections: boolean, listSections: readonly ListSection[] = []): ListView {
-	if (!sections) return { showsHeaders: false, groups: [groupOf(null, items, false)] };
-	const groups = withEmptySections(byGroup(items, listSections), listSections);
-	const showsHeaders = groups.some((g) => g.name !== null);
-	return { showsHeaders, groups: groups.map((g) => ({ ...g, header: showsHeaders, reorder: showsHeaders })) };
+export function listView(items: readonly TaskItem[], sections: boolean, listSections: readonly ListSection[] = [], ungrouped?: string): ListView {
+	if (!sections) return { showsHeaders: false, groups: [groupOf(null, items, false, NO_SECTION_ID, ungrouped)] };
+	const putOff = items.filter((item) => item.decideLater !== null);
+	const groups = withEmptySections(byGroup(items.filter((item) => item.decideLater === null), listSections, ungrouped), listSections);
+	const headers = groups.some((g) => g.name !== null);
+	const own = groups.map((g) => ({ ...g, header: headers, reorder: headers }));
+	return putOff.length === 0 ? { showsHeaders: headers, groups: own } : { showsHeaders: true, groups: [...own, decideLaterGroup(putOff)] };
 }
 
-function byGroup(items: readonly TaskItem[], sections: readonly ListSection[]): ListGroup[] {
+function byGroup(items: readonly TaskItem[], sections: readonly ListSection[], ungrouped?: string): ListGroup[] {
 	const groups: { name: GroupName; items: TaskItem[] }[] = [];
 	for (const item of items) {
 		const group = groups.find((g) => g.name === item.group);
 		if (group) group.items.push(item);
 		else groups.push({ name: item.group, items: [item] });
 	}
-	return groups.map((g) => groupOf(g.name, g.items, true, sectionId(g.name, sections)));
+	return groups.map((g) => groupOf(g.name, g.items, true, sectionId(g.name, sections), ungrouped));
 }
 
 export function withEmptySections(groups: readonly ListGroup[], sections: readonly ListSection[]): readonly ListGroup[] {
@@ -105,6 +131,7 @@ export function shownSections(groups: readonly GroupName[], sections: readonly L
 export interface SectionChoice {
 	/** The sections the list has, in its order, then the presets it lacks, in the settings' order. */
 	readonly names: readonly string[];
+	/** The first task's section; Decide later's name for a task put off, which is none of those offered. */
 	readonly current: GroupName;
 	/** The name of the tasks outside any section. */
 	readonly ungrouped: string;
@@ -132,5 +159,5 @@ export function sectionChoice(tasks: readonly TaskItem[], offer: SectionOffer): 
 	const first = tasks[0];
 	const list = first?.list;
 	if (!first || list === "done" || tasks.some((task) => task.isSubtask || task.list !== list)) return null;
-	return { names: offer.lists[list] ?? [], current: first.group, ungrouped: offer.ungrouped };
+	return { names: offer.lists[list] ?? [], current: drawnGroup(first), ungrouped: offer.ungrouped };
 }

@@ -3,7 +3,7 @@ import { type CalendarEvent, type HostModels, type ModelQuestion, type ModelRepl
 import { ScreenSettingsImpl } from "../core/application/ScreenSettingsImpl";
 import type { CalendarFile } from "../core/application/calendarFile";
 import type { EventFile } from "../core/application/EventSource";
-import type { Clock, ProjectsScreenStore, SettingsStore, TaskFileStore } from "../core/application/ports";
+import { type Clock, type ProjectsScreenStore, type Random, type SettingsStore, systemRandom, type TaskFileStore } from "../core/application/ports";
 import { DEFAULT_SETTINGS, type LabelLevel, PRIORITY_COLORS, type TaskCalendarSettings } from "../core/settings";
 import type { DeviceViewKeys } from "./adapters/DeviceSettings";
 import { type ViewSettings, viewSettingsFrom } from "./settingsFile";
@@ -115,9 +115,9 @@ export interface MemoryCore {
 
 /**
  * The core over `text` as its tasks file, `events` as the Google calendar's, the settings' defaults over `settings`; the
- * device's Projects screen in `projectsScreen` (kept in memory when left out).
+ * device's Projects screen in `projectsScreen` (kept in memory when left out); `random`, the chance Decide later spreads by.
  */
-export function memoryCore(text: string | null, clock: Clock, settings: Partial<TaskCalendarSettings> = {}, events: readonly CalendarEvent[] = [], projectsScreen?: ProjectsScreenStore, models?: HostModels): MemoryCore {
+export function memoryCore(text: string | null, clock: Clock, settings: Partial<TaskCalendarSettings> = {}, events: readonly CalendarEvent[] = [], projectsScreen?: ProjectsScreenStore, models?: HostModels, random: Random = systemRandom): MemoryCore {
 	const file = new MemoryTasksFile(text);
 	const calendar = new MemoryEvents(events, clock);
 	const store = new MemorySettings({ ...DEFAULT_SETTINGS, ...settings });
@@ -125,6 +125,7 @@ export function memoryCore(text: string | null, clock: Clock, settings: Partial<
 		tasksFile: file,
 		settings: store,
 		clock,
+		random,
 		ticker: { every: (ms, tick) => {
 			const id = setInterval(tick, ms);
 			return () => clearInterval(id);

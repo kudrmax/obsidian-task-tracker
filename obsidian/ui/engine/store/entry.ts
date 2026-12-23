@@ -194,9 +194,9 @@ export function entrySlice(kit: Kit<EntryPort & MenuPort & Pick<ScreenRules, "pl
 			if (at) get().openEntry(at);
 		},
 		indentEntry(by) {
-			const { entry, draft, entryText } = get();
+			const { layers, entry, draft, entryText } = get();
 			const shifted = entry && port.entryShift(entry, draft, entryText, by);
-			if (shifted) set({ entry: shifted });
+			if (shifted) set({ entry: shifted.field, draft: shifted.draft, ...(layerOf(layers, "panel")?.panel === "repeat" ? shutting("panel") : {}) });
 		},
 		commitEntry(text, next) {
 			const { entry, draft, shown } = get();

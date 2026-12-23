@@ -79,7 +79,7 @@ export { RepeatPage } from "./RepeatPage";
 /** When the full screen's description editor writes, and when a change made elsewhere replaces what it shows. */
 export { DESCRIPTION_PAUSE_MS, DescriptionDraft } from "./DescriptionDraft";
 /** A list in its sections, and whether it shows their headers. */
-export type { ListGroup, ListRow, ListView } from "./sections";
+export type { ListGroup, ListGroupKind, ListRow, ListView } from "./sections";
 /** What the corner of a card shows on a column's day: the due date unless it is that day, and the repeat icon. */
 export { cardDue, type CardDue } from "./cardDue";
 /** Where in its list's sections a task, or several, can go from a menu, by the sections offered with the screen. */
@@ -232,8 +232,15 @@ export interface TaskItem {
 	readonly open: boolean;
 	/** The day it was done or given up, as its line says; null while open, or closed before the plugin wrote the day. */
 	readonly closedOn: LocalDate | null;
-	/** The task may be given a rule: an open task or subtask; a closed task repeats no more. */
+	/** The task itself may be given a rule: an open whole task; a closed one repeats no more, a subtask only with its task (`whole`). */
 	readonly repeatable: boolean;
+	/** Put off by Decide later: the interval its line keeps, in days; null for a task that is not. Its day draws it in the Decide later section. */
+	readonly decideLater: number | null;
+	/**
+	 * What a repeat set on this task is set on: the top-most task it belongs to (itself, for one under none), its rule, the
+	 * day a new rule on it is drawn from, and whether it may repeat. What the Repeat row and page read, a subtask's too.
+	 */
+	readonly whole: { readonly repeat: RepeatRule | null; readonly repeatDay: LocalDate; readonly repeatable: boolean };
 	/** The labels the task is tagged with, in the settings' order. */
 	readonly labels: readonly LabelLevel[];
 	/** The colours its card is drawn in: its labels' in the settings' order, at most `MOST_CARD_COLORS`; the first tints it. None without labels. */
@@ -278,6 +285,8 @@ export interface TaskItem {
 		readonly toList: boolean;
 		/** A point, a context line or the work trace added to its description (`editDescription`'s kinds but `own`): an open task or subtask. */
 		readonly annotate: boolean;
+		/** Put off by Decide later, with its whole task: the top-most task it belongs to is open and does not repeat. */
+		readonly decideLater: boolean;
 	};
 
 	/** How a list's card draws it and what the card's taps open: a folded task with an open subtask shows its next step. */
@@ -852,10 +861,18 @@ export interface MenuActionGroup<Id extends TaskActionId = TaskActionId> {
 /** Open full screen and Open in Obsidian, the rows that leave the menu for the task elsewhere. */
 export type MenuOpenId = Extract<TaskActionId, "openFull" | "openInObsidian">;
 
-/** What the bulk menu's or one task's Repeat page starts from: the rule the tasks share (none when they differ), and the day a new one is drawn from. */
+/** What the bulk menu's or one task's Repeat page starts from: the rule the tasks share, a step's its whole task's (none when they differ), and the day a new one is drawn from. */
 export interface MenuRepeatOf {
 	readonly repeat: RepeatRule | null;
 	readonly repeatDay: LocalDate;
+}
+
+/** The Decide later page: a tile that lets the core pick the day (`TaskService.decideLater` with null), over the calendar of the days it may be put off to. */
+export interface MenuDecideLater {
+	/** The tile's title. */
+	readonly automatic: string;
+	/** The first day that may be picked: tomorrow; those before it are greyed. */
+	readonly firstDay: LocalDate;
 }
 
 /** What a task's menu or the bulk menu offers, every row of it; `Id`, the actions its surface may offer. */
@@ -870,6 +887,8 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	readonly places: readonly PlaceChoice[];
 	/** What the Repeat page starts from; its rule is written by `setRepeat` for one task, `setRepeatAll` for the picked ones. */
 	readonly repeatOf: MenuRepeatOf;
+	/** The Decide later page; null where the menu does not offer it. */
+	readonly decideLater: MenuDecideLater | null;
 	/** Done, the progress tile, Won't do, in this order; Stop last on one task that may be stopped. A task done or given up has them all too. */
 	readonly statuses: readonly MenuStatus[];
 	/**
@@ -909,7 +928,7 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	 */
 	readonly project: MenuProject;
 	/**
-	 * One task's: Rename; Reminder (a task on a time); Add description (one without any); Repeat (one that may repeat);
+	 * One task's: Rename; Reminder (a task on a time); Add description (one without any); Repeat (one that may repeat, never a step);
 	 * Section (with `sections`); Project, always; Add subtask, except for a subtask of a timeline card's stack; First step
 	 * (`firstStep`, right after Add subtask) on an open task (`can.firstStep`) opened from a list column or the timeline,
 	 * a folded card's for the whole task, never the step it shows (none from a stack, Done or the full screen). The bulk
@@ -924,7 +943,7 @@ export interface TaskMenuModel<Id extends TaskActionId = TaskActionId> {
 	readonly subtaskOnStep: boolean;
 	/** The Reminder page's rows, Off last; none without the Reminder row. */
 	readonly reminders: readonly MenuReminder[];
-	/** The Repeat row's value, the first task's rule worded: empty with none. */
+	/** The Repeat row's value, the rule of `repeatOf` worded: empty with none. */
 	readonly repeat: RepeatRow;
 	/** Delete, offered on every task (null: not offered); it asks first in one task's menu, the bulk menu's Delete N tasks writes at once. */
 	readonly remove: { readonly confirm: boolean } | null;
@@ -1831,7 +1850,14 @@ export interface TaskService {
 	 * there as it is, its marks kept: to the end of Inbox, Backlog or Soon, or Now. One write.
 	 */
 	sendTo(keys: readonly TaskKey[], placement: Placement): Promise<void>;
-	/** The bulk menu's Repeat page: the rule on each task that may repeat (null takes it off), as `setRepeat` sets it; the rest stay. One write. */
+	/**
+	 * Decide later in a menu of these tasks: each one's whole task (a subtask's top-most parent), once, is put off to `date`,
+	 * or (null, Automatically) by the next step of 3, 7 and 14 days, spread, each by its own; its time and reminder go, and on
+	 * its day it stands in the day's last section, Decide later, until it is placed anywhere else. One that is closed or
+	 * repeats stays as it is, and a day before tomorrow (`firstDecideLaterDay`) puts nothing off. One write.
+	 */
+	decideLater(keys: readonly TaskKey[], date: LocalDate | null): Promise<void>;
+	/** The bulk menu's Repeat page: the rule on each whole task that may repeat, once (null takes it off), as `setRepeat` sets it; the rest stay. One write. */
 	setRepeatAll(keys: readonly TaskKey[], rule: RepeatRule | null): Promise<void>;
 	/**
 	 * The menu of one task, opened `from` a place of `screen` (see `TaskMenuModel`): a card of a column that shows its
@@ -1855,7 +1881,7 @@ export interface TaskService {
 	/** The tasks a subtask sits under show their subtasks again, so its card stands in the list. */
 	unfoldAbove(key: TaskKey): Promise<void>;
 	/**
-	 * Sets or replaces the task's repeat rule; null takes it off. A schedule on an undated task gives it the first suitable
+	 * Sets or replaces the rule of the whole task (a subtask's top-most parent); null takes it off. A schedule on an undated task gives it the first suitable
 	 * day as its due date, and the rule is anchored at the task's day. Closing a task that repeats writes its next copy in the same write.
 	 */
 	setRepeat(key: TaskKey, rule: RepeatRule | null): Promise<void>;
@@ -1908,7 +1934,7 @@ export interface TaskService {
 	 * for `date`. Into Now it comes due today. A subtask leaves its task and becomes a task.
 	 */
 	moveBefore(key: TaskKey, before: TaskKey | null, date: LocalDate): Promise<void>;
-	/** Puts `key`, with its own subtasks, among `parent`'s subtasks right before `before` (one of them), or last. */
+	/** Puts `key`, with its own subtasks, among `parent`'s subtasks right before `before` (one of them), or last. A repeating task loses its rule there, and `onNotice` says so. */
 	nest(key: TaskKey, parent: TaskKey, before: TaskKey | null): Promise<void>;
 
 	/**
@@ -2060,6 +2086,12 @@ export interface TaskService {
 
 	/** Fires after the file changed, by the plugin or by hand. Returns the unsubscribe. */
 	onChange(listener: () => void): () => void;
+	/**
+	 * Fires once a write is in the file when it took something from a task unasked, with the words for a notice, to show as
+	 * `undoNotice`'s are: "Repeat removed", a repeating task put under another one by any call. A step back or forward says
+	 * nothing here. Returns the unsubscribe.
+	 */
+	onNotice(listener: (text: string) => void): () => void;
 	/**
 	 * Fires once per change of the settings that changes what the screen shows, with what it changes (`ShownChange`); a
 	 * setting no screen shows (the assistant, Google's token) fires nothing. The one subscription a screen needs to the
@@ -2377,7 +2409,7 @@ export interface ScreenSettingsStore {
 }
 
 /** The marks of a task line the settings tab sets. */
-export type Marker = "dueDateMarker" | "slotMarker" | "alarmSlotMarker" | "liveSlotMarker" | "silentSlotMarker" | "repeatMarker" | "collapsedMarker";
+export type Marker = "dueDateMarker" | "slotMarker" | "alarmSlotMarker" | "liveSlotMarker" | "silentSlotMarker" | "repeatMarker" | "collapsedMarker" | "decideLaterMarker";
 /** The settings typed as a count: milliseconds, an hour, minutes, seconds. */
 export type CountField = "longPressMs" | "scrollToHour" | "staleAfterMinutes" | "refreshSeconds";
 /** Why a list's name is refused: `blank`, or `taken` by the list `by`; `words` say it as the settings tab shows it. */

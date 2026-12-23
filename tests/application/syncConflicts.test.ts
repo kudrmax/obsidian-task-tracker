@@ -166,6 +166,15 @@ describe("a copy's changes", () => {
 		expect(conflicts().changes(base, tomorrow, NOW_FILE)).toMatchObject([{ verdict: "ask", kinds: ["moved"] }]);
 	});
 
+	it("tells a task put off from the same task on the same day, and its interval from another", () => {
+		const day = "- [ ] Plan trip 📅 2026-12-05";
+		const put = "- [ ] Plan trip 🤔 7 📅 2026-12-05";
+		const [base, copy] = [edit(BASE, "- [ ] Plan trip", day), edit(BASE, "- [ ] Plan trip", put)];
+		expect(conflicts().changes(base, copy, base)).toMatchObject([{ verdict: "apply", kinds: ["moved"] }]);
+		expect(conflicts().changes(base, copy, copy)).toEqual([]);
+		expect(conflicts().apart(copy, edit(BASE, "- [ ] Plan trip", put.replace("7", "14")))).toBe(1);
+	});
+
 	it("names every kind a change has: moved, edited and subtasks together", () => {
 		const copy = edit(BASE, "- [ ] Fix bike\n\t- [ ] Buy tube", "- [ ] p1 Fix bike 📅 2026-12-03\n\t- [x] Buy tube");
 		const [change] = conflicts().changes(BASE, copy, NOW_FILE);

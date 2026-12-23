@@ -59,6 +59,8 @@ node -e 'console.log((Date.parse(process.argv[2]) - Date.parse(process.argv[1]))
 - `node $P today --brief`: `date`, `now`, the day's list and timeline, and `events` (the calendar's entries, read only:
   an entry may be a reminder he set, not a meeting). A task with `time.passed` is an open task of today whose time has
   passed: a source for «it burns».
+- A task with `decideLater` (in `today`, the last section, Decide later) is one Max put off deciding about, on purpose:
+  never a pick, a lead, something that «drags», or a candidate for Won't do because it sits there.
 - `node $P all --brief --history`: every open task once, in funnel order, with `place`, `part` (This month / This week),
   `labels`, `nextStep` (what a folded task's card shows), `progress`, `trace` (its dialogs, result notes, where work
   stopped), `meta` (your estimates) and `history`. The answer's `historySource` says what the history is read from, or
@@ -123,6 +125,8 @@ Everything that needs his «да» is shown as one numbered list at the end of t
   it. Rules in the product's words: `every day`, `every 3 days`, `every week` (the task's weekday), `every week on Mon, Wed`,
   `every 2 weeks on Mon, Fri`, `every month`, `every month on the 5th`, `every 3 days when done`. A habit or a regular
   evening he agrees to is set this way, in the pack, never handed back to him to set by hand.
+- **Decide later** is `decide-later`: `{ "do": "decide-later", "task": <ref>, "to"? }` (no `to`: the program picks the
+  day). Like any move, only on his word; never your own way to clear a task out of sight.
 - Titles and steps are plain words: a project, a label, a date or a time go in their options (`project`, `label`, `to`,
   `time`), never as marks in the text. Places: `inbox`, `backlog`, `soon-near` (This week), `soon-far` (This month),
   `today`, a date. A task on a time can't go to a list: `time … none` first, in the same item.

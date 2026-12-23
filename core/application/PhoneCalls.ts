@@ -57,7 +57,7 @@ import { missingFileWords, pickedWords } from "./screenWords";
 import { topicCleared, topicStarted } from "./topicFilter";
 import { type LinkQuery, linkQuery, noteOfLink, noteSuggestions, type VaultNote, withNoteLink } from "./notes";
 import { fitLevel, gapAt, groupPlaceOf, type Header, levelsBetween, type ListCard, placeOfDrop, sameGap, subtreeEnd } from "./nesting";
-import type { Clock, SettingsStore } from "./ports";
+import { type Clock, type Random, type SettingsStore, systemRandom } from "./ports";
 import { emptySession, entryProject, isFolderRef, type EntryJob, type EntryLook, type EntrySession, type EntryState, type PendingRename, QuickEntry } from "./QuickEntry";
 import { sectionNameEnd } from "./SectionNameEntry";
 import { screenSettingsOf } from "./ScreenSettingsImpl";
@@ -79,6 +79,7 @@ import type { PatchIds } from "../domain/TextPatch";
 import { snapMinute } from "./snapGrid";
 import { dayOpening } from "./DayServiceImpl";
 import { undoNotice } from "./undoNotice";
+import { writeNotice } from "./writeNotice";
 import { repeatPageEnd } from "./RepeatPage";
 import { DESCRIPTION_PAUSE_MS, descriptionOpen, descriptionRead, descriptionSave, descriptionTyped } from "./DescriptionDraft";
 
@@ -108,6 +109,8 @@ export interface DoorContext {
 	readonly projectsScreen?: ProjectsScreenState;
 	/** Who the tasks are (`TaskItem.id`), as the door last answered it; left out before the first: every task a new id. */
 	readonly ids?: TaskIdState;
+	/** The chance the call draws, numbers in [0, 1) taken in turn (Decide later's spread); the engine's own when left out or used up. */
+	readonly random?: readonly number[];
 }
 
 /** A call's answer: the result, and what the host writes back; or the error, by its code. */
@@ -121,6 +124,8 @@ export type DoorAnswer =
 			readonly step?: boolean;
 			/** The history of steps after this call: the host keeps it and hands it in again. */
 			readonly history?: UndoState;
+			/** What the write took from a task unasked, for a notice ("Repeat removed"), as `TaskService.onNotice` tells it. */
+			readonly notice?: string;
 			/** The new `data.json` text: the host writes it. */
 			readonly settings?: string;
 			/** The device's Projects screen after this call: the host keeps it and hands it in again. */
@@ -207,11 +212,18 @@ export function settingsOf(json: string): TaskCalendarSettings {
 	return settingsFrom(json.trim() === "" ? null : JSON.parse(json));
 }
 
+/** The numbers the host handed in, in turn, then the engine's own. */
+function drawn(numbers: readonly number[]): Random {
+	const left = [...numbers];
+	return { next: () => left.shift() ?? systemRandom.next() };
+}
+
 /** What a call ended with besides its result. */
 interface Effects {
 	tasks?: string;
 	step?: boolean;
 	history?: UndoState;
+	notice?: string;
 	settings?: string;
 	projectsScreen?: ProjectsScreenState;
 	ids?: TaskIdState;
@@ -250,7 +262,7 @@ class Call {
 		this.rules = new TaskRules(store, clock, this.identity, context.ids !== undefined, { list: () => context.projects ?? [], ready: () => true });
 		/** The iPhone app draws Rows until it drops it (Decision 176). */
 		this.reads = new TaskReads(this.rules, store, clock, { tree: () => this.tree(), screen: () => this.projectsScreen }, true, false);
-		this.writes = new TaskWrites(this.rules, this.reads);
+		this.writes = new TaskWrites(this.rules, this.reads, drawn(context.random ?? []));
 		this.text = context.tasks ?? null;
 	}
 
@@ -346,6 +358,8 @@ class Call {
 		if (!operation) return write.answer(null);
 		let change = null as ReturnType<TaskRules["change"]> | null;
 		this.write((text) => (change = this.rules.change(text, operation)).text);
+		const notice = writeNotice(change!);
+		if (notice) this.effects.notice = notice;
 		return write.answer({ before: change!.before, after: change!.after });
 	}
 
@@ -536,6 +550,7 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	menu: (c, [item, from, screen]) => c.reads.menu(item as A, from as A, screen as A),
 	bulkMenu: (c, [picked, screen]) => c.reads.bulkMenu(picked as A, screen as A),
 	pickStatus: (c, [keys, id]) => c.run(c.writes.pickStatus(keys as A, id as A)),
+	decideLater: (c, [keys, date]) => c.run(c.writes.decideLater(keys as A, (date ?? null) as string | null)),
 	postponeAll: (c, [keys, date]) => c.run(c.writes.postponeAll(KEPT(c), keys as A, date as string)),
 	sendTo: (c, [keys, placement]) => c.run(c.writes.sendTo(KEPT(c), keys as A, placement as A)),
 	setRepeatAll: (c, [keys, rule]) => c.run(c.writes.setRepeatAll(KEPT(c), keys as A, (rule ?? null) as A)),
@@ -591,7 +606,7 @@ const TASKS: Readonly<Record<string, Handler>> = {
 };
 
 /** The TaskService methods the door leaves to the host: it is the host that watches its files and holds a read of them. */
-export const HOST_TASK_METHODS: readonly string[] = ["onChange", "onShownChange", "reader"];
+export const HOST_TASK_METHODS: readonly string[] = ["onChange", "onNotice", "onShownChange", "reader"];
 
 /**
  * Door names an app may still call whose methods left the services (CLAUDE.md: the door keeps its functions' names),

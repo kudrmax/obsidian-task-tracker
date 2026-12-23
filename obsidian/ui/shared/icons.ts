@@ -23,6 +23,8 @@ const DRAWINGS = {
 	 * (SF `calendar`), apart at a glance from the plain calendar of the day's timeline and the Date tile; This week Soon's own hourglass (`soon`, SF `hourglass`).
 	 */
 	soonFar: { d: "M6.5 5h11a3 3 0 0 1 3 3v9.5a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z M3.5 10h17 M8 3v3.5 M16 3v3.5", fill: "M6.5 5h11a3 3 0 0 1 3 3v2h-17V8a3 3 0 0 1 3-3z M7.4 12.2a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z M12 12.2a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z M16.6 12.2a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z M7.4 16.1a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z M12 16.1a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z" },
+	/** Decide later: a clock, the decision left to time. */
+	later: { d: `${CIRCLE} M12 7.5V12l3 2` },
 	now: { d: "M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4" },
 	tomorrow: { d: "M4 12h13 M12 6l6 6-6 6 M20.5 5v14" },
 	/** A section: a heading mark (Lucide «heading»), apart from Notes' lines. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { descendantsOf, finalOrder, foldedUnder, levelAt, levelBetween, sectionBefore, sectionOrder, spotKey, SWIPE_REST_MS, SWIPE_STEP, SWIPE_STILL_PX, shiftsOf, slotOf, SwipeLevel } from "../../../obsidian/ui/engine/drag/tree";
+import { aboveClosed, closedHead, descendantsOf, finalOrder, foldedUnder, levelAt, levelBetween, sectionBefore, sectionOrder, spotKey, SWIPE_REST_MS, SWIPE_STEP, SWIPE_STILL_PX, shiftsOf, slotOf, SwipeLevel } from "../../../obsidian/ui/engine/drag/tree";
 import type { Row } from "../../../obsidian/ui/engine/port";
 import { coreLevels, coreSubtree } from "./coreRules";
 
@@ -17,7 +17,7 @@ describe("a carried card's level where it stands", () => {
 	});
 	it("at the top of a list, or right under a section's header, a task", () => {
 		expect(levelAt(coreLevels, rows, "c", "a", 3)).toBe(0);
-		expect(levelBetween(coreLevels, { kind: "section", list: "inbox", id: "s", title: "Идеи", tasks: 0, ungrouped: false, menu: null, section: "s", reorder: true, plate: null }, task("x"), 3)).toBe(0);
+		expect(levelBetween(coreLevels, { kind: "section", list: "inbox", id: "s", title: "Идеи", tasks: 0, ungrouped: false, closed: false, menu: null, section: "s", reorder: true, plate: null }, task("x"), 3)).toBe(0);
 	});
 	it("takes the level asked for where it now stands", () => {
 		expect(levelAt(coreLevels, rows, "a", "b2", 2)).toBe(2);
@@ -26,12 +26,31 @@ describe("a carried card's level where it stands", () => {
 });
 
 describe("where a card stands among a list's rows", () => {
-	const rows: Row[] = [task("a"), { kind: "section", list: "inbox", id: "s1", title: "Идеи", tasks: 0, ungrouped: false, menu: null, section: "s1", reorder: true, plate: null }, task("x"), { kind: "section", list: "inbox", id: "s2", title: "Пустая", tasks: 0, ungrouped: false, menu: null, section: "s2", reorder: true, plate: null }];
+	const rows: Row[] = [task("a"), { kind: "section", list: "inbox", id: "s1", title: "Идеи", tasks: 0, ungrouped: false, closed: false, menu: null, section: "s1", reorder: true, plate: null }, task("x"), { kind: "section", list: "inbox", id: "s2", title: "Пустая", tasks: 0, ungrouped: false, closed: false, menu: null, section: "s2", reorder: true, plate: null }];
 	it("right after an empty section's header: in that section, at its end", () => {
 		expect(slotOf(rows, ["a", "s1", "x", "s2", "c"], "c")).toEqual({ section: "s2", before: null });
 	});
 	it("before a header: at the end of the section above", () => {
 		expect(slotOf(rows, ["a", "s1", "x", "c", "s2"], "c")).toEqual({ section: "s1", before: null });
+	});
+});
+
+describe("a card carried over the closed section", () => {
+	const order = ["a", "b", "later", "x", "y"];
+	it("opens its place right above that section", () => {
+		expect(aboveClosed(["b", "later", "x", "a", "y"], "later", "a", 0)).toEqual(["b", "a", "later", "x", "y"]);
+		expect(aboveClosed(["a", "b", "later", "y", "x"], "later", "x", 0)).toEqual(["a", "b", "x", "later", "y"]);
+	});
+	it("a level in, under a task of it, stays where it is held", () => {
+		expect(aboveClosed(["b", "later", "x", "a", "y"], "later", "a", 1)).toEqual(["b", "later", "x", "a", "y"]);
+	});
+	it("above it, and in a list without one, nothing changes", () => {
+		expect(aboveClosed(order, "later", "a", 0)).toEqual(order);
+		expect(aboveClosed(order, null, "y", 0)).toEqual(order);
+	});
+	it("is known by its header", () => {
+		expect(closedHead([{ id: "s", kind: "section", closed: false }, { id: "later", kind: "section", closed: true }])).toBe("later");
+		expect(closedHead([{ id: "a", kind: "task" }])).toBeNull();
 	});
 });
 
@@ -44,7 +63,7 @@ describe("a carried card's subtasks", () => {
 		expect([...descendantsOf(coreSubtree, rows, "gone")]).toEqual([]);
 	});
 	it("end at a section's header; a lifted header takes its section's cards", () => {
-		const header = { kind: "section", list: "inbox", id: "s", title: "Идеи", tasks: 0, ungrouped: false, menu: null, section: "s", reorder: true, plate: null } as const;
+		const header = { kind: "section", list: "inbox", id: "s", title: "Идеи", tasks: 0, ungrouped: false, closed: false, menu: null, section: "s", reorder: true, plate: null } as const;
 		const rows: Row[] = [task("a"), task("a1", 1), header, task("x"), task("x1", 1)];
 		expect([...descendantsOf(coreSubtree, rows, "a")]).toEqual(["a1"]);
 		expect([...descendantsOf(coreSubtree, rows, "s")]).toEqual(["x", "x1"]);
@@ -58,7 +77,7 @@ describe("a carried card's subtasks", () => {
 });
 
 describe("the list's final order while a card is held (the sorting strategy)", () => {
-	const rows: Row[] = [task("a"), task("b"), { kind: "section", list: "inbox", id: "s", title: "Пустая", tasks: 0, ungrouped: false, menu: null, section: "s", reorder: true, plate: null }, { kind: "section", list: "inbox", id: "t", title: "Дальше", tasks: 0, ungrouped: false, menu: null, section: "t", reorder: true, plate: null }, task("x")];
+	const rows: Row[] = [task("a"), task("b"), { kind: "section", list: "inbox", id: "s", title: "Пустая", tasks: 0, ungrouped: false, closed: false, menu: null, section: "s", reorder: true, plate: null }, { kind: "section", list: "inbox", id: "t", title: "Дальше", tasks: 0, ungrouped: false, closed: false, menu: null, section: "t", reorder: true, plate: null }, task("x")];
 	const ids = rows.map((row) => row.id);
 	it("is dnd-kit's: the card moves to where it stands, an empty section's header like any row", () => {
 		expect(finalOrder(ids, 0, 2)).toEqual(["b", "s", "a", "t", "x"]);

@@ -46,6 +46,8 @@ describe("toItem", () => {
 			repeat: null,
 			open: true,
 			repeatable: true,
+			decideLater: null,
+			whole: { repeat: null, repeatDay: T, repeatable: true },
 			labels: [],
 			colors: [],
 			group: null,
@@ -55,7 +57,7 @@ describe("toItem", () => {
 			isSubtask: false,
 			day: T,
 			repeatDay: T,
-			can: { postpone: true, removeDue: false, remind: true, stop: false, addDescription: true, fold: false, resize: true, setProject: true, firstStep: true, move: true, toList: false, annotate: true },
+			can: { postpone: true, removeDue: false, remind: true, stop: false, addDescription: true, fold: false, resize: true, setProject: true, firstStep: true, move: true, toList: false, annotate: true, decideLater: true },
 			drawnOn: null,
 			card: { text: "Slotted today", title: "Slotted today", over: null, step: null, inProgress: true, hasDescription: false, colors: [] },
 			block: { text: "Slotted today", title: "Slotted today", step: null },
@@ -87,10 +89,10 @@ describe("toItem", () => {
 		expect(trip.subtasks[0].subtasks.map((s) => [s.list, s.isSubtask])).toEqual([["now", true]]);
 	});
 
-	it("tells whether the task may repeat: an open task or subtask; not a closed task", () => {
+	it("tells whether the task may repeat: an open whole task; not a subtask, nor a closed task", () => {
 		const d = TaskDocument.parse("## Now\n- [ ] A\n\t- [ ] A1\n- [x] B\n- [-] C\n- [/] D\n", SECTIONS, M);
 		const [a, b, c, dd] = d.tasks("now");
-		expect([toItem(a, T).repeatable, toItem(a, T).subtasks[0].repeatable, toItem(b, T).repeatable, toItem(c, T).repeatable, toItem(dd, T).repeatable]).toEqual([true, true, false, false, true]);
+		expect([toItem(a, T).repeatable, toItem(a, T).subtasks[0].repeatable, toItem(b, T).repeatable, toItem(c, T).repeatable, toItem(dd, T).repeatable]).toEqual([true, false, false, false, true]);
 	});
 
 	it("tells whether the task is open: todo or in progress, not done nor given up", () => {

@@ -65,6 +65,7 @@ describe("shownChange", () => {
 		silentSlotMarker: [{ silentSlotMarker: "🔇" }, { tasks: true }],
 		repeatMarker: [{ repeatMarker: "↻" }, { tasks: true }],
 		collapsedMarker: [{ collapsedMarker: "🗃" }, { tasks: true }],
+		decideLaterMarker: [{ decideLaterMarker: "💭" }, { tasks: true }],
 		labelTag: [{ labelTag: "tag" }, { tasks: true }],
 		labels: [{ labels: [{ name: "Fast", color: "green", titlePrefix: "" }] }, { tasks: true, drawn: true }],
 		labelPaint: [{ labelPaint: "blend" }, { drawn: true }],

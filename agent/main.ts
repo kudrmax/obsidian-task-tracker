@@ -95,9 +95,9 @@ const ANY = ["--vault", "--pretty"];
 
 /**
  * Each write command: the options it takes (besides `--vault`, `--pretty`, `--dry-run`) and how its words make a step:
- * `ref` first, then the rest as one text (`text`), each word a text (`texts`), or none.
+ * `ref` first, then the rest as one text (`text`), each word a text (`texts`), or none; `textOrNone`, a text that may be left out.
  */
-const WRITES: Readonly<Record<WriteCommand, { readonly options: readonly string[]; readonly words: "text" | "texts" | "none"; readonly ref: boolean; readonly field?: keyof WriteStep }>> = {
+const WRITES: Readonly<Record<WriteCommand, { readonly options: readonly string[]; readonly words: "text" | "textOrNone" | "texts" | "none"; readonly ref: boolean; readonly field?: keyof WriteStep }>> = {
 	add: { options: ["--to", "--section", "--under", "--time", "--project", "--label", "--note"], words: "text", ref: false },
 	rename: { options: [], words: "text", ref: true },
 	"first-step": { options: [], words: "text", ref: true },
@@ -118,6 +118,7 @@ const WRITES: Readonly<Record<WriteCommand, { readonly options: readonly string[
 	nest: { options: ["--before"], words: "text", ref: true, field: "under" },
 	lift: { options: ["--section"], words: "text", ref: true, field: "to" },
 	repeat: { options: [], words: "text", ref: true, field: "rule" },
+	"decide-later": { options: [], words: "textOrNone", ref: true, field: "to" },
 };
 
 /** The options of each read and of the commands around the writes. */
@@ -322,7 +323,7 @@ function stepOf(p: Parsed): WriteStep {
 	const task = shape.ref ? words.shift() : undefined;
 	if (shape.ref && task === undefined) throw new UsageError("badArgument", `${command} takes a task's ref first`);
 	if (shape.words === "none" && words.length > 0) throw new UsageError("badArgument", `${command} takes no words after the ref: ${words.join(" ")}`);
-	if (shape.words !== "none" && words.length === 0) throw new UsageError("badArgument", `${command} takes a text after ${shape.ref ? "the ref" : "the command"}`);
+	if ((shape.words === "text" || shape.words === "texts") && words.length === 0) throw new UsageError("badArgument", `${command} takes a text after ${shape.ref ? "the ref" : "the command"}`);
 	if (command === "nest" && words.length !== 1) throw new UsageError("badArgument", "nest takes the task's ref, then the parent's ref: nest <ref> <parent-ref> [--before <step-ref>]");
 	if (command === "lift" && words.length !== 1) throw new UsageError("badArgument", "lift takes the step's ref, then a place: lift <ref> <place> [--section <name>]");
 	const text = words.join(" ");
@@ -330,7 +331,7 @@ function stepOf(p: Parsed): WriteStep {
 	const list = (option: string) => p.values.get(option);
 	const step: Record<string, unknown> = { do: command, task };
 	if (shape.words === "texts") step.texts = words;
-	else if (shape.words === "text") step[shape.field ?? "text"] = text;
+	else if (words.length > 0) step[shape.field ?? "text"] = text;
 	const options: Readonly<Record<string, keyof WriteStep>> = { "--to": "to", "--section": "section", "--under": "under", "--time": "time", "--note": "note", "--day": "day", "--desc": "desc", "--dialog": "dialog", "--result": "result", "--stopped": "stopped", "--before": "before" };
 	for (const [option, field] of Object.entries(options)) if (value(option) !== undefined) step[field] = value(option);
 	if (list("--project")) step.project = list("--project");

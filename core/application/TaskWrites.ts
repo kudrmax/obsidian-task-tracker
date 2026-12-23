@@ -1,4 +1,5 @@
 import { isOpen, type LocalDate, type ReminderKind, type Slot, type TaskStatus } from "../domain/Task";
+import type { DayBoundary } from "../domain/DayBoundary";
 import type { TaskDocument } from "../domain/TaskDocument";
 import type { DescriptionEdit } from "../domain/description";
 import type {
@@ -28,6 +29,7 @@ import type {
 	TaskStep,
 } from "./contracts";
 import { dropMoves, type DropMove, readDrop } from "./drops";
+import type { Random } from "./ports";
 import { tileStatus, toggledLabels } from "./menus";
 import type { Read, Snapshot, TaskReads } from "./TaskReads";
 import type { Operation, TaskRules } from "./TaskRules";
@@ -73,6 +75,7 @@ export class TaskWrites {
 	constructor(
 		private readonly rules: TaskRules,
 		private readonly reads: TaskReads,
+		private readonly random: Random,
 	) {}
 
 	createInList(date: LocalDate, text: string): Write<void> {
@@ -98,7 +101,7 @@ export class TaskWrites {
 				place.kind === "projects"
 					? this.createInProjects(text, place, repeat, labels, project)
 					: filter !== null && filter !== undefined && !this.rules.isBlank(text)
-						? (doc, today, settings, boundary) => this.rules.placeNew(text, shownPlace(doc, place, this.reads.shownTest(filter, doc), today), repeat, labels, project)(doc, today, settings, boundary)
+						? (doc, today, settings, boundary) => this.rules.placeNew(text, this.shownPlace(doc, place, this.reads.shownTest(filter, doc), today, boundary), repeat, labels, project)(doc, today, settings, boundary)
 						: this.rules.createInPlace(text, place, repeat, labels, project),
 				description,
 			),
@@ -299,7 +302,12 @@ export class TaskWrites {
 		return steps.length === 0 ? nothing(null) : this.applyAll(steps);
 	}
 
-	setRepeatAll(s: Snapshot, keys: readonly TaskKey[], rule: RepeatRule | null): Write<void> {
+	decideLater(keys: readonly TaskKey[], date: LocalDate | null): Write<void> {
+		return nothing(this.rules.decideLater(keys, date, keys.map(() => this.random.next())));
+	}
+
+	setRepeatAll(s: Snapshot, picked: readonly TaskKey[], rule: RepeatRule | null): Write<void> {
+		const keys = this.rules.wholeKeys(s.doc, picked);
 		const steps = this.reads.itemsAt(s, keys).flatMap((item): TaskStep[] => (item.repeatable ? [{ key: item.key, change: { kind: "repeat", rule } }] : []));
 		if (steps.length === 0) return nothing(null);
 		if (keys.length === 1) return this.setRepeat(steps[0].key, rule);
@@ -549,7 +557,16 @@ export class TaskWrites {
 		const shows = this.reads.shownTest(filter, s.doc);
 		if (shows === null) return read;
 		const carried = new Set(tasks.map((task) => this.rules.entryOf(s.doc, task.key).id));
-		return { ...read, before: afterShown(s.doc, read.list, read.group, shows, carried) };
+		const { group } = this.rules.realPlace(s.doc, read, s.today, s.boundary, shows);
+		return { ...read, group, before: afterShown(s.doc, read.list, group, shows, carried) };
+	}
+
+	/** A new task's place at a section's end of a list under `filter`: right after the last task of the section the filter shows (`afterShown`). */
+	private shownPlace(doc: TaskDocument, place: NewTaskPlace, shows: TaskTest | null, today: LocalDate, boundary: DayBoundary): NewTaskPlace {
+		if ((place.kind !== "list" && place.kind !== "day") || place.before !== null || shows === null) return place;
+		const list = place.kind === "list" ? place.list : dayColumn(place.date, today, doc.daySoon()).list;
+		const { group } = this.rules.realPlace(doc, { list, group: place.group, before: null, date: place.date }, today, boundary, shows);
+		return { ...place, group, before: afterShown(doc, list, group, shows) };
 	}
 
 	/**
@@ -610,11 +627,4 @@ export class TaskWrites {
 				return this.moveToEnd(key, move.section);
 		}
 	}
-}
-
-/** A new task's place at a section's end of a list under `filter`: right after the last task of the section the filter shows (`afterShown`). */
-function shownPlace(doc: TaskDocument, place: NewTaskPlace, shows: TaskTest | null, today: LocalDate): NewTaskPlace {
-	if ((place.kind !== "list" && place.kind !== "day") || place.before !== null || shows === null) return place;
-	const list = place.kind === "list" ? place.list : dayColumn(place.date, today, doc.daySoon()).list;
-	return { ...place, before: afterShown(doc, list, place.group, shows) };
 }

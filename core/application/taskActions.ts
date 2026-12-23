@@ -16,6 +16,7 @@ export type TaskActionId =
 	| "tomorrow"
 	| "pickDate"
 	| "repeat"
+	| "decideLater"
 	| "reminder"
 	| "rename"
 	| "description"
@@ -234,9 +235,19 @@ export const TASK_ACTIONS = {
 		name: "Repeat",
 		writes: "whole",
 		places: {
-			taskMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.every((item) => item.repeatable)) },
-			bulkMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.some((item) => item.repeatable)) },
-			field: { group: "marks", order: 1, offer: (ctx) => shown(ctx.task && (ctx.renaming?.repeatable ?? true)) },
+			taskMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.every((item) => item.whole.repeatable)) },
+			bulkMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.some((item) => item.whole.repeatable)) },
+			field: { group: "marks", order: 1, offer: (ctx) => shown(ctx.task && ctx.topLevel && (ctx.renaming?.repeatable ?? true)) },
+			fullScreen: { absent: IN_THE_MENU },
+		},
+	},
+	decideLater: {
+		name: "Decide later",
+		writes: "whole",
+		places: {
+			taskMenu: { group: "when", order: 4, offer: (ctx) => shown(ctx.items.every((item) => item.can.decideLater)) },
+			bulkMenu: { group: "when", order: 4, offer: (ctx) => shown(ctx.items.some((item) => item.can.decideLater)) },
+			field: { absent: "A decision is put off on a task already written; the field gives a new task its place." },
 			fullScreen: { absent: IN_THE_MENU },
 		},
 	},
@@ -244,7 +255,7 @@ export const TASK_ACTIONS = {
 		name: "Reminder",
 		writes: "whole",
 		places: {
-			taskMenu: { group: "when", order: 4, offer: (ctx) => shown(ctx.items.every((item) => item.can.remind)) },
+			taskMenu: { group: "when", order: 5, offer: (ctx) => shown(ctx.items.every((item) => item.can.remind)) },
 			bulkMenu: { absent: "A reminder belongs to one task on a time; each is set in its own menu." },
 			field: { absent: "A reminder belongs to a task on a time; it is set in the task's menu once the task is written." },
 			fullScreen: { absent: IN_THE_MENU },

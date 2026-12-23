@@ -31,7 +31,7 @@ const NAME_WORDS = {
 } as const;
 
 /** The line markers the settings edit, in their order on the tab. */
-const MARKER_ORDER: readonly Marker[] = ["dueDateMarker", "slotMarker", "alarmSlotMarker", "liveSlotMarker", "silentSlotMarker", "repeatMarker", "collapsedMarker"];
+const MARKER_ORDER: readonly Marker[] = ["dueDateMarker", "slotMarker", "alarmSlotMarker", "liveSlotMarker", "silentSlotMarker", "repeatMarker", "collapsedMarker", "decideLaterMarker"];
 
 /** Day starts at: any hour of the day. */
 const DAY_START_HOURS: readonly number[] = Array.from({ length: 24 }, (_, hour) => hour);
@@ -63,6 +63,7 @@ export class SettingsServiceImpl implements SettingsService {
 				silentSlotMarker: s.silentSlotMarker,
 				repeatMarker: s.repeatMarker,
 				collapsedMarker: s.collapsedMarker,
+				decideLaterMarker: s.decideLaterMarker,
 			},
 			labelTag: s.labelTag,
 			labels: s.labels,

@@ -3,7 +3,7 @@
  * port's place, the end of the day's list while it shows, else of Inbox, in its last section; the plus fades away while
  * typing. Enter writes the task there and opens an empty field right under it (batch typing); Tab makes the field a
  * subtask of the task above, Shift+Tab takes it back; Enter on an empty subtask field steps it out, on an empty one at the
- * top ends typing; Escape closes it writing nothing; a tap elsewhere writes what was typed. A leading `p1 ` is the task's own text, as any word.
+ * top ends typing; Escape and a tap elsewhere write what was typed and end typing (#90). A leading `p1 ` is the task's own text, as any word.
  * Every frame: nothing jumps or flickers as tasks come in.
  */
 export default {
@@ -105,12 +105,12 @@ export default {
 		}
 		if (item === "escape and tap elsewhere") {
 			await t.setStop("soon");
-			const before = await t.file();
 			await openPlus();
-			await type("Не записывать");
+			await type("Записать по Escape");
 			await key("Escape", "Escape", 27);
 			await t.sleep(300);
-			t.expect((await field()) === null && (await t.file()) === before, "Escape closes the field and writes nothing");
+			t.expect((await t.file()).includes("Записать по Escape"), "Escape writes what was typed (#90)");
+			t.expect((await field()) === null, "and ends typing");
 			await openPlus();
 			await type("Записать тапом мимо");
 			const head = await t.oracle.rect(".tc-stage-head");

@@ -1,7 +1,7 @@
 import { Repeat } from "./Repeat";
 import { isValidLocalDate, MINUTES_PER_DAY, minutesToHHMM, parseHHMM } from "./LocalDate";
 import { labelsOfText, labelTags } from "./Label";
-import { projectFields, projectsOfText } from "./Project";
+import { PROJECT_MARK, projectFields, projectsOfText } from "./Project";
 
 import { DEFAULT_REMINDER, isOpen, STATUS_CHARS, type ReminderKind, type Slot, type Task, type TaskStatus } from "./Task";
 
@@ -18,6 +18,8 @@ export interface Markers {
 	readonly repeat?: string;
 	/** Stands alone among the fields of a task whose subtasks are folded away. */
 	readonly collapsed?: string;
+	/** Precedes the last interval, in days, of a task put off with Decide later. */
+	readonly decideLater?: string;
 	/** The tag folder of the labels: `label` for `#label/<name>`. */
 	readonly labelTag?: string;
 	/** Names of the labels: a tag `#<labelTag>/<name>` anywhere in the text is that label. */
@@ -37,6 +39,8 @@ const CLOSED_RE = new RegExp(`(?:^|\\s+)(?:${CLOSED_MARKS.done}|${CLOSED_MARKS.c
 const LINE_RE = /^([ \t]*)([-*+])[ \t]+\[(.)\][ \t]+(.*)$/;
 const DATE = "(\\d{4}-\\d{2}-\\d{2})";
 const TIME = "(\\d{2}:\\d{2})";
+/** Fifteen digits at most: every such number is a safe integer. */
+const POSITIVE_WHOLE = "[1-9]\\d{0,14}";
 
 export function statusOf(char: string): TaskStatus {
 	for (const status of Object.keys(STATUS_CHARS) as TaskStatus[]) {
@@ -62,11 +66,15 @@ function markerOf(kind: ReminderKind, markers: Markers): string {
 	return own || markers.slot;
 }
 
+/** The fields at the end of a line's body, and the text before them. */
+type SlicedFields = Pick<Task, "text" | "dueDate" | "slot" | "reminder" | "repeat" | "collapsed" | "decideLater" | "closedOn">;
+
 class FieldSlicer {
 	private readonly slotRe: RegExp;
 	private readonly dueRe: RegExp;
 	private readonly repeatRe: RegExp | null;
 	private readonly collapsedRe: RegExp | null;
+	private readonly decideLaterRe: RegExp | null;
 	private readonly kinds: ReadonlyMap<string, ReminderKind>;
 
 	constructor(markers: Markers) {
@@ -76,13 +84,15 @@ class FieldSlicer {
 		this.dueRe = new RegExp(`(?:^|\\s+)${escapeRegExp(markers.dueDate)}\\s+${DATE}$`);
 		this.repeatRe = markers.repeat ? new RegExp(`(?:^|\\s+)${escapeRegExp(markers.repeat)}\\s+(.+?)$`) : null;
 		this.collapsedRe = markers.collapsed ? new RegExp(`(?:^|\\s+)${escapeRegExp(markers.collapsed)}$`) : null;
+		this.decideLaterRe = markers.decideLater ? new RegExp(`(?:^|\\s+)${escapeRegExp(markers.decideLater)}\\s+(${POSITIVE_WHOLE})$`) : null;
 	}
 
 	/**
 	 * The fields at the end of a line's body. A rule of every few units written without `from` counts from the line's own
-	 * day, its due date or its slot's, whichever stands on it; a line with neither keeps it as text.
+	 * day, its due date or its slot's, whichever stands on it; a line with neither keeps it as text. Decide later's marker
+	 * written more than once is one field, the last, so a write that takes it off leaves none behind.
 	 */
-	slice(body: string): { text: string; dueDate: string | null; slot: Slot | null; reminder: ReminderKind; repeat: Repeat | null; collapsed: boolean; closedOn: string | null } {
+	slice(body: string): SlicedFields {
 		const { unanchored, ...read } = this.fields(body, true);
 		if (!unanchored || read.repeat === null) return read;
 		const day = read.dueDate ?? read.slot?.date ?? null;
@@ -90,7 +100,7 @@ class FieldSlicer {
 	}
 
 	/** The fields; `lenient`, a rule without its `from` is read anchored anywhere, and said to be (`unanchored`). */
-	private fields(body: string, lenient: boolean): { text: string; dueDate: string | null; slot: Slot | null; reminder: ReminderKind; repeat: Repeat | null; collapsed: boolean; closedOn: string | null; unanchored: boolean } {
+	private fields(body: string, lenient: boolean): SlicedFields & { readonly unanchored: boolean } {
 		let unanchored = false;
 		let text = body;
 		let dueDate: string | null = null;
@@ -98,6 +108,7 @@ class FieldSlicer {
 		let reminder: ReminderKind = DEFAULT_REMINDER;
 		let repeat: Repeat | null = null;
 		let collapsed = false;
+		let decideLater: number | null = null;
 		let closedOn: string | null = null;
 		for (;;) {
 			const closedMatch: RegExpExecArray | null = closedOn === null ? CLOSED_RE.exec(text) : null;
@@ -129,6 +140,12 @@ class FieldSlicer {
 				text = text.slice(0, collapsedMatch.index);
 				continue;
 			}
+			const decideLaterMatch: RegExpExecArray | null = this.decideLaterRe?.exec(text) ?? null;
+			if (decideLaterMatch) {
+				decideLater ??= Number(decideLaterMatch[1]);
+				text = text.slice(0, decideLaterMatch.index);
+				continue;
+			}
 			const repeatMatch: RegExpExecArray | null = repeat === null ? (this.repeatRe?.exec(text) ?? null) : null;
 			if (repeatMatch) {
 				const strict: Repeat | null = Repeat.parse(repeatMatch[1]);
@@ -141,7 +158,7 @@ class FieldSlicer {
 			}
 			break;
 		}
-		return { text: text.trim(), dueDate, slot, reminder, repeat, collapsed, closedOn, unanchored };
+		return { text: text.trim(), dueDate, slot, reminder, repeat, collapsed, decideLater, closedOn, unanchored };
 	}
 
 	private slotOf(m: RegExpExecArray): Slot | null {
@@ -159,7 +176,7 @@ const slicers = new Map<string, FieldSlicer>();
 
 /** The slicer for these markers, compiled once per pair of markers. */
 export function fieldSlicerFor(markers: Markers): FieldSlicer {
-	const key = [markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.dueDate, markers.repeat ?? "", markers.collapsed ?? ""].join("\u0000");
+	const key = [markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.dueDate, markers.repeat ?? "", markers.collapsed ?? "", markers.decideLater ?? ""].join("\u0000");
 	let slicer = slicers.get(key);
 	if (!slicer) {
 		slicer = new FieldSlicer(markers);
@@ -204,15 +221,55 @@ function readTaskLine(line: string, markers: Markers): ParsedTaskLine | null {
 	};
 }
 
-/** The marks of the fields a project's name runs up to. */
-export function fieldStops(markers: Markers): readonly string[] {
-	return [markers.dueDate, markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.repeat ?? "", markers.collapsed ?? "", CLOSED_MARKS.done, CLOSED_MARKS.cancelled];
+/** An emoji's variation selector: it draws nothing, and a mark with it after is no field's mark. */
+const PLAIN_EMOJI = "\uFE0F";
+const typedMarks = new WeakMap<Markers, RegExp>();
+
+/**
+ * The title as the line holds it: «🤔 3» in it, which would be read as the Decide later field, stays text, drawn just as
+ * typed. Every line is written through here, so no title, typed or pasted, puts a task off or loses its end.
+ */
+function titleOnLine(text: string, markers: Markers): string {
+	if (!markers.decideLater || !text.includes(markers.decideLater)) return text;
+	let field = typedMarks.get(markers);
+	if (!field) typedMarks.set(markers, (field = new RegExp(`(?:^|\\s)${decideLaterField(markers.decideLater, plainMarks(markers))}`, "gu")));
+	return text.replace(field, `$&${PLAIN_EMOJI}`);
 }
 
-/** The line: the title, its projects, its labels, then the other fields; the projects right after the title, where the app of 0.4.189 keeps them too. */
+const stopsOf = new WeakMap<Markers, readonly string[]>();
+
+/** The marks of the fields a project's name runs up to, as patterns: Decide later's only where it is a field. */
+export function fieldStops(markers: Markers): readonly string[] {
+	let stops = stopsOf.get(markers);
+	if (!stops) stopsOf.set(markers, (stops = stopPatterns(markers)));
+	return stops;
+}
+
+function stopPatterns(markers: Markers): readonly string[] {
+	const marks = plainMarks(markers);
+	return markers.decideLater ? [...marks, decideLaterField(markers.decideLater, marks)] : marks;
+}
+
+/** The marks that end a name wherever they stand as a word. */
+function plainMarks(markers: Markers): readonly string[] {
+	return [markers.dueDate, markers.slot, markers.alarmSlot, markers.liveSlot, markers.silentSlot, markers.repeat, markers.collapsed, CLOSED_MARKS.done, CLOSED_MARKS.cancelled].flatMap((mark) => (mark ? [escapeRegExp(mark)] : []));
+}
+
+/** Decide later's mark where it is a field: before a positive whole number with nothing but fields and tags after it. */
+function decideLaterField(marker: string, marks: readonly string[]): string {
+	const mark = escapeRegExp(marker);
+	const next = `(?:(?:${[PROJECT_MARK, ...marks, mark].join("|")})(?=\\s|$)|#\\S)`;
+	return `${mark}(?=\\s+${POSITIVE_WHOLE}(?:\\s*$|\\s+${next}))`;
+}
+
+/**
+ * The line: the title, the Decide later marker, its projects, its labels, then the other fields. The marker stands where
+ * the app of 0.4.189, which reads it as part of the title, keeps it, and the projects where that app keeps them too.
+ */
 export function formatTaskLine(parsed: ParsedTaskLine, markers: Markers): string {
 	const { indent, bullet, task } = parsed;
-	let line = `${indent}${bullet} [${task.statusChar}] ${task.text}`;
+	let line = `${indent}${bullet} [${task.statusChar}] ${titleOnLine(task.text, markers)}`;
+	if (task.decideLater !== null && markers.decideLater) line += ` ${markers.decideLater} ${task.decideLater}`;
 	line += projectFields(task.projects);
 	if (task.labels.length > 0 && markers.labelTag) line += labelTags(markers.labelTag, task.labels);
 	if (task.collapsed && markers.collapsed) line += ` ${markers.collapsed}`;

@@ -56,6 +56,8 @@ export const Timeline = memo(function Timeline() {
 	const [measured, setMeasured] = useState<RoomMeasure | null>(null);
 	const rules = useRules();
 	const scale = useMemo(() => new TimeScale(hourOf(zoom, measured?.fit ?? null, zoomMost), (minute, hourPx, tolerancePx) => rules.snap(minute, hourPx, tolerancePx)), [zoom, measured, zoomMost, rules]);
+	/** Before the room is measured the zoom kept says it, so a calendar opened at the whole day has its foot from the first frame. */
+	const isWholeDay = measured ? scale.hourPx <= measured.fit : zoom === "wholeDay";
 	const { drawn } = useDayLayout(day, extra, scale);
 	const ids = useMemo(() => drawn.map(({ block }) => block.id), [drawn]);
 	const room = useRef<HTMLDivElement | null>(null);
@@ -110,7 +112,7 @@ export const Timeline = memo(function Timeline() {
 	return (
 		<CalendarBlocks ids={ids}>
 			<AllDayBand days={change ? [[change.from, outOffset], [change.to, inOffset]] : [[shownDay, null]]} turn={turn} />
-			<div className={`tc-timeline${measured && scale.hourPx <= measured.fit ? " is-whole-day" : ""}`} data-timeline="" data-hour-px={scale.hourPx} data-step={scale.step} style={{ [PROPERTY.allDayExtraRows]: String(extraRows) } as CSSProperties} ref={setRoom}>
+			<div className={`tc-timeline${isWholeDay ? " is-whole-day" : ""}`} data-timeline="" data-hour-px={scale.hourPx} data-step={scale.step} style={{ [PROPERTY.allDayExtraRows]: String(extraRows) } as CSSProperties} ref={setRoom}>
 				<div className="tc-foot-probe" ref={foot} />
 				<div className="tc-foot-probe is-fit" ref={fitFoot} />
 				<div className="tc-canvas" style={canvas} ref={setCanvas} {...slot.listeners}>

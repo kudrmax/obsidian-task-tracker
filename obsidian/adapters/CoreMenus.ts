@@ -12,6 +12,7 @@ const ACTION_OF: Readonly<Record<MenuAction["kind"], TaskActionId>> = {
 	reminder: "reminder",
 	section: "section",
 	repeat: "repeat",
+	decideLater: "decideLater",
 	project: "project",
 	newProject: "project",
 	delete: "delete",
@@ -25,10 +26,10 @@ function shownWrites(model: CoreMenuModel, action: MenuAction): boolean {
 	return model.layout.some((group) => group.actions.some((offered) => offered.id === id && offered.writes === "shown"));
 }
 
-/** The Repeat page's rule written as the menu closes, as the core's `RepeatPage` says: once, never the task's own rule again. */
+/** The Repeat page's rule written as the menu closes, as the core's `RepeatPage` says: once, never the whole task's own rule again. */
 async function repeatWrite(item: TaskItem, rule: RepeatRule | null, write: (rule: RepeatRule | null) => Promise<void>): Promise<void> {
 	let written: Promise<void> = Promise.resolve();
-	const page = new CoreRepeatPage(item, (end) => (written = write(end)));
+	const page = new CoreRepeatPage(item.whole, (end) => (written = write(end)));
 	if (rule === null) page.remove();
 	else page.change(rule);
 	page.close();
@@ -222,6 +223,9 @@ export class CoreMenus implements MenuPort {
 				break;
 			case "repeat":
 				await (menu === "one" ? repeatWrite(items[0], action.rule, (rule) => tasks.setRepeat(items[0].key, rule)) : tasks.setRepeatAll(keys, action.rule));
+				break;
+			case "decideLater":
+				await tasks.decideLater(keys, action.date);
 				break;
 			case "project":
 				await (action.name === null ? tasks.setProject(keys, null) : tasks.toggleProject(keys, action.name));

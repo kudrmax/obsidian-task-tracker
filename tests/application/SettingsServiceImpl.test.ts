@@ -277,7 +277,7 @@ describe("SettingsServiceImpl", () => {
 		const form = service({ google, workCalendarTitles: ["A", "B"] }).svc.form();
 		expect(form).not.toHaveProperty("workCalendars");
 		expect(form).toMatchObject({ googleClientId: "id", refreshSeconds: 60, ungrouped: "No section", presets: ["Morning", "Afternoon", "Evening"] });
-		expect(form.markers).toEqual({ dueDateMarker: "📅", slotMarker: "⏰", alarmSlotMarker: "🚨", liveSlotMarker: "📌", silentSlotMarker: "🔕", repeatMarker: "🔁", collapsedMarker: "📁" });
+		expect(form.markers).toEqual({ dueDateMarker: "📅", slotMarker: "⏰", alarmSlotMarker: "🚨", liveSlotMarker: "📌", silentSlotMarker: "🔕", repeatMarker: "🔁", collapsedMarker: "📁", decideLaterMarker: "🤔" });
 		expect(JSON.stringify(form)).not.toMatch(/secret|token/);
 	});
 

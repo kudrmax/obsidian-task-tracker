@@ -1,5 +1,5 @@
 import { DEFAULT_LIST_SHARE, type FunnelModel, SWIPE_FLICK_SPEED, type Zoom, zoomAfterPinch, CAREFUL_SPEED, dividerAt, endsSelection, LIST_WIDTHS, layoutShareAt, layoutWidths, type LayoutWidths, levelsBetween, liftedPicks, subtreeEnd, listShareOf, type ListWidths, listWidths, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, screenCardFrom, screenListColumn, screenListDoes, setPicking, tapPick, treeWidths, type AssistantOutcome, type CalendarPoll, type UndoOutcome, undoNotice, type ViewChoice, type ViewLayout, type ViewMode } from "../../core/application/contracts";
-import type { Answer, FunnelList, FunnelPlace, FunnelSpot, AnswerField, CarryEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, FoundGroup, FullEntryAt, FullTask, LevelRange, ListAbilities, ListId, MenuAction, MenuHandoff, MenuHandoffRow, MenuFrom, MenuModel, MoreRow, Now, PlaceId, ProjectsData, RenameStart, RepeatChange, RepeatPage, Revealed, ScreenContext, ScreenData, ScreenPort, SectionNameEnd, ShownList, TaskMenuModel, TreeLanding } from "../ui/engine/port";
+import type { Answer, FunnelList, FunnelPlace, FunnelSpot, AnswerField, CarryEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, EntryShift, FoundGroup, FullEntryAt, FullTask, LevelRange, ListAbilities, ListId, MenuAction, MenuHandoff, MenuHandoffRow, MenuFrom, MenuModel, MoreRow, Now, PlaceId, ProjectsData, RenameStart, RepeatChange, RepeatPage, Revealed, ScreenContext, ScreenData, ScreenPort, SectionNameEnd, ShownList, TaskMenuModel, TreeLanding } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
 import { CoreFind } from "./CoreFind";
 import { CoreMenus } from "./CoreMenus";
@@ -28,6 +28,7 @@ const MAIN_NARROW: ScreenPlace = { wide: false, note: null };
 export class CorePort implements ScreenPort {
 	private readonly listeners = new Set<() => void>();
 	private readonly todayListeners = new Set<() => void>();
+	private readonly noticeListeners = new Set<(text: string) => void>();
 	private readonly screen: CoreScreen;
 	private readonly moves: CoreMoves;
 	private readonly menus: CoreMenus;
@@ -70,6 +71,7 @@ export class CorePort implements ScreenPort {
 	release(): void {
 		this.listeners.clear();
 		this.todayListeners.clear();
+		this.noticeListeners.clear();
 		this.screen.shared.release(this);
 	}
 
@@ -89,6 +91,12 @@ export class CorePort implements ScreenPort {
 	/** @internal The day starts at another hour now. */
 	dayMoved(): void {
 		for (const listener of this.todayListeners) listener();
+	}
+
+	/** @internal The core's notice of a write; whether a screen heard it. */
+	told(text: string): boolean {
+		for (const listener of this.noticeListeners) listener(text);
+		return this.noticeListeners.size > 0;
 	}
 
 	/** The calendars kept fresh while the host's screens are on view (F109); the host wakes it and stops it with the plugin. */
@@ -122,6 +130,10 @@ export class CorePort implements ScreenPort {
 	onDayStartMoved(listener: () => void): () => void {
 		this.todayListeners.add(listener);
 		return () => this.todayListeners.delete(listener);
+	}
+	onNotice(listener: (text: string) => void): () => void {
+		this.noticeListeners.add(listener);
+		return () => this.noticeListeners.delete(listener);
 	}
 	now(): Now {
 		return this.screen.now();
@@ -260,7 +272,7 @@ export class CorePort implements ScreenPort {
 	subtaskPlace(id: string, dayOffset: number, from: MenuFrom): EntryField {
 		return this.entry.subtask(id, dayOffset, from);
 	}
-	entryShift(field: EntryField, draft: EntryDraft, text: string, by: 1 | -1): EntryField | null {
+	entryShift(field: EntryField, draft: EntryDraft, text: string, by: 1 | -1): EntryShift | null {
 		return this.entry.shift(field, draft, text, by);
 	}
 	entryAt(field: EntryField): EntryField {

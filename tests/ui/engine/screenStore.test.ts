@@ -74,7 +74,7 @@ describe("the screen's store", () => {
 		store.getState().openMenu(id);
 		const model = layerOf(store.getState().layers, "menu")!.model;
 		const when = model.kind === "task" ? model.layout.find((group) => group.group === "when")!.actions : [];
-		expect(when.map((action) => action.id)).toEqual(["today", "tomorrow", "pickDate", "repeat"]);
+		expect(when.map((action) => action.id)).toEqual(["today", "tomorrow", "pickDate", "repeat", "decideLater"]);
 		store.getState().pick({ kind: "date", date: when[0].date });
 		expect(layerOf(store.getState().layers, "menu")).toBeNull();
 		expect(titles(store, "day")).not.toContain(model.title);

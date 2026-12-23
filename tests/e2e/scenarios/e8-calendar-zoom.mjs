@@ -153,7 +153,7 @@ export default {
 		await zoomFrames(() => pinch(0.4, 4), { Стендап: 5 * 60 }, "out");
 		const whole = await hour();
 		/** The whole day fills what a person sees of the calendar: from the room's top to where the screen's foot begins (review 6). */
-		const fits = await t.cdp.eval(`(() => { const room = document.querySelector(".tc-timeline"); const first = room.querySelector('[data-hour="05"]').getBoundingClientRect(); const lines = room.querySelectorAll(".tc-hour-mark > .tc-hour-line:not(.is-minor)"); const last = lines[lines.length - 1].getBoundingClientRect(); const r = room.getBoundingClientRect(); const foot = room.querySelector(".tc-foot-probe.is-fit").getBoundingClientRect().height; const hour = Number(room.dataset.hourPx); return { top: first.top >= r.top - 1, end: last.top + hour, visibleBottom: r.bottom - foot, hour }; })()`);
+		const fits = await t.cdp.eval(`(() => { const room = document.querySelector(".tc-timeline"); const first = room.querySelector('[data-hour="05"]').getBoundingClientRect(); const lines = room.querySelectorAll(".tc-hour-mark > .tc-hour-line:not(.is-minor)"); const last = lines[lines.length - 1].getBoundingClientRect(); const r = room.getBoundingClientRect(); const foot = room.querySelector(".tc-foot-probe.is-fit").getBoundingClientRect().height; const hour = Number(room.dataset.hourPx); return { top: first.top >= r.top - 1, end: last.top, visibleBottom: r.bottom - foot, hour }; })()`);
 		t.expect(whole < base && fits.top && Math.abs(fits.end - fits.visibleBottom) <= 10, `pinched in past the whole day, it stops at the whole day, which fills what is seen down to the foot: ${JSON.stringify(fits)}`);
 		t.expect((await step()) === 30 || (await step()) === 60, `the snap at the whole day is coarse: ${await step()}`);
 		await t.shot("whole-day");
@@ -333,7 +333,7 @@ async function anchorAtEdges(t) {
 	await t.cdp.eval(`(() => { localStorage.clear(); return 1; })()`);
 }
 
-/** The whole day, from the room's top to where its foot begins: the label's room over the first hour equal to that under the last, and nothing to scroll (#62: nothing runs past the day's end). */
+/** The whole day, from the room's top to where its foot begins: the label's room over the first hour equal to that under the line closing the day (#63), and nothing to scroll (#62: nothing runs past the day's end). */
 const WHOLE_DAY = `(() => {
 	const room = document.querySelector(".tc-timeline");
 	const r = room.getBoundingClientRect();
@@ -341,7 +341,7 @@ const WHOLE_DAY = `(() => {
 	const first = room.querySelector('[data-hour="05"]').parentElement.querySelector(".tc-hour-line").getBoundingClientRect().top;
 	const lines = room.querySelectorAll(".tc-hour-mark > .tc-hour-line:not(.is-minor)");
 	const hour = Number(room.dataset.hourPx);
-	const end = lines[lines.length - 1].getBoundingClientRect().top + hour;
+	const end = lines[lines.length - 1].getBoundingClientRect().top;
 	return { hour, over: +(first - r.top).toFixed(2), under: +(r.bottom - foot - end).toFixed(2), scroll: room.scrollTop, max: room.scrollHeight - room.clientHeight };
 })()`;
 
@@ -370,15 +370,15 @@ async function wholeDayRefits(t) {
 
 /**
  * The calendar's bounds as a person sees them, the room scrolled to `to` ("start", "end" or a pixel offset): the divider
- * under the all-day band and the room's top; the first hour line and the day's end against the room's top and where its
- * foot begins (the label's room each side); and what is hit at points along the
+ * under the all-day band and the room's top; the first hour line and the line closing the day (#63) against the room's top and where its
+ * foot begins (the label's room each side), at the whole day (`whole`) over the row of buttons, nothing fading there (#61); and what is hit at points along the
  * band, just over the divider, the room's own things being what must never show there.
  */
-const BOUNDS = (to) => `(() => {
+const BOUNDS = (to, whole = false) => `(() => {
 	const room = document.querySelector(".tc-timeline");
 	room.scrollTop = ${JSON.stringify(to)} === "start" ? 0 : ${JSON.stringify(to)} === "end" ? room.scrollHeight : ${JSON.stringify(to)};
 	const r = room.getBoundingClientRect();
-	const foot = room.querySelector(".tc-foot-probe").getBoundingClientRect().height;
+	const foot = room.querySelector(${JSON.stringify(whole ? ".tc-foot-probe.is-fit" : ".tc-foot-probe")}).getBoundingClientRect().height;
 	const hour = Number(room.dataset.hourPx);
 	const lines = [...room.querySelectorAll(".tc-hour-mark > .tc-hour-label:not(.is-minor)")].map((l) => l.parentElement.querySelector(".tc-hour-line").getBoundingClientRect().top);
 	const backing = document.querySelector(".tc-allday-rows > .tc-allday-backing");
@@ -392,7 +392,7 @@ const BOUNDS = (to) => `(() => {
 	if (band) for (let x = r.left + 2; x < r.right; x += 6) for (const y of [band.bottom - 1.5, band.bottom - 4, band.top + 2]) { const hit = document.elementFromPoint(x, y); if (hit && room.contains(hit)) over.push({ x: Math.round(x), y, hit: hit.className }); }
 	return {
 		hour, scroll: room.scrollTop, max: room.scrollHeight - room.clientHeight,
-		roomTop: r.top, first: +(lines[0] - r.top).toFixed(2), under: +(r.bottom - foot - (lines[lines.length - 1] + hour)).toFixed(2),
+		roomTop: r.top, first: +(lines[0] - r.top).toFixed(2), under: +(r.bottom - foot - lines[lines.length - 1]).toFixed(2),
 		divider: band ? { bottom: band.bottom, left: band.left + parseFloat(after.left), right: band.right - parseFloat(after.right), height: parseFloat(after.height), colour: after.backgroundColor, ground: style.backgroundColor } : null,
 		hourLine: { left: line.left, right: line.right, height: line.height, colour: lineStyle.backgroundColor },
 		over: over.slice(0, 5), overCount: over.length,
@@ -410,9 +410,9 @@ async function dayEndsAndBand(t) {
 	const lift = 7;
 	const room = await t.cdp.eval(ROOM);
 	const mid = { x: room.x, y: (room.top + room.bottom) / 2 };
-	const check = async (label) => {
-		const start = await t.cdp.eval(BOUNDS("start"));
-		const end = await t.cdp.eval(BOUNDS("end"));
+	const check = async (label, whole = false) => {
+		const start = await t.cdp.eval(BOUNDS("start", whole));
+		const end = await t.cdp.eval(BOUNDS("end", whole));
 		console.log(`${label}: start ${JSON.stringify(start)} end ${JSON.stringify(end)}`);
 		t.expect(start.divider !== null && Math.abs(start.divider.bottom - start.roomTop) <= 0.5, `${label}: the room begins right under the all-day band's divider: ${JSON.stringify(start.divider)}, room at ${start.roomTop}`);
 		const d = start.divider, h = start.hourLine;
@@ -431,8 +431,8 @@ async function dayEndsAndBand(t) {
 	await check("zoomed in");
 	await t.shot("zoomed-in-band");
 	for (let i = 0; i < 3; i++) await zoomAt(t, mid, -1, 24);
-	await check("whole day");
-	const whole = await t.cdp.eval(BOUNDS("start"));
+	await check("whole day", true);
+	const whole = await t.cdp.eval(BOUNDS("start", true));
 	t.expect(Math.abs(whole.first - lift) <= 1 && Math.abs(whole.under - lift) <= 1 && whole.max <= 1, `the whole day fills the room from the divider to the foot: ${JSON.stringify(whole)}`);
 	await t.shot("whole-day-bounds");
 	/** Today opened late at night or early in the morning: the now line as near half as the day's ends let it, no room kept beyond them. */

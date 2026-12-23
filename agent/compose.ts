@@ -9,7 +9,7 @@ import { metaFrom } from "../core/application/agent/agentMeta";
 import type { AgentReads, Journal, MetaFile, MetaOutcome, UndoState, WriteOutcome } from "../core/application/contracts";
 import { tasksFilePath } from "../core/application/documentText";
 import { SETTINGS_FILE } from "../core/application/PhoneDoor";
-import { type Clock, type SettingsStore, systemClock, type TaskFileStore } from "../core/application/ports";
+import { type Clock, type Random, type SettingsStore, systemClock, systemRandom, type TaskFileStore } from "../core/application/ports";
 import { type AgentProgram, type ProgramOptions, runProgram, START_DAYS, type WireBroken, type WireLog, type WireMemory } from "./main";
 import { calendarFileAt, GitConflictFiles, JsonFile, NO_NOTES, NO_TICKS, nodeTimers, ProgramLock, ReadOnlyTaskFile, type Replace, renameReplace, runProjectsScreen, settingsAt, VaultTaskFile } from "./nodePorts";
 
@@ -18,6 +18,8 @@ export interface AgentHost {
 	readonly vault: string;
 	readonly subprojects: boolean;
 	readonly clock?: Clock;
+	/** The chance Decide later spreads by: the system's; a test's fixed one. */
+	readonly random?: Random;
 	readonly replace?: Replace;
 	/** What `-` reads: the standard input; a test's text. */
 	readonly stdin?: () => Promise<string>;
@@ -60,6 +62,7 @@ function coreOver(host: AgentHost, settings: SettingsStore, tasksPath: string | 
 		storedTasks: () => tasksFile.stored(),
 		settings,
 		clock: host.clock ?? systemClock,
+		random: host.random ?? systemRandom,
 		ticker: NO_TICKS,
 		timers: nodeTimers(),
 		calendarFiles: { google: calendarFileAt(host.vault, "google", settings), iphone: calendarFileAt(host.vault, "iphone", settings), work: calendarFileAt(host.vault, "work", settings) },
@@ -233,7 +236,7 @@ async function readStdin(): Promise<string> {
 }
 
 /** The program's composition for the options a command line gives. */
-export function agentFor(clock?: Clock, vault: string = DEFAULT_VAULT, more: Pick<AgentHost, "replace" | "stdin" | "beforeCommit" | "lockWait"> = {}): (options: ProgramOptions) => Promise<AgentProgram> {
+export function agentFor(clock?: Clock, vault: string = DEFAULT_VAULT, more: Pick<AgentHost, "replace" | "stdin" | "beforeCommit" | "lockWait" | "random"> = {}): (options: ProgramOptions) => Promise<AgentProgram> {
 	return (options) => composeProgram({ vault: options.vault ?? vault, subprojects: options.subprojects, ...(clock && { clock }), ...more });
 }
 

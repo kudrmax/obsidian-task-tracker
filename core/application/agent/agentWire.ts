@@ -45,6 +45,8 @@ export interface WireTask {
 	readonly projects?: readonly string[];
 	readonly labels?: readonly string[];
 	readonly repeat?: string;
+	/** A task Max put off to decide about later: the last interval, in days; it waits in the Decide later section of its day. */
+	readonly decideLater?: number;
 	readonly description?: string;
 	/** 8 hex digits of the description as given here (`""` for none): `--desc` names the description read by it. Not on `--brief`. */
 	readonly descHash?: string;
@@ -68,6 +70,8 @@ export type WireReminder = "lockScreen" | "notification" | "alarm" | "none";
 /** A section of a list as its column draws it: `name` null for the tasks outside any; an empty section stays. */
 export interface WireSection {
 	readonly name: string | null;
+	/** The day's last section, the tasks put off to it: the plugin's own, never one of the file. */
+	readonly decideLater?: true;
 	readonly tasks: readonly WireTask[];
 }
 

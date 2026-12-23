@@ -3,6 +3,7 @@ import { type DatedSoon, dayColumn } from "./Days";
 import type { GroupedList } from "./Lists";
 import { isOpen, type GroupName, type LocalDate } from "./Task";
 import { type TaskDocument, type TaskEntry, ungroupedIndex } from "./TaskDocument";
+import { keepsRepeat } from "./wholeTask";
 
 function slottedOnDate(entry: TaskEntry, date: LocalDate, boundary: DayBoundary): boolean {
 	return entry.task.slot !== null && boundary.dayOfSlot(entry.task.slot) === date;
@@ -47,9 +48,9 @@ export function backlogList(doc: TaskDocument): readonly TaskEntry[] {
 	return doc.tasks("backlog");
 }
 
-/** An open task or subtask may repeat; a closed one repeats no more. */
+/** An open whole task may repeat; a closed one repeats no more, a subtask only with its task. */
 export function repeatable(entry: TaskEntry): boolean {
-	return isOpen(entry.task.status);
+	return isOpen(entry.task.status) && keepsRepeat(entry);
 }
 
 /** A column that shows a list's sections: Inbox, Backlog, Soon without a date, or the day column on `date`. */
@@ -73,12 +74,14 @@ export function columnList(column: Column, today: LocalDate, soon: DatedSoon = "
 
 /**
  * The column's groups in screen order (empty sections spec §5.1): those with tasks the column shows, and the empty
- * sections of its list, with no task in the file. The tasks of another list (Now's on a later day) lead No section.
+ * sections of its list, with no task in the file. The tasks of another list (Now's on a later day) lead No section. A task
+ * put off is in none of them: the day draws it in Decide later.
  */
 export function columnGroups(doc: TaskDocument, column: Column, today: LocalDate, boundary = DayBoundary.MIDNIGHT): readonly ColumnGroup[] {
 	const list = columnList(column, today, doc.daySoon());
 	if (list === null) return [];
-	const shown = column.kind === "day" ? dayList(doc, column.date, today, boundary) : column.kind === "soon" || column.kind === "soonFar" || column.kind === "soonNear" ? soonWithoutDate(doc, column.kind) : doc.tasks(list);
+	const all = column.kind === "day" ? dayList(doc, column.date, today, boundary) : column.kind === "soon" || column.kind === "soonFar" || column.kind === "soonNear" ? soonWithoutDate(doc, column.kind) : doc.tasks(list);
+	const shown = all.filter((e) => e.task.decideLater === null);
 	const groups = doc.groups(list);
 	const ungrouped = ungroupedIndex(groups);
 	const others = shown.filter((e) => e.section !== list);

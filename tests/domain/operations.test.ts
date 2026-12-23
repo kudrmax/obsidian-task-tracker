@@ -48,7 +48,7 @@ function parse(text: string): TaskDocument {
 
 describe("newTask", () => {
 	it("builds a todo task and applies the patch", () => {
-		expect(newTask("A")).toEqual({ status: "todo", statusChar: " ", text: "A", dueDate: null, slot: null, reminder: "live", repeat: null, labels: [], projects: [], collapsed: false, closedOn: null, children: [] });
+		expect(newTask("A")).toEqual({ status: "todo", statusChar: " ", text: "A", dueDate: null, slot: null, reminder: "live", repeat: null, labels: [], projects: [], collapsed: false, decideLater: null, closedOn: null, children: [] });
 		expect(newTask("A", { dueDate: D }).dueDate).toBe(D);
 	});
 });
@@ -157,13 +157,13 @@ describe("createInPlace", () => {
 		}
 	});
 
-	it("takes a rule for a task, a subtask and a task on the calendar, which has its slot too", () => {
+	it("takes a rule for a task of its own, on the calendar with its slot too, and none for a subtask", () => {
 		const rule = { kind: "afterDone", every: 1, unit: "week", days: [], dayOfMonth: null, from: null } as const;
 		const parseR = (text: string) => TaskDocument.parse(text, G, { ...M, repeat: "🔁" });
 		const d = parseR("## Now\n- [ ] P\n\n## Soon\n");
 		const sub = createInPlace(d, "X", { kind: "subtask", parent: d.tasks("now")[0], before: null }, T, DayBoundary.MIDNIGHT, rule);
 		const slot = createInPlace(parseR("## Now\n"), "X", { kind: "slot", slot: { date: T, start: 600, end: null } }, T, DayBoundary.MIDNIGHT, rule);
-		expect([sub.serialize(), slot.serialize()]).toEqual(["## Now\n- [ ] P\n\t- [ ] X 🔁 every week when done\n\n## Soon\n", "## Now\n- [ ] X ⏰ 2026-10-30 10:00 🔁 every week when done\n"]);
+		expect([sub.serialize(), slot.serialize()]).toEqual(["## Now\n- [ ] P\n\t- [ ] X\n\n## Soon\n", "## Now\n- [ ] X ⏰ 2026-10-30 10:00 🔁 every week when done\n"]);
 	});
 });
 
@@ -709,6 +709,13 @@ describe("repeat", () => {
 	it("setRepeat on a task with a slot anchors at the slot's day and adds no date", () => {
 		const d = parseR(FILE);
 		expect(setRepeat(d, d.tasks("soon")[1], weekly([1], 2), TODAY).tasks("soon")[1].raw).toBe("- [ ] Встреча ⏰ 2026-11-10 09:00 🔁 every 2 weeks on Tue from 2026-11-10");
+	});
+
+	it("setRepeat on a subtask at any depth sets the rule of its whole task, and takes it off there", () => {
+		const d = parseR("## Soon\n- [ ] Зал 📅 2026-11-06\n\t- [ ] A 📅 2026-11-20\n\t\t- [ ] B\n");
+		const set = setRepeat(d, d.tasks("soon")[0].subtasks[0].subtasks[0], weekly([4], 2), TODAY);
+		expect(set.serialize()).toBe("## Soon\n- [ ] Зал 📅 2026-11-06 🔁 every 2 weeks on Fri from 2026-11-06\n\t- [ ] A 📅 2026-11-20\n\t\t- [ ] B\n");
+		expect(setRepeat(set, set.tasks("soon")[0].subtasks[0], null, TODAY).serialize()).toBe(d.serialize());
 	});
 
 	it("setRepeat replaces the rule", () => {

@@ -87,19 +87,29 @@ describe("recurClosed: Done and Won't do leave the next copy", () => {
 		expect(once.tasks("soon")).toHaveLength(2);
 	});
 
-	it("a subtask's copy goes to Soon as a task of its own; the done subtask stays under its task", () => {
+	it("a closed subtask with a repeat leaves no copy: it loses the rule and stays under its task", () => {
 		const doc = normalize(parse(file({ now: `- [ ] Неделя\n\t- [x] Зал ${ZAL}\n\t\t- [x] Разминка` })), T);
-		expect(doc.serialize()).toBe(file({ now: "- [ ] Неделя\n\t- [x] Зал\n\t\t- [x] Разминка", soon: `- [ ] Зал 📅 2026-11-06 ${ZAL}\n\t- [ ] Разминка` }));
+		expect(doc.serialize()).toBe(file({ now: "- [ ] Неделя\n\t- [x] Зал\n\t\t- [x] Разминка" }));
 	});
 
-	it("a subtask's copy keeps its task's section", () => {
+	it("nor in a section", () => {
 		const doc = normalize(parse(file({ now: `#### Morning\n- [ ] Неделя\n\t- [-] Зал ${ZAL}` })), T);
-		expect(doc.serialize()).toBe(file({ now: "#### Morning\n- [ ] Неделя\n\t- [-] Зал", soon: `#### Morning\n- [ ] Зал 📅 2026-11-06 ${ZAL}` }));
+		expect(doc.serialize()).toBe(file({ now: "#### Morning\n- [ ] Неделя\n\t- [-] Зал" }));
 	});
 
-	it("leaves an open subtask with a repeat", () => {
-		const text = file({ now: `- [ ] Неделя\n\t- [ ] Зал 📅 2026-11-06 ${ZAL}` });
-		expect(normalize(parse(text), T).serialize()).toBe(text);
+	it("alone, before any tidying, it copies tasks of their own only", () => {
+		const doc = parse(file({ now: `- [ ] Неделя\n\t- [x] Зал ${ZAL}` }));
+		expect(recurClosed(doc, T, DayBoundary.MIDNIGHT)).toBe(doc);
+	});
+
+	it("an open subtask loses its repeat and keeps its day", () => {
+		const doc = normalize(parse(file({ now: `- [ ] Неделя\n\t- [ ] Зал 📅 2026-11-06 ${ZAL}` })), T);
+		expect(doc.serialize()).toBe(file({ now: "- [ ] Неделя\n\t- [ ] Зал 📅 2026-11-06" }));
+	});
+
+	it("a repeating task's steps are opened again in its copy, their old rules gone", () => {
+		const doc = normalize(parse(file({ now: `- [x] Неделя ${ZAL}\n\t- [x] Зал 🔁 every day` })), T);
+		expect(doc.serialize()).toBe(file({ soon: `- [ ] Неделя 📅 2026-11-06 ${ZAL}\n\t- [ ] Зал`, done: "- [x] Неделя\n\t- [x] Зал" }));
 	});
 
 	it("ignores Done", () => {

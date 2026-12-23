@@ -4,7 +4,7 @@ import { composeCore, type Core } from "../core/application/composeCore";
 import { tasksFilePath } from "../core/application/documentText";
 import type { CalendarSource, GoogleAccount, HostModels, TransportLoader, WorkCalendarSetup } from "../core/application/contracts";
 import { GoogleAccountService } from "../core/application/GoogleAccountService";
-import { systemClock, type Clock, type SettingsStore, type Ticker, type Timers } from "../core/application/ports";
+import { systemClock, systemRandom, type Clock, type SettingsStore, type Ticker, type Timers } from "../core/application/ports";
 import { CalendarFileSource } from "./infrastructure/CalendarFileSource";
 import { GoogleAuth } from "./infrastructure/GoogleAuth";
 import { GoogleCalendarApi } from "./infrastructure/GoogleCalendarApi";
@@ -62,6 +62,7 @@ export function createServices(app: App, host: ServicesHost, settings: SettingsS
 		tasksFile: new VaultTaskFileStore(app, tasksPath),
 		settings,
 		clock,
+		random: systemRandom,
 		ticker: windowTicker,
 		timers: windowTimers,
 		calendarFiles,

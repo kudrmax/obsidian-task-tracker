@@ -15,7 +15,7 @@ import { AgentWrites } from "./agent/AgentWrites";
 import { type ConflictFiles, NO_CONFLICT_FILES } from "./agent/conflictWire";
 import { ScreenSettingsImpl } from "./ScreenSettingsImpl";
 import type { EventFeed, EventFile } from "./EventSource";
-import { type Clock, NO_PROJECTS, type Projects, type ProjectsScreenStore, type SettingsStore, type TaskFileStore, type Ticker, type Timers } from "./ports";
+import { type Clock, NO_PROJECTS, type Projects, type ProjectsScreenStore, type Random, type SettingsStore, type TaskFileStore, type Ticker, type Timers } from "./ports";
 import { SyncConflicts } from "./syncConflicts";
 import { TaskHistories } from "./taskHistory";
 import { AGENT_DROPS } from "./agentDrops";
@@ -30,6 +30,7 @@ export interface CorePorts {
 	readonly tasksFile: TaskFileStore;
 	readonly settings: SettingsStore;
 	readonly clock: Clock;
+	readonly random: Random;
 	readonly ticker: Ticker;
 	readonly timers: Timers;
 	/** Each calendar's file, at the path `calendarPath` gives it. */
@@ -86,7 +87,7 @@ export function composeCore(ports: CorePorts): Core {
 	const undo = new UndoHistory(ports.tasksFile, identity, ports.history);
 	/** A task's menu offers AI first step while the assistant serves a model for it: asked of the assistant made below. */
 	const servesTask = (): boolean => assistant.offers("task").length > 0;
-	const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask, () => ({ folder: ports.vaultFolder?.() ?? null }));
+	const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask, () => ({ folder: ports.vaultFolder?.() ?? null }), ports.random);
 	const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
 	const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker, ports.timers);
 	const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });

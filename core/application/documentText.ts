@@ -16,6 +16,7 @@ export function markersOf(settings: TaskCalendarSettings): Markers {
 		silentSlot: settings.silentSlotMarker,
 		repeat: settings.repeatMarker,
 		collapsed: settings.collapsedMarker,
+		decideLater: settings.decideLaterMarker,
 		labelTag: settings.labelTag,
 		labels: usableLabels(settings.labels).map((l) => l.name),
 	};

@@ -89,6 +89,7 @@ where and how the plugin would put it. `help` has every option.
 | a time, no date | `time <ref> 09:30-10:30` (`--day`), `time <ref> none`; `undate <ref>` |
 | status | `status <ref> open / in-progress / done / wont-do` (a folded task's step: its `nextStep.ref`) |
 | repeat | `repeat <ref> <rule>` / `repeat <ref> none`; rule: `every day`, `every 3 days`, `every week` (the task's weekday), `every week on Mon, Wed`, `every 2 weeks on Mon, Fri`, `every month` (the task's day), `every month on the 5th`, `every 2 months on the 5th`, `every 3 days when done`; pack: `{ "do": "repeat", "task": "t…", "rule": "every week on Mon" }`, `"rule": null` takes it off |
+| put off to decide later («отложи решение», «Decide later») | `decide-later <ref>` (the core picks the day: about 3 days away, then 7, then 14), `decide-later <ref> <day>` (tomorrow or later); pack: `{ "do": "decide-later", "task": "t…" }`, `"to": "2027-01-03"` for a day |
 | section, label, project | `section <ref> <name>`, `label <ref> <name> [--off]`, `assign <ref> <project> [--off / --new]` |
 | description | `note <ref> <text>`, `context <ref> <text>`, `describe <ref> <markdown> --desc <descHash>`, `trace <ref> --dialog / --result / --stopped` |
 | several at once | `apply <file>` or `apply -` (JSON `{ "steps": [ { "item", "do", "task", … } ] }` on stdin; `as`/`@name` for a task a step adds) |
@@ -96,7 +97,7 @@ where and how the plugin would put it. `help` has every option.
 | what Jarvis knows of tasks | `meta sync`, `meta set <ref> --minutes 20 --energy low --place home --who max`, `meta clear <ref>`; `unknown` for any field Jarvis can't know; `--by max` for Max's own hint, which a guess never overwrites |
 
 - Texts are only text: a title, a step or a subtask holding a field's mark (the project mark, a `#label/…` tag, the
-  date, time, repeat or fold mark) or starting with a checkbox is refused (`badArgument`, naming the option: `--project`,
+  date, time, repeat, fold or decide-later mark) or starting with a checkbox is refused (`badArgument`, naming the option: `--project`,
   `--label`, `--to`, `--time`, `repeat`, `fold`, `status`); a description (`--note`, `describe`, `note`, `context`) takes no
   checkbox line: make steps by `subtasks`. Links, wikilinks, URLs and ordinary #tags are fine.
 - Read first, then write with the refs of that read. `staleTask` means the task changed since: read again, never guess.
@@ -118,6 +119,11 @@ where and how the plugin would put it. `help` has every option.
 - Nothing is ever deleted: there is no delete command; «не буду» is `status … wont-do`.
 - Never quote refs, pack ids, hashes or JSON field names to Max.
 - `repeat` is the task menu's Repeat page: the core anchors the rule at the task's day and dates an undated task to its
-  first day; a step repeats too, a closed task doesn't (`notAllowed`); other words are `badArgument` listing the forms.
+  first day; only a whole task repeats: named by a step, the task it belongs to is written and answered
+  (`effects.wholeTask`); a closed task doesn't repeat (`notAllowed`); other words are `badArgument` listing the forms.
+- `decideLater` on a task: Max put the decision about it off. It waits for its `date` and stands there in the day's last
+  section, `Decide later` (`decideLater: true`); moving it, or giving it a time or a section, ends that. `decide-later`
+  takes the whole task, a step's too; a repeating or closed one is refused. The day the core picks has chance in it: tell
+  Max the `date` of the real write, never of a dry run.
 - What the program can't do (a reminder, deleting a task, renaming or moving a section, the projects' tree) is
   in `agents.md` next to this file, «Правка руками». A new section it can: `section <ref> <name> --new`.
