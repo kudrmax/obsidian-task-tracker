@@ -1072,8 +1072,8 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 
 /* The timeline: a day of hours that scrolls; the code puts --tc-y and --tc-len on what it lays out. */
 /* The scroll box starts a label's lift above the first line, so the hour at its top keeps its whole label, as on the board. */
-/* It runs to the bottom, under the switch and the fade; scrolled to the end, the day ends where the fade starts. */
-.tc-timeline { position: absolute; top: calc(var(--tc-timeline-top) - var(--tc-label-lift) + var(--tc-allday-extra-rows) * (var(--tc-allday-h) + var(--tc-allday-gap))); left: 0; right: 0; bottom: 0; box-sizing: border-box; padding-bottom: var(--tc-foot-fade-day); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; }
+/* It runs to the bottom, under the switch and the fade; scrolled to the end, the day ends where the fade starts. Zoomed to the whole day or out of it, the day's end glides between its two places. */
+.tc-timeline { position: absolute; top: calc(var(--tc-timeline-top) - var(--tc-label-lift) + var(--tc-allday-extra-rows) * (var(--tc-allday-h) + var(--tc-allday-gap))); left: 0; right: 0; bottom: 0; box-sizing: border-box; padding-bottom: var(--tc-foot-fade-day); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; transition: padding-bottom var(--tc-duration-menu) var(--tc-ease-in-out); }
 .tc-timeline.is-whole-day { padding-bottom: var(--tc-foot-whole-day); }
 .tc-timeline::-webkit-scrollbar { display: none; }
 .tc-canvas { position: relative; margin-top: calc(var(--tc-label-lift) + var(--tc-room-top)); margin-bottom: calc(var(--tc-label-lift) + var(--tc-room-bottom)); height: calc(var(--tc-hour) * var(--tc-day-hours)); }
@@ -1806,7 +1806,7 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 .tc-panel .tc-menu-tiles:is(.is-words, .is-clamp) button.tc-menu-tile { height: auto; min-height: var(--tc-menu-tile-h); justify-content: flex-start; padding-top: var(--tc-tile-words-pad); padding-bottom: var(--tc-tile-words-pad); }
 .tc-menu-tiles.is-words .tc-tile-fit > .tc-tile-room > .tc-menu-tile-label { white-space: normal; text-wrap: balance; overflow-wrap: normal; }
 /* A label's name (#67): at the tile's own size, broken by its language (`lang`), two lines at most, then an ellipsis. */
-:is(.tc-menu-layer, .tc-quick-panel) .tc-menu-tiles.is-clamp .tc-menu-tile-label.is-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--tc-tile-lines); line-clamp: var(--tc-tile-lines); padding: 0 var(--tc-tile-room); overflow: hidden; white-space: normal; text-wrap: balance; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; line-height: var(--tc-tile-leading); animation: none; }
+.tc-panel .tc-menu-tiles.is-clamp .tc-menu-tile-label.is-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--tc-tile-lines); line-clamp: var(--tc-tile-lines); padding: 0 var(--tc-tile-room); overflow: hidden; white-space: normal; text-wrap: balance; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; line-height: var(--tc-tile-leading); animation: none; }
 /* Edit's tiles are the smaller ones (Max's menu, 2026-11-20): a lower tile, a smaller icon and label. */
 .tc-panel .tc-menu-tiles.is-edit button.tc-menu-tile { height: var(--tc-menu-tile-h-small); gap: var(--tc-space-4); }
 .tc-menu-tiles.is-edit .tc-menu-tile > svg { width: var(--tc-menu-tile-icon-small); height: var(--tc-menu-tile-icon-small); }

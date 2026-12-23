@@ -17,7 +17,7 @@ export default {
 		/**
 		 * Where a time stands, read off the hour lines in their order down the day: the day runs from its first line's hour
 		 * past midnight (05 … 23, 00 … 04), so a time is placed by its hours since that first line, never by a label's name,
-		 * which a day past midnight shows once at its end. The last hour ends one hour's height under its line.
+		 * which a day past midnight shows once at its end. The last line closes the day (#63).
 		 */
 		const yAt = (time) => {
 			const [h, m] = time.split(":").map(Number);
@@ -37,18 +37,21 @@ export default {
 		const timed = [...file.matchAll(/^- \[ \] (.+?) 📅 \S+ 📌 \S+ (\d\d:\d\d)-(\d\d:\d\d)(?: 🗂️ \S+)*$/gmu)].map((m) => ({ title: m[1], start: m[2] }));
 		const blocks = await t.cdp.eval(`[...document.querySelectorAll(".tc-timeline [data-block]")].map((b) => { const r = b.closest(".tc-block").getBoundingClientRect(); const corner = b.querySelector(".tc-block-meta:not(.is-hidden)"); return { title: b.querySelector(".tc-card-title").textContent, top: r.top, left: r.left, right: r.right, height: r.height, corner: corner ? [...corner.children].map((c) => c.textContent).join(":") : null }; })`);
 		t.expect(blocks.length === timed.length && timed.length >= 4, `every timed task of the file has its block: ${blocks.length} of ${timed.length}`);
+		const dayEnd = labels.at(-1).y;
 		/**
 		 * Each block stands on its start (E3, the design's «Задачи на таймлайне»), except one pushed down by the stack, which
-		 * writes its start on its right and stands below its line, and one whose time has passed, which rides the now line.
+		 * writes its start on its right and stands below its line, and one whose time has passed, which rides the now line. Nothing runs past the day's end (#62): a card that would
+		 * reach past it stops at it, standing that much over its line.
 		 */
 		for (const task of timed) {
 			const block = blocks.find((b) => b.title === task.title);
 			const y = yAt(task.start);
 			const riding = y !== null && y < now.y - 1;
 			const stacked = block?.corner === `${Number(task.start.slice(0, 2))}:${task.start.slice(3)}`;
-			const ok = block && y !== null && (riding ? Math.abs(block.top - now.y) <= 2.5 : stacked ? block.top >= y - 1 : Math.abs(block.top - y) <= 2);
+			const ok = block && y !== null && (riding ? Math.abs(block.top - now.y) <= 2.5 : stacked ? block.top >= y - 1 : Math.abs(block.top - Math.min(y, dayEnd - block.height)) <= 2);
 			t.expect(ok, `«${task.title}» at ${task.start}${riding ? " (past, riding the now line)" : stacked ? " (stacked)" : ""}: its top ${block?.top} against the line at ${y}, the now line at ${now.y}`);
 		}
+		t.expect(blocks.every((b) => b.top + b.height <= dayEnd + 0.5), `no block runs past the day's end at ${dayEnd} (#62): ${JSON.stringify(blocks.filter((b) => b.top + b.height > dayEnd + 0.5))}`);
 		const first = blocks.find((b) => b.title === "Пересекается первая");
 		const second = blocks.find((b) => b.title === "Пересекается вторая");
 		if (first && second) t.expect(second.top >= first.top + 35 || second.left > first.left, `two tasks that overlap never share the width: the later under the head of the first, or over its body further in: ${JSON.stringify([first, second])}`);

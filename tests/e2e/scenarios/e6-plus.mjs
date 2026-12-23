@@ -17,8 +17,8 @@ const levels = (text, list) => {
 /**
  * The plus (the old plugin's F174, F178–F181): a tap opens the new task's field in its list, at the end of Inbox; Enter
  * writes the task and opens an empty field right under it; Tab makes the field a subtask of the task above; Enter on an
- * empty subtask's field steps it out, on an empty field closes it; a tap elsewhere writes what was typed; Escape closes
- * without writing. The words typed are the field's editor's (Input.insertText), the keys real key events.
+ * empty subtask's field steps it out, on an empty field closes it; a tap elsewhere and Escape write what was
+ * typed and close it (#90). The words typed are the field's editor's (Input.insertText), the keys real key events.
  */
 export default {
 	name: "e6-plus",
@@ -69,14 +69,19 @@ export default {
 		await sleep(500);
 		inbox = await file();
 		t.expect(inbox.at(-1) === "Третья:0" && !(await field()), `a tap elsewhere writes what was typed and closes: ${JSON.stringify(inbox.slice(-2))}`);
+		/** A mouse's click on a card opens its menu too (only a finger's tap does nothing but end typing, Decision 93): it closes before the plus is pressed again. */
+		if (t.platform === "desktop") {
+			await key("Escape", "Escape", 27);
+			await sleep(400);
+		}
 
 		await tap(plus);
 		await sleep(400);
-		await t.cdp.send("Input.insertText", { text: "Не сохранять" });
+		await t.cdp.send("Input.insertText", { text: "Четвёртая" });
 		await key("Escape", "Escape", 27);
 		await sleep(400);
 		inbox = await file();
-		t.expect(!inbox.some((x) => x.startsWith("Не сохранять")) && !(await field()), `Escape closes without writing: ${JSON.stringify(inbox.slice(-2))}`);
+		t.expect(inbox.at(-1) === "Четвёртая:0" && !(await field()), `Escape writes what was typed and closes (#90): ${JSON.stringify(inbox.slice(-2))}`);
 
 		/** Carried (the old plugin's F175–F176): the plus moves at once; the rows part where it is; let go there, the field opens there. */
 		/** Aimed at a card in the middle of the list's room, away from the edges where a held card scrolls the list. */

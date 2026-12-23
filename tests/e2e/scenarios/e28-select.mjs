@@ -146,7 +146,8 @@ export default {
 		const menu = await bulk();
 		t.expect(["Невероятный импакт", "Улучшает жизнь", "Фан"].every((title) => menu?.words.includes(title)), `the labels' tiles read as the screen shows labels, underscores as spaces: ${JSON.stringify(menu?.words)}`);
 		const spilled = await t.cdp.eval(`(() => { const panel = document.querySelector(".tc-panel.is-bulk").getBoundingClientRect(); return [...document.querySelectorAll(".tc-panel.is-bulk .tc-menu-tile")].flatMap((tile) => { const box = tile.getBoundingClientRect(); const label = tile.querySelector(".tc-menu-tile-label"); if (!label) return []; const range = document.createRange(); range.selectNodeContents(label); const text = range.getBoundingClientRect(); return text.left < box.left || text.right > box.right || text.right > panel.right ? [label.textContent + " " + Math.round(text.left - box.left) + ".." + Math.round(text.right - box.right)] : []; }); })()`);
-		t.expect(spilled.length === 0, `every tile's word stands inside its tile, drawn smaller when long, never over the next or out of the menu: ${JSON.stringify(spilled)}`);
+		t.expect(spilled.length === 0, `every tile's word stands inside its tile, a long label's broken onto a second line (#67), never over the next or out of the menu: ${JSON.stringify(spilled)}`);
+		await t.shot("bulk");
 		t.expect(menu?.title === "2 tasks" && menu.words.includes("Done") && menu.words.includes("Delete") === false, `«⋯» opens the menu for both: ${JSON.stringify(menu)}`);
 		const done = await tile("Done");
 		if (t.expect(done !== null, "the menu offers Done")) await tap(done);

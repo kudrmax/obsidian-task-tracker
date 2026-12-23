@@ -4,7 +4,7 @@ import { closingFaults, menuButton, menuFrames, menuNow } from "../lib/menu.mjs"
 /**
  * E4, typing from the task menu (F107, F108, F117, F124, F298): Rename turns a list's card into the field holding its
  * title, the caret at its end, in the same tap the menu closes; Enter shows the new name at once, before the slow write is
- * read back, and writes it; Escape takes it back. On the calendar the block becomes the field. A calendar task with
+ * read back, and writes it; Escape writes it too and ends typing (#90). On the calendar the block becomes the field. A calendar task with
  * subtasks shows them between its copy and the panel; a tap on one opens its own menu in the same sheet (no Add subtask,
  * no First step), where Rename turns that card into the field. Add subtask in a list opens the field under the task's last
  * subtask, a level deeper; on the calendar it types at the end of the stack, a subtask each Enter.
@@ -95,10 +95,10 @@ export default {
 			await tap(await cardBy(t, other, "day"));
 			await t.sleep(400);
 			await press("Rename");
-			await t.cdp.send("Input.insertText", { text: " нет" });
+			await t.cdp.send("Input.insertText", { text: " по Escape" });
 			await key("Escape", "Escape", 27);
 			await t.sleep(300);
-			t.expect((await t.oracle.cards("day")).includes(other) && !(await t.file()).includes(`${other} нет`), "Escape takes the rename back, nothing written");
+			t.expect((await field()) === null && (await t.oracle.cards("day")).includes(`${other} по Escape`) && (await file(`${other} по Escape`)) !== "", `Escape writes the new name and ends typing, as a tap elsewhere (#90): ${await file(other)}`);
 		}
 		if (item === "calendar") {
 			await t.setClock("12:00");

@@ -14,6 +14,8 @@ export default {
 	name: "e8-calendar-resize",
 	features: ["E3: select a task, resize by the dots with the snap (F102–F106)"],
 	async run(t) {
+		/** A window tall enough for the whole menu under a task high on the calendar: its block then stands right over the task and the dots stay (Decision 120). */
+		await t.setViewport(t.platform === "phone" ? 390 : 1280, 1000);
 		await t.setClock("12:00");
 		await t.cdp.eval(`(async () => { window.__tcStand.step("step-calendar"); await new Promise((r) => setTimeout(r, 700)); return 1; })()`);
 		const cal = calendarTools(t);

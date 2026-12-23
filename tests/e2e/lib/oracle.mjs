@@ -3,7 +3,7 @@
  * stand) and what the tasks file says. Nothing here asks the plugin's state.
  */
 
-/** The titles a person sees over the columns, left to right: each wholly inside the view and not hidden whole by a box that clips it (a day's page beside the shown one lies in the view but past its lane's edge). */
+/** The titles a person sees over the columns, left to right: each wholly inside the view and not hidden whole by a box that clips it (a day's page beside the shown one lies in the view but past its lane's edge). Backlog is no column of its own: it is the lower half of Inbox's (F27), its title under Inbox's, so it is not among them. */
 export function columnsInView(cdp, root = ".task-calendar") {
 	return cdp.eval(`(() => {
 		const view = document.querySelector(${JSON.stringify(root)});
@@ -11,6 +11,7 @@ export function columnsInView(cdp, root = ".task-calendar") {
 		const box = view.getBoundingClientRect();
 		const heads = [...view.querySelectorAll(".tc-stage-head .tc-head-title, .tc-pane-head .tc-head-title")];
 		return heads
+			.filter((el) => !el.closest(".tc-backlog"))
 			.map((el) => ({ el, r: el.getBoundingClientRect() }))
 			.filter(({ r }) => r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1)
 			.filter(({ el, r }) => {
@@ -72,7 +73,7 @@ export function tasksOf(text, list) {
 		const m = /^- \[(.)\] (.*)$/.exec(line);
 		if (!m) continue;
 		const fields = m[2];
-		const title = fields.split(/ (?:📅|📌|⏰|🚨|🔕|🔁|🗂️|📁)/u)[0].replace(/^p[12] /, "").replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2").replace(/\[\[([^\]]*)\]\]/g, "$1").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim();
+		const title = fields.split(/ (?:📅|📌|⏰|🚨|🔕|🔁|🗂️|📁|✅|❌)/u)[0].replace(/^p[12] /, "").replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2").replace(/\[\[([^\]]*)\]\]/g, "$1").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim();
 		tasks.push({ title, status: m[1], dated: fields.includes("📅"), timed: /📌|⏰|🚨|🔕/u.test(fields), section });
 	}
 	return tasks;
