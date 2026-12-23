@@ -20,7 +20,7 @@ const PLAIN = ["Погладить рубашку", "Сварить суп", "П
 export default {
 	name: "e44-decide-later",
 	features: ["Decide later: the menu's page, the day's last section, dragging out; Repeat of the whole task"],
-	cases: ["put off", "a day picked", "the section", "dragged out", "dropped in", "again and empty", "repeat from a subtask", "repeat removed"],
+	cases: ["put off", "a day picked", "the section", "dragged out", "to another column and the timeline", "dropped in", "again and empty", "repeat from a subtask", "repeat removed"],
 	async run(t, item) {
 		await t.setClock("12:00");
 		await t.cdp.eval(`(async () => { window.__tcStand.step("step-decide-later"); await new Promise((r) => setTimeout(r, 700)); return 1; })()`);
@@ -115,6 +115,19 @@ export default {
 			same((await rows()).slice(0, 5), ["# No section", "Погладить рубашку", "Записать итоги года", "Сварить суп", "Помыть окна"], "where it was let go");
 			t.expect(!(await line("Записать итоги года")).includes("🤔"), `an ordinary task: ${await line("Записать итоги года")}`);
 			t.expect((await rows()).filter((row) => row === "# Decide later").length === 2, "the section stays with the other one");
+		}
+		if (item === "to another column and the timeline") {
+			const soon = await t.oracle.rect('[data-list="soon"]');
+			await carry(t, await cardBy(t, "Записать итоги года", "day"), async () => ({ x: soon.x, y: soon.top + 60 }));
+			await t.sleep(700);
+			t.expect((await t.oracle.tasks("Soon")).some((task) => task.title === "Записать итоги года" && !task.dated), `into Soon, without a date: ${await line("Записать итоги года")}`);
+			t.expect(!(await line("Записать итоги года")).includes("🤔"), "and no longer put off");
+			await t.setStop("calendar");
+			const scroller = await t.oracle.rect(".tc-canvas");
+			await carry(t, await cardBy(t, "Сменить тариф", "day"), async () => ({ x: scroller.x, y: t.platform === "phone" ? 420 : 400 }));
+			await t.sleep(700);
+			t.expect(/📌 \d{4}-\d\d-\d\d \d\d:\d\d/u.test(await line("Сменить тариф")) && !(await line("Сменить тариф")).includes("🤔"), `onto the timeline, with a time and not put off: ${await line("Сменить тариф")}`);
+			t.expect((await rows()).filter((row) => row === "# Decide later").length === 1, `the section goes with its last card: ${JSON.stringify(await rows())}`);
 		}
 		if (item === "dropped in") {
 			const from = await cardBy(t, "Погладить рубашку", "day");
