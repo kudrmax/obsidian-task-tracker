@@ -10,6 +10,7 @@ import type { TaskEntry } from "../domain/TaskDocument";
 import { plainText } from "../domain/TaskText";
 import { nextStep } from "../domain/NextStep";
 import { markColors } from "./marks";
+import { canDecideLater } from "../domain/wholeTask";
 import type { ProjectRef, SubtaskProgress, TaskBlock, TaskCard, TaskItem } from "./contracts";
 import { keyOf } from "./taskKeys";
 
@@ -126,14 +127,14 @@ interface DrawnStep {
 	readonly on: TaskEntry;
 }
 
-/** The task as the UI sees it on `today`; `parent`, the task a subtask sits under; `boundary`, where the day begins; `drawn`, the step of a folded task above it. */
-export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = NO_LEVELS, parent: TaskEntry | null = null, boundary: DayBoundary = DayBoundary.MIDNIGHT, drawn: DrawnStep | null = null): TaskItem {
+/** The task as the UI sees it on `today`; `parent`, the task a subtask sits under; `boundary`, where the day begins; `drawn`, the step of a folded task above it; `whole`, the top-most task it belongs to, itself when it is one. */
+export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = NO_LEVELS, parent: TaskEntry | null = null, boundary: DayBoundary = DayBoundary.MIDNIGHT, drawn: DrawnStep | null = null, whole: TaskEntry = parent ?? entry): TaskItem {
 	const labels = levels.labelsOf(entry.task.labels);
 	const open = isOpen(entry.task.status);
 	const collapsed = entry.task.collapsed && hasOpenSubtask(entry);
 	const shown = collapsed && open ? nextStep(entry) : null;
 	const drawnBelow = shown ? { id: shown.id, on: entry } : drawn;
-	const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
+	const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow, whole));
 	const description = descriptionMarkdown(entry);
 	const step = shown && itemWithId(allSubtasks, shown.id);
 	const colors = markColors(labels);
@@ -157,6 +158,8 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 		open,
 		closedOn: open ? null : entry.task.closedOn,
 		repeatable: repeatable(entry),
+		decideLater: entry.task.decideLater,
+		whole: { repeat: whole.task.repeat?.rule ?? null, repeatDay: repeatDay(dayOf(whole.task, boundary), today), repeatable: repeatable(whole) },
 		labels,
 		colors,
 		group: entry.group,
@@ -179,6 +182,7 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 			move: entry.path.length === 0 && entry.section !== "done",
 			toList: entry.path.length === 0 && entry.section !== "done" && entry.task.slot === null,
 			annotate: open,
+			decideLater: canDecideLater(whole),
 		},
 		card: cardOf(own, step, cardColors, worn, shown && overOf(own.title, entry, shown), shown !== null && chainHasNotes(entry, shown)),
 		block: blockOf(own, step, worn),

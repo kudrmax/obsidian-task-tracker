@@ -79,7 +79,7 @@ export { RepeatPage } from "./RepeatPage";
 /** When the full screen's description editor writes, and when a change made elsewhere replaces what it shows. */
 export { DESCRIPTION_PAUSE_MS, DescriptionDraft } from "./DescriptionDraft";
 /** A list in its sections, and whether it shows their headers. */
-export type { ListGroup, ListRow, ListView } from "./sections";
+export type { ListGroup, ListGroupKind, ListRow, ListView } from "./sections";
 /** What the corner of a card shows on a column's day: the due date unless it is that day, and the repeat icon. */
 export { cardDue, type CardDue } from "./cardDue";
 /** Where in its list's sections a task, or several, can go from a menu, by the sections offered with the screen. */
@@ -232,8 +232,15 @@ export interface TaskItem {
 	readonly open: boolean;
 	/** The day it was done or given up, as its line says; null while open, or closed before the plugin wrote the day. */
 	readonly closedOn: LocalDate | null;
-	/** The task may be given a rule: an open task or subtask; a closed task repeats no more. */
+	/** The task itself may be given a rule: an open whole task; a closed one repeats no more, a subtask only with its task (`whole`). */
 	readonly repeatable: boolean;
+	/** Put off by Decide later: the interval its line keeps, in days; null for a task that is not. Its day draws it in the Decide later section. */
+	readonly decideLater: number | null;
+	/**
+	 * What a repeat set on this task is set on: the top-most task it belongs to (itself, for one under none), its rule, the
+	 * day a new rule on it is drawn from, and whether it may repeat. What the Repeat row and page read, a subtask's too.
+	 */
+	readonly whole: { readonly repeat: RepeatRule | null; readonly repeatDay: LocalDate; readonly repeatable: boolean };
 	/** The labels the task is tagged with, in the settings' order. */
 	readonly labels: readonly LabelLevel[];
 	/** The colours its card is drawn in: its labels' in the settings' order, at most `MOST_CARD_COLORS`; the first tints it. None without labels. */
@@ -278,6 +285,8 @@ export interface TaskItem {
 		readonly toList: boolean;
 		/** A point, a context line or the work trace added to its description (`editDescription`'s kinds but `own`): an open task or subtask. */
 		readonly annotate: boolean;
+		/** Put off by Decide later, with its whole task: the top-most task it belongs to is open and does not repeat. */
+		readonly decideLater: boolean;
 	};
 
 	/** How a list's card draws it and what the card's taps open: a folded task with an open subtask shows its next step. */

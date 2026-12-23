@@ -1972,6 +1972,33 @@
     }
   };
 
+  // core/domain/wholeTask.ts
+  function wholeTaskOf(doc, entry) {
+    return entry.path.length === 0 ? entry : doc.find(entry.section, entry.index, []);
+  }
+  function keepsRepeat(entry) {
+    return entry.path.length === 0;
+  }
+  function keepsDecideLater(entry) {
+    const { task, path, group } = entry;
+    return path.length === 0 && group === null && isOpen(task.status) && task.dueDate !== null && task.slot === null && task.repeat === null;
+  }
+  function canDecideLater(whole) {
+    return isOpen(whole.task.status) && whole.task.repeat === null;
+  }
+  function taken(entry) {
+    const repeat = entry.task.repeat !== null && !keepsRepeat(entry);
+    const decideLater2 = entry.task.decideLater !== null && !keepsDecideLater(entry);
+    return repeat || decideLater2 ? { ...repeat && { repeat: null }, ...decideLater2 && { decideLater: null } } : null;
+  }
+  function wholeTaskFieldsOnly(doc) {
+    const changes = flatten(doc.allTasks()).flatMap((entry) => {
+      const fields = taken(entry);
+      return fields ? [[entry, { ...entry.task, ...fields }]] : [];
+    });
+    return changes.length === 0 ? doc : doc.replaceAll(changes);
+  }
+
   // core/domain/queries.ts
   function slottedOnDate(entry, date, boundary) {
     return entry.task.slot !== null && boundary.dayOfSlot(entry.task.slot) === date;
@@ -2002,7 +2029,7 @@
     return doc.tasks("backlog");
   }
   function repeatable(entry) {
-    return isOpen(entry.task.status);
+    return isOpen(entry.task.status) && keepsRepeat(entry);
   }
   function columnList(column, today, soon = "soon") {
     if (column.kind !== "day") return column.kind;
@@ -2012,7 +2039,8 @@
   function columnGroups(doc, column, today, boundary = DayBoundary.MIDNIGHT) {
     const list = columnList(column, today, doc.daySoon());
     if (list === null) return [];
-    const shown3 = column.kind === "day" ? dayList(doc, column.date, today, boundary) : column.kind === "soon" || column.kind === "soonFar" || column.kind === "soonNear" ? soonWithoutDate(doc, column.kind) : doc.tasks(list);
+    const all = column.kind === "day" ? dayList(doc, column.date, today, boundary) : column.kind === "soon" || column.kind === "soonFar" || column.kind === "soonNear" ? soonWithoutDate(doc, column.kind) : doc.tasks(list);
+    const shown3 = all.filter((e) => e.task.decideLater === null);
     const groups = doc.groups(list);
     const ungrouped = ungroupedIndex(groups);
     const others = shown3.filter((e) => e.section !== list);
@@ -2129,33 +2157,6 @@
     if (at < 0) return uniqueNames(to === null || has ? projects : [...projects, to]);
     const swapped = projects.flatMap((p, i) => i !== at ? [p] : to === null || has ? [] : [to]);
     return uniqueNames(swapped);
-  }
-
-  // core/domain/wholeTask.ts
-  function wholeTaskOf(doc, entry) {
-    return entry.path.length === 0 ? entry : doc.find(entry.section, entry.index, []);
-  }
-  function keepsRepeat(entry) {
-    return entry.path.length === 0;
-  }
-  function keepsDecideLater(entry) {
-    const { task, path, group } = entry;
-    return path.length === 0 && group === null && isOpen(task.status) && task.dueDate !== null && task.slot === null && task.repeat === null;
-  }
-  function canDecideLater(whole) {
-    return isOpen(whole.task.status) && whole.task.repeat === null;
-  }
-  function taken(entry) {
-    const repeat = entry.task.repeat !== null && !keepsRepeat(entry);
-    const decideLater2 = entry.task.decideLater !== null && !keepsDecideLater(entry);
-    return repeat || decideLater2 ? { ...repeat && { repeat: null }, ...decideLater2 && { decideLater: null } } : null;
-  }
-  function wholeTaskFieldsOnly(doc) {
-    const changes = flatten(doc.allTasks()).flatMap((entry) => {
-      const fields = taken(entry);
-      return fields ? [[entry, { ...entry.task, ...fields }]] : [];
-    });
-    return changes.length === 0 ? doc : doc.replaceAll(changes);
   }
 
   // core/domain/operations.ts
@@ -5098,6 +5099,31 @@ ${key.title}`.toLowerCase();
     return levelRange(cards, above === null ? 0 : 1, null);
   }
 
+  // core/domain/decideLater.ts
+  var DECIDE_LATER_GROUP = "Decide later\uFEFF";
+  var LADDER = [3, 7, 14];
+  var SPREAD_SHARE = 5;
+  function drawnGroup(task) {
+    return task.decideLater === null ? task.group : DECIDE_LATER_GROUP;
+  }
+  function nextInterval(last) {
+    return LADDER.find((step) => step > (last ?? 0)) ?? LADDER[LADDER.length - 1];
+  }
+  function spreadDays(step, random) {
+    const spread = Math.ceil(step / SPREAD_SHARE);
+    return step - spread + Math.floor(random * (2 * spread + 1));
+  }
+  function firstDecideLaterDay(today) {
+    return addDays(today, 1);
+  }
+  function automaticDeferral(last, today, random) {
+    const interval = nextInterval(last);
+    return { date: addDays(today, spreadDays(interval, random)), interval };
+  }
+  function deferralTo(date, today) {
+    return date < firstDecideLaterDay(today) ? null : { date, interval: daysBetween(today, date) };
+  }
+
   // core/application/placeChoices.ts
   var ENTRY_PLACES = ["inbox", "backlog", "soon", "now"];
   var SPLIT_ENTRY_PLACES = ["inbox", "backlog", "soonFar", "soonNear", "now"];
@@ -5218,7 +5244,7 @@ ${key.title}`.toLowerCase();
       places: {
         taskMenu: { group: "when", order: 3, offer: (ctx) => shown2(ctx.items.every((item) => item.repeatable)) },
         bulkMenu: { group: "when", order: 3, offer: (ctx) => shown2(ctx.items.some((item) => item.repeatable)) },
-        field: { group: "marks", order: 1, offer: (ctx) => shown2(ctx.task && (ctx.renaming?.repeatable ?? true)) },
+        field: { group: "marks", order: 1, offer: (ctx) => shown2(ctx.task && ctx.topLevel && (ctx.renaming?.repeatable ?? true)) },
         fullScreen: { absent: IN_THE_MENU }
       }
     },
@@ -5405,24 +5431,31 @@ ${key.title}`.toLowerCase();
     if (name === null) return NO_SECTION_ID;
     return sections.find((s) => s.name === name)?.id ?? `section:${name}`;
   }
-  function groupOf(name, items, header = true, id = sectionId(name, [])) {
+  var DECIDE_LATER_ID = "decideLater";
+  var DECIDE_LATER_TITLE = "Decide later";
+  function groupOf(name, items, header = true, id = sectionId(name, []), ungrouped = DEFAULT_SETTINGS.groups.ungrouped) {
     const section = name !== null;
-    return { id, name, items, rows: rowsOf(items), empty: section && items.length === 0, menu: section ? { section: name, rename: true, remove: true } : null, header, reorder: header };
+    return { id, kind: section ? "section" : "none", title: name ?? ungrouped, name, items, rows: rowsOf(items), empty: section && items.length === 0, menu: section ? { section: name, rename: true, remove: true } : null, header, reorder: header };
   }
-  function listView(items, sections, listSections = []) {
-    if (!sections) return { showsHeaders: false, groups: [groupOf(null, items, false)] };
-    const groups = withEmptySections(byGroup(items, listSections), listSections);
-    const showsHeaders = groups.some((g) => g.name !== null);
-    return { showsHeaders, groups: groups.map((g) => ({ ...g, header: showsHeaders, reorder: showsHeaders })) };
+  function decideLaterGroup(items) {
+    return { id: DECIDE_LATER_ID, kind: "decideLater", title: DECIDE_LATER_TITLE, name: DECIDE_LATER_GROUP, items, rows: rowsOf(items), empty: false, menu: null, header: true, reorder: false };
   }
-  function byGroup(items, sections) {
+  function listView(items, sections, listSections = [], ungrouped) {
+    if (!sections) return { showsHeaders: false, groups: [groupOf(null, items, false, NO_SECTION_ID, ungrouped)] };
+    const putOff2 = items.filter((item) => item.decideLater !== null);
+    const groups = withEmptySections(byGroup(items.filter((item) => item.decideLater === null), listSections, ungrouped), listSections);
+    const headers = groups.some((g) => g.name !== null);
+    const own = groups.map((g) => ({ ...g, header: headers, reorder: headers }));
+    return putOff2.length === 0 ? { showsHeaders: headers, groups: own } : { showsHeaders: true, groups: [...own, decideLaterGroup(putOff2)] };
+  }
+  function byGroup(items, sections, ungrouped) {
     const groups = [];
     for (const item of items) {
       const group = groups.find((g) => g.name === item.group);
       if (group) group.items.push(item);
       else groups.push({ name: item.group, items: [item] });
     }
-    return groups.map((g) => groupOf(g.name, g.items, true, sectionId(g.name, sections)));
+    return groups.map((g) => groupOf(g.name, g.items, true, sectionId(g.name, sections), ungrouped));
   }
   function withEmptySections(groups, sections) {
     const drawn2 = [...groups];
@@ -5696,13 +5729,13 @@ ${key.title}`.toLowerCase();
   function fieldCard(over, own, colors) {
     return { text: "", title: "", over, step: null, ...marksOf(own), colors };
   }
-  function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayBoundary.MIDNIGHT, drawn2 = null) {
+  function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayBoundary.MIDNIGHT, drawn2 = null, whole = parent ?? entry) {
     const labels = levels.labelsOf(entry.task.labels);
     const open = isOpen(entry.task.status);
     const collapsed = entry.task.collapsed && hasOpenSubtask(entry);
     const shown3 = collapsed && open ? nextStep(entry) : null;
     const drawnBelow = shown3 ? { id: shown3.id, on: entry } : drawn2;
-    const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow));
+    const allSubtasks = entry.subtasks.map((sub) => toItem(sub, today, levels, entry, boundary, drawnBelow, whole));
     const description = descriptionMarkdown(entry);
     const step = shown3 && itemWithId(allSubtasks, shown3.id);
     const colors = markColors(labels);
@@ -5725,6 +5758,8 @@ ${key.title}`.toLowerCase();
       open,
       closedOn: open ? null : entry.task.closedOn,
       repeatable: repeatable(entry),
+      decideLater: entry.task.decideLater,
+      whole: { repeat: whole.task.repeat?.rule ?? null, repeatDay: repeatDay(dayOf(whole.task, boundary), today), repeatable: repeatable(whole) },
       labels,
       colors,
       group: entry.group,
@@ -5746,7 +5781,8 @@ ${key.title}`.toLowerCase();
         firstStep: open,
         move: entry.path.length === 0 && entry.section !== "done",
         toList: entry.path.length === 0 && entry.section !== "done" && entry.task.slot === null,
-        annotate: open
+        annotate: open,
+        decideLater: canDecideLater(whole)
       },
       card: cardOf2(own, step, cardColors, worn, shown3 && overOf(own.title, entry, shown3), shown3 !== null && chainHasNotes(entry, shown3)),
       block: blockOf(own, step, worn),
@@ -5786,8 +5822,16 @@ ${key.title}`.toLowerCase();
   function zoneIndex(sections, zone) {
     return sections.indexOf(zone.group);
   }
+  function endAbove(cards) {
+    const first = cards.findIndex((card) => card.group === DECIDE_LATER_GROUP);
+    return first < 0 ? cards.length : first;
+  }
   function entryAt(drawing, place, section) {
     const { cards, sections } = drawing;
+    if (sections.includes(DECIDE_LATER_GROUP) && place.group !== DECIDE_LATER_GROUP) {
+      const above = { cards: cards.slice(0, endAbove(cards)), sections: sections.filter((name) => name !== DECIDE_LATER_GROUP) };
+      return above.cards.length === 0 && above.sections.length === 0 ? { kind: "top" } : entryAt(above, { ...place, index: Math.min(place.index, above.cards.length) }, section);
+    }
     if (!sections.some((name) => name !== null)) return place.index <= cards.length ? { kind: "in", section: 0, card: place.index, keepsPlate: true } : { kind: "end" };
     const at = zoneIndex(sections, place);
     if (at < 0) return place.group === null ? { kind: "top" } : { kind: "end" };
@@ -5841,14 +5885,14 @@ ${key.title}`.toLowerCase();
       const task = !field.section;
       const typed2 = this.tasks.draftMarks(field.labels);
       const marks = task ? typed2 : { ...typed2, tint: null, colors: [] };
-      const shownPlace2 = task ? this.shownPlace(field) : null;
+      const shownPlace = task ? this.shownPlace(field) : null;
       const run = this.run(field.run);
       const shifts = this.mayShift(field);
       const ctx = {
         task,
         renaming: field.rename?.item ?? null,
         topLevel: this.topLevel(field),
-        place: shownPlace2 !== null,
+        place: shownPlace !== null,
         labels: marks.tiles.labels.length,
         indents: task && listSpot(run.spot) !== null,
         ...shifts,
@@ -5856,7 +5900,7 @@ ${key.title}`.toLowerCase();
       };
       const bar = this.bar(fieldActions(ctx), field, marks);
       const offered2 = new Set(bar.flatMap((group) => group.actions.map((action) => action.id)));
-      const place = offered2.has("pickDate") ? shownPlace2 : null;
+      const place = offered2.has("pickDate") ? shownPlace : null;
       return {
         bar,
         description: field.description ?? null,
@@ -6052,7 +6096,8 @@ ${key.title}`.toLowerCase();
     open(given, renaming) {
       if (this.session.field) this.save(this.session.field);
       const unfold = given.kind === "list" && !renaming ? given.unfold : void 0;
-      const spot = given.kind === "list" ? { kind: "list", column: given.column, place: given.place } : given;
+      const asked = given.kind === "list" ? { kind: "list", column: given.column, place: given.place } : given;
+      const spot = renaming ? asked : this.outOfDecideLater(asked);
       const face = renaming ? this.faceOf(renaming, spot) : void 0;
       const rename2 = renaming ? { item: renaming, home: this.newRun(spot), moved: false, ...face && { face } } : null;
       const projects = renaming ? renaming.projects.map((p) => p.name) : namesOf(this.partProject(spot));
@@ -6125,9 +6170,10 @@ ${key.title}`.toLowerCase();
       const chosen = state.marks.labels.map((l) => l.name);
       this.setLabels(chosen.includes(name) ? chosen.filter((n) => n !== name) : [...chosen, name]);
     }
+    /** A subtask's field takes no rule: a repeat is its whole task's. */
     setRepeat(rule) {
       const field = this.session.field;
-      if (field) this.reset({ ...field, repeat: rule }, true);
+      if (field && this.topLevel(field)) this.reset({ ...field, repeat: rule }, true);
     }
     indent(delta) {
       const place = this.shifted(delta);
@@ -6136,8 +6182,7 @@ ${key.title}`.toLowerCase();
       const list = run && listSpot(run.spot);
       if (!place || !run || !list) return;
       run.spot = { ...list, place };
-      this.shifts = null;
-      this.changed();
+      this.reset(this.topLevel(field) ? field : { ...field, repeat: null });
     }
     /**
      * The field switches between a task and a section's name. A section stands between tasks of the top level: the field
@@ -6148,7 +6193,7 @@ ${key.title}`.toLowerCase();
       const list = field && listSpot(this.run(field.run).spot);
       if (!field || !list || !this.maySection(field)) return;
       const section = !field.section;
-      const run = section && list.place.level > 0 ? this.newRun({ ...list, place: this.topLevelAfter(list.column, list.place) }) : field.run;
+      const run = section && list.place.level > 0 ? this.newRun(this.outOfDecideLater({ ...list, place: this.topLevelAfter(list.column, list.place) })) : field.run;
       this.reset({ ...field, run, section });
     }
     enter() {
@@ -6240,14 +6285,14 @@ ${key.title}`.toLowerCase();
             case "slot":
               return { method: "createInPlace", args: withDescription([line.text, this.slotPlace(spot.slot), line.repeat, line.labels, projectArg(line.projects)], line) };
             case "stack":
-              return { method: "createInPlace", args: withDescription([line.text, { kind: "subtask", parent: spot.parent, before: null }, line.repeat, line.labels], line) };
+              return { method: "createInPlace", args: withDescription([line.text, { kind: "subtask", parent: spot.parent, before: null }, null, line.labels], line) };
             case "list": {
               const cards = this.look.cards(spot.column);
               const place = fitLevel(cards, { ...spot.place, level: line.level });
               job.landing = spot.column;
               const at = this.placeOf(spot.column, placeOfGap(cards, place), line.placement);
               const filter = this.look.filter?.()?.node ?? null;
-              if (at.kind === "subtask") return { method: "createInPlace", args: withDescription([line.text, at, line.repeat, line.labels], line) };
+              if (at.kind === "subtask") return { method: "createInPlace", args: withDescription([line.text, at, null, line.labels], line) };
               return { method: "createInPlace", args: withDescription(filter !== null && at.kind !== "projects" ? [line.text, at, line.repeat, line.labels, projectArg(line.projects), filter] : [line.text, at, line.repeat, line.labels, projectArg(line.projects)], line) };
             }
           }
@@ -6392,11 +6437,15 @@ ${key.title}`.toLowerCase();
       const shown3 = this.look.shown();
       return [...shown3, ...ENTRY_LISTS.filter((c) => !shown3.includes(c))];
     }
-    /** After the last card, in the last section, at the top level; with `project`, of that project's part where the list draws one. */
+    /** Nothing is typed in the Decide later section: a line of its top level goes to the end of the last section above it. */
+    outOfDecideLater(spot) {
+      return spot.kind === "list" && spot.place.group === DECIDE_LATER_GROUP && spot.place.level === 0 ? this.endOf(spot.column) : spot;
+    }
+    /** After the last card, in the last section, at the top level, Decide later's aside; with `project`, of that project's part where the list draws one. */
     endOf(column) {
-      const sections = this.look.sections(column);
+      const sections = this.look.sections(column).filter((name) => name !== DECIDE_LATER_GROUP);
       const group = sections.length > 0 ? sections[sections.length - 1] : null;
-      return { kind: "list", column, place: { kind: "gap", index: this.look.cards(column).length, level: 0, group } };
+      return { kind: "list", column, place: { kind: "gap", index: endAbove(this.look.cards(column)), level: 0, group } };
     }
     find(key) {
       for (const column of this.lookOrder()) {
@@ -6411,7 +6460,7 @@ ${key.title}`.toLowerCase();
       if (this.blank(field.text)) this.reset(null);
       else {
         this.saveRename(field, rename2);
-        const under = list && !rename2.face && this.under(list, rename2.item);
+        const under = list && !rename2.face && this.outOfDecideLater(this.under(list, rename2.item));
         this.reset(under ? { run: this.newRun(under), text: "", labels: [], repeat: null, rename: null, section: false, projects: namesOf(this.partProject(under)) } : null);
       }
     }
@@ -6528,7 +6577,7 @@ ${key.title}`.toLowerCase();
       const unwritten = run.pending.map((line) => ({ level: line.level, group: place.group }));
       const shown3 = [...cards.slice(0, place.index), ...unwritten, ...cards.slice(place.index)];
       const shifted = shiftLevel(shown3, { ...place, index: place.index + unwritten.length }, delta);
-      return shifted && { ...place, level: shifted.level };
+      return shifted && !(place.group === DECIDE_LATER_GROUP && shifted.level === 0) ? { ...place, level: shifted.level } : null;
     }
     blank(text) {
       return this.tasks.isBlank(text);
@@ -6789,8 +6838,8 @@ ${key.title}`.toLowerCase();
 
   // core/application/drops.ts
   function readDrop(to, sections) {
-    if (to.kind !== "place") return to;
-    return listDrop(to.column, to.place, to.place ? sections(to.column) : null);
+    const read = to.kind === "place" ? listDrop(to.column, to.place, to.place ? sections(to.column) : null) : to;
+    return read.kind === "group" && read.group === DECIDE_LATER_GROUP ? { ...read, before: null } : read;
   }
   function listDrop(column, place, sections) {
     if (!place) return { kind: "list", column, before: null };
@@ -7904,7 +7953,7 @@ ${key.title}`.toLowerCase();
     dayView(s, date, filter) {
       return this.screen(s, date, filter).day;
     }
-    /** Every task of each list, each with its subtasks, Today's and Soon's columns as `screen` draws them on today, and today, the file tidied first: what the assistant reads. No file: everything empty. */
+    /** Every task of each list, each with its subtasks, Today's and Soon's columns as `screen` draws them on today but for the tasks put off (Decide later), and today, the file tidied first: what the assistant reads. No file: everything empty. */
     listedRead() {
       const lists = (of) => Object.fromEntries(this.searchOrder().map((key) => [key, of(key)]));
       return {
@@ -7914,7 +7963,7 @@ ${key.title}`.toLowerCase();
         answer: (s) => {
           const item = this.itemOf(s.today, s.doc);
           const screen = this.screen(s, s.today);
-          const columns = { today: [...screen.day.list, ...screen.day.slotted], soon: [...screen.soon, ...screen.soonFar ?? [], ...screen.soonNear ?? []] };
+          const columns = { today: [...screen.day.list.filter((task) => task.decideLater === null), ...screen.day.slotted], soon: [...screen.soon, ...screen.soonFar ?? [], ...screen.soonNear ?? []] };
           return { today: s.today, lists: lists((key) => s.doc.tasks(key).map(item)), columns };
         }
       };
@@ -7940,7 +7989,7 @@ ${key.title}`.toLowerCase();
     offerOf({ doc, today, boundary }, date, sections) {
       const { presets, ungrouped } = this.settings.get().groups;
       const parts = doc.soonSplit() ? ["soonFar", "soonNear"] : [];
-      const shown3 = [...dayList(doc, date, today, boundary), ...soonWithoutDate(doc), ...parts.flatMap((part2) => soonWithoutDate(doc, part2)), ...inboxList(doc), ...backlogList(doc)];
+      const shown3 = [...dayList(doc, date, today, boundary), ...soonWithoutDate(doc), ...parts.flatMap((part2) => soonWithoutDate(doc, part2)), ...inboxList(doc), ...backlogList(doc)].filter((entry) => entry.task.decideLater === null);
       const names = (list) => offeredNames(shownSections(shown3.filter((entry) => entry.section === list).map((entry) => entry.group), sections[list] ?? []), presets, ungrouped);
       const partNames = Object.fromEntries(parts.map((part2) => [part2, names(part2)]));
       return { lists: { now: names("now"), soon: names("soon"), ...partNames, inbox: names("inbox"), backlog: names("backlog") }, ungrouped };
@@ -8022,7 +8071,7 @@ ${key.title}`.toLowerCase();
       return keys.map((key) => {
         const entry = this.rules.entryOf(doc, key);
         const parent = key.path.length > 0 ? doc.find(key.section, key.index, key.path.slice(0, -1)) ?? null : null;
-        return toItem(entry, today, levels, parent, boundary);
+        return toItem(entry, today, levels, parent, boundary, null, wholeTaskOf(doc, entry));
       });
     }
     /** The task at `place` in `doc` as the UI sees it, with the task it sits under; null when none stands there. */
@@ -8030,7 +8079,7 @@ ${key.title}`.toLowerCase();
       const entry = doc.find(place.section, place.index, place.path);
       if (!entry) return null;
       const parent = place.path.length > 0 ? doc.find(place.section, place.index, place.path.slice(0, -1)) ?? null : null;
-      return toItem(entry, today, this.itemLevels(new ProjectIndex(projectTreeOf(doc))), parent, this.rules.moment().boundary);
+      return toItem(entry, today, this.itemLevels(new ProjectIndex(projectTreeOf(doc))), parent, this.rules.moment().boundary, null, wholeTaskOf(doc, entry));
     }
     /** The task's line in the file once tidied for today, from 0. */
     lineOfRead(key) {
@@ -8071,7 +8120,7 @@ ${key.title}`.toLowerCase();
     columnView(screen, column) {
       const sections = this.columnSections(column, screen.day.date);
       const items = column === "day" ? screen.day.list : screen[column] ?? [];
-      return { sections, ...listView(items, sections !== null, sections ? screen.sections[sections.list] ?? [] : []) };
+      return { sections, ...listView(items, sections !== null, sections ? screen.sections[sections.list] ?? [] : [], this.settings.get().groups.ungrouped) };
     }
     /** Where Max sees the task, a subtask's its task's (`placeOfTask`), as the screens and By project's stage mark say it. */
     placeOf({ doc, today, boundary }, item) {
@@ -8219,7 +8268,7 @@ ${key.title}`.toLowerCase();
     itemOf(today, doc, mark = true) {
       const levels = this.itemLevels(new ProjectIndex(projectTreeOf(doc)), mark);
       const { boundary } = this.rules.moment();
-      return (entry) => toItem(entry, today, levels, null, boundary);
+      return (entry) => toItem(entry, today, levels, null, boundary, null, wholeTaskOf(doc, entry));
     }
     itemLevels(index, mark = true) {
       const settings = this.settings.get();
@@ -8281,27 +8330,6 @@ ${key.title}`.toLowerCase();
   };
   function markOf(n) {
     return String.fromCharCode(MARK, FIRST + n);
-  }
-
-  // core/domain/decideLater.ts
-  var LADDER = [3, 7, 14];
-  var SPREAD_SHARE = 5;
-  function nextInterval(last) {
-    return LADDER.find((step) => step > (last ?? 0)) ?? LADDER[LADDER.length - 1];
-  }
-  function spreadDays(step, random) {
-    const spread = Math.ceil(step / SPREAD_SHARE);
-    return step - spread + Math.floor(random * (2 * spread + 1));
-  }
-  function firstDecideLaterDay(today) {
-    return addDays(today, 1);
-  }
-  function automaticDeferral(last, today, random) {
-    const interval = nextInterval(last);
-    return { date: addDays(today, spreadDays(interval, random)), interval };
-  }
-  function deferralTo(date, today) {
-    return date < firstDecideLaterDay(today) ? null : { date, interval: daysBetween(today, date) };
   }
 
   // core/application/TaskRules.ts
@@ -8458,11 +8486,26 @@ ${key.title}`.toLowerCase();
       if (index < 0) throw new StaleTaskError();
       return index;
     }
-    /** Section `name` of the task's list, null outside any; a task of Soon keeps its due date. A task of Done goes nowhere, nor one already there: a task in Decide later is in no section yet, No section too. */
+    /**
+     * Where a place in a section of `list` really is, the section still in the file: Decide later takes nothing, so what is
+     * put in it, or before a task put off, goes to the end; in Decide later, to the end of the last section the day shows above
+     * it (`shows`: the tasks its filter does).
+     */
+    realPlace(doc, at, today, boundary, shows = () => true) {
+      if (at.group !== DECIDE_LATER_GROUP) {
+        this.groupOf(doc, at.list, at.group);
+        const before = at.before ? this.entryOf(doc, at.before) : null;
+        return { group: at.group, before: before?.task.decideLater === null ? before : null };
+      }
+      const column = columnOfPlace({ kind: "list", list: at.list, group: null, before: null, ...at.date && { date: at.date } }, today);
+      const groups = columnGroups(doc, column, today, boundary).filter((g) => g.entries.length === 0 || g.entries.some(shows));
+      return { group: groups[groups.length - 1]?.name ?? null, before: null };
+    }
+    /** Section `name` of the task's list, null outside any; a task of Soon keeps its due date. A task of Done goes nowhere, nor one already there: a task in Decide later is in no section yet, No section too. Nothing is put in Decide later by its name. */
     sectionChange(entry, typed2) {
       const list = entry.section;
       const name = typed2 === null ? null : typed2.trim();
-      if (list === "done" || name === "" || entry.group === name && entry.task.decideLater === null) return null;
+      if (list === "done" || name === "" || typed2 === DECIDE_LATER_GROUP || entry.group === name && entry.task.decideLater === null) return null;
       const date = (isSoon(list) ? entry.task.dueDate : null) ?? void 0;
       return name === null ? { kind: "moveToGroup", list, group: null, before: null, date } : { kind: "createGroup", list, name, date };
     }
@@ -8488,7 +8531,7 @@ ${key.title}`.toLowerCase();
       return (doc, today, _settings, boundary) => {
         const named = project === void 0 ? void 0 : project === null ? [] : typeof project === "string" ? [project] : project;
         const own = named?.filter((name) => !isFolder(doc, name));
-        return createInPlace(doc, text, this.resolve(doc, place, today), today, boundary, repeat, labels, own);
+        return createInPlace(doc, text, this.resolve(doc, place, today, boundary), today, boundary, repeat, labels, own);
       };
     }
     /** `operation`, then the task it made gets `description` (none: nothing more): one write. */
@@ -8757,32 +8800,36 @@ ${key.title}`.toLowerCase();
       return (doc) => moveToEnd(doc, this.entryOf(doc, key), section);
     }
     moveToGroup(key, list, group, before, date) {
-      return (doc, today) => {
-        this.groupOf(doc, list, group);
-        return moveToGroup(doc, this.entryOf(doc, key), list, group, before ? this.entryOf(doc, before) : null, today, date ?? null);
+      return (doc, today, _settings, boundary) => {
+        const at = this.realPlace(doc, { list, group, before, date }, today, boundary);
+        return moveToGroup(doc, this.entryOf(doc, key), list, at.group, at.before, today, date ?? null);
       };
     }
     createGroup(key, list, name, date) {
-      if (blankName(name)) return null;
+      if (blankName(name) || name === DECIDE_LATER_GROUP) return null;
       return (doc, today, settings) => createGroup(doc, this.entryOf(doc, key), list, name, settings.groups, today, date ?? null);
     }
-    moveGroup(list, group, place) {
+    /** Null for Decide later, which stands last whatever moves; a section put before it goes last. */
+    moveGroup(list, group, asked) {
+      if (group === DECIDE_LATER_GROUP) return null;
+      const place = asked !== "end" && asked.before === DECIDE_LATER_GROUP ? "end" : asked;
       return (doc) => {
         this.groupOf(doc, list, group);
         if (place !== "end") this.groupOf(doc, list, place.before);
         return moveGroupTo(doc, list, group, place);
       };
     }
-    /** Null for a blank name or the section's own: nothing to write. */
-    /** Null for a blank name or the section's own: nothing to write. */
+    /** Null for a blank name, the section's own, or Decide later's section: nothing to write. */
     renameGroup(list, group, name) {
-      if (blankName(name) || name.trim() === group) return null;
+      if (blankName(name) || name.trim() === group || group === DECIDE_LATER_GROUP) return null;
       return (doc, _today, settings) => {
         this.groupOf(doc, list, group);
         return renameGroup(doc, list, group, name, settings.groups.ungrouped);
       };
     }
+    /** Null for Decide later, which is no section of the file. */
     removeGroup(list, group) {
+      if (group === DECIDE_LATER_GROUP) return null;
       return (doc) => {
         this.groupOf(doc, list, group);
         return removeGroup(doc, list, group);
@@ -8798,11 +8845,11 @@ ${key.title}`.toLowerCase();
       const list = columnList(column, today, this.settings.get().soonSplit ? "soonNear" : "soon");
       if (list === null || group === "" || group === this.settings.get().groups.ungrouped || group === place.group) return null;
       const operation = (doc, today2, settings, boundary) => {
-        this.groupOf(doc, list, place.group);
-        const before = place.before ? this.entryOf(doc, place.before) : null;
-        const shown3 = columnGroups(doc, column, today2, boundary).find((g) => g.name === place.group)?.entries ?? [];
+        const at = this.realPlace(doc, { list, group: place.group, before: place.before, date: column.kind === "day" ? column.date : null }, today2, boundary);
+        const { before } = at;
+        const shown3 = columnGroups(doc, column, today2, boundary).find((g) => g.name === at.group)?.entries ?? [];
         if (before && !shown3.some((e) => e.section === before.section && e.index === before.index && e.path.length === 0)) throw new StaleTaskError();
-        return createSection(doc, column, place.group, before, group, settings.groups, today2, boundary);
+        return createSection(doc, column, at.group, before, group, settings.groups, today2, boundary);
       };
       return { operation, list, group };
     }
@@ -8862,11 +8909,12 @@ ${key.title}`.toLowerCase();
           return moveToSoon(doc, entry, change.date, today);
         case "moveToEnd":
           return moveToEnd(doc, entry, change.section);
-        case "moveToGroup":
-          this.groupOf(doc, change.list, change.group);
-          return moveToGroup(doc, entry, change.list, change.group, first, today, change.date ?? null);
+        case "moveToGroup": {
+          const at = this.realPlace(doc, { list: change.list, group: change.group, before: null, date: change.date }, today, boundary);
+          return moveToGroup(doc, entry, change.list, at.group, change.group === at.group && first?.task.decideLater === null ? first : null, today, change.date ?? null);
+        }
         case "createGroup":
-          return blankName(change.name) ? doc : createGroup(doc, entry, change.list, change.name, settings.groups, today, change.date ?? null);
+          return blankName(change.name) || change.name === DECIDE_LATER_GROUP ? doc : createGroup(doc, entry, change.list, change.name, settings.groups, today, change.date ?? null);
         case "nest":
           return first ? nest(doc, entry, first, second) : doc;
         case "place":
@@ -8875,16 +8923,14 @@ ${key.title}`.toLowerCase();
           return setRepeat(doc, entry, change.rule, today, boundary);
       }
     }
-    resolve(doc, place, today) {
+    resolve(doc, place, today, boundary) {
       const before = (key) => key ? this.entryOf(doc, key) : null;
       switch (place.kind) {
         case "list":
-          this.groupOf(doc, place.list, place.group);
-          return { kind: "list", list: place.list, group: place.group, before: before(place.before), date: place.date ?? null };
+          return { kind: "list", list: place.list, ...this.realPlace(doc, place, today, boundary), date: place.date ?? null };
         case "day": {
           const { list, date } = dayColumn(place.date, today, doc.daySoon());
-          this.groupOf(doc, list, place.group);
-          return { kind: "list", list, group: place.group, before: before(place.before), date };
+          return { kind: "list", list, ...this.realPlace(doc, { list, group: place.group, before: place.before, date: place.date }, today, boundary), date };
         }
         case "subtask":
           return { kind: "subtask", parent: this.entryOf(doc, place.parent), before: before(place.before) };
@@ -8978,7 +9024,7 @@ ${key.title}`.toLowerCase();
     const columns = [["day", screen.day.list], ["soon", screen.soon], ["soonFar", screen.soonFar ?? []], ["soonNear", screen.soonNear ?? []], ["inbox", screen.inbox], ["backlog", screen.backlog], ["done", screen.done]];
     for (const [column, items] of columns) {
       const card = items.find((item) => item.id === id);
-      if (card) return { kind: "list", id, item: card, column, group: card.group, index: items.filter((item) => item.group === card.group).indexOf(card) };
+      if (card) return { kind: "list", id, item: card, column, group: drawnGroup(card), index: items.filter((item) => drawnGroup(item) === drawnGroup(card)).indexOf(card) };
       for (const top of items) {
         const under = subtaskOf(top, id);
         if (under) return under;
@@ -9023,7 +9069,7 @@ ${key.title}`.toLowerCase();
     createWithId(text, place, repeat, labels = [], project, filter, description) {
       return {
         operation: this.rules.withDescription(
-          place.kind === "projects" ? this.createInProjects(text, place, repeat, labels, project) : filter !== null && filter !== void 0 && !this.rules.isBlank(text) ? (doc, today, settings, boundary) => this.rules.placeNew(text, shownPlace(doc, place, this.reads.shownTest(filter, doc), today), repeat, labels, project)(doc, today, settings, boundary) : this.rules.createInPlace(text, place, repeat, labels, project),
+          place.kind === "projects" ? this.createInProjects(text, place, repeat, labels, project) : filter !== null && filter !== void 0 && !this.rules.isBlank(text) ? (doc, today, settings, boundary) => this.rules.placeNew(text, this.shownPlace(doc, place, this.reads.shownTest(filter, doc), today, boundary), repeat, labels, project)(doc, today, settings, boundary) : this.rules.createInPlace(text, place, repeat, labels, project),
           description
         ),
         answer: (change) => {
@@ -9410,7 +9456,15 @@ ${key.title}`.toLowerCase();
       const shows = this.reads.shownTest(filter, s.doc);
       if (shows === null) return read;
       const carried = new Set(tasks.map((task) => this.rules.entryOf(s.doc, task.key).id));
-      return { ...read, before: afterShown(s.doc, read.list, read.group, shows, carried) };
+      const { group } = this.rules.realPlace(s.doc, read, s.today, s.boundary, shows);
+      return { ...read, group, before: afterShown(s.doc, read.list, group, shows, carried) };
+    }
+    /** A new task's place at a section's end of a list under `filter`: right after the last task of the section the filter shows (`afterShown`). */
+    shownPlace(doc, place, shows, today, boundary) {
+      if (place.kind !== "list" && place.kind !== "day" || place.before !== null || shows === null) return place;
+      const list = place.kind === "list" ? place.list : dayColumn(place.date, today, doc.daySoon()).list;
+      const { group } = this.rules.realPlace(doc, { list, group: place.group, before: null, date: place.date }, today, boundary, shows);
+      return { ...place, group, before: afterShown(doc, list, group, shows) };
     }
     /**
      * A carry let go in a list under a filter it opened on its way (`carryAt` over a row, so the filter differs from the
@@ -9469,11 +9523,6 @@ ${key.title}`.toLowerCase();
       }
     }
   };
-  function shownPlace(doc, place, shows, today) {
-    if (place.kind !== "list" && place.kind !== "day" || place.before !== null || shows === null) return place;
-    const list = place.kind === "list" ? place.list : dayColumn(place.date, today, doc.daySoon()).list;
-    return { ...place, before: afterShown(doc, list, place.group, shows) };
-  }
 
   // core/application/UndoSteps.ts
   var DEPTH = 100;

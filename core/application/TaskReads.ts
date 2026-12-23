@@ -45,6 +45,7 @@ import type { BulkActionId, TaskMenuActionId } from "./taskActions";
 import { draftMarksOf } from "./marks";
 import { bulkMenuOf, carriedWith, menuOffer, oneTaskMenu } from "./menus";
 import { type DiscussHost, menuHandoffs } from "./discussInClaude";
+import { wholeTaskOf } from "../domain/wholeTask";
 import { listView, NO_SECTION_ID, offeredNames, type SectionOffer, shownSections } from "./sections";
 import { funnelRank, placeOfTask, type TaskPlace } from "./taskPlaces";
 import { samePlace } from "./taskKeys";
@@ -390,7 +391,7 @@ export class TaskReads {
 		return this.screen(s, date, filter).day;
 	}
 
-	/** Every task of each list, each with its subtasks, Today's and Soon's columns as `screen` draws them on today, and today, the file tidied first: what the assistant reads. No file: everything empty. */
+	/** Every task of each list, each with its subtasks, Today's and Soon's columns as `screen` draws them on today but for the tasks put off (Decide later), and today, the file tidied first: what the assistant reads. No file: everything empty. */
 	listedRead(): Read<ListedTasks> {
 		const lists = (of: (key: SectionKey) => readonly TaskItem[]) => Object.fromEntries(this.searchOrder().map((key) => [key, of(key)])) as PerSection<readonly TaskItem[]>;
 		return {
@@ -400,7 +401,7 @@ export class TaskReads {
 			answer: (s) => {
 				const item = this.itemOf(s!.today, s!.doc);
 				const screen = this.screen(s!, s!.today);
-				const columns = { today: [...screen.day.list, ...screen.day.slotted], soon: [...screen.soon, ...(screen.soonFar ?? []), ...(screen.soonNear ?? [])] };
+				const columns = { today: [...screen.day.list.filter((task) => task.decideLater === null), ...screen.day.slotted], soon: [...screen.soon, ...(screen.soonFar ?? []), ...(screen.soonNear ?? [])] };
 				return { today: s!.today, lists: lists((key) => s!.doc.tasks(key).map(item)), columns };
 			},
 		};
@@ -432,7 +433,7 @@ export class TaskReads {
 	private offerOf({ doc, today, boundary }: Snapshot, date: LocalDate, sections: PerList<readonly ListSection[]>): SectionOffer {
 		const { presets, ungrouped } = this.settings.get().groups;
 		const parts: readonly SoonPart[] = doc.soonSplit() ? ["soonFar", "soonNear"] : [];
-		const shown = [...dayList(doc, date, today, boundary), ...soonWithoutDate(doc), ...parts.flatMap((part) => soonWithoutDate(doc, part)), ...inboxList(doc), ...backlogList(doc)];
+		const shown = [...dayList(doc, date, today, boundary), ...soonWithoutDate(doc), ...parts.flatMap((part) => soonWithoutDate(doc, part)), ...inboxList(doc), ...backlogList(doc)].filter((entry) => entry.task.decideLater === null);
 		const names = (list: GroupedList) => offeredNames(shownSections(shown.filter((entry) => entry.section === list).map((entry) => entry.group), sections[list] ?? []), presets, ungrouped);
 		const partNames = Object.fromEntries(parts.map((part) => [part, names(part)]));
 		return { lists: { now: names("now"), soon: names("soon"), ...partNames, inbox: names("inbox"), backlog: names("backlog") }, ungrouped };
@@ -522,7 +523,7 @@ export class TaskReads {
 		return keys.map((key) => {
 			const entry = this.rules.entryOf(doc, key);
 			const parent = key.path.length > 0 ? (doc.find(key.section, key.index, key.path.slice(0, -1)) ?? null) : null;
-			return toItem(entry, today, levels, parent, boundary);
+			return toItem(entry, today, levels, parent, boundary, null, wholeTaskOf(doc, entry));
 		});
 	}
 
@@ -531,7 +532,7 @@ export class TaskReads {
 		const entry = doc.find(place.section, place.index, place.path);
 		if (!entry) return null;
 		const parent = place.path.length > 0 ? (doc.find(place.section, place.index, place.path.slice(0, -1)) ?? null) : null;
-		return toItem(entry, today, this.itemLevels(new ProjectIndex(projectTreeOf(doc))), parent, this.rules.moment().boundary);
+		return toItem(entry, today, this.itemLevels(new ProjectIndex(projectTreeOf(doc))), parent, this.rules.moment().boundary, null, wholeTaskOf(doc, entry));
 	}
 
 	/** The task's line in the file once tidied for today, from 0. */
@@ -581,7 +582,7 @@ export class TaskReads {
 	columnView(screen: ColumnSource, column: DropColumn): ColumnList {
 		const sections = this.columnSections(column, screen.day.date);
 		const items = column === "day" ? screen.day.list : (screen[column] ?? []);
-		return { sections, ...listView(items, sections !== null, sections ? (screen.sections[sections.list] ?? []) : []) };
+		return { sections, ...listView(items, sections !== null, sections ? (screen.sections[sections.list] ?? []) : [], this.settings.get().groups.ungrouped) };
 	}
 
 	/** Where Max sees the task, a subtask's its task's (`placeOfTask`), as the screens and By project's stage mark say it. */
@@ -768,7 +769,7 @@ export class TaskReads {
 	private itemOf(today: LocalDate, doc: TaskDocument, mark = true): (entry: TaskEntry) => TaskItem {
 		const levels = this.itemLevels(new ProjectIndex(projectTreeOf(doc)), mark);
 		const { boundary } = this.rules.moment();
-		return (entry) => toItem(entry, today, levels, null, boundary);
+		return (entry) => toItem(entry, today, levels, null, boundary, null, wholeTaskOf(doc, entry));
 	}
 
 	private itemLevels(index: ProjectIndex, mark = true): ItemLevels {

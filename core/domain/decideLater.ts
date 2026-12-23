@@ -1,10 +1,21 @@
 import { addDays, daysBetween } from "./LocalDate";
-import type { LocalDate } from "./Task";
+import type { GroupName, LocalDate } from "./Task";
+
+/**
+ * The name of the section a day draws its put-off tasks in, for what knows a section by its name alone: it reads «Decide
+ * later» and ends in a mark no line keeps, so no section of the file, typed or written by hand, is ever named so.
+ */
+export const DECIDE_LATER_GROUP = "Decide later\uFEFF";
 
 /** The days Automatically puts a task off by, each time further, the last one kept. */
 const LADDER = [3, 7, 14] as const;
 /** A step spreads by a fifth of itself, rounded up, to either side: tasks put off together come back on different days. */
 const SPREAD_SHARE = 5;
+
+/** The section a list draws the task in: its own, or Decide later for a task put off. */
+export function drawnGroup(task: { readonly group: GroupName; readonly decideLater: number | null }): GroupName {
+	return task.decideLater === null ? task.group : DECIDE_LATER_GROUP;
+}
 
 /** Until when a task is put off, and the interval its line keeps: what the next Automatically goes on from. */
 export interface Deferral {

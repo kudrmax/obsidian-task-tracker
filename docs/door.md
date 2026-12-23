@@ -563,6 +563,19 @@ absent on each surface: one task's menu, the bulk menu, the field, the full scre
   go. One that is closed or repeats stays as it is; a `date` before tomorrow puts nothing off. One write. Example:
   `tasks.decideLater([key], null)` → `- [ ] Idea 🤔 3 📅 2026-12-26`.
 - `tasks.setRepeat` and `tasks.setRepeatAll` on a subtask write its top-most parent, each parent once.
+- `TaskItem.decideLater`: the interval of a task put off, in days, `null` for any other; `TaskItem.can.decideLater`: whether
+  `tasks.decideLater` puts it off (a subtask: its whole task).
+- `TaskItem.whole`: `{ repeat, repeatDay, repeatable }` of the top-most task it belongs to (itself, for one under none): what
+  the Repeat row and page read. `TaskItem.repeat` stays the line's own, and `TaskItem.repeatable` is `false` for a subtask.
+- `tasks.columnView(screen, "day")` ends with the Decide later section while the day has tasks put off:
+  `{ id: "decideLater", kind: "decideLater", title: "Decide later", name, items, rows, menu: null, header: true, reorder: false }`.
+  Every group has `kind` (`"section"`, `"none"`, `"decideLater"`) and the `title` its header reads. `name` is for a host that
+  knows groups by name alone: it reads «Decide later» and ends in U+FEFF, so no section of the file has it. The tasks in it
+  keep `group: null`; the other groups, `header` included, are as if they were not there, while `showsHeaders` is `true`.
+- That name is taken wherever a section's is (`tasks.drop`, `tasks.createInPlace`, `tasks.createSection`, the entry's
+  places): what is put there goes to the end of the last section above it. `tasks.moveGroup`, `tasks.renameGroup` and
+  `tasks.removeGroup` leave it alone.
+- `entry.*`: a subtask's field, new or renamed, takes no repeat (`repeatable: false`, a rule chosen before Tab is dropped).
 
 #### Ids: who a task or a section is
 

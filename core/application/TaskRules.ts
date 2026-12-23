@@ -25,7 +25,7 @@ import {
 } from "./contracts";
 import { boundaryOf, markersOf, parseText, readingKey, sectionNames } from "./documentText";
 import { fieldStops } from "../domain/TaskLine";
-import { automaticDeferral, deferralTo } from "../domain/decideLater";
+import { automaticDeferral, DECIDE_LATER_GROUP, deferralTo } from "../domain/decideLater";
 import { canDecideLater, wholeTaskOf } from "../domain/wholeTask";
 import * as projectWrites from "../domain/ProjectWrites";
 import { cleanProjectName, namesProject, uniqueNames } from "../domain/Project";
@@ -257,11 +257,27 @@ export class TaskRules {
 		return index;
 	}
 
-	/** Section `name` of the task's list, null outside any; a task of Soon keeps its due date. A task of Done goes nowhere, nor one already there: a task in Decide later is in no section yet, No section too. */
+	/**
+	 * Where a place in a section of `list` really is, the section still in the file: Decide later takes nothing, so what is
+	 * put in it, or before a task put off, goes to the end; in Decide later, to the end of the last section the day shows above
+	 * it (`shows`: the tasks its filter does).
+	 */
+	realPlace(doc: TaskDocument, at: { readonly list: GroupedList; readonly group: GroupName; readonly before: TaskKey | null; readonly date?: LocalDate | null }, today: LocalDate, boundary: DayBoundary, shows: (entry: TaskEntry) => boolean = () => true): { readonly group: GroupName; readonly before: TaskEntry | null } {
+		if (at.group !== DECIDE_LATER_GROUP) {
+			this.groupOf(doc, at.list, at.group);
+			const before = at.before ? this.entryOf(doc, at.before) : null;
+			return { group: at.group, before: before?.task.decideLater === null ? before : null };
+		}
+		const column = columnOfPlace({ kind: "list", list: at.list, group: null, before: null, ...(at.date && { date: at.date }) }, today);
+		const groups = columnGroups(doc, column, today, boundary).filter((g) => g.entries.length === 0 || g.entries.some(shows));
+		return { group: groups[groups.length - 1]?.name ?? null, before: null };
+	}
+
+	/** Section `name` of the task's list, null outside any; a task of Soon keeps its due date. A task of Done goes nowhere, nor one already there: a task in Decide later is in no section yet, No section too. Nothing is put in Decide later by its name. */
 	sectionChange(entry: TaskEntry, typed: GroupName): Extract<TaskChange, { readonly kind: "moveToGroup" | "createGroup" }> | null {
 		const list = entry.section;
 		const name = typed === null ? null : typed.trim();
-		if (list === "done" || name === "" || (entry.group === name && entry.task.decideLater === null)) return null;
+		if (list === "done" || name === "" || typed === DECIDE_LATER_GROUP || (entry.group === name && entry.task.decideLater === null)) return null;
 		const date = (isSoon(list) ? entry.task.dueDate : null) ?? undefined;
 		return name === null ? { kind: "moveToGroup", list, group: null, before: null, date } : { kind: "createGroup", list, name, date };
 	}
@@ -292,7 +308,7 @@ export class TaskRules {
 		return (doc, today, _settings, boundary) => {
 			const named = project === undefined ? undefined : project === null ? [] : typeof project === "string" ? [project] : project;
 			const own = named?.filter((name) => !projectWrites.isFolder(doc, name));
-			return ops.createInPlace(doc, text, this.resolve(doc, place, today), today, boundary, repeat, labels, own);
+			return ops.createInPlace(doc, text, this.resolve(doc, place, today, boundary), today, boundary, repeat, labels, own);
 		};
 	}
 
@@ -610,18 +626,21 @@ export class TaskRules {
 	}
 
 	moveToGroup(key: TaskKey, list: GroupedList, group: GroupName, before: TaskKey | null, date?: LocalDate): Operation {
-		return (doc, today) => {
-			this.groupOf(doc, list, group);
-			return ops.moveToGroup(doc, this.entryOf(doc, key), list, group, before ? this.entryOf(doc, before) : null, today, date ?? null);
+		return (doc, today, _settings, boundary) => {
+			const at = this.realPlace(doc, { list, group, before, date }, today, boundary);
+			return ops.moveToGroup(doc, this.entryOf(doc, key), list, at.group, at.before, today, date ?? null);
 		};
 	}
 
 	createGroup(key: TaskKey, list: GroupedList, name: string, date?: LocalDate): Operation | null {
-		if (blankName(name)) return null;
+		if (blankName(name) || name === DECIDE_LATER_GROUP) return null;
 		return (doc, today, settings) => ops.createGroup(doc, this.entryOf(doc, key), list, name, settings.groups, today, date ?? null);
 	}
 
-	moveGroup(list: GroupedList, group: GroupName, place: GroupPlace): Operation {
+	/** Null for Decide later, which stands last whatever moves; a section put before it goes last. */
+	moveGroup(list: GroupedList, group: GroupName, asked: GroupPlace): Operation | null {
+		if (group === DECIDE_LATER_GROUP) return null;
+		const place = asked !== "end" && asked.before === DECIDE_LATER_GROUP ? "end" : asked;
 		return (doc) => {
 			this.groupOf(doc, list, group);
 			if (place !== "end") this.groupOf(doc, list, place.before);
@@ -629,17 +648,18 @@ export class TaskRules {
 		};
 	}
 
-	/** Null for a blank name or the section's own: nothing to write. */
-	/** Null for a blank name or the section's own: nothing to write. */
+	/** Null for a blank name, the section's own, or Decide later's section: nothing to write. */
 	renameGroup(list: GroupedList, group: string, name: string): Operation | null {
-		if (blankName(name) || name.trim() === group) return null;
+		if (blankName(name) || name.trim() === group || group === DECIDE_LATER_GROUP) return null;
 		return (doc, _today, settings) => {
 			this.groupOf(doc, list, group);
 			return ops.renameGroup(doc, list, group, name, settings.groups.ungrouped);
 		};
 	}
 
-	removeGroup(list: GroupedList, group: string): Operation {
+	/** Null for Decide later, which is no section of the file. */
+	removeGroup(list: GroupedList, group: string): Operation | null {
+		if (group === DECIDE_LATER_GROUP) return null;
 		return (doc) => {
 			this.groupOf(doc, list, group);
 			return ops.removeGroup(doc, list, group);
@@ -656,11 +676,11 @@ export class TaskRules {
 		const list = columnList(column, today, this.settings.get().soonSplit ? "soonNear" : "soon");
 		if (list === null || group === "" || group === this.settings.get().groups.ungrouped || group === place.group) return null;
 		const operation: Operation = (doc, today, settings, boundary) => {
-			this.groupOf(doc, list, place.group);
-			const before = place.before ? this.entryOf(doc, place.before) : null;
-			const shown = columnGroups(doc, column, today, boundary).find((g) => g.name === place.group)?.entries ?? [];
+			const at = this.realPlace(doc, { list, group: place.group, before: place.before, date: column.kind === "day" ? column.date : null }, today, boundary);
+			const { before } = at;
+			const shown = columnGroups(doc, column, today, boundary).find((g) => g.name === at.group)?.entries ?? [];
 			if (before && !shown.some((e) => e.section === before.section && e.index === before.index && e.path.length === 0)) throw new StaleTaskError();
-			return ops.createSection(doc, column, place.group, before, group, settings.groups, today, boundary);
+			return ops.createSection(doc, column, at.group, before, group, settings.groups, today, boundary);
 		};
 		return { operation, list, group };
 	}
@@ -725,11 +745,12 @@ export class TaskRules {
 				return ops.moveToSoon(doc, entry, change.date, today);
 			case "moveToEnd":
 				return ops.moveToEnd(doc, entry, change.section);
-			case "moveToGroup":
-				this.groupOf(doc, change.list, change.group);
-				return ops.moveToGroup(doc, entry, change.list, change.group, first, today, change.date ?? null);
+			case "moveToGroup": {
+				const at = this.realPlace(doc, { list: change.list, group: change.group, before: null, date: change.date }, today, boundary);
+				return ops.moveToGroup(doc, entry, change.list, at.group, change.group === at.group && first?.task.decideLater === null ? first : null, today, change.date ?? null);
+			}
 			case "createGroup":
-				return blankName(change.name) ? doc : ops.createGroup(doc, entry, change.list, change.name, settings.groups, today, change.date ?? null);
+				return blankName(change.name) || change.name === DECIDE_LATER_GROUP ? doc : ops.createGroup(doc, entry, change.list, change.name, settings.groups, today, change.date ?? null);
 			case "nest":
 				return first ? ops.nest(doc, entry, first, second) : doc;
 			case "place":
@@ -739,16 +760,14 @@ export class TaskRules {
 		}
 	}
 
-	private resolve(doc: TaskDocument, place: NewTaskPlace, today: LocalDate): ops.CreatePlace {
+	private resolve(doc: TaskDocument, place: NewTaskPlace, today: LocalDate, boundary: DayBoundary): ops.CreatePlace {
 		const before = (key: TaskKey | null) => (key ? this.entryOf(doc, key) : null);
 		switch (place.kind) {
 			case "list":
-				this.groupOf(doc, place.list, place.group);
-				return { kind: "list", list: place.list, group: place.group, before: before(place.before), date: place.date ?? null };
+				return { kind: "list", list: place.list, ...this.realPlace(doc, place, today, boundary), date: place.date ?? null };
 			case "day": {
 				const { list, date } = dayColumn(place.date, today, doc.daySoon());
-				this.groupOf(doc, list, place.group);
-				return { kind: "list", list, group: place.group, before: before(place.before), date };
+				return { kind: "list", list, ...this.realPlace(doc, { list, group: place.group, before: place.before, date: place.date }, today, boundary), date };
 			}
 			case "subtask":
 				return { kind: "subtask", parent: this.entryOf(doc, place.parent), before: before(place.before) };

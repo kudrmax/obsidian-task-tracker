@@ -3,6 +3,7 @@ import type { RepeatRule } from "../domain/Repeat";
 import { sameRule } from "../domain/Repeat";
 import { repeatDay } from "../domain/RepeatDraft";
 import type { Placement, TaskDraft } from "../domain/Placement";
+import { DECIDE_LATER_GROUP } from "../domain/decideLater";
 import { samePlacement } from "../domain/operations";
 import type { CreatedTask, DraftMarks, DropColumn, DropTo, MenuProject, NewTaskPlace, ProjectRef, ProjectsNodeId, TaskItem, TaskKey, TaskService } from "./contracts";
 import { inProject, projectKey, projectName } from "../domain/Project";
@@ -41,6 +42,12 @@ function zoneIndex(sections: readonly Header[], zone: { readonly group: GroupNam
 	return sections.indexOf(zone.group);
 }
 
+/** Where the cards above the Decide later section end: before its first card, always the list's last ones. */
+function endAbove(cards: readonly LevelCard[]): number {
+	const first = cards.findIndex((card) => card.group === DECIDE_LATER_GROUP);
+	return first < 0 ? cards.length : first;
+}
+
 /**
  * Where a list draws the field: before its first header (`top`); in section `section` (its index among the sections
  * drawn) before the card at `card` (an index among all the cards; the section's last card's next for its end), its No
@@ -62,10 +69,15 @@ export interface ListEntry {
 /**
  * Where the field at `place` stands among what a list draws. Without headers, at its card, or at the end. With headers, in
  * its section: at its card, or at the section's end for a place outside the section's cards (where `placeOfGap` writes
- * it); a place outside every section before the first header; a section not drawn, after everything.
+ * it); a place outside every section before the first header; a section not drawn, after everything. Decide later is no
+ * header here but for the field renaming a card of it: the rest of the day stands as it does without it, all above it.
  */
 export function entryAt(drawing: EntryDrawing, place: GapPlace, section: boolean): EntryAt {
 	const { cards, sections } = drawing;
+	if (sections.includes(DECIDE_LATER_GROUP) && place.group !== DECIDE_LATER_GROUP) {
+		const above = { cards: cards.slice(0, endAbove(cards)), sections: sections.filter((name) => name !== DECIDE_LATER_GROUP) };
+		return above.cards.length === 0 && above.sections.length === 0 ? { kind: "top" } : entryAt(above, { ...place, index: Math.min(place.index, above.cards.length) }, section);
+	}
 	if (!sections.some((name) => name !== null)) return place.index <= cards.length ? { kind: "in", section: 0, card: place.index, keepsPlate: true } : { kind: "end" };
 	const at = zoneIndex(sections, place);
 	if (at < 0) return place.group === null ? { kind: "top" } : { kind: "end" };
@@ -643,7 +655,8 @@ export class QuickEntry {
 	open(given: EntrySpot, renaming?: TaskItem): void {
 		if (this.session.field) this.save(this.session.field);
 		const unfold = given.kind === "list" && !renaming ? given.unfold : undefined;
-		const spot: EntrySpot = given.kind === "list" ? { kind: "list", column: given.column, place: given.place } : given;
+		const asked: EntrySpot = given.kind === "list" ? { kind: "list", column: given.column, place: given.place } : given;
+		const spot = renaming ? asked : this.outOfDecideLater(asked);
 		const face = renaming ? this.faceOf(renaming, spot) : undefined;
 		const rename = renaming ? { item: renaming, home: this.newRun(spot), moved: false, ...(face && { face }) } : null;
 		const projects = renaming ? renaming.projects.map((p) => p.name) : namesOf(this.partProject(spot));
@@ -727,9 +740,10 @@ export class QuickEntry {
 		this.setLabels(chosen.includes(name) ? chosen.filter((n) => n !== name) : [...chosen, name]);
 	}
 
+	/** A subtask's field takes no rule: a repeat is its whole task's. */
 	setRepeat(rule: RepeatRule | null): void {
 		const field = this.session.field;
-		if (field) this.reset({ ...field, repeat: rule }, true);
+		if (field && this.topLevel(field)) this.reset({ ...field, repeat: rule }, true);
 	}
 
 	indent(delta: 1 | -1): void {
@@ -739,8 +753,7 @@ export class QuickEntry {
 		const list = run && listSpot(run.spot);
 		if (!place || !run || !list) return;
 		run.spot = { ...list, place };
-		this.shifts = null;
-		this.changed();
+		this.reset(this.topLevel(field) ? field : { ...field, repeat: null });
 	}
 
 	/**
@@ -752,7 +765,7 @@ export class QuickEntry {
 		const list = field && listSpot(this.run(field.run).spot);
 		if (!field || !list || !this.maySection(field)) return;
 		const section = !field.section;
-		const run = section && list.place.level > 0 ? this.newRun({ ...list, place: this.topLevelAfter(list.column, list.place) }) : field.run;
+		const run = section && list.place.level > 0 ? this.newRun(this.outOfDecideLater({ ...list, place: this.topLevelAfter(list.column, list.place) })) : field.run;
 		this.reset({ ...field, run, section });
 	}
 
@@ -853,14 +866,14 @@ export class QuickEntry {
 					case "slot":
 						return { method: "createInPlace", args: withDescription([line.text, this.slotPlace(spot.slot), line.repeat, line.labels, projectArg(line.projects)], line) };
 					case "stack":
-						return { method: "createInPlace", args: withDescription([line.text, { kind: "subtask", parent: spot.parent, before: null }, line.repeat, line.labels], line) };
+						return { method: "createInPlace", args: withDescription([line.text, { kind: "subtask", parent: spot.parent, before: null }, null, line.labels], line) };
 					case "list": {
 						const cards = this.look.cards(spot.column);
 						const place = fitLevel(cards, { ...spot.place, level: line.level });
 						job.landing = spot.column;
 						const at = this.placeOf(spot.column, placeOfGap(cards, place), line.placement);
 						const filter = this.look.filter?.()?.node ?? null;
-						if (at.kind === "subtask") return { method: "createInPlace", args: withDescription([line.text, at, line.repeat, line.labels], line) };
+						if (at.kind === "subtask") return { method: "createInPlace", args: withDescription([line.text, at, null, line.labels], line) };
 						return { method: "createInPlace", args: withDescription(filter !== null && at.kind !== "projects" ? [line.text, at, line.repeat, line.labels, projectArg(line.projects), filter] : [line.text, at, line.repeat, line.labels, projectArg(line.projects)], line) };
 					}
 				}
@@ -1025,11 +1038,16 @@ export class QuickEntry {
 		return [...shown, ...ENTRY_LISTS.filter((c) => !shown.includes(c))];
 	}
 
-	/** After the last card, in the last section, at the top level; with `project`, of that project's part where the list draws one. */
+	/** Nothing is typed in the Decide later section: a line of its top level goes to the end of the last section above it. */
+	private outOfDecideLater(spot: EntrySpot): EntrySpot {
+		return spot.kind === "list" && spot.place.group === DECIDE_LATER_GROUP && spot.place.level === 0 ? this.endOf(spot.column) : spot;
+	}
+
+	/** After the last card, in the last section, at the top level, Decide later's aside; with `project`, of that project's part where the list draws one. */
 	private endOf(column: EntryList): EntrySpot {
-		const sections = this.look.sections(column);
+		const sections = this.look.sections(column).filter((name) => name !== DECIDE_LATER_GROUP);
 		const group = sections.length > 0 ? sections[sections.length - 1] : null;
-		return { kind: "list", column, place: { kind: "gap", index: this.look.cards(column).length, level: 0, group } };
+		return { kind: "list", column, place: { kind: "gap", index: endAbove(this.look.cards(column)), level: 0, group } };
 	}
 
 	private find(key: TaskKey): { readonly column: EntryList; readonly index: number } | null {
@@ -1046,7 +1064,7 @@ export class QuickEntry {
 		if (this.blank(field.text)) this.reset(null);
 		else {
 			this.saveRename(field, rename);
-			const under = list && !rename.face && this.under(list, rename.item);
+			const under = list && !rename.face && this.outOfDecideLater(this.under(list, rename.item));
 			this.reset(under ? { run: this.newRun(under), text: "", labels: [], repeat: null, rename: null, section: false, projects: namesOf(this.partProject(under)) } : null);
 		}
 	}
@@ -1178,7 +1196,7 @@ export class QuickEntry {
 		const unwritten = run.pending.map((line): LevelCard => ({ level: line.level, group: place.group }));
 		const shown: LevelCard[] = [...cards.slice(0, place.index), ...unwritten, ...cards.slice(place.index)];
 		const shifted = shiftLevel(shown, { ...place, index: place.index + unwritten.length }, delta);
-		return shifted && { ...place, level: shifted.level };
+		return shifted && !(place.group === DECIDE_LATER_GROUP && shifted.level === 0) ? { ...place, level: shifted.level } : null;
 	}
 
 	private blank(text: string): boolean {

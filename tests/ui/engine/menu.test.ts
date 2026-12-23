@@ -207,7 +207,7 @@ describe("the menu's fields and the plus, in the store", () => {
 		expect(store.getState().entry!.at.depth).toBe(0);
 	});
 
-	it("a subtask's rename has no place and no project; a block's has no shifts and no place; a stack card's neither shifts, project nor place", async () => {
+	it("a subtask's rename has no place, no project and no repeat; a block's has no shifts and no place; a stack card's neither shifts, project nor place", async () => {
 		const lists = (await screen()).store;
 		const sub = (["inbox", "soon", "day"] as const).flatMap((l) => lists.getState().shown.lists[l].rows).find((r) => r.kind === "task" && r.depth > 0)!.id;
 		lists.getState().openMenu(sub);
@@ -215,7 +215,7 @@ describe("the menu's fields and the plus, in the store", () => {
 		let s = lists.getState();
 		expect(barOf(s.bar!)).toEqual([
 			["shifts", ["outdent off", "indent off"]],
-			["marks", ["repeat", "description"]],
+			["marks", ["description"]],
 		]);
 		const cal = await port(calendarFile(NOW));
 		const moving = idOf(cal, "Переезд");
@@ -227,7 +227,7 @@ describe("the menu's fields and the plus, in the store", () => {
 		/** «Переезд» is folded: its block's Rename renames the step it is named by, a subtask, so no project (issue #99). */
 		expect(s.entry).toMatchObject({ renaming: moving, stack: false });
 		expect(barOf(s.bar!)).toEqual([
-			["marks", ["repeat", "description"]],
+			["marks", ["description"]],
 		]);
 		store.getState().openEntry(null);
 		store.getState().openMenu(moving, "calendar");
@@ -238,7 +238,7 @@ describe("the menu's fields and the plus, in the store", () => {
 		expect(layerOf(s.layers, "menu")?.id).toBe(child);
 		expect(s.entry).toMatchObject({ renaming: child, stack: true });
 		expect(barOf(s.bar!)).toEqual([
-			["marks", ["repeat", "description"]],
+			["marks", ["description"]],
 		]);
 	});
 

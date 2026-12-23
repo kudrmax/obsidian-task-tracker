@@ -236,7 +236,7 @@ export const TASK_ACTIONS = {
 		places: {
 			taskMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.every((item) => item.repeatable)) },
 			bulkMenu: { group: "when", order: 3, offer: (ctx) => shown(ctx.items.some((item) => item.repeatable)) },
-			field: { group: "marks", order: 1, offer: (ctx) => shown(ctx.task && (ctx.renaming?.repeatable ?? true)) },
+			field: { group: "marks", order: 1, offer: (ctx) => shown(ctx.task && ctx.topLevel && (ctx.renaming?.repeatable ?? true)) },
 			fullScreen: { absent: IN_THE_MENU },
 		},
 	},

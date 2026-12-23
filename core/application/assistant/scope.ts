@@ -3,7 +3,7 @@ import type { ListedColumn, ListedTasks } from "./tasks";
 
 /** Which tasks an action sends. */
 export type TaskScope =
-	/** The open tasks of these columns as the screen draws them on today, in this order: a dated Soon task stands on its day, in neither. */
+	/** The open tasks of these columns as the screen draws them on today, in this order: a dated Soon task stands on its day, in neither, and one put off (Decide later) is not offered. */
 	| { readonly kind: "columns"; readonly columns: readonly ListedColumn[] }
 	/** The target's project, with its subprojects' tasks. */
 	| { readonly kind: "project" }

@@ -631,14 +631,14 @@ export class AgentWrites {
 	/**
 	 * The task menu's Repeat page: the rule set or replaced, or taken off (`none`, null), by the very write the page makes
 	 * (`setRepeat`, the rule without its anchor, which the core sets at the task's day); its rule again writes nothing, as
-	 * the page writes nothing then. A closed task repeats no more; a step repeats as a task does.
+	 * the page writes nothing then. A closed task repeats no more; on a step the rule is its whole task's.
 	 */
 	private async repeat(step: WriteStep, item: TaskItem): Promise<string | undefined> {
 		const words = step.rule === null ? "none" : (step.rule ?? "").trim();
-		const rule = words.toLowerCase() === "none" ? null : this.s.repeatNamed(words, item.repeatDay);
+		const rule = words.toLowerCase() === "none" ? null : this.s.repeatNamed(words, item.whole.repeatDay);
 		if (rule === null && words.toLowerCase() !== "none") throw new AgentError("badArgument", `not a repeat: ${JSON.stringify(words)}; ${REPEAT_FORMS}`);
-		if (!item.repeatable) throw notAllowed("repeat");
-		if (sameRule(rule, item.repeat)) return rule === null ? "the task has no repeat already" : "the task repeats so already";
+		if (!item.whole.repeatable) throw notAllowed("repeat");
+		if (sameRule(rule, item.whole.repeat)) return rule === null ? "the task has no repeat already" : "the task repeats so already";
 		await this.s.tasks.setRepeat(item.key, rule);
 		return undefined;
 	}
