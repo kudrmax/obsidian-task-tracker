@@ -1072,8 +1072,8 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 
 /* The timeline: a day of hours that scrolls; the code puts --tc-y and --tc-len on what it lays out. */
 /* The scroll box starts a label's lift above the first line, so the hour at its top keeps its whole label, as on the board. */
-/* It runs to the bottom, under the switch and the fade; scrolled to the end, the day ends where the fade starts. */
-.tc-timeline { position: absolute; top: calc(var(--tc-timeline-top) - var(--tc-label-lift) + var(--tc-allday-extra-rows) * (var(--tc-allday-h) + var(--tc-allday-gap))); left: 0; right: 0; bottom: 0; box-sizing: border-box; padding-bottom: var(--tc-foot-fade-day); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; }
+/* It runs to the bottom, under the switch and the fade; scrolled to the end, the day ends where the fade starts. Zoomed to the whole day or out of it, the day's end glides between its two places. */
+.tc-timeline { position: absolute; top: calc(var(--tc-timeline-top) - var(--tc-label-lift) + var(--tc-allday-extra-rows) * (var(--tc-allday-h) + var(--tc-allday-gap))); left: 0; right: 0; bottom: 0; box-sizing: border-box; padding-bottom: var(--tc-foot-fade-day); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; transition: padding-bottom var(--tc-duration-menu) var(--tc-ease-in-out); }
 .tc-timeline.is-whole-day { padding-bottom: var(--tc-foot-whole-day); }
 .tc-timeline::-webkit-scrollbar { display: none; }
 .tc-canvas { position: relative; margin-top: calc(var(--tc-label-lift) + var(--tc-room-top)); margin-bottom: calc(var(--tc-label-lift) + var(--tc-room-bottom)); height: calc(var(--tc-hour) * var(--tc-day-hours)); }
