@@ -50,17 +50,20 @@ are rebuilt on one rule in this iteration.
 7. **Putting it off again**: the same action from its menu. Sitting in the section for days changes nothing: only
    the action changes the interval.
 8. **Leaving the state** is any ordinary placing of the task by Max: dragging the card out of the section into the
-   day's list or a section, onto the timeline, onto another day or column; Today, Tomorrow, Pick a date, a place tile,
-   Section (No section included) or Remove due date in the menu; Repeat; nesting it under another task. From then on
+   day's list or a section, onto the timeline, onto another day or column; whichever of Today, Tomorrow, Pick a date,
+   a place tile, Section (No section included) and Remove due date the menu offers for the task as it stands (on its
+   own day the menu has no Today and no Remove due date, as for any task of today); Repeat; nesting it under another
+   task. From then on
    it is an ordinary task where he put it. Done, Won't do, Stop and Delete work as on any task.
 9. **Who can be put off:** an open task that does not repeat, with or without a date or a time (a time and its
    reminder go, as with the date tiles). For a repeating task the action is absent. On a subtask the action puts off
    the whole task, the top-most parent, with all its steps (Max); it is absent when that parent repeats. In the bulk
    menu the action is offered when at least one of the selected can be put off; it writes each top-most parent once,
    each with its own spread.
-10. **Nothing can be dropped into the section**: it is not a drop target, and a card cannot be reordered inside it.
-    Wherever «the end of the list» is meant (a new task, a drop at the end, the double click), it is the end of the
-    last real section, above Decide later.
+10. **Nothing lands in the section**, and a card cannot be reordered inside it. Wherever «the end of the list» is
+    meant (a new task, the plus, the double click, a new section's name field, a card dropped on the section or on the
+    empty space under it), it is the end of the last real section, above Decide later; such a drop is an ordinary
+    placing, never refused. A put-off card let go where it stood writes nothing.
 
 ### Repeat
 
@@ -130,6 +133,9 @@ parent wins — in each case the marker goes.
   computed as if these tasks did not exist. A real section a user named «Decide later» stays a real section and never
   collides with it. A move or a new task addressed to the synthetic group is refused cleanly, never an error thrown
   at the user.
+- Everything that lists a day's tasks for another purpose leaves the put-off ones out as the day's groups do:
+  `columnGroups` (so a new section never swallows them), Best task and the assistant's candidates, the landing and
+  offer counts.
 - `TaskItem`: whether the task is put off (for the agent and for the frontends' own needs), `can.decideLater`, and in
   the action table one new action `decideLater` in the When group with its conditions per place (task menu, bulk menu;
   absent in the quick entry field and wherever Repeat's page is absent for a reason that applies). It goes into the
@@ -200,3 +206,55 @@ subtask repeats (Max's file has none, checked 2026-12-23: a legacy one is stripp
 7. **Lead:** a task with a time can be put off and loses the time; a new subtask is not offered a repeat.
 8. **Lead:** By project and search show a put-off task as any dated task, with no section of their own.
 9. **Lead:** a put-off task does not count as carried over in the agent's history and review.
+
+## Builder check (2026-12-23)
+
+A fresh reader checked the spec against the code before the build; these settle what it found. All are the lead's
+calls.
+
+10. **The ladder restarts after leaving the state.** The interval lives in the marker, so it lives only while the task
+    is put off: placed by hand and put off again later, it starts from 3. Reopening a closed task gives a plain task.
+11. **`decideLater` always moves the line explicitly** to the end of the unsectioned tasks of the near dated Soon list
+    (This week when split), whatever list or section it came from; it is not built on `putOff`, which moves only on a
+    change of list and keeps This month.
+12. **The one clearing spot is a decorator of the placing operations in `core/domain/operations.ts`** (beside
+    `leavingItsTask`): it clears the marker first, then runs the operation, so the operations' own «already there»
+    early returns cannot skip it. `decideLater` and normalization use the undecorated moves. Not cleared, because
+    the day does not change and nothing is placed: a reorder in By project; Rename and any edit whose placement is
+    the task's own; nesting another card under a put-off task; reordering its steps. `sectionChange` must not return
+    «nothing to do» for a put-off task choosing No section, and a drag is «home» for a put-off card only at its own
+    place in its section.
+13. **The synthetic group's identity:** `ListGroup` gets `kind` (`section`, `none`, `decideLater`), a ready `title`
+    and a fixed `id`; its tasks keep `item.group` null. For readers that know groups only by name (the Swift app) its
+    `name` is a reserved constant that reads «Decide later» and equals no name a user can type; the core's own
+    name-based paths (`groupOf`, `resolve`, `moveGroup`, the quick entry's `endOf`/`openAbove`/`entryAt`) know it and
+    redirect to the end of the last real section. The Obsidian adapters branch on `kind`, never on the name.
+14. **Headers:** Obsidian draws the other groups' headers exactly as without the section (`group.header`). The Swift
+    app has one flag for all headers, so there `showsHeaders` is true whenever the section is present and a day with
+    no other sections also shows «No section»: an accepted difference until the app is taken up.
+15. **A day whose only tasks are put off** shows its ordinary empty state above the section, as an empty day does.
+16. **Repeat on a step:** `TaskItem` carries the top-most parent's rule, repeat day and availability in fields of
+    their own (never in the step's `repeat`, which the card draws); the menu, the page and the agent's `repeat` read
+    those. The legacy `edits` list the Swift app reads does not offer Repeat for a step: its sheet would show «no rule»
+    and overwrite the parent's.
+17. **Quick entry:** a repeat chosen for a line that then becomes a subtask (Tab) is dropped; while renaming a step
+    the repeat button is absent.
+18. **«Repeat removed»** needs a notice channel beside the undo notice; the answers of `tasks.drop` and `nest` keep
+    their shape (the Swift app reads them).
+19. **The marker as text:** `🤔 <n>` is a field wherever the line's fields are read, so the marker joins `fieldStops`,
+    the slicer's cache key and `sameOwnLine`; typed text may not contain it, as with the other markers.
+20. **History:** a put-off task moved by hand from the section to a later day is an ordinary postponement and counts.
+21. **In the menu of a put-off task on its day** the Section page marks nothing as current.
+
+## Build order
+
+Backend, each a commit: (1) the line, the marker setting, the old-reader test; (2) the two predicates before
+`recurClosed`, copies from top-level tasks only; (3) the placing decorator, `decideLater`, the randomness port,
+`setRepeat` to the parent, nesting with the notice; (4) `TaskItem` fields, `columnView`/`columnGroups`, the reserved
+group, end of list in the quick entry; (5) the action table, the page model, sync conflicts, history; (6) the agent
+program, the skills, both bundles, `npm run test:apple`.
+
+Frontend-obsidian, after the backend: (7) the adapters: the section, drag, the entry field; (8) the Decide later page,
+Repeat on a step, the notice; (9) the setting, the stand case, e2e, `docs/plugin/`, the by-eye pass.
+
+Then the reviewer over the whole diff against this spec.
