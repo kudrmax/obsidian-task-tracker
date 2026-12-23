@@ -24,6 +24,13 @@ describe("the Decide later marker on a line", () => {
 		expect(read("- [ ] Trip 🤔 7", { dueDate: "📅", slot: "⏰" })).toMatchObject({ text: "Trip 🤔 7", decideLater: null });
 	});
 
+	it("written twice is one field, the last one, and is gone at once when it is taken off", () => {
+		for (const line of ["- [ ] X 🤔 3 🤔 7 📅 2026-12-23", "- [ ] X 🤔 3 📅 2026-12-23 🤔 7", "- [ ] X 🤔 7 🤔 3 🤔 7 📅 2026-12-23"]) {
+			expect(read(line)).toMatchObject({ text: "X", decideLater: 7 });
+			expect(formatTaskLine(parseTaskLine(line, M)!, M)).toBe("- [ ] X 🤔 7 📅 2026-12-23");
+		}
+	});
+
 	it("is written right after the text, before the projects, and round-trips", () => {
 		const line = "- [ ] Trip 🤔 7 🗂️ Жизнь #label/Важное 📁 📅 2027-01-03";
 		expect(formatTaskLine(parseTaskLine(line, M)!, M)).toBe(line);

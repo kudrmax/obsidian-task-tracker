@@ -89,7 +89,8 @@ class FieldSlicer {
 
 	/**
 	 * The fields at the end of a line's body. A rule of every few units written without `from` counts from the line's own
-	 * day, its due date or its slot's, whichever stands on it; a line with neither keeps it as text.
+	 * day, its due date or its slot's, whichever stands on it; a line with neither keeps it as text. Decide later's marker
+	 * written more than once is one field, the last, so a write that takes it off leaves none behind.
 	 */
 	slice(body: string): SlicedFields {
 		const { unanchored, ...read } = this.fields(body, true);
@@ -139,9 +140,9 @@ class FieldSlicer {
 				text = text.slice(0, collapsedMatch.index);
 				continue;
 			}
-			const decideLaterMatch: RegExpExecArray | null = decideLater === null ? (this.decideLaterRe?.exec(text) ?? null) : null;
+			const decideLaterMatch: RegExpExecArray | null = this.decideLaterRe?.exec(text) ?? null;
 			if (decideLaterMatch) {
-				decideLater = Number(decideLaterMatch[1]);
+				decideLater ??= Number(decideLaterMatch[1]);
 				text = text.slice(0, decideLaterMatch.index);
 				continue;
 			}

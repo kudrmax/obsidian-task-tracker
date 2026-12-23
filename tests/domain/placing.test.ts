@@ -105,6 +105,15 @@ describe("leaving Decide later", () => {
 		}
 	});
 
+	it.each(cases(PLACES))("$name takes it out at once when a hand wrote the marker twice", ({ run }) => {
+		for (const text of ["Today", "Later"]) {
+			const doc = parse(FILE.replace(/🤔 \d+/gu, "🤔 14 $&"));
+			const after = run(doc, named(doc, text));
+			expect(named(after, text).task.decideLater).toBeNull();
+			expect(after.serialize().split("\n").find((line) => line.includes(`] ${text}`))).not.toContain("🤔");
+		}
+	});
+
 	it.each(cases(KEEPS))("$name leaves the task in it", ({ run }) => {
 		for (const [text, interval] of [["Today", 3], ["Later", 7]] as const) {
 			const doc = parse(FILE);
