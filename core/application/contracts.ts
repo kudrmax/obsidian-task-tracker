@@ -2377,7 +2377,7 @@ export interface ScreenSettingsStore {
 }
 
 /** The marks of a task line the settings tab sets. */
-export type Marker = "dueDateMarker" | "slotMarker" | "alarmSlotMarker" | "liveSlotMarker" | "silentSlotMarker" | "repeatMarker" | "collapsedMarker";
+export type Marker = "dueDateMarker" | "slotMarker" | "alarmSlotMarker" | "liveSlotMarker" | "silentSlotMarker" | "repeatMarker" | "collapsedMarker" | "decideLaterMarker";
 /** The settings typed as a count: milliseconds, an hour, minutes, seconds. */
 export type CountField = "longPressMs" | "scrollToHour" | "staleAfterMinutes" | "refreshSeconds";
 /** Why a list's name is refused: `blank`, or `taken` by the list `by`; `words` say it as the settings tab shows it. */

@@ -95,9 +95,9 @@ class Disk implements SettingsPersistence {
 /** The assistant's defaults as data.json writes them, after the result mark. */
 const ASSISTANT = '  "assistant": {\n    "model": "claude",\n    "timeoutSeconds": 120,\n    "prompts": {},\n    "models": {},\n    "options": {}\n  }';
 
-/** The names of Soon's two parts, after the sections' names of 0.4.155, and Split Soon, after the assistant: settings since Soon in two. */
+/** The names of Soon's two parts, after the sections' names of 0.4.155, and Split Soon, after the assistant: settings since Soon in two; then the Decide later marker. */
 const SOON_PARTS = '"done": "Done",\n    "soonFar": "This month",\n    "soonNear": "This week"';
-const SPLIT = '  "soonSplit": false';
+const SPLIT = '  "soonSplit": false,\n  "decideLaterMarker": "🤔"';
 
 /** The priorities of 0.4.155, a key no longer written since priority left (issue #73). */
 const PRIORITIES = '  "priorities": [\n    {\n      "prefix": "p1",\n      "color": "red"\n    },\n    {\n      "prefix": "p2",\n      "color": "orange"\n    }\n  ],\n';

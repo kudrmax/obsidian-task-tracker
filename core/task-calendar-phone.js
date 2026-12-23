@@ -670,6 +670,7 @@
   var LINE_RE = /^([ \t]*)([-*+])[ \t]+\[(.)\][ \t]+(.*)$/;
   var DATE = "(\\d{4}-\\d{2}-\\d{2})";
   var TIME = "(\\d{2}:\\d{2})";
+  var POSITIVE_WHOLE = "([1-9]\\d*)";
   function statusOf(char) {
     for (const status of Object.keys(STATUS_CHARS)) {
       if (STATUS_CHARS[status] === char) return status;
@@ -698,6 +699,7 @@
       this.dueRe = new RegExp(`(?:^|\\s+)${escapeRegExp3(markers.dueDate)}\\s+${DATE}$`);
       this.repeatRe = markers.repeat ? new RegExp(`(?:^|\\s+)${escapeRegExp3(markers.repeat)}\\s+(.+?)$`) : null;
       this.collapsedRe = markers.collapsed ? new RegExp(`(?:^|\\s+)${escapeRegExp3(markers.collapsed)}$`) : null;
+      this.decideLaterRe = markers.decideLater ? new RegExp(`(?:^|\\s+)${escapeRegExp3(markers.decideLater)}\\s+${POSITIVE_WHOLE}$`) : null;
     }
     /**
      * The fields at the end of a line's body. A rule of every few units written without `from` counts from the line's own
@@ -718,6 +720,7 @@
       let reminder = DEFAULT_REMINDER;
       let repeat = null;
       let collapsed = false;
+      let decideLater = null;
       let closedOn = null;
       for (; ; ) {
         const closedMatch = closedOn === null ? CLOSED_RE.exec(text) : null;
@@ -749,6 +752,14 @@
           text = text.slice(0, collapsedMatch.index);
           continue;
         }
+        const decideLaterMatch = decideLater === null ? this.decideLaterRe?.exec(text) ?? null : null;
+        if (decideLaterMatch) {
+          const interval = Number(decideLaterMatch[1]);
+          if (!Number.isSafeInteger(interval)) break;
+          decideLater = interval;
+          text = text.slice(0, decideLaterMatch.index);
+          continue;
+        }
         const repeatMatch = repeat === null ? this.repeatRe?.exec(text) ?? null : null;
         if (repeatMatch) {
           const strict = Repeat.parse(repeatMatch[1]);
@@ -761,7 +772,7 @@
         }
         break;
       }
-      return { text: text.trim(), dueDate, slot, reminder, repeat, collapsed, closedOn, unanchored };
+      return { text: text.trim(), dueDate, slot, reminder, repeat, collapsed, decideLater, closedOn, unanchored };
     }
     slotOf(m) {
       const date = m[2];
@@ -775,7 +786,7 @@
   };
   var slicers = /* @__PURE__ */ new Map();
   function fieldSlicerFor(markers) {
-    const key = [markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.dueDate, markers.repeat ?? "", markers.collapsed ?? ""].join("\0");
+    const key = [markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.dueDate, markers.repeat ?? "", markers.collapsed ?? "", markers.decideLater ?? ""].join("\0");
     let slicer = slicers.get(key);
     if (!slicer) {
       slicer = new FieldSlicer(markers);
@@ -812,11 +823,12 @@
     };
   }
   function fieldStops(markers) {
-    return [markers.dueDate, markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.repeat ?? "", markers.collapsed ?? "", CLOSED_MARKS.done, CLOSED_MARKS.cancelled];
+    return [markers.dueDate, markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.repeat ?? "", markers.collapsed ?? "", markers.decideLater ?? "", CLOSED_MARKS.done, CLOSED_MARKS.cancelled];
   }
   function formatTaskLine(parsed, markers) {
     const { indent, bullet, task } = parsed;
     let line = `${indent}${bullet} [${task.statusChar}] ${task.text}`;
+    if (task.decideLater !== null && markers.decideLater) line += ` ${markers.decideLater} ${task.decideLater}`;
     line += projectFields(task.projects);
     if (task.labels.length > 0 && markers.labelTag) line += labelTags(markers.labelTag, task.labels);
     if (task.collapsed && markers.collapsed) line += ` ${markers.collapsed}`;
@@ -1271,7 +1283,7 @@
     return sameOwnLine(a, b) && sameLines(a.children, b.children);
   }
   function sameOwnLine(a, b) {
-    return a.status === b.status && a.statusChar === b.statusChar && a.text === b.text && a.dueDate === b.dueDate && a.labels.length === b.labels.length && a.labels.every((label, i) => label === b.labels[i]) && (a.repeat?.format() ?? null) === (b.repeat?.format() ?? null) && a.slot?.date === b.slot?.date && a.slot?.start === b.slot?.start && a.slot?.end === b.slot?.end && a.reminder === b.reminder && a.collapsed === b.collapsed && sameLines(a.projects, b.projects);
+    return a.status === b.status && a.statusChar === b.statusChar && a.text === b.text && a.dueDate === b.dueDate && a.labels.length === b.labels.length && a.labels.every((label, i) => label === b.labels[i]) && (a.repeat?.format() ?? null) === (b.repeat?.format() ?? null) && a.slot?.date === b.slot?.date && a.slot?.start === b.slot?.start && a.slot?.end === b.slot?.end && a.reminder === b.reminder && a.collapsed === b.collapsed && a.decideLater === b.decideLater && sameLines(a.projects, b.projects);
   }
   function tagNumber(tag) {
     return Number(tag.slice(1));
@@ -2126,7 +2138,7 @@
   var HOUR_MINUTES3 = 60;
   var MINUTE_MS = 6e4;
   function newTask(text, patch2 = {}) {
-    return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, labels: [], projects: [], collapsed: false, closedOn: null, children: [], ...patch2 };
+    return { status: "todo", statusChar: STATUS_CHARS.todo, text: taskTitle(text), dueDate: null, slot: null, reminder: DEFAULT_REMINDER, repeat: null, labels: [], projects: [], collapsed: false, decideLater: null, closedOn: null, children: [], ...patch2 };
   }
   function dayOf(task, boundary) {
     return task.dueDate ?? (task.slot ? boundary.dayOfSlot(task.slot) : null);
@@ -2679,6 +2691,7 @@
     silentSlotMarker: "🔕",
     repeatMarker: "🔁",
     collapsedMarker: "📁",
+    decideLaterMarker: "🤔",
     workCalendarFile: "calendar/work.json",
     workCalendarTitles: [],
     hiddenCalendars: [],
@@ -2768,6 +2781,7 @@
       silentSlot: settings.silentSlotMarker,
       repeat: settings.repeatMarker,
       collapsed: settings.collapsedMarker,
+      decideLater: settings.decideLaterMarker,
       labelTag: settings.labelTag,
       labels: usableLabels(settings.labels).map((l) => l.name)
     };
@@ -7148,7 +7162,7 @@ ${key.title}`.toLowerCase();
     blank: "A list needs a name",
     taken: (name) => `${name.trim()} already names a list`
   };
-  var MARKER_ORDER = ["dueDateMarker", "slotMarker", "alarmSlotMarker", "liveSlotMarker", "silentSlotMarker", "repeatMarker", "collapsedMarker"];
+  var MARKER_ORDER = ["dueDateMarker", "slotMarker", "alarmSlotMarker", "liveSlotMarker", "silentSlotMarker", "repeatMarker", "collapsedMarker", "decideLaterMarker"];
   var DAY_START_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
   var DAY_START_CHOICES = DAY_START_HOURS.map((hour) => ({ hour, label: minutesToHHMM(hour * 60) }));
   var SettingsServiceImpl = class {
@@ -7173,7 +7187,8 @@ ${key.title}`.toLowerCase();
           liveSlotMarker: s.liveSlotMarker,
           silentSlotMarker: s.silentSlotMarker,
           repeatMarker: s.repeatMarker,
-          collapsedMarker: s.collapsedMarker
+          collapsedMarker: s.collapsedMarker,
+          decideLaterMarker: s.decideLaterMarker
         },
         labelTag: s.labelTag,
         labels: s.labels,

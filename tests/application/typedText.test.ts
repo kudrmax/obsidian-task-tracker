@@ -17,6 +17,7 @@ describe("typedStructure", () => {
 		for (const marker of ["⏰", "🚨", "📌", "🔕"]) expect(title(`Fix the sink ${marker} 2026-12-10 10:00`)).toBe("time");
 		expect(title("Water plants 🔁 every day")).toBe("repeat");
 		expect(title("Plan the trip 📁")).toBe("fold");
+		expect(title("Plan the trip 🤔 7")).toBe("decideLater");
 		expect(title("[x] Fix the sink")).toBe("status");
 		expect(title("  [/] Fix the sink")).toBe("status");
 	});

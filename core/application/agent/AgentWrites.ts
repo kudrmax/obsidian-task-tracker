@@ -115,6 +115,7 @@ const USE_INSTEAD: Readonly<Record<TypedStructure, string>> = {
 	time: "a time goes by --time (add) or time, never in the text",
 	repeat: "a repeat goes by repeat <ref> <rule>, never in the text",
 	fold: "folding goes by fold or unfold, never in the text",
+	decideLater: "putting a task off goes by decide-later, never in the text",
 	status: "a status goes by status, never in the text",
 	checkbox: "a checkbox line is a subtask: make it by subtasks (or first-step), never in a description",
 };

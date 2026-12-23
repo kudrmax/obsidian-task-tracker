@@ -3,9 +3,9 @@ import type { TaskCalendarSettings } from "../settings";
 
 /**
  * Structure a typed text would make in the tasks file: a project, a label of the label folder, a date, a time, a repeat,
- * the fold mark, a status, or (in a description) a checkbox line, which is a subtask.
+ * the fold mark, the Decide later mark, a status, or (in a description) a checkbox line, which is a subtask.
  */
-export type TypedStructure = "project" | "label" | "date" | "time" | "repeat" | "fold" | "status" | "checkbox";
+export type TypedStructure = "project" | "label" | "date" | "time" | "repeat" | "fold" | "decideLater" | "status" | "checkbox";
 
 /** A text as typed for a title (a task's or a step's) or for a description's lines. */
 export type TypedAs = "title" | "description";
@@ -34,5 +34,6 @@ export function typedStructure(text: string, settings: TaskCalendarSettings, as:
 	if ([settings.slotMarker, settings.alarmSlotMarker, settings.liveSlotMarker, settings.silentSlotMarker].some(has)) return "time";
 	if (has(settings.repeatMarker)) return "repeat";
 	if (has(settings.collapsedMarker)) return "fold";
+	if (has(settings.decideLaterMarker)) return "decideLater";
 	return null;
 }

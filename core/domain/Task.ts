@@ -77,6 +77,8 @@ export interface Task {
 	readonly projects: readonly string[];
 	/** Its subtasks are folded away on the screen: the marker on its line. Only a task with an open subtask keeps it. */
 	readonly collapsed: boolean;
+	/** The last interval, in days, of a task put off with Decide later; null for any other. */
+	readonly decideLater: number | null;
 	/** The day it was done or given up, written on its line when the plugin closed it; null while open or when never written. */
 	readonly closedOn: LocalDate | null;
 	/** Nested lines (deeper indent than the task), raw, in file order. They travel with the task. */
