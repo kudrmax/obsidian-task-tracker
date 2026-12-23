@@ -1,0 +1,202 @@
+# Decide later, and repeat on the whole task only
+
+Status: designed with Max on 2026-12-23 in a Jarvis conversation; he approved every rule below marked «Max» and asked
+for the spec, the build, the review and a tested release without checking anything in between. Plugin (phone and Mac)
+from the core once. `apple/` is not touched (Max did not ask for the app); the core must not break it.
+
+## Why
+
+Some tasks Max cannot decide about: «Итоги года записать, в стиле итогов года от твича» did not go, but he may still
+want it. Nothing can produce the decision now, and every move he has kills the chance the task gets done: closing it
+means it is never done; Backlog means the same, slower, because he has to go there himself; leaving it in Soon means
+tripping over it daily. The decision ripens by itself, with time and mood, and nobody knows when. The tool cannot speed
+it up; it can only, cheaply and repeatedly, bring the task back in front of him at different moments until one day he
+says «давай» or «нахер». The same move serves a task that is not relevant yet or needs rewriting and that he does not
+want to deal with now: a way to put the decision off so the task stops looming.
+
+Anti-goals (each was proposed and rejected by Max): one more place to store tasks (a shelf, Someday, an ideas list); a
+review ritual; buttons of its own on the returned task («Take», «Not today»); a counter or any new visual style on the
+card; asking why he cannot decide; a limit of one such task a day.
+
+While designing it Max learnt that a subtask can repeat on its own and that its copy detaches into Soon without its
+parent. He called it a bug: it was never meant. Repeat and Decide later are both properties of a whole task, and both
+are rebuilt on one rule in this iteration.
+
+## What Max sees
+
+### Decide later
+
+1. **One new action, «Decide later»**, in the task menu's When group, after Repeat. Tapping it opens a page built like
+   Pick a date: at the top one tile **Automatically**, under it the month calendar (today and past days grey and not
+   tappable). Nothing else is new on the screen: no new card style, no badge, no counter (Max).
+2. **Automatically** puts the task off by the next step of the ladder **3 → 7 → 14 days** with a random spread, so
+   tasks put off together come back on different days (Max):
+   - the step is the first of 3, 7, 14 greater than the task's last interval; a task never put off before takes 3;
+     after 14 it is always 14;
+   - the spread is a whole number of days, uniform in −j…+j, j = ⌈step ÷ 5⌉: 3 → 2…4 days, 7 → 5…9, 14 → 11…17;
+   - the days are counted from today (the plugin's day), not from the date the task stood on.
+3. **A day of the calendar** puts the task off to exactly that day. Its interval becomes the number of days from today
+   to that day, and the next Automatically goes on from it: picked 3 days ahead after two weeks → next auto is a week
+   (Max's case «the deadline is near, I need 3 days, not 14»); picked 5 → 7; picked a month → 14.
+4. **Where the task is meanwhile:** nowhere but its day (Max: «it lies in a date», not in Backlog, not in Soon). It is
+   not in the Soon column, as no dated task is. Search and By project show it as any dated task.
+5. **On its day** it stands in that day's list in a section of its own, **Decide later**, always the last one, under
+   every section of the day. The section looks like a plain section heading in the look of «No section» (muted, not a
+   button): it has no menu, cannot be renamed, moved or deleted, and is absent while it has no tasks. The same section
+   shows in a future day's list for the tasks put off to that day. The rest of the day's list is drawn exactly as if
+   these tasks did not exist (in particular no «No section» heading appears because of them).
+6. **The card there is an ordinary card** with the ordinary menu: Done, Won't do, labels, dates, drag. Not handled on
+   its day, it is there the next day too, like any task left undone, until Max gets to it (Max).
+7. **Putting it off again**: the same action from its menu. Sitting in the section for days changes nothing: only
+   the action changes the interval.
+8. **Leaving the state** is any ordinary placing of the task by Max: dragging the card out of the section into the
+   day's list or a section, onto the timeline, onto another day or column; Today, Tomorrow, Pick a date, a place tile,
+   Section (No section included) or Remove due date in the menu; Repeat; nesting it under another task. From then on
+   it is an ordinary task where he put it. Done, Won't do, Stop and Delete work as on any task.
+9. **Who can be put off:** an open task that does not repeat, with or without a date or a time (a time and its
+   reminder go, as with the date tiles). For a repeating task the action is absent. On a subtask the action puts off
+   the whole task, the top-most parent, with all its steps (Max); it is absent when that parent repeats. In the bulk
+   menu the action is offered when at least one of the selected can be put off; it writes each top-most parent once,
+   each with its own spread.
+10. **Nothing can be dropped into the section**: it is not a drop target, and a card cannot be reordered inside it.
+    Wherever «the end of the list» is meant (a new task, a drop at the end, the double click), it is the end of the
+    last real section, above Decide later.
+
+### Repeat
+
+11. **Repeat belongs to the whole task.** Repeat in a subtask's menu opens the page with the top-most parent's rule
+    and writes to that parent; it is offered on a subtask exactly when it is offered on that parent. In the bulk menu
+    the rule goes to each top-most parent once.
+12. **A copy never detaches.** Only a top-level task leaves a copy when done; its steps are reopened in the copy, as
+    today.
+13. **A repeating task nested under another task loses its rule**; the screen says «Repeat removed» once, and one Undo
+    brings back both the place and the rule. A task put off and then nested just loses the state, silently.
+14. **A new subtask cannot be given a repeat**: the quick entry's repeat button is absent while the line being entered
+    is a subtask.
+
+## The file
+
+- A new field, the marker `🤔` followed by a space and a positive whole number, the last interval in days:
+  `- [ ] Итоги года записать 🤔 7 🗂️ Жизнь 📅 2027-01-03`.
+- It is written right after the text, before the projects: an older reader (the iPhone app until it is reinstalled)
+  then sees it as part of the title and keeps every other field. A test pins this against the old phone bundle, as
+  `tests/phone/oldAppKeepsProjects.test.ts` does for projects.
+- The marker is a setting like the other markers. A `🤔` without a positive whole number stays text.
+- A task put off is an ordinary dated line in the Soon heading where dated tasks go (This week when Soon is split),
+  outside any section; on its day the existing rule brings it to Now.
+
+## The core (what the frontends get)
+
+### One rule for a field of the whole task
+
+Repeat and the Decide later marker are **whole-task fields**. Their validity is one predicate each, checked in one
+place, and normalization strips a field that fails it, leaving the task wherever the other rules put it:
+
+- repeat: the line is a top-level task (not a subtask at any depth);
+- marker: the line is an open top-level task with a due date, no time, no repeat, outside any named section.
+
+This is the whole of «broken states» (Max: not a pile of conditions, one priority rule that survives a forgotten case).
+The marker never decides **whether** a task is shown, only **in which section of its day** it is drawn; its place is
+decided by the rules that exist, which know nothing of it. So a write that forgets the marker, a half-applied move or a
+hand edit can at worst leave the task put off (visible in its day's last section) or plain (visible in its day): it can
+never vanish. The priority Max named falls out: a named section wins, no date wins, a time wins, a repeat wins, a
+parent wins — in each case the marker goes.
+
+- Stripping runs **before** `recurClosed`, so a closed subtask with a legacy repeat leaves no copy.
+- `pastDatesToToday` keeps the marker: a task not handled on its day stays put off, on today.
+- The copy of a repeat never carries the marker (a repeating task cannot have one).
+
+### Writes
+
+- `decideLater(refs, when)`, `when` = automatic or a day. For each top-most parent once: due date set, time and
+  reminder cleared, marker = the new interval, the line moved to the end of the unsectioned tasks of the dated Soon
+  list. One undo step for the call.
+- Leaving the state is **not** written operation by operation. Every write that places a task (list, section, date,
+  time, parent) or sets its repeat clears the marker in one shared spot of the write path; the predicate above is the
+  net under it. Only `decideLater` sets it. Moves the engine does as a pure reorder inside the day (a card dragged from
+  the section into the unsectioned part of the same day, Section → No section) must reach that spot too: they are
+  placings.
+- `setRepeat` on a subtask writes its top-most parent (the pattern of `TaskRules.holders` for projects). Nesting a
+  repeating task clears its repeat in the same write and the write's answer carries the notice text; the frontend
+  shows it as it shows the undo notice. No new port for notices.
+- Randomness comes through a new port (a number in [0, 1)), drawn before the operation runs, as operations may be
+  retried; the phone door, the agent program, the stand and the tests each supply it.
+
+### Reads
+
+- The day's list (`columnView` / `listView` for the day column, today and a future day) ends with a synthetic group for
+  the put-off tasks of that day: its own identity (not its name), `menu: null`, `reorder: false`, a ready title
+  «Decide later», absent when empty. Its tasks are left out of the other groups, and the headers of the others are
+  computed as if these tasks did not exist. A real section a user named «Decide later» stays a real section and never
+  collides with it. A move or a new task addressed to the synthetic group is refused cleanly, never an error thrown
+  at the user.
+- `TaskItem`: whether the task is put off (for the agent and for the frontends' own needs), `can.decideLater`, and in
+  the action table one new action `decideLater` in the When group with its conditions per place (task menu, bulk menu;
+  absent in the quick entry field and wherever Repeat's page is absent for a reason that applies). It goes into the
+  new layout only, never into the legacy `moves` list the Swift app reads (an unknown id there draws a second
+  «Pick a Date…»).
+- The Decide later page model: the Automatically tile and the first pickable day (tomorrow).
+- Sync conflicts compare the marker as an aspect of its own.
+
+### The agent program and the skills
+
+- Reads: a task answers whether it is put off and its interval; a day's answer has the section. The word for agents
+  is `decide later` (not «deferred»/«Отложено», which Jarvis's memory already uses for a result he holds).
+- Writes: `decide-later <ref> [<date>]` (no date = automatic); `repeat` on a step writes the parent and says so in its
+  answer (an effect naming the task that changed, never an empty `changed`).
+- A task put off is not «carried over»: the history's rolled days and the review's postponements do not count days
+  spent in the Decide later section, nor the deferral itself.
+- `docs/plugin/agents.md`, `skills/tasks/skills/obsidian-task-calendar/SKILL.md` and the program's help get the new
+  command and the new repeat rule («a step repeats too» goes). `skills/tasks/skills/jarvis/program.md` gets two lines:
+  what a task in Decide later is (Max put the decision off on purpose: never a pick, a lead, «drags» or a candidate
+  for Won't do because it sits there), and that Jarvis may put a task off only on Max's word, as any move.
+
+### The iPhone app
+
+Untouched. It must keep working on the new core once reinstalled: the Swift tests (`npm run test:apple`) pass, the
+section reaches it through `columnView` as a group it can draw, the action simply does not appear in its menu.
+Offering the action in the app is a separate task for when Max asks.
+
+## Documentation
+
+`docs/plugin/` in the same branch: `file.md` (the field, the rules the plugin applies itself, Repeat), `tasks.md`
+(the action, the page, Repeat on a subtask, bulk), `screen.md` (the section), `settings.md` (the marker), `app.md`
+(a subtask no longer repeats), `README.md` (how a day goes: what to do with a task you cannot decide about).
+
+## Checks before the release
+
+- Unit: the line (round trip, position, old reader), the ladder and the spread (bounds, each rung, a picked day),
+  both predicates and every way a field becomes invalid, each way out of the state through the one clearing spot,
+  the synthetic group (last, absent when empty, headers of the others unchanged, future day, a real section of the
+  same name), end-of-list targets, repeat on a subtask → parent, nesting a repeating task with one undo, bulk.
+- Agent: the command, the reads, the repeat answer, history not counting a put-off task.
+- e2e (desktop and phone, dark and light): put off from the menu both ways; the section on its day; drag out; put off
+  again; repeat from a subtask.
+- By eye in the test Obsidian, both platforms and both themes: the page, the section today and on a future day, a
+  card dragged out of it.
+
+## Not in scope
+
+A list of everything put off; a badge or count on the card; expiry dates; the action in the iPhone app; migrating
+subtask repeats (Max's file has none, checked 2026-12-23: a legacy one is stripped by the predicate).
+
+## Decisions
+
+1. **Max:** the problem and the conclusion in «Why»; the ladder 3 → 7 → 14 with 14 as the ceiling; the spread; no
+   limit a day; the task lies in its date; the last, non-renamable section with no design of its own; no buttons of
+   its own; ordinary card and menu; carried to the next day when not handled; Automatically and Pick a date; no list
+   of everything put off; no counter on the card; whole task only, a subtask acts on the top-most parent; repeating
+   tasks are not put off; repeat rebuilt the same way now; a task may get a parent after the field was set; broken
+   states by one priority rule.
+2. **Lead:** the last interval is stored, not a count: it makes a picked day and «shorter now» one rule.
+3. **Lead:** spread j = ⌈step ÷ 5⌉ (Max gave ±1, ±2, ±3 for 3, 7, 14 and asked for a formula); the stored interval is
+   the step without the spread; a picked day has no spread.
+4. **Lead:** a repeating task nested under a parent loses its rule with a notice and one undo. Max was offered three
+   ways (lose it; lift it to the parent; keep it asleep) and went on to the build without choosing; this is the one
+   without surprises and it matches what happens to the marker.
+5. **Lead:** the marker is `🤔`, written right after the text for old readers; configurable like the others.
+6. **Lead:** the section's title is «Decide later», the action's too; the section is not a drop target and has no
+   reorder; end-of-list means the last real section.
+7. **Lead:** a task with a time can be put off and loses the time; a new subtask is not offered a repeat.
+8. **Lead:** By project and search show a put-off task as any dated task, with no section of their own.
+9. **Lead:** a put-off task does not count as carried over in the agent's history and review.
