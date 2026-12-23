@@ -49,7 +49,7 @@ export default {
 		await back();
 		await back();
 		const under = await t.cdp.eval("window.__tcUnderStop()");
-		const columns = (await t.oracle.columns()).filter((title) => title !== "" && title !== "Backlog");
+		const columns = (await t.oracle.columns()).filter((title) => title !== "");
 		t.expect(columns[0] === "Inbox", `two swipes back from the calendar: Inbox, ${JSON.stringify(columns)}`);
 		const crossed = under.filter((px) => px > 1).length;
 		t.expect(crossed === 0, `no title is drawn under the folder button, not even while the strip carries it: ${crossed} of ${under.length} frames`);

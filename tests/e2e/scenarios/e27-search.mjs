@@ -30,11 +30,7 @@ export default {
 		};
 		const searchOpen = () => t.cdp.eval(`!!document.querySelector(".tc-search.is-shown")`);
 		const found = () => t.cdp.eval(`[...document.querySelectorAll(".tc-search .tc-search-results .tc-list-item > *, .tc-search .tc-search-results > .tc-search-empty")].map((e) => e.classList.contains("tc-group-head") ? "## " + e.textContent.trim() : e.querySelector(".tc-card-title")?.textContent ?? e.textContent.trim())`);
-		/**
-		 * The columns in sight, Backlog left out: it is drawn under Inbox in Inbox's own column, and its title stands left of
-		 * Inbox's (Inbox's carries the projects' folder), so the oracle's left-to-right order would put it first (#72).
-		 */
-		const columns = async () => (await t.oracle.columns()).filter((title) => title !== "Backlog");
+		const columns = () => t.oracle.columns();
 		const ringed = () => t.cdp.eval(`[...document.querySelectorAll(".task-calendar .tc-card.is-found, .task-calendar .tc-block-card.is-found")].map((e) => e.querySelector(".tc-card-title").textContent)`);
 
 		if (item === "more") {
