@@ -583,13 +583,11 @@
 
   // core/domain/Project.ts
   var PROJECT_MARKER = "🗂️";
+  var PROJECT_MARK = "\\u{1F5C2}\\u{FE0F}?";
   var MARK_RE = /(^|\s+)\u{1F5C2}\u{FE0F}?(?=\s|$)/gu;
   var LINK_RE = /^\s+\[\[([^[\]|#]+?)(?:#[^[\]|]*)?(?:\|[^[\]]*)?\]\](?=\s|$)/u;
-  function escapeRegExp2(s) {
-    return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  }
   function stopsRe(stops) {
-    const words = ["🗂️?", ...stops.filter((s) => s !== "").map(escapeRegExp2)];
+    const words = [PROJECT_MARK, ...stops];
     return new RegExp(`\\s+(?:(?:${words.join("|")})(?=\\s|$)|#\\S)`, "u");
   }
   var stopCache = /* @__PURE__ */ new Map();
@@ -646,10 +644,10 @@
   }
   var DEFAULT_STOPS = ["📅", "⏰", "🚨", "📌", "🔕", "🔁", "📁"];
   function cleanProjectName(typed2, stops = DEFAULT_STOPS) {
-    const marks = stops.filter((m) => m !== "").map(escapeRegExp2);
-    const fields = marks.length === 0 ? null : new RegExp(`(^|\\s)(?:${marks.join("|")})(?=\\s|$)`, "gu");
-    const name = (fields ? typed2.replace(fields, "$1") : typed2).replace(/[\u{1F5C2}\u{1F5C3}]\u{FE0F}?/gu, " ").replace(/[[\]]/g, "").replace(/(^|\s)#(?=\S)/g, "$1").replace(/\s+/g, " ").trim();
-    return name === "" ? null : name;
+    const fields = new RegExp(`(^|\\s)(?:${stops.join("|")})(?=\\s|$)`, "gu");
+    const name = typed2.replace(fields, "$1").replace(/[\u{1F5C2}\u{1F5C3}]\u{FE0F}?/gu, " ").replace(/[[\]]/g, "").replace(/(^|\s)#(?=\S)/g, "$1").replace(/\s+/g, " ").trim();
+    if (name === "") return null;
+    return name === typed2 ? name : cleanProjectName(name, stops);
   }
   function projectKey(name) {
     return name.normalize("NFC").toLowerCase();
@@ -670,14 +668,14 @@
   var LINE_RE = /^([ \t]*)([-*+])[ \t]+\[(.)\][ \t]+(.*)$/;
   var DATE = "(\\d{4}-\\d{2}-\\d{2})";
   var TIME = "(\\d{2}:\\d{2})";
-  var POSITIVE_WHOLE = "([1-9]\\d*)";
+  var POSITIVE_WHOLE = "[1-9]\\d{0,14}";
   function statusOf(char) {
     for (const status of Object.keys(STATUS_CHARS)) {
       if (STATUS_CHARS[status] === char) return status;
     }
     return "todo";
   }
-  function escapeRegExp3(s) {
+  function escapeRegExp2(s) {
     return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
   function slotMarkers(markers) {
@@ -694,12 +692,12 @@
   var FieldSlicer = class {
     constructor(markers) {
       this.kinds = slotMarkers(markers);
-      const alternatives = [...this.kinds.keys()].map(escapeRegExp3).join("|");
+      const alternatives = [...this.kinds.keys()].map(escapeRegExp2).join("|");
       this.slotRe = new RegExp(`(?:^|\\s+)(${alternatives})\\s+${DATE}\\s+${TIME}(?:-${TIME})?$`);
-      this.dueRe = new RegExp(`(?:^|\\s+)${escapeRegExp3(markers.dueDate)}\\s+${DATE}$`);
-      this.repeatRe = markers.repeat ? new RegExp(`(?:^|\\s+)${escapeRegExp3(markers.repeat)}\\s+(.+?)$`) : null;
-      this.collapsedRe = markers.collapsed ? new RegExp(`(?:^|\\s+)${escapeRegExp3(markers.collapsed)}$`) : null;
-      this.decideLaterRe = markers.decideLater ? new RegExp(`(?:^|\\s+)${escapeRegExp3(markers.decideLater)}\\s+${POSITIVE_WHOLE}$`) : null;
+      this.dueRe = new RegExp(`(?:^|\\s+)${escapeRegExp2(markers.dueDate)}\\s+${DATE}$`);
+      this.repeatRe = markers.repeat ? new RegExp(`(?:^|\\s+)${escapeRegExp2(markers.repeat)}\\s+(.+?)$`) : null;
+      this.collapsedRe = markers.collapsed ? new RegExp(`(?:^|\\s+)${escapeRegExp2(markers.collapsed)}$`) : null;
+      this.decideLaterRe = markers.decideLater ? new RegExp(`(?:^|\\s+)${escapeRegExp2(markers.decideLater)}\\s+(${POSITIVE_WHOLE})$`) : null;
     }
     /**
      * The fields at the end of a line's body. A rule of every few units written without `from` counts from the line's own
@@ -754,9 +752,7 @@
         }
         const decideLaterMatch = decideLater2 === null ? this.decideLaterRe?.exec(text) ?? null : null;
         if (decideLaterMatch) {
-          const interval = Number(decideLaterMatch[1]);
-          if (!Number.isSafeInteger(interval)) break;
-          decideLater2 = interval;
+          decideLater2 = Number(decideLaterMatch[1]);
           text = text.slice(0, decideLaterMatch.index);
           continue;
         }
@@ -822,8 +818,18 @@
       task: { status: statusOf(statusChar), statusChar, ...fields, labels: tagged.labels, projects: named.projects, children: [] }
     };
   }
+  var stopsOf = /* @__PURE__ */ new WeakMap();
   function fieldStops(markers) {
-    return [markers.dueDate, markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.repeat ?? "", markers.collapsed ?? "", markers.decideLater ?? "", CLOSED_MARKS.done, CLOSED_MARKS.cancelled];
+    let stops = stopsOf.get(markers);
+    if (!stops) stopsOf.set(markers, stops = stopPatterns(markers));
+    return stops;
+  }
+  function stopPatterns(markers) {
+    const marks = [markers.dueDate, markers.slot, markers.alarmSlot, markers.liveSlot, markers.silentSlot, markers.repeat, markers.collapsed, CLOSED_MARKS.done, CLOSED_MARKS.cancelled].flatMap((mark2) => mark2 ? [escapeRegExp2(mark2)] : []);
+    if (!markers.decideLater) return marks;
+    const mark = escapeRegExp2(markers.decideLater);
+    const next = `(?:(?:${[PROJECT_MARK, ...marks, mark].join("|")})(?=\\s|$)|#\\S)`;
+    return [...marks, `${mark}(?=\\s+${POSITIVE_WHOLE}(?:\\s*$|\\s+${next}))`];
   }
   function formatTaskLine(parsed, markers) {
     const { indent, bullet, task } = parsed;

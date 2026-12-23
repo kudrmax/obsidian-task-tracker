@@ -1,18 +1,17 @@
 /** The mark before each of a task's projects: `🗂️ Дружба`. */
 export const PROJECT_MARKER = "🗂️";
 
+/** The mark as a pattern, with or without its variation selector. */
+export const PROJECT_MARK = "\\u{1F5C2}\\u{FE0F}?";
+
 /** The mark as a word of a line, with or without its variation selector. */
 const MARK_RE = /(^|\s+)\u{1F5C2}\u{FE0F}?(?=\s|$)/gu;
 /** The old field, `🗂️ [[Note]]`: the link right after the mark. */
 const LINK_RE = /^\s+\[\[([^[\]|#]+?)(?:#[^[\]|]*)?(?:\|[^[\]]*)?\]\](?=\s|$)/u;
 
-function escapeRegExp(s: string): string {
-	return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/** Where a name ends: the next project's mark, a tag, or another field's mark (`stops`), each a word of its own. */
+/** Where a name ends: the next project's mark, a tag, or another field's mark (`stops`, patterns), each a word of its own. */
 function stopsRe(stops: readonly string[]): RegExp {
-	const words = ["\u{1F5C2}\u{FE0F}?", ...stops.filter((s) => s !== "").map(escapeRegExp)];
+	const words = [PROJECT_MARK, ...stops];
 	return new RegExp(`\\s+(?:(?:${words.join("|")})(?=\\s|$)|#\\S)`, "u");
 }
 
@@ -87,19 +86,20 @@ const DEFAULT_STOPS: readonly string[] = ["📅", "⏰", "🚨", "📌", "🔕",
 
 /**
  * A project's name as typed, the way it can be written: on one line, its spaces single, without brackets (a name is never
- * a link), the project's mark, the folder's mark (`🗃️`), or a field's mark standing as a word (`stops`: the settings' marks, as the line is read
+ * a link), the project's mark, the folder's mark (`🗃️`), or a field's mark standing as a word (`stops`: the settings' marks as patterns, as the line is read
  * by them); null for a name of nothing.
  */
 export function cleanProjectName(typed: string, stops: readonly string[] = DEFAULT_STOPS): string | null {
-	const marks = stops.filter((m) => m !== "").map(escapeRegExp);
-	const fields = marks.length === 0 ? null : new RegExp(`(^|\\s)(?:${marks.join("|")})(?=\\s|$)`, "gu");
-	const name = (fields ? typed.replace(fields, "$1") : typed)
+	const fields = new RegExp(`(^|\\s)(?:${stops.join("|")})(?=\\s|$)`, "gu");
+	const name = typed
+		.replace(fields, "$1")
 		.replace(/[\u{1F5C2}\u{1F5C3}]\u{FE0F}?/gu, " ")
 		.replace(/[[\]]/g, "")
 		.replace(/(^|\s)#(?=\S)/g, "$1")
 		.replace(/\s+/g, " ")
 		.trim();
-	return name === "" ? null : name;
+	if (name === "") return null;
+	return name === typed ? name : cleanProjectName(name, stops);
 }
 
 /** What makes two projects one: their names, case and Unicode composition aside. */

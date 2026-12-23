@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatTaskLine, type Markers, parseTaskLine } from "../../core/domain/TaskLine";
+import { cleanProjectName } from "../../core/domain/Project";
+import { fieldStops, formatTaskLine, type Markers, parseTaskLine } from "../../core/domain/TaskLine";
 import { TaskDocument } from "../../core/domain/TaskDocument";
 
 const M: Markers = { dueDate: "📅", slot: "⏰", repeat: "🔁", collapsed: "📁", decideLater: "🤔", labelTag: "label", labels: ["Важное"] };
@@ -27,6 +28,19 @@ describe("the Decide later marker on a line", () => {
 		const line = "- [ ] Trip 🤔 7 🗂️ Жизнь #label/Важное 📁 📅 2027-01-03";
 		expect(formatTaskLine(parseTaskLine(line, M)!, M)).toBe(line);
 		expect(formatTaskLine(parseTaskLine("- [ ] Trip 📅 2027-01-03 🤔 7 #label/Важное 📁 🗂️ Жизнь", M)!, M)).toBe(line);
+	});
+
+	it.each(["Идеи 🤔", "Идеи 🤔 0", "Идеи 🤔 007", "🤔", "Идеи 🤔 7 лет", "Идеи 🤔 99999999999999999999"])("a project named «%s» is that project, and a field may follow it", (name) => {
+		const line = `- [ ] A 🗂️ ${name} 📅 2026-12-23`;
+		expect(read(line)).toMatchObject({ text: "A", projects: [name], decideLater: null, dueDate: "2026-12-23" });
+		expect(formatTaskLine(parseTaskLine(line, M)!, M)).toBe(line);
+		for (const field of ["🤔 7", "🤔 7 📅 2026-12-23", "🤔 7 #label/Важное", "🤔 7 🗂️ Дом"]) expect(read(`- [ ] A 🗂️ ${name} ${field}`)).toMatchObject({ text: "A", decideLater: 7, projects: expect.arrayContaining([name]) });
+	});
+
+	it("a project's name as typed keeps a 🤔 that is no field, and never makes one", () => {
+		const clean = (typed: string) => cleanProjectName(typed, fieldStops(M));
+		for (const name of ["Идеи 🤔", "🤔", "Идеи 🤔 0", "Идеи 🤔 7 лет"]) expect(clean(name)).toBe(name);
+		for (const typed of ["Идеи 🤔 7", "Идеи 🤔 🤔 7", "Идеи 🤔 [7]", "Идеи 🤔 📅 7"]) expect(read(`- [ ] A 🗂️ ${clean(typed)}`)).toMatchObject({ text: "A", projects: [clean(typed)], decideLater: null });
 	});
 
 	it("follows a custom marker", () => {

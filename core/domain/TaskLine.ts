@@ -1,7 +1,7 @@
 import { Repeat } from "./Repeat";
 import { isValidLocalDate, MINUTES_PER_DAY, minutesToHHMM, parseHHMM } from "./LocalDate";
 import { labelsOfText, labelTags } from "./Label";
-import { projectFields, projectsOfText } from "./Project";
+import { PROJECT_MARK, projectFields, projectsOfText } from "./Project";
 
 import { DEFAULT_REMINDER, isOpen, STATUS_CHARS, type ReminderKind, type Slot, type Task, type TaskStatus } from "./Task";
 
@@ -39,7 +39,8 @@ const CLOSED_RE = new RegExp(`(?:^|\\s+)(?:${CLOSED_MARKS.done}|${CLOSED_MARKS.c
 const LINE_RE = /^([ \t]*)([-*+])[ \t]+\[(.)\][ \t]+(.*)$/;
 const DATE = "(\\d{4}-\\d{2}-\\d{2})";
 const TIME = "(\\d{2}:\\d{2})";
-const POSITIVE_WHOLE = "([1-9]\\d*)";
+/** Fifteen digits at most: every such number is a safe integer. */
+const POSITIVE_WHOLE = "[1-9]\\d{0,14}";
 
 export function statusOf(char: string): TaskStatus {
 	for (const status of Object.keys(STATUS_CHARS) as TaskStatus[]) {
@@ -83,7 +84,7 @@ class FieldSlicer {
 		this.dueRe = new RegExp(`(?:^|\\s+)${escapeRegExp(markers.dueDate)}\\s+${DATE}$`);
 		this.repeatRe = markers.repeat ? new RegExp(`(?:^|\\s+)${escapeRegExp(markers.repeat)}\\s+(.+?)$`) : null;
 		this.collapsedRe = markers.collapsed ? new RegExp(`(?:^|\\s+)${escapeRegExp(markers.collapsed)}$`) : null;
-		this.decideLaterRe = markers.decideLater ? new RegExp(`(?:^|\\s+)${escapeRegExp(markers.decideLater)}\\s+${POSITIVE_WHOLE}$`) : null;
+		this.decideLaterRe = markers.decideLater ? new RegExp(`(?:^|\\s+)${escapeRegExp(markers.decideLater)}\\s+(${POSITIVE_WHOLE})$`) : null;
 	}
 
 	/**
@@ -140,9 +141,7 @@ class FieldSlicer {
 			}
 			const decideLaterMatch: RegExpExecArray | null = decideLater === null ? (this.decideLaterRe?.exec(text) ?? null) : null;
 			if (decideLaterMatch) {
-				const interval: number = Number(decideLaterMatch[1]);
-				if (!Number.isSafeInteger(interval)) break;
-				decideLater = interval;
+				decideLater = Number(decideLaterMatch[1]);
 				text = text.slice(0, decideLaterMatch.index);
 				continue;
 			}
@@ -221,9 +220,21 @@ function readTaskLine(line: string, markers: Markers): ParsedTaskLine | null {
 	};
 }
 
-/** The marks of the fields a project's name runs up to. */
+const stopsOf = new WeakMap<Markers, readonly string[]>();
+
+/** The marks of the fields a project's name runs up to, as patterns: Decide later's only where it is a field. */
 export function fieldStops(markers: Markers): readonly string[] {
-	return [markers.dueDate, markers.slot, markers.alarmSlot ?? "", markers.liveSlot ?? "", markers.silentSlot ?? "", markers.repeat ?? "", markers.collapsed ?? "", markers.decideLater ?? "", CLOSED_MARKS.done, CLOSED_MARKS.cancelled];
+	let stops = stopsOf.get(markers);
+	if (!stops) stopsOf.set(markers, (stops = stopPatterns(markers)));
+	return stops;
+}
+
+function stopPatterns(markers: Markers): readonly string[] {
+	const marks = [markers.dueDate, markers.slot, markers.alarmSlot, markers.liveSlot, markers.silentSlot, markers.repeat, markers.collapsed, CLOSED_MARKS.done, CLOSED_MARKS.cancelled].flatMap((mark) => (mark ? [escapeRegExp(mark)] : []));
+	if (!markers.decideLater) return marks;
+	const mark = escapeRegExp(markers.decideLater);
+	const next = `(?:(?:${[PROJECT_MARK, ...marks, mark].join("|")})(?=\\s|$)|#\\S)`;
+	return [...marks, `${mark}(?=\\s+${POSITIVE_WHOLE}(?:\\s*$|\\s+${next}))`];
 }
 
 /**
