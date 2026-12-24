@@ -31,11 +31,14 @@ node tests/jarvis/fixture.mjs /tmp/jarvis-<n> [--scenario <n>]   # prints the va
   action), «Разобрать балкон», «Поменять шины на зимние», «Повесить полку в коридоре», «Забронировать жильё в Казани»,
   «Составить список вещей в поездку». This week: «Записаться к стоматологу онлайн», «Посмотреть видео про растяжку
   спины», «Купить уплотнитель для двери», «Выбрать подарок коллеге на проводы», «Скачать подкаст в дорогу», «Забрать
-  посылку на почте» (tomorrow). Inbox: «Идея: собрать плейлист для пробежек», «Страховка». Backlog: «Научиться печь
-  хлеб», «Выучить пару аккордов на укулеле», «Разобрать фотографии с лета». Done: «Купить лампу».
+  посылку на почте» (tomorrow). Inbox: «Идея: собрать плейлист для пробежек», «Страховка». Backlog: «Научиться печь хлеб», «Выучить пару аккордов на укулеле», «Разобрать фотографии с лета», three that
+  fit what memory says he enjoys or cares about («Позвать друзей на настолки», «Попробовать рецепт рамена дома»,
+  «Сходить в разговорный клуб испанского») and four with no link to it («Разобрать антресоль», «Продать старый
+  велосипед», «Оцифровать бумажные документы», «Посмотреть курс по фотографии»). Done: «Купить лампу».
 - **The history:** the tasks file is backed up in the vault's git on 2026-11-19, 11-29, 12-06 and 12-08 (newer tasks
   appear later, «Купить лампу» is closed between 11-29 and 12-06, Today's tasks are carried over), so `history`,
-  `done` and `--history` answer.
+  `done` and `--history` answer. «Позвать друзей на настолки» lay in This week on 11-19, in This month on 11-29 and in
+  Backlog from 12-06 (a task sliding away); «Записаться к стоматологу онлайн» has lain in This week since 11-19.
 - **Memory** in the skill's format (`skills/tasks/skills/jarvis/memory.md`): `profile.md` (wants to swim again, twice a week, with
   no task for it; Spanish without hurry; board games, podcasts, cooking; hard things in the daytime out of home, light
   ones at home in the evening; the calendar holds only meetings and reminders; short talk), `now.md` (a busy week at
