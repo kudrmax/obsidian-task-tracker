@@ -1617,14 +1617,14 @@ export interface TaskService {
 	/** The Projects screen's list the same way: the task's row (and card) folded, the rows of its subtasks left out; `view` itself when it is not on it. */
 	firstStepProjects(view: ProjectsView, key: TaskKey, under?: boolean): ProjectsView;
 	/**
-	 * The task sheet on an existing task: new text and placement in one write. The slot stays. A placement equal to the
-	 * task's current one leaves its position in the file alone; a different one moves it as `create` would place it.
-	 * Inbox takes the slot away too. A subtask stays where it is: a different placement only sets its due date, as for
+	 * The task sheet on an existing task: new text and placement in one write. A placement equal to the
+	 * task's current one leaves its position in the file and its slot alone; a different one moves it as `create` would place it.
+	 * Another placement takes the slot away. A subtask stays where it is: a different placement only sets its due date, as for
 	 * `createSubtask`. A blank text writes nothing. The task as it now stands, its key fresh;
 	 * null when nothing was written.
 	 */
 	edit(key: TaskKey, draft: TaskDraft): Promise<TaskItem | null>;
-	/** The placement the sheet shows for a task: `now` when it is due today, `date` when it has another due date, else its section (a subtask's is its task's). */
+	/** The placement the sheet shows for a task: by its slot's day, without a slot by its due date: `now` for today, `date` for another day; else its section (a subtask's is its task's). */
 	placementOf(item: TaskItem): Placement;
 	/** What the day column stands for on `date`: today is Now with its sections, a later day Soon with that day, a past day Now with that day and no sections. */
 	dayColumn(date: LocalDate): DayColumn;
@@ -1673,6 +1673,7 @@ export interface TaskService {
 	/** The day a placement puts a task on: today for `now`, its day for `date`, none for a list. */
 	dayOfPlacement(placement: Placement): LocalDate | null;
 
+	/** The status as given; a task opened out of Done goes to the end of Inbox, and from there by its date. */
 	setStatus(key: TaskKey, status: TaskStatus): Promise<void>;
 	/** The circle of a task: an open one, by its status in the file, is ticked done; a done or given-up one is open again. */
 	toggleDone(key: TaskKey): Promise<void>;
@@ -1854,7 +1855,8 @@ export interface TaskService {
 	removeDue(keys: readonly TaskKey[]): Promise<void>;
 	/**
 	 * A list tile of Pick a date's page (`TaskMenuModel.places`): each task that may be put off, of the top level, goes
-	 * there as it is, its marks kept: to the end of Inbox, Backlog or Soon, or Now. One write.
+	 * there, its marks kept and its time gone: to the end of Inbox, Backlog or Soon, or Now. One already there stays as it is (Now: one on
+	 * today's calendar). One write.
 	 */
 	sendTo(keys: readonly TaskKey[], placement: Placement): Promise<void>;
 	/**
