@@ -3,6 +3,7 @@ import { originOf, type ScreenView, type TaskItem } from "../../core/application
 import { DayServiceImpl } from "../../core/application/DayServiceImpl";
 import { memoryProjectsScreen, type Clock, type Ticker } from "../../core/application/ports";
 import { SettingsServiceImpl } from "../../core/application/SettingsServiceImpl";
+import { UndoHistory } from "../../core/application/UndoHistory";
 import { TaskServiceImpl } from "../../core/application/TaskServiceImpl";
 import { DEFAULT_SETTINGS, type TaskCalendarSettings } from "../../core/settings";
 import { FakeSettingsStore } from "../fakes/FakeSettingsStore";
@@ -176,6 +177,51 @@ describe("a part renamed in the settings", () => {
 		const back = await tasks.screen(T);
 		expect(titles(back.soonNear)).toEqual(["Reply to Vanya", "Call mom"]);
 		expect(titles(back.soonFar)).toEqual(["Start the blog", "Think about events"]);
+	});
+
+	const TWINS = ["## Now", "", "## Soon", "", "### This month", "- [ ] M1", "#### Work", "- [ ] M2 📅 2026-12-02", "### This week", "- [ ] W1", "#### Work", "- [ ] W2 📅 2026-12-02", "- [ ] W3", "", "## Backlog", "", "## Inbox", "", "## Done", ""].join("\n");
+
+	it("moves nothing, whichever part stands first in the file, though a screen reads the file as it changes (#193)", async () => {
+		const { tasks, store, settings } = service({ soonSplit: true }, TWINS);
+		const reads: Promise<unknown>[] = [];
+		tasks.onChange(() => reads.push(tasks.reader()));
+		const svc = new SettingsServiceImpl(settings, tasks);
+		for (const [key, name] of [["soonFar", "Месяц"], ["soonNear", "Неделя"], ["soon", "Скоро"]] as const) {
+			await svc.setSection(key, name);
+			await Promise.all(reads);
+		}
+		expect(store.text).toBe(TWINS.replace("This month", "Месяц").replace("This week", "Неделя").replace("## Soon", "## Скоро"));
+	});
+
+	it("is no step of undo: Undo takes back the change before it, and the old name typed again gives the file back", async () => {
+		const store = new InMemoryTaskFileStore(TWINS);
+		const settings = new FakeSettingsStore({ ...DEFAULT_SETTINGS, soonSplit: true });
+		const history = new UndoHistory(store);
+		const tasks = new TaskServiceImpl(store, settings, clock, history, undefined, memoryProjectsScreen({ subprojects: true }), undefined, true);
+		const svc = new SettingsServiceImpl(settings, tasks);
+		await tasks.createInPlace("New", { kind: "list", list: "soonFar", group: null, before: null });
+		await svc.setSection("soonFar", "Месяц");
+		await svc.setSection("backlog", "Потом");
+		expect(await history.undo()).toBe("done");
+		expect(store.text).toBe(TWINS.replace("This month", "Месяц").replace("## Backlog", "## Потом"));
+		await svc.setSection("soonFar", "This month");
+		await svc.setSection("backlog", "Backlog");
+		expect(store.text).toBe(TWINS);
+	});
+
+	it("a section renamed or removed in a later day's column is so in both parts whose tasks the day shows; in This week's, there alone (#194)", async () => {
+		const day = "2026-12-02";
+		const { tasks, store } = service({ soonSplit: true }, TWINS);
+		expect(await tasks.renameGroup("soonNear", "Work", "Job", day)).toBe(true);
+		expect(store.text).toBe(TWINS.replaceAll("#### Work", "#### Job"));
+		await tasks.removeGroup("soonNear", "Job", day);
+		expect(store.text).not.toContain("####");
+		const week = service({ soonSplit: true }, TWINS);
+		await week.tasks.renameGroup("soonNear", "Work", "Job");
+		expect(week.store.text).toContain("### This month\n- [ ] M1\n#### Work\n");
+		const other = service({ soonSplit: true }, TWINS.replace("M2 📅 2026-12-02", "M2 📅 2026-12-03"));
+		await other.tasks.renameGroup("soonNear", "Work", "Job", day);
+		expect(other.store.text).toContain("### This month\n- [ ] M1\n#### Work\n");
 	});
 });
 

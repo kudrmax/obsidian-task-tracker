@@ -11,7 +11,7 @@ describe("the screen's keys wait for what stands over it (docs/plugin/screen.md 
 		const { port } = await standPort(NOW);
 		const store = createScreenStore(port);
 		expect(takesKeys(store.getState())).toBe(true);
-		const over = [{ layers: [{ kind: "project", asking: false }] }, { renamingProject: true }, { treeName: { gap: 0, shift: 0, depth: 0 } }, { layers: [{ kind: "full", ids: ["t1"], task: {}, notesFocus: 0 }] }];
+		const over = [{ layers: [{ kind: "project", asking: false }] }, { renamingProject: true }, { treeName: { gap: 0, shift: 0, depth: 0 } }, { layers: [{ kind: "full", ids: ["t1"], stood: [""], task: {}, notesFocus: 0 }] }];
 		for (const state of over) {
 			store.setState(state as never);
 			expect(takesKeys(store.getState())).toBe(false);

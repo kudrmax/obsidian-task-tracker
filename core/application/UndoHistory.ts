@@ -50,6 +50,11 @@ export class UndoHistory implements UndoService {
 		if (this.steps.record(before, after, ids)) this.emit();
 	}
 
+	/** The file's headings renamed with their names in the settings, no step: the steps kept follow them. */
+	renamed(before: string, after: string): void {
+		this.steps.renamed(before, after);
+	}
+
 	/**
 	 * The changes `work` makes, one step to take back: an action made of several writes (Best task's label moved). Only
 	 * writes that follow each other join: a change from outside in between (by hand, Sync) closes the step so far, and the

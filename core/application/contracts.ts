@@ -662,6 +662,13 @@ export interface ScreenReader {
 	 * issue #100). None for no such task or one of no parent.
 	 */
 	notesAbove(id: string): readonly TaskNotesAbove[];
+	/**
+	 * Where the task `id` stands, as one word to compare: open or closed, its list, and the day and Decide later of the
+	 * whole task it belongs to. A full screen opened on it closes once the word changes: the task was done, given up, put
+	 * off or moved (F248, issue #197). Nothing else changes it: a name, a label, a note, a project, In progress, a new day
+	 * a task of today is carried over to. Null for no such task.
+	 */
+	placeOf(id: string): string | null;
 	/** `TaskService.stretch` of the task `id`; null for no such task or one off the timeline. */
 	stretch(id: string, day: LocalDate, edge: ResizeEdge, minute: number): StretchSpan | null;
 	/** `TaskService.resizedSlot` of the task `id`; null for no such task, one off the timeline, or a time that stays. */
@@ -2015,11 +2022,12 @@ export interface TaskService {
 	groupPreview(list: GroupedList, group: GroupName, place: GroupPlace, day: LocalDate, filter?: ProjectsNodeId | null): Promise<ScreenView>;
 	/**
 	 * The name as typed, trimmed: a blank one or the section's own writes nothing; a name the list has merges the two; the No
-	 * section name hands the tasks to it. Resolves true when it wrote.
+	 * section name hands the tasks to it. Resolves true when it wrote. `day`, the later day whose column names it: with Soon
+	 * split that column shows the sections of one name in both parts as one, and both are renamed.
 	 */
-	renameGroup(list: GroupedList, group: string, name: string): Promise<boolean>;
-	/** The heading goes; its tasks, in order, join the end of No section. */
-	removeGroup(list: GroupedList, group: string): Promise<void>;
+	renameGroup(list: GroupedList, group: string, name: string, day?: LocalDate): Promise<boolean>;
+	/** The heading goes; its tasks, in order, join the end of No section; `day` as `renameGroup`. */
+	removeGroup(list: GroupedList, group: string, day?: LocalDate): Promise<void>;
 	/**
 	 * The field switched to a section, Enter (empty sections spec §4). `#### name` goes where the field stands: the tasks the
 	 * column shows below it in its group, in order, go into the new section, written right after that group; the tasks it does

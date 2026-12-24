@@ -1,5 +1,5 @@
 import type { Virtualizer } from "@tanstack/react-virtual";
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import { inReach, inSight, NO_HOLD, type Placed, revealing, type ScrollHold, scrollHold, type Stand, standing } from "./listStand";
 
 /** A row as the list draws it: what `useListScroll` needs of it. */
@@ -25,6 +25,8 @@ interface Typing {
 	readonly seq: number;
 	readonly at: number;
 	readonly size: number;
+	/** The room the list showed its rows in: a phone's keyboard takes most of it (#192). */
+	readonly view: number;
 	readonly before: Stand;
 	/** Gone on after Enter: the task written comes in over it, a moment after the field moved on. */
 	readonly on: boolean;
@@ -55,6 +57,12 @@ function withoutField(rows: readonly Placed[], at: number, renamed: Placed | und
 	return rows.flatMap((row, i) => (i < at ? [row] : i > at ? [{ ...row, start: row.start - extra }] : renamed ? [{ ...renamed, start: row.start }] : []));
 }
 
+export interface ListStands {
+	readonly height: number;
+	/** A finger or a wheel scrolls the list: told by the list's own events, so the editor's scroll after its caret is never taken for it (#182). */
+	readonly onFinger: () => void;
+}
+
 /**
  * The one owner of where a list stands scrolled as its rows change (spec, «Scroll»; #131, #169, #170, #181, #182), by
  * three rules (`listStand`):
@@ -65,13 +73,15 @@ function withoutField(rows: readonly Placed[], at: number, renamed: Placed | und
  * The finger's own scroll is its own: it moves the place the list goes back to. Returns the height the list draws, its rows'
  * and the room held under them (`scrollHold`) while cards stand over it.
  */
-export function useListScroll(virtualizer: Virtualizer<HTMLDivElement, Element>, { drawn, foot, fade, field, carried }: ListScroll): number {
+export function useListScroll(virtualizer: Virtualizer<HTMLDivElement, Element>, { drawn, foot, fade, field, carried }: ListScroll): ListStands {
 	const last = useRef<Last>(NOTHING);
 	/** The scroll of a draw not committed yet: drawn again, it starts from the same place. */
 	const drawing = useRef<{ readonly last: Last; readonly offset: number } | null>(null);
 	const view = (virtualizer.scrollRect?.height ?? Number.POSITIVE_INFINITY) - foot;
 	/** The list's own smooth scroll, until it rests: `on`, whether it has set off. */
 	const gliding = useRef<{ readonly to: number; readonly on: boolean } | null>(null);
+	const finger = useRef(false);
+	const onFinger = useCallback(() => void (finger.current = true), []);
 	const glides = (): boolean => gliding.current !== null;
 	const places = (): readonly Placed[] => {
 		virtualizer.getTotalSize();
@@ -81,7 +91,9 @@ export function useListScroll(virtualizer: Virtualizer<HTMLDivElement, Element>,
 	const aim = (offset: number, rows: readonly Placed[]): Aim => {
 		const { drawn: had, stand, carried: wasCarried, typing: was } = last.current;
 		/** What the finger scrolled since the last draw moves the place before the field with it. */
-		const moved = glides() ? 0 : offset - stand.offset;
+		const moved = glides() || !finger.current ? 0 : offset - stand.offset;
+		/** The editor scrolled the list itself, to its caret. */
+		const strayed = !glides() && !finger.current && offset !== stand.offset;
 		const typing = was && moved !== 0 ? { ...was, before: { ...was.before, offset: Math.max(0, was.before.offset + moved) } } : was;
 		if (carried || wasCarried || !Number.isFinite(view)) return { to: offset, smooth: false, typing: null };
 		if (field) {
@@ -90,9 +102,16 @@ export function useListScroll(virtualizer: Virtualizer<HTMLDivElement, Element>,
 			const { size } = rows[at];
 			const open = typing && !typing.closed ? typing : null;
 			const before = open?.before ?? { rows: stand.rows, offset };
-			const next: Typing = { seq: field.seq, at, size, before, on: open !== null && (open.on || open.seq !== field.seq), closed: null };
-			if (open && open.seq === field.seq && open.at === at && open.size === size) {
+			const next: Typing = { seq: field.seq, at, size, view, before, on: open !== null && (open.on || open.seq !== field.seq), closed: null };
+			if (open && open.seq === field.seq && open.at === at && open.size === size && open.view === view && !strayed) {
 				return { to: drawn === had ? offset : standing({ rows: stand.rows, offset }, rows, view), smooth: false, typing: next };
+			}
+			if (open && open.seq === field.seq && size > view) {
+				/** Taller than the room: its end is followed while it was in sight, else it stands where the editor's caret is. */
+				const was = stand.rows[open.at];
+				const atEnd = (open.size !== size || open.view !== view) && was !== undefined && was.start + was.size <= stand.offset + open.view + 1;
+				const within = offset < rows[at].start + size && offset + view > rows[at].start;
+				return { to: !atEnd && within ? offset : rows[at].start + size - view, smooth: false, typing: next };
 			}
 			const renamed = field.renaming === null ? undefined : before.rows.find((row) => row.id === field.renaming);
 			const without = withoutField(rows, at, renamed);
@@ -140,6 +159,9 @@ export function useListScroll(virtualizer: Virtualizer<HTMLDivElement, Element>,
 		}
 		last.current = { drawn, stand: { rows: measured, offset: smooth ? from : to }, carried, typing, hold };
 		drawing.current = null;
+		if (!virtualizer.isScrolling) finger.current = false;
 	});
-	return Math.max(hold.total, hold.floor);
+	/** While a field is open its growth is this hook's alone: the virtualizer would take it for a row gone off the top and scroll on past it (#191). */
+	virtualizer.shouldAdjustScrollPositionOnItemSizeChange = field ? (item) => item.key !== "entry" && item.end <= (virtualizer.scrollOffset ?? 0) : undefined;
+	return { height: Math.max(hold.total, hold.floor), onFinger };
 }

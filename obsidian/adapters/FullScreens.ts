@@ -47,6 +47,7 @@ export class FullScreens {
 			rows: tree.rows.map((row) => ({ id: row.item.id, depth: row.level, status: row.item.status, open: row.item.open })),
 			faces,
 			notes: this.notesOf(item),
+			stands: this.reader().placeOf(id) ?? "",
 			above: this.reader().notesAbove(id),
 		};
 	}

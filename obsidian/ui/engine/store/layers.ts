@@ -69,6 +69,8 @@ export function menuLayer(id: string, from: MenuFrom, model: MenuModel, at: Anch
 export interface Full {
 	readonly kind: "full";
 	readonly ids: readonly string[];
+	/** Where each of `ids` stood as it was opened (`FullTask.stands`). */
+	readonly stood: readonly string[];
 	readonly task: FullTask;
 	readonly notesFocus: number;
 }

@@ -118,6 +118,10 @@ export class QuickEntrySession {
 		return this.entry.renameSpot(item, inStack, row);
 	}
 
+	renamesInDone(item: TaskItem): boolean {
+		return this.entry.renamesInDone(item);
+	}
+
 	open(spot: EntrySpot, renaming?: TaskItem): void {
 		this.entry.open(spot, renaming);
 	}
