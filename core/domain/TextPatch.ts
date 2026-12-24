@@ -99,14 +99,30 @@ export class TextPatch {
 	}
 }
 
-/** Where `hunk`'s `lines` stand in `text` with its lines around them, the nearest to `near`; null when nowhere. */
+/**
+ * Where `hunk`'s `lines` stand in `text` with its lines around them, the nearest to `near`; null when nowhere. Its own
+ * lines are found as they are; the lines around them, if not found as they were, are found again by everything but their
+ * dates and times: the day's tidy moves the dates of the open tasks around a change made yesterday, and that alone must
+ * not keep Undo from taking it back (#167).
+ */
 function find(text: readonly string[], hunk: Hunk, lines: readonly string[], near: number): number | null {
+	return findBy(text, hunk, lines, near, (a, b) => a === b) ?? findBy(text, hunk, lines, near, (a, b) => a === b || undated(a) === undated(b));
+}
+
+/** A field of a day, with or without a time, and the mark before it (`📅 2026-12-23`, `⏰ 2026-12-23 10:00-11:00`). */
+const DATED = /\s*\S+ \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}(?:-\d{2}:\d{2})?)?/gu;
+
+/** A line without its dates and times: what the day's tidy leaves of it. */
+const undated = (line: string): string => line.replace(DATED, "");
+
+function findBy(text: readonly string[], hunk: Hunk, lines: readonly string[], near: number, around: (a: string, b: string) => boolean): number | null {
 	const block = [...hunk.above, ...lines, ...hunk.below];
+	const own = (i: number) => i >= hunk.above.length && i < hunk.above.length + lines.length;
 	let best: number | null = null;
 	for (let start = 0; start + block.length <= text.length; start++) {
 		if (hunk.atStart && start !== 0) break;
 		if (hunk.atEnd && start + block.length !== text.length) continue;
-		if (!block.every((line, i) => text[start + i] === line)) continue;
+		if (!block.every((line, i) => (own(i) ? text[start + i] === line : around(text[start + i], line)))) continue;
 		const at = start + hunk.above.length;
 		if (best === null || Math.abs(at - near) < Math.abs(best - near)) best = at;
 	}

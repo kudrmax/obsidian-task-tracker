@@ -47,6 +47,19 @@ describe("TextPatch", () => {
 		expect(TextPatch.between(FILE, after).revert(shifted)).toBe(FILE.replace("# Now\n", "# Now\n- [ ] new 1\n- [ ] new 2\n"));
 	});
 
+	it("takes back yesterday's Done (#167) though the day's tidy moved the dates of the tasks around it since", () => {
+		const soon = ["", "# Soon", "- [ ] D", "- [ ] E", "- [ ] F", ""];
+		const before = text("# Now", "- [ ] A 📅 2026-12-23", "- [ ] B 📅 2026-12-23", "- [ ] C 📅 2026-12-23 ⏰ 2026-12-23 10:00-11:00", ...soon, "# Done");
+		const done = text("# Now", "- [ ] A 📅 2026-12-23", "- [ ] C 📅 2026-12-23 ⏰ 2026-12-23 10:00-11:00", ...soon, "# Done", "- [x] B 📅 2026-12-23 ✅ 2026-12-23");
+		const tidied = text("# Now", "- [ ] A 📅 2026-12-24", "- [ ] C 📅 2026-12-24", ...soon, "# Done", "- [x] B 📅 2026-12-23 ✅ 2026-12-23");
+		expect(TextPatch.between(before, done).revert(tidied)).toBe(text("# Now", "- [ ] A 📅 2026-12-24", "- [ ] B 📅 2026-12-23", "- [ ] C 📅 2026-12-24", ...soon, "# Done"));
+	});
+
+	it("still gives up when a line around the change was renamed, not only moved to another day", () => {
+		const after = FILE.replace("- [ ] C\n", "");
+		expect(TextPatch.between(FILE, after).revert(after.replace("- [ ] B", "- [ ] B renamed").replace("- [ ] D", "- [ ] D renamed"))).toBeNull();
+	});
+
 	it("gives up when the lines it changed were edited since", () => {
 		const after = FILE.replace("- [ ] B", "- [x] B");
 		expect(TextPatch.between(FILE, after).revert(after.replace("- [x] B", "- [x] B renamed"))).toBeNull();

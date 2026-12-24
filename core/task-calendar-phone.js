@@ -918,12 +918,18 @@
     }
   };
   function find(text, hunk, lines, near) {
+    return findBy(text, hunk, lines, near, (a, b) => a === b) ?? findBy(text, hunk, lines, near, (a, b) => a === b || undated(a) === undated(b));
+  }
+  var DATED = /\s*\S+ \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}(?:-\d{2}:\d{2})?)?/gu;
+  var undated = (line) => line.replace(DATED, "");
+  function findBy(text, hunk, lines, near, around) {
     const block = [...hunk.above, ...lines, ...hunk.below];
+    const own = (i) => i >= hunk.above.length && i < hunk.above.length + lines.length;
     let best = null;
     for (let start = 0; start + block.length <= text.length; start++) {
       if (hunk.atStart && start !== 0) break;
       if (hunk.atEnd && start + block.length !== text.length) continue;
-      if (!block.every((line, i) => text[start + i] === line)) continue;
+      if (!block.every((line, i) => own(i) ? text[start + i] === line : around(text[start + i], line))) continue;
       const at = start + hunk.above.length;
       if (best === null || Math.abs(at - near) < Math.abs(best - near)) best = at;
     }
@@ -2445,8 +2451,8 @@
     return prepared.moveEntry(sameEntryIn(prepared, entry), section, "end");
   }
   function toSoon(doc, entry, date, today) {
-    const undated = dueOn(doc, entry, null);
-    return date === today ? undated.moveEntry(sameEntryIn(undated, entry), doc.datedSoon(), "end") : undated;
+    const undated2 = dueOn(doc, entry, null);
+    return date === today ? undated2.moveEntry(sameEntryIn(undated2, entry), doc.datedSoon(), "end") : undated2;
   }
   function putOff(doc, entry, date, today) {
     const postponed = patch(doc, entry, { dueDate: date, slot: null });
