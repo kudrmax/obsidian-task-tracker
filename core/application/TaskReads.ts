@@ -522,7 +522,7 @@ export class TaskReads {
 		const levels = this.itemLevels(new ProjectIndex(projectTreeOf(doc)));
 		return keys.map((key) => {
 			const entry = this.rules.entryOf(doc, key);
-			const parent = key.path.length > 0 ? (doc.find(key.section, key.index, key.path.slice(0, -1)) ?? null) : null;
+			const parent = entry.path.length > 0 ? (doc.find(entry.section, entry.index, entry.path.slice(0, -1)) ?? null) : null;
 			return toItem(entry, today, levels, parent, boundary, null, wholeTaskOf(doc, entry));
 		});
 	}
