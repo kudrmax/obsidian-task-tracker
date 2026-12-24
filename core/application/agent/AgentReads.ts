@@ -40,6 +40,7 @@ import type {
 	WireReviewStuck,
 } from "./historyWire";
 import {
+	BASE_FAR_DAYS,
 	BASE_WINDOW_DAYS,
 	type ConflictChange,
 	type ConflictCopyName,
@@ -540,8 +541,8 @@ export class AgentReads {
 	}
 
 	private async conflictCopy(copy: ConflictCopyName, text: string, now: string): Promise<WireConflictCopy> {
-		const versions = await this.s.conflictFiles.versions(new Date(copy.at.getTime() - BASE_WINDOW_DAYS * DAY_MS), copy.at);
-		const base = this.s.conflictRules.baseOf(text, versions);
+		const before = (days: number) => this.s.conflictFiles.versions(new Date(copy.at.getTime() - days * DAY_MS), copy.at);
+		const base = this.s.conflictRules.baseOf(text, await before(BASE_WINDOW_DAYS)) ?? this.s.conflictRules.baseOf(text, await before(BASE_FAR_DAYS));
 		const all = this.s.conflictRules.changes(base?.text ?? null, text, now);
 		const later = base !== null && all.some((c) => c.verdict === "ask") ? await this.s.conflictFiles.versions(base.at, this.s.clock.now()) : [];
 		const changes: ConflictChange[] = [];
