@@ -170,7 +170,7 @@ export function toItem(entry: TaskEntry, today: LocalDate, levels: ItemLevels = 
 		day: dayOfTask(entry.section, entry.task, today, boundary),
 		repeatDay: repeatDay(dayOf(entry.task, boundary), today),
 		can: {
-			postpone: canPostpone(entry.section),
+			postpone: canPostpone(entry.section, entry.task.status),
 			removeDue: canRemoveDue(entry.task.dueDate, today),
 			remind: canRemind(entry.task.slot),
 			stop: entry.task.repeat !== null && repeatable(entry),

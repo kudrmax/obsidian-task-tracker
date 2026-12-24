@@ -602,6 +602,8 @@ export class AgentWrites {
 			await this.s.tasks.clearSlot(item.key);
 			return undefined;
 		}
+		const refusal = this.s.drops.timeRefusal(item);
+		if (refusal !== null) throw notAllowed(REFUSED[refusal]);
 		const today = this.s.days.today();
 		const own = item.day !== null && this.s.days.side(item.day) !== "past" ? item.day : today;
 		await this.s.tasks.setSlot(item.key, slotOf(time, step.day === undefined ? own : this.dayNamed(step.day), this.s.days.boundary()));
