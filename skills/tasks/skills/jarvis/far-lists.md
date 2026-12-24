@@ -41,7 +41,9 @@ A task with a reason he can check, said in one clause:
   time; Backlog promises none, so lying there long is no reason by itself;
 - it slides away: its `path` went to later twice or more; or several tasks are about one thing.
 
-Not a reason: its age (`since`), a label of minutes or energy alone, nothing at all. Every «давно», «с ноября», «опять
+Not a reason: its age (`since`), a label of minutes or energy alone, nothing at all. And never your own bookkeeping:
+that the logs show no line from Backlog for a week is why you looked, not something he hears («из Backlog я давно
+ничего не приносил» is your kitchen, not his reason). Every «давно», «с ноября», «опять
 уехало» is said from `inPlace` and `path` only (`program.md`).
 
 Each comes with what you propose for it, never as a bare title:
@@ -120,5 +122,6 @@ Each line exists because the failure it prevents is one he would never see.
 ## The log lines
 
 - `- Предложил из Backlog: «…» — <причина в двух словах>; ответ: <его ответ или «ещё нет»>` (likewise «из This week»,
-  «из This month»).
+  «из This month»). When the offers are items of a pack, the pack's own line carries this for each item («3 из
+  Backlog «…» в This week — <причина>»); the same offer is never logged twice.
 - `- Смотрел Backlog: к месту ничего` when a look brought nothing, so the next conversation knows you looked.
