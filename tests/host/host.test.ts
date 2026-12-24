@@ -193,8 +193,8 @@ describe("the host's source", () => {
 		void host.mounts().then(() => (mounted = true));
 		for (const end of plugin.ends) end();
 		open();
-		await new Promise((resolve) => setTimeout(resolve, 5));
-		expect(dispose).toHaveBeenCalledTimes(1);
+		await vi.waitFor(() => expect(dispose).toHaveBeenCalledTimes(1));
+		await settled();
 		expect(mounted).toBe(false);
 		expect(host.openScreens()).toEqual([]);
 	});
