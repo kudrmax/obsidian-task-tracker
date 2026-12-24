@@ -135,4 +135,23 @@ describe("history", () => {
 			["Sell the old sofa", "soon", "2026-11-01", 12, undefined],
 		]);
 	});
+
+	it("review: a repeating task's new close is counted once, not again for its old undated line", { timeout: MS }, async () => {
+		const vault = makeVault({ tasks: "" });
+		git(vault, ["init", "-q"]);
+		const tasks = (now: string[], done: string[]) => file("## Inbox", "", "## Now", "", ...now, "", "## Soon", "", "## Backlog", "", "## Done", "", ...done);
+		for (const [when, text] of [
+			[new Date(2026, 9, 20, 12), tasks([], ["- [x] Water plants"])],
+			[new Date(2026, 10, 12, 12), tasks(["- [ ] Water plants 📅 2026-11-13"], ["- [x] Water plants"])],
+		] as const) {
+			writeFileSync(join(vault, FILE), text);
+			git(vault, ["add", FILE]);
+			git(vault, ["commit", "-q", "-m", "backup"], when);
+		}
+		writeFileSync(join(vault, FILE), tasks([], ["- [x] Water plants 📅 2026-11-13 ✅ 2026-11-13", "- [x] Water plants"]));
+		const closed = (await run(vault, ["review"], NOW)).answer.closed;
+		expect(closed).toMatchObject({ done: 1 });
+		expect(closed.tasks.map((t: { title: string; closedOn: string }) => [t.title, t.closedOn])).toEqual([["Water plants", "2026-11-13"]]);
+	});
 });
+

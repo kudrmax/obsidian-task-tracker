@@ -321,6 +321,8 @@ export class AgentReads {
 
 		const closed: { readonly task: WireReviewClosed; readonly day: LocalDate }[] = [];
 		let unknownDay = 0;
+		/** The days its line says, by title: an undated old line of a repeating task the pairing gives the new close to is the same close, once. */
+		const dated = new Set(screen.done.flatMap((item) => (item.closedOn === null ? [] : [`${item.closedOn} ${item.title}`])));
 		for (const item of screen.done) {
 			const history = historyOf(item);
 			const bound = history?.closed != null && history.closed.after !== null;
@@ -329,7 +331,7 @@ export class AgentReads {
 				unknownDay++;
 				continue;
 			}
-			if (!inWindow(day)) continue;
+			if (!inWindow(day) || (item.closedOn === null && dated.has(`${day} ${item.title}`))) continue;
 			const status = STATUS[item.status] as WireReviewClosed["status"];
 			closed.push({ day, task: present({ ref: ref(item), title: item.title, status, closedOn: day, projects: item.projects.map((p) => p.name), labels: item.labels.map((l) => labelTitle(l.name)) }) as WireReviewClosed });
 		}

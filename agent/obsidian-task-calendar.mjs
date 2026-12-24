@@ -10024,6 +10024,7 @@ var AgentReads = class {
     const ref = (item2) => this.book.refOf(item2.key);
     const closed = [];
     let unknownDay = 0;
+    const dated = new Set(screen.done.flatMap((item2) => item2.closedOn === null ? [] : [`${item2.closedOn} ${item2.title}`]));
     for (const item2 of screen.done) {
       const history = historyOf(item2);
       const bound = history?.closed != null && history.closed.after !== null;
@@ -10032,7 +10033,7 @@ var AgentReads = class {
         unknownDay++;
         continue;
       }
-      if (!inWindow(day)) continue;
+      if (!inWindow(day) || item2.closedOn === null && dated.has(`${day} ${item2.title}`)) continue;
       const status = STATUS2[item2.status];
       closed.push({ day, task: present({ ref: ref(item2), title: item2.title, status, closedOn: day, projects: item2.projects.map((p) => p.name), labels: item2.labels.map((l) => labelTitle(l.name)) }) });
     }
