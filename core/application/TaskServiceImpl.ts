@@ -456,6 +456,10 @@ export class TaskServiceImpl implements TaskService {
 		return this.run(this.writes.edit(await this.snapshot(), key, draft));
 	}
 
+	keepTyped(key: TaskKey, draft: Omit<TaskDraft, "placement"> & Partial<Pick<TaskDraft, "placement">>, was: TaskItem | null): Promise<void> {
+		return this.run(this.writes.keepTyped(key, draft, was));
+	}
+
 	placementOf(item: TaskItem): Placement {
 		return this.reads.placementOf(item);
 	}

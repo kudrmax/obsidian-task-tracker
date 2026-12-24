@@ -1624,6 +1624,12 @@ export interface TaskService {
 	 * null when nothing was written.
 	 */
 	edit(key: TaskKey, draft: TaskDraft): Promise<TaskItem | null>;
+	/**
+	 * What a rename's field typed over a task whose line changed elsewhere (`edit` or `rename` rejected its key as stale):
+	 * only what the field changed since `was`, the task as it opened (null: `key`'s line alone), is written over the task as
+	 * it now is. A title changed on both sides, or typed for a task that is gone, becomes a new task, the other one kept.
+	 */
+	keepTyped(key: TaskKey, draft: Omit<TaskDraft, "placement"> & Partial<Pick<TaskDraft, "placement">>, was: TaskItem | null): Promise<void>;
 	/** The placement the sheet shows for a task: by its slot's day, without a slot by its due date: `now` for today, `date` for another day; else its section (a subtask's is its task's). */
 	placementOf(item: TaskItem): Placement;
 	/** What the day column stands for on `date`: today is Now with its sections, a later day Soon with that day, a past day Now with that day and no sections. */

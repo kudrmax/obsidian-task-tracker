@@ -9,7 +9,7 @@ import { type EntryCall, type EntryDrawing, type EntryJob, type EntryLook, type 
 export { ENTRY_PLACES, type EntryAt, type EntryBarAction, type EntryBarGroup, type EntryDrawing, type EntryProject, type EntrySpot, type EntryState, type ListEntry, type PendingRename, type PendingText, type PlaceChoice, type PlaceMove, type StackAt, type StackEntry } from "./QuickEntry";
 
 /** What the session reads from the service: the marks, the places and the writes. */
-export type QuickEntryTasks = EntryTasks & Pick<TaskService, "createWithId" | "createSection" | "edit"> & Partial<Pick<TaskService, "unfoldAbove" | "rename">>;
+export type QuickEntryTasks = EntryTasks & Pick<TaskService, "createWithId" | "createSection" | "edit"> & Partial<Pick<TaskService, "unfoldAbove" | "rename" | "keepTyped">>;
 
 /** What the session reads from the screen, and tells it. */
 export interface QuickEntryView extends EntryLook {
@@ -214,14 +214,25 @@ export class QuickEntrySession {
 		}
 	}
 
-	/** The task written; a subtask whose task is gone from the file (removed or closed elsewhere while it was typed) goes to Inbox rather than nowhere. */
-	private async create(args: Extract<EntryCall, { method: "createInPlace" }>["args"]): Promise<CreatedTask | null> {
+	/** The task written; a subtask whose task is gone from the file (removed or closed elsewhere while it was typed) goes to Inbox rather than nowhere, with the projects its field shows by (`projects`: the filter's). */
+	private async create(args: Extract<EntryCall, { method: "createInPlace" }>["args"], projects: readonly string[]): Promise<CreatedTask | null> {
 		try {
 			return await this.tasks.createWithId(...args);
 		} catch (error) {
 			const [text, place, , labels, , , description] = args;
 			if (!(error instanceof StaleTaskError) || place.kind !== "subtask") throw error;
-			return this.tasks.createWithId(text, { kind: "list", list: "inbox", group: null, before: null }, null, labels, null, null, description);
+			return this.tasks.createWithId(text, { kind: "list", list: "inbox", group: null, before: null }, null, labels, projects, null, description);
+		}
+	}
+
+	/** `written`, or, its task's line changed elsewhere since the field opened, what was typed kept beside that change (`keepTyped`). */
+	private async orKept(written: Promise<TaskItem | null>, ...typed: Parameters<TaskService["keepTyped"]>): Promise<TaskItem | null> {
+		try {
+			return await written;
+		} catch (error) {
+			if (!(error instanceof StaleTaskError) || !this.tasks.keepTyped) throw error;
+			await this.tasks.keepTyped(...typed);
+			return null;
 		}
 	}
 
@@ -230,16 +241,20 @@ export class QuickEntrySession {
 		if (!call) return void (job.kind === "section" && (await this.view.fresh()));
 		switch (call.method) {
 			case "createInPlace": {
-				const created = await this.create(call.args);
+				const created = await this.create(call.args, (job.kind === "create" && job.line.projects) || []);
 				return this.view.fresh((coming) => this.entry.shown(job.id, created, coming));
 			}
 			case "edit": {
-				const now = await this.tasks.edit(...call.args);
+				const [key, draft] = call.args;
+				const was = job.kind === "rename" ? job.item : null;
+				/** Notes may have changed elsewhere with the task's line as it was, so theirs are always merged. */
+				if (draft.description !== undefined && this.tasks.keepTyped) return this.tasks.keepTyped(key, draft, was);
+				const now = await this.orKept(this.tasks.edit(key, draft), key, draft, was);
 				if (now && job.kind === "rename") this.view.renamed?.(job.item, now);
 				return;
 			}
 			case "rename":
-				await this.tasks.rename?.(...call.args);
+				if (this.tasks.rename) await this.orKept(this.tasks.rename(...call.args), call.args[0], { text: call.args[1] }, null);
 				return;
 			case "createSection":
 				await this.tasks.createSection(...call.args);

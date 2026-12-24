@@ -32,7 +32,7 @@ import { dropMoves, type DropMove, readDrop } from "./drops";
 import type { Random } from "./ports";
 import { tileStatus, toggledLabels } from "./menus";
 import type { Read, Snapshot, TaskReads } from "./TaskReads";
-import type { Operation, TaskRules } from "./TaskRules";
+import type { Operation, TaskRules, TypedDraft } from "./TaskRules";
 import { droppedSpan } from "./TimelineSpans";
 import { landingOf } from "./landing";
 import { projectsDropSteps, projectsLandingOf } from "./projectsDrop";
@@ -149,6 +149,10 @@ export class TaskWrites {
 				return this.reads.itemAt(change.after, place, this.rules.today());
 			},
 		};
+	}
+
+	keepTyped(key: TaskKey, draft: TypedDraft, was: TaskItem | null): Write<void> {
+		return nothing(this.rules.keepTyped(key, draft, was));
 	}
 
 	setStatus(key: TaskKey, status: TaskStatus): Write<void> {

@@ -459,6 +459,7 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	firstStepScreen: (_c, [view, key, under]) => firstStepScreen(view as A, key as A, under === true),
 	firstStepProjects: (_c, [view, key, under]) => firstStepProjects(view as A, key as A, under === true),
 	edit: (c, [key, draft]) => c.run(c.writes.edit(KEPT(c), key as A, draft as A)),
+	keepTyped: (c, [key, draft, was]) => c.run(c.writes.keepTyped(key as A, draft as A, (was ?? null) as A)),
 	placementOf: (c, [item]) => c.reads.placementOf(item as A),
 	dayColumn: (c, [date]) => c.reads.dayColumn(date as string),
 	columnSections: (c, [column, date]) => c.reads.columnSections(column as A, date as string),
