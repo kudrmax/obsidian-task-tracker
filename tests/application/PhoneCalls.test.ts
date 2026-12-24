@@ -138,6 +138,7 @@ const TASK_CASES: readonly Case[] = [
 	{ method: "firstStepScreen", args: (s) => [s, key(s, "Parent")] },
 	{ method: "firstStepProjects", args: (s) => [{ sections: [{ cards: [], rows: [{ id: "p", item: named(s, "Parent"), level: 0, card: null, drop: null }, { id: "c", item: named(s, "Child one"), level: 1, card: null, drop: null }] }] }, key(s, "Parent")] },
 	{ method: "edit", args: (s) => [key(s, "Later"), { text: "Later, renamed", placement: { kind: "date", date: LATER } }] },
+	{ method: "keepTyped", args: (s) => [key(s, "Later"), { text: "Later, renamed", placement: { kind: "date", date: LATER } }] },
 	{ method: "placementOf", args: (s) => [named(s, "Dated")] },
 	{ method: "dayColumn", args: () => [LATER] },
 	{ method: "columnSections", args: () => ["day", T] },

@@ -8584,6 +8584,34 @@ ${key.title}`.toLowerCase();
   function blankName(name) {
     return name.trim() === "";
   }
+  function movedTask(doc, base, subtask) {
+    const alike = flatten(doc.allTasks()).filter((e) => e.path.length > 0 === subtask && e.task.text === base.task.text && sameSet(e.projects, base.projects));
+    return alike.length === 1 ? alike[0] : void 0;
+  }
+  function mergedEdit(entry, base, draft, today, boundary) {
+    const { task } = entry;
+    const now = placementOfEntry(entry, today, boundary);
+    const placed = draft.placement && isOpen(task.status) === isOpen(base.task.status) && !samePlacement(draft.placement, base.placement);
+    return {
+      text: draft.text === base.task.text ? task.text : draft.text,
+      placement: placed ? draft.placement : now,
+      ...draft.repeat !== void 0 && isOpen(task.status) && { repeat: draft.repeat },
+      ...draft.labels && { labels: mergedNames(base.task.labels, draft.labels, task.labels) },
+      ...draft.projects && { projects: mergedNames(base.projects, draft.projects, task.projects) },
+      ...draft.description !== void 0 && { description: mergedText(base.description ?? "", draft.description, descriptionMarkdown(entry) ?? "") }
+    };
+  }
+  function mergedNames(was, typed2, now) {
+    return [...now.filter((name) => namesProject(typed2, name) || !namesProject(was, name)), ...typed2.filter((name) => !namesProject(was, name) && !namesProject(now, name))];
+  }
+  function mergedText(was, typed2, now) {
+    if (now === was || now.trim() === "") return typed2;
+    const known = /* @__PURE__ */ new Set([...was.split("\n"), ...now.split("\n")]);
+    return [now, ...typed2.split("\n").filter((line) => !known.has(line))].join("\n");
+  }
+  function sameSet(a, b) {
+    return a.length === b.length && a.every((name) => namesProject(b, name));
+  }
   var TaskRules = class {
     /**
      * `keysById`: the ids in the keys the UI hands back are those of this identity, kept since they were given (the
@@ -8809,16 +8837,51 @@ ${key.title}`.toLowerCase();
       if (this.isBlank(draft.text)) return null;
       let place = null;
       const operation = (doc, today, _settings, boundary) => {
-        const { doc: tagged, tags } = EntryTags.tag(doc, [this.entryOf(doc, key)]);
-        const entry = tags.find(tagged, 0);
-        const placed = placeTask(tagged, entry, { ...draft, text: EntryTags.marked(taskTitle(draft.text), 0) }, today, void 0, boundary);
-        const written = tags.find(placed, 0);
-        const edited = written && draft.description !== void 0 ? setDescription(placed, written, draft.description) : placed;
-        const moved2 = tags.find(edited, 0);
-        place = moved2 && { section: moved2.section, index: moved2.index, path: moved2.path, raw: "" };
-        return tags.untag(edited);
+        const edited = this.edited(doc, this.entryOf(doc, key), draft, today, boundary);
+        place = edited.place;
+        return edited.doc;
       };
       return { operation, place: () => place };
+    }
+    /** `entry` as the draft says, and where it then stands. */
+    edited(doc, asRead, draft, today, boundary) {
+      const { doc: tagged, tags } = EntryTags.tag(doc, [asRead]);
+      const entry = tags.find(tagged, 0);
+      const placed = placeTask(tagged, entry, { ...draft, text: EntryTags.marked(taskTitle(draft.text), 0) }, today, void 0, boundary);
+      const written = tags.find(placed, 0);
+      const edited = written && draft.description !== void 0 ? setDescription(placed, written, draft.description) : placed;
+      const moved2 = tags.find(edited, 0);
+      return { doc: tags.untag(edited), place: moved2 && { section: moved2.section, index: moved2.index, path: moved2.path, raw: "" } };
+    }
+    /**
+     * `edit` of a task changed elsewhere since `key` was read, so that neither what was typed nor the other edit is lost:
+     * only what the field changed is written, over the task as it now is (`mergedEdit`). A title changed on both sides, or a
+     * title or notes typed for a task that is gone, become a new task at the end of where the task was (a subtask's beside
+     * it), the other one left as it is. `was`: the task as the field opened on it (none: its line alone, as the small line
+     * of a folded card has it). With nothing typed and the task gone it writes nothing.
+     */
+    keepTyped(key, draft, was) {
+      if (this.isBlank(draft.text)) return null;
+      return (doc, today, settings, boundary) => {
+        const before = parseTaskLine(key.raw, markersOf(settings))?.task;
+        if (!before) throw new StaleTaskError();
+        const base = { task: before, projects: was ? was.projects.map((p) => p.name) : before.projects, description: was?.description ?? null, placement: placementOfTask(key.section, before, today, boundary) };
+        const text = taskTitle(draft.text);
+        const retitled = text !== before.text;
+        const own = this.found(doc, key);
+        const entry = own ?? (this.keysById && key.id !== void 0 ? doc.byId(key.id) : void 0) ?? movedTask(doc, base, key.path.length > 0);
+        if (entry && (own || !retitled || entry.task.text === before.text || entry.task.text === text)) return this.edited(doc, entry, mergedEdit(entry, base, { ...draft, text }, today, boundary), today, boundary).doc;
+        const described = draft.description !== void 0 && draft.description.trim() !== "";
+        if (!retitled && !described) {
+          if (draft.labels === void 0 && draft.projects === void 0 && draft.repeat === void 0 && (!draft.placement || samePlacement(draft.placement, base.placement))) return doc;
+          throw new StaleTaskError();
+        }
+        const parent = entry && entry.path.length > 0 ? doc.find(entry.section, entry.index, entry.path.slice(0, -1)) : void 0;
+        const anew = { ...draft, text, labels: draft.labels ?? before.labels };
+        const made = parent ? createSubtask(doc, parent, { ...anew, placement: placementOfEntry(parent, today, boundary) }, today, boundary) : placeTask(doc, null, { ...anew, placement: draft.placement ?? base.placement, projects: draft.projects ?? base.projects }, today, void 0, boundary);
+        const task = described ? made.insertedSince(doc) : void 0;
+        return task ? setDescription(made, task, draft.description) : made;
+      };
     }
     /** Whether `edit` writes anything on the snapshot `s`: not for a blank title, nor for the task as it stands and where. */
     editChanges(s, key, draft) {
@@ -9355,6 +9418,9 @@ ${key.title}`.toLowerCase();
           return this.reads.itemAt(change.after, place, this.rules.today());
         }
       };
+    }
+    keepTyped(key, draft, was) {
+      return nothing(this.rules.keepTyped(key, draft, was));
     }
     setStatus(key, status) {
       return nothing(this.rules.setStatus(key, status));
@@ -10160,6 +10226,7 @@ ${key.title}`.toLowerCase();
     firstStepScreen: (_c, [view, key, under]) => firstStepScreen(view, key, under === true),
     firstStepProjects: (_c, [view, key, under]) => firstStepProjects(view, key, under === true),
     edit: (c, [key, draft]) => c.run(c.writes.edit(KEPT(c), key, draft)),
+    keepTyped: (c, [key, draft, was]) => c.run(c.writes.keepTyped(key, draft, was ?? null)),
     placementOf: (c, [item]) => c.reads.placementOf(item),
     dayColumn: (c, [date]) => c.reads.dayColumn(date),
     columnSections: (c, [column, date]) => c.reads.columnSections(column, date),
