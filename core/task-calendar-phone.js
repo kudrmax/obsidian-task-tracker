@@ -6763,6 +6763,7 @@ ${key.title}`.toLowerCase();
   }
   function descriptionRead(state, description, editor) {
     const elsewhere = description !== state.file;
+    if (elsewhere && editor.focused && !editor.pending && !state.typed) return { state, replace: null };
     if (!elsewhere || editor.focused || editor.pending) return { state: { ...state, file: description }, replace: null };
     return { state: { file: description, typed: false }, replace: description ?? DESCRIPTION_TEMPLATE };
   }

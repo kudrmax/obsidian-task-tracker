@@ -5974,6 +5974,7 @@ function descriptionSave(state, text) {
 }
 function descriptionRead(state, description, editor) {
   const elsewhere = description !== state.file;
+  if (elsewhere && editor.focused && !editor.pending && !state.typed) return { state, replace: null };
   if (!elsewhere || editor.focused || editor.pending) return { state: { ...state, file: description }, replace: null };
   return { state: { file: description, typed: false }, replace: description ?? DESCRIPTION_TEMPLATE };
 }
@@ -7761,12 +7762,13 @@ function placed(e, step, index) {
   if (code === "tasksFileMissing") return new AgentError("tasksFileMissing", message, void 0, where);
   return new AgentError("failed", message, void 0, where);
 }
+var DAY_MINUTES = 24 * 60;
 function slotOf(text, day, boundary) {
   const m = /^(\d{1,2}):(\d{2})(?:-(\d{1,2}):(\d{2}))?$/.exec(text.trim());
   const offset = (h, mm) => Number(h) < 24 && Number(mm) < 60 ? boundary.offsetOfHour(Number(h)) + Number(mm) : Number.NaN;
   const start3 = m ? offset(m[1], m[2]) : Number.NaN;
   const until = m?.[3] === void 0 ? null : offset(m[3], m[4]);
-  const end = until === 0 ? MINUTES_PER_DAY : until;
+  const end = until === 0 ? DAY_MINUTES : until;
   if (Number.isNaN(start3) || end !== null && !(end > start3)) throw new AgentError("badArgument", `not a time: ${JSON.stringify(text)}; give HH:MM or HH:MM-HH:MM, the end after the start`);
   return boundary.slotAt(day, start3, end);
 }

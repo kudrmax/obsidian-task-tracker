@@ -1,5 +1,6 @@
 import {
 	type Clock,
+	type DayBoundary,
 	type DayService,
 	type DescriptionEdit,
 	type GroupedList,
@@ -23,9 +24,6 @@ import {
 	type RepeatRule,
 	sameRule,
 } from "../contracts";
-import type { DayBoundary } from "../../domain/DayBoundary";
-import { MINUTES_PER_DAY } from "../../domain/LocalDate";
-import type { Slot } from "../../domain/Task";
 import { AgentMeta, carriable, type MetaAsk, type MetaField, type MetaFile, metaFields, NO_META, type WireMetaSet, type WireMetaSync } from "./agentMeta";
 import type { AgentReads } from "./AgentReads";
 import { AgentError, descHash, type PackPlace, textHash, type WireTask } from "./agentWire";
@@ -838,16 +836,19 @@ function placed(e: unknown, step: WriteStep, index: number): AgentError {
 	return new AgentError("failed", message, undefined, where);
 }
 
+/** A slot that ends as its day does ends this many minutes after the day's start. */
+const DAY_MINUTES = 24 * 60;
+
 /**
  * `HH:MM` or `HH:MM-HH:MM` of a day as the timeline has it: a time before the day's start is that day's night, on the next
  * date (00:30 of the 18th is written on the 19th), and a slot may pass midnight, never the day's end.
  */
-function slotOf(text: string, day: LocalDate, boundary: DayBoundary): Slot {
+function slotOf(text: string, day: LocalDate, boundary: DayBoundary): ReturnType<DayBoundary["slotAt"]> {
 	const m = /^(\d{1,2}):(\d{2})(?:-(\d{1,2}):(\d{2}))?$/.exec(text.trim());
 	const offset = (h: string, mm: string) => (Number(h) < 24 && Number(mm) < 60 ? boundary.offsetOfHour(Number(h)) + Number(mm) : Number.NaN);
 	const start = m ? offset(m[1], m[2]) : Number.NaN;
 	const until = m?.[3] === undefined ? null : offset(m[3], m[4]);
-	const end = until === 0 ? MINUTES_PER_DAY : until;
+	const end = until === 0 ? DAY_MINUTES : until;
 	if (Number.isNaN(start) || (end !== null && !(end > start))) throw new AgentError("badArgument", `not a time: ${JSON.stringify(text)}; give HH:MM or HH:MM-HH:MM, the end after the start`);
 	return boundary.slotAt(day, start, end);
 }
