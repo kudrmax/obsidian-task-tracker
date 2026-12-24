@@ -14,14 +14,15 @@ import { MovingRow, MovingRows, useDrawnInPlace } from "./MovingRow";
 import { NameInPlace, ObsidianEditor } from "./ObsidianEditor";
 import { useHost } from "./host";
 import { EntryField } from "./QuickAdd";
-import { NO_HOLD, scrollHold } from "./scrollHold";
+import { useListScroll } from "./useListScroll";
 
 /**
  * The one list component (spec, «Long lists»): a list scrolls natively in its own room and mounts only the rows in sight,
  * as TanStack Virtual's dynamic list draws them (the rows in flow inside one block translated to the first one's start,
  * each measured; a carried card's row kept mounted; one row past each edge, TanStack Virtual's default overscan: every row
  * mounted is a target dnd-kit measures as a card lifts and crosses, Decision 182). Every task's id stays in the list's `SortableContext`, mounted or not (stage 0, second round); every row
- * is a `MovingRow`. A task the store asks to reveal is scrolled into sight by the virtualizer's `scrollToIndex`. The
+ * is a `MovingRow`. A task the store asks to reveal is scrolled into sight by the virtualizer's `scrollToIndex`; where the
+ * list stands as its rows change is `useListScroll`'s alone. The
  * screen's context is the list's React key (spec, principle 3): another project mounts the list anew, drawn in place, its
  * rows coming in without motion and its scroll at the top.
  */
@@ -117,14 +118,6 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 		scrollPaddingEnd: footRoom,
 	});
 
-	/** A field just opened (or the next one after Enter) is brought into sight. */
-	useEffect(() => {
-		const at = drawn.findIndex((row) => row.kind === "entry");
-		if (at >= 0) virtualizer.scrollToIndex(at, { align: "auto" });
-		// Once per field opened: the rows it looks in are those drawn then.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [entrySeq]);
-
 	/** A task sent to New section is brought into sight at the list's end with the name's field over it. */
 	useEffect(() => {
 		const at = drawn.findIndex((row) => row.kind === "naming");
@@ -142,48 +135,15 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [reveal?.seq]);
 
+	/** Before the rows are asked for: it may move the list as they change (`useListScroll`, the one owner of its scroll). */
+	const height = useListScroll(virtualizer, {
+		drawn,
+		foot: footRoom,
+		fade: SCROLL_FADE,
+		field: drawn.some((row) => row.kind === "entry") ? { seq: entrySeq, renaming: entry?.renaming ?? null } : null,
+		carried: lifted !== null || plusAt?.into === list,
+	});
 	const items = virtualizer.getVirtualItems();
-	/** The field's height as drawn: its Notes line grows as it is typed, and the field is kept in sight above the foot as it grows (#131). */
-	const entryAt = drawn.findIndex((row) => row.kind === "entry");
-	const entrySize = items.find((item) => item.index === entryAt)?.size ?? null;
-	const keptField = useRef<{ readonly at: number; readonly seq: number; readonly size: number } | null>(null);
-	useEffect(() => {
-		if (entrySize === null) {
-			if (entryAt < 0) keptField.current = null;
-			return;
-		}
-		/**
-		 * A field just opened is brought into sight again once drawn at its own height, which the first reveal only guessed,
-		 * and once the task written by Enter takes its row over it, pushing the next field down (#170).
-		 */
-		const kept = keptField.current;
-		if (kept === null || kept.at !== entryAt || kept.seq !== entrySeq || kept.size !== entrySize) virtualizer.scrollToIndex(entryAt, { align: "auto" });
-		keptField.current = { at: entryAt, seq: entrySeq, size: entrySize };
-		// Only when a field is first drawn, moves to another row, grows or shrinks: a scroll of the list, the field out of it and back, leaves it where Max put it.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [entrySize, entrySeq, entryAt]);
-	/**
-	 * The field closed, or went on to the next task after Enter: the room its long Notes line took is no longer there, and
-	 * the list glides back to its own end, giving up the room held under it (`scrollHold`), so it never stands looking empty
-	 * (#169). A list that goes on under the field only keeps the task written in sight.
-	 */
-	const lastEntryAt = useRef(-1);
-	useEffect(() => {
-		const was = lastEntryAt.current;
-		lastEntryAt.current = entryAt;
-		if (was < 0 || drawn.length === 0) return;
-		const end = Math.max(0, virtualizer.getTotalSize() + footRoom - (virtualizer.scrollRect?.height ?? 0));
-		if ((virtualizer.scrollOffset ?? 0) > end) virtualizer.scrollToOffset(end, { behavior: "smooth" });
-		else if (entryAt < 0) virtualizer.scrollToIndex(Math.min(was, drawn.length - 1), { align: "auto" });
-		// Only as the field closes or moves on.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [entryAt]);
-	/** The room held under the rows (F66), kept from the last draw as React keeps information from previous renders. */
-	const [held, setHeld] = useState(NO_HOLD);
-	const view = (virtualizer.scrollRect?.height ?? Number.POSITIVE_INFINITY) - footRoom;
-	const hold = scrollHold(held, virtualizer.getTotalSize(), virtualizer.scrollOffset ?? 0, view);
-	if (hold !== held) setHeld(hold);
-	const height = Math.max(hold.total, hold.floor);
 	/** Its cards show Select tasks' circle (the port's, F135): a list's, not Done's. */
 	const pickable = useMemo(() => rules.listDoes(list).pick, [rules, list]);
 	/** Whether the pointer that pressed last was a mouse: the phone has no double click. */
