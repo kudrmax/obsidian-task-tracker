@@ -1,4 +1,4 @@
-import { DEFAULT_LIST_SHARE, type FunnelModel, SWIPE_FLICK_SPEED, type Zoom, zoomAfterPinch, CAREFUL_SPEED, dividerAt, endsSelection, LIST_WIDTHS, layoutShareAt, layoutWidths, type LayoutWidths, levelsBetween, liftedPicks, subtreeEnd, listShareOf, type ListWidths, listWidths, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, screenCardFrom, screenListColumn, screenListDoes, setPicking, tapPick, treeWidths, type AssistantOutcome, type CalendarPoll, type UndoOutcome, undoNotice, type ViewChoice, type ViewLayout, type ViewMode } from "../../core/application/contracts";
+import { DEFAULT_LIST_SHARE, type FunnelModel, SWIPE_FLICK_SPEED, type Zoom, zoomAfterPinch, CAREFUL_SPEED, dividerAt, endsSelection, LIST_WIDTHS, layoutShareAt, layoutWidths, type LayoutWidths, levelsBetween, liftedPicks, subtreeEnd, listShareOf, listTypedOnIn, type ListWidths, listWidths, NO_PICKS, type PickKeys, type Picks, type PickTap, pressedBeside, screenCardFrom, screenListColumn, screenListDoes, setPicking, tapPick, treeWidths, type AssistantOutcome, type CalendarPoll, type UndoOutcome, undoNotice, type ViewChoice, type ViewLayout, type ViewMode } from "../../core/application/contracts";
 import type { Answer, FunnelList, FunnelPlace, FunnelSpot, AnswerField, CarryEnd, Destination, Edge, EntryBar, EntryCommit, EntryDraft, EntryField, EntryShift, FoundGroup, FullEntryAt, FullTask, LevelRange, ListAbilities, ListId, MenuAction, MenuHandoff, MenuHandoffRow, MenuFrom, MenuModel, MoreRow, Now, PlaceId, ProjectsData, RenameStart, RepeatChange, RepeatPage, Revealed, ScreenContext, ScreenData, ScreenPort, SectionNameEnd, ShownList, TaskMenuModel, TreeLanding } from "../ui/engine/port";
 import { CoreEntry } from "./CoreEntry";
 import { CoreFind } from "./CoreFind";
@@ -271,6 +271,10 @@ export class CorePort implements ScreenPort {
 	}
 	listEnd(list: ShownList, dayOffset: number): Destination | null {
 		return screenListDoes(list).type ? this.entry.end(list as ListId, dayOffset) : null;
+	}
+	typedOnAt(at: Destination): Destination | null {
+		const list = listTypedOnIn(at.list);
+		return list && this.entry.end(list, at.dayOffset);
 	}
 	aboveSection(list: ShownList, dayOffset: number, section: string): Destination | null {
 		return screenListDoes(list).type ? this.entry.above(list as ListId, dayOffset, section) : null;

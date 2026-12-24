@@ -8,6 +8,7 @@ import type { GroupName, NewTaskPlace, ProjectsNewTask, ProjectsPlace, ProjectsS
 import { sameNewPlace } from "./newTaskPlaces";
 import { StaleTaskError } from "./contracts";
 import type { Header, ListCard } from "./nesting";
+import type { ScreenList } from "./screenLists";
 import { keyOf, samePlace } from "./taskKeys";
 
 /** A part of a list that decides itself what a new task typed in it writes: its section, and that write; `plus`, the part a tap on the plus types in. */
@@ -63,6 +64,14 @@ export function endOf(section: ProjectsSection): TaskKey | null {
 	if (!place || place.kind !== "list") return null;
 	const rank = place.date !== undefined ? STAGE_RANK.date : LIST_RANK[place.list];
 	return section.cards.find((card) => card.stage !== null && STAGE_RANK[card.stage.kind] > rank)?.item.key ?? null;
+}
+
+/**
+ * The list a new task's field open in `list` goes on in once the screen shows its lists again: a done project comes back with
+ * the task just written (#179), and its part, which writes to Inbox, is no longer drawn; null where the field stays.
+ */
+export function listTypedOnIn(list: ScreenList): "inbox" | null {
+	return list === "projects" ? "inbox" : null;
 }
 
 /** The place a part's new task is written in as the entry's bar shows it: the part's list (Today: Now), a date for a dated one. */

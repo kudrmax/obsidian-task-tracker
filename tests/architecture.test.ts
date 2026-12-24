@@ -380,6 +380,7 @@ const CONTRACT_RUNTIME: Readonly<Record<string, string>> = {
 	timeParts: "./timelineStack",
 	durationParts: "./timelineStack",
 	projectsEntryLook: "./projectsEntry",
+	listTypedOnIn: "./projectsEntry",
 	swipeLanding: "./screenPlaces",
 	SWIPE_FLICK_SPEED: "./screenPlaces",
 	funnelPlaceShowing: "./screenPlaces",

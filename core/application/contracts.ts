@@ -61,7 +61,7 @@ import type { FunnelModel } from "./funnelModel";
 /** The lists a field can stand in for a mode and a place. */
 export { viewEntryLists } from "./viewModes";
 /** The Projects screen's list as the quick entry reads it: a list the field stands in, like a funnel's column. */
-export { projectsEntryLook, type EntryListLook, type EntryPart } from "./projectsEntry";
+export { listTypedOnIn, projectsEntryLook, type EntryListLook, type EntryPart } from "./projectsEntry";
 /**
  * The copy of a pressed card that shows its whole title: `wholeWidth(card, room)` how wide it grows (null: the card shows
  * its title whole and is lifted itself), `grownStart(start, size, grown, room, margin)` where it starts on one axis.
