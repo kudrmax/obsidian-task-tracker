@@ -35,6 +35,13 @@ describe("the full screen's description editor", () => {
 		expect(draft.read("- d", idle)).toBe("- d");
 	});
 
+	it("shows a change made elsewhere while it only had the focus once it has it no more", () => {
+		const draft = new DescriptionDraft("- a");
+		expect(draft.read("- a\n- from an agent", { focused: true, pending: false })).toBeNull();
+		expect(draft.read("- a\n- from an agent", idle)).toBe("- a\n- from an agent");
+		expect(draft.read("- a\n- from an agent", idle)).toBeNull();
+	});
+
 	it("its own write read back is no change made elsewhere: the editor keeps its text", () => {
 		const draft = new DescriptionDraft("- a");
 		draft.typed();
