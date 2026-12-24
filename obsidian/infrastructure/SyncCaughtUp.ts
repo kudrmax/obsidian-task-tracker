@@ -15,8 +15,10 @@ const SLEPT_MS = 3 * BEAT_MS;
  * Whether the tasks file has caught up with the other devices since Obsidian started, came back on screen or woke from sleep (#124): the
  * day's tidy writes the file only then, so a file days old is never written over before Sync brings the fresh one, which
  * left a conflict copy beside it. Caught up: no Sync in this vault, Sync paused, a run that started after the start or
- * the return ended synced with the server ready, or SYNC_TIMEOUT_MS gone by (offline, Sync failing or stuck), as the
- * plugin wrote before. A failing Sync is waited for too: right after waking the network is often not back yet.
+ * the return ended synced with the server ready, or SYNC_TIMEOUT_MS gone by online (Sync failing or stuck), as the
+ * plugin wrote before. A failing Sync is waited for too: right after waking the network is often not back yet. Without a
+ * connection to the server the file is never caught up, however long: another device may have changed it, and a tidy
+ * written offline alone makes a conflict copy; the connection back, the file waits for a run again.
  */
 export class SyncCaughtUp {
 	private caught = false;
@@ -68,22 +70,33 @@ export class SyncCaughtUp {
 		this.caught = false;
 		this.ran = this.sync.snapshot().running;
 		this.stopTimeout();
-		this.timeout = this.timers.set(() => {
-			this.timeout = null;
-			this.catchUp();
-		}, SYNC_TIMEOUT_MS);
 		this.step();
 	}
 
 	private step(): void {
-		if (this.caught) return;
 		const now = this.sync.snapshot();
-		if (now.status === "off" || now.status === "paused") return this.catchUp();
+		if (now.status === "off" || now.status === "paused") {
+			if (!this.caught) this.catchUp();
+			return;
+		}
+		if (!now.connected) return this.offline(now.running);
+		if (this.caught) return;
+		this.timeout ??= this.timers.set(() => {
+			this.timeout = null;
+			if (this.sync.snapshot().connected) this.catchUp();
+		}, SYNC_TIMEOUT_MS);
 		if (now.running) {
 			this.ran = true;
 			return;
 		}
 		if (this.ran && now.status === "synced" && now.ready) this.catchUp();
+	}
+
+	/** No connection to the server: what it has is unknown until a run that ends connected; one going now may connect yet. */
+	private offline(running: boolean): void {
+		this.caught = false;
+		this.ran = running;
+		this.stopTimeout();
 	}
 
 	private catchUp(): void {

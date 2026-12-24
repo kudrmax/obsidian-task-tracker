@@ -6,7 +6,7 @@
  * number, a colour or a radius written straight into a rule, and on a token no rule uses. To change how something
  * looks, change its token, or add one here with a name that says what it is for.
  *
- * Properties the code sets per element (--tc-list-width, --tc-grab-x, --tc-grab-y, --tc-landing-level, --tc-landing-w, --tc-landing-h, --tc-hour, --tc-allday-extra-rows, --tc-y, --tc-stack-z, --tc-lanes-after, --tc-block-top, --tc-label-room, --tc-label-shows, --tc-anchor-offset, --tc-event-bg-dark, --tc-event-bar-dark, --tc-event-text-dark, --tc-event-bg-light, --tc-event-bar-light, --tc-event-text-light,
+ * Properties the code sets per element (--tc-list-width, --tc-grab-x, --tc-grab-y, --tc-landing-level, --tc-landing-w, --tc-landing-h, --tc-hour, --tc-allday-extra-rows, --tc-y, --tc-stack-z, --tc-lanes-after, --tc-block-top, --tc-label-room, --tc-label-shows, --tc-title-chars, --tc-anchor-offset, --tc-event-bg-dark, --tc-event-bar-dark, --tc-event-text-dark, --tc-event-bg-light, --tc-event-bar-light, --tc-event-text-light,
  * --tc-ribbon-list-share, --tc-ribbon-window, --tc-ribbon-list-least, --tc-ribbon-list-most, --tc-len, --tc-x, --tc-level, --tc-pass, --tc-room-top, --tc-room-bottom, --tc-scrolled, --tc-event-bg, --tc-event-bar, --tc-event-text, and per priority colour --tc-priority-ink, --tc-priority-fill, --tc-priority-meta) carry a measure from the layout
  * into these rules; the rules do the arithmetic.
  */
@@ -185,6 +185,13 @@ body {
 	--tc-arrow-narrow: 28px;
 	/* The day's title between its arrows takes at least this room (Wed, 28 Sep in bold), so the arrow on stands still from Today to Tomorrow to the dates (F46). */
 	--tc-day-title-least: 7em;
+	/* A day's title between its arrows in a narrow column steps down to fit whole: its head's width, how wide a character is counted, how far the title may spill over its padding, the gap and the arrow's empty edge, and its least size; a title too long at that size (a date with its year) counts its characters closer and goes down to the smallest. */
+	--tc-title-width: 100cqw;
+	--tc-title-char: 0.65;
+	--tc-title-spill-most: calc(var(--tc-space-2) + var(--tc-space-4) + (var(--tc-arrow-narrow) - var(--tc-chevron)) / 2);
+	--tc-font-title-least: var(--tc-text-13);
+	--tc-title-char-long: 0.605;
+	--tc-font-title-long: var(--tc-text-9);
 	/* A menu's title row: the View menu's over its modes, «N tasks» over the menu for picked tasks. */
 	--tc-menu-title-h: 40px;
 	/* The view button's icon. */
@@ -549,6 +556,10 @@ body {
 	--tc-stroke-bar: var(--tc-stroke-1-9);
 	--tc-place-w: 108px;
 	--tc-place-min-w: 64px;
+	/* A phone bar too narrow for its buttons: how far they give up their width, and how much sooner than the place's name. */
+	--tc-bar-btn-min-w: 34px;
+	--tc-bar-shift-min-w: 30px;
+	--tc-bar-btn-shrink: 100000;
 	--tc-place-on-bg: rgba(255, 255, 255, 0.16);
 	--tc-place-icon: var(--tc-icon-m);
 	/*
@@ -1295,12 +1306,14 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-bar-shifts { display: flex; flex-shrink: 0; border-radius: var(--tc-radius-bar-btn); background: var(--tc-track-bg); }
 .tc-bar-spacer { flex: 1; }
 .tc-quick-bar .tc-bar-shift, .tc-quick-bar .tc-bar-flag, .tc-quick-bar .tc-bar-project, .tc-quick-bar .tc-bar-repeat, .tc-quick-bar .tc-bar-description, .tc-quick-bar .tc-bar-section { width: var(--tc-bar-btn-w); }
-/* A bar of every button is wider than a phone: the round ones give up their width down to their height, the place keeps its own. */
-.tc-quick-bar:not(.is-desk) :is(.tc-bar-shift, .tc-bar-flag, .tc-bar-project, .tc-bar-repeat, .tc-bar-description, .tc-bar-section) { flex-shrink: 1; min-width: var(--tc-bar-btn-h); }
-.tc-quick-bar:not(.is-desk) .tc-bar-shifts { flex-shrink: 1; min-width: calc(2 * var(--tc-bar-btn-h)); }
-/* The engine's phone bar with every button (the new section switch and Description beside the rest): its gaps narrow and the place gives up width to a floor, its name fading, so nothing overlaps; a project note's block, narrower than the screen, takes the same gaps (#132). */
+/* A bar of every button is wider than a phone: the buttons give up their width first, the place's name last, so a short name (Inbox, Backlog) is read whole (#173). */
+.tc-quick-bar:not(.is-desk) :is(.tc-bar-flag, .tc-bar-project, .tc-bar-repeat, .tc-bar-description, .tc-bar-section) { flex-shrink: var(--tc-bar-btn-shrink); min-width: var(--tc-bar-btn-min-w); }
+.tc-quick-bar:not(.is-desk) .tc-bar-shift { flex-shrink: 1; min-width: var(--tc-bar-shift-min-w); }
+.tc-quick-bar:not(.is-desk) .tc-bar-shifts { flex-shrink: var(--tc-bar-btn-shrink); min-width: calc(2 * var(--tc-bar-shift-min-w)); }
+/* The engine's phone bar with every button (the new section switch and Description beside the rest), and a project note's block, narrower than the screen: the gaps narrow and the place is as wide as its name, a long one fading, so nothing overlaps (#132). */
 .tc-quick-bar:not(.is-desk):has(> .tc-bar-section), .task-calendar.is-note .tc-quick-bar:not(.is-desk) { gap: var(--tc-space-4); }
-.tc-quick-bar:not(.is-desk) button.tc-bar-place { flex-shrink: 1; min-width: var(--tc-place-min-w); }
+.task-calendar.is-note .tc-quick-bar:not(.is-desk) { padding: 0 var(--tc-space-4); }
+.tc-quick-bar:not(.is-desk) button.tc-bar-place { flex-shrink: 1; width: auto; min-width: var(--tc-place-min-w); max-width: var(--tc-place-w); padding: 0 var(--tc-space-8); gap: var(--tc-space-4); }
 .tc-quick-bar .tc-bar-place .tc-btn-label { animation-name: tc-cut-value; animation-fill-mode: both; animation-timeline: scroll(self inline); }
 .task-calendar .tc-quick-bar:not(.is-desk) :is(.tc-bar-flag, .tc-bar-project, .tc-bar-repeat, .tc-bar-description, .tc-bar-section), .tc-quick-bar.is-over:not(.is-desk) :is(.tc-bar-flag, .tc-bar-project, .tc-bar-repeat, .tc-bar-description, .tc-bar-section) { background: var(--tc-track-bg); }
 .tc-bar-section svg { width: var(--tc-bar-flag); height: var(--tc-bar-flag); stroke-width: var(--tc-stroke-bar); }
@@ -1582,12 +1595,28 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
 .tc-day-nav > .tc-arrow svg { width: var(--tc-chevron); height: var(--tc-chevron); stroke-width: var(--tc-stroke-chevron); }
 .tc-day-nav-title { min-width: 0; padding: 0 var(--tc-space-4); font-size: var(--tc-font-title); font-weight: var(--tc-weight-bold); white-space: nowrap; overflow: hidden; visibility: hidden; }
 .tc-slide > .tc-stage-head > .tc-head-title { margin-left: calc(var(--tc-lead) + var(--tc-arrow-narrow) + var(--tc-space-2)); margin-right: calc(var(--tc-arrow-narrow) + var(--tc-space-2)); padding: 0; }
+/* A day's title steps down in size where its room between the arrows can't take it whole (#172); over the list it may spill to the arrows' chevrons first, over the calendar the arrows stand right by it. */
+:is(.tc-ribbon-track .tc-slide > .tc-stage-head, .tc-day-nav.is-standing) { container-type: inline-size; }
+:is(.tc-ribbon-track .tc-slide > .tc-stage-head, .tc-day-nav.is-standing) > .tc-head-title {
+	--tc-title-per-char: calc((var(--tc-title-room) + 2 * var(--tc-title-spare)) / var(--tc-title-chars));
+	--tc-title-least: clamp(var(--tc-font-title-long), var(--tc-title-per-char) / var(--tc-title-char-long), var(--tc-font-title-least));
+	font-size: clamp(var(--tc-title-least), var(--tc-title-per-char) / var(--tc-title-char), var(--tc-font-title));
+}
+.tc-day-nav.is-standing > .tc-head-title { --tc-title-spare: 0px; --tc-title-room: calc(var(--tc-title-width) - 2 * (var(--tc-arrow-narrow) + var(--tc-space-2) + var(--tc-space-4))); }
+.tc-ribbon-track .tc-slide > .tc-stage-head > .tc-head-title {
+	--tc-title-spare: var(--tc-title-spill-most);
+	--tc-title-room: calc(var(--tc-title-width) - var(--tc-lead) - 2 * (var(--tc-arrow-narrow) + var(--tc-space-2) + var(--tc-space-4)));
+	--tc-title-spill: clamp(0px, var(--tc-title-chars) * var(--tc-title-char) * var(--tc-font-title) - var(--tc-title-room), var(--tc-title-spare));
+	margin-left: calc(var(--tc-lead) + var(--tc-arrow-narrow) + var(--tc-space-2) - var(--tc-title-spill));
+	margin-right: calc(var(--tc-arrow-narrow) + var(--tc-space-2) - var(--tc-title-spill));
+}
 .tc-head-title > button.tc-day-title { display: block; max-width: 100%; height: 100%; line-height: inherit; padding: 0 var(--tc-space-4); border-radius: var(--tc-radius-text-btn); color: var(--tc-text); font-weight: var(--tc-weight-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Over the calendar (Rows): the arrows and the day's title standing in the calendar's head row. */
 .tc-day-nav.is-standing { position: relative; padding: 0; flex: 1 1 auto; min-width: 0; }
 .tc-day-nav.is-standing > .tc-head-title { padding: 0; }
 /* The title's least room, standing or unseen: an empty line under the title as wide as the room, so the arrow on keeps its place. */
 .tc-day-nav > :is(.tc-day-nav-title, .tc-head-title)::after { content: ""; display: block; width: var(--tc-day-title-least); height: 0; }
+.tc-day-nav.is-standing > .tc-head-title::after { font-size: var(--tc-font-title); }
 
 /* The view button (F11): round as the plus, on the bottom row in the wheel's place, the menu «View» over it. */
 .task-calendar > button.tc-view-btn { position: absolute; bottom: calc(var(--tc-chrome-room) + var(--tc-foot-gap) + (var(--tc-wheel) - var(--tc-plus-size)) / 2 - var(--tc-keyboard-room)); z-index: var(--tc-layer-plus); transition: opacity var(--tc-duration-collapse) var(--tc-ease-out), transform var(--tc-duration-collapse) var(--tc-ease-out); }
@@ -1907,7 +1936,7 @@ button.tc-btn.tc-select-menu.is-off { background: var(--tc-track-bg); color: var
 .task-calendar.is-selecting .tc-list.is-pickable .tc-card::before, .tc-full-list > .tc-card::before, .tc-full-list > .tc-quick-row > .tc-progress-dot { opacity: 0; }
 .tc-full-list > .tc-card > .tc-pick { cursor: pointer; }
 :is(.tc-card.is-selected, .tc-full-list > .tc-card[data-mark="done"]) > .tc-pick { border-color: transparent; background: var(--tc-accent); }
-.tc-card.is-selected > .tc-pick svg, .tc-full-list > .tc-card[data-mark="done"] > .tc-pick svg { visibility: visible; }
+.tc-card.is-selected > .tc-pick svg, .tc-full-list > .tc-card[data-mark="done"] > .tc-pick svg { visibility: inherit; }
 
 /* A panel opened from a control: «⋯»'s menu and the menu for picked tasks, scrolling within the room it has. */
 .tc-panel.tc-popover { overflow-y: auto; overscroll-behavior: contain; transform-origin: 0 100%; }
