@@ -172,6 +172,48 @@ describe("Select tasks and ⌘-click (F135–F139, F145)", () => {
 });
 
 describe("the search (F252–F257)", () => {
+	/** Done in sight with a task of it, as the search leaves the screen. */
+	const atDone = async () => {
+		const made = await screen(mockFile(NOW));
+		const { store, source } = made;
+		const words = /## Done\n\n(?:#### .*\n)?- \[x\] (.+)/.exec(source.fileText())![1].split(" ").slice(0, 2).join(" ");
+		store.getState().openSheet("search");
+		store.getState().searchFor(words);
+		await settled(5);
+		const { id } = store.getState().found.groups.find((group) => group.title === "Done")!.hits[0];
+		store.getState().goToFound(id);
+		await settled(5);
+		return { ...made, id };
+	};
+
+	it("a card of Done is renamed on it: Enter writes the name, opens no new task, and the task stays done (#196)", async () => {
+		const { store, source, stop, id } = await atDone();
+		store.getState().openMenu(id, "list");
+		expect(store.getState().renameOnDoubleClick()).toBe(true);
+		expect(store.getState().entry).toMatchObject({ renaming: id, drawnIn: "done", stack: false });
+		expect(store.getState().bar?.where).toBeNull();
+		store.getState().typeEntry("Сделано по-новому");
+		store.getState().commitEntry("Сделано по-новому", true);
+		expect(store.getState().entry).toBeNull();
+		expect(store.getState().shown.cards[id].title).toBe("Сделано по-новому");
+		await settled(10);
+		expect(source.fileText()).toMatch(/## Done[\s\S]*- \[x\] Сделано по-новому/);
+		expect(store.getState().stop).toBe("done");
+		stop();
+	});
+
+	it("Notes on a card of Done opens them under its name and writes them (#196)", async () => {
+		const { store, source, stop, id } = await atDone();
+		store.getState().openMenu(id, "list");
+		store.getState().startNotes();
+		expect(store.getState().draft.descriptionLine).not.toBeNull();
+		store.getState().typeDescription("- так и было");
+		store.getState().commitEntry(store.getState().entryText, false);
+		await settled(10);
+		expect(source.fileText()).toMatch(/## Done[\s\S]*\t- так и было/);
+		stop();
+	});
+
 	it("finds by the words typed, an older answer never over a newer, and a pick of Done's task brings Done in sight", async () => {
 		const { port, source, store, stop } = await screen(mockFile(NOW));
 		const done = /## Done\n\n(?:#### .*\n)?- \[x\] (.+)/.exec(source.fileText())![1].split(" ").slice(0, 2).join(" ");

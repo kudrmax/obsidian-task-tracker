@@ -662,6 +662,13 @@ export interface ScreenReader {
 	 * issue #100). None for no such task or one of no parent.
 	 */
 	notesAbove(id: string): readonly TaskNotesAbove[];
+	/**
+	 * Where the task `id` stands, as one word to compare: open or closed, its list, and the day and Decide later of the
+	 * whole task it belongs to. A full screen opened on it closes once the word changes: the task was done, given up, put
+	 * off or moved (F248, issue #197). Nothing else changes it: a name, a label, a note, a project, In progress, a new day
+	 * a task of today is carried over to. Null for no such task.
+	 */
+	placeOf(id: string): string | null;
 	/** `TaskService.stretch` of the task `id`; null for no such task or one off the timeline. */
 	stretch(id: string, day: LocalDate, edge: ResizeEdge, minute: number): StretchSpan | null;
 	/** `TaskService.resizedSlot` of the task `id`; null for no such task, one off the timeline, or a time that stays. */

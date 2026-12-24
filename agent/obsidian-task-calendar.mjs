@@ -4559,6 +4559,10 @@ var QuickEntry = class {
     const slot = item2.slot ?? item2.drawnOn?.slot ?? null;
     return slot ? { kind: "slot", slot } : null;
   }
+  /** `item` stands in Done, which no new task is typed in and `renameSpot` knows no place of: it is renamed on its card there, in its own stack (`stackSpot`). */
+  renamesInDone(item2) {
+    return item2.list === "done";
+  }
   /**
    * The card a list shows a task folded away in, when it has none of its own: the deepest card of a task it sits under
    * (a folded result's, whose card shows its step).
@@ -13572,6 +13576,13 @@ var SnapshotReader = class _SnapshotReader {
   notesAbove(id) {
     const item2 = this.item(id);
     return item2 ? this.notesOf(item2) : [];
+  }
+  placeOf(id) {
+    const item2 = this.item(id);
+    if (!item2) return null;
+    const whole2 = this.parentsOf(item2)[0] ?? item2;
+    const dayOf2 = (date) => date !== null && date <= this.reads.today() ? "today" : date;
+    return JSON.stringify([item2.open, item2.key.path.length, dayOf2(item2.dueDate), whole2.list, dayOf2(whole2.dueDate), whole2.slot?.date ?? null, whole2.decideLater]);
   }
   /** The tasks above `item` with a description, its parent first (`notesAbove`). */
   notesOf(item2) {

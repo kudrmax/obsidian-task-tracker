@@ -121,11 +121,11 @@ function StripListColumn({ column, index, at, calendar, strip }: { readonly colu
 	return <ListColumn list={column} share={strip.share} index={index} />;
 }
 
-/** By project (F229–F237): the chosen node's tasks in their parts, one list scrolling by itself, beside the calendar. */
-function ByProjectList() {
+/** By project (F229–F237): the chosen node's tasks in their parts, one list scrolling by itself, beside the calendar; `whole` in a note's block, where the block scrolls and the list doesn't. */
+function ByProjectList({ whole = false }: { readonly whole?: boolean }) {
 	return (
 		<div className="tc-stage-body tc-projects-body">
-			<TaskList list="projects" />
+			<TaskList list="projects" whole={whole} />
 		</div>
 	);
 }
@@ -341,7 +341,7 @@ function DayNav({ standing }: { readonly standing: boolean }) {
 function NoteBlock() {
 	return (
 		<div className="tc-note-rows">
-			<ByProjectList />
+			<ByProjectList whole />
 		</div>
 	);
 }

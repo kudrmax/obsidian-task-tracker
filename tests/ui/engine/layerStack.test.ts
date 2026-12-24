@@ -14,7 +14,7 @@ const PANEL: Layer = { kind: "panel", panel: "flag", repeat: null };
 
 describe("the screen's one layer stack (issue #50; spec, «Layers and focus»)", () => {
 	it("a layer opened takes the place of every layer at its level or over it and keeps the ones under it", () => {
-		const full = { kind: "full", ids: ["a"], task: {} as never, notesFocus: 0 } as const;
+		const full = { kind: "full", ids: ["a"], stood: [""], task: {} as never, notesFocus: 0 } as const;
 		expect(openLayer([], VIEW)).toEqual([VIEW]);
 		expect(openLayer([VIEW], SOURCES)).toEqual([SOURCES]);
 		expect(openLayer([full, VIEW, PANEL], SEARCH)).toEqual([full, SEARCH]);

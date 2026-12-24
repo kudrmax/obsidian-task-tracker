@@ -13,7 +13,7 @@ import { menuButton, menuNow } from "../lib/menu.mjs";
 export default {
 	name: "e28-full-screen",
 	features: ["Step 7 C: the full-screen task (F239–F249)"],
-	cases: ["tree and circles", "levels and close", "plus", "notes in the copy", "keys"],
+	cases: ["tree and circles", "levels and close", "done and moved", "plus", "notes in the copy", "keys"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const key = async (k, code = k, vk = 0) => {
@@ -84,6 +84,21 @@ export default {
 			else await pressAt(".tc-sheet-bar > button");
 			await t.sleep(400);
 			t.expect((await sheet()) === null && !(await t.cdp.eval(`!!document.querySelector(".tc-full")`)), `${t.platform === "desktop" ? "Escape" : "Close"} returns to the main screen`);
+		}
+		if (item === "done and moved") {
+			/** A subtask done from its own full screen gives way to its task; that one moved, to the main screen (F248, #197). */
+			await pressAt(".tc-full-list > .tc-card", 1);
+			await press("Open full screen");
+			t.expect((await sheet())?.title === "Купить билеты", "a level in");
+			await pressAt(".tc-full .tc-more-open");
+			await press("Done");
+			await t.sleep(500);
+			const under = await sheet();
+			t.expect(under?.title === "Спланировать отпуск" && under.rows[1].done, `Done falls back to the task over it, the subtask struck there: ${JSON.stringify(under)}`);
+			await pressAt(".tc-full .tc-more-open");
+			await press("Tomorrow");
+			await t.sleep(500);
+			t.expect((await sheet()) === null && (await menuNow(t)) === null, `Tomorrow closes the screen: ${JSON.stringify(await sheet())}`);
 		}
 		if (item === "keys") {
 			if (t.platform !== "desktop") return;

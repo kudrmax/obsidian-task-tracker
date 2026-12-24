@@ -22,20 +22,21 @@ import { useListScroll } from "./useListScroll";
  * each measured; a carried card's row kept mounted; one row past each edge, TanStack Virtual's default overscan: every row
  * mounted is a target dnd-kit measures as a card lifts and crosses, Decision 182). Every task's id stays in the list's `SortableContext`, mounted or not (stage 0, second round); every row
  * is a `MovingRow`. A task the store asks to reveal is scrolled into sight by the virtualizer's `scrollToIndex`; where the
- * list stands as its rows change is `useListScroll`'s alone. The
+ * list stands as its rows change is `useListScroll`'s alone; a list drawn `whole` (a note's block) scrolls nothing itself,
+ * and a field opened in it is brought into sight by the browser (Decision 214). The
  * screen's context is the list's React key (spec, principle 3): another project mounts the list anew, drawn in place, its
  * rows coming in without motion and its scroll at the top.
  */
 /** The top of a scrolled list fades over half a card (`--tc-scroll-fade`): a card brought into sight stands under it. */
 const SCROLL_FADE = DESIGN.cardHeight / 2;
 
-export const TaskList = memo(function TaskList({ list }: { readonly list: ShownList }) {
+export const TaskList = memo(function TaskList({ list, whole = false }: { readonly list: ShownList; readonly whole?: boolean }) {
 	const context = useScreen((s) => s.contextSeq);
 	useDrawnInPlace(context);
-	return <ContextList key={context} list={list} context={context} />;
+	return <ContextList key={context} list={list} context={context} whole={whole} />;
 });
 
-const ContextList = memo(function ContextList({ list, context }: { readonly list: ShownList; readonly context: number }) {
+const ContextList = memo(function ContextList({ list, context, whole }: { readonly list: ShownList; readonly context: number; readonly whole: boolean }) {
 	const api = useScreenApi();
 	const allRows = useData((d) => d.lists[list].rows);
 	const plate = useData((d) => d.lists[list].plate);
@@ -125,6 +126,14 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 		// Once per task sent: the rows it looks in are those drawn then.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [naming]);
+
+	/** The field open in this list: a new section's name, or the task's field, a new one after each Enter. */
+	const fieldAt = drawn.findIndex((row) => row.kind === "naming" || row.kind === "entry");
+	useEffect(() => {
+		if (whole && fieldAt >= 0) virtualizer.elementsCache.get(drawn[fieldAt].id)?.scrollIntoView({ block: "nearest" });
+		// As a field opens, and as the task just written over it moves it down.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [whole, fieldAt, entrySeq]);
 
 	/** Before the screen is painted, so a menu opening over the card finds it where it is shown. */
 	useLayoutEffect(() => {
@@ -317,7 +326,7 @@ function withEntry(all: readonly Drawn[], list: ShownList, field: Field | null):
 	const entry = field.at;
 	const { list: where } = entry;
 	const renamed = field.renaming;
-	const here = where === list && entry.at === undefined;
+	const here = (field.drawnIn ?? where) === list && entry.at === undefined;
 	const slot: Drawn = { kind: "entry", id: "entry", depth: entry.depth ?? 0 };
 	if (here && renamed !== null && entry.row === renamed) {
 		const own = all.findIndex((row) => row.id === renamed);

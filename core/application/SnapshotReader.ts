@@ -69,6 +69,15 @@ export class SnapshotReader implements ScreenReader {
 		return item ? this.notesOf(item) : [];
 	}
 
+	placeOf(id: string): string | null {
+		const item = this.item(id);
+		if (!item) return null;
+		const whole = this.parentsOf(item)[0] ?? item;
+		/** Today by one word: as the day turns, the tidy carries its open tasks over, and they are in Today as they were. */
+		const dayOf = (date: LocalDate | null) => (date !== null && date <= this.reads.today() ? "today" : date);
+		return JSON.stringify([item.open, item.key.path.length, dayOf(item.dueDate), whole.list, dayOf(whole.dueDate), whole.slot?.date ?? null, whole.decideLater]);
+	}
+
 	/** The tasks above `item` with a description, its parent first (`notesAbove`). */
 	private notesOf(item: TaskItem): readonly TaskNotesAbove[] {
 		return this.parentsOf(item)

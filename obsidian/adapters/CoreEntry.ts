@@ -21,9 +21,12 @@ const onFull = (from: MenuFrom) => from === "full" || from === "fullSubtask";
 /** A field of the full screen: a new last subtask of `under`, or `renaming` renamed there. */
 const fullField = (under: string, renaming: string | null, dayOffset: number): EntryField => ({ at: { list: "day", before: null, dayOffset, under }, renaming, stack: false, full: true });
 
+/** The task `id` of Done renamed on its card there: written as on the full screen, by its stack, with no place to choose and no next task under it (#196). */
+const doneField = (id: string, dayOffset: number): EntryField => ({ at: { list: "day", before: null, dayOffset, row: id }, renaming: id, stack: false, drawnIn: "done" });
+
 /** A field the engine names, but for its depth, as one key of its parts in a fixed order: two such are the same field, shifted or not. */
-const placeOf = ({ at, renaming, stack, full }: EntryField): string =>
-	JSON.stringify([at.list, at.before, at.dayOffset, at.section ?? null, at.row ?? null, at.title ?? null, at.at ?? null, at.end ?? null, at.under ?? null, at.along ?? [], at.away?.list ?? null, at.away?.dayOffset ?? null, renaming, stack, full ?? false]);
+const placeOf = ({ at, renaming, stack, full, drawnIn }: EntryField): string =>
+	JSON.stringify([at.list, at.before, at.dayOffset, at.section ?? null, at.row ?? null, at.title ?? null, at.at ?? null, at.end ?? null, at.under ?? null, at.along ?? [], at.away?.list ?? null, at.away?.dayOffset ?? null, renaming, stack, full ?? false, drawnIn ?? null]);
 
 /** What the quick entry reads of the screen, kept as it changes: the day the field's list shows and the lists in sight. */
 interface Look {
@@ -111,14 +114,11 @@ export class CoreEntry {
 	}
 
 	rename(id: string, from: MenuFrom, dayOffset: number): RenameStart {
-		if (onFull(from)) {
-			const field = fullField(id, id, dayOffset);
-			const state = this.follow(field, null, null);
-			return { field, draft: this.draftOf(state), text: state.text };
-		}
+		if (onFull(from)) return this.renameAt(fullField(id, id, dayOffset));
 		const asked = this.asking(dayOffset);
 		const item = this.item(id);
 		const spot = asked.renameSpot(item, from === "stack", id);
+		if (!spot && asked.renamesInDone(item)) return this.renameAt(doneField(id, dayOffset));
 		if (!spot) throw new Error(`no place to rename ${id}`);
 		asked.open(spot, item);
 		const state = asked.state!;
@@ -127,6 +127,12 @@ export class CoreEntry {
 		const field = opened.renaming === item.id ? { ...opened, renaming: id } : opened;
 		if (field.renaming !== null && field.renaming !== id) this.stepsOn.set(field.renaming, id);
 		else if (field.renaming !== null) this.stepsOn.delete(field.renaming);
+		return { field, draft: this.draftOf(state), text: state.text };
+	}
+
+	/** A rename at a field that stands off the lists, as it opens. */
+	private renameAt(field: EntryField): RenameStart {
+		const state = this.follow(field, null, null);
 		return { field, draft: this.draftOf(state), text: state.text };
 	}
 
@@ -148,7 +154,7 @@ export class CoreEntry {
 	/** The field opened where `field` names, as the core opens it: the session there, and its place among the drawn rows. */
 	at(field: EntryField): EntryField {
 		const state = this.follow(field, null, null);
-		this.field = { ...this.fieldOf(state, field.at.dayOffset), renaming: field.renaming, stack: field.stack, ...(field.full ? { full: true } : {}) };
+		this.field = { ...this.fieldOf(state, field.at.dayOffset), renaming: field.renaming, stack: field.stack, ...(field.full ? { full: true } : {}), ...(field.drawnIn ? { drawnIn: field.drawnIn } : {}) };
 		return this.field;
 	}
 
@@ -264,7 +270,7 @@ export class CoreEntry {
 		this.look.date = this.dateOf(away?.dayOffset ?? at.dayOffset);
 		this.look.shown = this.lists();
 		const session = this.session;
-		if (field.full) this.openFull(field);
+		if (field.full || field.drawnIn) this.openInStack(field);
 		else if (field.renaming !== null) this.openRename(field);
 		else if (away) session.openAtEnd(away.list);
 		else if (field.stack) session.open({ kind: "stack", parent: this.item(at.under!).key });
@@ -277,8 +283,8 @@ export class CoreEntry {
 		}
 	}
 
-	/** A field on the full screen: the stack of the task renamed (its title or its card), or of the task a new subtask goes under. */
-	private openFull(field: EntryField): void {
+	/** A field on the full screen or on a card of Done: the stack of the task renamed (its title or its card), or of the task a new subtask goes under. */
+	private openInStack(field: EntryField): void {
 		const renamed = field.renaming === null ? null : this.item(field.renaming);
 		this.session.open({ kind: "stack", parent: (renamed ?? this.item(field.at.under!)).key }, renamed ?? undefined);
 	}
