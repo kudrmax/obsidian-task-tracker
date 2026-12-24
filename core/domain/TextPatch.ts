@@ -117,25 +117,28 @@ function find(text: readonly string[], hunk: Hunk, lines: readonly string[], put
 const nearest = (places: readonly number[], near: number): number | null =>
 	places.reduce<number | null>((best, at) => (best === null || Math.abs(at - near) < Math.abs(best - near) ? at : best), null);
 
-const HEADING = /^#+ /;
 const SUBTASK = /^\s+\S/;
 
 /**
  * The places of `lines` with other lines put in over them since: the day's tidy puts the tasks whose day came at Now's
  * top, between its header and a change made there (#167). The lines over the change still stand higher in the same
- * section, the ones under it right under it. Never for a subtask: the line over it now is another task's.
+ * section, the ones under it right under it. Only tasks of a day count as come (with the lines under them): any other line
+ * put in is an edit from outside. Never for a subtask: the line over it now is another task's.
  */
 function placesUnderCame(text: readonly string[], hunk: Hunk, lines: readonly string[], put: readonly string[], around: (a: string, b: string) => boolean): number[] {
 	const told = (side: readonly string[]) => side.some((line) => line.trim() !== "");
 	if (!told(hunk.above) || !told(hunk.below) || SUBTASK.test(lines[0] ?? "") || SUBTASK.test(put[0] ?? "")) return [];
 	const ends = placesBy(text, { ...hunk, below: [], atEnd: false }, [], around);
 	return placesBy(text, { ...hunk, above: [], atStart: false }, lines, around).filter((at) =>
-		ends.some((end) => end <= at && !text.slice(end, at).some((line) => HEADING.test(line))),
+		ends.some((end) => end <= at && came(text.slice(end, at))),
 	);
 }
 
 /** A field of a day, with or without a time, and the mark before it (`📅 2026-12-23`, `⏰ 2026-12-23 10:00-11:00`). */
 const DATED = /\s*\S+ \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}(?:-\d{2}:\d{2})?)?/gu;
+
+/** Whether `lines` are whole tasks of a day, as the tidy puts them in: each with its own lines under it. */
+const came = (lines: readonly string[]): boolean => !SUBTASK.test(lines[0] ?? "") && lines.every((line) => SUBTASK.test(line) || undated(line) !== line);
 
 /** A line without its dates and times: what the day's tidy leaves of it. */
 const undated = (line: string): string => line.replace(DATED, "");

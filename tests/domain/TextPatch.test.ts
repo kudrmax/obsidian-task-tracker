@@ -67,10 +67,16 @@ describe("TextPatch", () => {
 		expect(TextPatch.between(before, after).apply(undone)).toBe(tidied);
 	});
 
+	it("gives up when a task of no day was put in over the change from outside", () => {
+		const before = text("# Now", "- [ ] A", "- [ ] B", "- [ ] C", "- [ ] D");
+		const after = before.replace("- [ ] A\n", "");
+		expect(TextPatch.between(before, after).revert(after.replace("- [ ] B", "- [ ] From outside\n- [ ] B"))).toBeNull();
+	});
+
 	it("puts no subtask back where the task over it is another one now", () => {
 		const before = text("# Now", "- [ ] Task", "\t- [ ] Step", "- [ ] B", "- [ ] C", "- [ ] D");
 		const after = before.replace("\t- [ ] Step\n", "");
-		expect(TextPatch.between(before, after).revert(after.replace("- [ ] B", "- [ ] New\n- [ ] B"))).toBeNull();
+		expect(TextPatch.between(before, after).revert(after.replace("- [ ] B", "- [ ] New 📅 2026-12-24\n- [ ] B"))).toBeNull();
 	});
 
 	it("still gives up when a line around the change was renamed, not only moved to another day", () => {

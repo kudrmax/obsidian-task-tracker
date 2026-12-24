@@ -922,17 +922,17 @@
     return nearest(placesBy(text, hunk, lines, (a, b) => a === b), near) ?? nearest(placesBy(text, hunk, lines, undatedToo), near) ?? nearest(placesUnderCame(text, hunk, lines, put, undatedToo), near);
   }
   var nearest = (places, near) => places.reduce((best, at) => best === null || Math.abs(at - near) < Math.abs(best - near) ? at : best, null);
-  var HEADING = /^#+ /;
   var SUBTASK = /^\s+\S/;
   function placesUnderCame(text, hunk, lines, put, around) {
     const told = (side) => side.some((line) => line.trim() !== "");
     if (!told(hunk.above) || !told(hunk.below) || SUBTASK.test(lines[0] ?? "") || SUBTASK.test(put[0] ?? "")) return [];
     const ends = placesBy(text, { ...hunk, below: [], atEnd: false }, [], around);
     return placesBy(text, { ...hunk, above: [], atStart: false }, lines, around).filter(
-      (at) => ends.some((end) => end <= at && !text.slice(end, at).some((line) => HEADING.test(line)))
+      (at) => ends.some((end) => end <= at && came(text.slice(end, at)))
     );
   }
   var DATED = /\s*\S+ \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}(?:-\d{2}:\d{2})?)?/gu;
+  var came = (lines) => !SUBTASK.test(lines[0] ?? "") && lines.every((line) => SUBTASK.test(line) || undated(line) !== line);
   var undated = (line) => line.replace(DATED, "");
   function placesBy(text, hunk, lines, around) {
     const block = [...hunk.above, ...lines, ...hunk.below];
@@ -2677,7 +2677,7 @@
     }
   }
   function dueToNow(doc, today, boundary, presets) {
-    const came = (e) => {
+    const came2 = (e) => {
       if (!isSoon(e.section) || !isOpen(e.task.status)) return false;
       const due = e.task.dueDate !== null && e.task.dueDate <= today;
       const slotted2 = e.task.slot !== null && boundary.dayOfSlot(e.task.slot) <= today;
@@ -2685,8 +2685,8 @@
     };
     if (!doc.hasSection("now")) return doc;
     for (; ; ) {
-      const entry = doc.soonKeys().flatMap((key) => doc.tasks(key)).find((e) => e.group !== null && came(e));
-      if (!entry?.group) return gatherAtStart(doc, "now", came);
+      const entry = doc.soonKeys().flatMap((key) => doc.tasks(key)).find((e) => e.group !== null && came2(e));
+      if (!entry?.group) return gatherAtStart(doc, "now", came2);
       doc = intoGroup2(doc, entry, "now", entry.group, presets);
     }
   }
