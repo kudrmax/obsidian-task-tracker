@@ -303,6 +303,18 @@ export interface EntryRun {
 	spot: EntrySpot;
 	readonly pending: EntryLine[];
 	holds: number;
+	/** The spot is a renamed task's: the place of its own card, not a gap between cards. */
+	readonly onCard?: true;
+	/** The cards beside the place as it was last set, by which it is found again in a list changed elsewhere. */
+	beside?: EntryBeside;
+}
+
+/** The tasks (`TaskItem.id`) of the cards right above and below a place of a list: null for none, or one without an id. */
+export interface EntryBeside {
+	readonly column: EntryList;
+	readonly index: number;
+	readonly above: string | null;
+	readonly below: string | null;
 }
 
 /** The task over a renamed step on its folded card (`EntryField.over`): its key, the prefix drawn before it, its text as read (`was`) and as typed. */
@@ -382,6 +394,33 @@ export function emptySession(): EntrySession {
 
 type ListSpot = Extract<EntrySpot, { kind: "list" }>;
 
+function cardId(card: ListCard | undefined): string | null {
+	return card?.id ?? card?.key.id ?? null;
+}
+
+function besideOf({ column, place }: ListSpot, cards: readonly ListCard[]): EntryBeside {
+	return { column, index: place.index, above: cardId(cards[place.index - 1]), below: cardId(cards[place.index]) };
+}
+
+/**
+ * Where the place of `run` stands among `cards`, changed since it was set: right under the card it stood under, past the
+ * subtasks that card has got since, or before the one it stood before (`fromBelow`: that one may be asked); where neither
+ * is in its section any more, as it was.
+ */
+function indexAmong(place: GapPlace, beside: EntryBeside, onCard: boolean, cards: readonly ListCard[], fromBelow: boolean): number {
+	const at = (id: string | null) => (id === null ? -1 : cards.findIndex((card) => cardId(card) === id && card.group === place.group));
+	const below = at(beside.below);
+	if (onCard) return below < 0 ? place.index : below;
+	if (beside.above !== null && cardId(cards[place.index - 1]) === beside.above) return place.index;
+	const above = at(beside.above);
+	if (above >= 0) {
+		let index = above + 1;
+		while (index < cards.length && cards[index].group === place.group && cards[index].level > place.level) index++;
+		return index;
+	}
+	return below >= 0 && fromBelow ? below : place.index;
+}
+
 function listSpot(spot: EntrySpot): ListSpot | null {
 	return spot.kind === "list" ? spot : null;
 }
@@ -418,6 +457,7 @@ export class QuickEntry {
 	get state(): EntryState | null {
 		const field = this.session.field;
 		if (!field) return null;
+		this.settle();
 		const task = !field.section;
 		const typed = this.tasks.draftMarks(field.labels);
 		const marks = task ? typed : { ...typed, tint: null, colors: [] };
@@ -653,14 +693,15 @@ export class QuickEntry {
 
 	/** A field at `spot`; one already open is finished first, as by a tap elsewhere. A rename's spot is the gap right before its own card. */
 	open(given: EntrySpot, renaming?: TaskItem): void {
+		this.settle();
 		if (this.session.field) this.save(this.session.field);
 		const unfold = given.kind === "list" && !renaming ? given.unfold : undefined;
 		const asked: EntrySpot = given.kind === "list" ? { kind: "list", column: given.column, place: given.place } : given;
 		const spot = renaming ? asked : this.outOfDecideLater(asked);
 		const face = renaming ? this.faceOf(renaming, spot) : undefined;
-		const rename = renaming ? { item: renaming, home: this.newRun(spot), moved: false, ...(face && { face }) } : null;
+		const rename = renaming ? { item: renaming, home: this.newRun(spot, true), moved: false, ...(face && { face }) } : null;
 		const projects = renaming ? renaming.projects.map((p) => p.name) : namesOf(this.partProject(spot));
-		const run = this.newRun(spot);
+		const run = this.newRun(spot, renaming !== undefined);
 		const over = renaming && face && spot.kind === "list" ? overOf(renaming) : null;
 		this.reset({ run, text: renaming?.text ?? "", labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename, section: false, projects, ...(over && { over }) });
 		if (unfold) this.queue(run, { id: this.jobId(), kind: "unfold", run, key: unfold });
@@ -772,6 +813,7 @@ export class QuickEntry {
 	enter(): void {
 		const field = this.session.field;
 		if (!field) return;
+		this.settle();
 		if (field.rename) this.enterRename(field, field.rename);
 		else if (field.section) this.enterSection(field);
 		else if (this.blank(field.text)) this.enterBlank();
@@ -857,6 +899,7 @@ export class QuickEntry {
 	 */
 	call(id: string): EntryCall | null {
 		const job = this.job(id);
+		this.settle(undefined, true);
 		switch (job.kind) {
 			case "create": {
 				const { line } = job;
@@ -903,7 +946,7 @@ export class QuickEntry {
 		if (job.kind !== "create") return;
 		const held = this.session.field?.run ?? null;
 		const was = held === null ? null : this.run(held).spot;
-		if (job.landing && created) this.landed(job.landing, created, coming(job.landing));
+		if (job.landing && created) this.landed(job.landing, created, coming(job.landing), job.run);
 		this.run(job.run).pending.shift();
 		job.shown = true;
 		this.shifts = null;
@@ -946,10 +989,32 @@ export class QuickEntry {
 		return this.session.runs[id];
 	}
 
-	private newRun(spot: EntrySpot): string {
+	private newRun(spot: EntrySpot, onCard = false): string {
 		const id = `r${this.session.next++}`;
-		this.session.runs[id] = { spot, pending: [], holds: 0 };
+		const list = listSpot(spot);
+		this.session.runs[id] = { spot, pending: [], holds: 0, ...(onCard && { onCard }), ...(list && { beside: besideOf(list, this.look.cards(list.column)) }) };
 		return id;
+	}
+
+	/**
+	 * Every place in a list where it now stands: the list may have changed elsewhere (Sync, an agent, by hand) since the
+	 * place was set. `coming`: the cards one column is about to draw. A place at its section's start is found by the card
+	 * under it only once no typed task may stand between them unseen (`written`: the writes so far are drawn).
+	 */
+	private settle(coming?: { readonly column: EntryList; readonly cards: readonly ListCard[] }, written = !this.session.jobs.some((job) => job.kind === "create" && !job.shown)): void {
+		for (const run of Object.values(this.session.runs)) {
+			const list = listSpot(run.spot);
+			if (!list || (coming && coming.column !== list.column)) continue;
+			const cards = coming?.cards ?? this.look.cards(list.column);
+			const { beside } = run;
+			if (beside && beside.column === list.column && beside.index === list.place.index) {
+				const index = indexAmong(list.place, beside, run.onCard === true, cards, written);
+				if (index === list.place.index) continue;
+				run.spot = { ...list, place: { ...list.place, index } };
+				this.shifts = null;
+			}
+			run.beside = besideOf(run.spot as ListSpot, cards);
+		}
 	}
 
 	private hold(id: string): void {
@@ -1155,9 +1220,11 @@ export class QuickEntry {
 	/**
 	 * The places at or past the created task's card move down, when `column` is to show it among `cards`. A key gone stale
 	 * because another write or a sync landed between the create and this read finds no card: the field then stays where it
-	 * is, as for a task put elsewhere.
+	 * is, as for a task put elsewhere. A subtask typed under a folded task unfolds it: the subtasks now shown above the
+	 * card move those places down too. The place it was typed at (`by`), found outside
+	 * its section in a list changed elsewhere, goes on right under the card.
 	 */
-	private landed(column: EntryList, created: TaskKey | CreatedTask, cards: readonly ListCard[]): void {
+	private landed(column: EntryList, created: TaskKey | CreatedTask, cards: readonly ListCard[], by: string): void {
 		const key = "key" in created ? created.key : created;
 		const id = "key" in created ? created.id : created.id;
 		const index = cards.findIndex((card) => {
@@ -1165,10 +1232,25 @@ export class QuickEntry {
 			return id !== undefined && own !== undefined ? own === id : samePlace(card.key, key) && sameLine(card.key, key);
 		});
 		if (index < 0) return;
+		this.settle({ column, cards: cards.filter((_, i) => i !== index) }, true);
+		const place = listSpot(this.run(by).spot)?.place;
+		const above = cards.slice(place?.index ?? index, index);
+		const { level, group } = cards[index];
+		const unfolded = level > 0 && above.every((card) => card.level >= level) ? above.length : 0;
+		const astray = place !== undefined && place.group === group && cards[place.index]?.group !== group;
 		for (const run of Object.values(this.session.runs)) {
 			const list = listSpot(run.spot);
-			if (!list || list.column !== column || list.place.index < index) continue;
-			run.spot = { ...list, place: { ...list.place, index: list.place.index + 1 } };
+			if (!list || list.column !== column) continue;
+			if (astray && run === this.run(by)) {
+				run.spot = { ...list, place: { ...list.place, index: index + 1 } };
+				continue;
+			}
+			if (list.place.index < index - unfolded) continue;
+			run.spot = { ...list, place: { ...list.place, index: list.place.index + unfolded + 1 } };
+		}
+		for (const run of Object.values(this.session.runs)) {
+			const list = listSpot(run.spot);
+			if (list?.column === column) run.beside = besideOf(list, cards);
 		}
 	}
 
