@@ -98,14 +98,20 @@ describe("a task renamed while its line changes elsewhere", () => {
 
 describe("a subtask typed under a filter while its task is removed elsewhere", () => {
 	for (const stack of [true, false])
-		it(`${stack ? "in the calendar menu's stack" : "in a list"}, becomes a task of the filter's project, so it stays on the screen`, async () => {
-			const { port, file } = await corePortOver(`${FILE.replace("] Parent", "] Parent 🗂️ Home")}\n## Projects\n\n- Home\n`, NOW);
-			port.setContext({ node: "project:Home", project: "Home" });
-			const id = Object.entries(port.read(0).cards).find(([, card]) => card.title === "Parent")![0];
-			const field = port.entryAt({ at: { list: "inbox", before: null, dayOffset: 0, under: id }, renaming: null, stack });
-			const draft = port.entryDraft(field);
-			file.replace(file.text!.replace(/- \[ \] Parent.*\n(\t.*\n)*/, ""));
-			await port.commit(field, "Typed", draft, false).write;
-			expect(file.text).toContain("\n- [ ] Typed 🗂️ Home\n");
-		});
+		for (const redrawn of [true, false])
+			it(`${stack ? "in the calendar menu's stack" : "in a list"}, ${redrawn ? "the screen redrawn since" : "saved at once"}, becomes a task of the filter's project, so it stays on the screen`, async () => {
+				const { port, file } = await corePortOver(`${FILE.replace("] Parent", "] Parent 🗂️ Home")}\n## Projects\n\n- Home\n`, NOW);
+				port.setContext({ node: "project:Home", project: "Home" });
+				const id = Object.entries(port.read(0).cards).find(([, card]) => card.title === "Parent")![0];
+				const field = port.entryAt({ at: { list: "inbox", before: null, dayOffset: 0, under: id }, renaming: null, stack });
+				const draft = port.entryDraft(field);
+				file.replace(file.text!.replace(/- \[ \] Parent.*\n(\t.*\n)*/, ""));
+				if (redrawn) {
+					await new Promise((resolve) => setTimeout(resolve, 5));
+					port.read(0);
+					port.entryBar(field, draft, "Typed");
+				}
+				await port.commit(field, "Typed", draft, false).write;
+				expect(file.text).toContain("\n- [ ] Typed 🗂️ Home\n");
+			});
 });
