@@ -919,7 +919,7 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{ command: "subtasks <ref> <text> [<text>…]", answers: "new last subtasks in order, each argument one; a folded task stays folded" },
 	{ command: "fold <ref> / unfold <ref>", answers: "the card shows its next step / all its subtasks" },
 	{ command: "move <ref> <place> [--section <name>]", answers: "a list (inbox, backlog, soon, soon-far, soon-near, a Soon part's name): there as it is, never a task on a time (time <ref> none first); a day: due that day, no time; --section: into that section's end" },
-	{ command: "time <ref> HH:MM[-HH:MM] [--day <day>] / time <ref> none", answers: "on the timeline (the task's own day, else today) / off it, its date kept" },
+	{ command: "time <ref> HH:MM[-HH:MM] [--day <day>] / time <ref> none", answers: "on the timeline (the task's own day, else today; a time before dayStart is that day's night, after midnight) / off it, its date kept" },
 	{ command: "undate <ref>", answers: "the due date goes (not today's)" },
 	{ command: "status <ref> open|in-progress|done|wont-do", answers: "the status of exactly that task (a folded task's step: its nextStep.ref); a repeat's done writes its next copy" },
 	{ command: "section <ref> <name>|none [--new]", answers: "into a section of its own list, or out of every one; a name the list lacks only with --new, which takes the section of that name in any case when there is one" },

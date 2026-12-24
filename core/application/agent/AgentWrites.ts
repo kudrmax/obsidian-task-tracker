@@ -23,6 +23,9 @@ import {
 	type RepeatRule,
 	sameRule,
 } from "../contracts";
+import type { DayBoundary } from "../../domain/DayBoundary";
+import { MINUTES_PER_DAY } from "../../domain/LocalDate";
+import type { Slot } from "../../domain/Task";
 import { AgentMeta, carriable, type MetaAsk, type MetaField, type MetaFile, metaFields, NO_META, type WireMetaSet, type WireMetaSync } from "./agentMeta";
 import type { AgentReads } from "./AgentReads";
 import { AgentError, descHash, type PackPlace, textHash, type WireTask } from "./agentWire";
@@ -436,7 +439,7 @@ export class AgentWrites {
 			if (step.section !== undefined) throw new AgentError("badArgument", "--time takes no --section: the timeline has none");
 			const to = step.to === undefined ? null : await this.placeNamed(step.to);
 			if (to !== null && to.kind !== "day") throw new AgentError("badArgument", "--time goes with a day: --to today, tomorrow, a date or +N");
-			place = { kind: "slot", slot: slotOf(step.time, to?.date ?? this.s.days.today()) };
+			place = { kind: "slot", slot: slotOf(step.time, to?.date ?? this.s.days.today(), this.s.days.boundary()) };
 		} else place = await this.newPlace(step.to ?? "inbox", step.section);
 		const created = await this.s.tasks.createWithId(text, place, null, labels, projects.length > 0 ? projects : undefined, null, step.note ?? null);
 		if (created === null) throw new AgentError("blank", "the text is blank: nothing to write");
@@ -600,7 +603,7 @@ export class AgentWrites {
 		}
 		const today = this.s.days.today();
 		const own = item.day !== null && this.s.days.side(item.day) !== "past" ? item.day : today;
-		await this.s.tasks.setSlot(item.key, slotOf(time, step.day === undefined ? own : this.dayNamed(step.day)));
+		await this.s.tasks.setSlot(item.key, slotOf(time, step.day === undefined ? own : this.dayNamed(step.day), this.s.days.boundary()));
 		return undefined;
 	}
 
@@ -835,14 +838,18 @@ function placed(e: unknown, step: WriteStep, index: number): AgentError {
 	return new AgentError("failed", message, undefined, where);
 }
 
-/** `HH:MM` or `HH:MM-HH:MM` on a day: a slot as the timeline writes it. */
-function slotOf(text: string, date: LocalDate): { readonly date: LocalDate; readonly start: number; readonly end: number | null } {
+/**
+ * `HH:MM` or `HH:MM-HH:MM` of a day as the timeline has it: a time before the day's start is that day's night, on the next
+ * date (00:30 of the 18th is written on the 19th), and a slot may pass midnight, never the day's end.
+ */
+function slotOf(text: string, day: LocalDate, boundary: DayBoundary): Slot {
 	const m = /^(\d{1,2}):(\d{2})(?:-(\d{1,2}):(\d{2}))?$/.exec(text.trim());
-	const minutes = (h: string, mm: string) => (Number(h) < 24 && Number(mm) < 60 ? Number(h) * 60 + Number(mm) : Number.NaN);
-	const start = m ? minutes(m[1], m[2]) : Number.NaN;
-	const end = m?.[3] === undefined ? null : minutes(m[3], m[4]);
-	if (Number.isNaN(start) || (end !== null && (Number.isNaN(end) || end <= start))) throw new AgentError("badArgument", `not a time: ${JSON.stringify(text)}; give HH:MM or HH:MM-HH:MM, the end after the start`);
-	return { date, start, end };
+	const offset = (h: string, mm: string) => (Number(h) < 24 && Number(mm) < 60 ? boundary.offsetOfHour(Number(h)) + Number(mm) : Number.NaN);
+	const start = m ? offset(m[1], m[2]) : Number.NaN;
+	const until = m?.[3] === undefined ? null : offset(m[3], m[4]);
+	const end = until === 0 ? MINUTES_PER_DAY : until;
+	if (Number.isNaN(start) || (end !== null && !(end > start))) throw new AgentError("badArgument", `not a time: ${JSON.stringify(text)}; give HH:MM or HH:MM-HH:MM, the end after the start`);
+	return boundary.slotAt(day, start, end);
 }
 
 /** The wire without its refs and hashes, which say nothing of what changed. */

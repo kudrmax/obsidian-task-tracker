@@ -1272,9 +1272,10 @@
     return 0;
   }
   function linesOfText(text) {
-    const eol = text.includes("\r\n") ? "\r\n" : "\n";
-    const body = text.endsWith(eol) ? text.slice(0, -eol.length) : text;
-    return body === "" && text === "" ? [] : body.split(eol);
+    return text === "" ? [] : text.replace(/\r?\n$/, "").split(/\r?\n/);
+  }
+  function eolOf(text) {
+    return text.includes("\r\n") && !/(?:^|[^\r])\n/.test(text) ? "\r\n" : "\n";
   }
   var Mint = class {
     constructor(next) {
@@ -1349,8 +1350,8 @@
     }
     /** Each line tagged by its line, `t0` on. */
     static parse(text, sections, markers) {
-      const eol = text.includes("\r\n") ? "\r\n" : "\n";
-      const trailingEol = text.endsWith(eol);
+      const eol = eolOf(text);
+      const trailingEol = text.endsWith("\n");
       const lines = linesOfText(text);
       const rows = lines.map((line, i) => ({ line, tag: `t${i}` }));
       return new _TaskDocument(rows, eol, trailingEol, sections, markers, lines.length);
@@ -2540,10 +2541,10 @@
     let split2 = doc.splitGroup(list, index, trimmed, own);
     if (twin) split2 = split2.mergeGroup(list, index + 1, split2.groups(list).findIndex((g) => g.index > 0 && g.index !== index + 1 && g.name === trimmed), "end");
     const date = column.kind === "day" ? column.date : null;
-    return below.filter((e) => e.section !== list).reduce((current, entry, i) => {
+    return below.filter((e) => e.section !== list && !staysFar(doc, e, list, today, date)).reduce((current, entry) => {
       const target = current.groups(list)[groupIndex(current, list, trimmed)].entries;
       const first = own.length > 0 ? target[target.length - own.length] : null;
-      return moveToGroup(current, current.tasks(entry.section)[entry.index - i], list, trimmed, first, today, date);
+      return moveToGroup(current, current.byId(entry.id), list, trimmed, first, today, date);
     }, split2);
   }
   function moveGroupTo(doc, list, group, place) {
@@ -8102,7 +8103,7 @@ ${key.title}`.toLowerCase();
       const levels = this.itemLevels(new ProjectIndex(projectTreeOf(doc)));
       return keys.map((key) => {
         const entry = this.rules.entryOf(doc, key);
-        const parent = key.path.length > 0 ? doc.find(key.section, key.index, key.path.slice(0, -1)) ?? null : null;
+        const parent = entry.path.length > 0 ? doc.find(entry.section, entry.index, entry.path.slice(0, -1)) ?? null : null;
         return toItem(entry, today, levels, parent, boundary, null, wholeTaskOf(doc, entry));
       });
     }
@@ -8409,9 +8410,9 @@ ${key.title}`.toLowerCase();
     today() {
       return this.moment().today;
     }
-    /** A title of nothing but whitespace. */
+    /** No title is left of `text` once it is cleaned as a task line takes it: nothing typed, or a lone quote marker. */
     isBlank(text) {
-      return text.trim() === "";
+      return taskTitle(text) === "";
     }
     read(text, at = this.moment()) {
       const { settings } = at;
@@ -9178,12 +9179,14 @@ ${key.title}`.toLowerCase();
         answer: (change) => {
           if (!change) return keys.map(() => null);
           const today = this.rules.today();
-          return keys.map((key) => {
-            const entry = change.after.byId(this.rules.entryOf(change.before, key).id);
-            return entry ? this.reads.itemAt(change.after, entry, today) : null;
-          });
+          return keys.map((key) => this.itemAfter(change, key, today));
         }
       };
+    }
+    /** The task `key` names, as `change` left it, wherever it stands now; null when it is gone. */
+    itemAfter(change, key, today) {
+      const entry = change.after.byId(this.rules.entryOf(change.before, key).id);
+      return entry ? this.reads.itemAt(change.after, entry, today) : null;
     }
     /**
      * «New project…»: the project as the tree has it after the write (the one of that name it had), or null for a name of
@@ -9307,10 +9310,10 @@ ${key.title}`.toLowerCase();
     }
     rename(s, key, text) {
       if (!this.rules.renameChanges(s.doc, key, text)) return { operation: null, answer: () => null };
-      return { operation: this.rules.rename(key, text), answer: (change) => change && this.reads.itemAt(change.after, key, s.today) };
+      return { operation: this.rules.rename(key, text), answer: (change) => change && this.itemAfter(change, key, s.today) };
     }
     addSubtasks(s, key, texts) {
-      return { operation: this.rules.addSubtasks(key, texts), answer: (change) => change && this.reads.itemAt(change.after, key, s.today) };
+      return { operation: this.rules.addSubtasks(key, texts), answer: (change) => change && this.itemAfter(change, key, s.today) };
     }
     editDescription(key, edit) {
       return nothing(this.rules.editDescription(key, edit));
