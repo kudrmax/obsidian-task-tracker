@@ -303,7 +303,7 @@ export class CoreEntry {
 	private setDraft(draft: EntryDraft): void {
 		const state = () => this.session.state!;
 		if (!sameNames(draft.labels, state().labels)) this.session.setLabels(draft.labels);
-		this.setProjects(draft.projects);
+		if (draft.projects !== null) this.setProjects(draft.projects);
 		if (draft.descriptionLine !== null && draft.descriptionLine !== state().description) {
 			this.session.openDescription();
 			this.session.typeDescription(draft.descriptionLine);
@@ -325,7 +325,7 @@ export class CoreEntry {
 	}
 
 	private draftOf(state: EntryState): EntryDraft {
-		return { labels: state.labels, projects: this.projectsOf(state), descriptionLine: state.description, section: state.section === true, repeat: state.repeat, ...(state.over && { overLine: { prefix: state.over.prefix, text: state.over.text } }) };
+		return { labels: state.labels, projects: state.project && this.projectsOf(state), descriptionLine: state.description, section: state.section === true, repeat: state.repeat, ...(state.over && { overLine: { prefix: state.over.prefix, text: state.over.text } }) };
 	}
 
 	/** The engine's field for the core's: a list's gap as the card it goes before, a slot as its minute, a stack by its task. */

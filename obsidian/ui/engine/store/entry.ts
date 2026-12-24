@@ -146,7 +146,8 @@ export function entrySlice(kit: Kit<EntryPort & MenuPort & Pick<ScreenRules, "pl
 			if (back) return;
 			const made = port.newProject(name).then((project) => {
 				const { entry, draft } = get();
-				if (project !== null && entry && !draft.projects.includes(project)) set({ draft: { ...draft, projects: [...draft.projects, project] } });
+				const chosen = draft.projects ?? [];
+				if (project !== null && entry && !chosen.includes(project)) set({ draft: { ...draft, projects: [...chosen, project] } });
 			});
 			naming = made;
 			void made.finally(() => {
