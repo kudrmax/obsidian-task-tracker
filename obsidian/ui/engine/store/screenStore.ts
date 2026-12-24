@@ -2,7 +2,7 @@ import { DESIGN } from "../../shared/design";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { EVERY_TASK } from "../port";
 import { type Stop, Strip } from "../layout/columns";
-import type { Now, ScreenContext, ScreenData, ScreenPort, UndoOutcome, ViewChoice } from "../port";
+import type { EntryField, Now, ScreenContext, ScreenData, ScreenPort, UndoOutcome, ViewChoice } from "../port";
 import { share } from "./share";
 import { type ProjectsActions, projectsSlice, type ProjectsState } from "./projects";
 import { type Asking, type BarPanelKind, type Layer, layerOf, type Menu, openLayer, restateLayer, shutLayer } from "./layers";
@@ -81,6 +81,9 @@ interface ScreenActions {
 
 export type Screen = ScreenState & ScreenActions & RibbonState & RibbonActions & DragState & DragActions & EntryState & EntryActions & MenuState & MenuActions & FullState & FullActions & PicksState & PicksActions & SheetsState & SheetsActions & ProjectsState & ProjectsActions;
 export type ScreenStore = StoreApi<Screen>;
+
+/** The calendar's block or the card of Done a rename's field is drawn on is gone from `data`; a list keeps drawing its field without the card. */
+const placeGone = (entry: EntryField, data: ScreenData): boolean => entry.renaming !== null && !entry.full && !entry.stack && (entry.at.at !== undefined || entry.drawnIn !== undefined) && !(entry.renaming in data.cards);
 
 /** One store per mounted screen, over its port (spec, «Screen state»); `zoom`, the calendar's zoom the host kept. */
 export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, listShare = port.openingShare, opening: ScreenContext = EVERY_TASK, wide = false, treeWidth: number | null = null): ScreenStore {
@@ -162,6 +165,12 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			const went = Object.keys(known).filter((id) => !(id in next.cards));
 			const full = fullOver(port, s, s.layers);
 			const menu = { ...full, ...menuOver(port, s, next, full.layers) };
+			if (s.entry && ("entry" in menu || placeGone(s.entry, next))) {
+				/** The task the field stands on left the screen (another device): what was typed is written before the field goes with it. */
+				get().commitEntry(s.entryText, false);
+				if (writing > 0) return;
+				if (get().entry !== s.entry) return refresh();
+			}
 			const undo = { canUndo: port.canUndo(), canRedo: port.canRedo(), moreRows: port.moreRows(), busy: port.busy(), ...viewed(s), ...(context === s.context ? {} : { context }) };
 			if (same) return set({ shown: share(s.shown, next), pending: false, ...menu, ...undo });
 			const picked = s.picked.filter((id) => id in next.cards);

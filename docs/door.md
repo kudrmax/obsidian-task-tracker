@@ -141,6 +141,10 @@ TaskServiceImpl over the same text, as `tests/application/PhoneCalls.test.ts` ch
   `project` is the task's own project (its name, `null` for none); a subtask's place takes none. The quick entry's
   `entry.call` hands it as the fifth argument for a task of the top level: `["Meet", { kind: "list", list: "soon",
   group: null, before: null }, null, [], "Дружба"]` writes `- [ ] Meet 🗂️ Дружба` last in Soon.
+- `tasks.keepTyped(key, draft, was)` → nothing: a rename whose `tasks.edit` or `tasks.rename` answered `staleTask` because
+  another device changed the task. Only what the field changed since `was` (the `TaskItem` it opened on; null: `key`'s line
+  alone; `draft.placement` may be left out) is written over the task as it now is; a title changed on both sides, or typed
+  for a task that is gone, becomes a new task.
 - `tasks.createWithId(text, place, repeat?, labels?)`: `tasks.createInPlace`, answering `CreatedTask`
   `{ key, id }` (null when nothing was created) instead of the key alone. The key names the new task as the file stands
   right after this write; the id names it whatever is written before the screen draws it. `tasks.createInPlace` answers
