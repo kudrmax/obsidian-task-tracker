@@ -120,6 +120,18 @@ describe("overlapping events", () => {
 		expect(chained.map((b) => b.lane)).toEqual([0, 1, 2, 0]);
 	});
 
+	it("an event of no length is seen at its start, at the day's start and end too, at every zoom (#149)", () => {
+		for (const scale of [new TimeScale(DESIGN.hourPx, coreSnap), new TimeScale(20, coreSnap)])
+			for (const start of [0, 270, 1439]) {
+				const [box] = layEvents([{ start, end: start }], scale);
+				expect(box.drawnHeight).toBeCloseTo(LAYOUT.momentHeight);
+				expect(box.top + box.drawnHeight).toBeLessThanOrEqual(scale.y(1440));
+				if (start < 1400) expect(box.top).toBe(scale.y(start) + DESIGN.itemInset);
+			}
+		const [first, second] = layEvents([{ start: 270, end: 270 }, { start: 270, end: 270 }], new TimeScale(DESIGN.hourPx, coreSnap));
+		expect(second.top + second.blockTop).toBeGreaterThan(first.top);
+	});
+
 	it("stand in lanes a bar and its gap apart, the later higher, in the order given whatever the times", () => {
 		const boxes = layEvents([...evening].reverse(), new TimeScale(DESIGN.hourPx, coreSnap)).reverse();
 		expect(boxes.map((b) => b.left)).toEqual([DESIGN.itemInset, DESIGN.itemInset, DESIGN.itemInset + DESIGN.eventLane, DESIGN.itemInset + 2 * DESIGN.eventLane]);

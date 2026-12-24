@@ -87,10 +87,11 @@ const TITLE_UNDER = DESIGN.eventTitlePad - DESIGN.eventTextGap;
  * still starts at the true start (the view draws the bar's stem above the block), and the block reaches its end or its
  * title's bottom, whichever is lower. A title's text may reach, the micro gap under it, the next block of the cluster or
  * its own block's bottom less its padding.
+ * An event of no length stands at its start as tall as a tiny line (#149), no lower than the day's end.
  * A lone event is drawn as ever, tiny when shorter than a line; in a cluster every title has its whole line.
  */
 export function layEvents(events: readonly EventSpan[], scale: TimeScale): EventBox[] {
-	const order = events.map((span, index) => ({ span, index })).sort((a, b) => a.span.start - b.span.start || b.span.end - a.span.end);
+	const order = events.map((span, index) => ({ span: drawnSpan(span, scale), index })).sort((a, b) => a.span.start - b.span.start || b.span.end - a.span.end);
 	const levels = new Map<number, number>();
 	const placed: (EventSpan & { readonly level: number })[] = [];
 	for (const { span, index } of order) {
@@ -141,6 +142,14 @@ export function layEvents(events: readonly EventSpan[], scale: TimeScale): Event
 		});
 	}
 	return boxes;
+}
+
+/** What an event takes of the day as drawn: its own minutes; of no length, a moment's height from its start. */
+function drawnSpan(span: EventSpan, scale: TimeScale): EventSpan {
+	if (span.end > span.start) return span;
+	const length = (LAYOUT.momentHeight + DESIGN.itemGap) / scale.y(1);
+	const start = Math.min(span.start, TimeScale.DAY - length);
+	return { start, end: start + length };
 }
 
 /** How many overlay insets in a card may stand in items `width` wide and keep its least width. */
