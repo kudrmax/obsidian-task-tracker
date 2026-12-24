@@ -10,10 +10,10 @@ import { PROPERTY } from "../../shared/design";
  * stroke begins left to the next frame, so the strip stood at Inbox for a frame (Decision 126). Its place is also
  * `--tc-ribbon-at`, by which the column at the window's left edge makes the folder button its room.
  */
-export function RibbonTrack({ at, className, width, share, children }: { readonly at: MotionValue<number>; readonly className: string; readonly width: number; readonly share: number; readonly children: ReactNode }) {
+export function RibbonTrack({ at, className, width, share, shown, children }: { readonly at: MotionValue<number>; readonly className: string; readonly width: number; readonly share: number; readonly shown: number; readonly children: ReactNode }) {
 	const transform = useTransform(at, (columns) => `translateX(${-columns * share}%)`);
 	return (
-		<motion.div className={className} style={{ transform, width: `${width}%`, [PROPERTY.ribbonAt]: at } as unknown as CSSProperties}>
+		<motion.div className={className} style={{ transform, width: `${width}%`, [PROPERTY.ribbonAt]: at, [PROPERTY.ribbonWindow]: `${shown}%` } as unknown as CSSProperties}>
 			{children}
 		</motion.div>
 	);

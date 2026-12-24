@@ -39,6 +39,8 @@ export class Strip {
 	/** The strip's width, in percent of the ribbon's window, and each column's, in percent of the strip. */
 	readonly width: number;
 	readonly share: number;
+	/** The ribbon's window, in percent of the strip: the two columns a stop shows (#128: 40 % with Split Soon's five columns). */
+	readonly window: number;
 	/** The ribbon's last stop, the day and its calendar, in places: past it the places are the days, one a day. */
 	readonly calendar: number;
 	/** The last stop whose two columns split the window in half: the day list goes from half to the divider's width from it to the calendar. */
@@ -49,6 +51,7 @@ export class Strip {
 		this.stops = model.stops.map((stop) => stop.place);
 		this.width = (this.columns.length / SHOWN) * 100;
 		this.share = 100 / this.columns.length;
+		this.window = SHOWN * this.share;
 		this.calendar = this.offsetOf("calendar");
 		this.lastHalf = Math.max(...model.stops.filter((stop) => stop.halves).map((stop) => this.offsetOf(stop.place)));
 	}

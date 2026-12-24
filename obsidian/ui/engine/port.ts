@@ -374,8 +374,8 @@ export interface RepeatPage {
  */
 export interface EntryBar {
 	readonly bar: readonly EntryBarGroup[];
-	/** The flag's labels: each on while the task is written with it; `tint` the colour of the flag and the field. */
-	readonly labels: readonly { readonly name: string; readonly color: string; readonly on: boolean }[];
+	/** The flag's labels: `name` the tag's own (what a tap writes), `title` as the screen shows it (the core's `labelTitle`, #135), each on while the task is written with it; `tint` the colour of the flag and the field. */
+	readonly labels: readonly { readonly name: string; readonly title: string; readonly color: string; readonly on: boolean }[];
 	readonly tint: string | null;
 	/** The Project page: the tree, each project checked while the field has it, folders not to be chosen. */
 	readonly project: ProjectPage;

@@ -107,7 +107,7 @@ export const QuickBar = memo(function QuickBar({ reach }: { readonly reach: read
 						<span className="tc-bar-spacer" />
 						{drawn(right)}
 						<BarPanel open={panel === "flag"} onClose={close} reference={anchors.flag ?? null} capsule={desk ? capsule : null} away={away} className="is-flag">
-							{offers(bar, "label") ? <TileGroup kind="is-label" rows={tileRows(bar.labels.map((label) => ({ label: label.name, icon: "label" as const, color: label.color, on: label.on, onPick: () => api.getState().draftLabel(label.name) })))} /> : null}
+							{offers(bar, "label") ? <TileGroup kind="is-label" clamp rows={tileRows(bar.labels.map((label) => ({ label: label.title, icon: "label" as const, color: label.color, on: label.on, onPick: () => api.getState().draftLabel(label.name) })))} /> : null}
 						</BarPanel>
 						<BarPanel open={panel === "project" || panel === "projectName"} onClose={close} reference={anchors.project ?? null} capsule={desk ? capsule : null} away={away} className="is-project">
 							{panel === "projectName" ? (
