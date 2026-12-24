@@ -272,6 +272,10 @@ export class CorePort implements ScreenPort {
 	listEnd(list: ShownList, dayOffset: number): Destination | null {
 		return screenListDoes(list).type ? this.entry.end(list as ListId, dayOffset) : null;
 	}
+	typedOnAt(at: Destination): Destination | null {
+		const list = screenListDoes(at.list).typesOnIn;
+		return list && this.entry.end(list, at.dayOffset);
+	}
 	aboveSection(list: ShownList, dayOffset: number, section: string): Destination | null {
 		return screenListDoes(list).type ? this.entry.above(list as ListId, dayOffset, section) : null;
 	}
