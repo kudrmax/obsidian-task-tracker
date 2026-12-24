@@ -1,5 +1,7 @@
+import { spring } from "motion";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { EASE_OUT, GLIDE } from "../../../obsidian/ui/engine/layers/motion.ts";
 import { sleep } from "./cdp.mjs";
 
 /**
@@ -19,7 +21,7 @@ const SAMPLER = String.raw`(() => {
 	const W = innerWidth, H = innerHeight;
 	const opacityOf = (el) => { let o = 1; for (let n = el; n && n !== doc.body; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.visibility === "hidden" || cs.display === "none") return 0; o *= +cs.opacity; } return +o.toFixed(2); };
 	const clipOf = (el) => { let box = { l: 0, t: 0, r: W, b: H }; for (let n = el.parentElement; n && n !== doc.body; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.overflowX !== "visible" || cs.overflowY !== "visible") { const r = n.getBoundingClientRect(); box = { l: Math.max(box.l, r.left), t: Math.max(box.t, r.top), r: Math.min(box.r, r.right), b: Math.min(box.b, r.bottom) }; } } return box; };
-	const tick = () => {
+	const tick = (at) => {
 		if (!state.run) return;
 		const items = [];
 		for (const el of doc.querySelectorAll(".task-calendar [data-id], .task-calendar [data-block], [data-copy]")) {
@@ -43,7 +45,7 @@ const SAMPLER = String.raw`(() => {
 			});
 		}
 		const sel = doc.getSelection();
-		state.frames.push({ t: Math.round(performance.now() - state.t0), day: (() => { const titles = [...doc.querySelectorAll(".task-calendar .tc-day-title")]; if (titles.length < 2) return titles[0]?.textContent ?? null; const off = (el) => { const slide = el.closest(".tc-slide"); const col = el.closest(".tc-stage-col"); return slide && col ? Math.abs(slide.getBoundingClientRect().left - col.getBoundingClientRect().left) : 0; }; return titles.sort((a, b) => off(a) - off(b))[0].textContent; })(), items, pointer: state.pointer, selection: sel ? sel.toString().length : 0, track: (() => { const t = doc.querySelector(".tc-ribbon-track"); return t ? +t.getBoundingClientRect().left.toFixed(1) : null; })(), place: (() => { const t = doc.querySelector(".tc-ribbon-track"); const r = doc.querySelector(".tc-ribbon"); const cols = t ? t.querySelectorAll(":scope > .tc-stage-col") : []; if (!t || !r || cols.length < 2) return null; const step = cols[1].getBoundingClientRect().left - cols[0].getBoundingClientRect().left; return +((r.getBoundingClientRect().left - t.getBoundingClientRect().left) / step).toFixed(3); })() });
+		state.frames.push({ t: Math.round(performance.now() - state.t0), due: Math.floor(at - state.t0), day: (() => { const titles = [...doc.querySelectorAll(".task-calendar .tc-day-title")]; if (titles.length < 2) return titles[0]?.textContent ?? null; const off = (el) => { const slide = el.closest(".tc-slide"); const col = el.closest(".tc-stage-col"); return slide && col ? Math.abs(slide.getBoundingClientRect().left - col.getBoundingClientRect().left) : 0; }; return titles.sort((a, b) => off(a) - off(b))[0].textContent; })(), items, pointer: state.pointer, selection: sel ? sel.toString().length : 0, track: (() => { const t = doc.querySelector(".tc-ribbon-track"); return t ? +t.getBoundingClientRect().left.toFixed(1) : null; })(), place: (() => { const t = doc.querySelector(".tc-ribbon-track"); const r = doc.querySelector(".tc-ribbon"); const cols = t ? t.querySelectorAll(":scope > .tc-stage-col") : []; if (!t || !r || cols.length < 2) return null; const step = cols[1].getBoundingClientRect().left - cols[0].getBoundingClientRect().left; return +((r.getBoundingClientRect().left - t.getBoundingClientRect().left) / step).toFixed(3); })() });
 		requestAnimationFrame(tick);
 	};
 	requestAnimationFrame(tick);
@@ -162,6 +164,47 @@ export const trackOf = (frames, id) => frames.map((frame) => frame.items.find((i
 
 /** How many times a value of the track changed by more than half a pixel the same way (`sign`: 1 up, -1 down): it glided, not jumped. */
 export const stepsOf = (values, sign) => values.filter((v, i) => i > 0 && (v - values[i - 1]) * sign > 0.5).length;
+
+/**
+ * How far a motion can have come (0…1) `ms` after it started: on the design's ease, on the rows' spring. A machine under
+ * load drops frames, and the frames left may show nothing of a 150 ms motion between its ends; what they do show still says
+ * whether it ran at its own pace (`tooFast`).
+ */
+export const easedOut = (ms, duration) => {
+	const x = Math.min(1, Math.max(0, ms / duration));
+	const [x1, y1, x2, y2] = EASE_OUT;
+	const at = (a, b, u) => 3 * (1 - u) ** 2 * u * a + 3 * (1 - u) * u ** 2 * b + u ** 3;
+	let lo = 0;
+	let hi = 1;
+	for (let i = 0; i < 30; i++) {
+		const u = (lo + hi) / 2;
+		if (at(x1, x2, u) < x) lo = u;
+		else hi = u;
+	}
+	return at(y1, y2, hi);
+};
+export const glided = (ms) => spring({ ...GLIDE, keyframes: [0, 1] }).next(Math.max(0, ms)).value;
+
+/**
+ * The longest a motion seen at rest in `rest` can have run by `frame`: under load a frame is read long after it was `due`,
+ * the browser's own transitions run on the moment it was due, Motion on the moment it is drawn.
+ */
+export const ranAtMost = (rest, frame) => frame.t - rest.due;
+
+/**
+ * The frames where a motion is further on than it can be: it started no sooner than the last frame that showed it at rest.
+ * `values` by frame go from `from` to `to` (null: nothing seen, already at `to`), by `pace`; `slack` in the values' own
+ * units. `drawnAfter`: Motion draws a frame's step after the frame is read, so the last one at rest may have started it. A
+ * thing that vanishes or jumps between two frames 17 ms apart is caught, a stalled frame isn't taken for one.
+ */
+export function tooFast(frames, values, { from, to, pace, slack, drawnAfter = false }) {
+	const share = (value) => ((value ?? to) - from) / (to - from);
+	const room = slack / Math.abs(to - from);
+	const left = values.findIndex((value) => share(value) > 0.005);
+	if (left < 1) return left < 0 ? ["it never moved"] : ["it had moved before the first frame"];
+	const rest = frames[Math.max(0, left - (drawnAfter ? 2 : 1))];
+	return frames.flatMap((frame, i) => (i >= left && share(values[i]) > pace(ranAtMost(rest, frame)) + room ? [{ ms: ranAtMost(rest, frame), value: values[i] }] : []));
+}
 
 /** A CDP screencast of the page into `dir`, every frame as a JPEG; `stop` gives the files and draws a contact sheet. */
 export class Screencast {

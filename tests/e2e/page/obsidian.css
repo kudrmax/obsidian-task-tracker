@@ -44,3 +44,9 @@ body.is-phone .workspace-leaf-content { inset: 111px 0 0 0; }
 .markdown-reading-view { overflow-y: auto; }
 .markdown-preview-view { padding: 16px 32px; }
 .tc-stand-editor { outline: none; min-height: 1lh; white-space: pre-wrap; }
+/*
+ * No blur behind a layer and no shadow filter over it: Chromium without a screen has no GPU and draws both on the CPU,
+ * ~90 ms a frame at 1280×820, so the page would miss the whole of a 150 ms motion that starts as a layer closes.
+ */
+.tc-backdrop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.tc-level { filter: none !important; }

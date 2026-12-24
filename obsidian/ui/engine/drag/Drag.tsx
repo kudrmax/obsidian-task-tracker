@@ -250,6 +250,21 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 		const edge = !box || y === undefined ? 0 : y < box.top + box.height * AUTO_SCROLL.threshold.y ? -1 : y > box.bottom - box.height * AUTO_SCROLL.threshold.y ? 1 : 0;
 		api.getState().scrollToward(carry.heading.feed(room, y ?? 0, edge));
 	};
+	/**
+	 * The carried card's (or plus's) level at the place it stands: told as the pointer moves and, for a card, as its place
+	 * changes: a list scrolling under a still hand moves the place too, and the card is drawn and lands at that place's level (#180).
+	 */
+	const levelHere = (event: DragMoveEvent | DragOverEvent) => {
+		const { active: lifted, over } = event;
+		if (overTitle(over) !== null) return api.getState().setLiftedDepth(0);
+		const container = containerOf(lifted);
+		if (container === null) return api.getState().setLiftedDepth(null);
+		if (container === CALENDAR) return api.getState().setLiftedDepth(0);
+		const allowed = (wanted: number) => (lifted.id === PLUS ? plusCarry.level(lifted, over, wanted) : projected(lifted, over, wanted)) ?? 0;
+		const depth = sideLevel(event, spotKey(container, orderAfter(lifted, over), String(lifted.id)), allowed);
+		api.getState().setLiftedDepth(depth);
+		if (lifted.id !== PLUS) api.getState().aim(String(lifted.id), { list: container as ListId, ...slotOf(rowsOf(container), orderAfter(lifted, over), String(lifted.id)), dayOffset: api.getState().dayOffset, depth });
+	};
 	const move = (event: DragMoveEvent) => {
 		const { active: lifted, over } = event;
 		if (over?.id === CANCEL) return isPlus(lifted.id) ? plusCarry.over(event, over) : refused();
@@ -261,15 +276,7 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 			plusCarry.over(event, over);
 			if (lifted.id === NEW_SLOT || over?.id === CALENDAR_TARGET) return;
 		} else if (over?.id === CALENDAR_TARGET) overCalendar(event, over);
-		if (carry.refused) return;
-		if (overTitle(over) !== null) return api.getState().setLiftedDepth(0);
-		const container = containerOf(lifted);
-		if (container === null) return api.getState().setLiftedDepth(null);
-		if (container === CALENDAR) return api.getState().setLiftedDepth(0);
-		const allowed = (wanted: number) => (lifted.id === PLUS ? plusCarry.level(lifted, over, wanted) : projected(lifted, over, wanted)) ?? 0;
-		const depth = sideLevel(event, spotKey(container, orderAfter(lifted, over), String(lifted.id)), allowed);
-		api.getState().setLiftedDepth(depth);
-		if (lifted.id !== PLUS) api.getState().aim(String(lifted.id), { list: container as ListId, ...slotOf(rowsOf(container), orderAfter(lifted, over), String(lifted.id)), dayOffset: api.getState().dayOffset, depth });
+		if (!carry.refused) levelHere(event);
 	};
 
 	const start = (event: DragStartEvent) => {
@@ -331,6 +338,7 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 		if (!into) {
 			/** Back over its own list the card is no longer refused: its place goes where the pointer is, as in any list. */
 			if (over && (containerOf(over) === containerOf(lifted) || String(over.id) === `${LIST_TARGET}${containerOf(lifted)}`)) carry.refused = false;
+			if (!carry.refused) levelHere(event);
 			return;
 		}
 		const rows = rowsOf(into.list);

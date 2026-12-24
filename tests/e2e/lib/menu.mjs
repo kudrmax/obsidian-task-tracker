@@ -63,11 +63,11 @@ export async function menuFrames(t, gesture, ms = 600) {
 		const state = { frames: [], run: true, t0: performance.now() };
 		const seen = (el) => { let o = 1; for (let n = el; n && n !== document.body; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.visibility === "hidden" || cs.display === "none") return 0; o *= +cs.opacity; } return +o.toFixed(3); };
 		const part = (el) => { const r = el.getBoundingClientRect(); return { left: +r.left.toFixed(1), top: +r.top.toFixed(1), width: +r.width.toFixed(1), height: +r.height.toFixed(1), o: seen(el), above: el.classList.contains("is-above") }; };
-		const tick = () => {
+		const tick = (at) => {
 			if (!state.run) return;
 			const backdrop = document.querySelector(".tc-backdrop.tc-menu-layer");
 			const copy = document.querySelector(".tc-menu-over > .tc-lifted");
-			state.frames.push({ t: Math.round(performance.now() - state.t0), backdrop: backdrop ? seen(backdrop) : null, copy: copy ? part(copy) : null, panels: [...document.querySelectorAll(".tc-menu-layer .tc-panel")].map(part) });
+			state.frames.push({ t: Math.round(performance.now() - state.t0), due: Math.floor(at - state.t0), backdrop: backdrop ? seen(backdrop) : null, copy: copy ? part(copy) : null, panels: [...document.querySelectorAll(".tc-menu-layer .tc-panel")].map(part) });
 			requestAnimationFrame(tick);
 		};
 		requestAnimationFrame(tick);
