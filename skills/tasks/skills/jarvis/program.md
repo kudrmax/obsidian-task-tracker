@@ -68,6 +68,11 @@ node -e 'console.log((Date.parse(process.argv[2]) - Date.parse(process.argv[1]))
   `node $P all --brief`, without it; take the whole list's history only when the turn is about patterns across it (a
   free evening with room, a topic, «что не двигается»), and one task's history with `history <ref>` when the turn needs
   that task's.
+- The far lists (`far-lists.md`): when he gave the occasion (a change in his life, «чем заняться», «наведи порядок»),
+  read `node $P soon --brief --history` and `node $P backlog --brief --history` in that turn; when you look by
+  yourself, read them after the reply. There `inPlace.days` says how long a task lies where it lies (about a week in
+  This week, about a month in This month is its list's promise outstayed), and a task slides away when its `path` went
+  to later twice or more (`later`). `review` is not for this: it is the look back he asks for.
 - `--history` goes on any read that lists tasks: `node $P backlog --brief --history`, `soon`, `inbox`, `day`, `week`,
   `project`, `search`. One list with since when each task lies there costs the same seconds as the whole list's.
 - `node $P history <ref>`: one task's history: `since` (when it first appears: its age), `inPlace` (since when it is in
@@ -156,8 +161,8 @@ Everything that needs his «да» is shown as one numbered list at the end of t
   the applied items back: say in a line what it changes for his result (or «готово»), and name only a skipped item and
   why (the task changed since). Log the answer's `pack` id: «отмени» needs it. Then read the list again before saying
   anything more about it.
-- A pack he let pass (answered about something else, or not at all) is not shown again, in this conversation or the
-  next: log it as let pass, and its items come back, if at all, one at a time by the rule of judgement J1. The file
+- A pack he let pass (answered about something else, or not at all) is not shown again: log it as let
+  pass. Its items may come again one at a time, in another conversation, when they fit what is happening then (J1). The file
   lives for this conversation only: a new dialog never looks for it.
 
 A direct request («закрой X», «перенеси X на пятницу», «запиши: …», «я уже купил X») is written at once, by its own

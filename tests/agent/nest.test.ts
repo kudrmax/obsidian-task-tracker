@@ -157,6 +157,16 @@ describe("lift", () => {
 	});
 });
 
+describe("time of a closed step", () => {
+	it("is refused: the step stays under its task (#205)", async () => {
+		const vault = makeVault({ tasks: WRITE_TASKS.replace("- [ ] Pick dates", "- [x] Pick dates") });
+		const r = await refs(vault);
+		const before = tasksOf(vault);
+		expect((await run(vault, ["time", r["Pick dates"].ref, "18:00"])).answer.error.code).toBe("notAllowed");
+		expect(tasksOf(vault)).toBe(before);
+	});
+});
+
 describe("metadata through nest and lift", () => {
 	it("keeps the nested task's entry through meta sync, and joins it again once lifted or undone", async () => {
 		const vault = makeVault({ tasks: WRITE_TASKS });

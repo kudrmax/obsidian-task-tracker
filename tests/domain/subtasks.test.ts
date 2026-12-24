@@ -138,6 +138,17 @@ describe("moving under a task and out", () => {
 	});
 });
 
+describe("a closed subtask", () => {
+	it("stays under its task: no day, time or list takes it out (#205)", () => {
+		for (const status of ["x", "-"]) {
+			const doc = parse(TRIP.replace("[x] Compare", `[${status}] Compare`));
+			const compare = doc.find("now", 0, [0])!;
+			const slot = { date: D, start: 600, end: 660 };
+			for (const after of [postpone(doc, compare, D, T), moveToList(doc, compare, T, T), moveToSoon(doc, compare, D, T), setSlot(doc, compare, slot, T)]) expect(after.serialize()).toBe(doc.serialize());
+		}
+	});
+});
+
 describe("insertUnder with before", () => {
 	it("puts the new subtask right above `before`, whose own subtree stays after it", () => {
 		const doc = parse(TRIP);

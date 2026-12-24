@@ -77,7 +77,7 @@ describe("the skill's files", () => {
 		const front = /^---\nname: jarvis\ndescription: (.+)\n---\n/.exec(SKILL);
 		expect(front).not.toBeNull();
 		for (const trigger of ["/jarvis", "Jarvis, чё как", "Джарвис", "запомни", "отмени", "сделай за меня", "his day, tasks, plans", "obsidian-task-calendar"]) expect(front![1]).toContain(trigger);
-		expect(FILES.sort()).toEqual(["SKILL.md", "examples.md", "handoff.md", "memory.md", "program.md"]);
+		expect(FILES.sort()).toEqual(["SKILL.md", "examples.md", "far-lists.md", "handoff.md", "memory.md", "program.md"]);
 		// Every reference file is named in SKILL.md, so a reader who starts there finds it.
 		for (const file of FILES.filter((f) => f !== "SKILL.md")) expect(SKILL).toContain(`\`${file}\``);
 	});
@@ -93,6 +93,24 @@ describe("the skill's files", () => {
 		expect(BODY).toContain("«Результаты»");
 		// No cap on the skill's length (the behaviour spec, §5.8), and none on memory (R80).
 		expect(TEXT).not.toMatch(/≤ ?\d+ (lines|points|строк|пунктов)/);
+	});
+
+	it("propose moves to a later list and keep no record about a task brought from one", () => {
+		// Issue #117: a later list is where a task waits, not where it is lost, and a refusal counts nothing.
+		for (const ban of ["is where tasks commonly vanish", "never a place to make room", "A later list is the same loss"]) expect(TEXT).not.toContain(ban);
+		const far = readFileSync(join(SKILL_DIR, "far-lists.md"), "utf8");
+		expect(far).toContain("inPlace");
+		expect(far).toContain("Nothing about a task is stored");
+		expect(far).not.toMatch(/\b(second|third) time\b/);
+		expect(BODY).toContain("## The far lists");
+	});
+
+	it("count no let-pass: nothing he let pass is tallied, kept in an entry or closed by it", () => {
+		// Max, 2026-12-24: «давай спилим это». One «не надо» must never quietly end a proposal.
+		expect(BODY).not.toContain("Предлагал без ответа");
+		for (const gone of ["real new reason", "second let-pass", "how many times", "running count"]) expect(TEXT).not.toContain(gone);
+		expect(TEXT).not.toMatch(/(первый|второй) раз\)/);
+		expect(BODY).toContain("What he let pass is neither pushed nor closed");
 	});
 
 	it("name only commands the program has", () => {
