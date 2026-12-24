@@ -62,6 +62,11 @@ export interface CorePorts {
 	readonly history?: UndoState;
 	/** `Jarvis/meta.json` as stored, which the agents' program's reads join on the tasks; none when left out. */
 	readonly agentMeta?: () => Promise<string | null>;
+	/**
+	 * The tasks file has caught up with the other devices (Obsidian Sync's first run since the start or the return ended),
+	 * so the day's tidy may write it (#124); always, when left out.
+	 */
+	readonly fileFresh?: () => boolean;
 }
 
 /** The services every frontend talks to. */
@@ -87,7 +92,7 @@ export function composeCore(ports: CorePorts): Core {
 	const undo = new UndoHistory(ports.tasksFile, identity, ports.history);
 	/** A task's menu offers AI first step while the assistant serves a model for it: asked of the assistant made below. */
 	const servesTask = (): boolean => assistant.offers("task").length > 0;
-	const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask, () => ({ folder: ports.vaultFolder?.() ?? null }), ports.random);
+	const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask, () => ({ folder: ports.vaultFolder?.() ?? null }), ports.random, ports.fileFresh);
 	const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
 	const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker, ports.timers);
 	const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });
