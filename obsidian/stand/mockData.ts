@@ -310,7 +310,8 @@ export function calendarFile(clock: Date): MockFile {
 
 /**
  * The stand's crowded day, at fixed hours: an event all through the working day with six more overlapping on it by the
- * morning, a task without a length over all of them and one over three; an event through the night with a task lying on it.
+ * morning, a task without a length over all of them and one over three; an event through the night with a task lying on it;
+ * events of no length, one at the day's very start, two at the same minute.
  */
 export function crowdedDayFile(clock: Date): MockFile {
 	const file = calendarFile(clock);
@@ -323,6 +324,9 @@ export function crowdedDayFile(clock: Date): MockFile {
 		{ id: "ev2", title: "Открытие", start: at(8, 30), end: at(10), color: CALENDAR_COLORS.google },
 		{ id: "ev3", title: "Завтрак", start: at(9), end: at(10), color: CALENDAR_COLORS.pink },
 		...["Доклад", "Разбор", "Панель", "Стенды", "Интервью"].map((title, i) => ({ id: `ev${4 + i}`, title, start: at(10, 15 * i), end: at(13), color: CALENDAR_COLORS.green })),
+		{ id: "ev10", title: "Подъём", start: at(5), end: at(5), color: CALENDAR_COLORS.pink },
+		{ id: "ev11", title: "Билеты", start: at(20), end: at(20), color: CALENDAR_COLORS.green },
+		{ id: "ev12", title: "Такси", start: at(20), end: at(20), color: CALENDAR_COLORS.pink },
 		{ id: "ev9", title: "Ночной поезд", start: at(22, 30), end: 24 * 60, color: CALENDAR_COLORS.google },
 	];
 	return file;

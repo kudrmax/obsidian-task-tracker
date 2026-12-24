@@ -347,7 +347,7 @@ const EventItem = memo(function EventItem({ event, box, hidden, scale }: { reado
 	const open = useOpenMenu();
 	const held = box.blockTop > 0;
 	const style = {
-		...at(event.start, scale),
+		[PROPERTY.y]: px(box.top - DESIGN.itemInset),
 		[PROPERTY.length]: px(box.drawnHeight + DESIGN.itemGap),
 		[PROPERTY.x]: px(box.left),
 		[PROPERTY.stackZ]: String(box.layer),

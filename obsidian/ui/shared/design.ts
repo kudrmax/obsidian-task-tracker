@@ -148,6 +148,8 @@ export const PROPERTY = {
 	labelRoom: "--tc-label-room",
 	/** Where an event's title shows down its room, as a mask: not beside a card that leaves only a sliver of it. */
 	labelShows: "--tc-label-shows",
+	/** How many characters a day's title has: a narrow column sizes the title by them. */
+	titleChars: "--tc-title-chars",
 	/** How deep a subtask's card stands under its task: 0 for a task. */
 	level: "--tc-level",
 } as const;
@@ -170,6 +172,8 @@ export const LAYOUT = {
 	gridTickGap: 16,
 	/** A block under this height is drawn tiny: one small line, no padding. */
 	tinyItemHeight: 24,
+	/** An event of no length is drawn this tall: its tiny line and the line's room. */
+	momentHeight: 12,
 	/** How far the now line stands down the visible timeline when today opens. */
 	nowFraction: 0.5,
 	/** How far in a task card lies over a long task's body or an event. */
