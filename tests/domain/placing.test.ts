@@ -86,7 +86,7 @@ const ENDS: ReadonlySet<string> = new Set(["setStatus", "pickStatus", "toggleDon
 
 /** Exports that change no task that stands in the file: they make a new one, move whole sections, or only read. */
 const OTHERS: ReadonlySet<string> = new Set([
-	"newTask", "dayOf", "isUndated", "createInList", "createInSoon", "createAtTime", "withProject", "hasOpenSubtask", "snoozedSlot", "placementOfEntry", "samePlacement",
+	"newTask", "dayOf", "isUndated", "createInList", "createInSoon", "createAtTime", "withProject", "hasOpenSubtask", "snoozedSlot", "placementOfTask", "placementOfEntry", "samePlacement",
 	"groupIndex", "usablePresets", "presetPlace", "createInPlace", "createSection", "moveGroupTo", "renameGroup", "removeGroup",
 ]);
 

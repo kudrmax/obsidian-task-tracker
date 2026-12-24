@@ -2779,13 +2779,15 @@ function createAtTime(doc, date, today, start3, text, boundary = DayBoundary.MID
   return createInSlot(doc, { date, start: start3, end: null }, text, { labels: [] }, today, boundary);
 }
 function setStatus(doc, entry, status, today) {
+  const written = withStatus(doc, entry, status, today);
+  const leaves = entry.section === "done" && entry.path.length === 0 && isOpen(status);
+  return leaves ? written.moveEntry(sameEntryIn(written, entry), "inbox", "end") : written;
+}
+function withStatus(doc, entry, status, today) {
   return patch(doc, entry, { status, statusChar: STATUS_CHARS[status], closedOn: closedOnFor(entry.task, status, today) });
 }
 function pickStatus(doc, entry, status, today) {
-  if (isOpen(entry.task.status) || entry.task.status !== status) return setStatus(doc, entry, status, today);
-  const moved4 = entry.section === "done" && entry.path.length === 0 ? doc.moveEntry(entry, "inbox", "end") : doc;
-  const back = moved4.byId(entry.id) ?? entry;
-  return setStatus(moved4, back, "todo", today);
+  return setStatus(doc, entry, !isOpen(status) && entry.task.status === status ? "todo" : status, today);
 }
 function anchoredRepeat(rule, date) {
   return Repeat.of(Repeat.anchored(rule, date));
@@ -2882,8 +2884,8 @@ function subtaskDueDate(placement, inherited, today) {
   if (placement.kind === "now") return today;
   return placement.kind === "date" ? placement.date : null;
 }
-function createSubtask(doc, parent, draft, today) {
-  const dueDate = subtaskDueDate(draft.placement, placementOfEntry(parent, today), today);
+function createSubtask(doc, parent, draft, today, boundary = DayBoundary.MIDNIGHT) {
+  const dueDate = subtaskDueDate(draft.placement, placementOfEntry(parent, today, boundary), today);
   const { text, ...marks } = typed(draft.text, draft.labels ?? []);
   const task = newTask(text, { dueDate, ...marks });
   return intoUnfolded(doc, parent, (d, same3) => d.insertUnder(same3(parent), task));
@@ -2922,11 +2924,13 @@ function snoozedSlot(slot, now, minutes) {
 function toList(doc, entry, date, today) {
   return date === today ? moveInto(doc, entry, "now", "end", today) : dueOn(doc, entry, date);
 }
-function placementOfEntry(entry, today) {
-  if (entry.task.dueDate === today) return { kind: "now" };
-  if (entry.task.dueDate !== null) return { kind: "date", date: entry.task.dueDate };
-  if (entry.section === "inbox" || entry.section === "backlog") return { kind: entry.section };
-  return isSoon(entry.section) ? { kind: entry.section } : { kind: "now" };
+function placementOfTask(section, task, today, boundary) {
+  const day = task.slot ? boundary.dayOfSlot(task.slot) : task.dueDate;
+  if (day !== null) return placementOfDay(day, today);
+  return section === "inbox" || section === "backlog" || isSoon(section) ? { kind: section } : { kind: "now" };
+}
+function placementOfEntry(entry, today, boundary = DayBoundary.MIDNIGHT) {
+  return placementOfTask(entry.section, entry.task, today, boundary);
 }
 function samePlacement(a, b) {
   return a.kind === b.kind && (a.kind !== "date" || b.kind !== "date" || a.date === b.date);
@@ -2954,28 +2958,28 @@ function placeTask(doc, entry, draft, today, slot, boundary = DayBoundary.MIDNIG
     const { text, ...marks } = typed(draft.text, draft.labels ?? []);
     return doc.insert(section, "end", withDraftRepeat(newTask(text, { dueDate, slot: unsorted ? null : slot ?? null, ...marks, projects: draftProjects(doc, draft, []) ?? [] }), draft, today, boundary));
   }
-  if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today);
-  const same3 = samePlacement(placementOfEntry(entry, today), draft.placement);
+  if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today, boundary);
+  const same3 = samePlacement(placementOfEntry(entry, today, boundary), draft.placement);
   return (same3 && !draft.repeat ? draftedTask : placing(draftedTask))(doc, entry, draft, today, boundary);
 }
 function draftedTask(doc, entry, draft, today, boundary) {
   const { section, dueDate } = placementTarget(doc, draft.placement, today, entry.section);
-  const same3 = samePlacement(placementOfEntry(entry, today), draft.placement);
-  const changed4 = { ...entry.task, ...draftMarks(entry.task, draft), ...same3 ? {} : { dueDate }, ...isUndated(section) ? { slot: null } : {}, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
+  const same3 = samePlacement(placementOfEntry(entry, today, boundary), draft.placement);
+  const changed4 = { ...entry.task, ...draftMarks(entry.task, draft), ...same3 ? {} : { dueDate, slot: null }, ...draftProjects(doc, draft, entry.task.projects) !== void 0 && { projects: draftProjects(doc, draft, entry.task.projects) } };
   const edited2 = doc.replace(entry, withDraftRepeat(changed4, draft, today, boundary));
   if (same3 || entry.section === section) return edited2;
   return edited2.moveEntry(sameEntryIn(edited2, entry), section, "end");
 }
-function toPlacement(doc, entry, placement, today) {
-  if (entry.path.length > 0 || samePlacement(placementOfEntry(entry, today), placement)) return doc;
+function toPlacement(doc, entry, placement, today, boundary = DayBoundary.MIDNIGHT) {
+  if (entry.path.length > 0 || samePlacement(placementOfEntry(entry, today, boundary), placement)) return doc;
   const { section, dueDate } = placementTarget(doc, placement, today, entry.section);
-  const edited2 = doc.replace(entry, { ...entry.task, dueDate, ...isUndated(section) ? { slot: null } : {} });
+  const edited2 = doc.replace(entry, { ...entry.task, dueDate, slot: null });
   return entry.section === section ? edited2 : edited2.moveEntry(sameEntryIn(edited2, entry), section, "end");
 }
-function placeSubtask(doc, entry, draft, today) {
-  const current = placementOfEntry(entry, today);
-  const dueDate = samePlacement(current, draft.placement) ? entry.task.dueDate : subtaskDueDate(draft.placement, current, today);
-  return doc.replace(entry, { ...entry.task, ...draftMarks(entry.task, draft), dueDate });
+function placeSubtask(doc, entry, draft, today, boundary) {
+  const current = placementOfEntry(entry, today, boundary);
+  const placed2 = samePlacement(current, draft.placement) ? {} : { dueDate: subtaskDueDate(draft.placement, current, today), slot: null };
+  return doc.replace(entry, { ...entry.task, ...draftMarks(entry.task, draft), ...placed2 });
 }
 function typed(text, labels) {
   return { text: taskTitle(text), labels };
@@ -2988,11 +2992,11 @@ function draftProjects(doc, draft, had) {
   return named === void 0 ? void 0 : uniqueNames(named.filter((name) => namesProject(had, name) || !isFolder(doc, name)));
 }
 function toEnd(doc, entry, section) {
-  const prepared = isUndated(section) ? patch(doc, entry, { dueDate: null, slot: null }) : doc;
+  const prepared = patch(doc, entry, { slot: null, ...isUndated(section) && { dueDate: null } });
   return prepared.moveEntry(sameEntryIn(prepared, entry), section, "end");
 }
 function toSoon(doc, entry, date, today) {
-  const undated2 = dueOn(doc, entry, null);
+  const undated2 = patch(doc, entry, { dueDate: null, slot: null });
   return date === today ? undated2.moveEntry(sameEntryIn(undated2, entry), doc.datedSoon(), "end") : undated2;
 }
 function putOff(doc, entry, date, today) {
@@ -11655,7 +11659,7 @@ var TaskRules = class {
   }
   createSubtask(parent, draft) {
     if (this.isBlank(draft.text)) return null;
-    return (doc, today) => createSubtask(doc, this.entryOf(doc, parent), draft, today);
+    return (doc, today, _settings, boundary) => createSubtask(doc, this.entryOf(doc, parent), draft, today, boundary);
   }
   /** First step: `text` the task's first subtask, the task folded; null for a blank text. */
   firstStep(key, text) {
@@ -12026,7 +12030,7 @@ var TaskRules = class {
       case "nest":
         return first ? nest(doc, entry, first, second) : doc;
       case "place":
-        return sendTo(doc, entry, change2.placement, today);
+        return sendTo(doc, entry, change2.placement, today, boundary);
       case "repeat":
         return setRepeat(doc, entry, change2.rule, today, boundary);
     }
@@ -12684,10 +12688,8 @@ var TaskReads = class {
     return doc.lineOf(this.rules.entryOf(doc, key));
   }
   placementOf(item2) {
-    if (item2.dueDate === this.today()) return { kind: "now" };
-    if (item2.dueDate !== null) return { kind: "date", date: item2.dueDate };
-    if (item2.key.section === "inbox" || item2.key.section === "backlog") return { kind: item2.key.section };
-    return isSoon(item2.key.section) ? { kind: item2.key.section } : { kind: "now" };
+    const { today, boundary } = this.rules.moment();
+    return placementOfTask(item2.key.section, item2, today, boundary);
   }
   dayColumn(date) {
     return dayColumn(date, this.today(), this.split() ? "soonNear" : "soon");

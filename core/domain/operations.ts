@@ -1,5 +1,6 @@
 import { DayBoundary, MIN_SLOT_MINUTES } from "./DayBoundary";
 import { type DescriptionEdit, descriptionMarkdown, editedDescription, withContext } from "./description";
+import { placementOfDay } from "./Days";
 import { localDateOf } from "./LocalDate";
 import type { GroupSettings } from "./Groups";
 import type { EndList, GroupedList, GroupPlace } from "./Lists";
@@ -106,21 +107,27 @@ export function createAtTime(
 	return createInSlot(doc, { date, start, end: null }, text, { labels: [] }, today, boundary);
 }
 
-/** The status, and the day it closed on: today when it closes, none when it opens again. */
+/**
+ * The status, and the day it closed on: today when it closes, none when it opens again. A task opened out of Done, by
+ * whatever status, goes to the end of Inbox, and from there by its date as every task does (Soon, or today's Now): no
+ * list shows an open task of Done. A subtask opens where it stands, under its task.
+ */
 export function setStatus(doc: TaskDocument, entry: TaskEntry, status: TaskStatus, today: LocalDate): TaskDocument {
+	const written = withStatus(doc, entry, status, today);
+	const leaves = entry.section === "done" && entry.path.length === 0 && isOpen(status);
+	return leaves ? written.moveEntry(sameEntryIn(written, entry), "inbox", "end") : written;
+}
+
+function withStatus(doc: TaskDocument, entry: TaskEntry, status: TaskStatus, today: LocalDate): TaskDocument {
 	return patch(doc, entry, { status, statusChar: STATUS_CHARS[status], closedOn: closedOnFor(entry.task, status, today) });
 }
 
 /**
  * The status a menu's tile picks: the status the task is closed with already opens it again (Done on a done task, Won't do
- * on one given up). A task opened again out of Done goes to the end of Inbox, and from there by its date as every task
- * does (Soon, or today's Now); a subtask opens where it stands, under its task.
+ * on one given up).
  */
 export function pickStatus(doc: TaskDocument, entry: TaskEntry, status: TaskStatus, today: LocalDate): TaskDocument {
-	if (isOpen(entry.task.status) || entry.task.status !== status) return setStatus(doc, entry, status, today);
-	const moved = entry.section === "done" && entry.path.length === 0 ? doc.moveEntry(entry, "inbox", "end") : doc;
-	const back = moved.byId(entry.id) ?? entry;
-	return setStatus(moved, back, "todo", today);
+	return setStatus(doc, entry, !isOpen(status) && entry.task.status === status ? "todo" : status, today);
 }
 
 /** A schedule of every few units counts from `date`; any other rule as it is. */
@@ -290,8 +297,8 @@ function subtaskDueDate(placement: Placement, inherited: Placement, today: Local
 	return placement.kind === "date" ? placement.date : null;
 }
 
-export function createSubtask(doc: TaskDocument, parent: TaskEntry, draft: TaskDraft, today: LocalDate): TaskDocument {
-	const dueDate = subtaskDueDate(draft.placement, placementOfEntry(parent, today), today);
+export function createSubtask(doc: TaskDocument, parent: TaskEntry, draft: TaskDraft, today: LocalDate, boundary = DayBoundary.MIDNIGHT): TaskDocument {
+	const dueDate = subtaskDueDate(draft.placement, placementOfEntry(parent, today, boundary), today);
 	const { text, ...marks } = typed(draft.text, draft.labels ?? []);
 	const task = newTask(text, { dueDate, ...marks });
 	return intoUnfolded(doc, parent, (d, same) => d.insertUnder(same(parent), task));
@@ -352,12 +359,18 @@ function toList(doc: TaskDocument, entry: TaskEntry, date: LocalDate, today: Loc
 	return date === today ? moveInto(doc, entry, "now", "end", today) : dueOn(doc, entry, date);
 }
 
-/** Today's due date is the Now tile: Now is today. */
-export function placementOfEntry(entry: TaskEntry, today: LocalDate): Placement {
-	if (entry.task.dueDate === today) return { kind: "now" };
-	if (entry.task.dueDate !== null) return { kind: "date", date: entry.task.dueDate };
-	if (entry.section === "inbox" || entry.section === "backlog") return { kind: entry.section };
-	return isSoon(entry.section) ? { kind: entry.section } : { kind: "now" };
+/**
+ * Where a task of `section` is placed: on its time's day when it stands on the calendar, else on its due date, else in
+ * its list. Today is the Now tile: Now is today.
+ */
+export function placementOfTask(section: SectionKey, task: Pick<Task, "slot" | "dueDate">, today: LocalDate, boundary: DayBoundary): Placement {
+	const day = task.slot ? boundary.dayOfSlot(task.slot) : task.dueDate;
+	if (day !== null) return placementOfDay(day, today);
+	return section === "inbox" || section === "backlog" || isSoon(section) ? { kind: section } : { kind: "now" };
+}
+
+export function placementOfEntry(entry: TaskEntry, today: LocalDate, boundary = DayBoundary.MIDNIGHT): Placement {
+	return placementOfTask(entry.section, entry.task, today, boundary);
 }
 
 /** The same place: the same kind, and for a date the same day. */
@@ -386,7 +399,7 @@ function placementTarget(doc: TaskDocument, placement: Placement, today: LocalDa
 	}
 }
 
-/** Inbox is what is not sorted yet, Backlog what waits for some day: a task placed in either loses its slot as well as its due date. */
+/** A new task as the draft says, or the task's edit: one placed elsewhere loses its time (`draftedTask`). Inbox and Backlog hold no time. */
 export function placeTask(doc: TaskDocument, entry: TaskEntry | null, draft: TaskDraft, today: LocalDate, slot?: Slot, boundary = DayBoundary.MIDNIGHT): TaskDocument {
 	const { section, dueDate } = placementTarget(doc, draft.placement, today, entry?.section ?? null);
 	const unsorted = isUndated(section);
@@ -394,16 +407,16 @@ export function placeTask(doc: TaskDocument, entry: TaskEntry | null, draft: Tas
 		const { text, ...marks } = typed(draft.text, draft.labels ?? []);
 		return doc.insert(section, "end", withDraftRepeat(newTask(text, { dueDate, slot: unsorted ? null : (slot ?? null), ...marks, projects: draftProjects(doc, draft, []) ?? [] }), draft, today, boundary));
 	}
-	if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today);
-	const same = samePlacement(placementOfEntry(entry, today), draft.placement);
+	if (entry.path.length > 0) return placeSubtask(doc, entry, draft, today, boundary);
+	const same = samePlacement(placementOfEntry(entry, today, boundary), draft.placement);
 	return (same && !draft.repeat ? draftedTask : placing(draftedTask))(doc, entry, draft, today, boundary);
 }
 
-/** The task as the draft says, its marks and its place; the place it has already moves nothing. */
+/** The task as the draft says, its marks and its place; the place it has already moves nothing, another one takes its time off. */
 function draftedTask(doc: TaskDocument, entry: TaskEntry, draft: TaskDraft, today: LocalDate, boundary: DayBoundary): TaskDocument {
 	const { section, dueDate } = placementTarget(doc, draft.placement, today, entry.section);
-	const same = samePlacement(placementOfEntry(entry, today), draft.placement);
-	const changed = { ...entry.task, ...draftMarks(entry.task, draft), ...(same ? {} : { dueDate }), ...(isUndated(section) ? { slot: null } : {}), ...(draftProjects(doc, draft, entry.task.projects) !== undefined && { projects: draftProjects(doc, draft, entry.task.projects)! }) };
+	const same = samePlacement(placementOfEntry(entry, today, boundary), draft.placement);
+	const changed = { ...entry.task, ...draftMarks(entry.task, draft), ...(same ? {} : { dueDate, slot: null }), ...(draftProjects(doc, draft, entry.task.projects) !== undefined && { projects: draftProjects(doc, draft, entry.task.projects)! }) };
 	const edited = doc.replace(entry, withDraftRepeat(changed, draft, today, boundary));
 	if (same || entry.section === section) return edited;
 	return edited.moveEntry(sameEntryIn(edited, entry), section, "end");
@@ -411,20 +424,21 @@ function draftedTask(doc: TaskDocument, entry: TaskEntry, draft: TaskDraft, toda
 
 /**
  * The task sent to `placement` as it is, its marks kept, as the field's place button sends a renamed one: a list's end, its
- * due date and slot gone into Inbox and Backlog; Now or a day by its due date. A subtask stands under its task: it stays.
+ * due date and time gone; Now or a day by its due date, the time gone too. The place it stands in already changes
+ * nothing: a task on today's calendar stays there for Now. A subtask stands under its task: it stays.
  */
-function toPlacement(doc: TaskDocument, entry: TaskEntry, placement: Placement, today: LocalDate): TaskDocument {
-	if (entry.path.length > 0 || samePlacement(placementOfEntry(entry, today), placement)) return doc;
+function toPlacement(doc: TaskDocument, entry: TaskEntry, placement: Placement, today: LocalDate, boundary = DayBoundary.MIDNIGHT): TaskDocument {
+	if (entry.path.length > 0 || samePlacement(placementOfEntry(entry, today, boundary), placement)) return doc;
 	const { section, dueDate } = placementTarget(doc, placement, today, entry.section);
-	const edited = doc.replace(entry, { ...entry.task, dueDate, ...(isUndated(section) ? { slot: null } : {}) });
+	const edited = doc.replace(entry, { ...entry.task, dueDate, slot: null });
 	return entry.section === section ? edited : edited.moveEntry(sameEntryIn(edited, entry), section, "end");
 }
 
 /** A subtask stays under its task: another placement only gives it a due date of its own, or takes it away. The draft's repeat is not a subtask's to take. */
-function placeSubtask(doc: TaskDocument, entry: TaskEntry, draft: TaskDraft, today: LocalDate): TaskDocument {
-	const current = placementOfEntry(entry, today);
-	const dueDate = samePlacement(current, draft.placement) ? entry.task.dueDate : subtaskDueDate(draft.placement, current, today);
-	return doc.replace(entry, { ...entry.task, ...draftMarks(entry.task, draft), dueDate });
+function placeSubtask(doc: TaskDocument, entry: TaskEntry, draft: TaskDraft, today: LocalDate, boundary: DayBoundary): TaskDocument {
+	const current = placementOfEntry(entry, today, boundary);
+	const placed = samePlacement(current, draft.placement) ? {} : { dueDate: subtaskDueDate(draft.placement, current, today), slot: null };
+	return doc.replace(entry, { ...entry.task, ...draftMarks(entry.task, draft), ...placed });
 }
 
 /** What a title typed is written with: its labels. */
@@ -449,15 +463,15 @@ function draftProjects(doc: TaskDocument, draft: TaskDraft, had: readonly string
 	return named === undefined ? undefined : uniqueNames(named.filter((name) => namesProject(had, name) || !isFolder(doc, name)));
 }
 
-/** The end of Inbox, Backlog or Soon: a drop on that list from another one, or at the end of its own. Into Inbox and Backlog the due date and slot go. */
+/** The end of Inbox, Backlog or Soon: a drop on that list from another one, or at the end of its own. The time goes, and into Inbox and Backlog the due date too. */
 function toEnd(doc: TaskDocument, entry: TaskEntry, section: EndList): TaskDocument {
-	const prepared = isUndated(section) ? patch(doc, entry, { dueDate: null, slot: null }) : doc;
+	const prepared = patch(doc, entry, { slot: null, ...(isUndated(section) && { dueDate: null }) });
 	return prepared.moveEntry(sameEntryIn(prepared, entry), section, "end");
 }
 
-/** The Soon column holds tasks without a date: the task loses it, and today's one also leaves Now for the end of Soon. */
+/** The Soon column holds tasks without a date or a time: the task loses both, and today's one also leaves Now for the end of Soon. */
 function toSoon(doc: TaskDocument, entry: TaskEntry, date: LocalDate, today: LocalDate): TaskDocument {
-	const undated = dueOn(doc, entry, null);
+	const undated = patch(doc, entry, { dueDate: null, slot: null });
 	return date === today ? undated.moveEntry(sameEntryIn(undated, entry), doc.datedSoon(), "end") : undated;
 }
 
