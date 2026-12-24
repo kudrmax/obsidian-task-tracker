@@ -13,11 +13,7 @@ import { menuButton, menuNow } from "../lib/menu.mjs";
 export default {
 	name: "e28-full-screen",
 	features: ["Step 7 C: the full-screen task (F239–F249)"],
-<<<<<<< HEAD
-	cases: ["tree and circles", "levels and close", "done and moved", "a done subtask's menu", "plus", "notes in the copy", "keys"],
-=======
-	cases: ["tree and circles", "levels and close", "done and moved", "plus", "notes in the copy", "keys", "typing ends"],
->>>>>>> origin/master
+	cases: ["tree and circles", "levels and close", "done and moved", "a done subtask's menu", "plus", "notes in the copy", "keys", "typing ends"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const key = async (k, code = k, vk = 0) => {
