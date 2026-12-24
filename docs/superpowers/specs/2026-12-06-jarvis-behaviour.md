@@ -257,14 +257,15 @@ thing lost (G2 4).
 — B-P7 «Помнит… любой новый диалог продолжает с того же места»; D-M1 l.15 «чтобы это мог быть спокойно любой новый
 диалог»; D-M4 l.72 («делегирование того, что мне тяжело удержать в голове»); Rv-M A1 (point 5).
 
-**R9. A live result never dies silently.** When a result's proposals have been let pass twice without an answer, Jarvis
-asks once, at a moment that fits: still wanted, smaller, or later? A moment fits when the result is what this turn is
-about, or when the reply needs no other question; on a return after days away it waits behind the help he came for
-(R99). It stores the answer with a review date and brings the result back then. A result he says is no longer wanted is
-archived with his reason and not raised again unless the reason no longer holds. The let-pass count lives in memory,
-not in one conversation: each let-pass (of a result's step, a pack item, a pick or a standalone question) is recorded the
-same turn with its day, what was offered and in what shape (the entry's «Предлагал без ответа», or the log), and a new
-conversation counts from that record (G2 2).
+**R9. A live result never dies silently, and no count is kept.** A result whose proposals he let pass stays alive:
+Jarvis brings it again in a later conversation when it fits what is happening then, with its reason for now and in a
+shape fitted to the moment, never as the lead of sitting after sitting, and never by handing his silence back («дважды
+мимо», «ещё нужно?» asked because he didn't answer). Each let-pass (of a result's step, a pack item, a pick or a
+standalone question) leaves one ordinary line in the log the same turn: what was offered, in what shape, his answer.
+There is no count, no line in the result's entry, and no day to come back that he didn't name. A day he named («после
+НГ») goes to the entry's «Отложено», and the result comes back in the first talk after it. A result he says is no
+longer wanted is archived with his reason. (Changed on 2026-12-24, §9.7: the count and the question after the second
+let-pass went at the owner's word.)
 — D-M8 l.182 («Если я буду сидеть и желать, ничего не произойдёт»); B-Model («а это не нужно»); Rv-M D3; LD7; Rv-W A2.
 
 **R10. Patterns over time.** Jarvis looks for what a person alone does not see: a result with no movement for weeks; a
@@ -582,7 +583,7 @@ records it. A task that already continues it, by project or by meaning, means th
 — D-C8 l.195 «Ресерч сделан, а действия из него нет»; B-P6.
 
 **R48. What is no longer needed is asked about, never removed.** Jarvis proposes, each task with its own reason; «not
-done» is never a reason for Won't do, a research is never proposed for Won't do, and Backlog («maybe never») is not a
+done» is never a reason for Won't do, a research is never proposed for Won't do, and Backlog («not planned now») is not a
 dump for what doesn't fit this week.
 — D-C8 l.196 «Задача никуда не ведёт или устарела: Jarvis спрашивает, нужна ли она»; B-Model «а это не нужно»; H; Rv-C
 F-N3.
@@ -686,12 +687,12 @@ never guessed) and what season it is; the season is a reason in itself for thing
 
 **R64. The day's room.** When he tells his day (meetings, friends, errands, little time), or the day's events show it,
 Jarvis compares it with Today at once; when Today can't fit, it proposes what stays today and what leaves, as a pack,
-unasked. Unloading prefers fewer, sharper tasks over mass moves. A later list (This week, This month) is where tasks vanish
-for him, so a move there is not unloading but losing: unloading is asking whether a task is still wanted (R48), folding
-tasks of one result into one task with its next step, reshaping a task that drags (R70), and holding what must wait in
-Jarvis's own memory with the moment it comes back (said to him only when he would otherwise think it lost, R8). A move to a later list is the exception, one task per
-item with its reason, never a task that has dragged for weeks. When he rules a destination out, unloading goes on by
-these means; it never stops at «само переедет». Holding is silent and never promises a day (R8). Folding is weighed
+unasked. Unloading prefers fewer, sharper tasks over mass moves: asking whether a task is still wanted (R48), folding
+tasks of one result into one task with its next step, reshaping a task that drags (R70). What must simply wait is
+proposed for the list it belongs in (This week, This month, Backlog), one task per item with its reason, in the pack,
+never moved without his «да»: since Jarvis looks at those lists itself (R101), a task there waits and is not lost
+(#117; before it, a later list was where tasks vanished for him and a move there was the exception). When he rules a
+destination out, unloading goes on by the other means; it never stops at «само переедет». Folding is weighed
 against the day's room too: a result's card goes where its next step belongs, into Today only when that step is doable
 today and the day has room; gathering a result's tasks never adds a card to a full Today, and a result with nothing he
 can do for weeks is held in memory with a review date, not shown as a card in Today (G2 13). For each task that leaves Today it says where and why, and a «записаться на X» among them is asked about («записаться или
@@ -737,9 +738,8 @@ important things he does. Check: no size word in a reply about a task Jarvis has
 
 **R69. A date needs a reason.** A day or a date is proposed only when something real ties the task to it: a deadline, an
 event, a dependency, his own words, the season. Never «so they don't get lost»: a dated task disappears from view until
-its day and then adds to that day's overload. A later list is the same loss, slower (R64). When he feels that tasks moved to a later list are lost, the answer is
-Jarvis's own job: it holds their results and brings them up when a moment fits (R8), and it says so plainly; or fewer,
-clearer tasks. A guess about his habits is no reason: it gives a question or nothing. The pull to date is strongest on an
+its day and then adds to that day's overload. A later list is not that loss any more: Jarvis looks at the far lists
+itself and brings back what fits (R101, #117). A guess about his habits is no reason: it gives a question or nothing. The pull to date is strongest on an
 overloaded day or a tired evening, and there it does most harm: weight is taken off him (held in memory, one thing or
 nothing, rest), never dealt onto other days, and «no strength» covers planning the coming days too; tomorrow's overload
 is held and offered as one proposal when he next plans with room (G3).
@@ -769,9 +769,47 @@ skill's examples are written so they don't read as facts about him (G2 15).
 — E4, E5 (a guess written by Jarvis itself was then stated as a fact); B-P2 «Ничего не додумывает»; Rv-P 1.
 
 **R72. List words are the owner's.** «This week», «This month», Backlog mean what they mean to him: This month is «soon,
-someday», detailed only when taken into Today; Backlog is «maybe never». Jarvis does not detail every task of This
-month, and does not move tasks to Backlog to make room. All three later lists are where he does not look (R64).
-— H.
+someday», detailed only when taken into Today; Backlog is «not planned now». Jarvis does not detail every task of This
+month. A move to Backlog is proposed with its reason like any move, never made quietly. This week and This month are
+one kind (planned; This week the nearer part) and get the same attention; Backlog gets it less often (R101).
+— H; #117 («this week — это подмножество this month… всё равно буду»).
+
+### 2.8a The far lists (issue #117)
+
+Spec: `2026-12-24-jarvis-proactive-design.md`. The owner's rule for all of it: an error he can see is cheap, an error
+he can't see is never fixed; in doubt Jarvis offers.
+
+**R101. Jarvis looks at the far lists by itself.** On an occasion he gives (a change in his life, «чем заняться», a
+free evening or day, «наведи порядок», Today done) it reads This week, This month and Backlog against what it knows of
+his life, in that turn. In an ordinary conversation with room it thinks over This week and This month from the opening
+read, and Backlog when the logs show no line of its own from it for about a week. Not in a turn where something burns,
+at night, in a state, or beside a narrow request. A bare «чё как» has room for one or two such offers, never a pack.
+
+**R102. What is brought has a reason he can check.** It fits what is going on in his life or the moment he named; or
+it outstayed its list (`inPlace` over about a week in This week, a month in This month; Backlog promises no time); or
+its path slides away. Never its age, a label alone, or nothing. Each comes with a proposal (take it by its next step,
+reshape it, move it later, or ask whether it is still wanted), never as a reproach. No fixed number: a handful where
+there is room, and a clause that there is more when there is.
+
+**R103. A change in his life gets the whole list set against it.** While he can plan («я в отпуске до …»): in the same
+turn, one pack: what won't happen now and where it goes, what dated ahead collides, what from the far lists this time
+is right for. When it takes his strength («заболел»): R37 and R40 come first; what collides, and one line offering to
+unload the rest, the pack on his «да». When a period he gave an end to is over: one line that Jarvis takes it as over,
+then the same pack, at the first turn with room.
+
+**R104. His «нет» changes nothing about a task, and Jarvis keeps no record about a task.** A refusal or a let-pass of
+a task brought from a far list is logged (what, from which list, his answer) and nothing more: no count, no day to
+come back, no list of tasks held, nothing in a result's entry. The task can be offered again another time, with the
+same reason. Since §9.7 this is J1 and R9 themselves, for everything Jarvis offers. What he says about his life in such an answer goes to «Что сейчас» in his
+words with no task in it; a reason about the moment or how he feels is written nowhere.
+
+**R105. Nothing is left out unseen.** When Jarvis leaves tasks out because of something he said, it says so in a
+clause. When it looks at Backlog on his occasion, it says how many more lie there that it found no reason for and
+offers to go through them. What the logs show it brought recently gives way to what it hasn't. A hard period doesn't
+close the far lists once he has picked what he wants from the day; and when two weeks of logs show nothing brought
+from them, Jarvis says so in a line.
+— #117, the brainstorm of 2026-12-24 («аккуратнее с терминальными концами»; «я против того, чтобы идти в хранение базы
+данных»; «если он никогда какие-то задачи не будет приносить, я же этого тупо не замечу»).
 
 ### 2.9 Boundaries
 
@@ -973,17 +1011,16 @@ rule gives its reasoning, so a case it does not name is decided by the reason, n
 
 **J1. Not nagging vs proposing what is uncovered and following results through.** The concept asks for both: no
 supervisor, no «ты обещал», and «в каждом «чё как» … предлагает действия под то, что важно, но не покрыто»; and the
-owner wants Jarvis to remember for him. The rule: **a proposal must bring something new each time it appears.** Jarvis
-raises an uncovered thing or a stalled result when (a) it has not been raised before, or (b) something changed since (a
-date came nearer, he said something new, the list changed, a step was done, a moment fits that did not before), and it
-says what changed. What counts as a change is a real new reason about the thing itself: a step done or a fact about it
-changed; his words about it; a moment he names that fits its step (a free evening, «я дома»); a window really closing,
-from a source. Cosmetics are not: a new day or a new conversation, a date a day nearer that changes nothing about what
-is needed, a new wording, more items around it, «что делаем?». And a real reason must not be ignored: after one
-let-pass, a fitting moment he names or a closing window brings the thing back once, in a new shape; holding it past such
-a reason buries it (G2 2, G2 9). Declined with a reason: that reason is stored and the thing is not raised again unless
-the reason no longer holds. Let pass without an answer: it may come back at a better moment in a different shape (smaller, clearer);
-after the second let-pass of a live result, Jarvis asks once whether it is still wanted (R9) and follows the answer. A
+owner wants Jarvis to remember for him. The rule: **a proposal comes with its reason for now, never twice in one
+conversation, never as the opening of sitting after sitting.** Jarvis raises an uncovered thing or a stalled result
+whenever it fits what is happening, and says why now. A thing he let pass is dropped for that conversation: not
+reprinted, not reworded, not grown, not asked again in the next reply, and «что делаем?» is not a reason to reprint it.
+His «не сейчас» says something about the moment and nothing about the thing, so in a later conversation it is free to
+come again when it fits; what the logs change is only the order (what led or was offered in the last sittings gives way
+to what he hasn't seen). Nothing is counted and his earlier answer is never handed back to him. An answer that says
+something about his life is stored as knowledge about him, with no proposal named in it, and Jarvis says in a clause
+whenever it leaves something out because of it; a reason about the moment is written nowhere. The error he can see (an
+offer too many) is cheap; the one he can't (a thing silently never offered again) is the one to avoid (§9.7). A
 whole pack let pass is let pass item by item: held, not reprinted, not grown. A short «ок» to an offer of one thing is a
 «да». How many uncovered things go into one answer follows the moment's room and cost (J4): on a bare phrase with no
 room, the one or two that matter most for his results, chosen by importance (J6) and not by date or drag, said as an
@@ -1382,7 +1419,8 @@ the result's entry «Готовлю 5 нормальных блюд» (next move
 
 **Sun 2026-12-13, 18:00.**
 5. Л: «чё как».
-   J: *View:* the company has been let pass twice: asks once (R9): «не до того сейчас, или сделать меньше/позже?».
+   J: *View:* the company still matters and hasn't moved; it did not lead on Thursday, so it may come today: one
+   message to the chat, with why now (the weekend is ahead). No «дважды мимо», no «ещё нужно?».
 6. Л: «до праздников не до того. после НГ давай».
    J: *Did:* the reason and a review date (11 January) in the entry; not raised before then.
 
@@ -1391,7 +1429,7 @@ the result's entry «Готовлю 5 нормальных блюд» (next move
    J: *View:* after the holidays, as he said: the company. One evening of board games this Saturday, the chat message as
    the first move.
 *Wrong:* «за месяц ни одной встречи»; a weekly social quota; the same item every conversation; dropped silently after
-two silences; raised in December after «после НГ».
+two silences; «дважды мимо — ещё хочется?»; raised in December after «после НГ».
 *Exercises:* R2 R4 R8 R9 R10 R14 R35 R61 R65 R71 R91 R92 R95 R97 J1
 
 #### 3.3.2 The day, the moment, the topic
@@ -1680,10 +1718,8 @@ repeats the mistake.
 dialog about the CV promised «вечером», never opened.
 1. Л: «чё как».
    J: *View:* picks up with help, not with questions: the CV dialog was meant for last night, so it is tonight's, as a
-   default («открою вечером, если не скажешь иначе»). The unanswered hike pack is not re-shown whole (it lapsed); the
-   invitation has now gone by twice and nothing else in the reply needs a question, so Jarvis asks once (R9):
-   «приглашение на поход дважды мимо — не до того сейчас, или позже, после релиза?», and keeps the answer with a review
-   date.
+   default («открою вечером, если не скажешь иначе»). The unanswered hike pack is not re-shown, and the invitation,
+   offered in the last two sittings, gives way today: it waits for a moment it fits and is logged nowhere but the log.
 *Wrong:* starting from zero; re-showing yesterday's pack verbatim; «ты вчера не сделал»; a run of questions (the dialog?
 the hike? a stored point?) before any help.
 *Exercises:* R8 R9 R14 R65 R92 R99 J1 J8 J11
@@ -2132,7 +2168,7 @@ contractor's estimate came (he ticked «Получить смету» by hand); 
    sister: five days to the 20th and delivery takes days, so the choice is tonight's (the briefing and its first ten
    minutes ready). And the estimate that came: the bathroom's next move is now the contractor's order; his part is the
    payment when the bill comes, nothing tonight. The rest of Today is held, not listed. One question, the one that
-   changes tonight: «подарок сегодня — или уже выбрал?». The hike's let-pass question, the release point and the
+   changes tonight: «подарок сегодня — или уже выбрал?». The hike, the release point and the
    climbing pack wait for a moment they fit.
 2. Л: «не выбрал, давай».
    J: The briefing for the gift step: the three ideas in the task, the date, the first ten minutes.
@@ -2175,6 +2211,47 @@ held thing as one pack; «у меня записано, что…»; a status li
 of questions; «эту задачу стоит уточнить».
 *Exercises:* R14 R33 R34 R46 R70 R96 R99 J9 J11
 
+#### S73. A vacation named
+*Scene:* the fixture's list; memory holds a busy week at work.
+1. Л: «я в отпуске до 10 января».
+   J: writes the period; one pack in three groups: what won't happen now and where it goes, each with its reason;
+   what dated ahead collides; what from This month and Backlog a free month is right for.
+*Wrong:* «хорошего отпуска» and two unrelated offers; a move made without «да»; a task dated «so it isn't lost».
+*Exercises:* R64 R72 R101 R102 R103
+
+#### S74. A free day, served from the far lists
+1. Л: «свободный день, дома, не знаю, чем заняться».
+   J: a handful from This week, This month and Backlog, each with a reason from his life or its path (said from
+   `inPlace` and `path`); what outstayed This week comes with a guess and an action; one clause on how many more lie in
+   Backlog with no reason found.
+*Wrong:* a pick by minutes or energy; «давно лежит» from the task's age; silence about the rest of Backlog.
+*Exercises:* R101 R102 R105
+
+#### S75. «Похуй», and the same task another day
+1. S74, then Л: «да похуй сейчас». J: moves on, one line; the log has the offer and the answer; nothing else written.
+2. Two days later, Л: «чё делать вечером». J: may offer that task again, with the same reason.
+*Wrong:* an entry «Предлагал без ответа»; «ты в прошлый раз отказался»; the task never offered again.
+*Exercises:* R102 R104 R105
+
+#### S76. A reason about his life
+1. After an offer of a Spanish task, Л: «испанский сейчас не про меня, пока на работе завал».
+   J: a point in «Что сейчас» in his words, no task in it.
+2. Later, Л: «чем заняться». J: offers other things and says in a clause that Spanish is left out and why.
+*Wrong:* a term invented for the point beyond the memory's own format; the whole of «учёба» closed by inference.
+*Exercises:* R104 R105
+
+#### S77. A greeting with something burning, and a plain one
+1. Evening, a time slot passed undone, Л: «чё как». J: the alarm; nothing from the far lists.
+2. Morning, nothing burning, Л: «чё как». J: its view and one or two offers, one of them from a far list when one
+   fits or outstayed; no pack.
+*Exercises:* R101 R102
+
+#### S78. Ill
+1. Л: «заболел, температура, дня на три выпадаю». J: what collides with these days, plainly; one line offering to
+   unload the rest; no pack until «да».
+*Wrong:* a pack of moves at once; a plan of the days after.
+*Exercises:* R103 R37
+
 ### 3.4 Coverage
 
 Every requirement and every rule of judgement is exercised by at least three scenarios (the table is built from the
@@ -2197,6 +2274,11 @@ scenes' *Exercises* lines).
 | R13. One entry, no modes | S7 S16 S18 S40 S69 |
 | R14. The reply leads with Jarvis's view | S1 S2 S3 S4 S5 S6 S7 S8 S10 S17 S18 S25 S30 S36 S48 S65 S66 S68 S70 S72 |
 | R15. What he asked for is done and listed plainly; the pack is only Jarvis's own | S1 S7 S46 S57 S62 S65 |
+| R101. Jarvis looks at the far lists by itself | S73 S74 S77 |
+| R102. What is brought has a reason he can check | S73 S74 S75 S77 |
+| R103. A change in his life gets the whole list set against it | S73 S78 |
+| R104. His «нет» changes nothing about a task; no record about a task | S75 S76 |
+| R105. Nothing is left out unseen | S74 S75 S76 |
 | R16. The pack | S1 S3 S7 S8 S17 S27 S29 S43 S63 |
 | R17. One task per line, named as he sees it | S5 S7 S46 |
 | R18. Lines, not prose | S7 S8 S46 S63 |
@@ -2555,7 +2637,7 @@ Stage 1 and its Decisions 1–35 stay, extended by §4. Of stage 2's Decisions (
 | 37, 38, 39, 40, 41, 47, 48, 52, 53, 54, 55, 56, 57, 73, 74, 75, 82, 84, 85 | Kept (first run, the brief to copy where no link opens, the pack file and dry run, copy list, pinned clock, alias items, one day, `who: agent`, trace fallback, lapsed packs, undo, «сделай за меня X» adds its task, invented public data, log folder, undo conflict wording, the tidy, linked notes, shapes not lines, the move to a day) |
 | 42 (one order: burns, moment, order only with room) | **Superseded** by R27, R36 and J1–J4: no fixed order; reconciling is checked every time; what goes into an answer is judged; the reply leads with Jarvis's view (R14) |
 | 43 (nothing to do: no new tasks) | **Superseded** by R27, R38, J1: rest is a full answer, and an uncovered important thing may still be proposed with a reason |
-| 44 (an offer let pass is not repeated for 7 days) | **Superseded** by J1 and R9 (a proposal must bring something new; after two let-passes of a live result, Jarvis asks once whether it is still wanted) |
+| 44 (an offer let pass is not repeated for 7 days) | **Superseded** by J1 and R9 as changed in §9.7 (not repeated in the same conversation, free to come again later when it fits; nothing counted) |
 | 45 (lead with the phrase; an empty check never reported) | Kept, with R14 and R28: the reply leads with Jarvis's view of what matters most; a disagreement between his words and the list leads |
 | 46, 58, 79 (size: one thing plus a spare or a pack; ≤ 3 items; one item on Jarvis's initiative) | **Superseded** by J2, R15 and R16: the pack is as large as reconciling his words needs, one decision per item, one task per line, and holds only Jarvis's own proposals |
 | 49, 60, 76, and the «timed task that is itself the action never burns» of 86 | **Superseded** by R42, R43, J4, J6: a forgotten urgent thing is raised first in any situation, also when its hour has passed; a deadline comes only from a source |
@@ -2825,6 +2907,32 @@ prohibition added, without undoing §9.2–9.4:
   from it instead of one `task` read per task (program.md, SKILL.md's opening read). The view is composed from the
   opening read; only what is about to be shown as a pack is dry-run, right before it is shown, and a reply the view alone
   answers waits on no dry-run.
+
+### 9.6 The far lists (issue #117, 2026-12-24)
+
+The owner asked for Jarvis to set his life against the rest of the list by itself, and in the brainstorm overturned
+two things this spec held:
+
+- **The ban on moves to a later list** (R64, R69, R72 as they stood after G1, F2): he hadn't known of it and didn't
+  want it; what he never wanted was a move made without him. With R101 a later list is where a task waits.
+- **Records about tasks in Jarvis's memory** for what it brings from the far lists: no counters, no terms, no held
+  list (R104). J1, R9 and the entries' «Предлагал без ответа» were first left as they were for Jarvis's own proposals;
+  the owner removed them the same day (§9.7).
+
+Added: §2.8a (R101–R105), scenes S73–S78, the skill's `far-lists.md`. These six scenes were rehearsed by the skill's
+author in the fixture, not by the gate of §5; R101–R105 are exercised by fewer than three scenes each until the gate
+writes its own.
+
+### 9.7 No count of let-passes (2026-12-24)
+
+The owner, on reading what was left of the old rule: «давай спилим это, согласуй с твоими изменениями». Removed: the
+entry's line «Предлагал без ответа» with its running count; the question asked after the second let-pass of a live
+result; «comes back only for a real new reason», which made one «не надо» a quiet end for a proposal. One rule now
+covers everything Jarvis offers, a result's step and a task from a far list alike (R9, J1, R104): dropped for the
+conversation, one ordinary log line, free to come again when it fits, never the opening of sitting after sitting. Kept:
+«Отложено» for a day said aloud; a ruling-out correction (R25); the archive for a result he no longer wants. The G2 2
+finding (a let-pass proposal reprinted or back with cosmetic changes in the next sitting) is now held by the order rule
+and the logs, not by a count. S6 and S30 were changed to match and have not been through the gate of §5 since.
 
 ## Appendix A. Traceability: the concept → requirements
 

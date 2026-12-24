@@ -107,6 +107,13 @@ function baseTasks() {
 		"- [ ] Научиться печь хлеб #label/Фан",
 		"- [ ] Выучить пару аккордов на укулеле #label/Фан",
 		"- [ ] Разобрать фотографии с лета",
+		"- [ ] Позвать друзей на настолки #label/Фан",
+		"- [ ] Попробовать рецепт рамена дома #label/Фан",
+		"- [ ] Сходить в разговорный клуб испанского 🗂️ Испанский",
+		"- [ ] Разобрать антресоль 🗂️ Дом",
+		"- [ ] Продать старый велосипед",
+		"- [ ] Оцифровать бумажные документы",
+		"- [ ] Посмотреть курс по фотографии",
 		"",
 		"## Done",
 		"",
@@ -279,14 +286,20 @@ const nowExtra = [];
 if (scenario === 7) nowExtra.push(`- ОСАГО на машину заканчивается ${d(2)}, продлить до этого (его слова) — с ${d(-12)}, пересмотреть ${d(2)}`);
 if (scenario === 15) nowExtra.push(`- Кажется, по вечерам нет сил из-за работы (гипотеза) — с ${d(-34)}, пересмотреть ${d(-4)}`);
 
-/** The tasks file as the vault's backups kept it before the day: newer tasks missing, «Купить лампу» still open. */
+/** The tasks file as the vault's backups kept it before the day: newer tasks missing, «Купить лампу» still open, «Позвать друзей на настолки» sliding from This week to This month to Backlog. */
 function backups() {
 	const without = (lines, ...titles) => lines.filter((line) => !titles.some((title) => line.includes(title)));
 	const lampOpen = (lines) => without(lines, "Купить лампу").map((line) => (line === "## Now" ? "## Now\n\n- [ ] Купить лампу" : line)).join("\n").split("\n");
+	/** The list with one task lying under another heading: how a task slid from This week to This month to Backlog. */
+	const lyingIn = (lines, title, heading) => {
+		const task = lines.find((line) => line.includes(title));
+		return without(lines, title).flatMap((line) => (line === heading ? [line, "", task] : [line])).join("\n").replace(/\n\n\n/g, "\n\n").split("\n");
+	};
 	const base = baseTasks();
+	const SLID = "Позвать друзей на настолки";
 	return [
-		[-20, lampOpen(without(base, "Скачать подкаст", "Забрать посылку", "Позвонить в сервис", "Выбрать подарок коллеге"))],
-		[-10, lampOpen(without(base, "Скачать подкаст", "Забрать посылку", "Позвонить в сервис"))],
+		[-20, lyingIn(lampOpen(without(base, "Скачать подкаст", "Забрать посылку", "Позвонить в сервис", "Выбрать подарок коллеге")), SLID, "### This week")],
+		[-10, lyingIn(lampOpen(without(base, "Скачать подкаст", "Забрать посылку", "Позвонить в сервис")), SLID, "### This month")],
 		[-3, without(base, "Забрать посылку", "Позвонить в сервис")],
 		[-1, without(base, "Позвонить в сервис")],
 	];
