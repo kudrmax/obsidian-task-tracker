@@ -6,7 +6,7 @@
  * number, a colour or a radius written straight into a rule, and on a token no rule uses. To change how something
  * looks, change its token, or add one here with a name that says what it is for.
  *
- * Properties the code sets per element (--tc-list-width, --tc-grab-x, --tc-grab-y, --tc-landing-level, --tc-landing-w, --tc-landing-h, --tc-hour, --tc-allday-extra-rows, --tc-y, --tc-stack-z, --tc-lanes-after, --tc-block-top, --tc-label-room, --tc-label-shows, --tc-anchor-offset, --tc-event-bg-dark, --tc-event-bar-dark, --tc-event-text-dark, --tc-event-bg-light, --tc-event-bar-light, --tc-event-text-light,
+ * Properties the code sets per element (--tc-list-width, --tc-grab-x, --tc-grab-y, --tc-landing-level, --tc-landing-w, --tc-landing-h, --tc-hour, --tc-allday-extra-rows, --tc-y, --tc-stack-z, --tc-lanes-after, --tc-block-top, --tc-label-room, --tc-label-shows, --tc-title-chars, --tc-anchor-offset, --tc-event-bg-dark, --tc-event-bar-dark, --tc-event-text-dark, --tc-event-bg-light, --tc-event-bar-light, --tc-event-text-light,
  * --tc-ribbon-list-share, --tc-ribbon-window, --tc-ribbon-list-least, --tc-ribbon-list-most, --tc-len, --tc-x, --tc-level, --tc-pass, --tc-room-top, --tc-room-bottom, --tc-scrolled, --tc-event-bg, --tc-event-bar, --tc-event-text, and per priority colour --tc-priority-ink, --tc-priority-fill, --tc-priority-meta) carry a measure from the layout
  * into these rules; the rules do the arithmetic.
  */
@@ -185,6 +185,11 @@ body {
 	--tc-arrow-narrow: 28px;
 	/* The day's title between its arrows takes at least this room (Wed, 28 Sep in bold), so the arrow on stands still from Today to Tomorrow to the dates (F46). */
 	--tc-day-title-least: 7em;
+	/* A day's title between its arrows in a narrow column steps down to fit whole: its head's width, how wide a character is counted, how far the title may spill over its padding, the gap and the arrow's empty edge, and its least size. */
+	--tc-title-width: 100cqw;
+	--tc-title-char: 0.65;
+	--tc-title-spill-most: calc(var(--tc-space-2) + var(--tc-space-4) + (var(--tc-arrow-narrow) - var(--tc-chevron)) / 2);
+	--tc-font-title-least: var(--tc-text-13);
 	/* A menu's title row: the View menu's over its modes, «N tasks» over the menu for picked tasks. */
 	--tc-menu-title-h: 40px;
 	/* The view button's icon. */
@@ -1582,6 +1587,17 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
 .tc-day-nav > .tc-arrow svg { width: var(--tc-chevron); height: var(--tc-chevron); stroke-width: var(--tc-stroke-chevron); }
 .tc-day-nav-title { min-width: 0; padding: 0 var(--tc-space-4); font-size: var(--tc-font-title); font-weight: var(--tc-weight-bold); white-space: nowrap; overflow: hidden; visibility: hidden; }
 .tc-slide > .tc-stage-head > .tc-head-title { margin-left: calc(var(--tc-lead) + var(--tc-arrow-narrow) + var(--tc-space-2)); margin-right: calc(var(--tc-arrow-narrow) + var(--tc-space-2)); padding: 0; }
+/* A day's title steps down in size where its room between the arrows can't take it whole (#172); over the list it may spill to the arrows' chevrons first, over the calendar the arrows stand right by it. */
+:is(.tc-ribbon-track .tc-slide > .tc-stage-head, .tc-day-nav.is-standing) { container-type: inline-size; }
+:is(.tc-ribbon-track .tc-slide > .tc-stage-head, .tc-day-nav.is-standing) > .tc-head-title { font-size: clamp(var(--tc-font-title-least), (var(--tc-title-room) + 2 * var(--tc-title-spare)) / (var(--tc-title-chars) * var(--tc-title-char)), var(--tc-font-title)); }
+.tc-day-nav.is-standing > .tc-head-title { --tc-title-spare: 0px; --tc-title-room: calc(var(--tc-title-width) - 2 * (var(--tc-arrow-narrow) + var(--tc-space-2) + var(--tc-space-4))); }
+.tc-ribbon-track .tc-slide > .tc-stage-head > .tc-head-title {
+	--tc-title-spare: var(--tc-title-spill-most);
+	--tc-title-room: calc(var(--tc-title-width) - var(--tc-lead) - 2 * (var(--tc-arrow-narrow) + var(--tc-space-2) + var(--tc-space-4)));
+	--tc-title-spill: clamp(0px, var(--tc-title-chars) * var(--tc-title-char) * var(--tc-font-title) - var(--tc-title-room), var(--tc-title-spare));
+	margin-left: calc(var(--tc-lead) + var(--tc-arrow-narrow) + var(--tc-space-2) - var(--tc-title-spill));
+	margin-right: calc(var(--tc-arrow-narrow) + var(--tc-space-2) - var(--tc-title-spill));
+}
 .tc-head-title > button.tc-day-title { display: block; max-width: 100%; height: 100%; line-height: inherit; padding: 0 var(--tc-space-4); border-radius: var(--tc-radius-text-btn); color: var(--tc-text); font-weight: var(--tc-weight-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Over the calendar (Rows): the arrows and the day's title standing in the calendar's head row. */
 .tc-day-nav.is-standing { position: relative; padding: 0; flex: 1 1 auto; min-width: 0; }
@@ -1907,7 +1923,7 @@ button.tc-btn.tc-select-menu.is-off { background: var(--tc-track-bg); color: var
 .task-calendar.is-selecting .tc-list.is-pickable .tc-card::before, .tc-full-list > .tc-card::before, .tc-full-list > .tc-quick-row > .tc-progress-dot { opacity: 0; }
 .tc-full-list > .tc-card > .tc-pick { cursor: pointer; }
 :is(.tc-card.is-selected, .tc-full-list > .tc-card[data-mark="done"]) > .tc-pick { border-color: transparent; background: var(--tc-accent); }
-.tc-card.is-selected > .tc-pick svg, .tc-full-list > .tc-card[data-mark="done"] > .tc-pick svg { visibility: visible; }
+.tc-card.is-selected > .tc-pick svg, .tc-full-list > .tc-card[data-mark="done"] > .tc-pick svg { visibility: inherit; }
 
 /* A panel opened from a control: «⋯»'s menu and the menu for picked tasks, scrolling within the room it has. */
 .tc-panel.tc-popover { overflow-y: auto; overscroll-behavior: contain; transform-origin: 0 100%; }

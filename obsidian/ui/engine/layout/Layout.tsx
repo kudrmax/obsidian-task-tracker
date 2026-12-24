@@ -188,7 +188,7 @@ function TurningDay() {
 				{turn.days.map((day) => (
 					<DaySlide key={day} day={day} at={turn.at} line={turn.line} window="lane" className="tc-slide">
 						<DayContext.Provider value={day}>
-							<ColumnHead title={<DayTitle />} list="day" />
+							<DayHead />
 							<div className="tc-stage-body">
 								<TaskList list="day" />
 							</div>
@@ -317,7 +317,7 @@ function DayNav({ standing }: { readonly standing: boolean }) {
 	const api = useScreenApi();
 	const title = useScreen((s) => s.shown.lists.day.title);
 	return (
-		<div className={`tc-day-nav${standing ? " is-standing" : ""}`}>
+		<div className={`tc-day-nav${standing ? " is-standing" : ""}`} style={charsOf(title)}>
 			<button type="button" className="tc-btn is-icon is-quiet tc-arrow" aria-label="Previous day" onClick={() => api.getState().turnDay(-1)}>
 				<Icon name="chevronLeft" />
 			</button>
@@ -410,8 +410,17 @@ function ColumnBox({ className, share, index, children = null }: { readonly clas
 	);
 }
 
-function ColumnHead({ title, list = null }: { readonly title: ReactNode; readonly list?: ShownList | null }) {
-	return <header className="tc-stage-head">{title === null ? null : list === null ? <div className="tc-head-title">{title}</div> : <ColumnTitle list={list}>{title}</ColumnTitle>}</header>;
+/** How many characters a day's title has, for the stylesheet: it sizes the title by them where its room is narrow (#172). */
+const charsOf = (title: string): CSSProperties => ({ [PROPERTY.titleChars]: String(title.length) }) as CSSProperties;
+
+/** A turning page's head: its day's title. */
+function DayHead() {
+	const title = useData((d) => d.lists.day.title);
+	return <ColumnHead title={<DayTitle />} list="day" style={charsOf(title)} />;
+}
+
+function ColumnHead({ title, list = null, style }: { readonly title: ReactNode; readonly list?: ShownList | null; readonly style?: CSSProperties }) {
+	return <header className="tc-stage-head" style={style}>{title === null ? null : list === null ? <div className="tc-head-title">{title}</div> : <ColumnTitle list={list}>{title}</ColumnTitle>}</header>;
 }
 
 /** A list's column title: a card let go on it goes into the list (F159), the title lit while it is over it. */
