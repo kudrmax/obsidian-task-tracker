@@ -103,10 +103,35 @@ export function gapAt(cards: readonly LevelCard[], index: number, level: number,
 /**
  * What letting go in `place` means (`placeOfGap`), `cards` without the lifted ones; null when it changes nothing: a card
  * carried alone let go where it was lifted from (`home`), at its level. Several cards carried, or a new task, have no home.
+ * `along` (ids) are the cards carried with it that still stand among `cards`, waiting in their places (`amongOthers`).
  */
-export function placeOfDrop(cards: readonly ListCard[], place: GapPlace, home: GapPlace | null): ListPlace | null {
+export function placeOfDrop(cards: readonly ListCard[], place: GapPlace, home: GapPlace | null, along: ReadonlySet<string> = new Set()): ListPlace | null {
 	if (home && sameGap(place, home) && place.level === home.level) return null;
-	return placeOfGap(cards, place);
+	const others = amongOthers(cards, place, along);
+	return placeOfGap(others.cards, others.place);
+}
+
+/**
+ * The cards without those carried `along` and their subtasks, and `place` among them: a task never goes under itself, nor
+ * next to itself. A place under a carried card is the one where that card stood, at its level.
+ */
+function amongOthers(cards: readonly ListCard[], place: GapPlace, along: ReadonlySet<string>): { readonly cards: readonly ListCard[]; readonly place: GapPlace } {
+	const others: ListCard[] = [];
+	let { index, level } = place;
+	for (let at = 0; at < cards.length; ) {
+		const card = cards[at];
+		if (card.id === undefined || !along.has(card.id)) {
+			others.push(card);
+			at++;
+			continue;
+		}
+		const from = at++;
+		while (at < cards.length && cards[at].group === card.group && cards[at].level > card.level) at++;
+		if (place.index <= from) continue;
+		index -= Math.min(place.index, at) - from;
+		if (place.index <= at && place.group === card.group) level = Math.min(level, card.level);
+	}
+	return { cards: others, place: fitLevel(others, { ...place, index, level }) };
 }
 
 /** Where section `lifted` of `groups` goes, let go at slot `slot` (before the group standing there, or past the last): before that group, or last; null at its own place. */

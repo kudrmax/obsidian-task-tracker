@@ -98,7 +98,7 @@ export class CalendarChoice {
 			used.add(source);
 			if (!this.fresh(file)) stale = true;
 			const text = keyText(calendar.key);
-			events.push(...file.events.filter((e) => keyText(this.keyOf(source, calendarOf(e))) === text && e.start < end && e.end > start));
+			events.push(...file.events.filter((e) => keyText(this.keyOf(source, calendarOf(e))) === text && touchesSpan(e, start, end)));
 		}
 		return { events: events.sort((a, b) => a.start.getTime() - b.start.getTime()), used, stale };
 	}
@@ -197,6 +197,11 @@ function letters(name: string): string {
 /** The calendar an event sits in, as a file's calendar rows name it. */
 function calendarOf(e: CalendarEvent): CalendarRef {
 	return { title: e.calendar, account: e.account, calendarId: e.calendarId };
+}
+
+/** An event has a part in `start`–`end`; one of no length has its moment there, the very start too. */
+export function touchesSpan(e: Pick<CalendarEvent, "start" | "end">, start: Date, end: Date): boolean {
+	return e.start < end && (e.end > start || e.start >= start);
 }
 
 /** The file holds the day: within its window, or for a file that names none, between its first and last event. */

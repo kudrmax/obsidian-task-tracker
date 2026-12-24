@@ -119,7 +119,9 @@ export function dragSlice(kit: Kit<DragPort & PicksPort & ScreenReads>, home: Ho
 			set({ shown: share(get().shown, port.preview(id, to)) });
 		},
 		aim(id, to) {
+			const along = get().along;
 			port.ready(id, to);
+			if (along.length > 0) port.ready(id, { ...to, along });
 		},
 		takes(id, to) {
 			const along = get().along;
