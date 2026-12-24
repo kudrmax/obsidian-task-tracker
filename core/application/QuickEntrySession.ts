@@ -1,10 +1,10 @@
 import type { GroupName, Slot } from "../domain/Task";
 import type { RepeatRule } from "../domain/Repeat";
 import type { Placement } from "../domain/Placement";
-import type { DropTo, NewTaskPlace, TaskItem, TaskKey, TaskService } from "./contracts";
+import { type CreatedTask, type DropTo, type NewTaskPlace, StaleTaskError, type TaskItem, type TaskKey, type TaskService } from "./contracts";
 import type { ListCard, ListPlace } from "./nesting";
 import type { EntryList } from "./screenPlaces";
-import { type EntryDrawing, type EntryJob, type EntryLook, type EntrySpot, type EntryState, type EntryTasks, type ListEntry, type PendingRename, type PlaceMove, QuickEntry, type StackEntry } from "./QuickEntry";
+import { type EntryCall, type EntryDrawing, type EntryJob, type EntryLook, type EntrySpot, type EntryState, type EntryTasks, type ListEntry, type PendingRename, type PlaceMove, QuickEntry, type StackEntry } from "./QuickEntry";
 
 export { ENTRY_PLACES, type EntryAt, type EntryBarAction, type EntryBarGroup, type EntryDrawing, type EntryProject, type EntrySpot, type EntryState, type ListEntry, type PendingRename, type PendingText, type PlaceChoice, type PlaceMove, type StackAt, type StackEntry } from "./QuickEntry";
 
@@ -210,12 +210,23 @@ export class QuickEntrySession {
 		}
 	}
 
+	/** The task written; a subtask whose task is gone from the file (removed or closed elsewhere while it was typed) goes to Inbox rather than nowhere. */
+	private async create(args: Extract<EntryCall, { method: "createInPlace" }>["args"]): Promise<CreatedTask | null> {
+		try {
+			return await this.tasks.createWithId(...args);
+		} catch (error) {
+			const [text, place, , labels, , , description] = args;
+			if (!(error instanceof StaleTaskError) || place.kind !== "subtask") throw error;
+			return this.tasks.createWithId(text, { kind: "list", list: "inbox", group: null, before: null }, null, labels, null, null, description);
+		}
+	}
+
 	private async write(job: EntryJob): Promise<void> {
 		const call = this.entry.call(job.id);
 		if (!call) return void (job.kind === "section" && (await this.view.fresh()));
 		switch (call.method) {
 			case "createInPlace": {
-				const created = await this.tasks.createWithId(...call.args);
+				const created = await this.create(call.args);
 				return this.view.fresh((coming) => this.entry.shown(job.id, created, coming));
 			}
 			case "edit": {

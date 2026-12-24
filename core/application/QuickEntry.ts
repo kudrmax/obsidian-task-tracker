@@ -315,6 +315,8 @@ export interface EntryBeside {
 	readonly index: number;
 	readonly above: string | null;
 	readonly below: string | null;
+	/** The task a subtask's place is under, once it is on a card. */
+	readonly parent?: string | null;
 }
 
 /** The task over a renamed step on its folded card (`EntryField.over`): its key, the prefix drawn before it, its text as read (`was`) and as typed. */
@@ -364,7 +366,7 @@ export interface EntryField {
  * which call of the task service it is. `landing`, of a task written in a list: the column its card lands in.
  */
 export type EntryJob =
-	| { readonly id: string; readonly kind: "create"; readonly run: string; readonly line: EntryLine; landing?: EntryList | null; shown?: boolean }
+	| { readonly id: string; readonly kind: "create"; readonly run: string; line: EntryLine; landing?: EntryList | null; shown?: boolean }
 	| { readonly id: string; readonly kind: "rename"; readonly home: string; readonly item: TaskItem; readonly draft: TaskDraft }
 	/** The task over a renamed step retitled with it (`EntryField.over`). */
 	| { readonly id: string; readonly kind: "retitle"; readonly home: string; readonly key: TaskKey; readonly text: string }
@@ -398,8 +400,10 @@ function cardId(card: ListCard | undefined): string | null {
 	return card?.id ?? card?.key.id ?? null;
 }
 
-function besideOf({ column, place }: ListSpot, cards: readonly ListCard[]): EntryBeside {
-	return { column, index: place.index, above: cardId(cards[place.index - 1]), below: cardId(cards[place.index]) };
+/** `pending`: the lines typed there and not drawn yet, which stand right above the place. */
+function besideOf({ column, place }: ListSpot, cards: readonly ListCard[], pending: readonly EntryLine[] = []): EntryBeside {
+	const under = pending.some((line) => line.level < place.level) ? undefined : cards.slice(0, place.index).reverse().find((card) => card.level < place.level);
+	return { column, index: place.index, above: cardId(cards[place.index - 1]), below: cardId(cards[place.index]), parent: cardId(under) };
 }
 
 /**
@@ -419,6 +423,13 @@ function indexAmong(place: GapPlace, beside: EntryBeside, onCard: boolean, cards
 		return index;
 	}
 	return below >= 0 && fromBelow ? below : place.index;
+}
+
+/** The gap of the top level at or after `place` in its section: past the subtasks it stands among. */
+function topLevelAfter(cards: readonly ListCard[], place: GapPlace): GapPlace {
+	let index = place.index;
+	while (index < cards.length && cards[index].group === place.group && cards[index].level > 0) index++;
+	return { ...place, index, level: 0 };
 }
 
 function listSpot(spot: EntrySpot): ListSpot | null {
@@ -806,7 +817,7 @@ export class QuickEntry {
 		const list = field && listSpot(this.run(field.run).spot);
 		if (!field || !list || !this.maySection(field)) return;
 		const section = !field.section;
-		const run = section && list.place.level > 0 ? this.newRun(this.outOfDecideLater({ ...list, place: this.topLevelAfter(list.column, list.place) })) : field.run;
+		const run = section && list.place.level > 0 ? this.newRun(this.outOfDecideLater({ ...list, place: topLevelAfter(this.look.cards(list.column), list.place) })) : field.run;
 		this.reset({ ...field, run, section });
 	}
 
@@ -880,6 +891,14 @@ export class QuickEntry {
 		}
 	}
 
+	/** `place`, or the end of the tasks outside any section when its section left the list since (renamed or removed elsewhere): what was typed is written all the same. */
+	private inShown(column: EntryList, place: ListPlace): ListPlace {
+		if (column === "projects" || place.kind !== "task" || place.group === null || place.group === DECIDE_LATER_GROUP) return place;
+		const { group } = place;
+		const shown = this.look.sections(column).includes(group) || this.look.cards(column).some((card) => card.group === group);
+		return shown ? place : { kind: "task", group: null, before: null };
+	}
+
 	/** A slot of the field. */
 	private slotPlace(slot: Slot): NewTaskPlace {
 		return { kind: "slot", slot };
@@ -909,12 +928,12 @@ export class QuickEntry {
 					case "slot":
 						return { method: "createInPlace", args: withDescription([line.text, this.slotPlace(spot.slot), line.repeat, line.labels, projectArg(line.projects)], line) };
 					case "stack":
-						return { method: "createInPlace", args: withDescription([line.text, { kind: "subtask", parent: spot.parent, before: null }, null, line.labels], line) };
+						return { method: "createInPlace", args: withDescription([line.text, { kind: "subtask", parent: this.keyNow(spot.parent), before: null }, null, line.labels], line) };
 					case "list": {
 						const cards = this.look.cards(spot.column);
 						const place = fitLevel(cards, { ...spot.place, level: line.level });
 						job.landing = spot.column;
-						const at = this.placeOf(spot.column, placeOfGap(cards, place), line.placement);
+						const at = this.placeOf(spot.column, this.inShown(spot.column, placeOfGap(cards, place)), line.placement);
 						const filter = this.look.filter?.()?.node ?? null;
 						if (at.kind === "subtask") return { method: "createInPlace", args: withDescription([line.text, at, null, line.labels], line) };
 						return { method: "createInPlace", args: withDescription(filter !== null && at.kind !== "projects" ? [line.text, at, line.repeat, line.labels, projectArg(line.projects), filter] : [line.text, at, line.repeat, line.labels, projectArg(line.projects)], line) };
@@ -929,7 +948,7 @@ export class QuickEntry {
 			case "unfold":
 				return { method: "unfoldAbove", args: [job.key] };
 			case "section": {
-				const at = this.placeOf(job.column, placeOfGap(this.look.cards(job.column), { ...job.place, level: 0 }));
+				const at = this.placeOf(job.column, this.inShown(job.column, placeOfGap(this.look.cards(job.column), { ...job.place, level: 0 })));
 				return at.kind === "list" || at.kind === "day" ? { method: "createSection", args: [job.name, at] } : null;
 			}
 		}
@@ -1009,12 +1028,23 @@ export class QuickEntry {
 			const { beside } = run;
 			if (beside && beside.column === list.column && beside.index === list.place.index) {
 				const index = indexAmong(list.place, beside, run.onCard === true, cards, written);
-				if (index === list.place.index) continue;
+				const orphan = !run.onCard && typeof beside.parent === "string" && !cards.some((card) => cardId(card) === beside.parent);
+				if (index === list.place.index && !orphan) continue;
 				run.spot = { ...list, place: { ...list.place, index } };
+				if (orphan) this.orphaned(run, cards);
 				this.shifts = null;
 			}
-			run.beside = besideOf(run.spot as ListSpot, cards);
+			run.beside = besideOf(run.spot as ListSpot, cards, run.pending);
 		}
+	}
+
+	/** The task the place is under left the list: its subtask becomes a task of the list there, never a subtask of the card that stands above now. */
+	private orphaned(run: EntryRun, cards: readonly ListCard[]): void {
+		const { column, place } = run.spot as ListSpot;
+		run.spot = { kind: "list", column, place: topLevelAfter(cards, place) };
+		const up = (line: EntryLine): EntryLine => ({ ...line, level: Math.max(0, line.level - place.level) });
+		run.pending.splice(0, run.pending.length, ...run.pending.map(up));
+		for (const job of this.session.jobs) if (job.kind === "create" && !job.shown && this.run(job.run) === run) job.line = up(job.line);
 	}
 
 	private hold(id: string): void {
@@ -1031,14 +1061,6 @@ export class QuickEntry {
 	private maySection(field: EntryField): boolean {
 		const list = listSpot(this.run(field.run).spot);
 		return !field.rename && list !== null && this.look.sectioned(list.column);
-	}
-
-	/** The gap of the top level at or after `place` in its section: past the subtasks it stands among. */
-	private topLevelAfter(column: EntryList, place: GapPlace): GapPlace {
-		const cards = this.look.cards(column);
-		let index = place.index;
-		while (index < cards.length && cards[index].group === place.group && cards[index].level > 0) index++;
-		return { ...place, index, level: 0 };
 	}
 
 	private mayShift(field: EntryField): { readonly canIndent: boolean; readonly canOutdent: boolean } {
@@ -1196,6 +1218,16 @@ export class QuickEntry {
 		if (!list) return item.key;
 		const card = this.look.cards(list.column)[list.place.index];
 		return card && sameLine(card.key, item.key) ? card.key : item.key;
+	}
+
+	/** A task's key as the lists show it now, its line perhaps changed elsewhere since `key` was read; `key` itself where no list shows it. */
+	private keyNow(key: TaskKey): TaskKey {
+		if (key.id === undefined) return key;
+		for (const column of this.lookOrder()) {
+			const card = this.look.cards(column).find((shown) => cardId(shown) === key.id);
+			if (card) return card.key;
+		}
+		return key;
 	}
 
 	/** The field's text queued at its run, waiting under the cards until the lists show it written. */
