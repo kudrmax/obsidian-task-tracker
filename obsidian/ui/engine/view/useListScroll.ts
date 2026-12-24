@@ -26,6 +26,8 @@ interface Typing {
 	readonly at: number;
 	readonly size: number;
 	readonly before: Stand;
+	/** Gone on after Enter: the task written comes in over it, a moment after the field moved on. */
+	readonly on: boolean;
 	/** The rows as the field closed: the task written comes into its slot a moment later. */
 	readonly closed: ReadonlySet<string> | null;
 }
@@ -59,7 +61,7 @@ function withoutField(rows: readonly Placed[], at: number, renamed: Placed | und
  * - the cards in sight that stay in the list stay where they are on the screen (`standing`);
  * - with none of them left the list comes to its end, never to an empty screen (`inReach`);
  * - a field is followed as it opens, grows and goes on after Enter (`revealing`), always from the place the list stood at
- *   before it: closed, the list is back there, the task written in sight.
+ *   before it: closed, the list is back there, the task written in sight; gone on after Enter, the place is the new one.
  * The finger's own scroll is its own: it moves the place the list goes back to. Returns the height the list draws, its rows'
  * and the room held under them (`scrollHold`) while cards stand over it.
  */
@@ -88,13 +90,17 @@ export function useListScroll(virtualizer: Virtualizer<HTMLDivElement, Element>,
 			const { size } = rows[at];
 			const open = typing && !typing.closed ? typing : null;
 			const before = open?.before ?? { rows: stand.rows, offset };
-			const next: Typing = { seq: field.seq, at, size, before, closed: null };
+			const next: Typing = { seq: field.seq, at, size, before, on: open !== null && (open.on || open.seq !== field.seq), closed: null };
 			if (open && open.seq === field.seq && open.at === at && open.size === size) {
 				return { to: drawn === had ? offset : standing({ rows: stand.rows, offset }, rows, view), smooth: false, typing: next };
 			}
 			const renamed = field.renaming === null ? undefined : before.rows.find((row) => row.id === field.renaming);
-			const to = revealing(standing(before, withoutField(rows, at, renamed), view), rows[at], view, fade);
-			return { to, smooth: open !== null && open.seq !== field.seq && to < offset, typing: next };
+			const without = withoutField(rows, at, renamed);
+			const to = revealing(standing(before, without, view), rows[at], view, fade);
+			if (!open || !next.on || (open.seq === field.seq && open.at === at)) return { to, smooth: false, typing: next };
+			/** Gone on after Enter: the place to go back to is the new one, with the task just written in sight. */
+			const end = Math.max(0, virtualizer.getTotalSize() - (rows[at].size - (renamed?.size ?? 0)) - view);
+			return { to, smooth: open.seq !== field.seq && to < offset, typing: { ...next, before: { rows: without, offset: Math.min(to, end) } } };
 		}
 		if (!typing) return { to: drawn === had ? offset : inReach(standing({ rows: stand.rows, offset }, rows, view), rows, virtualizer.getTotalSize(), view), smooth: false, typing: null };
 		const written = drawn[typing.at];
