@@ -10802,7 +10802,7 @@ var HELP_COMMANDS = [
   { command: "label <ref> <name> [--off]", answers: "the label on / off" },
   { command: "assign <ref> <project> [--off] [--new] / assign <ref> none", answers: "a project added / taken off / made and given / every one taken off" },
   { command: "describe <ref> <markdown> --desc <hash>", answers: "the task's own description lines replaced (the work trace and Контекст lines kept); --desc: its descHash as last read" },
-  { command: "note <ref> <text…> [--desc <hash>]", answers: "one point added after the task's own description lines" },
+  { command: "note <ref> <text…> [--desc <hash>]", answers: "one point added after the task's own description lines; a text of several lines (a block of code) stays one point with its lines as typed, blank ones left out" },
   { command: "context <ref> <text…> [--desc <hash>]", answers: "a Контекст line, last" },
   { command: "trace <ref> [--dialog <link>] [--result <note>] [--stopped <text> --desc <hash>]", answers: "the work trace of work-on-task-with-agent: a dialog link, a result note, where the work stopped" },
   {
