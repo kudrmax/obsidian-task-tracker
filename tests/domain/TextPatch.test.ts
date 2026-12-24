@@ -55,6 +55,24 @@ describe("TextPatch", () => {
 		expect(TextPatch.between(before, done).revert(tidied)).toBe(text("# Now", "- [ ] A 📅 2026-12-24", "- [ ] B 📅 2026-12-23", "- [ ] C 📅 2026-12-24", ...soon, "# Done"));
 	});
 
+	it("takes back yesterday's Done (#167) though the tidy put a task whose day came between it and Now's header", () => {
+		const rest = ["- [ ] D", "- [ ] E", "- [ ] F"];
+		const done = ["", "# Done", "- [x] Z"];
+		const before = text("# Now", "", "- [ ] A 📅 2026-12-23", "- [ ] B 📅 2026-12-23", "- [ ] C 📅 2026-12-23", ...rest, ...done);
+		const after = text("# Now", "", "- [ ] B 📅 2026-12-23", "- [ ] C 📅 2026-12-23", ...rest, "", "# Done", "- [x] A 📅 2026-12-23 ✅ 2026-12-23", "- [x] Z");
+		const came = ["- [ ] Came 📅 2026-12-24", "\t- [ ] Its step"];
+		const tidied = text("# Now", "", ...came, "- [ ] B 📅 2026-12-24", "- [ ] C 📅 2026-12-24", ...rest, "", "# Done", "- [x] A 📅 2026-12-23 ✅ 2026-12-23", "- [x] Z");
+		const undone = text("# Now", "", ...came, "- [ ] A 📅 2026-12-23", "- [ ] B 📅 2026-12-24", "- [ ] C 📅 2026-12-24", ...rest, ...done);
+		expect(TextPatch.between(before, after).revert(tidied)).toBe(undone);
+		expect(TextPatch.between(before, after).apply(undone)).toBe(tidied);
+	});
+
+	it("puts no subtask back where the task over it is another one now", () => {
+		const before = text("# Now", "- [ ] Task", "\t- [ ] Step", "- [ ] B", "- [ ] C", "- [ ] D");
+		const after = before.replace("\t- [ ] Step\n", "");
+		expect(TextPatch.between(before, after).revert(after.replace("- [ ] B", "- [ ] New\n- [ ] B"))).toBeNull();
+	});
+
 	it("still gives up when a line around the change was renamed, not only moved to another day", () => {
 		const after = FILE.replace("- [ ] C\n", "");
 		expect(TextPatch.between(FILE, after).revert(after.replace("- [ ] B", "- [ ] B renamed").replace("- [ ] D", "- [ ] D renamed"))).toBeNull();

@@ -1385,7 +1385,7 @@ var TextPatch = class _TextPatch {
   swap(current, from, to) {
     const lines = current.split("\n");
     const shift = (hunk) => from === "added" ? hunk.after : hunk.before;
-    const places = this.changes.map((hunk) => find(lines, hunk, hunk[from], shift(hunk)));
+    const places = this.changes.map((hunk) => find(lines, hunk, hunk[from], hunk[to], shift(hunk)));
     if (places.some((place, i) => place === null || i > 0 && place <= places[i - 1] + this.changes[i - 1][from].length - 1)) return null;
     const rows = lines.map((line, origin) => ({ line, origin, id: null }));
     for (let i = this.changes.length - 1; i >= 0; i--) {
@@ -1398,23 +1398,33 @@ var TextPatch = class _TextPatch {
     return { text: rows.map((row) => row.line).join("\n"), origins: rows.map((row) => row.origin), ids };
   }
 };
-function find(text, hunk, lines, near) {
-  return findBy(text, hunk, lines, near, (a, b) => a === b) ?? findBy(text, hunk, lines, near, (a, b) => a === b || undated(a) === undated(b));
+function find(text, hunk, lines, put, near) {
+  const undatedToo = (a, b) => a === b || undated(a) === undated(b);
+  return nearest(placesBy(text, hunk, lines, (a, b) => a === b), near) ?? nearest(placesBy(text, hunk, lines, undatedToo), near) ?? nearest(placesUnderCame(text, hunk, lines, put, undatedToo), near);
+}
+var nearest = (places, near) => places.reduce((best, at) => best === null || Math.abs(at - near) < Math.abs(best - near) ? at : best, null);
+var HEADING = /^#+ /;
+var SUBTASK = /^\s+\S/;
+function placesUnderCame(text, hunk, lines, put, around) {
+  const told = (side) => side.some((line) => line.trim() !== "");
+  if (!told(hunk.above) || !told(hunk.below) || SUBTASK.test(lines[0] ?? "") || SUBTASK.test(put[0] ?? "")) return [];
+  const ends = placesBy(text, { ...hunk, below: [], atEnd: false }, [], around);
+  return placesBy(text, { ...hunk, above: [], atStart: false }, lines, around).filter(
+    (at) => ends.some((end) => end <= at && !text.slice(end, at).some((line) => HEADING.test(line)))
+  );
 }
 var DATED = /\s*\S+ \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}(?:-\d{2}:\d{2})?)?/gu;
 var undated = (line) => line.replace(DATED, "");
-function findBy(text, hunk, lines, near, around) {
+function placesBy(text, hunk, lines, around) {
   const block = [...hunk.above, ...lines, ...hunk.below];
   const own = (i) => i >= hunk.above.length && i < hunk.above.length + lines.length;
-  let best = null;
+  const places = [];
   for (let start3 = 0; start3 + block.length <= text.length; start3++) {
     if (hunk.atStart && start3 !== 0) break;
     if (hunk.atEnd && start3 + block.length !== text.length) continue;
-    if (!block.every((line, i) => own(i) ? text[start3 + i] === line : around(text[start3 + i], line))) continue;
-    const at = start3 + hunk.above.length;
-    if (best === null || Math.abs(at - near) < Math.abs(best - near)) best = at;
+    if (block.every((line, i) => own(i) ? text[start3 + i] === line : around(text[start3 + i], line))) places.push(start3 + hunk.above.length);
   }
-  return best;
+  return places;
 }
 function hunksOf(before, after) {
   const hunks = [];

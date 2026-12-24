@@ -286,9 +286,13 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			},
 		};
 	});
-	/** Where the ribbon stands is kept on the device as it moves, so the screen opens there next time (a still layout's calendar is not kept). */
+	/**
+	 * Where the ribbon stands is kept on the device as it moves or comes back from a still layout, so the screen opens there
+	 * next time. Neither a still layout's calendar nor Done is kept: Done is a visit from the search, no stop of the wheel.
+	 */
 	store.subscribe((now, was) => {
-		if (now.stop !== was.stop && now.view.layout.swipe === "pages") port.keepSpot(now.stop);
+		if (now.view.layout.swipe !== "pages" || now.stop === "done") return;
+		if (now.stop !== was.stop || was.view.layout.swipe !== "pages") port.keepSpot(now.stop);
 	});
 	return store;
 }
