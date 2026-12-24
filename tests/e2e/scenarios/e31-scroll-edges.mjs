@@ -84,10 +84,15 @@ export default {
 			await t.setStop("soon");
 			const list = '[data-list="soon"]';
 			await scrollTo(t, list, 300);
-			const before = await cardsInSight(t, list);
-			const card = before.filter((one) => one.title && one.bottom < before.at(-1).bottom).at(-1);
+			const sight = await cardsInSight(t, list);
+			/** The lowest card a finger reaches: on the phone the bar floats over the list's foot. */
+			const free = await t.cdp.eval(`(() => ${JSON.stringify(sight.map((one) => one.id))}.filter((id) => { const c = document.querySelector('[data-list="soon"] .tc-card[data-id="' + id + '"]'); const r = c.getBoundingClientRect(); return c.contains(document.elementFromPoint(r.left + 120, (r.top + r.bottom) / 2)); }))()`);
+			const card = sight.filter((one) => one.title && free.includes(one.id) && one.bottom < sight.at(-1).bottom).at(-1);
 			const press = (at) => (t.platform === "phone" ? t.input.tap(at.x, at.y) : t.input.click(at.x, at.y));
 			await press({ x: card.left + 120, y: (card.top + card.bottom) / 2 });
+			/** The menu may bring a card low in the list up into sight: the place to come back to is where the list stood as the field opened. */
+			await t.sleep(300);
+			const before = await cardsInSight(t, list);
 			await press(await menuButton(t, "Notes"));
 			await t.sleep(500);
 			const metrics = (height) => t.cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height, deviceScaleFactor: 3, mobile: true });
