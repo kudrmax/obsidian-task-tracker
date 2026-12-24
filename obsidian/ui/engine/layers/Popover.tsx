@@ -1,5 +1,5 @@
 import { flip, offset, type Placement, shift, size } from "@floating-ui/react";
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { DESIGN } from "../../shared/design";
 import { CopyOver, LayerFocus, LayerFrame, useLayer } from "./layer";
 
@@ -33,6 +33,9 @@ export interface PopoverProps {
  * layers' own time (`LAYER_MS`).
  */
 export function Popover({ open, onClose, root, reference, placement, label, className, onGone, copy = null, children }: PopoverProps) {
+	/** The window less the phone's safe areas and Obsidian's floating chrome, as the task's menu keeps to it (#104, #130). */
+	const [safe, setSafe] = useState<HTMLElement | null>(null);
+	const room = { padding: DESIGN.wholeMargin, boundary: safe ?? ("clippingAncestors" as const) };
 	const layer = useLayer({
 		open,
 		onClose,
@@ -42,15 +45,18 @@ export function Popover({ open, onClose, root, reference, placement, label, clas
 		role: "menu",
 		middleware: [
 			offset(DESIGN.menuGap),
-			flip({ padding: DESIGN.wholeMargin }),
-			shift({ padding: DESIGN.wholeMargin }),
-			size({ padding: DESIGN.wholeMargin, apply: ({ availableHeight, elements }) => void elements.floating.style.setProperty("max-height", `${Math.max(0, availableHeight)}px`) }),
+			flip(room),
+			shift(room),
+			size({ ...room, apply: ({ availableHeight, elements }) => void elements.floating.style.setProperty("max-height", `${Math.max(0, availableHeight)}px`) }),
 		],
 	});
 	if (!layer.isMounted) return null;
 	const motion = layer.motion(layer.isPositioned);
 	return (
 		<LayerFrame root={root} backdrop={motion}>
+			<div className="tc-level tc-safe-level" aria-hidden="true">
+				<div ref={setSafe} className="tc-safe-room" />
+			</div>
 			{copy ? (
 				<CopyOver reference={reference} placement="bottom-start" className={`tc-control-copy${motion}`}>
 					{copy}

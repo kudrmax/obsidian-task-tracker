@@ -7,7 +7,7 @@
  * looks, change its token, or add one here with a name that says what it is for.
  *
  * Properties the code sets per element (--tc-list-width, --tc-grab-x, --tc-grab-y, --tc-landing-level, --tc-landing-w, --tc-landing-h, --tc-hour, --tc-allday-extra-rows, --tc-y, --tc-stack-z, --tc-lanes-after, --tc-block-top, --tc-label-room, --tc-anchor-offset, --tc-event-bg-dark, --tc-event-bar-dark, --tc-event-text-dark, --tc-event-bg-light, --tc-event-bar-light, --tc-event-text-light,
- * --tc-ribbon-list-share, --tc-ribbon-list-least, --tc-ribbon-list-most, --tc-len, --tc-x, --tc-level, --tc-pass, --tc-room-top, --tc-room-bottom, --tc-scrolled, --tc-event-bg, --tc-event-bar, --tc-event-text, and per priority colour --tc-priority-ink, --tc-priority-fill, --tc-priority-meta) carry a measure from the layout
+ * --tc-ribbon-list-share, --tc-ribbon-window, --tc-ribbon-list-least, --tc-ribbon-list-most, --tc-len, --tc-x, --tc-level, --tc-pass, --tc-room-top, --tc-room-bottom, --tc-scrolled, --tc-event-bg, --tc-event-bar, --tc-event-text, and per priority colour --tc-priority-ink, --tc-priority-fill, --tc-priority-meta) carry a measure from the layout
  * into these rules; the rules do the arithmetic.
  */
 body {
@@ -897,7 +897,7 @@ button.tc-btn.is-swatch.tc-swatch-clear.is-on { box-shadow: inset 0 0 0 var(--tc
 /* The wheel, and its copy over the sources window's backdrop (F277), take the reach their place gives them. */
 :is(.task-calendar, .tc-control-copy) > .tc-seg { --tc-seg-before: min(1, var(--tc-wheel-at)); --tc-seg-after: min(1, calc(var(--tc-wheel-last) - var(--tc-wheel-at))); --tc-seg-w: calc((2 + var(--tc-seg-before) + var(--tc-seg-after)) * var(--tc-seg-btn-w) + 2 * var(--tc-wheel-pad)); }
 .tc-control-copy > .tc-seg { position: relative; }
-.task-calendar > .tc-seg { position: absolute; left: calc(var(--tc-stage-mid) - var(--tc-seg-btn-w) - var(--tc-wheel-pad) - var(--tc-seg-before) * var(--tc-seg-btn-w)); bottom: calc(var(--tc-chrome-room) + var(--tc-foot-gap) - var(--tc-keyboard-room)); z-index: var(--tc-layer-switch); }
+.task-calendar > .tc-seg { position: absolute; --tc-seg-left: calc(var(--tc-stage-mid) - var(--tc-seg-btn-w) - var(--tc-wheel-pad) - var(--tc-seg-before) * var(--tc-seg-btn-w)); left: var(--tc-seg-left); bottom: calc(var(--tc-chrome-room) + var(--tc-foot-gap) - var(--tc-keyboard-room)); z-index: var(--tc-layer-switch); }
 body.is-mobile .task-calendar > .tc-seg { left: calc(var(--tc-foot-mid) + (var(--tc-plus-size) + var(--tc-view-gap)) / 2 - var(--tc-seg-w) / 2); }
 /* While a task is typed on the phone the bottom row waits under the keyboard; the quick bar and its panels stand over it, not quite opaque, so the row is hidden until the typing ends (#78). */
 body.is-mobile .task-calendar.is-entering > :is(.tc-seg, button.tc-view-btn, button.tc-plus, .tc-capsule, button.tc-select-menu) { visibility: hidden; }
@@ -913,7 +913,9 @@ body.is-mobile .task-calendar.is-entering > :is(.tc-seg, button.tc-view-btn, but
 .tc-dot.is-broken { background: var(--tc-danger); }
 .task-calendar > :is(button.tc-plus, .tc-capsule) { transition: opacity var(--tc-duration-collapse) var(--tc-ease-out), transform var(--tc-duration-collapse) var(--tc-ease-out), visibility 0s linear 0s; }
 .task-calendar > button.tc-plus.is-hidden, .task-calendar > .tc-capsule.is-hidden { opacity: 0; transform: scale(var(--tc-menu-scale)); visibility: hidden; pointer-events: none; transition: opacity var(--tc-duration-collapse) var(--tc-ease-out), transform var(--tc-duration-collapse) var(--tc-ease-out), visibility 0s linear var(--tc-duration-collapse); }
-.task-calendar > .tc-capsule { left: var(--tc-space-16); }
+.task-calendar > .tc-capsule { left: var(--tc-space-16); anchor-name: --tc-capsule-anchor; }
+/* In a narrow desktop window the wheel, with the view button left of it, and the view button alone keep clear of the capsule: the button stands a gap past its right edge at the least (#133). */
+body:not(.is-mobile) .task-calendar > .tc-seg { left: max(var(--tc-seg-left), calc(anchor(--tc-capsule-anchor right, 0px) + 2 * var(--tc-view-gap) + var(--tc-plus-size))); }
 .tc-capsule { height: var(--tc-plus-size); border-radius: var(--tc-radius-capsule); background: var(--tc-track-bg); box-shadow: var(--tc-shadow-control); display: flex; overflow: hidden; }
 .tc-capsule button.tc-btn.is-icon { width: var(--tc-capsule-btn); height: 100%; border-radius: 0; color: var(--tc-text); }
 .tc-capsule button.tc-btn.is-icon.is-off { color: var(--tc-ink-dim); }
@@ -1403,7 +1405,7 @@ body:not(.is-mobile) .task-calendar.has-top-row { --tc-top-row-top: var(--tc-des
  * and the first column's title makes room for it, gliding to the column the ribbon goes to.
  */
 .task-calendar .tc-stage-col.is-inbox { --tc-lead: var(--tc-head-lead); }
-.task-calendar .tc-ribbon-track > .tc-stage-col:not(.is-done, .is-timeline) { --tc-lead: calc(var(--tc-head-lead) * max(0, min(1 - var(--tc-ribbon-at) + var(--tc-strip-col), 1 + var(--tc-ribbon-at) - var(--tc-strip-col)))); }
+.task-calendar .tc-ribbon-track > .tc-stage-col:not(.is-timeline) { --tc-lead: calc(var(--tc-head-lead) * max(0, min(1 - var(--tc-ribbon-at) + var(--tc-strip-col), 1 + var(--tc-ribbon-at) - var(--tc-strip-col)))); }
 .task-calendar .tc-ribbon-track > .tc-stage-col.is-day { --tc-lead: calc(var(--tc-head-lead) * max(0, min(1, 1 + var(--tc-ribbon-at) - var(--tc-strip-col)))); }
 .tc-stage-col > .tc-stage-head > .tc-head-title, .tc-day-nav > button.tc-arrow:first-child { margin-left: var(--tc-lead); }
 /* The strip carries titles past the window's left edge: the titles' row is cut at the button's right edge, so none crosses under it (#47). */
@@ -1531,12 +1533,12 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
  * The columns of the ribbon each stand between two dividers' middles (the design's halves: `(width − 16) / 2` and the
  * divider): a list keeps its side's room and half of each divider beside it, the calendar starts past its half. The day
  * list beside the calendar is `--tc-ribbon-list-width`: the share the divider set, within the port's bounds, as the core's
- * `listWidths` draws it; the calendar takes the rest of the window (`50%` of the strip is the window). A step of the
+ * `listWidths` draws it; the calendar takes the rest of the window (`--tc-ribbon-window` of the strip, the code's: half of four columns, two fifths of Split Soon's five, #128). A step of the
  * divider into the middle or out of it glides.
  */
 .tc-ribbon-track > .tc-stage-col:not(.is-timeline) :is(.tc-stage-head, .tc-stage-body) { padding: var(--tc-column-pad-ribbon); }
-.tc-ribbon-track > .tc-stage-col:is(.is-day, .is-timeline) { --tc-ribbon-list-width: clamp(var(--tc-ribbon-list-least), calc(var(--tc-ribbon-list-share) * (50% - var(--tc-divider))), max(var(--tc-ribbon-list-most), calc(50% - var(--tc-divider) - var(--tc-ribbon-list-least)))); }
-.tc-ribbon-track > .tc-stage-col.is-timeline { width: calc(50% - var(--tc-ribbon-list-width) - var(--tc-divider) / 2); padding-left: calc(var(--tc-divider) / 2); box-sizing: border-box; }
+.tc-ribbon-track > .tc-stage-col:is(.is-day, .is-timeline) { --tc-ribbon-list-width: clamp(var(--tc-ribbon-list-least), calc(var(--tc-ribbon-list-share) * (var(--tc-ribbon-window) - var(--tc-divider))), max(var(--tc-ribbon-list-most), calc(var(--tc-ribbon-window) - var(--tc-divider) - var(--tc-ribbon-list-least)))); }
+.tc-ribbon-track > .tc-stage-col.is-timeline { width: calc(var(--tc-ribbon-window) - var(--tc-ribbon-list-width) - var(--tc-divider) / 2); padding-left: calc(var(--tc-divider) / 2); box-sizing: border-box; }
 .tc-ribbon-track > .tc-stage-col:is(.is-day, .is-timeline) { transition: --tc-ribbon-list-share var(--tc-duration-snap) var(--tc-ease-out); }
 .tc-ribbon-track > .tc-stage-col.is-following { transition: none; }
 .tc-rule { flex: none; width: 0; position: relative; z-index: var(--tc-layer-rule); }
@@ -1572,6 +1574,7 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
 /* The view button (F11): round as the plus, on the bottom row in the wheel's place, the menu «View» over it. */
 .task-calendar > button.tc-view-btn { position: absolute; bottom: calc(var(--tc-chrome-room) + var(--tc-foot-gap) + (var(--tc-wheel) - var(--tc-plus-size)) / 2 - var(--tc-keyboard-room)); z-index: var(--tc-layer-plus); transition: opacity var(--tc-duration-collapse) var(--tc-ease-out), transform var(--tc-duration-collapse) var(--tc-ease-out); }
 .task-calendar > button.tc-view-btn { left: calc(var(--tc-stage-mid) - var(--tc-plus-size) / 2); }
+body:not(.is-mobile) .task-calendar:not(:has(> .tc-seg)) > button.tc-view-btn { left: max(calc(var(--tc-stage-mid) - var(--tc-plus-size) / 2), calc(anchor(--tc-capsule-anchor right, 0px) + var(--tc-view-gap))); }
 body.is-mobile .task-calendar > button.tc-view-btn { left: calc(var(--tc-foot-mid) - var(--tc-plus-size) / 2); }
 /* Beside the wheel (Two columns, F260): its right edge the gap left of the wheel's, as the wheel widens and narrows (CSS anchor positioning). */
 .task-calendar > .tc-seg { anchor-name: --tc-wheel-anchor; }
@@ -1749,7 +1752,8 @@ body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-car
 .tc-menu-over { min-width: var(--tc-cover-w); }
 .tc-menu-over:has(> .tc-lifted.has-notes) { width: max(var(--tc-cover-w), var(--tc-menu-w)); }
 .tc-menu-path { position: absolute; bottom: 100%; left: 0; max-width: 100%; margin-bottom: var(--tc-space-6); display: flex; align-items: center; gap: var(--tc-space-6); overflow: hidden; white-space: nowrap; pointer-events: auto; font-size: var(--tc-font-full-parent); color: var(--tc-muted); }
-.tc-menu-path button.tc-menu-path-step { min-width: 0; height: var(--tc-full-parent-h); padding: 0; border: 0; background: none; box-shadow: none; overflow: hidden; text-overflow: ellipsis; font-size: inherit; color: inherit; cursor: pointer; }
+/* A step is a block, not Obsidian's centring flex button: a long name is cut at its end with an ellipsis, never on both sides (#134). */
+.tc-menu-path button.tc-menu-path-step { display: block; text-align: start; min-width: 0; height: var(--tc-full-parent-h); line-height: var(--tc-full-parent-h); padding: 0; border: 0; background: none; box-shadow: none; overflow: hidden; text-overflow: ellipsis; font-size: inherit; color: inherit; cursor: pointer; }
 .tc-menu-path button.tc-menu-path-step:last-child { flex-shrink: 0; max-width: 100%; }
 .tc-menu-over > .tc-lifted.has-notes { flex-wrap: wrap; padding-bottom: var(--tc-notes-pad-bottom); }
 .tc-menu-over > .tc-lifted.has-notes .tc-block-card { flex-wrap: wrap; padding-bottom: var(--tc-notes-pad-bottom); }
@@ -1823,6 +1827,8 @@ body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-ligh
 .tc-quick-bar.is-desk .tc-quick-panel.is-placed { position: fixed; right: auto; bottom: auto; }
 /* The menu's room: the window less the phone's safe areas (the status bar, the home indicator) and Obsidian's floating chrome (the view header, the navigation) and the strip that drags a desktop window, measured by Floating UI; nothing of the menu goes outside it. */
 .tc-level > .tc-safe-room { position: absolute; top: max(env(safe-area-inset-top), var(--tc-header-room)); right: env(safe-area-inset-right); bottom: max(env(safe-area-inset-bottom), var(--tc-nav-room)); left: env(safe-area-inset-left); visibility: hidden; pointer-events: none; }
+/* A popover's room (#130): the same safe room in a level of its own, under the panel; it draws nothing. */
+.tc-level.tc-safe-level { filter: none; }
 /* A part of the menu too tall for its room scrolls under the finger or the wheel without a scrollbar of its own: the question it asks is brought into sight as it opens. */
 .tc-level.tc-menu-layer .tc-panel { scrollbar-width: none; }
 .tc-level.tc-menu-layer .tc-panel::-webkit-scrollbar { display: none; }
@@ -1935,6 +1941,7 @@ mark.tc-hit { background: var(--tc-selection); color: inherit; font-weight: var(
 .tc-hit-card { cursor: pointer; }
 .tc-hit-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tc-hit-desc { display: flex; align-items: center; gap: var(--tc-space-4); white-space: nowrap; overflow: hidden; font-size: var(--tc-font-block); line-height: var(--tc-leading-block); color: var(--tc-muted); -webkit-mask-image: var(--tc-fade-card-end); mask-image: var(--tc-fade-card-end); }
+.tc-hit-line { min-width: 0; }
 .tc-hit-desc > svg { width: var(--tc-pick-check); height: var(--tc-pick-check); flex-shrink: 0; stroke: currentColor; }
 .tc-hit-card.is-picked { box-shadow: var(--tc-ring-selected); }
 

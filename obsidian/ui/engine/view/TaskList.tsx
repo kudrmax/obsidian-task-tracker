@@ -137,6 +137,14 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 	}, [reveal?.seq]);
 
 	const items = virtualizer.getVirtualItems();
+	/** The field's height as drawn: its Notes line grows as it is typed, and the field is kept in sight above the foot as it grows (#131). */
+	const entryAt = drawn.findIndex((row) => row.kind === "entry");
+	const entrySize = items.find((item) => item.index === entryAt)?.size ?? null;
+	useEffect(() => {
+		if (entryAt >= 0 && entrySize !== null) virtualizer.scrollToIndex(entryAt, { align: "auto" });
+		// Only when the field grows or shrinks: a scroll of the list leaves it where Max put it.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [entrySize]);
 	/** The room held under the rows (F66), kept from the last draw as React keeps information from previous renders. */
 	const [held, setHeld] = useState(NO_HOLD);
 	const view = (virtualizer.scrollRect?.height ?? Number.POSITIVE_INFINITY) - footRoom;
