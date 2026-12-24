@@ -110,7 +110,8 @@ export function useListScroll(virtualizer: Virtualizer<HTMLDivElement, Element>,
 		if (typing.closed && !came) return { to: inReach(standing({ rows: stand.rows, offset }, rows, view), rows, virtualizer.getTotalSize(), view), smooth: false, typing: null };
 		const back = standing(typing.before, rows, view);
 		const to = inReach(came ? revealing(back, rows[typing.at], view, fade) : back, rows, virtualizer.getTotalSize(), view);
-		return { to, smooth: to !== offset, typing: came ? null : { ...typing, closed: known } };
+		/** A short way back glides; a far one is there at once, as it went, so the next tap finds its card standing. */
+		return { to, smooth: to !== offset && Math.abs(to - offset) <= view / 2, typing: came ? null : { ...typing, closed: known } };
 	};
 
 	const from = drawing.current?.last === last.current ? drawing.current.offset : (virtualizer.scrollOffset ?? 0);
