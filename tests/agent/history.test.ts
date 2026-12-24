@@ -94,6 +94,7 @@ describe("history", () => {
 		const vault = backedUp();
 		const review = (await run(vault, ["review"], NOW)).answer;
 		expect(review.window).toEqual({ from: "2026-11-07", to: "2026-11-13", days: 7 });
+		expect(review.note).toBeUndefined();
 		expect(review.closed).toMatchObject({ done: 2, wontDo: 0, unknownDay: 0, byProject: [{ name: "no project", done: 2, wontDo: 0 }], more: 0 });
 		expect(review.closed.tasks.map((t: { title: string; closedOn: string }) => [t.title, t.closedOn])).toEqual([
 			["Pay rent", "2026-11-13"],
@@ -127,10 +128,30 @@ describe("history", () => {
 		}
 		const review = (await run(vault, ["review"], NOW)).answer;
 		expect(review.moves.tasks).toEqual([expect.objectContaining({ title: "Book dentist", carried: 0, postponed: 1 })]);
+		expect(review.note).toContain("none from 2026-11-01T12:00 to 2026-11-12T12:00");
 		const stuck = review.stuck;
 		expect(stuck.tasks.map((t: Record<string, unknown>) => [t.title, t.list, t.unchangedSince, t.unchangedDays, t.atLeast])).toEqual([
 			["Learn Spanish", "soon", undefined, 24, true],
 			["Sell the old sofa", "soon", "2026-11-01", 12, undefined],
 		]);
 	});
+
+	it("review: a repeating task's new close is counted once, not again for its old undated line", { timeout: MS }, async () => {
+		const vault = makeVault({ tasks: "" });
+		git(vault, ["init", "-q"]);
+		const tasks = (now: string[], done: string[]) => file("## Inbox", "", "## Now", "", ...now, "", "## Soon", "", "## Backlog", "", "## Done", "", ...done);
+		for (const [when, text] of [
+			[new Date(2026, 9, 20, 12), tasks([], ["- [x] Water plants"])],
+			[new Date(2026, 10, 12, 12), tasks(["- [ ] Water plants 📅 2026-11-13"], ["- [x] Water plants"])],
+		] as const) {
+			writeFileSync(join(vault, FILE), text);
+			git(vault, ["add", FILE]);
+			git(vault, ["commit", "-q", "-m", "backup"], when);
+		}
+		writeFileSync(join(vault, FILE), tasks([], ["- [x] Water plants 📅 2026-11-13 ✅ 2026-11-13", "- [x] Water plants"]));
+		const closed = (await run(vault, ["review"], NOW)).answer.closed;
+		expect(closed).toMatchObject({ done: 1 });
+		expect(closed.tasks.map((t: { title: string; closedOn: string }) => [t.title, t.closedOn])).toEqual([["Water plants", "2026-11-13"]]);
+	});
 });
+
