@@ -1610,8 +1610,8 @@ export interface TaskService {
 	/** The Projects screen's list the same way: the task's row (and card) folded, the rows of its subtasks left out; `view` itself when it is not on it. */
 	firstStepProjects(view: ProjectsView, key: TaskKey, under?: boolean): ProjectsView;
 	/**
-	 * The task sheet on an existing task: new text and placement in one write. The slot stays. A placement equal to the
-	 * task's current one leaves its position in the file alone; a different one moves it as `create` would place it.
+	 * The task sheet on an existing task: new text and placement in one write. A placement equal to the
+	 * task's current one leaves its position in the file and its slot alone; a different one moves it as `create` would place it.
 	 * Another placement takes the slot away. A subtask stays where it is: a different placement only sets its due date, as for
 	 * `createSubtask`. A blank text writes nothing. The task as it now stands, its key fresh;
 	 * null when nothing was written.
