@@ -1,3 +1,6 @@
+import { cardBy } from "../lib/carry.mjs";
+import { menuButton } from "../lib/menu.mjs";
+
 /**
  * «⋯», the search and the Done column (F250–F257, F261; docs/plugin/tasks.md «Поиск», docs/plugin/screen.md «Колёсико»,
  * «Колонка Done»; the design's «Поиск», «Выбор задач»): «⋯» opens its menu over the capsule, Search and Select tasks, and
@@ -11,7 +14,7 @@ const capsuleMore = ".task-calendar > .tc-capsule:not(.tc-select-capsule) .tc-mo
 export default {
 	name: "e27-search",
 	features: ["«⋯» (F261), Search (F250–F256), the Done column (F257), a found Done task outside Two columns (F258)"],
-	cases: ["more", "find", "nothing", "done", "cmd-f", "path", "done by project", "far find"],
+	cases: ["more", "find", "nothing", "done", "done rename", "done notes", "cmd-f", "path", "done by project", "far find"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const rows = () => t.cdp.eval(`[...document.querySelectorAll(".tc-panel.is-more .tc-menu-label")].map((e) => e.textContent)`);
@@ -163,6 +166,7 @@ export default {
 
 		/** A task of Done: Done comes into sight left of Inbox. */
 		const done = (await t.oracle.tasks("Done"))[0].title;
+		const view0 = await t.oracle.rect(".task-calendar");
 		await type(done);
 		const doneRow = await t.cdp.eval(`(() => { let inDone = false; for (const e of document.querySelectorAll(".tc-search .tc-search-results .tc-list-item > *, .tc-search .tc-search-results > .tc-search-empty")) { if (e.classList.contains("tc-group-head")) inDone = e.textContent.trim() === "Done"; else if (inDone && e.querySelector(".tc-card-title")?.textContent === ${JSON.stringify(done)}) { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; } } return null; })()`);
 		if (!t.expect(doneRow !== null, `«${done}» is found under Done`)) return;
@@ -170,6 +174,32 @@ export default {
 		await t.sleep(1000);
 		t.expect(JSON.stringify(await columns()) === JSON.stringify(["Done", "Inbox"]), `Done stands left of Inbox: ${JSON.stringify(await t.oracle.columns())}`);
 		t.expect((await ringed()).includes(done), `the found card of Done wears the ring: ${JSON.stringify(await ringed())}`);
+		if (item === "done rename" || item === "done notes") {
+			/** Its card in Done takes the field, as in any list (#196). */
+			const field = () => t.cdp.eval(`(() => { const e = document.querySelector('[data-list="done"] .tc-quick-row'); if (!e) return null; const r = e.getBoundingClientRect(); const room = document.querySelector(".task-calendar").getBoundingClientRect(); return { caret: e.contains(document.activeElement), lines: e.querySelectorAll("[contenteditable]").length, inside: r.left >= room.left - 1 && r.right <= room.right + 1 && r.height > 20, stray: document.querySelectorAll(".tc-quick-row").length - 1 }; })()`);
+			const card = await cardBy(t, done, "done");
+			if (item === "done rename" && t.platform === "desktop") {
+				for (const clickCount of [1, 2]) {
+					for (const type of ["mousePressed", "mouseReleased"]) await t.cdp.send("Input.dispatchMouseEvent", { type, x: card.x, y: card.y, button: "left", buttons: type === "mousePressed" ? 1 : 0, clickCount });
+					await t.sleep(60);
+				}
+			} else {
+				await tap(card);
+				await t.sleep(450);
+				await tap(await menuButton(t, item === "done rename" ? "Rename" : "Notes"));
+			}
+			await t.sleep(600);
+			const open = await field();
+			t.expect(open?.caret && open.inside && open.stray === 0 && open.lines === (item === "done notes" ? 2 : 1), `the field stands on the card in Done, the caret in it: ${JSON.stringify(open)}`);
+			await t.shot(item === "done rename" ? "done-rename" : "done-notes");
+			await t.cdp.send("Input.insertText", { text: " и ещё" });
+			await tap({ x: view0.x, y: view0.top + 20 });
+			await t.sleep(600);
+			t.expect((await field()) === null, "a tap elsewhere ends it");
+			const line = (await t.file()).split("## Done")[1];
+			t.expect(line.includes(item === "done rename" ? `[x] ${done} и ещё` : " и ещё"), `written in Done: ${line.slice(0, 300)}`);
+			return;
+		}
 		const pill = await t.cdp.eval(`(() => { const wheel = document.querySelector(".task-calendar > .tc-seg"); const pill = wheel.querySelector(".tc-seg-pill").getBoundingClientRect(); return [...wheel.querySelectorAll(".tc-seg-view .tc-seg-icon")].filter((e) => { const r = e.getBoundingClientRect(); const x = r.left + r.width / 2; return x > pill.left && x < pill.right; }).map((e) => e.getAttribute("aria-label")); })()`);
 		t.expect(pill.length === 1, `at Done the wheel's pill narrows to Inbox alone (F257): ${JSON.stringify(pill)}`);
 		const view = await t.oracle.rect(".task-calendar");

@@ -280,6 +280,8 @@ export interface EntryField {
 	 * renamed in its title or its card there; the full screen draws it where the port says (`fullEntry`).
 	 */
 	readonly full?: boolean;
+	/** The list whose card the rename stands on when it is one no new task is typed in (Done, issue #196), whatever list `at` names. */
+	readonly drawnIn?: ShownList;
 }
 
 /** The field shifted a level, and what is set in it there. */
@@ -324,6 +326,8 @@ export interface FullTask {
 	readonly rows: readonly FullRow[];
 	readonly faces: Readonly<Record<string, CardFace>>;
 	readonly notes: { readonly text: string; readonly seq: number };
+	/** Where the task stands (the core's `ScreenReader.placeOf`): another place than it was opened at, and the screen leaves it (F248, #197). */
+	readonly stands: string;
 	/** The tasks above it with a description, its parent first: their notes under its own (Max, issue #100). */
 	readonly above: readonly ParentNotes[];
 }

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import { subtasksFile } from "../../../obsidian/stand/mockData";
+import type { MenuAction } from "../../../obsidian/ui/engine/port";
 import { createScreenStore, layerOf } from "../../../obsidian/ui/engine/store";
 import { standPort } from "./standPort";
 
@@ -84,6 +85,89 @@ describe("the full-screen task (F239–F249)", () => {
 		await source.port.act(layerOf(store.getState().layers, "full")!.task.id, { kind: "delete" }, "full", 0);
 		await wait();
 		expect(layerOf(store.getState().layers, "full")).toBeNull();
+		stop();
+	});
+
+	const LEAVES: readonly (readonly [string, MenuAction])[] = [
+		["Done", { kind: "status", id: "done" }],
+		["Won't do", { kind: "status", id: "wontDo" }],
+		["Today", { kind: "date", date: "2026-11-18" }],
+		["Tomorrow", { kind: "date", date: "2026-11-19" }],
+		["Backlog", { kind: "sendTo", list: "backlog" }],
+		["Decide later", { kind: "decideLater", date: null }],
+	];
+	for (const [name, action] of LEAVES) {
+		it(`${name} on the task shown closes the screen, what was typed in its notes written (#197)`, async () => {
+			const { store, idOf, source } = await screen();
+			const stop = store.getState().start();
+			const id = idOf("Переезд");
+			store.getState().openFull(id);
+			store.getState().typeNotes("- взять коробки");
+			await source.port.act(id, action, "full", 0);
+			await wait(20);
+			expect(layerOf(store.getState().layers, "full")).toBeNull();
+			expect(source.fileText()).toContain("взять коробки");
+			stop();
+		});
+	}
+
+	const STAYS: readonly (readonly [string, MenuAction])[] = [
+		["In progress", { kind: "status", id: "inProgress" }],
+		["a new project", { kind: "newProject", name: "Квартира" }],
+	];
+	for (const [name, action] of STAYS) {
+		it(`${name} leaves the screen open (#197)`, async () => {
+			const { store, idOf, source } = await screen();
+			const stop = store.getState().start();
+			const id = idOf("Переезд");
+			store.getState().openFull(id);
+			await source.port.act(id, action, "full", 0);
+			await wait(20);
+			expect(layerOf(store.getState().layers, "full")?.ids).toEqual([id]);
+			stop();
+		});
+	}
+
+	it("a subtask done from its own full screen gives way to the task over it; its circle and its menu there leave that one open (#197)", async () => {
+		const { store, idOf, source } = await screen();
+		const stop = store.getState().start();
+		const id = idOf("Спланировать отпуск");
+		store.getState().openFull(id);
+		const [dates, tickets] = layerOf(store.getState().layers, "full")!.task.rows.map((row) => row.id);
+		store.getState().openFull(tickets);
+		await source.port.act(tickets, { kind: "status", id: "done" }, "full", 0);
+		await wait(20);
+		expect(layerOf(store.getState().layers, "full")!.ids).toEqual([id]);
+		await source.port.act(dates, { kind: "status", id: "done" }, "fullSubtask", 0);
+		await wait(20);
+		expect(layerOf(store.getState().layers, "full")!.ids).toEqual([id]);
+		stop();
+	});
+
+	it("the whole task put off from a subtask's full screen closes every level (#197)", async () => {
+		const { store, idOf, source } = await screen();
+		const stop = store.getState().start();
+		store.getState().openFull(idOf("Спланировать отпуск"));
+		const tickets = layerOf(store.getState().layers, "full")!.task.rows[1].id;
+		store.getState().openFull(tickets);
+		await source.port.act(tickets, { kind: "decideLater", date: null }, "full", 0);
+		await wait(20);
+		expect(layerOf(store.getState().layers, "full")).toBeNull();
+		stop();
+	});
+
+	it("a repeating task done closes the screen, its next one waiting for its day (#197)", async () => {
+		const { store, idOf, source } = await screen();
+		const stop = store.getState().start();
+		const id = idOf("Переезд");
+		await source.port.act(id, { kind: "repeat", rule: { kind: "schedule", every: 1, unit: "day", days: [], dayOfMonth: null, from: null } }, "list", 0);
+		await wait(20);
+		store.getState().openFull(id);
+		expect(layerOf(store.getState().layers, "full")).not.toBeNull();
+		await source.port.act(id, { kind: "status", id: "done" }, "full", 0);
+		await wait(20);
+		expect(layerOf(store.getState().layers, "full")).toBeNull();
+		expect(source.fileText().match(/Переезд/g)!.length).toBe(2);
 		stop();
 	});
 

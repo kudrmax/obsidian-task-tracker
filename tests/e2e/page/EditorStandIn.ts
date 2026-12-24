@@ -40,12 +40,12 @@ export class EmbeddedEditor {
 	}
 
 	focusEnd(): void {
-		this.field.focus();
+		this.field.focus({ preventScroll: true });
 		this.caretToEnd();
 	}
 
 	focus(): void {
-		this.field.focus();
+		this.field.focus({ preventScroll: true });
 	}
 
 	destroy(): void {

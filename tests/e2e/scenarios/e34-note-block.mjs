@@ -1,3 +1,5 @@
+import { menuButton } from "../lib/menu.mjs";
+
 /** The block a person sees in the note's reading view. */
 const BLOCK = ".markdown-reading-view .tc-note-block";
 
@@ -22,7 +24,7 @@ const blockNow = (t) =>
 export default {
 	name: "e34-note-block",
 	features: ["F278–F282: a project note's block, as tall as its tasks"],
-	cases: ["as tall as its tasks", "a long one scrolls inside", "by project and the view button"],
+	cases: ["as tall as its tasks", "a long one scrolls inside", "by project and the view button", "a new section's name in a long block"],
 	async run(t, item) {
 		if (item === "as tall as its tasks") {
 			/** A project's block as the plugin mounts it: «Отпуск», with one task of its own. */
@@ -48,6 +50,42 @@ export default {
 			const now = await blockNow(t);
 			t.expect(now && Math.abs(now.height - now.tallest) <= 1 && now.scrolls, `a long block stops at the tallest a block may be and scrolls inside: ${JSON.stringify(now)}`);
 			await t.shot("note-long");
+		}
+
+		if (item === "a new section's name in a long block") {
+			/** The name's field stands at the list's end, out of the frame: the block scrolls to it (#199). */
+			await t.stand("openNote()");
+			await t.sleep(1500);
+			const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
+			const card = await t.cdp.eval(`(() => { const r = document.querySelector('${BLOCK} .tc-card[data-id]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+			await tap(card);
+			await t.sleep(500);
+			await tap(await menuButton(t, "Section"));
+			await t.sleep(400);
+			await tap(await menuButton(t, "New section"));
+			await t.sleep(700);
+			const seen = await t.cdp.eval(`(() => {
+				const field = document.querySelector('${BLOCK} .tc-new-section');
+				if (!field) return null;
+				const box = field.getBoundingClientRect();
+				const block = document.querySelector('${BLOCK}').getBoundingClientRect();
+				const foot = document.querySelector('${BLOCK} button.tc-plus').getBoundingClientRect();
+				return { caret: field.contains(document.activeElement), top: box.top, bottom: box.bottom, from: Math.max(0, block.top), to: Math.min(innerHeight, foot.top) };
+			})()`);
+			t.expect(seen?.caret && seen.top >= seen.from && seen.bottom <= seen.to, `the new section's name is typed in sight: ${JSON.stringify(seen)}`);
+			await t.shot("note-new-section");
+			/** The plus's field stands at the end of the list too, and each one after Enter. */
+			await t.stand("openNote()");
+			await t.sleep(1500);
+			await tap(await t.oracle.rect(`${BLOCK} button.tc-plus`).then((r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 })));
+			for (const text of ["Первая", "Вторая"]) {
+				await t.sleep(700);
+				const field = await t.cdp.eval(`(() => { const e = document.querySelector('${BLOCK} .tc-quick-row'); if (!e) return null; const r = e.getBoundingClientRect(); const rows = document.querySelector('${BLOCK} .tc-note-rows').getBoundingClientRect(); return { caret: e.contains(document.activeElement), top: r.top, bottom: r.bottom, from: rows.top, to: Math.min(innerHeight, rows.bottom) }; })()`);
+				t.expect(field?.caret && field.top >= field.from - 1 && field.bottom <= field.to + 1, `the new task's field is typed in sight: ${JSON.stringify(field)}`);
+				await t.cdp.send("Input.insertText", { text });
+				await t.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+				await t.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+			}
 		}
 
 		if (item === "by project and the view button") {

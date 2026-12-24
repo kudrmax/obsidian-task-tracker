@@ -6214,6 +6214,10 @@ ${key.title}`.toLowerCase();
       const slot = item.slot ?? item.drawnOn?.slot ?? null;
       return slot ? { kind: "slot", slot } : null;
     }
+    /** `item` stands in Done, which no new task is typed in and `renameSpot` knows no place of: it is renamed on its card there, in its own stack (`stackSpot`). */
+    renamesInDone(item) {
+      return item.list === "done";
+    }
     /**
      * The card a list shows a task folded away in, when it has none of its own: the deepest card of a task it sits under
      * (a folded result's, whose card shows its step).

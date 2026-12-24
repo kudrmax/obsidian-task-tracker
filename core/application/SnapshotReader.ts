@@ -69,6 +69,13 @@ export class SnapshotReader implements ScreenReader {
 		return item ? this.notesOf(item) : [];
 	}
 
+	placeOf(id: string): string | null {
+		const item = this.item(id);
+		if (!item) return null;
+		const whole = this.parentsOf(item)[0] ?? item;
+		return JSON.stringify([item.open, item.key.path.length, item.dueDate, whole.list, whole.dueDate, whole.slot?.date ?? null, whole.decideLater]);
+	}
+
 	/** The tasks above `item` with a description, its parent first (`notesAbove`). */
 	private notesOf(item: TaskItem): readonly TaskNotesAbove[] {
 		return this.parentsOf(item)

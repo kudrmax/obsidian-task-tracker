@@ -1537,6 +1537,9 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
 .tc-note-block { position: relative; max-height: var(--tc-block-max-h); }
 .task-calendar.is-note { height: auto; max-height: var(--tc-block-max-h); display: flex; flex-direction: column; }
 .tc-note-rows { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; }
+/* A field brought into sight stands above the block's bottom row, or the field's bar, as in any list (its foot). */
+.tc-note-rows { scroll-padding-bottom: var(--tc-foot-fade-day); }
+.task-calendar.is-entering .tc-note-rows { scroll-padding-bottom: max(var(--tc-foot-fade-day), var(--tc-entry-room)); }
 .tc-note-rows::-webkit-scrollbar { display: none; }
 .tc-note-rows > .tc-stage-body, .tc-note-rows .tc-list { flex: none; overflow: visible; }
 /* No tasks file (F6): what the screen says instead of its lists, over them, and the button that creates the file. */

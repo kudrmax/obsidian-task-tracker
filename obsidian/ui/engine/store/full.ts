@@ -2,14 +2,21 @@ import type { EntryPort, FullPort, FullTask } from "../port";
 import { type Full, type Layer, layerOf, restateLayer, shutLayer } from "./layers";
 import { type Kit, NO_ENTRY, type Screen, topOf } from "./kit";
 
-/** The full screen read again: each level as the file now has it, a level whose task left its place falling back (F248), none left closing it with what stood over it. */
+/**
+ * The full screen read again: each level as the file now has it, a level whose task left the place it was opened at (done,
+ * given up, moved, put off, deleted: `FullTask.stands`) falling back (F248, #197), none left closing it with what stood over it.
+ */
 export function fullOver(port: FullPort, s: Screen, layers: readonly Layer[]): Partial<Screen> & { readonly layers: readonly Layer[] } {
 	const full = layerOf(layers, "full");
 	if (!full) return { layers };
 	const ids = [...full.ids];
+	const stands = (): FullTask | null => {
+		const task = port.full(ids[ids.length - 1]);
+		return task && task.stands === full.stood[ids.length - 1] ? task : null;
+	};
 	let task: FullTask | null = null;
-	while (ids.length > 0 && !(task = port.full(ids[ids.length - 1]))) void port.leaveNotes(ids.pop()!);
-	return task ? { layers: restateLayer(layers, { ...full, ids, task }) } : { layers: shutLayer(layers, "full"), fullTyping: false, ...(s.entry?.full || s.entry?.stack ? NO_ENTRY : {}) };
+	while (ids.length > 0 && !(task = stands())) void port.leaveNotes(ids.pop()!);
+	return task ? { layers: restateLayer(layers, { ...full, ids, stood: full.stood.slice(0, ids.length), task }) } : { layers: shutLayer(layers, "full"), fullTyping: false, ...(s.entry?.full || s.entry?.stack ? NO_ENTRY : {}) };
 }
 
 /** The task on the whole screen (F239–F249): its levels, its notes, its subtasks' circles and its plus. */
@@ -52,7 +59,8 @@ export function fullSlice(kit: Kit<FullPort & EntryPort>): FullState & FullActio
 			const task = port.full(id);
 			if (!task) return;
 			if (shown && shown !== id) void port.leaveNotes(shown);
-			const full: Full = { kind: "full", ids, task, notesFocus: (was?.notesFocus ?? 0) + (notes ? 1 : 0) };
+			const stood = [...(was?.stood ?? []).slice(0, ids.length - 1), task.stands];
+			const full: Full = { kind: "full", ids, stood, task, notesFocus: (was?.notesFocus ?? 0) + (notes ? 1 : 0) };
 			set({ ...opening(full), ...(s.entry ? NO_ENTRY : {}), selected: null });
 		},
 		fullUp() {
@@ -64,13 +72,13 @@ export function fullSlice(kit: Kit<FullPort & EntryPort>): FullState & FullActio
 				void port.leaveNotes(shown);
 				const ids = full.ids.slice(0, -1);
 				const task = port.full(ids[ids.length - 1]);
-				if (task) return set({ ...restating({ ...full, ids, task }), ...(s.entry ? NO_ENTRY : {}) });
+				if (task) return set({ ...restating({ ...full, ids, stood: [...full.stood.slice(0, ids.length - 1), task.stands], task }), ...(s.entry ? NO_ENTRY : {}) });
 			}
 			const parent = full.task.parent;
 			if (!parent) return;
 			const task = port.full(parent.id);
 			void port.leaveNotes(shown);
-			if (task) set({ ...restating({ ...full, ids: [parent.id], task }), ...(s.entry ? NO_ENTRY : {}) });
+			if (task) set({ ...restating({ ...full, ids: [parent.id], stood: [task.stands], task }), ...(s.entry ? NO_ENTRY : {}) });
 		},
 		closeFull() {
 			const s = get();
