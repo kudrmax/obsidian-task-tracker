@@ -109,7 +109,7 @@ export function useListScroll(virtualizer: Virtualizer<HTMLDivElement, Element>,
 			if (open && open.seq === field.seq && size > view) {
 				/** Taller than the room: its end is followed while it was in sight, else it stands where the editor's caret is. */
 				const was = stand.rows[open.at];
-				const atEnd = was !== undefined && was.start + was.size <= stand.offset + open.view + 1;
+				const atEnd = (open.size !== size || open.view !== view) && was !== undefined && was.start + was.size <= stand.offset + open.view + 1;
 				const within = offset < rows[at].start + size && offset + view > rows[at].start;
 				return { to: !atEnd && within ? offset : rows[at].start + size - view, smooth: false, typing: next };
 			}
