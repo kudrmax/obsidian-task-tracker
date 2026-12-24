@@ -13255,12 +13255,13 @@ var SnapshotReader = class _SnapshotReader {
 
 // core/application/TaskServiceImpl.ts
 var TaskServiceImpl = class {
-  constructor(store, settings, clock, history = null, legacyProjects = NO_PROJECTS, projectsScreenStore = memoryProjectsScreen(), identity = new TaskIdentity(), drawsRows, assistant = () => false, discussHost = () => null, random = systemRandom) {
+  constructor(store, settings, clock, history = null, legacyProjects = NO_PROJECTS, projectsScreenStore = memoryProjectsScreen(), identity = new TaskIdentity(), drawsRows, assistant = () => false, discussHost = () => null, random = systemRandom, fileFresh = () => true) {
     this.store = store;
     this.settings = settings;
     this.history = history;
     this.legacyProjects = legacyProjects;
     this.projectsScreenStore = projectsScreenStore;
+    this.fileFresh = fileFresh;
     this.listeners = /* @__PURE__ */ new Set();
     this.noticeListeners = /* @__PURE__ */ new Set();
     this.unsubscribeStore = null;
@@ -13762,7 +13763,12 @@ var TaskServiceImpl = class {
     const s = await this.snapshotOrNull();
     return new SnapshotReader(this.reads, this.writes, (read) => this.answerOver(s, read), filter ?? null, () => this.projectsScreenStore.get().carry);
   }
+  /**
+   * Writes the day's tidy into the file once the file has caught up with the other devices: before that the screen shows
+   * it tidied all the same (every read tidies the text it reads), and the next change or tidy writes it (#124).
+   */
   async normalize() {
+    if (!this.fileFresh()) return;
     const text = await this.store.read();
     if (text === null) return;
     if (!this.normalizedOf(text, this.rules.moment()).changed) return;
@@ -14036,7 +14042,7 @@ function composeCore(ports) {
   const identity = new TaskIdentity();
   const undo = new UndoHistory(ports.tasksFile, identity, ports.history);
   const servesTask = () => assistant.offers("task").length > 0;
-  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask, () => ({ folder: ports.vaultFolder?.() ?? null }), ports.random);
+  const tasks = new TaskServiceImpl(ports.tasksFile, ports.settings, ports.clock, undo, ports.projects, ports.projectsScreen, identity, ports.drawsRows, servesTask, () => ({ folder: ports.vaultFolder?.() ?? null }), ports.random, ports.fileFresh);
   const files = CALENDAR_SOURCES.map((source) => ports.calendarFiles[source]);
   const days = new DayServiceImpl(ports.clock, ports.settings, tasks, ports.ticker, ports.timers);
   const calendars = new CalendarServiceImpl(files, ports.feeds, ports.clock, ports.settings, ports.timers, ports.work, { canMigrate: ports.isPhone });

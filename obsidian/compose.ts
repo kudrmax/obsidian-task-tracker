@@ -15,6 +15,7 @@ import { obsidianHttp } from "./infrastructure/ObsidianHttp";
 import { ObsidianSync } from "./infrastructure/ObsidianSync";
 import { PhoneCalendarRefresh } from "./infrastructure/PhoneCalendarRefresh";
 import { SyncRoundTrip } from "./infrastructure/SyncRoundTrip";
+import { SyncCaughtUp, type ShowSignal } from "./infrastructure/SyncCaughtUp";
 import { SyncWait, type LeaveSignal } from "./infrastructure/SyncWait";
 import { VaultPathWatcher } from "./infrastructure/VaultPathWatcher";
 import { VaultTaskFileStore } from "./infrastructure/VaultTaskFileStore";
@@ -34,6 +35,8 @@ export interface Services extends Core {
 	syncForApp(): void;
 	/** Drops a wait under way, when the plugin unloads. */
 	stopSyncForApp(): void;
+	/** Stops watching Sync for the day's tidy (#124), when the plugin unloads. */
+	stopWatchingSync(): void;
 }
 
 export interface ServicesHost {
@@ -55,6 +58,7 @@ export function createServices(app: App, host: ServicesHost, settings: SettingsS
 	const phoneRefresh = new PhoneCalendarRefresh({ host: host.shortcuts, readIphone: () => calendarFiles.iphone.read().catch(() => null), shortcut: workShortcut, clock, timers: windowTimers });
 	const sync = new ObsidianSync(app);
 	const syncRoundTrip = new SyncRoundTrip({ host: { ...host.shortcuts, notice: showNotice }, sync, wait: new SyncWait(sync, windowTimers, documentHidden) });
+	const caughtUp = new SyncCaughtUp(sync, windowTimers, documentShown);
 	const work: WorkCalendarSetup = { scriptableLoader: () => workExport.loader, export: () => phoneRefresh.export() };
 	const tasksPath = () => tasksFilePath(settings.get()) ?? "";
 	const projects = new VaultProjects(new ObsidianNoteIndex(app, tasksPath), () => settings.get().projectTag, (listener) => settings.onChange(listener));
@@ -74,6 +78,7 @@ export function createServices(app: App, host: ServicesHost, settings: SettingsS
 		projectsScreen: new LocalProjectsScreenStore(app),
 		models: hostModels(app, host.pluginDir),
 		drawsRows: false,
+		fileFresh: () => caughtUp.fresh(),
 	});
 	return {
 		...core,
@@ -83,6 +88,7 @@ export function createServices(app: App, host: ServicesHost, settings: SettingsS
 		keepWorkExportInstalled: () => workExport.keepInstalled(),
 		syncForApp: () => syncRoundTrip.run(),
 		stopSyncForApp: () => syncRoundTrip.stop(),
+		stopWatchingSync: () => caughtUp.dispose(),
 	};
 }
 
@@ -124,6 +130,16 @@ const documentHidden: LeaveSignal = {
 	onLeave: (listener) => {
 		const changed = () => {
 			if (document.hidden) listener();
+		};
+		document.addEventListener("visibilitychange", changed);
+		return () => document.removeEventListener("visibilitychange", changed);
+	},
+};
+
+const documentShown: ShowSignal = {
+	onShow: (listener) => {
+		const changed = () => {
+			if (!document.hidden) listener();
 		};
 		document.addEventListener("visibilitychange", changed);
 		return () => document.removeEventListener("visibilitychange", changed);
