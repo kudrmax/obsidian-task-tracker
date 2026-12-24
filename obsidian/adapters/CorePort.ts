@@ -213,6 +213,12 @@ export class CorePort implements ScreenPort {
 	readonly listBounds = LIST_WIDTHS;
 	readonly slowSpeed = CAREFUL_SPEED;
 	readonly openingShare = DEFAULT_LIST_SHARE;
+	openingSpot(): FunnelSpot {
+		return this.screen.core.tasks.firstPlace();
+	}
+	keepSpot(spot: FunnelSpot): void {
+		void this.screen.core.tasks.setFunnelPlace(spot);
+	}
 	layoutWidths(layout: ViewLayout, share: number, viewWidth: number, dividerWidth: number): LayoutWidths | null {
 		return layoutWidths(layout, share, viewWidth, dividerWidth);
 	}

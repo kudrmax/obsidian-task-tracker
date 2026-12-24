@@ -91,9 +91,12 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 	/** The main screen opens in the device's filter; a screen fixed to its project in its own. */
 	const context = port.projects(wide)?.context ?? opening;
 	port.setContext(context);
+	/** The wheel's place kept on the device, asked before the first read; a layout that doesn't swipe stands at the calendar. */
+	const keptSpot = port.openingSpot();
 	const first = port.read(0);
+	const spot = port.view().layout.swipe === "pages" ? keptSpot : "calendar";
 	const home = new Home();
-	return createStore<Screen>()((setRaw, get) => {
+	const store = createStore<Screen>()((setRaw, get) => {
 		/** The store's one way to change: the field and the menu's Repeat page follow every change (`entryFollows`, `MenuRepeat`). */
 		const set = (patch: Partial<Screen>): void => {
 			const was = get();
@@ -216,7 +219,7 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 
 		return {
 			...projectsSlice(kit, wide, treeWidth),
-			...ribbonSlice(kit, zoom, listShare),
+			...ribbonSlice(kit, zoom, listShare, spot),
 			...dragSlice(kit, home),
 			...entrySlice(kit),
 			...menuSlice(kit, repeat),
@@ -283,4 +286,13 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			},
 		};
 	});
+	/**
+	 * Where the ribbon stands is kept on the device as it moves or comes back from a still layout, so the screen opens there
+	 * next time. Neither a still layout's calendar nor Done is kept: Done is a visit from the search, no stop of the wheel.
+	 */
+	store.subscribe((now, was) => {
+		if (now.view.layout.swipe !== "pages" || now.stop === "done") return;
+		if (now.stop !== was.stop || was.view.layout.swipe !== "pages") port.keepSpot(now.stop);
+	});
+	return store;
 }
