@@ -45,13 +45,20 @@ brings too much, he says so and it is tuned. If Jarvis silently never brings a t
 - **Not the three shapes he already rejected**: a pick «for now» by formal signs (minutes, energy), a supervisor
   («ты давно не делал»), a ritual (a weekly review he has to sit through).
 - Not a full re-read of everything on every turn (Max): most turns are not about this.
+- **No database about tasks inside Jarvis's memory** (Max). No per-task records: no «offered N times», no «come back
+  to this task on such a day», no list of held tasks, no invented terms. The memory holds what Jarvis knows of his
+  life; the list holds the tasks; what to bring is worked out anew each time from the two. There is no evidence yet
+  of what such records would have to hold, and a record nobody checks is a hidden rule.
 
 ## Approaches
 
-1. **Rules in the skill, state in Jarvis's memory, the program as it is** (chosen). The opening read already holds
-   every open task; `--history` on a list gives `inPlace` and `path`; `review` gives `stuck`, `drifting`, `raised`.
-   What is new is attention and memory: when to look, what counts as a reason, what happens to a find. Cheapest,
-   and what fits his life is judgement a program can't make.
+1. **Rules in the skill only; no new state** (chosen). The opening read already holds every open task and Jarvis's
+   memory of his life with two weeks of logs; `--history` on a list gives `inPlace` and `path`; `review` gives
+   `stuck`, `drifting`, `raised`. What is new is attention: when to look at the far lists and what counts as a
+   reason. Cheapest, and what fits his life is judgement a program can't make.
+1a. **The same, plus records in memory** (when each list was last looked at, finds kept for later, how many times a
+   task was passed, accents with a term). Drafted first and rejected by Max: a hand-kept database in a Markdown file,
+   unreliable, and built on numbers nobody has grounds for.
 2. **A program command that lists candidates** (what outstayed its list, when each list was last looked at). Makes
    the dates and counts exact every time, but the dates are already exact in `inPlace`, and the choosing stays
    judgement. Worth doing later only if the gate shows Jarvis miscounting.
@@ -60,152 +67,131 @@ brings too much, he says so and it is tuned. If Jarvis silently never brings a t
 
 ## The design
 
-### The sweep
+The idea is one sentence (Max): **Jarvis knows his life and uses that to bring up what to do.** Nothing below adds
+storage. It says when Jarvis looks beyond Today and what makes a task worth bringing.
 
-A sweep is Jarvis reading a far list against what is going on in Max's life, to find what to bring. The lists are not
-equal (Max): This week and This month are both «planned, will be done», This week a subset in meaning, and are swept
-alike; Backlog is «not planned», swept less often.
+### Looking at the far lists
 
-**When, with the read in that turn** (he gave the occasion, so he waits for it):
+The lists are not equal (Max): This week and This month are both «planned, will be done», This week a subset in
+meaning, and are looked at alike; Backlog is «not planned» and is looked at less often.
 
-- he names a change of situation: a period starting or ending, strength gone or back, time appearing (below);
+**When he gives the occasion**, all three, in that turn, with `--history`:
+
+- he names a change in his life: a period starting or ending, strength gone or back, time appearing (below);
 - «не знаю, чем заняться», «что поделать», a free evening or day he gives;
-- «наведи порядок» (the existing rule covers Today and This week; the sweep adds what outstayed This month);
+- «наведи порядок» (the existing rule covers Today and This week; this adds what outstayed This month);
 - Today is done, or holds only what doesn't go in this period.
 
-On these, all three lists are swept, with `--history`.
+**By itself**, so that nothing depends on him creating the occasion: in an ordinary conversation with room, Jarvis
+thinks over This week and This month from the opening read, which already holds them, and Backlog when the logs it
+has just read show it hasn't brought anything from there for about a week. No date of «last looked» is stored: the
+logs already say what was offered and when. When the far lists' history is needed and he didn't ask for this, it is
+read after the reply, so the first answer is not slower, and what it shows is said at the next turn of the same
+conversation.
 
-**When, by itself.** In the bookkeeping after a reply, not before it, so the first answer is never slower: if the
-planned lists were last swept three or more days ago, sweep them; if Backlog was last swept a week or more ago, sweep
-it. What is found is written to memory as held finds and brought at the next turn that has room, in this conversation
-or the next. The intervals are starting values, to be tuned from his feedback.
+**Room.** Nothing from the far lists is brought into a turn where something burns, at night, in a state or a bad day
+he hasn't picked a direction for, or beside a narrow request («запиши», «перенеси»). A plain «чё как», from the phone
+too, has room by the existing measure for a bare phrase: the view and one or two things, each an offer he takes with
+a word, never a pack.
 
-**Room.** Finds are not brought into a turn where something burns, at night, in a state or a bad day he hasn't picked
-a direction for, or beside a narrow request («запиши», «перенеси»). They wait in memory; they are not dropped. A plain
-«чё как», from the phone too, has room, by the existing measure for a bare phrase: the view and one or two things,
-each an offer he takes with a word, never a pack (examples.md 11 stays right: no sweep as a numbered pack at eight in
-the morning).
-
-**Waiting has a limit.** A find held for a week without a turn that had room is not left to pile up unseen: the next
-reply that isn't about something burning, a night or a state ends with one line that Jarvis has N things from the far
-lists that fit now, and asks whether to show them.
-
-### What counts as a find
+### What is worth bringing
 
 A task with a reason from his life or from its own path, said in one clause he can check:
 
-- it fits the period, an accent, the season, an interest that keeps showing in his words or logs;
+- it fits what is going on now: the period, what he said matters or doesn't, the season, an interest that keeps
+  showing in his words or logs;
 - it fits the moment he named (free time, a place, a mood he asked to fill);
-- it outstayed its list: `inPlace` over about 7 days in This week, about 30 in This month. Backlog has no such
-  promise: lying there long is not a find by itself;
+- it outstayed its list: `inPlace` over about a week in This week, about a month in This month. Backlog makes no
+  such promise: lying there long is not a reason by itself;
 - its `path` slides away (`drifting`), or several tasks are about one thing.
 
-Never a reason: its age (`since`), a label of minutes or energy alone, a date nearer by a day, nothing at all («давно
-лежит» from Backlog). For every «давно» the rule of #114 holds: say only what `inPlace` and `path` show.
+Never a reason: its age (`since`), a label of minutes or energy alone, nothing at all. For every «давно» the rule of
+#114 holds: say only what `inPlace` and `path` show.
 
-Each find comes with what Jarvis proposes for it: take it (into Today or this week, by its next step, startable);
-reshape it (it lies because it is unclear: the new title and first step written out); move it later, Backlog
-included, with the reason; or, with a reason from his words or the task, ask whether it is still wanted.
+Each comes with what Jarvis proposes: take it (by its next step, startable); reshape it (it lies because it is
+unclear: the new title and first step written out); move it later, Backlog included, with the reason; or, with a
+reason from his words or the task, ask whether it is still wanted. An outstayed task comes as a guess and an action,
+never as a reproach.
 
-### How finds reach him
+### How much
 
-- **By themselves** (no occasion from him): a few, the best fitting first, in the reply's own flow after what he came
-  for: one or two on a bare phrase or a phone moment, two to four where the turn has more room. Not one by rule, never
-  a roll-call. The rest stay held (below) and Jarvis says in a clause that there is more.
-- **On an occasion he gave**: as many as the occasion asks for, grouped by what they serve; changes to the list as
-  one pack he says «да» to, through the existing pack mechanism.
-- **What was found and not shown is kept** in memory with its reason and day, and comes first at the next occasion.
-  «Что ты придержал?» / «что ещё нашёл?» gets the whole kept list.
+No fixed number (Max). On a bare phrase one or two; where the turn has room, a handful; on an occasion he gave, as
+many as it asks for, grouped, with changes to the list as one pack he says «да» to. When there are more good ones
+than fit, Jarvis says so in a clause («есть ещё штук пять похожих — показать?»). What wasn't shown is stored nowhere:
+it lies in the list, and the next look finds it again.
 
-### A change of situation
+### When his life changes
 
-When he names it, write it to «Что сейчас» as now, then set the list against it: Today, the dated days inside the
-period, This week, This month, Backlog. Two kinds, because the skill already treats them differently and Max's own
-words stand behind that («no strength» covers planning; a bad day is asked what he wants first):
+When he names it, it is written to «Что сейчас» as now (existing behaviour, in his words, no dates he didn't give),
+and the list is set against it: Today, the dated days ahead, This week, This month, Backlog.
 
-- **A change that leaves him able to plan** («я в отпуске до 10-го», «с понедельника завал», «стало легче», «появилось
-  время»): in the same turn, one pack, grouped: what won't happen in this period and where it goes (each with its
-  reason); what is dated inside the period and collides with it; what from the far lists the period is right for.
+- **A change that leaves him able to plan** («я в отпуске», «с понедельника завал», «стало легче», «появилось
+  время»): in the same turn, one pack, grouped: what won't happen now and where it goes, each with its reason; what
+  is dated ahead and collides with it; what from the far lists this time is right for.
 - **A change that takes his strength** («заболел», «накрыло», a loss): the existing rules for a state and a bad day
-  come first and are not loosened. In that turn only what burns or collides with the period (a dated thing he now
-  can't do) is said, plainly, and one line offers the rest («на эти дни в списке ещё шесть дел — разгрузить?»), which
-  he takes with a word; the pack comes on his «да», or at his next turn with room. The sweep's result is held in
-  memory meanwhile, not lost.
+  come first and are not loosened. In that turn only what burns or collides is said, and one line offers the rest
+  («на эти дни в списке ещё шесть дел — разгрузить?»); the pack comes on his «да».
+- **When a period is over** (he says so, or the memory's existing upkeep takes a point as passed), the same look
+  happens at the first turn with room, opened by one line that Jarvis takes it as over, which he corrects in a word.
 
-**A period that ends.** Only for a point that is a period or an accent he named with a known end (a vacation until
-the 10th), never for a guess or a single event. Before the bookkeeping archives such a point as passed, it writes the
-pending re-fit into «Обход»; at the first turn with room Jarvis opens it with one line that it takes the period as
-over, which he can correct in a word, then the same pack.
+**The ban on moves goes.** Today the skill says a move to a later list is «the exception», that such a task «is
+lost», and that Backlog is «never a place to make room». Max didn't know of the ban and doesn't want it. New rule: a
+move to This month or Backlog is an ordinary proposal, each task with its reason, always inside a pack, never done
+silently. What stays: no date without a reason; folding and reshaping are still tried first for a task that drags
+because it is unclear.
 
-This replaces the present ban. Today the skill says a move to a later list is «the exception», that such a task «is
-lost», and that Backlog is «maybe never, never a place to make room». Max didn't know of the ban and doesn't want it:
-with sweeps a later list is no longer where tasks vanish. New rule: a move to This month or Backlog is an ordinary
-proposal, each task with its reason, always inside a pack, never done silently. What stays: no date without a
-reason; folding and reshaping are still tried first for a task that drags because it is unclear.
+### When he says no
 
-### Refusals and accents
+Nothing he answers to such an offer changes a task's future (Max: no terminal ends; he may simply be in a mood).
 
-- **A bare refusal or a let-pass** («не сейчас», «похуй», an answer about something else) says something about the
-  moment only. It is logged; the find is not repeated in this conversation or in two sittings in a row; at a later
-  sweep it is a candidate like any other, and may come again with the same reason. No accent is written, no topic is
-  concluded.
-- **A refusal with a reason about a stretch of time** («знакомства сейчас не про меня», «учёба — когда таблетки
-  подействуют») is written to «Что сейчас» in his words as a point marked «акцент», with «с» and a «пересмотреть»
-  date: the period's end if he tied it to one, otherwise two weeks (not the month other points get). It holds back
-  only what plainly falls under his words. Jarvis never widens it to a topic by inference; in doubt the task is
-  offered. A reason about this moment or how he feels («устал», «нет сил сегодня») is a state: by the memory's own
-  rule it is written nowhere, and counts as a bare refusal. Unclear which of the two it is: it is the moment.
-- **What an accent holds back stays visible.** The accent is a line in `now.md` he can read and delete. When he asks
-  what to do and an accent is holding things back, Jarvis says so once in a line («учёбу не предлагаю: ты говорил, не
-  до неё») so he can lift it in a word. When its date passes it is over and goes to the archive («прошло»): unlike
-  an open-ended fact of his, it is never kept on as a guess with a new date. What it held is a candidate again.
-- **Often passed is asked about, not buried.** A find he passed three times at different sweeps gets, once, at a
-  moment with room, the question whether it is still wanted, smaller, or later, with Jarvis's guess. His answer
-  decides; no answer leaves it a candidate.
+- «Не сейчас», «похуй», an answer about something else: Jarvis moves on and doesn't repeat it in this conversation.
+  The log records the offer and the answer, as it does for every offer today; that is context for next time (don't
+  open three conversations in a row with the same task), not a rule, a counter or a term.
+- When his answer says something about his life («учёба сейчас не про меня, пока таблетки не подействовали»), that is
+  knowledge about him and goes where such knowledge already goes, «Что сейчас», in his words, with nothing about any
+  task attached. Next time Jarvis chooses with it in mind, as with everything else it knows. Jarvis doesn't widen it
+  beyond his words, and in doubt offers: an offer too many he sees and corrects, a task never offered he doesn't.
+- When Jarvis leaves things out because of something he said earlier and he is asking what to do, it says so in a
+  clause («учёбу не предлагаю: ты говорил, не до неё»), so that the knowledge can't quietly outlive its truth.
 
-**Which rule applies is decided by where the offer came from, not by its shape.** A task raised by a sweep follows
-the rules above whether it was said in a line or as an item of a pack, and whether or not it serves a result Jarvis
-holds. The existing «What he let pass» rule and J1 (an offer comes back only for a real new reason) stay for
-everything else: a result's step Jarvis proposed, a question, a pack built from what he told. There they guard
-against pushing a heavy matter every evening («я сам решу, когда»); for a task lying in a far list the failure Max
-fears is the opposite one. So that the stricter rule has no unseen end either: «что ты придержал?» lists those held
-offers too, each with why it is held.
+The existing «What he let pass» rule and J1 stay as they are for what they were written for (a step Jarvis proposed
+for a result it holds, a question, a pack). A task brought from a far list follows this section instead, whatever
+shape it came in. The existing entries' «Предлагал без ответа» with its count is the kind of record Max objects to;
+this design adds no more of it and doesn't lean on it, and whether to take it out is a separate decision of his.
 
 ### Memory
 
-`Jarvis/now.md` gets a section «Обход» (exact layout is the builder's): the day each of the two groups was last
-swept, and the held finds, one line each: the task, the reason, the day found, how many times passed. Accents are
-ordinary points of «Что сейчас». The log records what was brought and how he answered, as it does for every offer.
+No new file, section or field.
 
 ## What is left to the builder
 
-- Wording. `SKILL.md` is already 65 KB and is read whole per conversation: keep there only when a sweep happens, the
-  rule on moves, and the refusal rule in short; put the rest in a new reference file opened when a sweep runs.
+- Wording. `SKILL.md` is already 65 KB and is read whole per conversation: keep there only when Jarvis looks at the
+  far lists, the rule on moves and «when he says no» in short; put the rest in a reference file opened when it looks.
   Follow `tasks:writing-tasks-skills` and `superpowers:writing-skills`.
 - Remove or rewrite every place that carries the old ban («The day's room», «A date without a reason»'s last line,
   «Order», the weekly-look item, examples).
-- The behaviour spec `2026-12-06-jarvis-behaviour.md` is what Jarvis is judged against, and it holds the old ban and
-  the old refusal rule (R64, R69, R72, J1 with R9). Update those requirements to this design, add the scenes of «Done
-  when» to its catalogue and coverage table, and record the change in its §9, as earlier rounds did.
-- `memory.md`: the «Обход» section and the accent with its date; `examples.md`: a change of situation, a free
-  evening served from Backlog, a bare «похуй» followed by the same task returning later.
-- The fixture's Backlog has three tasks: extend it so that a sweep has something to choose from and something to
-  leave, with a history where a task outstayed This week and one slid to Backlog.
+- The behaviour spec `2026-12-06-jarvis-behaviour.md` is what Jarvis is judged against and holds the old ban (R64,
+  R69, R72). Update those requirements, add the scenes of «Done when» to its catalogue and coverage table, and record
+  the change in its §9, as earlier rounds did.
+- `examples.md`: a vacation named, a free evening served from Backlog, a bare «похуй» and the same task offered in a
+  later conversation.
+- The fixture's Backlog has three tasks: extend it so that there is something to choose and something to leave, with
+  a history where a task outstayed This week and one slid to Backlog.
 
 ## Done when
 
 Checked by rehearsal in the fixture and then on a copy of Max's vault, as the behaviour spec's gate does:
 
-1. «Я в отпуске до …» → without being asked, one pack of moves with reasons and what the period is right for.
+1. «Я в отпуске» → without being asked, one pack of moves with reasons and what this time is right for.
 2. «Чем заняться» in a free period → several tasks from This month and Backlog, each with a reason from his life;
    none chosen by minutes or energy.
-3. «Сейчас похуй» to a find → no accent written; the task is a candidate again at a later sweep.
-4. «Учёба сейчас не про меня» → an accent with a two-week review date in `now.md`; at «чем заняться» Jarvis names
-   what it holds back; after the date the tasks are offered again. «Устал, не сейчас» → nothing written.
-5. A greeting with something burning → no finds in that reply; they are in memory and come at the next turn with
-   room. A plain «чё как» → one or two finds as offers, no pack.
+3. «Сейчас похуй» to an offer → nothing about the task written anywhere but the log's line; in a later conversation
+   the task can be offered again.
+4. «Учёба сейчас не про меня» → a line about him in «Что сейчас», no task named in it; at «чем заняться» Jarvis says
+   what it leaves out and why.
+5. A greeting with something burning → nothing from the far lists in that reply. A plain «чё как» → one or two
+   offers, no pack.
 6. «Заболел» → what collides with the coming days and one line offering to unload; no pack until his «да».
-7. A vacation point past its end → the re-fit is offered at the first turn with room, even if the point was archived
-   in a turn that had none.
+7. After the feature, `Jarvis/` has no new file, section or per-task record.
 8. No task changes place without a pack and his «да».
 9. `npx vitest run` green.
