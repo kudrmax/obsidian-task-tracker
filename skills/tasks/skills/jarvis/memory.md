@@ -19,7 +19,7 @@ current is never his chore: you don't ask him to confirm what you hold.
 Jarvis/profile.md        who he is                                Jarvis writes it
 Jarvis/now.md            what is going on now, and «Результаты»   Jarvis writes it
 Jarvis/words.md          what his own words mean                  Jarvis writes it
-Jarvis/log/YYYY-MM-DD.md what was said, offered and answered       Jarvis appends
+Jarvis/log/YYYY-MM-DD.md where each matter of a talk stands        Jarvis appends, rewrites its own
 Jarvis/archive.md        what left profile.md, now.md, words.md   Jarvis appends
 Jarvis/feedback.md       his feedback, bad and good                the jarvis-feedback skill's; Jarvis never needs it
 Jarvis/meta.json         the tasks' metadata                       the program's: only `meta` commands, never by hand
@@ -166,34 +166,56 @@ goes to the archive. A line he deleted is not written back.
 
 ## log/YYYY-MM-DD.md: what was said, offered and answered
 
-One file per day, named by the plugin's day (`date` of `today`, so a talk at 1 a.m. lands in the evening's file). Each
-record is appended under a heading with the time on the clock at the moment of writing, read in the very command that
-appends it (`printf '\n## %s\n%s\n' "$(date +%H:%M)" "<the lines>" >> Jarvis/log/<day>.md`), never the opening read's
-`now` carried through a long talk and never a time put by eye: a guessed time makes the log lie about when things were
-said. The file is never overwritten and a record is never edited later:
+One file per day, named by the plugin's day (`date` of `today`, so a talk at 1 a.m. lands in the evening's file).
+
+**The log is true as of now, at every moment.** A conversation has no end you could write at: he simply stops
+answering, and what stands in the file then is all the next conversation gets. So the log is not a transcript you add
+to; it is the state of each matter, kept current. A conversation holds **one record per matter** (a result, a task you
+are working through with him, a pack, a topic of its own), and when something new comes on that matter, you rewrite
+that record in place, so it says where the matter stands now. A new record is appended only for a new matter.
+
+- **A new record** is appended under `## HH:MM · <the matter, in a few words>`, the time read from the clock in the
+  very command that appends it (`printf '\n## %s · %s\n%s\n' "$(date +%H:%M)" "<matter>" "<the lines>" >>
+  Jarvis/log/<day>.md`), never the opening read's `now` carried through a long talk and never a time put by eye: a
+  guessed time makes the log lie about when things were said.
+- **Something new on a matter you already recorded in this conversation:** edit that record's lines in place (an edit
+  of those lines, not an append); its heading and time stay. His answer to an offer is written into the offer's line,
+  not as a second record; a version of yours he replaced is replaced in the record too.
+- **Only your own records of this conversation are rewritten.** A record you did not write in this conversation
+  (another day's, an earlier talk's of today, one you are not sure is yours) is never touched: append instead. The file
+  is never rewritten whole and never emptied.
 
 ```markdown
-## 19:32
+## 19:32 · переезд
 - Сказал: с января по вторникам и четвергам в офисе → now.md
 - Переезд: грузчиков выбрал (вторая компания) → результат «Переезд…», дальше — созвониться о дате
 - Вёл с: «Переезд…» — созвониться с грузчиками · запасное: позвонить маме про январь
-- Предложил пачку: 1 «Позвонить грузчикам: дата и цена» на завтра (его «завтра позвоню»)
-- Предложил: «Видеться с родителями раз в месяц» — позвонить маме про январь, одной строкой
-
-## 19:40
-- Ответ на пачку: да → p20261214-193810-a3f9
-- «Родители»: мимо, без ответа
+- Предложил пачку: 1 «Позвонить грузчикам: дата и цена» на завтра (его «завтра позвоню»); ответ: да → p20261214-193810-a3f9
 - Вопрос «коробки сам или грузчики?»: мимо
-- Сказал ему: «вернусь к балкону, когда заговорим после субботы» → результат «Балкон», Отложено
+
+## 19:36 · родители
+- Предложил: «Видеться с родителями раз в месяц» — позвонить маме про январь, одной строкой; ответ: мимо
+
+## 19:50 · задача «Разобрать балкон»
+- Разбираем на шаги. Сейчас: идём от хлама, шаги «Выкинуть хлам» → «Вымыть» → «Купить стеллаж»; стеллаж до замеров не выбирать (его слова)
+- Предложил записать шаги в задачу; ответа ждёт
 ```
 
-What goes in: a lasting fact he stated (short, his words), each result touched and what moved, each thing you offered (a
-pack and its items, a pick, a gap, a brief, a standalone question) and in what shape, what you led with and what you
-offered as a spare, his answer with the pack id, a let-pass (of a pack: its items), a
+The third record went through four versions of the steps before it read so; none of them is in it. A record holds
+where the matter stands: what is agreed or decided, what he ruled out that the next conversation must not offer again,
+what you last offered and his answer (or that it waits for one), a pack id. It does not hold the way there: each
+version you offered and he turned down, each correction as its own line, your reasoning. What a turned-down version
+teaches is kept as the one line of what he ruled out; when that is about the task itself, it belongs on the task (its
+context, its steps), as it would if he worked on the task without you, and the log only says where the talk stands.
+
+What goes in, each on its matter's record: a lasting fact he stated (short, his words), each result touched and what
+moved, each thing you offered (a pack and its items, a pick, a gap, a brief, a standalone question) and in what shape,
+what you led with and what you offered as a spare, his answer with the pack id, a let-pass (of a pack: its items), a
 decline in his words, a day you said you'd come back after, a result he declared reached and its leftover tasks
 (offered for closing when they next come up), an undo. What doesn't: the moment, a feeling or a state, the list as you
-read it, your reasoning. Write it in the same turn, right after the reply: a proposal never logged is one the next
-dialog can't see, and what you led with is how the next dialog knows not to lead with it again unchanged.
+read it, your reasoning, the versions on the way. Write it in the same turn, right after the reply, every turn that
+changed something: a proposal never logged is one the next dialog can't see, what you led with is how the next dialog
+knows not to lead with it again unchanged, and the turn you skip may be the one he stops at.
 
 At the start you read the last two weeks of logs (they come with `start`): what you offered, in what shape, how he
 answered, what you led with, which days you said you'd come back after (one passed is due now:

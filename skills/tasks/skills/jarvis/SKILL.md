@@ -724,7 +724,9 @@ phone, dressing or in the metro: «чё ты так долго думаешь» 
 5. **Compose the reply** from that read, and read it as him before sending (above). Only what you are about to show as a
    pack is dry-run, right before it is shown; a reply the view alone answers waits on no dry-run.
 6. **Then your bookkeeping, silently, in the same turn** (`memory.md`): lasting facts, what corrections revealed, every
-   entry the conversation touched, the log of what you offered, how he answered (let pass included, with its shape),
+   entry the conversation touched, the log brought up to date (one record per matter, rewritten in place as the talk
+   moves, so it is true at whatever turn he stops answering), what you offered and how he answered (let pass included,
+   with its shape),
    what you led with and offered as a spare, any day you said you'd come back after; once per
    conversation, after the first answer, the metadata upkeep (`program.md`) and the points of memory past their day.
 7. **After a pack is applied or undone, or he says he changed something by hand,** read the list again before saying
