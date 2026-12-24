@@ -2480,13 +2480,14 @@ export interface SettingsService {
 	form(): SettingsForm;
 	setTasksFile(path: string): Promise<void>;
 	/**
-	 * Why `name` can't name list `key`, or null when it can: a part's blank name, or another list's or part's name already
-	 * (trimmed, case aside), the parts' counted while Soon is whole too; a `##` list's blank name stays written as typed. `setSection` writes nothing then; the tab shows `words`.
+	 * Why `name` can't name list `key`, or null when it can: a blank name, or another list's or part's name already
+	 * (trimmed, case aside), the parts' counted while Soon is whole too, or for a `##` list the projects' (`by` null). `setSection` writes nothing then; the tab shows `words`.
 	 */
 	refusedSectionName(key: keyof SectionNames, name: string): SectionNameRefusal | null;
 	/**
-	 * A list's name; a refused one (`refusedSectionName`) writes nothing. A Soon part's (`soonFar`, `soonNear`) is trimmed, a blank or the same one writes nothing, and its
-	 * `###` heading under `## Soon` is renamed in the tasks file first, so its tasks stay in it (no step of undo).
+	 * A list's name, trimmed; a refused one (`refusedSectionName`) or the same one writes nothing. Its heading in the tasks file
+	 * (`##`, a Soon part's `###` under `## Soon`) is renamed first, so its tasks stay in it (no step of undo); a file that has
+	 * a `##` of the new name already keeps both headings as they are.
 	 */
 	setSection(key: keyof SectionNames, name: string): Promise<void>;
 	/**
@@ -2545,7 +2546,7 @@ export interface SettingsService {
 	addPreset(): Promise<void>;
 	/** The preset at `from` goes to `to`, the others keeping their order. */
 	movePreset(from: number, to: number): Promise<void>;
-	/** The name trimmed; a blank one is the default. */
+	/** The name of the heading over the tasks outside any section, trimmed, a blank one the default; its headings in the tasks file are renamed first (no step of undo). */
 	setUngrouped(name: string): Promise<void>;
 	setGoogleClientId(id: string): Promise<void>;
 	/** The saved client secret goes into the field, and what is typed there is saved. */

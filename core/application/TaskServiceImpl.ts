@@ -519,12 +519,27 @@ export class TaskServiceImpl implements TaskService {
 
 	/** A part's heading renamed with its name in the settings (`SoonPartHeadings`): the tasks stay; no step of undo, which can't take the setting back. */
 	async renameSoonPart(from: string, to: string): Promise<void> {
-		await this.mutate((doc) => doc.renamedSoonPart(from, to), false);
+		await this.renameInFile((doc) => doc.renamedSoonPart(from, to));
+	}
+
+	/** A list's heading renamed with its name in the settings (`ListHeadings`), as a part's. */
+	async renameList(from: string, to: string): Promise<void> {
+		await this.renameInFile((doc) => doc.renamedList(from, to));
+	}
+
+	/** The headings of No section renamed with its name in the settings (`ListHeadings`), as above. */
+	async renameUngrouped(to: string): Promise<void> {
+		await this.renameInFile((doc) => doc.renamedUngrouped(to));
+	}
+
+	/** A name of the settings written in the file, no step of undo; without a tasks file there is nothing to rename. */
+	private async renameInFile(rename: (doc: TaskDocument) => TaskDocument): Promise<void> {
+		if (await this.snapshotOrNull()) await this.mutate(rename, false);
 	}
 
 	/** A label's tags renamed with its name in the settings (`LabelTagRenames`): its tasks keep it; no step of undo, as above. */
 	async renameLabelTags(from: string, to: string): Promise<void> {
-		await this.mutate((doc) => doc.renamedLabel(from, to), false);
+		await this.renameInFile((doc) => doc.renamedLabel(from, to));
 	}
 
 	placementTitle(placement: Placement): string {

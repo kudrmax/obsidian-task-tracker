@@ -60,7 +60,7 @@ describe("Split Soon", () => {
 		expect(settingsFrom({}).soonSplit).toBe(false);
 		expect(settingsFrom({ soonSplit: "yes" }).soonSplit).toBe(false);
 		expect(settingsFrom({ soonSplit: true }).soonSplit).toBe(true);
-		expect(settingsFrom({ sections: { soon: "Later" } }).sections).toMatchObject({ soon: "Later", soonFar: "This month", soonNear: "This week" });
+		expect(settingsFrom({ sections: { soon: " Later " } }).sections).toMatchObject({ soon: "Later", soonFar: "This month", soonNear: "This week" });
 	});
 });
 
@@ -73,6 +73,12 @@ describe("a part of Soon renamed", () => {
 				renames.push(`${from} → ${to} while ${store.get().sections.soonNear}`);
 			},
 			renameLabelTags: () => {},
+			renameList: async (from, to) => {
+				renames.push(`## ${from} → ${to} while ${store.get().sections.now}`);
+			},
+			renameUngrouped: async (to) => {
+				renames.push(`#### ${to} while ${store.get().groups.ungrouped}`);
+			},
 		});
 		return { svc, store, renames };
 	}
@@ -92,16 +98,20 @@ describe("a part of Soon renamed", () => {
 		expect(store.get().sections.soonFar).toBe("This month");
 	});
 
-	it("a list's name is saved as before, no heading touched", async () => {
+	it("renames a list's heading and No section's the same way, a blank No section to the default", async () => {
 		const { svc, store, renames } = withHeadings();
-		await svc.setSection("soon", "Later");
-		expect(renames).toEqual([]);
-		expect(store.get().sections.soon).toBe("Later");
+		await svc.setSection("now", "Сегодня ");
+		await svc.setUngrouped(" Loose ");
+		await svc.setUngrouped("Loose");
+		await svc.setUngrouped(" ");
+		expect(renames).toEqual(["## Now → Сегодня while Now", "#### Loose while No section", "#### No section while Loose"]);
+		expect(store.get().sections.now).toBe("Сегодня");
+		expect(store.get().groups.ungrouped).toBe("No section");
 	});
 });
 
 describe("a list's name refused", () => {
-	it("refuses a part's blank name and a name another list or part has, case and spaces aside, and says why", () => {
+	it("refuses a blank name and a name another list or part has, case and spaces aside, and says why", () => {
 		const { svc } = service({ soonSplit: true });
 		expect(svc.form().sections.soonNear).toBe("This week");
 		expect(svc.refusedSectionName("soonNear", " this MONTH ")).toEqual({ reason: "taken", by: "soonFar", words: "This month already names a list" });
@@ -109,7 +119,9 @@ describe("a list's name refused", () => {
 		expect(svc.refusedSectionName("now", "This week")).toEqual({ reason: "taken", by: "soonNear", words: "This week already names a list" });
 		expect(svc.refusedSectionName("backlog", "Inbox")).toMatchObject({ reason: "taken", by: "inbox" });
 		expect(svc.refusedSectionName("soonNear", "  ")).toEqual({ reason: "blank", by: null, words: "A list needs a name" });
-		expect(svc.refusedSectionName("inbox", "")).toBeNull();
+		expect(svc.refusedSectionName("inbox", "")).toEqual({ reason: "blank", by: null, words: "A list needs a name" });
+		expect(svc.refusedSectionName("inbox", "projects ")).toEqual({ reason: "taken", by: null, words: "Projects already names the list of projects" });
+		expect(svc.refusedSectionName("soonNear", "Projects")).toBeNull();
 	});
 
 	it("takes a list's own name and any new one", () => {
@@ -122,7 +134,7 @@ describe("a list's name refused", () => {
 	it("writes nothing for a refused name: no setting, no heading renamed", async () => {
 		const store = new FakeSettingsStore({ ...DEFAULT_SETTINGS, soonSplit: true });
 		const renames: string[] = [];
-		const svc = new SettingsServiceImpl(store, { renameSoonPart: (from, to) => void renames.push(`${from} → ${to}`), renameLabelTags: () => {} });
+		const svc = new SettingsServiceImpl(store, { renameSoonPart: (from, to) => void renames.push(`${from} → ${to}`), renameLabelTags: () => {}, renameList: (from, to) => void renames.push(`## ${from} → ${to}`), renameUngrouped: () => {} });
 		await svc.setSection("soonNear", "This month");
 		await svc.setSection("soon", "this week");
 		await svc.setSection("soonFar", "  ");
@@ -300,13 +312,13 @@ describe("SettingsServiceImpl", () => {
 		expect(now().groups.ungrouped).toBe("No section");
 	});
 
-	it("writes names, paths and marks as typed", async () => {
+	it("writes paths and marks as typed, a list's name trimmed", async () => {
 		const { svc, now } = service();
 		await svc.setTasksFile("");
 		await svc.setSection("now", " Today ");
 		await svc.setMarker("repeatMarker", "↻");
 		await svc.setWorkCalendarFile("w.json");
-		expect(now()).toMatchObject({ tasksFile: "", sections: { ...DEFAULT_SETTINGS.sections, now: " Today " }, repeatMarker: "↻", workCalendarFile: "w.json" });
+		expect(now()).toMatchObject({ tasksFile: "", sections: { ...DEFAULT_SETTINGS.sections, now: "Today" }, repeatMarker: "↻", workCalendarFile: "w.json" });
 	});
 
 	it("puts the saved secret in its field and saves what is typed, keeping the rest of Google's", async () => {
@@ -355,6 +367,8 @@ describe("a label renamed", () => {
 		const svc = new SettingsServiceImpl(store, {
 			renameSoonPart: () => {},
 			renameLabelTags: (from, to) => void renames.push(`${from} → ${to}`),
+			renameList: () => {},
+			renameUngrouped: () => {},
 		});
 		return { svc, store, renames };
 	}

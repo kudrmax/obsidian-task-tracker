@@ -44,7 +44,7 @@ const FILE = [
 	"",
 ].join("\n");
 
-function service(patch: Partial<TaskCalendarSettings> = { soonSplit: true }, text = FILE) {
+function service(patch: Partial<TaskCalendarSettings> = { soonSplit: true }, text: string | null = FILE) {
 	const store = new InMemoryTaskFileStore(text);
 	const settings = new FakeSettingsStore({ ...DEFAULT_SETTINGS, ...patch });
 	const tasks = new TaskServiceImpl(store, settings, clock, null, undefined, memoryProjectsScreen({ subprojects: true }), undefined, true);
@@ -179,7 +179,64 @@ describe("a part renamed in the settings", () => {
 	});
 });
 
+describe("a section made on a later day", () => {
+	it("leaves a task due that day its time today", async () => {
+		const { tasks, store } = service({}, "## Now\n\n- [ ] A 📅 2026-12-02\n- [ ] Timed 📅 2026-12-02 ⏰ 2026-11-30 18:00-19:00\n\n## Soon\n");
+		const [first] = (await tasks.dayView("2026-12-02")).list;
+		await tasks.createSection("Work", { kind: "day", date: "2026-12-02", group: null, before: first.key });
+		expect(store.text).toContain("- [ ] Timed 📅 2026-12-02 ⏰ 2026-11-30 18:00-19:00");
+		expect(store.text).toContain("#### Work\n- [ ] A 📅 2026-12-02");
+	});
+});
+
+describe("a list or No section renamed in the settings", () => {
+	it("keeps the list's tasks: its heading is renamed in the file, a space typed after the name dropped; new tasks go there", async () => {
+		const { tasks, store, settings } = service();
+		const svc = new SettingsServiceImpl(settings, tasks);
+		await svc.setSection("inbox", "Входящие ");
+		expect(titles((await tasks.screen(T)).inbox)).toEqual(["Idea"]);
+		await tasks.createInPlace("New", { kind: "list", list: "inbox", group: null, before: null });
+		expect(store.text).toContain("## Входящие\n\n- [ ] Idea\n- [ ] New");
+		expect(store.text).not.toContain("## Inbox");
+	});
+
+	it("leaves the file alone when it has a heading of the new name already", async () => {
+		const { tasks, store, settings } = service();
+		await store.write((text) => `${text}\n## Later\n\n- [ ] Mine\n`);
+		await new SettingsServiceImpl(settings, tasks).setSection("backlog", "Later");
+		expect(store.text).toContain("## Backlog");
+		expect(titles((await tasks.screen(T)).backlog)).toEqual(["Mine"]);
+	});
+
+	it("saves the names while there is no tasks file yet", async () => {
+		const { tasks, settings } = service({}, null);
+		const svc = new SettingsServiceImpl(settings, tasks);
+		await svc.setSection("now", "Сегодня");
+		await svc.setSection("soonNear", "Неделя");
+		await svc.setUngrouped("Без секции");
+		expect(settings.get()).toMatchObject({ sections: { now: "Сегодня", soonNear: "Неделя" }, groups: { ungrouped: "Без секции" } });
+	});
+
+	it("renames the headings of No section, so its tasks get no section of the old name", async () => {
+		const { tasks, store, settings } = service({}, "## Inbox\n\n#### Morning\n- [ ] A\n\n#### No section\n- [ ] B\n");
+		await new SettingsServiceImpl(settings, tasks).setUngrouped("Без секции");
+		expect(store.text).toContain("#### Без секции\n- [ ] B");
+		expect((await tasks.screen(T)).inbox.map((i) => i.group)).toEqual(["Morning", null]);
+	});
+});
+
 describe("Split Soon switched", () => {
+	it("off and on again: sections of one name in both parts keep their tasks each in its part, with its section", async () => {
+		const file = "## Inbox\n\n## Now\n\n## Soon\n\n### This month\n- [ ] M1\n#### Work\n- [ ] M2\n### This week\n- [ ] W1\n#### Work\n- [ ] W2\n\n## Backlog\n\n## Done\n";
+		const { tasks, store, settings } = service({ soonSplit: false }, file);
+		await tasks.normalize();
+		expect(store.text).toBe(file);
+		expect(titles((await tasks.screen(T)).soon)).toEqual(["M1", "M2", "W1", "W2"]);
+		await settings.update({ soonSplit: true });
+		const view = await tasks.screen(T);
+		expect([...view.soonFar!, ...view.soonNear!].map((i) => `${i.title} ${i.group}`)).toEqual(["M1 null", "M2 Work", "W1 null", "W2 Work"]);
+	});
+
 	const OLD = ["## Now", "", "## Soon", "", "- [ ] Loose", "- [ ] Gym 📅 2026-12-02", "### Old", "- [ ] Under old", "#### Evening", "- [ ] Call mom", "", "## Backlog", "", "## Inbox", "", "## Done", ""].join("\n");
 
 	it("on, over a Soon without parts: every Soon task reads as This week's at once; the next write puts both headings at Soon's end and moves the tasks under This week, a #### section kept by name, an old ### left as text", async () => {

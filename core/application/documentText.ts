@@ -38,7 +38,7 @@ export function sectionNames(settings: TaskCalendarSettings): readonly string[] 
 
 export function parseText(text: string, settings: TaskCalendarSettings): TaskDocument {
 	const s = settings.sections;
-	const parts = settings.soonSplit ? { soonFar: s.soonFar, soonNear: s.soonNear } : {};
+	const parts = settings.soonSplit ? { soonFar: s.soonFar, soonNear: s.soonNear } : { partText: [s.soonFar, s.soonNear] };
 	return TaskDocument.parse(
 		text,
 		{ inbox: s.inbox, backlog: s.backlog, now: s.now, soon: s.soon, done: s.done, ungrouped: settings.groups.ungrouped, ...parts },
