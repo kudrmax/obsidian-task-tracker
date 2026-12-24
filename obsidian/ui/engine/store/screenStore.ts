@@ -114,7 +114,18 @@ export function createScreenStore(port: ScreenPort, zoom: Zoom = DESIGN.hourPx, 
 			const view = port.view();
 			if (share(s.view, view) === s.view) return kept;
 			if (view.context === s.view.context) return { view, ...kept };
-			return { view, ...kept, contextSeq: s.contextSeq + 1, ...(view.layout.swipe === "pages" ? {} : { stop: "calendar" as const }) };
+			return { view, ...kept, contextSeq: s.contextSeq + 1, ...(view.layout.swipe === "pages" ? entryInLists(s, view) : { stop: "calendar" as const }) };
+		};
+		/**
+		 * The field of a new task open in a project's part as the screen turns to its lists (a done project comes back with the
+		 * task just written, #179): it goes on, with what is typed, at the end of Inbox, where that part writes, and the
+		 * ribbon shows it there; left in the part no longer drawn, it would hide the plus and hold Undo.
+		 */
+		const entryInLists = (s: Screen, view: Screen["view"]): Partial<Screen> => {
+			if (!s.entry || s.entry.stack || s.entry.renaming || s.entry.at.list !== "projects") return {};
+			const at = port.listEnd("inbox", s.dayOffset);
+			const entry = at && port.entryAt({ at, renaming: null, stack: false });
+			return { entry, entrySeq: s.entrySeq + 1, stop: s.strip.stopShowing(s.stop, "inbox", view.layout, (list, spot) => port.placeShowing(list, spot)) };
 		};
 		/**
 		 * The funnel as the settings now stand (Split Soon turned): the strip and the wheel drawn anew, the ribbon at the

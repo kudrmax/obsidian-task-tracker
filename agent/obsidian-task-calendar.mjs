@@ -3300,6 +3300,7 @@ function placeable(tasks) {
 // core/application/taskActions.ts
 var shown = (offered2) => offered2 ? "shown" : "hidden";
 var one = (ctx) => ctx.of.kind === "task";
+var asksToGiveUp = (ctx) => one(ctx) && !ctx.statusTasks.every((item2) => item2.status === "cancelled");
 var always = () => "shown";
 var COLUMNS = /* @__PURE__ */ new Set(["day", "soon", "soonFar", "soonNear", "inbox", "backlog"]);
 var FIRST_STEP_FROM = /* @__PURE__ */ new Set([...COLUMNS, "timeline"]);
@@ -3338,7 +3339,7 @@ var TASK_ACTIONS = {
     name: "Won't do",
     writes: "shown",
     places: {
-      taskMenu: { group: "statuses", order: 2, offer: always, asks: one },
+      taskMenu: { group: "statuses", order: 2, offer: always, asks: asksToGiveUp },
       bulkMenu: { group: "statuses", order: 2, offer: always },
       field: { absent: NOT_WRITTEN },
       fullScreen: { absent: IN_THE_MENU }
