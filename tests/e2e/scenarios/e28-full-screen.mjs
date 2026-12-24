@@ -13,7 +13,7 @@ import { menuButton, menuNow } from "../lib/menu.mjs";
 export default {
 	name: "e28-full-screen",
 	features: ["Step 7 C: the full-screen task (F239–F249)"],
-	cases: ["tree and circles", "levels and close", "done and moved", "plus", "notes in the copy", "keys", "typing ends"],
+	cases: ["tree and circles", "levels and close", "done and moved", "a done subtask's menu", "plus", "notes in the copy", "keys", "typing ends"],
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const key = async (k, code = k, vk = 0) => {
@@ -99,6 +99,22 @@ export default {
 			await press("Tomorrow");
 			await t.sleep(500);
 			t.expect((await sheet()) === null && (await menuNow(t)) === null, `Tomorrow closes the screen: ${JSON.stringify(await sheet())}`);
+		}
+		if (item === "a done subtask's menu") {
+			/** A done subtask stays under its task: its menu offers no day to put it off to (#205). */
+			const offered = async () => {
+				await pressAt(".tc-full-list > .tc-card", 0);
+				const words = (await menuNow(t))?.words ?? [];
+				return { menu: words, days: ["Today", "Tomorrow", "Pick a date"].filter((day) => words.some((word) => word.includes(day))) };
+			};
+			const open = await offered();
+			t.expect(open.days.length === 3, `an open subtask's menu offers its days: ${JSON.stringify(open)}`);
+			await press("Done");
+			await t.sleep(300);
+			t.expect((await sheet())?.rows[0].done, "the subtask struck in its place");
+			const done = await offered();
+			await t.shot("full-screen-done-menu");
+			t.expect(done.menu.some((word) => word.includes("Rename")) && done.days.length === 0, `a done subtask's menu offers no day: ${JSON.stringify(done)}`);
 		}
 		if (item === "keys") {
 			if (t.platform !== "desktop") return;

@@ -979,8 +979,8 @@ function dayOfTask(section, task, today, boundary) {
   if (task.slot) return boundary.dayOfSlot(task.slot);
   return section === "now" ? today : task.dueDate;
 }
-function canPostpone(section) {
-  return section !== "done";
+function canPostpone(section, status) {
+  return section !== "done" && isOpen(status);
 }
 function canRemoveDue(dueDate, today) {
   return dueDate !== null && dueDate !== today;
@@ -2775,6 +2775,7 @@ function samePlace2(a, b) {
 function leavingItsTask(operation) {
   return (doc, entry, ...rest) => {
     if (entry.path.length === 0) return operation(doc, entry, ...rest);
+    if (!isOpen(entry.task.status)) return doc;
     const moved4 = doc.moveEntry(entry, entry.section, "end");
     const ungrouped = moved4.groups(entry.section)[ungroupedIndex(moved4.groups(entry.section))].entries;
     return operation(moved4, ungrouped[ungrouped.length - 1], ...rest);
@@ -4111,7 +4112,7 @@ function toItem(entry, today, levels = NO_LEVELS, parent = null, boundary = DayB
     day: dayOfTask(entry.section, entry.task, today, boundary),
     repeatDay: repeatDay(dayOf(entry.task, boundary), today),
     can: {
-      postpone: canPostpone(entry.section),
+      postpone: canPostpone(entry.section, entry.task.status),
       removeDue: canRemoveDue(entry.task.dueDate, today),
       remind: canRemind(entry.task.slot),
       stop: entry.task.repeat !== null && repeatable(entry),
@@ -7772,6 +7773,8 @@ var AgentWrites = class {
       await this.s.tasks.clearSlot(item2.key);
       return void 0;
     }
+    const refusal = this.s.drops.timeRefusal(item2);
+    if (refusal !== null) throw notAllowed(REFUSED[refusal]);
     const today = this.s.days.today();
     const own = item2.day !== null && this.s.days.side(item2.day) !== "past" ? item2.day : today;
     await this.s.tasks.setSlot(item2.key, slotOf(time, step.day === void 0 ? own : this.dayNamed(step.day), this.s.days.boundary()));
@@ -11406,6 +11409,7 @@ var AGENT_DROPS = {
     if (!item2.isSubtask) return "notStep";
     return carried(item2);
   },
+  timeRefusal: (item2) => item2.isSubtask && !item2.open ? "closed" : null,
   topLevel: (item2) => !item2.isSubtask,
   openStepTitles: (tasks) => tasks.flatMap((task) => stepTitles(task.allSubtasks)),
   nestEffects(item2, parent) {

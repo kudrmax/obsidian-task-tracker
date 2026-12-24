@@ -15,6 +15,7 @@ export const AGENT_DROPS: AgentDropRules = {
 		if (!item.isSubtask) return "notStep";
 		return carried(item);
 	},
+	timeRefusal: (item) => (item.isSubtask && !item.open ? "closed" : null),
 	topLevel: (item) => !item.isSubtask,
 	openStepTitles: (tasks) => tasks.flatMap((task) => stepTitles(task.allSubtasks)),
 	nestEffects(item, parent): NestEffects | undefined {

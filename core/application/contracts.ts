@@ -260,7 +260,7 @@ export interface TaskItem {
 	/** The day a new rule on the task is drawn from (`repeatDraft`): the day `setRepeat` anchors it at, else today. */
 	readonly repeatDay: LocalDate;
 	/**
-	 * What may be done to it: put off (not a done task), its due date taken off (one it has, not today's), a reminder (a task
+	 * What may be done to it: put off (not a closed task or subtask), its due date taken off (one it has, not today's), a reminder (a task
 	 * on a time), stopped (a task that repeats and may), a description added (one without any), its subtasks folded away (one with an open subtask).
 	 */
 	readonly can: {

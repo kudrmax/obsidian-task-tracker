@@ -52,10 +52,14 @@ function samePlace(a: TaskEntry, b: TaskEntry): boolean {
 
 type EntryOperation<A extends unknown[]> = (doc: TaskDocument, entry: TaskEntry, ...rest: A) => TaskDocument;
 
-/** A subtask that goes to another column or the timeline leaves its task first: it becomes the last task of that task's section. */
+/**
+ * A subtask that goes to another column or the timeline leaves its task first: it becomes the last task of that task's
+ * section. A closed one goes nowhere: it stays under its task (#205).
+ */
 function leavingItsTask<A extends unknown[]>(operation: EntryOperation<A>): EntryOperation<A> {
 	return (doc, entry, ...rest) => {
 		if (entry.path.length === 0) return operation(doc, entry, ...rest);
+		if (!isOpen(entry.task.status)) return doc;
 		const moved = doc.moveEntry(entry, entry.section, "end");
 		const ungrouped = moved.groups(entry.section)[ungroupedIndex(moved.groups(entry.section))].entries;
 		return operation(moved, ungrouped[ungrouped.length - 1], ...rest);
