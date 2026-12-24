@@ -13565,7 +13565,8 @@ var SnapshotReader = class _SnapshotReader {
     const item2 = this.item(id);
     if (!item2) return null;
     const whole2 = this.parentsOf(item2)[0] ?? item2;
-    return JSON.stringify([item2.open, item2.key.path.length, item2.dueDate, whole2.list, whole2.dueDate, whole2.slot?.date ?? null, whole2.decideLater]);
+    const dayOf2 = (date) => date !== null && date <= this.reads.today() ? "today" : date;
+    return JSON.stringify([item2.open, item2.key.path.length, dayOf2(item2.dueDate), whole2.list, dayOf2(whole2.dueDate), whole2.slot?.date ?? null, whole2.decideLater]);
   }
   /** The tasks above `item` with a description, its parent first (`notesAbove`). */
   notesOf(item2) {

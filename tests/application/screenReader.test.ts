@@ -227,3 +227,25 @@ describe("TaskService.resizedSlot: where a dot let go puts the task, writing not
 		expect(store.text).toContain("- [ ] Standup ⏰ 2026-11-18 15:00-16:30");
 	});
 });
+
+describe("placeOf (#197)", () => {
+	it("a task of today is where it was once the day turns, open on the full screen or not; one put off or done is not", async () => {
+		let now = new Date(2026, 10, 18, 23, 50);
+		const store = new InMemoryTaskFileStore("## Now\n- [ ] Read 📅 2026-11-18\n\t- [ ] Page 📅 2026-11-18\n\n## Done\n");
+		const svc = new TaskServiceImpl(store, new FakeSettingsStore({ ...DEFAULT_SETTINGS, dayStartHour: 0 }), { now: () => now }, undefined, undefined, undefined, undefined, true);
+		await svc.normalize();
+		const evening = await svc.reader();
+		const tasks = everyItem(evening.screen(T));
+		const ids = ["Read", "Page"].map((title) => tasks.find((task) => task.title === title)!.id);
+		const stood = ids.map((id) => evening.placeOf(id));
+		now = new Date(2026, 10, 19, 0, 10);
+		await svc.normalize();
+		expect(store.text).toContain("Read 📅 2026-11-19");
+		const night = await svc.reader();
+		expect(ids.map((id) => night.placeOf(id))).toEqual(stood);
+		await svc.postponeAll([night.item(ids[0])!.key], "2026-11-20");
+		const moved = await svc.reader();
+		expect(moved.placeOf(ids[0])).not.toBe(stood[0]);
+		expect(moved.placeOf(ids[1])).not.toBe(stood[1]);
+	});
+});
