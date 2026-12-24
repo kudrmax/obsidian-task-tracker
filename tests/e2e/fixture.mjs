@@ -11,6 +11,7 @@ import { replay } from "./lib/replay.mjs";
 const ROOT = new URL("../../", import.meta.url).pathname;
 const PAGE = pathToFileURL(join(ROOT, "build/e2e-page/index.html")).href;
 const SCREEN = ".task-calendar";
+const DAY_START_HOUR = 5;
 
 /**
  * A scenario's `t` over a Playwright page holding the test page (tests/e2e/page): `cdp` evaluates in the page and sends the
@@ -66,15 +67,16 @@ async function scenarioTools(page, { platform, theme, out }) {
 			await sleep(600);
 		},
 		/**
-		 * The page's clock stopped at `hhmm` today (Date only; the timers, the frames and `performance.now` run on), on every
+		 * The page's clock stopped at `hhmm` of the plugin's today, whose day runs from five to five: run at four in the
+		 * morning, the suite's today is still the day before, and `02:00` is the night that ends it (Date only; the timers, the frames and `performance.now` run on), on every
 		 * page opened from now on, and the page opened afresh. Not Playwright's `page.clock`: on a page opened again after it
 		 * is installed, its `performance.now` runs ahead of the document's timeline by the time since, and Motion's animations
 		 * (started on the timeline at `performance.now`) wait that long (e8-calendar-event-hits on CorePort, 2026-11-21).
 		 */
 		async setClock(hhmm) {
 			const [h, m] = hhmm.split(":").map(Number);
-			const now = new Date();
-			const fixed = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m).getTime();
+			const day = new Date(Date.now() - DAY_START_HOUR * 3600_000);
+			const fixed = new Date(day.getFullYear(), day.getMonth(), day.getDate() + (h < DAY_START_HOUR ? 1 : 0), h, m).getTime();
 			await page.addInitScript((at) => {
 				const Real = Date;
 				class Fixed extends Real {

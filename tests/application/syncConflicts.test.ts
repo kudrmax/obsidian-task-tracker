@@ -224,6 +224,13 @@ describe("a copy's changes", () => {
 		expect(conflicts().changes(base, copy, now)).toEqual([]);
 	});
 
+	it("applies a task added on the phone where the Mac added another: one place in the list makes them no one task", () => {
+		const copy = edit(BASE, "- [ ] Idea\n", "- [ ] Idea\n- [ ] Buy bread\n");
+		const added = (title: string) => edit(BASE, "- [ ] Idea\n", `- [ ] Idea\n- [ ] ${title}\n`);
+		expect(conflicts().changes(BASE, copy, added("Call the dentist"))).toMatchObject([{ verdict: "apply", kinds: ["added"], copy: { title: "Buy bread" }, now: null }]);
+		for (const typed of ["Buy", "Buy white bread"]) expect(conflicts().changes(BASE, copy, added(typed))).toMatchObject([{ verdict: "ask", copy: { title: "Buy bread" }, now: { title: typed } }]);
+	});
+
 	it("leaves out a task the phone added that the tasks file has under its title, open as well", () => {
 		const copy = edit(BASE, "- [ ] Idea\n", "- [ ] Idea\n- [ ] Сайт маме 📌 2026-11-30 22:30\n");
 		expect(conflicts().changes(BASE, copy, edit(NOW_FILE, "- [ ] Idea\n", "- [ ] Idea\n- [ ] Сайт маме 📅 2026-12-01\n"))).toEqual([]);
