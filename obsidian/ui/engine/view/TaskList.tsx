@@ -23,7 +23,7 @@ import { useListScroll } from "./useListScroll";
  * mounted is a target dnd-kit measures as a card lifts and crosses, Decision 182). Every task's id stays in the list's `SortableContext`, mounted or not (stage 0, second round); every row
  * is a `MovingRow`. A task the store asks to reveal is scrolled into sight by the virtualizer's `scrollToIndex`; where the
  * list stands as its rows change is `useListScroll`'s alone; a list drawn `whole` (a note's block) scrolls nothing itself,
- * and a field opened in it is brought into sight by the browser (Decision 213). The
+ * and a field opened in it is brought into sight by the browser (Decision 214). The
  * screen's context is the list's React key (spec, principle 3): another project mounts the list anew, drawn in place, its
  * rows coming in without motion and its scroll at the top.
  */
