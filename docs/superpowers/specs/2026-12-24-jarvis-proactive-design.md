@@ -84,8 +84,9 @@ meaning, and are looked at alike; Backlog is «not planned» and is looked at le
 
 **By itself**, so that nothing depends on him creating the occasion: in an ordinary conversation with room, Jarvis
 thinks over This week and This month from the opening read, which already holds them, and Backlog when the logs it
-has just read show it hasn't brought anything from there for about a week. No date of «last looked» is stored: the
-logs already say what was offered and when. When the far lists' history is needed and he didn't ask for this, it is
+has just read show it hasn't looked there for about a week. No date of «last looked» is stored: the log line of an
+offer from a far list names the list it came from («Предложил из Backlog: …»), and a look that brought nothing leaves
+its own line («Смотрел Backlog: к месту ничего»), so the two weeks of logs that come with the opening read answer it. When the far lists' history is needed and he didn't ask for this, it is
 read after the reply, so the first answer is not slower, and what it shows is said at the next turn of the same
 conversation.
 
@@ -122,8 +123,9 @@ it lies in the list, and the next look finds it again.
 
 ### When his life changes
 
-When he names it, it is written to «Что сейчас» as now (existing behaviour, in his words, no dates he didn't give),
-and the list is set against it: Today, the dated days ahead, This week, This month, Backlog.
+When he names it, it is written to «Что сейчас» exactly as such a point is written today (the memory's format is
+not changed here and this feature reads no term off it), and the list is set against it: Today, Inbox, the dated days
+ahead, This week, This month, Backlog.
 
 - **A change that leaves him able to plan** («я в отпуске», «с понедельника завал», «стало легче», «появилось
   время»): in the same turn, one pack, grouped: what won't happen now and where it goes, each with its reason; what
@@ -131,8 +133,10 @@ and the list is set against it: Today, the dated days ahead, This week, This mon
 - **A change that takes his strength** («заболел», «накрыло», a loss): the existing rules for a state and a bad day
   come first and are not loosened. In that turn only what burns or collides is said, and one line offers the rest
   («на эти дни в списке ещё шесть дел — разгрузить?»); the pack comes on his «да».
-- **When a period is over** (he says so, or the memory's existing upkeep takes a point as passed), the same look
-  happens at the first turn with room, opened by one line that Jarvis takes it as over, which he corrects in a word.
+- **When a period is over**: he says so, or the opening read shows a point whose end he gave is behind. The same
+  look happens at the first turn with room, opened by one line that Jarvis takes it as over, which he corrects in a
+  word. If the upkeep archives the point in a conversation that had no room, its log line says the list hasn't been
+  looked at against it yet, and the next conversation starts from that line.
 
 **The ban on moves goes.** Today the skill says a move to a later list is «the exception», that such a task «is
 lost», and that Backlog is «never a place to make room». Max didn't know of the ban and doesn't want it. New rule: a
@@ -159,9 +163,39 @@ for a result it holds, a question, a pack). A task brought from a far list follo
 shape it came in. The existing entries' «Предлагал без ответа» with its count is the kind of record Max objects to;
 this design adds no more of it and doesn't lean on it, and whether to take it out is a separate decision of his.
 
+### What keeps it visible
+
+Each of these exists because the failure it prevents is one he would never see.
+
+- **Backlog tasks with no link to his life.** They have no reason to be brought, so they would never surface. When
+  Jarvis looks at Backlog on an occasion he gave, it says how many more lie there that it found no reason for and
+  offers to go through them («в Backlog ещё тридцать, к которым повода не нашёл — пройтись?»).
+- **The same favourites.** The choice is made anew each time, so the strongest few could crowd out the rest for ever.
+  What the logs show was brought recently gives way to what wasn't.
+- **Left out because of his words.** Said in a clause whenever Jarvis brings something from the far lists and left
+  other things out for that reason, not only when he asks what to do.
+- **A long hard period.** It doesn't close the far lists: once he has picked what he wants from the day, they are
+  where the things that fill it come from. And when the two weeks of logs show nothing brought from the far lists at
+  all, Jarvis says so in one line at the first turn that isn't about something burning, a night or a state.
+
+### What gives way in the existing skill
+
+- **Every place that carries the old refusal rule gets an explicit exception for a task brought from a far list:**
+  «What he let pass» and J1; «declined with a reason isn't raised again»; the last check that strikes what was let
+  pass without a new reason; «the lead and the spare are not repeated». For such a task nothing is written to a
+  result's «Предлагал без ответа» or «Отложено», even when it serves that result; the log line says what was
+  offered, from which list, and what he answered, with no «which time».
+- **«Hold it in memory with when it comes back»** for a task that must wait is replaced by proposing the list it
+  belongs in: with the far lists looked at, the list is where a waiting task lives. A promise Jarvis itself made
+  («вернусь, когда заговорим после субботы») and a result with nothing to do for weeks are not tasks waiting and stay
+  as they are.
+- **History.** `--history` on This week / This month / Backlog is read in the turn when he gave the occasion, which
+  `program.md` today allows only for patterns. Sliding away is read from `path` and the `later` count there; `review`
+  stays what it is, a look back he asks for.
+
 ### Memory
 
-No new file, section or field.
+No new file, section or field. Two wordings of log lines (above), nothing else.
 
 ## What is left to the builder
 
