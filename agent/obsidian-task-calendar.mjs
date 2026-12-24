@@ -1408,8 +1408,9 @@ function placesUnderCame(text, hunk, lines, put, around) {
   const told = (side) => side.some((line) => line.trim() !== "");
   if (!told(hunk.above) || !told(hunk.below) || SUBTASK.test(lines[0] ?? "") || SUBTASK.test(put[0] ?? "")) return [];
   const ends = placesBy(text, { ...hunk, below: [], atEnd: false }, [], around);
+  const tidied = (at) => hunk.below.some((line, i) => text[at + lines.length + i] !== line);
   return placesBy(text, { ...hunk, above: [], atStart: false }, lines, around).filter(
-    (at) => ends.some((end) => end <= at && came(text.slice(end, at)))
+    (at) => tidied(at) && ends.some((end) => end <= at && came(text.slice(end, at)))
   );
 }
 var DATED = /\s*\S+ \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}(?:-\d{2}:\d{2})?)?/gu;
@@ -4273,8 +4274,9 @@ function emptySession() {
 function cardId(card) {
   return card?.id ?? card?.key.id ?? null;
 }
-function besideOf({ column, place }, cards) {
-  return { column, index: place.index, above: cardId(cards[place.index - 1]), below: cardId(cards[place.index]) };
+function besideOf({ column, place }, cards, pending = []) {
+  const under = pending.some((line) => line.level < place.level) ? void 0 : cards.slice(0, place.index).reverse().find((card) => card.level < place.level);
+  return { column, index: place.index, above: cardId(cards[place.index - 1]), below: cardId(cards[place.index]), parent: cardId(under) };
 }
 function indexAmong(place, beside, onCard, cards, fromBelow) {
   const at = (id) => id === null ? -1 : cards.findIndex((card) => cardId(card) === id && card.group === place.group);
@@ -4288,6 +4290,11 @@ function indexAmong(place, beside, onCard, cards, fromBelow) {
     return index;
   }
   return below >= 0 && fromBelow ? below : place.index;
+}
+function topLevelAfter(cards, place) {
+  let index = place.index;
+  while (index < cards.length && cards[index].group === place.group && cards[index].level > 0) index++;
+  return { ...place, index, level: 0 };
 }
 function listSpot(spot) {
   return spot.kind === "list" ? spot : null;
@@ -4621,7 +4628,7 @@ var QuickEntry = class {
     const list = field && listSpot(this.run(field.run).spot);
     if (!field || !list || !this.maySection(field)) return;
     const section = !field.section;
-    const run2 = section && list.place.level > 0 ? this.newRun(this.outOfDecideLater({ ...list, place: this.topLevelAfter(list.column, list.place) })) : field.run;
+    const run2 = section && list.place.level > 0 ? this.newRun(this.outOfDecideLater({ ...list, place: topLevelAfter(this.look.cards(list.column), list.place) })) : field.run;
     this.reset({ ...field, run: run2, section });
   }
   enter() {
@@ -4688,6 +4695,13 @@ var QuickEntry = class {
         return { kind: "list", list: column, group, before };
     }
   }
+  /** `place`, or the end of the tasks outside any section when its section left the list since (renamed or removed elsewhere): what was typed is written all the same. */
+  inShown(column, place) {
+    if (column === "projects" || place.kind !== "task" || place.group === null || place.group === DECIDE_LATER_GROUP) return place;
+    const { group } = place;
+    const shown3 = this.look.sections(column).includes(group) || this.look.cards(column).some((card) => card.group === group);
+    return shown3 ? place : { kind: "task", group: null, before: null };
+  }
   /** A slot of the field. */
   slotPlace(slot) {
     return { kind: "slot", slot };
@@ -4715,12 +4729,12 @@ var QuickEntry = class {
           case "slot":
             return { method: "createInPlace", args: withDescription([line.text, this.slotPlace(spot.slot), line.repeat, line.labels, projectArg(line.projects)], line) };
           case "stack":
-            return { method: "createInPlace", args: withDescription([line.text, { kind: "subtask", parent: spot.parent, before: null }, null, line.labels], line) };
+            return { method: "createInPlace", args: withDescription([line.text, { kind: "subtask", parent: this.keyNow(spot.parent), before: null }, null, line.labels], line) };
           case "list": {
             const cards = this.look.cards(spot.column);
             const place = fitLevel(cards, { ...spot.place, level: line.level });
             job.landing = spot.column;
-            const at = this.placeOf(spot.column, placeOfGap(cards, place), line.placement);
+            const at = this.placeOf(spot.column, this.inShown(spot.column, placeOfGap(cards, place)), line.placement);
             const filter = this.look.filter?.()?.node ?? null;
             if (at.kind === "subtask") return { method: "createInPlace", args: withDescription([line.text, at, null, line.labels], line) };
             return { method: "createInPlace", args: withDescription(filter !== null && at.kind !== "projects" ? [line.text, at, line.repeat, line.labels, projectArg(line.projects), filter] : [line.text, at, line.repeat, line.labels, projectArg(line.projects)], line) };
@@ -4735,7 +4749,7 @@ var QuickEntry = class {
       case "unfold":
         return { method: "unfoldAbove", args: [job.key] };
       case "section": {
-        const at = this.placeOf(job.column, placeOfGap(this.look.cards(job.column), { ...job.place, level: 0 }));
+        const at = this.placeOf(job.column, this.inShown(job.column, placeOfGap(this.look.cards(job.column), { ...job.place, level: 0 })));
         return at.kind === "list" || at.kind === "day" ? { method: "createSection", args: [job.name, at] } : null;
       }
     }
@@ -4808,12 +4822,22 @@ var QuickEntry = class {
       const { beside } = run2;
       if (beside && beside.column === list.column && beside.index === list.place.index) {
         const index = indexAmong(list.place, beside, run2.onCard === true, cards, written);
-        if (index === list.place.index) continue;
+        const orphan = !run2.onCard && typeof beside.parent === "string" && !cards.some((card) => cardId(card) === beside.parent);
+        if (index === list.place.index && !orphan) continue;
         run2.spot = { ...list, place: { ...list.place, index } };
+        if (orphan) this.orphaned(run2, cards);
         this.shifts = null;
       }
-      run2.beside = besideOf(run2.spot, cards);
+      run2.beside = besideOf(run2.spot, cards, run2.pending);
     }
+  }
+  /** The task the place is under left the list: its subtask becomes a task of the list there, never a subtask of the card that stands above now. */
+  orphaned(run2, cards) {
+    const { column, place } = run2.spot;
+    run2.spot = { kind: "list", column, place: topLevelAfter(cards, place) };
+    const up = (line) => ({ ...line, level: Math.max(0, line.level - place.level) });
+    run2.pending.splice(0, run2.pending.length, ...run2.pending.map(up));
+    for (const job of this.session.jobs) if (job.kind === "create" && !job.shown && this.run(job.run) === run2) job.line = up(job.line);
   }
   hold(id) {
     this.run(id).holds++;
@@ -4827,13 +4851,6 @@ var QuickEntry = class {
   maySection(field) {
     const list = listSpot(this.run(field.run).spot);
     return !field.rename && list !== null && this.look.sectioned(list.column);
-  }
-  /** The gap of the top level at or after `place` in its section: past the subtasks it stands among. */
-  topLevelAfter(column, place) {
-    const cards = this.look.cards(column);
-    let index = place.index;
-    while (index < cards.length && cards[index].group === place.group && cards[index].level > 0) index++;
-    return { ...place, index, level: 0 };
   }
   mayShift(field) {
     const list = listSpot(this.run(field.run).spot);
@@ -4970,6 +4987,15 @@ var QuickEntry = class {
     if (!list) return item2.key;
     const card = this.look.cards(list.column)[list.place.index];
     return card && sameLine(card.key, item2.key) ? card.key : item2.key;
+  }
+  /** A task's key as the lists show it now, its line perhaps changed elsewhere since `key` was read; `key` itself where no list shows it. */
+  keyNow(key) {
+    if (key.id === void 0) return key;
+    for (const column of this.lookOrder()) {
+      const card = this.look.cards(column).find((shown3) => cardId(shown3) === key.id);
+      if (card) return card.key;
+    }
+    return key;
   }
   /** The field's text queued at its run, waiting under the cards until the lists show it written. */
   create(field) {
@@ -9749,7 +9775,7 @@ function intoGroup2(doc, entry, list, name, presets) {
 }
 function fitsGroup(section, task, today) {
   if (isSoon(section)) return task.slot === null;
-  if (section === "now") return task.slot === null && (task.dueDate === null || task.dueDate <= today);
+  if (section === "now") return task.slot === null && (task.dueDate === null || task.dueDate <= addDays(today, 1));
   return true;
 }
 function misplacedOutOfGroups(doc, today) {

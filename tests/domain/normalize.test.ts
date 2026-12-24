@@ -176,8 +176,13 @@ describe("sections: rules 5-8", () => {
 		expect(run("## Now\n\n- [ ] A\n#### Вечер\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n#### X\n- [ ] C\n")).toBe("## Now\n\n- [ ] A\n- [ ] B ⏰ 2026-10-30 18:00-19:00\n#### X\n- [ ] C\n");
 	});
 
-	it("rule 5: a Now task due tomorrow leaves its group", () => {
-		expect(run("## Now\n\n- [ ] A\n#### X\n- [ ] B 📅 2026-10-31\n- [ ] C\n")).toBe("## Now\n\n- [ ] A\n- [ ] B 📅 2026-10-31\n#### X\n- [ ] C\n");
+	it("rule 5: a Now task due later than tomorrow leaves its group", () => {
+		expect(run("## Now\n\n- [ ] A\n#### X\n- [ ] B 📅 2026-11-01\n- [ ] C\n")).toBe("## Now\n\n- [ ] A\n- [ ] B 📅 2026-11-01\n#### X\n- [ ] C\n");
+	});
+
+	it("rule 5: a Now task due tomorrow keeps its group: its day had come, then a flight west set the clock a day back", () => {
+		const text = "## Now\n\n- [ ] A\n#### X\n- [ ] B 📅 2026-10-31\n";
+		expect(run(text)).toBe(text);
 	});
 
 	it("rule 5: a Soon task with a due date keeps its group, a slotted one leaves it", () => {

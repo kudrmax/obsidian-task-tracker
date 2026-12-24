@@ -68,7 +68,7 @@ describe("SyncCaughtUp (#124)", () => {
 		expect(caught.fresh()).toBe(false);
 	});
 
-	it("is fresh after the timeout whatever Sync does, as the plugin wrote before", () => {
+	it("is fresh after the timeout online whatever Sync does, as the plugin wrote before", () => {
 		const sync = new FakeSync("synced");
 		const { caught, timers } = watching(sync);
 		expect(timers.delays).toEqual([SYNC_TIMEOUT_MS]);
@@ -111,6 +111,33 @@ describe("SyncCaughtUp (#124)", () => {
 		at.ms += 8 * 60 * MINUTE_MS;
 		expect(caught.fresh()).toBe(false);
 		run(sync);
+		expect(caught.fresh()).toBe(true);
+	});
+
+	it("is never fresh without a connection, however long, and waits for a run once it is back", () => {
+		const sync = new FakeSync("synced");
+		const { caught, timers, at } = watching(sync);
+		run(sync);
+		expect(caught.fresh()).toBe(true);
+		sync.startRun();
+		sync.finish("error", { connected: false });
+		expect(caught.fresh()).toBe(false);
+		expect(timers.delays).toEqual([]);
+		sync.startRun();
+		sync.finish("synced", { connected: true });
+		expect(caught.fresh()).toBe(true);
+		expect(at.told).toBe(1);
+	});
+
+	it("times out online only: the wait starts anew with the connection back", () => {
+		const sync = new FakeSync("error");
+		const { caught, timers } = watching(sync);
+		sync.finish("error", { connected: false });
+		expect(caught.fresh()).toBe(false);
+		expect(timers.delays).toEqual([]);
+		sync.finish("error", { connected: true });
+		expect(timers.delays).toEqual([SYNC_TIMEOUT_MS]);
+		timers.fire();
 		expect(caught.fresh()).toBe(true);
 	});
 
