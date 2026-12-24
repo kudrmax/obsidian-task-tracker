@@ -188,7 +188,7 @@ export class AgentReads {
 	/** Jarvis's metadata of the open top-level tasks, by ref, made once the file is read (`needFile`). */
 	private joined: ReadonlyMap<string, WireMeta> = new Map();
 	/** The histories by stored line, read once per run for the window asked (`--history`, `history`, `done`). */
-	private histories: { readonly days: number; readonly disk: string; readonly byLine: ReadonlyMap<number, TaskHistory>; readonly source: WireHistorySource } | null = null;
+	private histories: { readonly days: number; readonly disk: string; readonly byLine: ReadonlyMap<number, TaskHistory>; readonly source: WireHistorySource; readonly times: readonly Date[] } | null = null;
 	/** The command asked `--history`: set by each command as it starts. */
 	private withHistory = false;
 
@@ -396,7 +396,7 @@ export class AgentReads {
 				more: Math.max(0, moved.length - REVIEW_MOVED_SHOWN),
 			},
 			stuck: { tasks: stuck.slice(0, REVIEW_STUCK_SHOWN), more: Math.max(0, stuck.length - REVIEW_STUCK_SHOWN) },
-			note: histories.source.none ?? staleBackups(histories.source, today),
+			note: histories.source.none ?? backupGaps(histories.times, this.s.clock.now(), from),
 		}) as WireReview;
 	}
 
@@ -460,7 +460,7 @@ export class AgentReads {
 		const source: WireHistorySource =
 			versions.length === 0 ? { versions: 0, days, none: NO_HISTORY } : { from: localMoment(versions[0].at), to: localMoment(versions[versions.length - 1].at), versions: versions.length, days };
 		const byLine = versions.length === 0 ? new Map<number, TaskHistory>() : this.s.historyRules.histories(versions, { at: now, text: disk });
-		this.histories = { days, disk, byLine, source };
+		this.histories = { days, disk, byLine, source, times: versions.map((v) => v.at) };
 		return this.histories;
 	}
 
@@ -801,11 +801,20 @@ export class AgentReads {
 	}
 }
 
-/** Why `review` is rougher than usual: the vault's backups stopped more than a day before today. */
-function staleBackups(source: WireHistorySource, today: LocalDate): string | undefined {
-	const last = source.to?.slice(0, 10);
-	if (last === undefined || daysFrom(last, today) <= 1) return undefined;
-	return `the vault's backups stop at ${source.to}: what changed since is seen only as the file stands now, in one step, so the days of adds, closes and moves after it are rougher`;
+/**
+ * Why `review` is rougher than usual: a stretch of more than a day in the window with no backup of the tasks file (or
+ * none since the last one), where what changed is seen only in one step.
+ */
+function backupGaps(times: readonly Date[], now: Date, from: LocalDate): string | undefined {
+	const moments = [...times, now];
+	const gaps: string[] = [];
+	for (let i = 1; i < moments.length; i++) {
+		const [a, b] = [moments[i - 1], moments[i]];
+		if (b.getTime() - a.getTime() <= DAY_MS || localDay(b) < from) continue;
+		gaps.push(i === moments.length - 1 ? `none since ${localMoment(a)}` : `none from ${localMoment(a)} to ${localMoment(b)}`);
+	}
+	if (gaps.length === 0) return undefined;
+	return `the vault's backups of the tasks file have gaps in the window (${gaps.join("; ")}): what changed in a gap is seen only in one step, so the days of adds, closes and moves there are rough, and a day carried over inside it is not seen`;
 }
 
 /** A moment the versions bound on the wire. */
@@ -906,7 +915,7 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{
 		command: "review [--days N]",
 		answers:
-			"a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, a later list: This week to This month to Backlog, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) not moved (status, place or day, title, steps; labels, projects and headings inside a list don't count) since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no move in the history read). Lists are cut, more counts the rest; note: when the backups stopped more than a day ago. Writes nothing",
+			"a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, a later list: This week to This month to Backlog, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) not moved (status, place or day, title, steps; labels, projects and headings inside a list don't count) since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no move in the history read). Lists are cut, more counts the rest; note: a stretch of more than a day in the window without a backup. Writes nothing",
 	},
 	{
 		command: "conflicts",
