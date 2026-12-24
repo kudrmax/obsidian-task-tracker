@@ -152,3 +152,55 @@ describe("insertUnder with before", () => {
 		expect(doc.insertUnder(trip, newTask("New"), null).serialize()).toBe(doc.insertUnder(trip, newTask("New")).serialize());
 	});
 });
+
+describe("a task left indented with no task above it", () => {
+	const ORPHAN = "## Now\n\n\t- [ ] Left\n\t\tits note\n\n## Soon\n\n- [ ] Today 📅 2026-10-30\n\n## Done\n";
+	const lists = (doc: TaskDocument) => doc.allTasks().map((e) => [e.section, e.task.text, e.subtasks.map((s) => s.task.text)]);
+
+	it("stays a task of its own when another one is put above it", () => {
+		const doc = normalize(parse(ORPHAN), T);
+		expect(doc.serialize()).toBe("## Now\n\n- [ ] Today 📅 2026-10-30\n\n\t- [ ] Left\n\t\tits note\n\n## Soon\n\n## Done\n");
+		expect(lists(doc)).toEqual([["now", "Today", []], ["now", "Left", []]]);
+		const done = normalize(setStatus(doc, doc.tasks("now")[0], "done", T), T);
+		expect(lists(done)).toEqual([["now", "Left", []], ["done", "Today", []]]);
+	});
+
+	it("stays one when a new task is written above it", () => {
+		const doc = parse("## Now\n\t- [ ] Left\n\n## Soon\n\n## Done\n");
+		expect(lists(doc.insert("now", "start", newTask("New")))).toEqual([["now", "New", []], ["now", "Left", []]]);
+	});
+
+	it("stays one when its section joins another", () => {
+		const doc = TaskDocument.parse("## Now\n- [ ] A\n#### Evening\n\t- [ ] Left\n\n## Soon\n\n## Done\n", { ...SECTIONS, ungrouped: "No section" }, M);
+		expect(lists(doc.mergeGroup("now", 1, 0, "end"))).toEqual([["now", "A", []], ["now", "Left", []]]);
+	});
+
+	it("gets no blank line where nothing would take it", () => {
+		const doc = parse("## Now\n- [ ] A\n- [ ] B\n\n## Soon\n- [ ] C\n\t- [ ] c\n\n## Done\n");
+		expect(moveToList(doc, doc.tasks("soon")[0], T, T).serialize()).toBe("## Now\n- [ ] A\n- [ ] B\n- [ ] C 📅 2026-10-30\n\t- [ ] c\n\n## Soon\n\n## Done\n");
+	});
+});
+
+describe("subtasks indented unevenly, by spaces and by tabs", () => {
+	const UNEVEN = "## Now\n- [ ] Trip\n    - [ ] Seats\n\t- [ ] Pay\n- [ ] Call\n\t- [ ] Dial\n\t  - [ ] Zero\n\n## Soon\n\n## Done\n";
+	const under = (doc: TaskDocument, i: number) => doc.tasks("now")[i].subtasks.map((s) => [s.task.text, s.subtasks.map((x) => x.task.text)]);
+
+	it("a new last subtask goes under the task, not under its last subtask", () => {
+		const doc = parse(UNEVEN);
+		expect(under(doc.insertUnder(doc.tasks("now")[0], newTask("Bag")), 0)).toEqual([["Seats", []], ["Pay", []], ["Bag", []]]);
+		expect(under(nest(doc, doc.tasks("now")[1], doc.tasks("now")[0], null), 0)).toEqual([["Seats", []], ["Pay", []], ["Call", ["Dial"]]]);
+	});
+
+	it("a new subtask before another one takes no other with it", () => {
+		const doc = parse(UNEVEN);
+		const trip = doc.tasks("now")[0];
+		expect(under(doc.insertUnder(trip, newTask("Bag"), trip.subtasks[1]), 0)).toEqual([["Seats", []], ["Bag", []], ["Pay", []]]);
+	});
+
+	it("a moved task keeps its own subtasks under it, whatever they are indented by", () => {
+		const doc = parse("## Now\n- [ ] Trip\n    - [ ] Seats\n- [ ] Call\n\t- [ ] Dial\n  - [ ] Zero\n\n## Soon\n\n## Done\n");
+		const dial = doc.tasks("now")[1].subtasks[0];
+		expect(dial.subtasks.map((s) => s.task.text)).toEqual(["Zero"]);
+		expect(under(nest(doc, dial, doc.tasks("now")[0], null), 0)).toEqual([["Seats", []], ["Dial", ["Zero"]]]);
+	});
+});
