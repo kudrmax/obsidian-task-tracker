@@ -47,6 +47,43 @@ describe("TextPatch", () => {
 		expect(TextPatch.between(FILE, after).revert(shifted)).toBe(FILE.replace("# Now\n", "# Now\n- [ ] new 1\n- [ ] new 2\n"));
 	});
 
+	it("takes back yesterday's Done (#167) though the day's tidy moved the dates of the tasks around it since", () => {
+		const soon = ["", "# Soon", "- [ ] D", "- [ ] E", "- [ ] F", ""];
+		const before = text("# Now", "- [ ] A 📅 2026-12-23", "- [ ] B 📅 2026-12-23", "- [ ] C 📅 2026-12-23 ⏰ 2026-12-23 10:00-11:00", ...soon, "# Done");
+		const done = text("# Now", "- [ ] A 📅 2026-12-23", "- [ ] C 📅 2026-12-23 ⏰ 2026-12-23 10:00-11:00", ...soon, "# Done", "- [x] B 📅 2026-12-23 ✅ 2026-12-23");
+		const tidied = text("# Now", "- [ ] A 📅 2026-12-24", "- [ ] C 📅 2026-12-24", ...soon, "# Done", "- [x] B 📅 2026-12-23 ✅ 2026-12-23");
+		expect(TextPatch.between(before, done).revert(tidied)).toBe(text("# Now", "- [ ] A 📅 2026-12-24", "- [ ] B 📅 2026-12-23", "- [ ] C 📅 2026-12-24", ...soon, "# Done"));
+	});
+
+	it("takes back yesterday's Done (#167) though the tidy put a task whose day came between it and Now's header", () => {
+		const rest = ["- [ ] D", "- [ ] E", "- [ ] F"];
+		const done = ["", "# Done", "- [x] Z"];
+		const before = text("# Now", "", "- [ ] A 📅 2026-12-23", "- [ ] B 📅 2026-12-23", "- [ ] C 📅 2026-12-23", ...rest, ...done);
+		const after = text("# Now", "", "- [ ] B 📅 2026-12-23", "- [ ] C 📅 2026-12-23", ...rest, "", "# Done", "- [x] A 📅 2026-12-23 ✅ 2026-12-23", "- [x] Z");
+		const came = ["- [ ] Came 📅 2026-12-24", "\t- [ ] Its step"];
+		const tidied = text("# Now", "", ...came, "- [ ] B 📅 2026-12-24", "- [ ] C 📅 2026-12-24", ...rest, "", "# Done", "- [x] A 📅 2026-12-23 ✅ 2026-12-23", "- [x] Z");
+		const undone = text("# Now", "", ...came, "- [ ] A 📅 2026-12-23", "- [ ] B 📅 2026-12-24", "- [ ] C 📅 2026-12-24", ...rest, ...done);
+		expect(TextPatch.between(before, after).revert(tidied)).toBe(undone);
+		expect(TextPatch.between(before, after).apply(undone)).toBe(tidied);
+	});
+
+	it("gives up when a task of no day was put in over the change from outside", () => {
+		const before = text("# Now", "- [ ] A", "- [ ] B", "- [ ] C", "- [ ] D");
+		const after = before.replace("- [ ] A\n", "");
+		expect(TextPatch.between(before, after).revert(after.replace("- [ ] B", "- [ ] From outside\n- [ ] B"))).toBeNull();
+	});
+
+	it("puts no subtask back where the task over it is another one now", () => {
+		const before = text("# Now", "- [ ] Task", "\t- [ ] Step", "- [ ] B", "- [ ] C", "- [ ] D");
+		const after = before.replace("\t- [ ] Step\n", "");
+		expect(TextPatch.between(before, after).revert(after.replace("- [ ] B", "- [ ] New 📅 2026-12-24\n- [ ] B"))).toBeNull();
+	});
+
+	it("still gives up when a line around the change was renamed, not only moved to another day", () => {
+		const after = FILE.replace("- [ ] C\n", "");
+		expect(TextPatch.between(FILE, after).revert(after.replace("- [ ] B", "- [ ] B renamed").replace("- [ ] D", "- [ ] D renamed"))).toBeNull();
+	});
+
 	it("gives up when the lines it changed were edited since", () => {
 		const after = FILE.replace("- [ ] B", "- [x] B");
 		expect(TextPatch.between(FILE, after).revert(after.replace("- [x] B", "- [x] B renamed"))).toBeNull();
