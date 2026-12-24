@@ -136,6 +136,8 @@ export class TaskServiceImpl implements TaskService {
 		/** Where Discuss in Claude opens Claude Code (`composeCore`); null where it runs none, as when left out. */
 		discussHost: () => DiscussHost | null = () => null,
 		random: Random = systemRandom,
+		/** The file has caught up with the other devices: the tidy writes it only then (`composeCore`'s `fileFresh`, #124). */
+		private readonly fileFresh: () => boolean = () => true,
 	) {
 		this.rules = new TaskRules(settings, clock, identity, true, { list: () => legacyProjects.list(), ready: () => legacyProjects.ready?.() ?? true });
 		this.reads = new TaskReads(this.rules, settings, clock, { tree: () => this.lastTree(), screen: () => projectsScreenStore.get() }, drawsRows, true, assistant, discussHost);
@@ -780,7 +782,12 @@ export class TaskServiceImpl implements TaskService {
 		return new SnapshotReader(this.reads, this.writes, (read) => this.answerOver(s, read), filter ?? null, () => this.projectsScreenStore.get().carry);
 	}
 
+	/**
+	 * Writes the day's tidy into the file once the file has caught up with the other devices: before that the screen shows
+	 * it tidied all the same (every read tidies the text it reads), and the next change or tidy writes it (#124).
+	 */
 	async normalize(): Promise<void> {
+		if (!this.fileFresh()) return;
 		const text = await this.store.read();
 		if (text === null) return;
 		if (!this.normalizedOf(text, this.rules.moment()).changed) return;
