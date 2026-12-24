@@ -1,3 +1,5 @@
+import { menuButton } from "../lib/menu.mjs";
+
 /** A scroller's fades as the browser draws them now (its mask's two depths), and how far it is scrolled. */
 const edges = (t, selector) =>
 	t.cdp.eval(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); const s = getComputedStyle(el); return { top: parseFloat(s.getPropertyValue("--tc-fade-top")), bottom: parseFloat(s.getPropertyValue("--tc-fade-bottom")), scroll: el.scrollTop, more: el.scrollHeight - el.clientHeight - el.scrollTop }; })()`);
@@ -5,6 +7,9 @@ const scrollTo = async (t, selector, to) => {
 	await t.cdp.eval(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.scrollTop = ${to === "end" ? "el.scrollHeight" : to}; return 1; })()`);
 	await t.sleep(250);
 };
+/** The cards of a list in its sight, with where each stands. */
+const cardsInSight = (t, selector) =>
+	t.cdp.eval(`(() => { const l = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [...document.querySelectorAll(${JSON.stringify(selector)} + " .tc-card[data-id]")].map((e) => ({ id: e.dataset.id, title: e.querySelector(".tc-card-title")?.textContent, left: e.getBoundingClientRect().left, top: e.getBoundingClientRect().top, bottom: e.getBoundingClientRect().bottom })).filter((c) => c.bottom > l.top + 1 && c.top < l.bottom - 80); })()`);
 
 /**
  * The scroll's edges (F65, F66; `docs/plugin/screen.md` «Край прокрутки»): content scrolled under a list's or the
@@ -14,8 +19,8 @@ const scrollTo = async (t, selector, to) => {
  */
 export default {
 	name: "e31-scroll-edges",
-	features: ["F65: the scroll's edges fade", "F66: a scrolled list stays where it stood"],
-	cases: ["list", "calendar", "write", "rows leave at the end"],
+	features: ["F65: the scroll's edges fade", "F66: a scrolled list stays where it stood", "#181: never an empty screen over a list with cards", "#182: notes closed, the list stands as before them"],
+	cases: ["list", "calendar", "write", "rows leave at the end", "most rows leave", "notes close"],
 	async run(t, item) {
 		if (item === "list") {
 			await t.setStop("soon");
@@ -64,6 +69,38 @@ export default {
 			await t.sleep(900);
 			const after = await top();
 			t.expect(after !== null && Math.abs(after - before) <= 2, `the last rows gone, the cards above stay where they stood, empty room under them: ${before} → ${after}`);
+		}
+		if (item === "most rows leave") {
+			await t.setStop("soon");
+			const list = '[data-list="soon"]';
+			await scrollTo(t, list, "end");
+			for (const task of (await t.oracle.tasks("Soon")).slice(6).reverse()) await t.stand(`moveFromOutside(${JSON.stringify(task.title)}, "backlog", null)`);
+			await t.sleep(900);
+			const seen = await cardsInSight(t, list);
+			const { more } = await edges(t, list);
+			t.expect(seen.length > 0 && more >= -1, `most of a scrolled list gone, what is left is in sight: ${seen.length} cards, ${more} under them`);
+		}
+		if (item === "notes close") {
+			await t.setStop("soon");
+			const list = '[data-list="soon"]';
+			await scrollTo(t, list, 300);
+			const before = await cardsInSight(t, list);
+			const titles = new Set((await t.oracle.tasks("Soon")).map((task) => task.title));
+			const { title } = before.slice(Math.floor(before.length * 0.6)).find((card) => titles.has(card.title));
+			const press = (at) => (t.platform === "phone" ? t.input.tap(at.x, at.y) : t.input.click(at.x, at.y));
+			const box = before.find((card) => card.title === title);
+			await press({ x: box.left + 120, y: (box.top + box.bottom) / 2 });
+			await press(await menuButton(t, "Notes"));
+			await t.sleep(500);
+			await t.cdp.send("Input.insertText", { text: Array.from({ length: 12 }, (_, i) => `line ${i}`).join("\n") });
+			await t.sleep(300);
+			const typing = (await cardsInSight(t, list)).filter((card) => before.some((one) => one.id === card.id && Math.abs(one.top - card.top) > 1));
+			t.expect(typing.length > 0, "the notes' lines move the list while they are typed");
+			await press(await t.cdp.eval(`(() => { const h = document.querySelector('[data-list="soon"]').getBoundingClientRect(); return { x: h.left + h.width / 2, y: h.top - 20 }; })()`));
+			await t.sleep(1200);
+			const after = new Map((await cardsInSight(t, list)).map((card) => [card.id, card.top]));
+			const moved = before.filter((card) => !after.has(card.id) || Math.abs(after.get(card.id) - card.top) > 1);
+			t.expect(moved.length === 0, `twelve lines of notes typed and closed, every card stands where it stood: ${JSON.stringify(moved)}`);
 		}
 	},
 };
