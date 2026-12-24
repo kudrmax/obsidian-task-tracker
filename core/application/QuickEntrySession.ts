@@ -110,12 +110,12 @@ export class QuickEntrySession {
 		return this.entry.stackSpot(parent);
 	}
 
-	subtaskSpot(parent: TaskKey): EntrySpot {
-		return this.entry.subtaskSpot(parent);
+	subtaskSpot(parent: TaskKey, row?: string): EntrySpot {
+		return this.entry.subtaskSpot(parent, row);
 	}
 
-	renameSpot(item: TaskItem, inStack: boolean): EntrySpot | null {
-		return this.entry.renameSpot(item, inStack);
+	renameSpot(item: TaskItem, inStack: boolean, row?: string): EntrySpot | null {
+		return this.entry.renameSpot(item, inStack, row);
 	}
 
 	open(spot: EntrySpot, renaming?: TaskItem): void {

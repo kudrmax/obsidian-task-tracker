@@ -8,7 +8,7 @@ import { samePlacement } from "../domain/operations";
 import type { CreatedTask, DraftMarks, DropColumn, DropTo, MenuProject, NewTaskPlace, ProjectRef, ProjectsNodeId, TaskItem, TaskKey, TaskService } from "./contracts";
 import { inProject, projectKey, projectName } from "../domain/Project";
 import { projectPage } from "./menus";
-import { fitLevel, type GapPlace, gapOfPlace, type Header, type LevelCard, type ListCard, type ListPlace, placeOfGap, shiftLevel } from "./nesting";
+import { fitLevel, type GapPlace, gapOfPlace, type Header, type LevelCard, type ListCard, type ListPlace, placeOfGap, shiftLevel, subtreeEnd } from "./nesting";
 import { sameLine, samePlace } from "./taskKeys";
 import { fullTree } from "./fullTree";
 import { plainText } from "../domain/TaskText";
@@ -647,25 +647,29 @@ export class QuickEntry {
 		return true;
 	}
 
-	/** Where a new subtask of `parent` is typed: last among its subtasks in the list that shows it, else last in its menu's stack. */
-	subtaskSpot(parent: TaskKey): EntrySpot {
-		const found = this.find(parent);
+	/** Where a new subtask of `parent` is typed: last among its subtasks in the list that shows it (under card `row` where the list shows it twice), else last in its menu's stack. */
+	subtaskSpot(parent: TaskKey, row?: string): EntrySpot {
+		const found = this.find(parent, row);
 		const holder = found ? null : this.holder(parent);
 		if (holder) {
 			const card = this.look.cards(holder.column)[holder.index];
 			return { kind: "list", column: holder.column, place: gapOfPlace(this.look.cards(holder.column), { kind: "subtask", parent: card.key, before: null }), unfold: parent };
 		}
 		if (!found) return { kind: "stack", parent };
-		return { kind: "list", column: found.column, place: gapOfPlace(this.look.cards(found.column), { kind: "subtask", parent, before: null }) };
+		const cards = this.look.cards(found.column);
+		const { level, group, id } = cards[found.index];
+		if (row !== undefined && id === row) return { kind: "list", column: found.column, place: { kind: "gap", index: subtreeEnd(cards.map((card) => card.level), found.index), level: level + 1, group } };
+		return { kind: "list", column: found.column, place: gapOfPlace(cards, { kind: "subtask", parent, before: null }) };
 	}
 
 	/**
 	 * Where `item` is renamed: right before its card in the list that shows it, in its card's section of its project's part
 	 * where the list is grouped by project; else, opened from a menu's stack, there; else
-	 * over its card on the timeline; null when it shows nowhere the field can stand.
+	 * over its card on the timeline; null when it shows nowhere the field can stand. A list that shows it twice (a task of two
+	 * projects by project): at its card `row`.
 	 */
-	renameSpot(item: TaskItem, inStack: boolean): EntrySpot | null {
-		const found = this.find(item.key) ?? (inStack ? null : this.holder(item.key));
+	renameSpot(item: TaskItem, inStack: boolean, row?: string): EntrySpot | null {
+		const found = this.find(item.key, row) ?? (inStack ? null : this.holder(item.key));
 		if (found) {
 			const card = this.look.cards(found.column)[found.index];
 			return { kind: "list", column: found.column, place: { kind: "gap", index: found.index, level: card.level, group: card.group } };
@@ -1137,9 +1141,11 @@ export class QuickEntry {
 		return { kind: "list", column, place: { kind: "gap", index: endAbove(this.look.cards(column)), level: 0, group } };
 	}
 
-	private find(key: TaskKey): { readonly column: EntryList; readonly index: number } | null {
+	private find(key: TaskKey, row?: string): { readonly column: EntryList; readonly index: number } | null {
 		for (const column of this.lookOrder()) {
-			const index = this.look.cards(column).findIndex((card) => samePlace(card.key, key));
+			const cards = this.look.cards(column);
+			const own = row === undefined ? -1 : cards.findIndex((card) => card.id === row && samePlace(card.key, key));
+			const index = own >= 0 ? own : cards.findIndex((card) => samePlace(card.key, key));
 			if (index >= 0) return { column, index };
 		}
 		return null;

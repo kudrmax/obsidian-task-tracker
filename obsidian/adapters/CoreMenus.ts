@@ -1,3 +1,4 @@
+import { ProjectsList } from "./ProjectsList";
 import { type AssistantTarget, keyId, listCardMenuFrom, RepeatPage as CoreRepeatPage, type RepeatRule, sectionNameEnd, StaleTaskError, type TaskActionId, type TaskItem, type TaskMenuModel as CoreMenuModel } from "../../core/application/contracts";
 import type { ListId, MenuAction, MenuHandoff, MenuHandoffRow, MenuFrom, MenuModel, MenuPort, MoreRow, RepeatChange, RepeatPage, ScreenData, SectionNameEnd, TaskMenuModel } from "../ui/engine/port";
 import type { CoreScreen } from "./CoreScreen";
@@ -123,7 +124,9 @@ export class CoreMenus implements MenuPort {
 		const item = this.screen.item(id);
 		const date = this.screen.dateOf(dayOffset);
 		if (!item) return this.screen.read(dayOffset);
-		return this.screen.draw(date, this.screen.core.tasks.firstStepScreen(this.screen.reader.screen(date), item.key, under));
+		const drawn = this.screen.draw(date, this.screen.core.tasks.firstStepScreen(this.screen.reader.screen(date), item.key, under));
+		const list = this.screen.projectsList();
+		return list ? this.screen.withProjects(drawn, new ProjectsList(this.screen.core.tasks.firstStepProjects(list.view, item.key, under))) : drawn;
 	}
 
 	firstStep(id: string, text: string): Promise<void> {
