@@ -120,7 +120,7 @@ function intoGroup(doc: TaskDocument, entry: TaskEntry, list: SectionKey, name: 
 /** What a section of the list may hold: what the list's column shows (sections spec §3.3). */
 function fitsGroup(section: SectionKey, task: Task, today: LocalDate): boolean {
 	if (isSoon(section)) return task.slot === null;
-	if (section === "now") return task.slot === null && (task.dueDate === null || task.dueDate <= today);
+	if (section === "now") return task.slot === null && (task.dueDate === null || task.dueDate <= addDays(today, 1));
 	return true;
 }
 
