@@ -3,6 +3,8 @@ import type { Destination } from "../ui/engine/port";
 
 /** A list's groups as `ListCards` reads them: a funnel column's (`ColumnList`), or By project's parts (`ProjectsList`). */
 export interface CardGroups {
+	/** Every card stands in a part (By project): what is above the first header is that part's top, as `placeAt` reads it. */
+	readonly parts?: boolean;
 	readonly groups: readonly { readonly id: string; readonly kind?: ListGroupKind; readonly name: GroupName; readonly header: boolean; readonly rows: readonly { readonly item: { readonly id: string; readonly key: ListCard["key"] }; readonly level: number }[] }[];
 }
 
@@ -24,6 +26,8 @@ export class ListCards {
 	private readonly putOff: number | null;
 	/** The groups in order: the row its header is drawn as (null: none drawn), and where its cards start and end among all. */
 	private readonly order: readonly { readonly header: string | null; readonly first: number; readonly end: number }[];
+	/** The part whose top is above the first header; null for a list whose tasks stand outside any section there. */
+	private readonly topPart: { readonly name: GroupName } | null;
 	/** Each group's place in `order`. */
 	private readonly position: ReadonlyMap<GroupName, number>;
 	/** Where the card left out stood among the others: letting it go there changes nothing. */
@@ -55,6 +59,7 @@ export class ListCards {
 			ends.set(group.name, cards.length);
 			order.push({ header: group.header ? headerRow(group.id) : null, first, end: cards.length });
 		}
+		this.topPart = column.parts && column.groups[0]?.header ? { name: column.groups[0].name } : null;
 		/** The tasks outside any section while there are none: written above the first header, so they stand before every group (the core's `gapOfPlace`). */
 		if (!position.has(null)) {
 			position.set(null, -1);
@@ -93,6 +98,7 @@ export class ListCards {
 		/** A card of another section than the one named: the gap is that section's end, the card only drawn after it. */
 		const across = at >= 0 && to.section !== undefined && (this.sectionIds.get(this.cards[at].group) ?? null) !== to.section;
 		if (at >= 0 && !across) return fitLevel(this.cards, { kind: "gap", index: at, level: to.depth ?? this.cards[at].level, group: this.cards[at].group });
+		if (to.section === null && this.topPart) return fitLevel(this.cards, { kind: "gap", index: 0, level: 0, group: this.topPart.name });
 		if (typeof to.section === "string" && !this.sectionNames.has(to.section)) return null;
 		const group = to.section === undefined ? this.lastGroup : to.section === null ? null : this.sectionNames.get(to.section)!;
 		return fitLevel(this.cards, { kind: "gap", index: this.ends.get(group) ?? this.cards.length, level: to.depth ?? 0, group });
@@ -105,11 +111,11 @@ export class ListCards {
 
 	/**
 	 * What letting the card left out go at `to` means (`placeOfDrop`): `home` where it was lifted from, which changes
-	 * nothing; null for no place (`gapOf`).
+	 * nothing; null for no place (`gapOf`). The cards carried along with it, waiting in their places, are no neighbours of it.
 	 */
-	dropOf(to: Pick<Destination, "before" | "depth" | "section">): ListPlace | "home" | null {
+	dropOf(to: Pick<Destination, "before" | "depth" | "section" | "along">): ListPlace | "home" | null {
 		const gap = this.gapOf(to);
-		return gap && (placeOfDrop(this.cards, gap, this.home) ?? "home");
+		return gap && (placeOfDrop(this.cards, gap, this.home, new Set(to.along)) ?? "home");
 	}
 
 	/** The engine's words for a gap: the card it stands before, its depth, its section's id as its header is drawn (null: no header, the tasks outside any), the drawn row it stands before. */

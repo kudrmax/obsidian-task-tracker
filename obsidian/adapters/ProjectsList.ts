@@ -63,7 +63,7 @@ export class ProjectsList {
 			header: section.header,
 			rows: section.rows.map((row) => ({ item: { id: this.ids[at++], key: row.item.key }, level: row.level })),
 		}));
-		return new ListCards({ groups }, without);
+		return new ListCards({ parts: true, groups }, without);
 	}
 
 	/** What the quick entry reads of the list (`projectsEntryLook`), its cards known by the engine's ids. */

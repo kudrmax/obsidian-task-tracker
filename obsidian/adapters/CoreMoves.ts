@@ -15,7 +15,7 @@ type CoreMove =
 	| { readonly kind: "home" };
 
 /** A card and its place, as one key. */
-const readyKey = (id: string, to: Destination): string => JSON.stringify([id, to.before, to.depth ?? null, to.section ?? null]);
+const readyKey = (id: string, to: Destination): string => JSON.stringify([id, to.before, to.depth ?? null, to.section ?? null, to.along ?? []]);
 
 /**
  * The screen's port for what the finger carries (`DragPort`): a card's or a stack's place previewed, refused or taken and
@@ -160,14 +160,14 @@ export class CoreMoves implements DragPort {
 		return place === "home" ? { kind: "home" } : { kind: "drop", tasks, to: { kind: "place", column, place }, day };
 	}
 
-	/** A card of By project let go at `to` (F235, F236): its row's drop at the gap the core's nesting finds; home where it was lifted; none for a part that is gone. */
+	/** A card of By project let go at `to` (F235, F236), the picked ones carried along with it: their rows' drops at the gap the core's nesting finds; home where it was lifted; none for a part that is gone. */
 	private projectsMove(id: string, to: Destination): CoreMove | null {
 		const list = this.screen.projectsList();
 		const row = list?.rowOf(id);
 		if (!list || !row) return null;
 		const place = list.cards(id).dropOf(to);
 		if (place === null) return null;
-		return place === "home" ? { kind: "home" } : { kind: "projects", cards: [row.drop], place };
+		return place === "home" ? { kind: "home" } : { kind: "projects", cards: [row.drop, ...(to.along ?? []).flatMap((other) => list.rowOf(other)?.drop ?? [])], place };
 	}
 
 	/** The picked tasks carried along with another (F149), each from where it stands. */
