@@ -250,11 +250,14 @@ export class TaskRules {
 		return entry?.raw === key.raw ? entry : undefined;
 	}
 
-	/** A section the UI names must still be in the file, as a task must. */
-	groupOf(doc: TaskDocument, list: GroupedList, group: GroupName): number {
-		const index = ops.groupIndex(doc, list, group);
-		if (index < 0) throw new StaleTaskError();
-		return index;
+	/**
+	 * The list whose section the UI names: `list`; for Soon's near part, the far one when only that has it, for a later
+	 * day's column shows the far part's tasks in their own sections. It must still be in the file, as a task must.
+	 */
+	listOfGroup(doc: TaskDocument, list: GroupedList, group: GroupName): GroupedList {
+		const found = (list === "soonNear" && doc.soonSplit() ? ([list, "soonFar"] as const) : [list]).find((part) => ops.groupIndex(doc, part, group) >= 0);
+		if (found === undefined) throw new StaleTaskError();
+		return found;
 	}
 
 	/**
@@ -264,12 +267,12 @@ export class TaskRules {
 	 */
 	realPlace(doc: TaskDocument, at: { readonly list: GroupedList; readonly group: GroupName; readonly before: TaskKey | null; readonly date?: LocalDate | null }, today: LocalDate, boundary: DayBoundary, shows: (entry: TaskEntry) => boolean = () => true): { readonly group: GroupName; readonly before: TaskEntry | null } {
 		if (at.group !== DECIDE_LATER_GROUP) {
-			this.groupOf(doc, at.list, at.group);
+			this.listOfGroup(doc, at.list, at.group);
 			const before = at.before ? this.entryOf(doc, at.before) : null;
 			return { group: at.group, before: before?.task.decideLater === null ? before : null };
 		}
 		const column = columnOfPlace({ kind: "list", list: at.list, group: null, before: null, ...(at.date && { date: at.date }) }, today);
-		const groups = columnGroups(doc, column, today, boundary).filter((g) => g.entries.length === 0 || g.entries.some(shows));
+		const groups = columnGroups(doc, column, today, boundary).filter((g) => g.index >= 0 && (g.entries.length === 0 || g.entries.some(shows)));
 		return { group: groups[groups.length - 1]?.name ?? null, before: null };
 	}
 
@@ -642,9 +645,9 @@ export class TaskRules {
 		if (group === DECIDE_LATER_GROUP) return null;
 		const place = asked !== "end" && asked.before === DECIDE_LATER_GROUP ? "end" : asked;
 		return (doc) => {
-			this.groupOf(doc, list, group);
-			if (place !== "end") this.groupOf(doc, list, place.before);
-			return ops.moveGroupTo(doc, list, group, place);
+			const own = this.listOfGroup(doc, list, group);
+			if (place !== "end" && ops.groupIndex(doc, own, place.before) < 0) throw new StaleTaskError();
+			return ops.moveGroupTo(doc, own, group, place);
 		};
 	}
 
@@ -652,8 +655,7 @@ export class TaskRules {
 	renameGroup(list: GroupedList, group: string, name: string): Operation | null {
 		if (blankName(name) || name.trim() === group || group === DECIDE_LATER_GROUP) return null;
 		return (doc, _today, settings) => {
-			this.groupOf(doc, list, group);
-			return ops.renameGroup(doc, list, group, name, settings.groups.ungrouped);
+			return ops.renameGroup(doc, this.listOfGroup(doc, list, group), group, name, settings.groups.ungrouped);
 		};
 	}
 
@@ -661,8 +663,7 @@ export class TaskRules {
 	removeGroup(list: GroupedList, group: string): Operation | null {
 		if (group === DECIDE_LATER_GROUP) return null;
 		return (doc) => {
-			this.groupOf(doc, list, group);
-			return ops.removeGroup(doc, list, group);
+			return ops.removeGroup(doc, this.listOfGroup(doc, list, group), group);
 		};
 	}
 

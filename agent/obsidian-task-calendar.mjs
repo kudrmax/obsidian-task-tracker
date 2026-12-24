@@ -2563,7 +2563,9 @@ function columnGroups(doc, column, today, boundary = DayBoundary.MIDNIGHT) {
   const groups = doc.groups(list);
   const ungrouped = ungroupedIndex(groups);
   const others = shown3.filter((e) => e.section !== list);
-  return groups.map((g) => ({ list, index: g.index, name: g.name, entries: [...g.index === ungrouped ? others : [], ...shown3.filter((e) => e.section === list && g.entries.includes(e))] })).filter((g, i) => g.entries.length > 0 || groups[i].heading && g.name !== null && groups[i].entries.length === 0);
+  const own = groups.map((g) => ({ list, index: g.index, name: g.name, entries: [...others.filter((e) => g.index === ungrouped ? e.group === null : e.group === g.name), ...shown3.filter((e) => e.section === list && g.entries.includes(e))] })).filter((g, i) => g.entries.length > 0 || groups[i].heading && g.name !== null && groups[i].entries.length === 0);
+  const lacked = [...new Set(others.map((e) => e.group))].filter((name) => name !== null && !groups.some((g) => g.name === name));
+  return [...own, ...lacked.map((name) => ({ list, index: -1, name, entries: others.filter((e) => e.group === name) }))];
 }
 
 // core/domain/NextStep.ts
@@ -2987,7 +2989,7 @@ function staysFar(doc, entry, list, today, date) {
 function intoGroup(doc, entry, list, group, before, today, date = null) {
   if (before !== null && entry.path.length === 0 && before.section === entry.section && before.index === entry.index) return doc;
   if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
-  const entered = patch(doc, entry, enteringList(list, today, date));
+  const entered = patch(withGroup(doc, list, group), entry, enteringList(list, today, date));
   return entered.moveEntry(sameEntryIn(entered, entry), list, positionIn(entered, list, group, before));
 }
 function reorder(doc, entry, group, before) {
@@ -2995,6 +2997,9 @@ function reorder(doc, entry, group, before) {
   const list = entry.section;
   if (list === "done") return doc;
   return doc.moveEntry(entry, list, positionIn(doc, list, group, before));
+}
+function withGroup(doc, list, group) {
+  return group === null || groupIndex(doc, list, group) >= 0 ? doc : doc.addGroup(list, group, doc.groups(list).length);
 }
 function positionIn(doc, list, group, before) {
   if (before !== null && before.section === list) return before.index;
@@ -3019,7 +3024,8 @@ function createInPlace(doc, typedText, place, today, boundary, repeat, labels = 
       const { list, before } = place;
       const dueDate = list === "now" ? place.date ?? today : enteringList(list, today, place.date).dueDate;
       const task = withRepeat(newTask(text, { dueDate, ...marks, projects }), repeat, today, boundary);
-      return doc.insert(list, positionIn(doc, list, place.group, before), task);
+      const opened = withGroup(doc, list, place.group);
+      return opened.insert(list, positionIn(opened, list, place.group, before), task);
     }
   }
 }
@@ -3043,7 +3049,8 @@ function createSection(doc, column, group, before, name, groups, today, boundary
   if (at < 0) throw new Error(`Not a task the column shows in its group: ${before.raw}`);
   const below = shown3.slice(at);
   const own = below.filter((e) => e.section === list);
-  const index = groupIndex(doc, list, group);
+  const found = groupIndex(doc, list, group);
+  const index = found >= 0 ? found : doc.groups(list).length - 1;
   const twin = groupIndex(doc, list, trimmed) >= 0;
   if (twin && below.length === 0) return doc;
   let split3 = doc.splitGroup(list, index, trimmed, own);
@@ -11516,11 +11523,14 @@ var TaskRules = class {
     const entry = doc.find(key.section, key.index, key.path);
     return entry?.raw === key.raw ? entry : void 0;
   }
-  /** A section the UI names must still be in the file, as a task must. */
-  groupOf(doc, list, group) {
-    const index = groupIndex(doc, list, group);
-    if (index < 0) throw new StaleTaskError();
-    return index;
+  /**
+   * The list whose section the UI names: `list`; for Soon's near part, the far one when only that has it, for a later
+   * day's column shows the far part's tasks in their own sections. It must still be in the file, as a task must.
+   */
+  listOfGroup(doc, list, group) {
+    const found = (list === "soonNear" && doc.soonSplit() ? [list, "soonFar"] : [list]).find((part2) => groupIndex(doc, part2, group) >= 0);
+    if (found === void 0) throw new StaleTaskError();
+    return found;
   }
   /**
    * Where a place in a section of `list` really is, the section still in the file: Decide later takes nothing, so what is
@@ -11529,12 +11539,12 @@ var TaskRules = class {
    */
   realPlace(doc, at, today, boundary, shows = () => true) {
     if (at.group !== DECIDE_LATER_GROUP) {
-      this.groupOf(doc, at.list, at.group);
+      this.listOfGroup(doc, at.list, at.group);
       const before = at.before ? this.entryOf(doc, at.before) : null;
       return { group: at.group, before: before?.task.decideLater === null ? before : null };
     }
     const column = columnOfPlace({ kind: "list", list: at.list, group: null, before: null, ...at.date && { date: at.date } }, today);
-    const groups = columnGroups(doc, column, today, boundary).filter((g) => g.entries.length === 0 || g.entries.some(shows));
+    const groups = columnGroups(doc, column, today, boundary).filter((g) => g.index >= 0 && (g.entries.length === 0 || g.entries.some(shows)));
     return { group: groups[groups.length - 1]?.name ?? null, before: null };
   }
   /** Section `name` of the task's list, null outside any; a task of Soon keeps its due date. A task of Done goes nowhere, nor one already there: a task in Decide later is in no section yet, No section too. Nothing is put in Decide later by its name. */
@@ -11850,25 +11860,23 @@ var TaskRules = class {
     if (group === DECIDE_LATER_GROUP) return null;
     const place = asked !== "end" && asked.before === DECIDE_LATER_GROUP ? "end" : asked;
     return (doc) => {
-      this.groupOf(doc, list, group);
-      if (place !== "end") this.groupOf(doc, list, place.before);
-      return moveGroupTo(doc, list, group, place);
+      const own = this.listOfGroup(doc, list, group);
+      if (place !== "end" && groupIndex(doc, own, place.before) < 0) throw new StaleTaskError();
+      return moveGroupTo(doc, own, group, place);
     };
   }
   /** Null for a blank name, the section's own, or Decide later's section: nothing to write. */
   renameGroup(list, group, name) {
     if (blankName(name) || name.trim() === group || group === DECIDE_LATER_GROUP) return null;
     return (doc, _today, settings) => {
-      this.groupOf(doc, list, group);
-      return renameGroup(doc, list, group, name, settings.groups.ungrouped);
+      return renameGroup(doc, this.listOfGroup(doc, list, group), group, name, settings.groups.ungrouped);
     };
   }
   /** Null for Decide later, which is no section of the file. */
   removeGroup(list, group) {
     if (group === DECIDE_LATER_GROUP) return null;
     return (doc) => {
-      this.groupOf(doc, list, group);
-      return removeGroup(doc, list, group);
+      return removeGroup(doc, this.listOfGroup(doc, list, group), group);
     };
   }
   /**
