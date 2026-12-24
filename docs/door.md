@@ -716,8 +716,10 @@ Added, nothing renamed or removed:
   nothing), and in the same call the part's `###` heading under `## Soon` is renamed in `tasks` (no step of undo), so its
   tasks stay in it. The answer carries both `settings` and `tasks`.
 - `settings.refusedSectionName(key, name)` → `{ reason: "blank" | "taken", by, words }` or null: a name `setSection`
-  refuses, writing nothing (no `settings`, no `tasks` in its answer): a part's blank name, or the name of another list or part already,
-  trimmed and case aside, for `##` lists and parts alike. `settings.refusedSectionName("soonNear", "this month")` →
+  refuses, writing nothing (no `settings`, no `tasks` in its answer): a blank name, or the name of another list or part already,
+  trimmed and case aside, for `##` lists and parts alike; for a `##` list `Projects` too (`by` null). `settings.setSection` renames a
+  `##` list's heading in `tasks` as a part's (not when the file has a `##` of the new name), `settings.setUngrouped` the
+  `####` headings of No section. `settings.refusedSectionName("soonNear", "this month")` →
   `{ reason: "taken", by: "soonFar", words: "This month already names a list" }`; the tab shows `words`.
 - The file: sections are `####` in every list (they were `###`); split, the parts are `###` under `## Soon`, a missing one
   written at Soon's end, the near part first; the tasks above both parts' headings belong to the near part and the rules

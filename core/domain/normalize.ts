@@ -136,14 +136,14 @@ function misplacedOutOfGroups(doc: TaskDocument, today: LocalDate): TaskDocument
 	return doc;
 }
 
-/** Rule 6: a second section of the same name, or a second No section heading, joins the end of the first. */
+/** Rule 6: a second section of the same name, or a second No section heading, joins the end of the first; not across the part headings a whole Soon keeps. */
 function mergeDuplicates(doc: TaskDocument): TaskDocument {
 	for (const section of GROUPED_LISTS) {
 		for (;;) {
 			const groups = doc.groups(section);
-			const twin = groups.find((g, i) => i > 0 && groups.some((o) => o.index > 0 && o.index < i && o.name === g.name));
+			const twin = groups.find((g, i) => i > 0 && groups.some((o) => o.index > 0 && o.index < i && o.name === g.name && doc.samePart(section, o.index, i)));
 			if (!twin) break;
-			const first = groups.find((o) => o.index > 0 && o.name === twin.name)!;
+			const first = groups.find((o) => o.index > 0 && o.name === twin.name && doc.samePart(section, o.index, twin.index))!;
 			doc = doc.mergeGroup(section, twin.index, first.index, "end");
 		}
 	}
@@ -166,7 +166,7 @@ function dropEmptyUngroupedHeading(doc: TaskDocument): TaskDocument {
 function placeUngrouped(doc: TaskDocument): TaskDocument {
 	for (const section of GROUPED_LISTS) {
 		const u = ungroupedIndex(doc.groups(section));
-		if (u === 0) continue;
+		if (u === 0 || !doc.samePart(section, 0, u)) continue;
 		if (doc.groups(section)[0].entries.length > 0) doc = doc.mergeGroup(section, 0, u, "start");
 		if (u === 1 && doc.groups(section)[0].entries.length === 0) doc = doc.mergeGroup(section, 1, 0, "end");
 	}

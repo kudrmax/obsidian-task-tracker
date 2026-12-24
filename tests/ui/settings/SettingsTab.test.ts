@@ -226,11 +226,11 @@ describe("the settings tab: the tasks file", () => {
 		await writes(() => type(input("File path"), ""), { tasksFile: "" });
 	});
 
-	it("writes a section's name once typed (Enter or leaving the field), empty too, keeping the other names", async () => {
+	it("writes a section's name once typed (Enter or leaving the field), trimmed, never empty, keeping the other names", async () => {
 		page("Tasks file");
 		await rejects(() => type(input("Now"), " Today "));
-		await writes(() => type(input("Now"), " Today ", "change"), { sections: { ...START.sections, now: " Today " } });
-		await writes(() => type(input("Done"), "", "change"), { sections: { ...START.sections, now: " Today ", done: "" } });
+		await rejects(() => type(input("Done"), "", "change"));
+		await writes(() => type(input("Now"), " Today ", "change"), { sections: { ...START.sections, now: "Today" } });
 		for (const [label, key] of [["Inbox", "inbox"], ["Soon", "soon"], ["Backlog", "backlog"]] as const) {
 			await open();
 			page("Tasks file");
@@ -483,9 +483,10 @@ describe("the settings tab: the sections", () => {
 		expect(presetRows().map((row) => row.querySelector<HTMLInputElement>(".tc-preset-name")!.value)).toEqual(["Afternoon", "Evening", "Morning"]);
 	});
 
-	it("writes No section's name, a blank one as the default", async () => {
-		await writes(() => type(input("No section"), " Loose "), { groups: { ...START.groups, ungrouped: "Loose" } });
-		await writes(() => type(input("No section"), "   "), { groups: { ...START.groups, ungrouped: "No section" } });
+	it("writes No section's name once typed, never at each key, a blank one as the default", async () => {
+		await rejects(() => type(input("No section"), " Loose "));
+		await writes(() => type(input("No section"), " Loose ", "change"), { groups: { ...START.groups, ungrouped: "Loose" } });
+		await writes(() => type(input("No section"), "   ", "change"), { groups: { ...START.groups, ungrouped: "No section" } });
 	});
 });
 

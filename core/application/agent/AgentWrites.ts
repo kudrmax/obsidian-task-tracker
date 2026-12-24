@@ -83,7 +83,7 @@ const JOURNAL_SHOWN = 10;
 
 const STATUS: Readonly<Record<string, TaskStatus>> = { open: "todo", "in-progress": "inProgress", done: "done", "wont-do": "cancelled" };
 
-const FIELDS: readonly WireField[] = ["title", "status", "place", "date", "due", "time", "section", "part", "labels", "projects", "repeat", "decideLater", "description", "subtasks", "collapsed", "nextStep"];
+const FIELDS: readonly Exclude<WireField, "parent">[] = ["title", "status", "place", "date", "due", "time", "section", "part", "labels", "projects", "repeat", "decideLater", "description", "subtasks", "collapsed", "nextStep"];
 
 /** Why the core's `TaskItem.can` (or the task's state) refuses a step, by what refuses it. */
 const NOT_ALLOWED = {
@@ -132,7 +132,8 @@ const REPEAT_FORMS = "repeat takes a rule in the product's words: every day, eve
 
 const NOTHING = {
 	same: "nothing to write: the task already is so",
-	moved: "only the task's line moved in the file: nothing on the screen changed",
+	moved: "only the task's line moved: its place and its fields are the same, its order in the list may differ",
+	reordered: "the step stands elsewhere among its task's steps",
 };
 
 /** A task named by a step: by its id for this run, found again after every write. */
@@ -407,15 +408,17 @@ export class AgentWrites {
 		const parent = step.do === "nest" ? await this.itemOf({ id: idOf(step.under, named.under)! }) : null;
 		const note = parent !== null ? await this.nest(item, parent, idOf(step.before, named.before)) : step.do === "lift" ? await this.lift(step, item) : await this.write(step, item);
 		const after = await this.wired(id);
-		const changed = changedFields(before, after);
-		const moved = changed.length === 0 && (await this.s.text()) !== was;
-		const nested = parent !== null && changed.length > 0 ? this.s.drops.nestEffects(item, parent) : undefined;
+		const wrote = (await this.s.text()) !== was;
+		const reparented = wrote && (step.do === "lift" || (parent !== null && !parent.allSubtasks.some((sub) => sub.id === id)));
+		const changed: WireField[] = [...changedFields(before, after), ...(reparented ? (["parent"] as const) : [])];
+		const moved = changed.length === 0 && wrote;
+		const nested = parent !== null && wrote ? this.s.drops.nestEffects(item, parent) : undefined;
 		const effects: StepEffects | undefined = id === asked ? nested : { wholeTask: item.title };
 		const answer: WireStepAnswer = {
 			do: step.do,
 			task: after?.ref ?? before.ref,
 			changed,
-			...(changed.length === 0 && { note: moved ? NOTHING.moved : (note ?? NOTHING.same) }),
+			...(changed.length === 0 && { note: moved ? (parent !== null ? NOTHING.reordered : NOTHING.moved) : (note ?? NOTHING.same) }),
 			...(effects !== undefined && { effects }),
 			before,
 			after,

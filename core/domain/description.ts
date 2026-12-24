@@ -135,11 +135,11 @@ export function editedDescription(markdown: string | null, edit: DescriptionEdit
 			return changed(markdown, joined([...others.slice(0, at), ...own, ...others.slice(at)]));
 		}
 		case "point": {
-			const text = oneLine(edit.text);
-			if (text === "") return same();
+			const point = pointLines(edit.text);
+			if (point.length === 0) return same();
 			const last = blocks.map((b) => b.kind).lastIndexOf("own");
 			const at = last < 0 ? 0 : last + 1;
-			return joined([...blocks.slice(0, at), { lines: [`- ${text}`], kind: "own" }, ...blocks.slice(at)]);
+			return joined([...blocks.slice(0, at), { lines: point, kind: "own" }, ...blocks.slice(at)]);
 		}
 		case "context": {
 			const line = contextLine(edit.text);
@@ -153,6 +153,12 @@ export function editedDescription(markdown: string | null, edit: DescriptionEdit
 			return changed(markdown, joined(next));
 		}
 	}
+}
+
+/** A text as one point: its first line the point's own, the lines after it (a block of code, a list) inside it as typed, blank ones left out. */
+function pointLines(text: string): readonly string[] {
+	const [first, ...rest] = text.trim().split(/\r?\n/).filter((line) => line.trim() !== "");
+	return first === undefined ? [] : [`- ${oneLine(first)}`, ...rest.map((line) => `  ${line.trimEnd()}`)];
 }
 
 /** The markdown as it was when the edit left every line as it stood. */

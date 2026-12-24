@@ -12,7 +12,7 @@ import type { GroupedList } from "../domain/Lists";
 import { ENTRY_PLACES, listChoices, placeable } from "./placeChoices";
 import { type BulkActionId, type MenuContext, type MenuOf, menuActions, statusOf, TASK_MENU_GROUPS, writesOf, type TaskActionId, type TaskMenuActionId } from "./taskActions";
 import { type SectionOffer, sectionChoice } from "./sections";
-import { isUnder, keyId } from "./taskKeys";
+import { isUnder, keyId, samePlace } from "./taskKeys";
 
 /** The labels a task's card wears: its own, and a folded card's shown step's too (Max, issue #89). */
 function wears(item: TaskItem, name: string): boolean {
@@ -34,7 +34,8 @@ export function toggledLabels(items: readonly TaskItem[], name: string): readonl
 	const names = (item: TaskItem) => item.labels.map((label) => label.name);
 	const own = items.map((item) => ({ key: item.key, labels: on ? names(item).filter((n) => n !== name) : wears(item, name) ? names(item) : [...names(item), name] }));
 	const steps = on ? items.flatMap((item) => (item.card.step && names(item.card.step).includes(name) ? [{ key: item.card.step.key, labels: names(item.card.step).filter((n) => n !== name) }] : [])) : [];
-	return [...own, ...steps];
+	/** A shown step picked too, or shown by two folded cards, is written once. */
+	return [...own, ...steps].filter((step, i, all) => i < own.length || !all.slice(0, i).some((other) => samePlace(other.key, step.key)));
 }
 
 const MOVE_ORDER: readonly QuickMoveId[] = ["today", "tomorrow", "pick"];

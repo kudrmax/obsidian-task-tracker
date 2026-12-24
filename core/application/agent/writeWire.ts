@@ -50,7 +50,7 @@ export interface PackRun {
 }
 
 /** The wire fields a step's `changed` names. */
-export type WireField = "title" | "status" | "place" | "date" | "due" | "time" | "section" | "part" | "labels" | "projects" | "repeat" | "decideLater" | "description" | "subtasks" | "collapsed" | "nextStep";
+export type WireField = "title" | "status" | "place" | "date" | "due" | "time" | "section" | "part" | "labels" | "projects" | "repeat" | "decideLater" | "description" | "subtasks" | "collapsed" | "nextStep" | "parent";
 
 /**
  * What a step's write did that its own words do not say. `nest`: `NestEffects`. `repeat` and `decide-later` named a step:
@@ -60,7 +60,7 @@ export interface StepEffects extends NestEffects {
 	readonly wholeTask?: string;
 }
 
-/** One step as written: the task before and after (`after` with its fresh ref; none before an `add`), and what changed. */
+/** One step as written: the task before and after (`after` with its fresh ref; none before an `add`), and what changed (`parent`: `nest` or `lift` put it under another task or took it out of its own). */
 export interface WireStepAnswer {
 	readonly do: WriteCommand;
 	readonly task: string;

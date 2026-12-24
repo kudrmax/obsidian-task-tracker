@@ -63,7 +63,8 @@ Every task has `place`: where Max sees it, never where the file stores it.
   real moment of a slot.
 - A day is `list` + `timeline` (tasks on a time); no task is in both. `events` are meetings, read only. A task due one
   day and on another day's timeline shows on both days.
-- A past day has no tasks (`past: true`): the file keeps no completion dates. Don't conclude Max did nothing.
+- A past day shows no tasks (`past: true`), whatever was done on it: don't conclude Max did nothing. What he closed, and
+  on which day, is `done --since <day>`.
 - `calendars.alert` not `none`: some calendar is old or broken; an empty day then means «unknown», not «free».
 - A folded task (`collapsed`) shows Max only `nextStep` on its card; its `subtasks` are the whole plan, the step marked
   `next: true`. Talk about the next step first.
@@ -103,7 +104,8 @@ where and how the plugin would put it. `help` has every option.
 - Read first, then write with the refs of that read. `staleTask` means the task changed since: read again, never guess.
 - `--dry-run` on any write answers the same and writes nothing: run a pack Max hasn't seen this way first.
 - `describe` and `trace --stopped` replace text: pass `--desc` with the `descHash` of your last read.
-- A write answers `changed`, `before`, `after` per task: tell Max from that, in one line, what changed.
+- A write answers `changed`, `before`, `after` per task: tell Max from that, in one line, what changed (`parent` in
+  `changed`: the task went under another one, or came out of it).
 - A pack is written whole or not at all; an error names its `item` and `step`. `--skip-stale` skips the items whose task
   changed and writes the rest.
 - Every write answers `pack`. «Отмени» → `undo` with the pack id this conversation was given; someone else's only after

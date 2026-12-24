@@ -1,6 +1,6 @@
 ---
 name: task-conflicts
-description: Resolves the conflict copies Obsidian Sync leaves beside Max's tasks file («TODOs Tasks (Conflicted copy iphone  202611301401).md»), with the read-only program obsidian-task-calendar's `conflicts` command. Use when Max says «разбери конфликты», «конфликты в задачах», «conflicted copy», or asks what the conflict copies are. Applies the obvious changes itself, asks Max about the rest in one numbered table, and moves resolved copies to Obsidian's trash.
+description: Resolves the conflict copies Obsidian Sync leaves beside Max's tasks file («TODOs Tasks (Conflicted copy iphone  202611301401).md»), with the read-only program obsidian-task-calendar's `conflicts` command. Use when Max says «разбери конфликты», «конфликты в задачах», «conflicted copy», or asks what the conflict copies are. Applies the obvious changes itself, asks Max about the rest in one numbered table, and moves resolved copies to the macOS Trash.
 ---
 
 # Conflict copies of the tasks file
@@ -39,13 +39,17 @@ had then («13 ноября в 18:00»), not today.
 ## How to resolve
 
 1. Run `conflicts`. No copies: tell Max there are none and stop.
-2. Every copy with `stale: true`: move it to Obsidian's trash (`.trash/` at the vault's root, keep its name; never
-   delete it). No question.
-3. `apply`: make each change in the tasks file by the recipes of `agents.md` («Как править») in the skill `obsidian-task-calendar`'s folder, using
-   `now`'s `ref` and `task <ref>`'s `stored` to find the task's line:
-   - `done`: `[ ]` to `[x]` (`wontDo`: `[-]`); `reopened`: back to `[ ]`.
-   - `moved`: the date, time or place `copy` has, by the recipe for that move.
-   - `added`: put `lines` as they are where `copy`'s `place` says, by the recipe for a new task there.
+2. Every copy with `stale: true`: to the macOS Trash (`trash "<file>"`), no question. Never `rm`, never a trash folder in
+   the vault. Where there is no `trash` command (not a Mac), leave the copy where it is and tell Max at the end.
+3. `apply`: make each change. What the program can write, it writes, by `now`'s `ref`:
+   - `done`: `status <ref> done` (`copy` has `wontDo`: `wont-do`); `reopened`: `status <ref> open`.
+   - `moved`: the place, day or time `copy` has: `move <ref> <place>` (`--section` when `copy` has one), `time <ref> <time>
+     --day <day>`, `time <ref> none`, `undate <ref>`. A day already past is today, without its time.
+
+   The rest puts the copy's own lines into the file as they are, which the program can't: only for these edit the tasks
+   file by hand, by `agents.md` («Правка руками») in the skill `obsidian-task-calendar`'s folder, finding the line by
+   `task <ref>`'s `stored`:
+   - `added`: put `lines` where `copy`'s `place` says, by the recipe for a new task there.
    - `removed`: take the task's line and everything under it out of the file.
    - `edited`, `subtasks`: replace the task's lines with `lines`.
 4. `ask`: ask Max **all the questions at once, in one table**, in Russian, so he answers by numbers in one line
@@ -76,7 +80,7 @@ had then («13 ноября в 18:00»), not today.
    Make what Max chose; «а» changes nothing.
 5. Before each write, run `conflicts` again: the file may have changed meanwhile (Max works on it). Work from the fresh
    answer. A change you made drops out of it; a question Max answered «а» stays in it: don't ask it again.
-6. When nothing is left of a copy (`apply` and `ask` both done, or both empty): move it to the trash.
+6. When nothing is left of a copy (`apply` and `ask` both done, or both empty): move it to the macOS Trash (as in 2).
 7. At the end, tell Max briefly what was applied by itself, what he decided, and how many copies went to the trash.
 
 Never move to the trash a copy with an open question. Never change the tasks file for a `stale` copy. Never edit a

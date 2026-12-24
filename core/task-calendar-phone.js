@@ -271,11 +271,11 @@
         return changed(markdown, joined([...others.slice(0, at), ...own, ...others.slice(at)]));
       }
       case "point": {
-        const text = oneLine2(edit.text);
-        if (text === "") return same();
+        const point = pointLines(edit.text);
+        if (point.length === 0) return same();
         const last = blocks.map((b) => b.kind).lastIndexOf("own");
         const at = last < 0 ? 0 : last + 1;
-        return joined([...blocks.slice(0, at), { lines: [`- ${text}`], kind: "own" }, ...blocks.slice(at)]);
+        return joined([...blocks.slice(0, at), { lines: point, kind: "own" }, ...blocks.slice(at)]);
       }
       case "context": {
         const line = contextLine(edit.text);
@@ -289,6 +289,10 @@
         return changed(markdown, joined(next));
       }
     }
+  }
+  function pointLines(text) {
+    const [first, ...rest] = text.trim().split(/\r?\n/).filter((line) => line.trim() !== "");
+    return first === void 0 ? [] : [`- ${oneLine2(first)}`, ...rest.map((line) => `  ${line.trimEnd()}`)];
   }
   function changed(markdown, edited) {
     return joined(blocksOf(markdown)) === edited ? markdown : edited;
@@ -1470,6 +1474,33 @@
       }
       return this;
     }
+    /**
+     * The first `## from` written `## to`, keeping who the line is: a list renamed in the settings, its tasks staying under
+     * it. This very document without such a heading, for the same name, or when the file has a `## to` already.
+     */
+    renamedList(from, to) {
+      const named = (name) => this.lines.findIndex((line2) => SECTION_HEADING_RE.exec(line2)?.[1] === name);
+      const line = named(from);
+      if (line < 0 || named(to) >= 0) return this;
+      return this.withRows(this.splice(line, 1, [{ line: `## ${to}`, tag: this.rows[line].tag }]));
+    }
+    /** Every heading over the tasks outside any section written `#### to`: its name changed in the settings. */
+    renamedUngrouped(to) {
+      if (to === this.ungroupedName()) return this;
+      const headings = new Set([...this.blockLists.values()].flat().flatMap((block) => block.name === null && block.headingLine !== null ? [block.headingLine] : []));
+      if (headings.size === 0) return this;
+      return this.withRows(this.rows.map((row, i) => headings.has(i) ? { line: `#### ${to}`, tag: row.tag } : row));
+    }
+    /**
+     * Whether two groups of a list lie in the same part of it: always, but in a whole Soon that keeps the part headings as
+     * text, where a heading between the two parts them.
+     */
+    samePart(section, a, b) {
+      const parts = section === "soon" ? this.names.partText ?? [] : [];
+      if (parts.length === 0 || a === b) return true;
+      const start = (index) => this.blockOf(section, index).start;
+      return !this.lines.slice(Math.min(start(a), start(b)), Math.max(start(a), start(b))).some((line) => parts.includes(PART_HEADING_RE.exec(line)?.[1] ?? ""));
+    }
     /** Every tag of the label `from` written as `to`, in task lines and their notes alike. */
     renamedLabel(from, to) {
       const tag = this.markers.labelTag ?? "";
@@ -2571,7 +2602,7 @@
     let split2 = doc.splitGroup(list, index, trimmed, own);
     if (twin) split2 = split2.mergeGroup(list, index + 1, split2.groups(list).findIndex((g) => g.index > 0 && g.index !== index + 1 && g.name === trimmed), "end");
     const date = column.kind === "day" ? column.date : null;
-    return below.filter((e) => e.section !== list && !staysFar(doc, e, list, today, date)).reduce((current, entry) => {
+    return below.filter((e) => e.section !== list && e.task.slot === null && !staysFar(doc, e, list, today, date)).reduce((current, entry) => {
       const target = current.groups(list)[groupIndex(current, list, trimmed)].entries;
       const first = own.length > 0 ? target[target.length - own.length] : null;
       return moveToGroup(current, current.byId(entry.id), list, trimmed, first, today, date);
@@ -2732,9 +2763,9 @@
     for (const section of GROUPED_LISTS) {
       for (; ; ) {
         const groups = doc.groups(section);
-        const twin = groups.find((g, i) => i > 0 && groups.some((o) => o.index > 0 && o.index < i && o.name === g.name));
+        const twin = groups.find((g, i) => i > 0 && groups.some((o) => o.index > 0 && o.index < i && o.name === g.name && doc.samePart(section, o.index, i)));
         if (!twin) break;
-        const first = groups.find((o) => o.index > 0 && o.name === twin.name);
+        const first = groups.find((o) => o.index > 0 && o.name === twin.name && doc.samePart(section, o.index, twin.index));
         doc = doc.mergeGroup(section, twin.index, first.index, "end");
       }
     }
@@ -2753,7 +2784,7 @@
   function placeUngrouped(doc) {
     for (const section of GROUPED_LISTS) {
       const u = ungroupedIndex(doc.groups(section));
-      if (u === 0) continue;
+      if (u === 0 || !doc.samePart(section, 0, u)) continue;
       if (doc.groups(section)[0].entries.length > 0) doc = doc.mergeGroup(section, 0, u, "start");
       if (u === 1 && doc.groups(section)[0].entries.length === 0) doc = doc.mergeGroup(section, 1, 0, "end");
     }
@@ -2823,7 +2854,7 @@
     return {
       ...DEFAULT_SETTINGS,
       ...s,
-      sections: { ...DEFAULT_SETTINGS.sections, ...s.sections ?? {} },
+      sections: sectionsOf(s.sections),
       google: { ...DEFAULT_SETTINGS.google, ...s.google ?? {} },
       groups: { ...DEFAULT_SETTINGS.groups, ...s.groups ?? {} },
       soonSplit: s.soonSplit === true,
@@ -2835,6 +2866,10 @@
       zoomLevels: zoomLevelsOf(saved),
       assistant: assistantOf(s.assistant)
     };
+  }
+  function sectionsOf(saved) {
+    const names = Object.entries({ ...DEFAULT_SETTINGS.sections, ...saved ?? {} });
+    return Object.fromEntries(names.map(([key, name]) => [key, typeof name === "string" ? name.trim() : name]));
   }
   function assistantOf(saved) {
     const fallback = DEFAULT_SETTINGS.assistant;
@@ -2904,7 +2939,7 @@
   }
   function parseText(text, settings) {
     const s = settings.sections;
-    const parts = settings.soonSplit ? { soonFar: s.soonFar, soonNear: s.soonNear } : {};
+    const parts = settings.soonSplit ? { soonFar: s.soonFar, soonNear: s.soonNear } : { partText: [s.soonFar, s.soonNear] };
     return TaskDocument.parse(
       text,
       { inbox: s.inbox, backlog: s.backlog, now: s.now, soon: s.soon, done: s.done, ungrouped: settings.groups.ungrouped, ...parts },
@@ -4415,7 +4450,7 @@ ${key.title}`.toLowerCase();
     const fixed = input.node === void 0 ? null : nodeIn(input.node, tree);
     const selected2 = fixed ?? selectedNode(state, tree);
     const rows = treeRows(tree, state, selected2, statusOf3, (node) => input.doc !== null && nodeReorders(node, statusOf3), hasLooseOpen(input.doc));
-    const parts = input.doc ? sectionsOf(input, input.doc, selected2, statusOf3) : [];
+    const parts = input.doc ? sectionsOf2(input, input.doc, selected2, statusOf3) : [];
     const name = projectOfNode(selected2);
     const placed = name === null ? null : tree.find(name);
     return {
@@ -4592,7 +4627,7 @@ ${key.title}`.toLowerCase();
       canDrop: item.open
     };
   }
-  function sectionsOf(input, doc, selected2, statusOf3) {
+  function sectionsOf2(input, doc, selected2, statusOf3) {
     const name = projectOfNode(selected2);
     const placed = name === null ? null : input.tree.find(name);
     if (placed) return projectSections(input, doc, placed, statusOf3);
@@ -5577,7 +5612,7 @@ ${key.title}`.toLowerCase();
     const names = (item) => item.labels.map((label) => label.name);
     const own = items.map((item) => ({ key: item.key, labels: on ? names(item).filter((n) => n !== name) : wears(item, name) ? names(item) : [...names(item), name] }));
     const steps = on ? items.flatMap((item) => item.card.step && names(item.card.step).includes(name) ? [{ key: item.card.step.key, labels: names(item.card.step).filter((n) => n !== name) }] : []) : [];
-    return [...own, ...steps];
+    return [...own, ...steps].filter((step, i, all) => i < own.length || !all.slice(0, i).some((other) => samePlace2(other.key, step.key)));
   }
   var MOVE_ORDER = ["today", "tomorrow", "pick"];
   function quickMoves(item, today) {
@@ -7433,15 +7468,19 @@ ${key.title}`.toLowerCase();
   function sameName(name) {
     return name.trim().toLowerCase();
   }
+  function isPart(key) {
+    return key === "soonFar" || key === "soonNear";
+  }
   var NAME_WORDS = {
     blank: "A list needs a name",
+    projects: "Projects already names the list of projects",
     taken: (name) => `${name.trim()} already names a list`
   };
   var MARKER_ORDER = ["dueDateMarker", "slotMarker", "alarmSlotMarker", "liveSlotMarker", "silentSlotMarker", "repeatMarker", "collapsedMarker", "decideLaterMarker"];
   var DAY_START_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
   var DAY_START_CHOICES = DAY_START_HOURS.map((hour) => ({ hour, label: minutesToHHMM(hour * 60) }));
   var SettingsServiceImpl = class {
-    /** `file`: the tasks file, so a part or a label renamed keeps its tasks; none, the setting alone (a host that renames them itself). */
+    /** `file`: the tasks file, so a list, a part or a label renamed keeps its tasks; none, the setting alone (a host that renames them itself). */
     constructor(store, file = null) {
       this.store = store;
       this.file = file;
@@ -7495,18 +7534,18 @@ ${key.title}`.toLowerCase();
     }
     refusedSectionName(key, name) {
       const wanted = sameName(name);
-      if (wanted === "") return key === "soonFar" || key === "soonNear" ? { reason: "blank", by: null, words: NAME_WORDS.blank } : null;
+      if (wanted === "") return { reason: "blank", by: null, words: NAME_WORDS.blank };
+      if (!isPart(key) && wanted === sameName(PROJECTS_HEADING)) return { reason: "taken", by: null, words: NAME_WORDS.projects };
       const sections = this.settings.sections;
       const by = Object.keys(sections).find((other) => other !== key && sameName(sections[other]) === wanted);
       return by === void 0 ? null : { reason: "taken", by, words: NAME_WORDS.taken(sections[by]) };
     }
     async setSection(key, name) {
       if (this.refusedSectionName(key, name)) return;
-      if (key !== "soonFar" && key !== "soonNear") return this.store.update({ sections: { ...this.settings.sections, [key]: name } });
       const from = this.settings.sections[key];
       const to = name.trim();
-      if (to === "" || to === from) return;
-      const renamed = this.file?.renameSoonPart(from, to);
+      if (to === from) return;
+      const renamed = isPart(key) ? this.file?.renameSoonPart(from, to) : this.file?.renameList(from.trim(), to);
       if (renamed) await renamed;
       await this.store.update({ sections: { ...this.settings.sections, [key]: to } });
     }
@@ -7609,8 +7648,12 @@ ${key.title}`.toLowerCase();
     movePreset(from, to) {
       return this.savePresets(moved(this.presets, from, to));
     }
-    setUngrouped(name) {
-      return this.store.update(this.groups({ ungrouped: name.trim() || DEFAULT_SETTINGS.groups.ungrouped }));
+    async setUngrouped(name) {
+      const ungrouped = name.trim() || DEFAULT_SETTINGS.groups.ungrouped;
+      if (ungrouped === this.settings.groups.ungrouped) return;
+      const renamed = this.file?.renameUngrouped(ungrouped);
+      if (renamed) await renamed;
+      await this.store.update(this.groups({ ungrouped }));
     }
     setGoogleClientId(clientId) {
       return this.store.update(this.google({ clientId }));
@@ -7891,7 +7934,7 @@ ${key.title}`.toLowerCase();
 
   // core/application/TaskReads.ts
   var NO_PROJECT_SOURCE = { tree: () => ProjectTree.EMPTY, screen: () => ({}) };
-  function sectionsOf2(doc, list) {
+  function sectionsOf3(doc, list) {
     return doc.groups(list).filter((g) => g.heading || g.entries.length > 0).map((g) => ({ id: g.name === null || g.id === null ? NO_SECTION_ID : g.id, name: g.name, empty: g.name !== null && g.entries.length === 0 }));
   }
   var OPEN_ORDER = ["inbox", "backlog", "now", "soon", "soonFar", "soonNear"];
@@ -8166,7 +8209,7 @@ ${key.title}`.toLowerCase();
     /** Each list's sections; Soon's parts' only while it is split. */
     listSections({ doc }) {
       const lists = GROUPED_LISTS.filter((list) => doc.soonSplit() || list !== "soonFar" && list !== "soonNear");
-      return Object.fromEntries(lists.map((list) => [list, sectionsOf2(doc, list)]));
+      return Object.fromEntries(lists.map((list) => [list, sectionsOf3(doc, list)]));
     }
     /** The lists a search walks and the assistant reads: Soon's parts only while it is split. */
     searchOrder() {
@@ -9963,6 +10006,18 @@ ${key.title}`.toLowerCase();
     renameSoonPart(from, to) {
       if (this.text === null) return;
       const text = this.rules.change(this.text, (doc) => doc.renamedSoonPart(from, to)).text;
+      if (text !== this.text) this.setText(text, false);
+    }
+    /** A list's heading renamed with its name (`ListHeadings`), at once and no step: its tasks stay under it. */
+    renameList(from, to) {
+      if (this.text === null) return;
+      const text = this.rules.change(this.text, (doc) => doc.renamedList(from, to)).text;
+      if (text !== this.text) this.setText(text, false);
+    }
+    /** The headings of No section renamed with its name (`ListHeadings`), at once and no step. */
+    renameUngrouped(to) {
+      if (this.text === null) return;
+      const text = this.rules.change(this.text, (doc) => doc.renamedUngrouped(to)).text;
       if (text !== this.text) this.setText(text, false);
     }
     /** A label's tags renamed with its name (`LabelTagRenames`), at once and no step: its tasks keep the label. */

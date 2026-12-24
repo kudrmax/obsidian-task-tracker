@@ -181,7 +181,7 @@ const NO_LINE = "the task's line is not on disk yet (today's tidy or a repeat's 
 
 const PENDING_NOTE = "This line is not in the file yet: Obsidian writes it when it opens the file today (the day's tidy). Read again after that before editing.";
 
-const PAST_NOTE = "A past day keeps no tasks: what wasn't done moved to today, and the file keeps no date of completion. Its meetings stay.";
+const PAST_NOTE = "A past day keeps no tasks: what wasn't done moved to today, and what was closed lies in Done with its day (done --since). Its meetings stay.";
 
 /** What each option of the assistant's buttons means for a task carrying the label chosen there. */
 const ASSISTANT_LABEL_MEANING: Readonly<Record<string, string>> = {
@@ -961,7 +961,7 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{
 		command: "start [--done]",
 		answers:
-			"the opening read of a conversation in one answer, fast (no git): date and now (the plugin's day and the moment), today (as today --brief), all (as all --brief), near: dates (today, tomorrow, the day after) and tasks, every open task dated on one of them or in Today's list, each whole as task <ref> gives it, its full description and every step included (no task call needed before a first reply); memory: Jarvis's files in the vault's Jarvis/ as text, folder (false: no Jarvis/ yet, the first run), profile, now, archive (null when missing), log (the newest file of Jarvis/log/: name and text; null without one), earlierLogs (the other logs of the 14 days before date, newest first); done: null with doneLeftOut saying why (the closed tasks' dates come from git); --done: done as done --since -14 --limit 200 answers it (reads git, about a second or more). Writes nothing",
+			"the opening read of a conversation in one answer, fast (no git): date and now (the plugin's day and the moment), today (as today --brief), all (as all --brief), near: dates (today, tomorrow, the day after) and tasks, every open task dated on one of them or in Today's list, each whole as task <ref> gives it, its full description and every step included (no task call needed before a first reply); memory: Jarvis's files in the vault's Jarvis/ as text, folder (false: no Jarvis/ yet, the first run), profile, now, words (what his own words mean), archive (null when missing), log (the newest file of Jarvis/log/: name and text; null without one), earlierLogs (the other logs of the 14 days before date, newest first); done: null with doneLeftOut saying why (the closed tasks' dates come from git); --done: done as done --since -14 --limit 200 answers it (reads git, about a second or more). Writes nothing",
 	},
 	{ command: "today", answers: "the day as Max sees it at Now–calendar: the day's list in its sections (last, decideLater: true, the tasks put off to this day), the timeline, the day's meetings" },
 	{ command: "day <date>", answers: "the same for one day; <date>: YYYY-MM-DD, today, tomorrow, yesterday, +N, -N" },
@@ -1003,7 +1003,7 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{ command: "label <ref> <name> [--off]", answers: "the label on / off" },
 	{ command: "assign <ref> <project> [--off] [--new] / assign <ref> none", answers: "a project added / taken off / made and given / every one taken off" },
 	{ command: "describe <ref> <markdown> --desc <hash>", answers: "the task's own description lines replaced (the work trace and Контекст lines kept); --desc: its descHash as last read" },
-	{ command: "note <ref> <text…> [--desc <hash>]", answers: "one point added after the task's own description lines" },
+	{ command: "note <ref> <text…> [--desc <hash>]", answers: "one point added after the task's own description lines; a text of several lines (a block of code) stays one point with its lines as typed, blank ones left out" },
 	{ command: "context <ref> <text…> [--desc <hash>]", answers: "a Контекст line, last" },
 	{ command: "trace <ref> [--dialog <link>] [--result <note>] [--stopped <text> --desc <hash>]", answers: "the work trace of work-on-task-with-agent: a dialog link, a result note, where the work stopped" },
 	{
@@ -1041,7 +1041,7 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 ];
 
 const HELP_OPTIONS: WireHelp["options"] = [
-	{ option: "--vault <path>", means: "the vault, ~/Obsidian by default; the tasks file and calendars are found from the plugin's settings there" },
+	{ option: "--vault <path>", means: "the vault; by default the one the program sits in, else ~/Obsidian; the tasks file and calendars are found from the plugin's settings there" },
 	{ option: "--project <name>", means: "on today, day, week, soon, inbox, backlog, all: the screen's project filter, subprojects included; an unknown name is unknownProject with the closest names" },
 	{ option: "--no-subprojects", means: "with --project or project: the project's own tasks alone" },
 	{ option: "--no-project", means: "the panel's No project: the tasks without a project" },

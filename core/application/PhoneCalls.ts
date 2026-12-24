@@ -326,6 +326,20 @@ class Call {
 		if (text !== this.text) this.setText(text, false);
 	}
 
+	/** A list's heading renamed with its name (`ListHeadings`), at once and no step: its tasks stay under it. */
+	renameList(from: string, to: string): void {
+		if (this.text === null) return;
+		const text = this.rules.change(this.text, (doc) => doc.renamedList(from, to)).text;
+		if (text !== this.text) this.setText(text, false);
+	}
+
+	/** The headings of No section renamed with its name (`ListHeadings`), at once and no step. */
+	renameUngrouped(to: string): void {
+		if (this.text === null) return;
+		const text = this.rules.change(this.text, (doc) => doc.renamedUngrouped(to)).text;
+		if (text !== this.text) this.setText(text, false);
+	}
+
 	/** A label's tags renamed with its name (`LabelTagRenames`), at once and no step: its tasks keep the label. */
 	renameLabelTags(from: string, to: string): void {
 		if (this.text === null) return;

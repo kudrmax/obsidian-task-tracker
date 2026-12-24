@@ -177,7 +177,7 @@ export function settingsFrom(saved: unknown): TaskCalendarSettings {
 	return {
 		...DEFAULT_SETTINGS,
 		...s,
-		sections: { ...DEFAULT_SETTINGS.sections, ...(s.sections ?? {}) },
+		sections: sectionsOf(s.sections),
 		google: { ...DEFAULT_SETTINGS.google, ...(s.google ?? {}) },
 		groups: { ...DEFAULT_SETTINGS.groups, ...(s.groups ?? {}) },
 		soonSplit: s.soonSplit === true,
@@ -189,6 +189,12 @@ export function settingsFrom(saved: unknown): TaskCalendarSettings {
 		zoomLevels: zoomLevelsOf(saved),
 		assistant: assistantOf((s as { assistant?: unknown }).assistant),
 	};
+}
+
+/** The lists' names as saved, without the spaces around them: a heading of the file has none. */
+function sectionsOf(saved: Partial<SectionNames> | undefined): SectionNames {
+	const names = Object.entries({ ...DEFAULT_SETTINGS.sections, ...(saved ?? {}) });
+	return Object.fromEntries(names.map(([key, name]) => [key, typeof name === "string" ? name.trim() : name])) as unknown as SectionNames;
 }
 
 /** The assistant as saved, field by field over the defaults: prompts, each model's map and each action's options keep only their strings. */

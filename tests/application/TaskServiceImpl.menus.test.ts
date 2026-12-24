@@ -49,6 +49,13 @@ describe("a tap on a label", () => {
 		expect(store.text).toContain("- [ ] A\n- [ ] B\n- [ ] p1 C\n");
 	});
 
+	it("on a folded task and the step its card shows, both picked: comes off both", async () => {
+		const { store, svc } = setup("## Now\n\n- [ ] A #label/Важное 📁\n\t- [ ] Step #label/Важное\n");
+		const [a] = (await svc.dayView(T)).list;
+		await svc.toggleLabel([a.key, a.subtasks[0].key], "Важное");
+		expect(store.text).toContain("- [ ] A 📁\n\t- [ ] Step\n");
+	});
+
 	it("rejects with StaleTaskError, writing nothing, when a task is gone", async () => {
 		const { store, svc } = setup("## Now\n\n- [ ] A\n");
 		await expect(svc.toggleLabel([{ section: "now", index: 0, path: [], raw: "- [ ] X" }], "Важное")).rejects.toBeInstanceOf(StaleTaskError);

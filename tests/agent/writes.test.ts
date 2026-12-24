@@ -204,7 +204,7 @@ describe("refusals", () => {
 		const vault = makeVault({ tasks: WRITE_TASKS });
 		const r = await refs(vault);
 		const { answer } = await run(vault, ["move", r["Call the plumber"].ref, "today"]);
-		expect(answer.items[0].steps[0]).toMatchObject({ changed: [], note: "only the task's line moved in the file: nothing on the screen changed" });
+		expect(answer.items[0].steps[0]).toMatchObject({ changed: [], note: "only the task's line moved: its place and its fields are the same, its order in the list may differ" });
 		expect(answer).toHaveProperty("pack");
 		expect(tasksOf(vault)).not.toBe(WRITE_TASKS);
 	});
