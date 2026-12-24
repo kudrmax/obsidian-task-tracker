@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { MarkdownView, Plugin } from "obsidian";
+import { MarkdownView, Plugin, Scope } from "obsidian";
 import type { FunnelView } from "../../core/application/contracts";
 import { NoteBlocks } from "../../obsidian/host/NoteBlocks";
 import type { ScreenHost } from "../../obsidian/host/ScreenHost";
 import { ScreenHost as Host } from "../../obsidian/host/ScreenHost";
 import { leafFor } from "../../obsidian/host/ScreenLeaf";
+import { screenKeyScope } from "../../obsidian/host/screenKeys";
 import type { ScreenMounts } from "../../obsidian/host/ScreenMounts";
+import type { MountedScreen } from "../../obsidian/ui/engine/mount";
 import type { ScreenContext } from "../../obsidian/ui/engine/port";
 
 const LOOK = { type: "task-calendar", title: "Task Calendar", icon: "calendar-days" };
@@ -58,6 +60,25 @@ describe("the host's leaf", () => {
 		await opening;
 		expect(fake.mounted.map(({ place, sourcePath }) => [place, sourcePath])).toEqual([["leaf", ""]]);
 		expect(fake.mounted[0].el.classList.contains("tc-view")).toBe(true);
+	});
+});
+
+/** Escape on a leaf whose screen takes nothing now: whether Obsidian's own answer to it (the last note's tab) is held back. */
+function escapeOn(block: boolean): { readonly passedOn: unknown; readonly answered: boolean } {
+	const state = { layers: [], entry: null, renamingProject: false, treeName: null, gesture: null, picking: false, picked: [] };
+	const scope = screenKeyScope(new Scope(), block, () => ({ store: { getState: () => state }, unmount: () => undefined }) as unknown as MountedScreen);
+	const key = (scope as unknown as { keys: { key: string; run: (event: KeyboardEvent) => unknown }[] }).keys.find((k) => k.key === "Escape")!;
+	const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+	return { passedOn: key.run(event), answered: event.defaultPrevented };
+}
+
+describe("Escape the screen has no use for", () => {
+	it("on the leaf goes on to the layers and never sends the person to the last note's tab (#145)", () => {
+		expect(escapeOn(false)).toEqual({ passedOn: true, answered: true });
+	});
+
+	it("in a note's block is left to Obsidian: the note is where the block stands", () => {
+		expect(escapeOn(true)).toEqual({ passedOn: true, answered: false });
 	});
 });
 
