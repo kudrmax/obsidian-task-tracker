@@ -50,19 +50,23 @@ export interface SettingsStore {
 
 /**
  * The tasks file's Soon part headings, renamed with the part's name in the settings: `### from` under `## Soon` becomes
- * `### to`, its tasks staying, no step of undo. A host that writes at once answers nothing; one that writes later, a promise.
+ * `### to`, its tasks staying, no step of undo. `save` puts the
+ * name in the settings, counting at once: it is called in the very write of the file, with or without such a heading, so
+ * nothing reads the new heading under the old name and takes its tasks for another list's (#193). A host that writes at
+ * once answers nothing; one that writes later, a promise.
  */
 export interface SoonPartHeadings {
-	renameSoonPart(from: string, to: string): Promise<void> | void;
+	renameSoonPart(from: string, to: string, save: () => Promise<void>): Promise<void> | void;
 }
 
 /**
  * The tasks file's headings renamed with their names in the settings, their tasks staying, no step of undo: a list's
  * `## from` becomes `## to` (not when the file has a `## to`), and every heading over the tasks outside any section `#### to`.
+ * `save` as `SoonPartHeadings`.
  */
 export interface ListHeadings {
-	renameList(from: string, to: string): Promise<void> | void;
-	renameUngrouped(to: string): Promise<void> | void;
+	renameList(from: string, to: string, save: () => Promise<void>): Promise<void> | void;
+	renameUngrouped(to: string, save: () => Promise<void>): Promise<void> | void;
 }
 
 /** The tasks file's tags of a label, renamed with the label in the settings: `#<tag>/from` becomes `#<tag>/to`, no step of undo. */

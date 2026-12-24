@@ -62,6 +62,12 @@ export class TextPatch {
 		return this.changes.length === 0;
 	}
 
+	/** The patch over a file whose lines `names` maps were since written as it says (a heading renamed in the settings). */
+	renamed(names: ReadonlyMap<string, string>): TextPatch {
+		const now = (lines: readonly string[]) => lines.map((line) => names.get(line) ?? line);
+		return new TextPatch(this.changes.map((h) => ({ ...h, removed: now(h.removed), added: now(h.added), above: now(h.above), below: now(h.below) })));
+	}
+
 	/** `current` with the change taken back, or null when a changed block is no longer to be found. */
 	revert(current: string): string | null {
 		return this.reverted(current)?.text ?? null;

@@ -456,8 +456,8 @@ export class TaskWrites {
 	}
 
 	/** Reads first only when there is a name to write: a blank one or the section's own answers false at once. */
-	renameGroup(list: GroupedList, group: string, name: string): Read<Write<boolean>> {
-		const operation = this.rules.renameGroup(list, group, name);
+	renameGroup(list: GroupedList, group: string, name: string, day?: LocalDate): Read<Write<boolean>> {
+		const operation = this.rules.renameGroup(list, group, name, day);
 		return {
 			reads: operation !== null,
 			answer: (s) => {
@@ -467,8 +467,8 @@ export class TaskWrites {
 		};
 	}
 
-	removeGroup(list: GroupedList, group: string): Write<void> {
-		return nothing(this.rules.removeGroup(list, group));
+	removeGroup(list: GroupedList, group: string, day?: LocalDate): Write<void> {
+		return nothing(this.rules.removeGroup(list, group, day));
 	}
 
 	createSection(name: string, place: SectionPlace): Write<{ readonly list: GroupedList; readonly group: string } | null> {

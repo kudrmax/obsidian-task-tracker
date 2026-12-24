@@ -3,7 +3,7 @@ import type { DescriptionEdit } from "../domain/description";
 import { dayColumn } from "../domain/Days";
 import { normalize } from "../domain/normalize";
 import * as ops from "../domain/operations";
-import { type Column, columnGroups, columnList } from "../domain/queries";
+import { type Column, columnGroups, columnList, dayList } from "../domain/queries";
 import { isOpen, isSoon, type LocalDate, type ReminderKind, type Slot, type TaskStatus } from "../domain/Task";
 import { type LineIds, TaskDocument, type TaskEntry } from "../domain/TaskDocument";
 import { EntryTags } from "../domain/EntryTags";
@@ -168,6 +168,13 @@ export class TaskRules {
 		const at = this.moment();
 		const parsed = parseText(text, at.settings);
 		return this.identified(text, parsed, () => this.tidied(parsed.ensureSections(sectionNames(at.settings)), at));
+	}
+
+	/** The text with a heading renamed as the settings are about to name it, nothing tidied: only the new settings read it right. */
+	renamed(text: string, rename: (doc: TaskDocument) => TaskDocument): string {
+		const doc = parseText(text, this.settings.get());
+		const after = rename(doc);
+		return after === doc ? text : after.serialize();
 	}
 
 	/** Who the tasks and headings of `text` are, by its lines: every id of its tidied reading the rules keep. */
@@ -657,19 +664,27 @@ export class TaskRules {
 	}
 
 	/** Null for a blank name, the section's own, or Decide later's section: nothing to write. */
-	renameGroup(list: GroupedList, group: string, name: string): Operation | null {
+	renameGroup(list: GroupedList, group: string, name: string, day?: LocalDate): Operation | null {
 		if (blankName(name) || name.trim() === group || group === DECIDE_LATER_GROUP) return null;
-		return (doc, _today, settings) => {
-			return ops.renameGroup(doc, this.listOfGroup(doc, list, group), group, name, settings.groups.ungrouped);
-		};
+		return (doc, today, settings, boundary) =>
+			this.listsOfGroup(doc, list, group, day, today, boundary).reduce((d, part) => ops.renameGroup(d, part, group, name, settings.groups.ungrouped), doc);
 	}
 
 	/** Null for Decide later, which is no section of the file. */
-	removeGroup(list: GroupedList, group: string): Operation | null {
+	removeGroup(list: GroupedList, group: string, day?: LocalDate): Operation | null {
 		if (group === DECIDE_LATER_GROUP) return null;
-		return (doc) => {
-			return ops.removeGroup(doc, this.listOfGroup(doc, list, group), group);
-		};
+		return (doc, today, _settings, boundary) => this.listsOfGroup(doc, list, group, day, today, boundary).reduce((d, part) => ops.removeGroup(d, part, group), doc);
+	}
+
+	/**
+	 * The lists whose section `group` a column shows as one: the one `listOfGroup` finds; in the column of a later `day` with
+	 * Soon split, the far part's too when the day shows a task of it (#194).
+	 */
+	private listsOfGroup(doc: TaskDocument, list: GroupedList, group: string, day: LocalDate | undefined, today: LocalDate, boundary: DayBoundary): readonly GroupedList[] {
+		const own = this.listOfGroup(doc, list, group);
+		if (own !== "soonNear" || day === undefined || day <= today) return [own];
+		const far = dayList(doc, day, today, boundary).some((entry) => entry.section === "soonFar" && entry.group === group);
+		return far ? [own, "soonFar"] : [own];
 	}
 
 	/**

@@ -52,6 +52,19 @@ describe("a stack of picked tasks (F149)", () => {
 	});
 });
 
+describe("a section renamed from a later day's column with Soon split (#194)", () => {
+	it("is renamed in both parts the day shows, so the day still shows one", async () => {
+		const text = "## Now\n\n## Soon\n\n### This month\n#### Work\n- [ ] M 📅 2026-11-22\n### This week\n#### Work\n- [ ] W 📅 2026-11-22\n";
+		const made = memoryCore(text, { now: () => NOW }, { soonSplit: true });
+		const port = await CorePort.open({ ...made.core, clock: made.clock, tasksFile: () => "", opens: { line: () => undefined, event: () => undefined }, onError: (error) => { throw error; } });
+		const shown = () => port.read(1).lists.day.rows.flatMap((row) => (row.kind === "section" ? [row.section] : []));
+		expect(shown()).toHaveLength(1);
+		await port.renameSection("day", 1, shown()[0], "Job");
+		expect(made.file.text!.match(/#### \w+/g)).toEqual(["#### Job", "#### Job"]);
+		expect(shown()).toHaveLength(1);
+	});
+});
+
 describe("every write of the port goes through the one write queue (#48)", () => {
 	/** Each write the port makes, on a screen whose tasks file went away after it was drawn. */
 	const writes: Readonly<Record<string, (port: CorePort, data: ScreenData) => Promise<unknown>>> = {

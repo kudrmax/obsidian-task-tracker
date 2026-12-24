@@ -116,9 +116,9 @@ export class SettingsServiceImpl implements SettingsService {
 		const from = this.settings.sections[key];
 		const to = name.trim();
 		if (to === from) return;
-		const renamed = isPart(key) ? this.file?.renameSoonPart(from, to) : this.file?.renameList(from.trim(), to);
-		if (renamed) await renamed;
-		await this.store.update({ sections: { ...this.settings.sections, [key]: to } });
+		const save = () => this.store.update({ sections: { ...this.settings.sections, [key]: to } });
+		if (!this.file) return save();
+		await (isPart(key) ? this.file.renameSoonPart(from, to, save) : this.file.renameList(from.trim(), to, save));
 	}
 
 	setSoonSplit(on: boolean): Promise<void> {
@@ -246,9 +246,8 @@ export class SettingsServiceImpl implements SettingsService {
 	async setUngrouped(name: string): Promise<void> {
 		const ungrouped = name.trim() || DEFAULT_SETTINGS.groups.ungrouped;
 		if (ungrouped === this.settings.groups.ungrouped) return;
-		const renamed = this.file?.renameUngrouped(ungrouped);
-		if (renamed) await renamed;
-		await this.store.update(this.groups({ ungrouped }));
+		const save = () => this.store.update(this.groups({ ungrouped }));
+		await (this.file ? this.file.renameUngrouped(ungrouped, save) : save());
 	}
 
 	setGoogleClientId(clientId: string): Promise<void> {

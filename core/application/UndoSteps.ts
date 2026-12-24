@@ -19,8 +19,8 @@ export type UndoWay = "undo" | "redo";
  * back and forth as `UndoState`.
  */
 export class UndoSteps {
-	private readonly done: TextPatch[];
-	private readonly undone: TextPatch[];
+	private done: TextPatch[];
+	private undone: TextPatch[];
 
 	constructor(state: UndoState = { done: [], undone: [] }) {
 		this.done = state.done.map((h) => TextPatch.of(h));
@@ -39,6 +39,14 @@ export class UndoSteps {
 		if (this.done.length > DEPTH) this.done.shift();
 		this.undone.length = 0;
 		return true;
+	}
+
+	/** The headings renamed from `before` to `after`, no step of their own, renamed in every step: each still finds its lines. */
+	renamed(before: string, after: string): void {
+		const now = after.split("\n");
+		const names = new Map(before.split("\n").flatMap((line, i) => (line === now[i] ? [] : [[line, now[i]] as const])));
+		this.done = this.done.map((patch) => patch.renamed(names));
+		this.undone = this.undone.map((patch) => patch.renamed(names));
 	}
 
 	canUndo(): boolean {

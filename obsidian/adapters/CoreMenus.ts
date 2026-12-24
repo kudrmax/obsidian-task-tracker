@@ -154,14 +154,14 @@ export class CoreMenus implements MenuPort {
 		const found = this.sectionOf(list, dayOffset, section);
 		const menu = found?.group.menu;
 		if (!found || !menu?.rename) return Promise.resolve();
-		return this.screen.written(async () => void (await this.screen.core.tasks.renameGroup(found.list, menu.section, name)), undefined);
+		return this.screen.written(async () => void (await this.screen.core.tasks.renameGroup(found.list, menu.section, name, found.day)), undefined);
 	}
 
 	removeSection(list: ListId, dayOffset: number, section: string): Promise<void> {
 		const found = this.sectionOf(list, dayOffset, section);
 		const menu = found?.group.menu;
 		if (!found || !menu?.remove) return Promise.resolve();
-		return this.screen.written(() => this.screen.core.tasks.removeGroup(found.list, menu.section), undefined);
+		return this.screen.written(() => this.screen.core.tasks.removeGroup(found.list, menu.section, found.day), undefined);
 	}
 
 	/** The picked tasks that go along with `lifted` carried (the core's `carried`, F149): none when it is not picked. */
@@ -181,7 +181,7 @@ export class CoreMenus implements MenuPort {
 	private sectionOf(list: ListId, dayOffset: number, section: string) {
 		const found = this.screen.columnOf(list, dayOffset);
 		const group = found?.column.groups.find((g) => g.header && g.id === section);
-		return found && group ? { list: found.list, group } : null;
+		return found && group ? { list: found.list, group, day: found.column.sections?.date ?? undefined } : null;
 	}
 
 	/**

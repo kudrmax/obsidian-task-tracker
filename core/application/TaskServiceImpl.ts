@@ -518,28 +518,36 @@ export class TaskServiceImpl implements TaskService {
 	}
 
 	/** A part's heading renamed with its name in the settings (`SoonPartHeadings`): the tasks stay; no step of undo, which can't take the setting back. */
-	async renameSoonPart(from: string, to: string): Promise<void> {
-		await this.renameInFile((doc) => doc.renamedSoonPart(from, to));
+	async renameSoonPart(from: string, to: string, save: () => Promise<void>): Promise<void> {
+		await this.renameInFile((doc) => doc.renamedSoonPart(from, to), save);
 	}
 
 	/** A list's heading renamed with its name in the settings (`ListHeadings`), as a part's. */
-	async renameList(from: string, to: string): Promise<void> {
-		await this.renameInFile((doc) => doc.renamedList(from, to));
+	async renameList(from: string, to: string, save: () => Promise<void>): Promise<void> {
+		await this.renameInFile((doc) => doc.renamedList(from, to), save);
 	}
 
 	/** The headings of No section renamed with its name in the settings (`ListHeadings`), as above. */
-	async renameUngrouped(to: string): Promise<void> {
-		await this.renameInFile((doc) => doc.renamedUngrouped(to));
+	async renameUngrouped(to: string, save: () => Promise<void>): Promise<void> {
+		await this.renameInFile((doc) => doc.renamedUngrouped(to), save);
 	}
 
-	/** A name of the settings written in the file, no step of undo; without a tasks file there is nothing to rename. */
-	private async renameInFile(rename: (doc: TaskDocument) => TaskDocument): Promise<void> {
-		if (await this.snapshotOrNull()) await this.mutate(rename, false);
+	/** A name of the settings written in the file, no step of undo, `save` called in the same write; without a tasks file the setting alone. */
+	private async renameInFile(rename: (doc: TaskDocument) => TaskDocument, save: () => Promise<void>): Promise<void> {
+		if ((await this.store.read()) === null) return save();
+		let saved = null as Promise<void> | null;
+		await this.store.write((text) => {
+			const renamed = this.rules.renamed(text, rename);
+			saved ??= save();
+			if (renamed !== text) this.history?.renamed(text, renamed);
+			return renamed;
+		});
+		await saved;
 	}
 
 	/** A label's tags renamed with its name in the settings (`LabelTagRenames`): its tasks keep it; no step of undo, as above. */
 	async renameLabelTags(from: string, to: string): Promise<void> {
-		await this.renameInFile((doc) => doc.renamedLabel(from, to));
+		if (await this.snapshotOrNull()) await this.mutate((doc) => doc.renamedLabel(from, to), false);
 	}
 
 	placementTitle(placement: Placement): string {
@@ -751,12 +759,12 @@ export class TaskServiceImpl implements TaskService {
 		return this.ask(this.writes.groupPreview(list, group, place, day, filter));
 	}
 
-	async renameGroup(list: GroupedList, group: string, name: string): Promise<boolean> {
-		return this.run(await this.ask(this.writes.renameGroup(list, group, name)));
+	async renameGroup(list: GroupedList, group: string, name: string, day?: LocalDate): Promise<boolean> {
+		return this.run(await this.ask(this.writes.renameGroup(list, group, name, day)));
 	}
 
-	removeGroup(list: GroupedList, group: string): Promise<void> {
-		return this.run(this.writes.removeGroup(list, group));
+	removeGroup(list: GroupedList, group: string, day?: LocalDate): Promise<void> {
+		return this.run(this.writes.removeGroup(list, group, day));
 	}
 
 	createSection(name: string, place: SectionPlace): Promise<{ readonly list: GroupedList; readonly group: string } | null> {
@@ -887,14 +895,15 @@ export class TaskServiceImpl implements TaskService {
 	private async mutate(operation: Operation | null, record = true): Promise<DocChange | null> {
 		if (!operation) return null;
 		if (this.topicDoc === null && this.projectsScreenStore.get().topic) await this.snapshotOrNull();
-		const at = this.rules.moment();
 		let failure: unknown = null;
-		let change = null as { before: string; written: TextChange; ids: ReadonlyMap<number, string> } | null;
+		let change = null as { before: string; at: Moment; written: TextChange; ids: ReadonlyMap<number, string> } | null;
 		await this.store.write((text) => {
 			try {
+				/** The settings of the write itself: a heading renamed in the settings while it waited is read by its new name. */
+				const at = this.rules.moment();
 				const ids = this.rules.idsOf(text);
 				const written = this.rules.change(text, operation, at);
-				change = { before: text, written, ids };
+				change = { before: text, at, written, ids };
 				return written.text;
 			} catch (e) {
 				failure = e;
@@ -903,7 +912,7 @@ export class TaskServiceImpl implements TaskService {
 		});
 		if (failure !== null) throw failure;
 		if (!change) return null;
-		const { before, written, ids } = change;
+		const { before, at, written, ids } = change;
 		this.normalized = { text: written.text, today: at.today, reading: at.reading, doc: written.after, changed: false };
 		if (record) this.history?.record(before, written.text, { before: ids, after: this.rules.idsOf(written.text) });
 		this.keepScreen(topicFollowed(this.projectsScreenStore.get(), written.before, written.after));
