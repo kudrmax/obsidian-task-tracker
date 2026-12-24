@@ -10024,6 +10024,7 @@ var AgentReads = class {
     const ref = (item2) => this.book.refOf(item2.key);
     const closed = [];
     let unknownDay = 0;
+    const dated = new Set(screen.done.flatMap((item2) => item2.closedOn === null ? [] : [`${item2.closedOn} ${item2.title}`]));
     for (const item2 of screen.done) {
       const history = historyOf(item2);
       const bound = history?.closed != null && history.closed.after !== null;
@@ -10032,7 +10033,7 @@ var AgentReads = class {
         unknownDay++;
         continue;
       }
-      if (!inWindow(day)) continue;
+      if (!inWindow(day) || item2.closedOn === null && dated.has(`${day} ${item2.title}`)) continue;
       const status = STATUS2[item2.status];
       closed.push({ day, task: present({ ref: ref(item2), title: item2.title, status, closedOn: day, projects: item2.projects.map((p) => p.name), labels: item2.labels.map((l) => labelTitle(l.name)) }) });
     }
@@ -10098,7 +10099,7 @@ var AgentReads = class {
         more: Math.max(0, moved4.length - REVIEW_MOVED_SHOWN)
       },
       stuck: { tasks: stuck.slice(0, REVIEW_STUCK_SHOWN), more: Math.max(0, stuck.length - REVIEW_STUCK_SHOWN) },
-      note: histories.source.none ?? staleBackups(histories.source, today)
+      note: histories.source.none ?? backupGaps(histories.times, this.s.clock.now(), from)
     });
   }
   /** The whole tree: every project with its path, folder or not, its status and note, done projects last, nothing folded away. */
@@ -10155,7 +10156,7 @@ var AgentReads = class {
     const versions = await this.s.conflictFiles.versions(new Date(now.getTime() - days * DAY_MS2), now);
     const source = versions.length === 0 ? { versions: 0, days, none: NO_HISTORY } : { from: localMoment(versions[0].at), to: localMoment(versions[versions.length - 1].at), versions: versions.length, days };
     const byLine = versions.length === 0 ? /* @__PURE__ */ new Map() : this.s.historyRules.histories(versions, { at: now, text: disk });
-    this.histories = { days, disk, byLine, source };
+    this.histories = { days, disk, byLine, source, times: versions.map((v) => v.at) };
     return this.histories;
   }
   /** The task's history on the wire, for a `--history` read: none asked, undefined; no version shows it, null. */
@@ -10468,10 +10469,16 @@ var AgentReads = class {
     }
   }
 };
-function staleBackups(source, today) {
-  const last = source.to?.slice(0, 10);
-  if (last === void 0 || daysFrom2(last, today) <= 1) return void 0;
-  return `the vault's backups stop at ${source.to}: what changed since is seen only as the file stands now, in one step, so the days of adds, closes and moves after it are rougher`;
+function backupGaps(times, now, from) {
+  const moments = [...times, now];
+  const gaps = [];
+  for (let i = 1; i < moments.length; i++) {
+    const [a, b] = [moments[i - 1], moments[i]];
+    if (b.getTime() - a.getTime() <= DAY_MS2 || localDay(b) < from) continue;
+    gaps.push(i === moments.length - 1 ? `none since ${localMoment(a)}` : `none from ${localMoment(a)} to ${localMoment(b)}`);
+  }
+  if (gaps.length === 0) return void 0;
+  return `the vault's backups of the tasks file have gaps in the window (${gaps.join("; ")}): what changed in a gap is seen only in one step, so the days of adds, closes and moves there are rough, and a day carried over inside it is not seen`;
 }
 function wireBetween(between) {
   return { after: mapNull(between.after, localMoment) ?? null, by: mapNull(between.by, localMoment) ?? null };
@@ -10547,7 +10554,7 @@ var HELP_COMMANDS = [
   { command: "done [--since <day>] [--limit N] [--days N]", answers: "the closed tasks of Done with when each was closed (closed, since as history gives them; closedOn, the day its line says, before git), newest first, at most N (20), closed on or after <day> (YYYY-MM-DD, yesterday, -N); unknown: how many closed with no day on the line before the history read begins (left out)" },
   {
     command: "review [--days N]",
-    answers: "a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, a later list: This week to This month to Backlog, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) not moved (status, place or day, title, steps; labels, projects and headings inside a list don't count) since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no move in the history read). Lists are cut, more counts the rest; note: when the backups stopped more than a day ago. Writes nothing"
+    answers: "a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, a later list: This week to This month to Backlog, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) not moved (status, place or day, title, steps; labels, projects and headings inside a list don't count) since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no move in the history read). Lists are cut, more counts the rest; note: a stretch of more than a day in the window without a backup. Writes nothing"
   },
   {
     command: "conflicts",
