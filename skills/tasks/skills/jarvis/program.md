@@ -68,7 +68,14 @@ node -e 'console.log((Date.parse(process.argv[2]) - Date.parse(process.argv[1]))
   `node $P all --brief`, without it; take the whole list's history only when the turn is about patterns across it (a
   free evening with room, a topic, «что не двигается»), and one task's history with `history <ref>` when the turn needs
   that task's.
-- `node $P history <ref>`: one task's history: `since` (when it first appears), `rolled` (how many days it stood open on
+- `--history` goes on any read that lists tasks: `node $P backlog --brief --history`, `soon`, `inbox`, `day`, `week`,
+  `project`, `search`. One list with since when each task lies there costs the same seconds as the whole list's.
+- `node $P history <ref>`: one task's history: `since` (when it first appears: its age), `inPlace` (since when it is in
+  the place it is in now: `since`, whole `days`, `atLeast` when the days are a lower bound), `path`
+  (every place it lay in, oldest first, the last one its place now: `place`, `date`, `part`, `from` = when it got there,
+  `moved: later / sooner` against the place before, `how: dayCame` when its day came by itself and `how: timePassed` when its time passed, `decideLater` when it
+  waited there by Decide later), `later` and `sooner` (how many moves of each kind), `postponed`, `changed` (its last
+  change), `rolled` (how many days it stood open on
   the day's list and was carried to the next; `rolledDays`, the last ten), `slotPassed` (times its time passed undone),
   `closed` (null while open), `firstPlanned`. `--days N` reaches further back (60 by default).
 - `node $P done --since <day>`: what was closed since that day, newest first, each with `closed`. At the start of a
@@ -76,7 +83,9 @@ node -e 'console.log((Date.parse(process.argv[2]) - Date.parse(process.argv[1]))
 - `node $P review`: a look back over the last 7 days (`--days N`), counted by the program the same way every time: what
   was closed (`closed`, by project and label), what was added and where it first landed (`added.from`: inbox, straight
   onto today, a list), what was carried over or put off (`moves`, most first), what lies in This week / This month
-  unchanged since before the window (`stuck`, longest first). Only when he asks how the week went or where it went
+  unchanged since before the window (`stuck`, longest first), what keeps sliding away (`drifting`: open tasks moved to
+  later twice or more over the whole history read, each with its `path` and `inPlace`), what he pulled closer in the
+  window (`raised`: from where, to where, on which day: what he is reaching for now). Only when he asks how the week went or where it went
   (below, «A look back at the week»); never count these yourself from `done` or `--history`.
 - `node $P task <ref>` for one task whole (description, every step, closed ones too); `search <text>` (matches the words
   literally: a topic is found by reading `all` for meaning); `project <name>`.
@@ -89,6 +98,14 @@ node -e 'console.log((Date.parse(process.argv[2]) - Date.parse(process.argv[1]))
 means it was already so in the first backup read, so «как минимум с <by>»; `by` null means it changed after the last
 backup, «недавно». `history` null (no git, or no version shows the task) means unknown: say nothing about its age. A
 title he rewrote by hand starts a new history. `meta.seen` is only the day you first registered a title: never an age.
+
+**`since` is a task's age, never how long it lies where it lies.** A task two months old may have gone to Backlog
+yesterday. Before any «давно лежит в …», «висит с …», «опять уехало», read `inPlace` and `path`, and say only what
+they show: «в Backlog со вчера, до этого три недели в This month» is a fact; «давно в Backlog» from `since` is a lie
+already told once. `inPlace.atLeast` is «как минимум N дней». A `path` step with `how` (`how: dayCame`, `how: timePassed`) is not his
+move: the day came or the time passed. Being carried over on Today is no move either (`rolled`), nor is a repeating
+task's next occurrence. A later day counts by how far off it is: a task dated months ahead that he put into This week
+came sooner. A step's path is its task's.
 
 ## The pack
 

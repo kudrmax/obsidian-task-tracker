@@ -37,10 +37,13 @@ export function descriptionSave(state: DescriptionState, text?: string): { reado
 
 /**
  * The file read again with `description`: the text the editor is given instead of its own, or null to keep it. A change
- * made elsewhere replaces it only while it has no focus and no write waits; what was typed then counts as gone.
+ * made elsewhere replaces it only while it has no focus and no write waits; what was typed then counts as gone. One read
+ * while the editor has the focus and nothing typed waits for the first read without it: it is never dropped, so an old
+ * text typed on later doesn't write over it.
  */
 export function descriptionRead(state: DescriptionState, description: string | null, editor: DescriptionEditor): { readonly state: DescriptionState; readonly replace: string | null } {
 	const elsewhere = description !== state.file;
+	if (elsewhere && editor.focused && !editor.pending && !state.typed) return { state, replace: null };
 	if (!elsewhere || editor.focused || editor.pending) return { state: { ...state, file: description }, replace: null };
 	return { state: { file: description, typed: false }, replace: description ?? DESCRIPTION_TEMPLATE };
 }

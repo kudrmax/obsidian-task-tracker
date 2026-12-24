@@ -124,16 +124,16 @@ const WRITES: Readonly<Record<WriteCommand, { readonly options: readonly string[
 /** The options of each read and of the commands around the writes. */
 const OTHERS: Readonly<Record<string, readonly string[]>> = {
 	today: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
-	day: ["--project", "--no-project", "--no-subprojects", "--brief"],
-	week: ["--project", "--no-project", "--no-subprojects", "--brief", "--days"],
-	soon: ["--project", "--no-project", "--no-subprojects", "--brief"],
-	inbox: ["--project", "--no-project", "--no-subprojects", "--brief"],
-	backlog: ["--project", "--no-project", "--no-subprojects", "--brief"],
+	day: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
+	week: ["--project", "--no-project", "--no-subprojects", "--brief", "--days", "--history"],
+	soon: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
+	inbox: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
+	backlog: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
 	all: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
 	start: ["--done"],
 	projects: [],
-	project: ["--no-subprojects", "--done", "--brief"],
-	search: ["--brief"],
+	project: ["--no-subprojects", "--done", "--brief", "--history"],
+	search: ["--brief", "--history"],
 	task: ["--history"],
 	history: ["--days"],
 	done: ["--since", "--limit", "--days"],
@@ -220,9 +220,9 @@ async function answer(program: AgentProgram, p: Parsed): Promise<unknown> {
 		case "start":
 			return none(p) ?? start(program, p.flags.has("--done"));
 		case "project":
-			return agent.project(all(p, "a project's name"), p.flags.has("--done"), p.flags.has("--brief"));
+			return agent.project(all(p, "a project's name"), p.flags.has("--done"), p.flags.has("--brief"), p.flags.has("--history"));
 		case "search":
-			return agent.search(all(p, "the text to search"), p.flags.has("--brief"));
+			return agent.search(all(p, "the text to search"), p.flags.has("--brief"), p.flags.has("--history"));
 		case "task":
 			return agent.task(one(p, "a task's ref"), p.flags.has("--history"));
 		case "history":

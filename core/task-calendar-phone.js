@@ -1272,9 +1272,10 @@
     return 0;
   }
   function linesOfText(text) {
-    const eol = text.includes("\r\n") ? "\r\n" : "\n";
-    const body = text.endsWith(eol) ? text.slice(0, -eol.length) : text;
-    return body === "" && text === "" ? [] : body.split(eol);
+    return text === "" ? [] : text.replace(/\r?\n$/, "").split(/\r?\n/);
+  }
+  function eolOf(text) {
+    return text.includes("\r\n") && !/(?:^|[^\r])\n/.test(text) ? "\r\n" : "\n";
   }
   var Mint = class {
     constructor(next) {
@@ -1349,8 +1350,8 @@
     }
     /** Each line tagged by its line, `t0` on. */
     static parse(text, sections, markers) {
-      const eol = text.includes("\r\n") ? "\r\n" : "\n";
-      const trailingEol = text.endsWith(eol);
+      const eol = eolOf(text);
+      const trailingEol = text.endsWith("\n");
       const lines = linesOfText(text);
       const rows = lines.map((line, i) => ({ line, tag: `t${i}` }));
       return new _TaskDocument(rows, eol, trailingEol, sections, markers, lines.length);
@@ -2540,10 +2541,10 @@
     let split2 = doc.splitGroup(list, index, trimmed, own);
     if (twin) split2 = split2.mergeGroup(list, index + 1, split2.groups(list).findIndex((g) => g.index > 0 && g.index !== index + 1 && g.name === trimmed), "end");
     const date = column.kind === "day" ? column.date : null;
-    return below.filter((e) => e.section !== list).reduce((current, entry, i) => {
+    return below.filter((e) => e.section !== list && !staysFar(doc, e, list, today, date)).reduce((current, entry) => {
       const target = current.groups(list)[groupIndex(current, list, trimmed)].entries;
       const first = own.length > 0 ? target[target.length - own.length] : null;
-      return moveToGroup(current, current.tasks(entry.section)[entry.index - i], list, trimmed, first, today, date);
+      return moveToGroup(current, current.byId(entry.id), list, trimmed, first, today, date);
     }, split2);
   }
   function moveGroupTo(doc, list, group, place) {
@@ -5895,6 +5896,25 @@ ${key.title}`.toLowerCase();
   function emptySession() {
     return { field: null, runs: {}, jobs: [], next: 0 };
   }
+  function cardId(card) {
+    return card?.id ?? card?.key.id ?? null;
+  }
+  function besideOf({ column, place }, cards) {
+    return { column, index: place.index, above: cardId(cards[place.index - 1]), below: cardId(cards[place.index]) };
+  }
+  function indexAmong(place, beside, onCard, cards, fromBelow) {
+    const at = (id) => id === null ? -1 : cards.findIndex((card) => cardId(card) === id && card.group === place.group);
+    const below = at(beside.below);
+    if (onCard) return below < 0 ? place.index : below;
+    if (beside.above !== null && cardId(cards[place.index - 1]) === beside.above) return place.index;
+    const above = at(beside.above);
+    if (above >= 0) {
+      let index = above + 1;
+      while (index < cards.length && cards[index].group === place.group && cards[index].level > place.level) index++;
+      return index;
+    }
+    return below >= 0 && fromBelow ? below : place.index;
+  }
   function listSpot(spot) {
     return spot.kind === "list" ? spot : null;
   }
@@ -5914,6 +5934,7 @@ ${key.title}`.toLowerCase();
     get state() {
       const field = this.session.field;
       if (!field) return null;
+      this.settle();
       const task = !field.section;
       const typed2 = this.tasks.draftMarks(field.labels);
       const marks = task ? typed2 : { ...typed2, tint: null, colors: [] };
@@ -6126,14 +6147,15 @@ ${key.title}`.toLowerCase();
     }
     /** A field at `spot`; one already open is finished first, as by a tap elsewhere. A rename's spot is the gap right before its own card. */
     open(given, renaming) {
+      this.settle();
       if (this.session.field) this.save(this.session.field);
       const unfold = given.kind === "list" && !renaming ? given.unfold : void 0;
       const asked = given.kind === "list" ? { kind: "list", column: given.column, place: given.place } : given;
       const spot = renaming ? asked : this.outOfDecideLater(asked);
       const face = renaming ? this.faceOf(renaming, spot) : void 0;
-      const rename2 = renaming ? { item: renaming, home: this.newRun(spot), moved: false, ...face && { face } } : null;
+      const rename2 = renaming ? { item: renaming, home: this.newRun(spot, true), moved: false, ...face && { face } } : null;
       const projects = renaming ? renaming.projects.map((p) => p.name) : namesOf(this.partProject(spot));
-      const run = this.newRun(spot);
+      const run = this.newRun(spot, renaming !== void 0);
       const over = renaming && face && spot.kind === "list" ? overOf2(renaming) : null;
       this.reset({ run, text: renaming?.text ?? "", labels: renaming?.labels.map((l) => l.name) ?? [], repeat: renaming?.repeat ?? null, rename: rename2, section: false, projects, ...over && { over } });
       if (unfold) this.queue(run, { id: this.jobId(), kind: "unfold", run, key: unfold });
@@ -6231,6 +6253,7 @@ ${key.title}`.toLowerCase();
     enter() {
       const field = this.session.field;
       if (!field) return;
+      this.settle();
       if (field.rename) this.enterRename(field, field.rename);
       else if (field.section) this.enterSection(field);
       else if (this.blank(field.text)) this.enterBlank();
@@ -6308,6 +6331,7 @@ ${key.title}`.toLowerCase();
      */
     call(id) {
       const job = this.job(id);
+      this.settle(void 0, true);
       switch (job.kind) {
         case "create": {
           const { line } = job;
@@ -6353,7 +6377,7 @@ ${key.title}`.toLowerCase();
       if (job.kind !== "create") return;
       const held = this.session.field?.run ?? null;
       const was = held === null ? null : this.run(held).spot;
-      if (job.landing && created) this.landed(job.landing, created, coming(job.landing));
+      if (job.landing && created) this.landed(job.landing, created, coming(job.landing), job.run);
       this.run(job.run).pending.shift();
       job.shown = true;
       this.shifts = null;
@@ -6391,10 +6415,31 @@ ${key.title}`.toLowerCase();
     run(id) {
       return this.session.runs[id];
     }
-    newRun(spot) {
+    newRun(spot, onCard = false) {
       const id = `r${this.session.next++}`;
-      this.session.runs[id] = { spot, pending: [], holds: 0 };
+      const list = listSpot(spot);
+      this.session.runs[id] = { spot, pending: [], holds: 0, ...onCard && { onCard }, ...list && { beside: besideOf(list, this.look.cards(list.column)) } };
       return id;
+    }
+    /**
+     * Every place in a list where it now stands: the list may have changed elsewhere (Sync, an agent, by hand) since the
+     * place was set. `coming`: the cards one column is about to draw. A place at its section's start is found by the card
+     * under it only once no typed task may stand between them unseen (`written`: the writes so far are drawn).
+     */
+    settle(coming, written = !this.session.jobs.some((job) => job.kind === "create" && !job.shown)) {
+      for (const run of Object.values(this.session.runs)) {
+        const list = listSpot(run.spot);
+        if (!list || coming && coming.column !== list.column) continue;
+        const cards = coming?.cards ?? this.look.cards(list.column);
+        const { beside } = run;
+        if (beside && beside.column === list.column && beside.index === list.place.index) {
+          const index = indexAmong(list.place, beside, run.onCard === true, cards, written);
+          if (index === list.place.index) continue;
+          run.spot = { ...list, place: { ...list.place, index } };
+          this.shifts = null;
+        }
+        run.beside = besideOf(run.spot, cards);
+      }
     }
     hold(id) {
       this.run(id).holds++;
@@ -6571,9 +6616,11 @@ ${key.title}`.toLowerCase();
     /**
      * The places at or past the created task's card move down, when `column` is to show it among `cards`. A key gone stale
      * because another write or a sync landed between the create and this read finds no card: the field then stays where it
-     * is, as for a task put elsewhere.
+     * is, as for a task put elsewhere. A subtask typed under a folded task unfolds it: the subtasks now shown above the
+     * card move those places down too. The place it was typed at (`by`), found outside
+     * its section in a list changed elsewhere, goes on right under the card.
      */
-    landed(column, created, cards) {
+    landed(column, created, cards, by) {
       const key = "key" in created ? created.key : created;
       const id = "key" in created ? created.id : created.id;
       const index = cards.findIndex((card) => {
@@ -6581,10 +6628,25 @@ ${key.title}`.toLowerCase();
         return id !== void 0 && own !== void 0 ? own === id : samePlace2(card.key, key) && sameLine(card.key, key);
       });
       if (index < 0) return;
+      this.settle({ column, cards: cards.filter((_, i) => i !== index) }, true);
+      const place = listSpot(this.run(by).spot)?.place;
+      const above = cards.slice(place?.index ?? index, index);
+      const { level, group } = cards[index];
+      const unfolded3 = level > 0 && above.every((card) => card.level >= level) ? above.length : 0;
+      const astray = place !== void 0 && place.group === group && cards[place.index]?.group !== group;
       for (const run of Object.values(this.session.runs)) {
         const list = listSpot(run.spot);
-        if (!list || list.column !== column || list.place.index < index) continue;
-        run.spot = { ...list, place: { ...list.place, index: list.place.index + 1 } };
+        if (!list || list.column !== column) continue;
+        if (astray && run === this.run(by)) {
+          run.spot = { ...list, place: { ...list.place, index: index + 1 } };
+          continue;
+        }
+        if (list.place.index < index - unfolded3) continue;
+        run.spot = { ...list, place: { ...list.place, index: list.place.index + unfolded3 + 1 } };
+      }
+      for (const run of Object.values(this.session.runs)) {
+        const list = listSpot(run.spot);
+        if (list?.column === column) run.beside = besideOf(list, cards);
       }
     }
     /** Right under a renamed task at its level, or its first subtask when it shows some: nothing may stand between a task and them. */
@@ -6762,6 +6824,7 @@ ${key.title}`.toLowerCase();
   }
   function descriptionRead(state, description, editor) {
     const elsewhere = description !== state.file;
+    if (elsewhere && editor.focused && !editor.pending && !state.typed) return { state, replace: null };
     if (!elsewhere || editor.focused || editor.pending) return { state: { ...state, file: description }, replace: null };
     return { state: { file: description, typed: false }, replace: description ?? DESCRIPTION_TEMPLATE };
   }
@@ -8102,7 +8165,7 @@ ${key.title}`.toLowerCase();
       const levels = this.itemLevels(new ProjectIndex(projectTreeOf(doc)));
       return keys.map((key) => {
         const entry = this.rules.entryOf(doc, key);
-        const parent = key.path.length > 0 ? doc.find(key.section, key.index, key.path.slice(0, -1)) ?? null : null;
+        const parent = entry.path.length > 0 ? doc.find(entry.section, entry.index, entry.path.slice(0, -1)) ?? null : null;
         return toItem(entry, today, levels, parent, boundary, null, wholeTaskOf(doc, entry));
       });
     }
@@ -8409,9 +8472,9 @@ ${key.title}`.toLowerCase();
     today() {
       return this.moment().today;
     }
-    /** A title of nothing but whitespace. */
+    /** No title is left of `text` once it is cleaned as a task line takes it: nothing typed, or a lone quote marker. */
     isBlank(text) {
-      return text.trim() === "";
+      return taskTitle(text) === "";
     }
     read(text, at = this.moment()) {
       const { settings } = at;
@@ -9178,12 +9241,14 @@ ${key.title}`.toLowerCase();
         answer: (change) => {
           if (!change) return keys.map(() => null);
           const today = this.rules.today();
-          return keys.map((key) => {
-            const entry = change.after.byId(this.rules.entryOf(change.before, key).id);
-            return entry ? this.reads.itemAt(change.after, entry, today) : null;
-          });
+          return keys.map((key) => this.itemAfter(change, key, today));
         }
       };
+    }
+    /** The task `key` names, as `change` left it, wherever it stands now; null when it is gone. */
+    itemAfter(change, key, today) {
+      const entry = change.after.byId(this.rules.entryOf(change.before, key).id);
+      return entry ? this.reads.itemAt(change.after, entry, today) : null;
     }
     /**
      * «New project…»: the project as the tree has it after the write (the one of that name it had), or null for a name of
@@ -9307,10 +9372,10 @@ ${key.title}`.toLowerCase();
     }
     rename(s, key, text) {
       if (!this.rules.renameChanges(s.doc, key, text)) return { operation: null, answer: () => null };
-      return { operation: this.rules.rename(key, text), answer: (change) => change && this.reads.itemAt(change.after, key, s.today) };
+      return { operation: this.rules.rename(key, text), answer: (change) => change && this.itemAfter(change, key, s.today) };
     }
     addSubtasks(s, key, texts) {
-      return { operation: this.rules.addSubtasks(key, texts), answer: (change) => change && this.reads.itemAt(change.after, key, s.today) };
+      return { operation: this.rules.addSubtasks(key, texts), answer: (change) => change && this.itemAfter(change, key, s.today) };
     }
     editDescription(key, edit) {
       return nothing(this.rules.editDescription(key, edit));

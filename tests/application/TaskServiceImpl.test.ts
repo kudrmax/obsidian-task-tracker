@@ -217,6 +217,19 @@ describe("writing", () => {
 		expect(store.text).toBe("## Inbox\n\n## Now\n\n## Soon\n\n## Done\n\n- [x] A\n\n## Backlog\n");
 	});
 
+	it("normalize writes nothing until the file has caught up with the other devices, while the screen shows it tidied (#124)", async () => {
+		const store = new InMemoryTaskFileStore("## Inbox\n\n## Now\n\n- [x] A\n\n## Soon\n\n## Done\n");
+		let fresh = false;
+		const svc = new TaskServiceImpl(store, new FakeSettingsStore(), clock, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, () => fresh);
+		await svc.normalize();
+		expect(store.writes).toBe(0);
+		expect((await svc.screen(T)).done.map((i) => i.text)).toEqual(["A"]);
+		fresh = true;
+		await svc.normalize();
+		expect(store.writes).toBe(1);
+		expect(store.text).toBe("## Inbox\n\n## Now\n\n## Soon\n\n## Done\n\n- [x] A\n\n## Backlog\n");
+	});
+
 	it("normalize of a missing file does nothing", async () => {
 		const { store, svc } = setup(null);
 		await svc.normalize();
@@ -313,6 +326,7 @@ describe("the task sheet", () => {
 		const view = await svc.dayView(T);
 		expect(await svc.edit(view.list[0].key, { text: " \t", placement: { kind: "now" } })).toBeNull();
 		expect(await svc.rename(view.list[0].key, "\n ")).toBeNull();
+		expect(await svc.rename(view.list[0].key, "> ")).toBeNull();
 		expect(await svc.createInPlace("  ", { kind: "list", list: "now", group: null, before: null })).toBeNull();
 		expect(store.writes).toBe(0);
 	});

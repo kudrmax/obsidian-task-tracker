@@ -181,6 +181,15 @@ describe("a key given before another write moved the lines", () => {
 		expect(store.text).toContain("- [x] B ✅ 2026-10-30\n");
 	});
 
+	it("a rename, subtasks added and an edit answer the task itself, wherever writes since the read took it", async () => {
+		const { svc } = setup("## Inbox\n\n## Now\n\n- [ ] A\n- [ ] B\n- [ ] C\n\n## Soon\n\n## Backlog\n\n## Done\n");
+		const [a, b] = (await svc.dayView(T)).list;
+		await svc.remove(a.key);
+		expect((await svc.addSubtasks(b.key, ["Step"]))?.title).toBe("B");
+		expect((await svc.edit(b.key, { text: "B2", placement: { kind: "now" } }))?.title).toBe("B2");
+		expect((await svc.rename(b.key, "B3"))?.title).toBe("B3");
+	});
+
 	it("is refused when its line was replaced elsewhere by other tasks, which are new ones", async () => {
 		const { store, svc } = setup();
 		const read = await byTitle(svc);

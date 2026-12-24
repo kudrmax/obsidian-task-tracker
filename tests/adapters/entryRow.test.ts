@@ -52,3 +52,36 @@ describe("a field opened above a section's header", () => {
 		expect(engine.port.entryAt({ at, renaming: null, stack: false }).at.row).toBe(second.id);
 	});
 });
+
+/** What is typed in a row stands in a row, whatever the list gets meanwhile (found by random runs of the quick entry). */
+describe("tasks typed one after another", () => {
+	const DRAFT = { labels: [], projects: [], descriptionLine: null, section: false, repeat: null };
+	const text = (inbox: string) => `## Inbox\n\n${inbox}\n## Now\n\n## Soon\n\n## Backlog\n\n## Done\n`;
+	const inboxOf = (file: string | null) => file!.split("## Now")[0].split("\n").filter((line) => line.includes("["));
+
+	it("under a folded task, which the first unfolds: after its subtasks, in the order typed, and back out at its level (#126)", async () => {
+		const engine = await corePortOver(text("- [ ] A 📁\n\t- [ ] A1\n\t- [ ] A2\n- [ ] B\n"), NOW);
+		const id = engine.port.read(0).lists.inbox.rows.find((row) => row.kind === "task")!.id;
+		const rename = engine.port.rename(id, "list", 0);
+		const renamed = engine.port.commit(rename.field, "A renamed", rename.draft, true);
+		await renamed.write;
+		let field = engine.port.entryShift(renamed.next!, DRAFT, "", 1)!.field;
+		for (const title of ["one", "two"]) {
+			const done = engine.port.commit(field, title, DRAFT, true);
+			await done.write;
+			field = done.next!;
+		}
+		field = engine.port.entryShift(field, DRAFT, "", -1)!.field;
+		await engine.port.commit(field, "three", DRAFT, false).write;
+		expect(inboxOf(engine.file.text)).toEqual(["- [ ] A renamed", "\t- [ ] A1", "\t- [ ] A2", "\t- [ ] one", "\t- [ ] two", "- [ ] three", "- [ ] B"]);
+	});
+
+	it("a task added above elsewhere while the field is open moves the field with its neighbour (#127)", async () => {
+		const engine = await corePortOver(text("- [ ] A\n\t- [ ] A1\n- [ ] B\n\t- [ ] B1\n"), NOW);
+		const rows = engine.port.read(0).lists.inbox.rows.filter((row) => row.kind === "task");
+		const field = engine.port.entryAt(engine.port.subtaskPlace(rows[2].id, 0, "list"));
+		engine.file.replace(engine.file.text!.replace("- [ ] A\n", "- [ ] X\n- [ ] Y\n- [ ] A\n"));
+		await engine.port.commit(field, "B2", DRAFT, false).write;
+		expect(inboxOf(engine.file.text)).toEqual(["- [ ] X", "- [ ] Y", "- [ ] A", "\t- [ ] A1", "- [ ] B", "\t- [ ] B1", "\t- [ ] B2"]);
+	});
+});

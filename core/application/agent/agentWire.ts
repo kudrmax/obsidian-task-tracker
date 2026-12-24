@@ -86,6 +86,8 @@ export interface WireList {
 	readonly list: "soon" | "inbox" | "backlog";
 	readonly sections?: readonly WireSection[];
 	readonly parts?: readonly WireSoonPart[];
+	/** `--history`: what the tasks' histories were read from. */
+	readonly historySource?: WireHistorySource;
 }
 
 export interface WireEvents {
@@ -126,6 +128,8 @@ export interface WireDay {
 
 export interface WireWeek {
 	readonly days: readonly WireDay[];
+	/** `--history`: what the tasks' histories were read from. */
+	readonly historySource?: WireHistorySource;
 }
 
 export interface WireAll {
@@ -168,11 +172,15 @@ export interface WirePart {
 export interface WireProjectAnswer {
 	readonly project: { readonly name: string; readonly folder: boolean; readonly status: "active" | "waiting" | "done" };
 	readonly parts: readonly WirePart[];
+	/** `--history`: what the tasks' histories were read from. */
+	readonly historySource?: WireHistorySource;
 }
 
 export interface WireSearch {
 	readonly query: string;
 	readonly groups: readonly { readonly list: "inbox" | "backlog" | "soon" | "today" | "done"; readonly tasks: readonly WireTask[] }[];
+	/** `--history`: what the tasks' histories were read from. */
+	readonly historySource?: WireHistorySource;
 }
 
 /** One task whole, and where it is stored: `stored` is for editing the file by the recipes, never what to tell Max. */
