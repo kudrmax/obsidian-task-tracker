@@ -19,16 +19,26 @@ class FakeShow {
 	}
 }
 
+const MINUTE_MS = 60_000;
+
 function watching(sync: FakeSync) {
 	const timers = new FakeTimers();
 	const show = new FakeShow();
-	const caught = new SyncCaughtUp(sync, timers, show);
-	return { caught, timers, show };
+	const at = { ms: 0, ticks: new Set<() => void>(), told: 0 };
+	const ticker = { every: (_ms: number, tick: () => void) => (at.ticks.add(tick), () => void at.ticks.delete(tick)) };
+	const caught = new SyncCaughtUp(sync, timers, show, { now: () => new Date(at.ms) }, ticker, () => void at.told++);
+	return { caught, timers, show, at };
+}
+
+/** A run of Sync's that ends with the server heard. */
+function run(sync: FakeSync): void {
+	sync.startRun();
+	sync.finish("synced");
 }
 
 describe("SyncCaughtUp (#124)", () => {
-	it("is fresh at once without Sync, or with Sync paused or failing", () => {
-		for (const status of ["off", "paused", "error"] as const) expect(watching(new FakeSync(status)).caught.fresh()).toBe(true);
+	it("is fresh at once without Sync, or with Sync paused", () => {
+		for (const status of ["off", "paused"] as const) expect(watching(new FakeSync(status)).caught.fresh()).toBe(true);
 	});
 
 	it("is not fresh after the start until a run has ended synced, even though Sync said synced before it", () => {
@@ -81,10 +91,48 @@ describe("SyncCaughtUp (#124)", () => {
 		expect(caught.fresh()).toBe(true);
 	});
 
+	it("waits for a failing Sync as for a slow one: after waking the network may not be back yet", () => {
+		const sync = new FakeSync("error");
+		const { caught } = watching(sync);
+		expect(caught.fresh()).toBe(false);
+		run(sync);
+		expect(caught.fresh()).toBe(true);
+	});
+
+	it("waits again after a sleep, even when a timer fires before the screen shows", () => {
+		const sync = new FakeSync("synced");
+		const { caught, at } = watching(sync);
+		run(sync);
+		for (let i = 0; i < 10; i++) {
+			at.ms += MINUTE_MS;
+			for (const tick of at.ticks) tick();
+		}
+		expect(caught.fresh()).toBe(true);
+		at.ms += 8 * 60 * MINUTE_MS;
+		expect(caught.fresh()).toBe(false);
+		run(sync);
+		expect(caught.fresh()).toBe(true);
+	});
+
+	it("tells once it has caught up, only when a tidy was turned away", () => {
+		const sync = new FakeSync("synced");
+		const { caught, show, timers, at } = watching(sync);
+		run(sync);
+		expect(at.told).toBe(0);
+		show.show();
+		caught.fresh();
+		run(sync);
+		expect(at.told).toBe(1);
+		show.show();
+		caught.fresh();
+		timers.fire();
+		expect(at.told).toBe(2);
+	});
+
 	it("lets go of Sync, the screen and its timer when disposed", () => {
 		const sync = new FakeSync("synced");
-		const { caught, timers, show } = watching(sync);
+		const { caught, timers, show, at } = watching(sync);
 		caught.dispose();
-		expect([sync.listening, show.listening, timers.delays.length]).toEqual([0, 0, 0]);
+		expect([sync.listening, show.listening, timers.delays.length, at.ticks.size]).toEqual([0, 0, 0, 0]);
 	});
 });

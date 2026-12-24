@@ -107,6 +107,18 @@ describe("PluginSettings", () => {
 		expect(settings.get().treeWidth).toBe(280);
 	});
 
+	it("a file gone for a moment, as Sync puts a new one in its place, keeps the settings, and a patch then is written over them", async () => {
+		const { settings, host, told } = await loaded();
+		await settings.update({ tasksFile: "Own.md" });
+		const before = told();
+		host.file = null;
+		await settings.reload();
+		expect(settings.get().tasksFile).toBe("Own.md");
+		expect(told()).toBe(before);
+		await settings.update({ scrollToHour: 7 });
+		expect([host.fileSettings().tasksFile, host.fileSettings().scrollToHour]).toEqual(["Own.md", 7]);
+	});
+
 	it("a shared patch is seen by get() at once, before the file is written", async () => {
 		const { settings, host } = await loaded();
 		const { gate, open } = opened();

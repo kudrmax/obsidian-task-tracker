@@ -90,6 +90,8 @@ export const PROPERTY = {
 	wheelAt: "--tc-wheel-at",
 	/** Where the ribbon stands, in places: the column coming to the window's left edge makes the folder button its room by it, with the strip. */
 	ribbonAt: "--tc-ribbon-at",
+	/** The ribbon's window, in percent of the strip: the calendar's column takes what the day list leaves of it (#128). */
+	ribbonWindow: "--tc-ribbon-window",
 	/** A ribbon column's place on the strip, in columns: the column the ribbon brings to the window's left edge makes the folder button its room. */
 	stripColumn: "--tc-strip-col",
 	/** The wheel's last place, the calendar's: the track holds no neighbour past it. */

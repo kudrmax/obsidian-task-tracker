@@ -137,7 +137,10 @@ function FoundRow({ hit, walked, onPick }: { readonly hit: Found; readonly walke
 				under: hit.line ? (
 					<div className={`tc-hit-desc${hit.line.kind === "project" ? " is-project" : ""}`}>
 						{hit.line.kind === "notes" ? <Icon name="description" /> : null}
-						<Parts parts={hit.line.parts} />
+						{/* One run of text: the gap stands between the mark and the line, never inside a word round a found piece (#136). */}
+						<span className="tc-hit-line">
+							<Parts parts={hit.line.parts} />
+						</span>
 					</div>
 				) : null,
 			}}
