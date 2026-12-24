@@ -60,6 +60,22 @@ describe("the full-screen task (F239–F249)", () => {
 		expect(layerOf(store.getState().layers, "full")).toBeNull();
 	});
 
+	for (const by of ["Enter", "Escape"])
+		it(`a rename there ended by ${by} ends the typing and leaves the focus on the screen, not on the list's card under it`, async () => {
+			const { store, idOf } = await screen();
+			const id = idOf("Спланировать отпуск");
+			store.getState().openFull(id);
+			store.getState().openMenu(id, "full");
+			store.getState().startRename();
+			store.getState().setFullTyping(true);
+			store.getState().typeEntry("Отпуск");
+			if (by === "Enter") store.getState().commitEntry("Отпуск", true);
+			else store.getState().escapeEntry();
+			await wait();
+			expect(store.getState()).toMatchObject({ entry: null, fullTyping: false, focusCard: null });
+			expect(layerOf(store.getState().layers, "full")!.task.title).toBe("Отпуск");
+		});
+
 	it("the full screen's own task offers no Open full screen; a subtask's does", async () => {
 		const { store, idOf } = await screen();
 		const id = idOf("Спланировать отпуск");

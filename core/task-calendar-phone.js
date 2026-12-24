@@ -341,8 +341,8 @@
     if (task.slot) return boundary.dayOfSlot(task.slot);
     return section === "now" ? today : task.dueDate;
   }
-  function canPostpone(section) {
-    return section !== "done";
+  function canPostpone(section, status) {
+    return section !== "done" && isOpen(status);
   }
   function canRemoveDue(dueDate, today) {
     return dueDate !== null && dueDate !== today;
@@ -2284,6 +2284,7 @@
   function leavingItsTask(operation) {
     return (doc, entry, ...rest) => {
       if (entry.path.length === 0) return operation(doc, entry, ...rest);
+      if (!isOpen(entry.task.status)) return doc;
       const moved2 = doc.moveEntry(entry, entry.section, "end");
       const ungrouped = moved2.groups(entry.section)[ungroupedIndex(moved2.groups(entry.section))].entries;
       return operation(moved2, ungrouped[ungrouped.length - 1], ...rest);
@@ -5918,7 +5919,7 @@ ${key.title}`.toLowerCase();
       day: dayOfTask(entry.section, entry.task, today, boundary),
       repeatDay: repeatDay(dayOf(entry.task, boundary), today),
       can: {
-        postpone: canPostpone(entry.section),
+        postpone: canPostpone(entry.section, entry.task.status),
         removeDue: canRemoveDue(entry.task.dueDate, today),
         remind: canRemind(entry.task.slot),
         stop: entry.task.repeat !== null && repeatable(entry),

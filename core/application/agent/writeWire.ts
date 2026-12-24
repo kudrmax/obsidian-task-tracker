@@ -167,6 +167,8 @@ export interface AgentDropRules {
 	nestRefusal(item: TaskItem, parent: TaskItem): DropRefusal | null;
 	/** Why `item` may not be lifted out of its task; null: ask `takes`. */
 	liftRefusal(item: TaskItem): DropRefusal | null;
+	/** Why the task goes on no time: a closed step stays under its task (#205). */
+	timeRefusal(item: TaskItem): DropRefusal | null;
 	/** A task, not a step: its title may own metadata. */
 	topLevel(item: TaskItem): boolean;
 	/** The open steps' titles under these tasks, at every depth. */

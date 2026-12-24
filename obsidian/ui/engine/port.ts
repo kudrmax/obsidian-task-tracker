@@ -251,7 +251,8 @@ export type PlaceId = "inbox" | "backlog" | "soon" | "soonFar" | "soonNear" | "n
 export interface EntryDraft {
 	/** The labels chosen on the flag's panel. */
 	readonly labels: readonly string[];
-	readonly projects: readonly string[];
+	/** The projects chosen on the bar; null while the bar offers none (a subtask's field): the field keeps its own, should it become a task's (its task gone elsewhere, #201). */
+	readonly projects: readonly string[] | null;
 	/** The description's line under the title: what is typed in it while it is open, null while it is closed. */
 	readonly descriptionLine: string | null;
 	readonly section: boolean;

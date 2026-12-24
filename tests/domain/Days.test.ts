@@ -54,8 +54,10 @@ describe("dayOfTask", () => {
 
 describe("canPostpone", () => {
 	it("puts a done task off nowhere", () => {
-		expect(canPostpone("done")).toBe(false);
-		for (const section of ["inbox", "now", "soon", "backlog"] as const) expect(canPostpone(section)).toBe(true);
+		expect(canPostpone("done", "done")).toBe(false);
+		for (const section of ["inbox", "now", "soon", "backlog"] as const) expect(canPostpone(section, "todo")).toBe(true);
+		/** A closed subtask stays under its task, whatever its list (#205). */
+		for (const status of ["done", "cancelled"] as const) expect(canPostpone("inbox", status)).toBe(false);
 	});
 });
 

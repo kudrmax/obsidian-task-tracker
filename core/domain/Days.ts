@@ -1,7 +1,7 @@
 import type { DayBoundary } from "./DayBoundary";
 import { addDays } from "./LocalDate";
 import type { Placement } from "./Placement";
-import { isSoon, type LocalDate, type SectionKey, type Slot } from "./Task";
+import { isOpen, isSoon, type LocalDate, type SectionKey, type Slot, type TaskStatus } from "./Task";
 
 /** The list a later day's tasks lie in: Soon, or with Soon split its near part. */
 export type DatedSoon = "soon" | "soonNear";
@@ -43,9 +43,9 @@ export function dayOfTask(section: SectionKey, task: { readonly slot: Slot | nul
 	return section === "now" ? today : task.dueDate;
 }
 
-/** A done task is put off nowhere. */
-export function canPostpone(section: SectionKey): boolean {
-	return section !== "done";
+/** A closed task is put off nowhere: one in Done, nor a closed subtask, which stays under its task (#205). */
+export function canPostpone(section: SectionKey, status: TaskStatus): boolean {
+	return section !== "done" && isOpen(status);
 }
 
 /** A due date can be taken off, except today's: a task for today is in Now by that date. */
