@@ -1,4 +1,4 @@
-import { Modal, Setting, type App } from "obsidian";
+import { Modal, Setting, TextComponent, type App } from "obsidian";
 
 /** What a rename asks for: the name now, why a typed one is refused (null: it isn't), and the rename itself. */
 export interface RenameAsk {
@@ -20,25 +20,24 @@ export class RenameModal extends Modal {
 	override onOpen(): void {
 		this.setTitle(this.ask.title);
 		let name = this.ask.name;
-		let why: HTMLElement | null = null;
 		const submit = async () => {
 			const refusal = this.ask.refused(name);
-			if (why) why.textContent = refusal ?? "";
+			why.textContent = refusal ?? "";
 			if (refusal) return;
 			await this.ask.rename(name);
 			this.close();
 		};
-		new Setting(this.contentEl).addText((t) => {
-			t.setValue(name).onChange((value) => {
-				name = value;
-				if (why) why.textContent = "";
-			});
-			t.inputEl.addEventListener("keydown", (e) => {
-				if (e.key === "Enter") void submit();
-			});
-			window.setTimeout(() => t.inputEl.select(), 0);
+		const field = new TextComponent(this.contentEl).setValue(name).onChange((value) => {
+			name = value;
+			why.textContent = "";
 		});
-		why = this.contentEl.createDiv("mod-warning");
+		field.inputEl.addClass("tc-rename-field");
+		field.inputEl.setAttribute("aria-label", this.ask.title);
+		field.inputEl.addEventListener("keydown", (e) => {
+			if (e.key === "Enter") void submit();
+		});
+		window.setTimeout(() => field.inputEl.select(), 0);
+		const why = this.contentEl.createDiv("tc-rename-refusal mod-warning");
 		new Setting(this.contentEl)
 			.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
 			.addButton((b) => b.setButtonText("Rename").setCta().onClick(() => void submit()));

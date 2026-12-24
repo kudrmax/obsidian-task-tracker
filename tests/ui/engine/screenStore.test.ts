@@ -26,6 +26,15 @@ const titles = (store: ScreenStore, list: "inbox" | "soon" | "day") =>
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("the screen's store", () => {
+	it("opens at the wheel's place it was left at (#165), a visit to Done from the search not kept", async () => {
+		const { port, store } = await screen();
+		store.getState().setStop("inbox");
+		expect(createScreenStore(port).getState().stop).toBe("inbox");
+		store.getState().setStop("done");
+		expect(store.getState().stop).toBe("done");
+		expect(createScreenStore(port).getState().stop).toBe("inbox");
+	});
+
 	it("draws a drop at once and keeps it through the write's read-back, each card's face the same object", async () => {
 		const { source, store } = await screen();
 		const [a, b, c] = titles(store, "inbox");

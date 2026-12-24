@@ -1,4 +1,4 @@
-import { type CSSProperties, memo, type MouseEvent, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { type CSSProperties, memo, type MouseEvent, type RefObject, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DESIGN, PROPERTY } from "../../shared/design";
 import { CalendarBlocks, SortableRow } from "../drag/rows";
 import { useCalendarDrop, useNewSlot } from "../drag/targets";
@@ -6,7 +6,8 @@ import { type Edge, useResize } from "../gestures/Resize";
 import { hourOf, type RoomMeasure, useCalendarZoom } from "../gestures/Zoom";
 import { Pinned, pressedIn, secondaryClick, useMenuFrom } from "../layers/Layers";
 import { pressMark } from "../layers/press";
-import { type EventBox, layEvents, layTasks, opening, type Shade, shadesOn, type TaskBox } from "../layout/calendar";
+import { CARD, deepestLevel, type EventBox, layEvents, layTasks, opening, type Shade, shadesOn, type Stretch, type TaskBox, titleHiddenBy } from "../layout/calendar";
+import { useDrawnBox } from "../layout/columns";
 import { TimeScale } from "../layout/timeScale";
 import { useRules } from "../rules";
 import { type DayTurn, DayTurnContext } from "../gestures/FollowRibbon";
@@ -58,7 +59,9 @@ export const Timeline = memo(function Timeline() {
 	const scale = useMemo(() => new TimeScale(hourOf(zoom, measured?.fit ?? null, zoomMost), (minute, hourPx, tolerancePx) => rules.snap(minute, hourPx, tolerancePx)), [zoom, measured, zoomMost, rules]);
 	/** Before the room is measured the zoom kept says it, so a calendar opened at the whole day has its foot from the first frame. */
 	const isWholeDay = measured ? scale.hourPx <= measured.fit : zoom === "wholeDay";
-	const { drawn } = useDayLayout(day, extra, scale);
+	/** How many insets in the calendar's width lets a card stand (#153). */
+	const [deepest, setDeepest] = useState(Infinity);
+	const { drawn } = useDayLayout(day, extra, scale, deepest);
 	const ids = useMemo(() => drawn.map(({ block }) => block.id), [drawn]);
 	const room = useRef<HTMLDivElement | null>(null);
 	const foot = useRef<HTMLDivElement | null>(null);
@@ -107,12 +110,13 @@ export const Timeline = memo(function Timeline() {
 	/** The context is the day's region's React key too: another project draws the calendar's tasks in place (principle 3). */
 	const context = useScreen((s) => s.contextSeq);
 	const layers = change
-		? [<DayItems key={`${change.from}:${context}`} day={change.from} turn={turn} offset={outOffset} scale={scale} shown={false} now={now} />, <DayItems key={`${change.to}:${context}`} day={change.to} turn={turn} offset={inOffset} scale={scale} shown now={now} />]
-		: [<DayItems key={`${shownDay}:${context}`} day={shownDay} turn={turn} offset={null} scale={scale} shown now={now} />];
+		? [<DayItems key={`${change.from}:${context}`} day={change.from} turn={turn} offset={outOffset} scale={scale} deepest={deepest} shown={false} now={now} />, <DayItems key={`${change.to}:${context}`} day={change.to} turn={turn} offset={inOffset} scale={scale} deepest={deepest} shown now={now} />]
+		: [<DayItems key={`${shownDay}:${context}`} day={shownDay} turn={turn} offset={null} scale={scale} deepest={deepest} shown now={now} />];
 	return (
 		<CalendarBlocks ids={ids}>
 			<AllDayBand days={change ? [[change.from, outOffset], [change.to, inOffset]] : [[shownDay, null]]} turn={turn} />
 			<div className={`tc-timeline${isWholeDay ? " is-whole-day" : ""}`} data-timeline="" data-hour-px={scale.hourPx} data-step={scale.step} style={{ [PROPERTY.allDayExtraRows]: String(extraRows) } as CSSProperties} ref={setRoom}>
+				<DeepestLevel room={room} set={setDeepest} />
 				<div className="tc-foot-probe" ref={foot} />
 				<div className="tc-foot-probe is-fit" ref={fitFoot} />
 				<div className="tc-canvas" style={canvas} ref={setCanvas} {...slot.listeners}>
@@ -146,27 +150,41 @@ export const Timeline = memo(function Timeline() {
 	);
 });
 
+/**
+ * Tells the calendar how many insets in its width lets a card stand (`deepestLevel`): apart from it, so a divider pulled
+ * draws the calendar again only when that number changes, not at every pixel.
+ */
+function DeepestLevel({ room, set }: { readonly room: RefObject<HTMLElement | null>; readonly set: (deepest: number) => void }) {
+	const width = useDrawnBox(room)?.width ?? null;
+	const deepest = width === null ? null : deepestLevel(width - DESIGN.itemsLeft - DESIGN.itemsRight - DESIGN.itemInset);
+	useLayoutEffect(() => {
+		if (deepest !== null) set(deepest);
+	}, [deepest, set]);
+	return null;
+}
+
 /** The day's items laid out: its events, its blocks with the new task's place, and the blocks in one order by id. */
-function useDayLayout(day: DayData, extra: number | null, scale: TimeScale) {
+function useDayLayout(day: DayData, extra: number | null, scale: TimeScale, deepest: number) {
 	const events = useMemo(() => layEvents(day.events, scale), [day.events, scale]);
-	const boxes = useMemo(() => layTasks([...day.blocks.map((b) => ({ start: b.start, length: b.length })), ...(extra === null ? [] : [{ start: extra, length: null }])], events, scale), [day.blocks, extra, events, scale]);
+	const boxes = useMemo(() => layTasks([...day.blocks.map((b) => ({ start: b.start, length: b.length })), ...(extra === null ? [] : [{ start: extra, length: null }])], events, scale, CARD, deepest), [day.blocks, extra, events, scale, deepest]);
+	const hidden = useMemo(() => events.map((event) => titleHiddenBy(event, boxes)), [events, boxes]);
 	/**
 	 * The blocks drawn in one order whatever their times (by id): each is placed by its own box, and a node the browser moves
 	 * among its siblings drops its running glide; which lies over which is its rank in the stack.
 	 */
 	const drawn = useMemo(() => day.blocks.map((block, index) => ({ block, box: boxes[index] })).sort((a, b) => (a.block.id < b.block.id ? -1 : a.block.id > b.block.id ? 1 : 0)), [day.blocks, boxes]);
-	return { events, boxes, drawn };
+	return { events, hidden, boxes, drawn };
 }
 
 /**
  * One day's items on the calendar: its events, its tasks stacked, the new task's place on the shown day, and its now line
  * on today. As the days turn they slide through the items' room, each seen only within it, the hours standing still.
  */
-const DayItems = memo(function DayItems({ day, turn, offset, scale, shown, now }: { readonly day: number; readonly turn: DayTurn | null; readonly offset: DayOffset | null; readonly scale: TimeScale; readonly shown: boolean; readonly now: Now }) {
-	if (!turn) return <DayItemsOf day={day} offset={null} scale={scale} shown={shown} now={now} />;
+const DayItems = memo(function DayItems({ day, turn, offset, scale, deepest, shown, now }: { readonly day: number; readonly turn: DayTurn | null; readonly offset: DayOffset | null; readonly scale: TimeScale; readonly deepest: number; readonly shown: boolean; readonly now: Now }) {
+	if (!turn) return <DayItemsOf day={day} offset={null} scale={scale} deepest={deepest} shown={shown} now={now} />;
 	return (
 		<DayContext.Provider value={day}>
-			<DayItemsOf day={day} offset={offset} scale={scale} shown={shown} now={now} />
+			<DayItemsOf day={day} offset={offset} scale={scale} deepest={deepest} shown={shown} now={now} />
 		</DayContext.Provider>
 	);
 });
@@ -181,10 +199,10 @@ function useNewPlace(shown: boolean): { readonly extra: number | null; readonly 
 	return { extra: plusMinute ?? field, plusMinute };
 }
 
-function DayItemsOf({ day: dayOf, offset, scale, shown, now }: { readonly day: number; readonly offset: DayOffset | null; readonly scale: TimeScale; readonly shown: boolean; readonly now: Now }) {
+function DayItemsOf({ day: dayOf, offset, scale, deepest, shown, now }: { readonly day: number; readonly offset: DayOffset | null; readonly scale: TimeScale; readonly deepest: number; readonly shown: boolean; readonly now: Now }) {
 	const day = useData((d) => d.day);
 	const { extra, plusMinute } = useNewPlace(shown);
-	const { events, boxes, drawn } = useDayLayout(day, extra, scale);
+	const { events, hidden, boxes, drawn } = useDayLayout(day, extra, scale, deepest);
 	/**
 	 * What places the blocks, the time scale apart: the tasks' times, the events they stand beside and the new task's place.
 	 * A change of it glides them; a change of scale (a zoom, a refit) draws them at once with the hour lines (Decision 196).
@@ -197,7 +215,7 @@ function DayItemsOf({ day: dayOf, offset, scale, shown, now }: { readonly day: n
 		<>
 			<DaySlide day={dayOf} at={null} offset={offset} window="own" className="tc-items">
 				{day.events.map((event, i) => (
-					<EventItem key={event.id} event={event} box={events[i]} scale={scale} />
+					<EventItem key={event.id} event={event} box={events[i]} hidden={hidden[i]} scale={scale} />
 				))}
 				<MovingRows gone={gone}>
 					{drawn.map(({ block, box }) => (
@@ -317,12 +335,15 @@ function useOpenMenu(): (id: string, event: MouseEvent<HTMLElement>) => void {
 	return (id, event) => open(id, pressedIn(event.currentTarget, ".tc-event-block"));
 }
 
+/** An event's title room as a mask: ink where the title shows, none along the stretches it is `hidden` on. */
+const showsBeside = (hidden: readonly Stretch[]) => `linear-gradient(to bottom, ${hidden.map(({ from, to }) => `var(--tc-mask-ink) ${px(from)}, transparent ${px(from)} ${px(to)}, var(--tc-mask-ink) ${px(to)}`).join(", ")})`;
+
 /**
  * A read-only event in its calendar's colour, faded once over; a tap opens its menu. In a cluster of overlapping events it
  * stands in its lane, its title past the cluster's last lane; when an earlier title holds the line at its start, its block
  * begins on the next free line and its bar's stem runs up to its start (Decision 52).
  */
-const EventItem = memo(function EventItem({ event, box, scale }: { readonly event: DayEvent; readonly box: EventBox; readonly scale: TimeScale }) {
+const EventItem = memo(function EventItem({ event, box, hidden, scale }: { readonly event: DayEvent; readonly box: EventBox; readonly hidden: readonly Stretch[]; readonly scale: TimeScale }) {
 	const open = useOpenMenu();
 	const held = box.blockTop > 0;
 	const style = {
@@ -333,6 +354,7 @@ const EventItem = memo(function EventItem({ event, box, scale }: { readonly even
 		[PROPERTY.blockTop]: px(box.blockTop),
 		[PROPERTY.lanesAfter]: String(box.lanesAfter),
 		[PROPERTY.labelRoom]: px(box.labelRoom),
+		...(hidden.length > 0 && { [PROPERTY.labelShows]: showsBeside(hidden) }),
 		...paintStyle(event.paint),
 	} as CSSProperties;
 	return (
