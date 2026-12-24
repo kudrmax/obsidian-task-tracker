@@ -549,6 +549,10 @@ body {
 	--tc-stroke-bar: var(--tc-stroke-1-9);
 	--tc-place-w: 108px;
 	--tc-place-min-w: 64px;
+	/* A phone bar too narrow for its buttons: how far they give up their width, and how much sooner than the place's name. */
+	--tc-bar-btn-min-w: 34px;
+	--tc-bar-shift-min-w: 30px;
+	--tc-bar-btn-shrink: 100000;
 	--tc-place-on-bg: rgba(255, 255, 255, 0.16);
 	--tc-place-icon: var(--tc-icon-m);
 	/*
@@ -1295,12 +1299,14 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-bar-shifts { display: flex; flex-shrink: 0; border-radius: var(--tc-radius-bar-btn); background: var(--tc-track-bg); }
 .tc-bar-spacer { flex: 1; }
 .tc-quick-bar .tc-bar-shift, .tc-quick-bar .tc-bar-flag, .tc-quick-bar .tc-bar-project, .tc-quick-bar .tc-bar-repeat, .tc-quick-bar .tc-bar-description, .tc-quick-bar .tc-bar-section { width: var(--tc-bar-btn-w); }
-/* A bar of every button is wider than a phone: the round ones give up their width down to their height, the place keeps its own. */
-.tc-quick-bar:not(.is-desk) :is(.tc-bar-shift, .tc-bar-flag, .tc-bar-project, .tc-bar-repeat, .tc-bar-description, .tc-bar-section) { flex-shrink: 1; min-width: var(--tc-bar-btn-h); }
-.tc-quick-bar:not(.is-desk) .tc-bar-shifts { flex-shrink: 1; min-width: calc(2 * var(--tc-bar-btn-h)); }
-/* The engine's phone bar with every button (the new section switch and Description beside the rest): its gaps narrow and the place gives up width to a floor, its name fading, so nothing overlaps; a project note's block, narrower than the screen, takes the same gaps (#132). */
+/* A bar of every button is wider than a phone: the buttons give up their width first, the place's name last, so a short name (Inbox, Backlog) is read whole (#173). */
+.tc-quick-bar:not(.is-desk) :is(.tc-bar-flag, .tc-bar-project, .tc-bar-repeat, .tc-bar-description, .tc-bar-section) { flex-shrink: var(--tc-bar-btn-shrink); min-width: var(--tc-bar-btn-min-w); }
+.tc-quick-bar:not(.is-desk) .tc-bar-shift { flex-shrink: 1; min-width: var(--tc-bar-shift-min-w); }
+.tc-quick-bar:not(.is-desk) .tc-bar-shifts { flex-shrink: var(--tc-bar-btn-shrink); min-width: calc(2 * var(--tc-bar-shift-min-w)); }
+/* The engine's phone bar with every button (the new section switch and Description beside the rest), and a project note's block, narrower than the screen: the gaps narrow and the place is as wide as its name, a long one fading, so nothing overlaps (#132). */
 .tc-quick-bar:not(.is-desk):has(> .tc-bar-section), .task-calendar.is-note .tc-quick-bar:not(.is-desk) { gap: var(--tc-space-4); }
-.tc-quick-bar:not(.is-desk) button.tc-bar-place { flex-shrink: 1; min-width: var(--tc-place-min-w); }
+.task-calendar.is-note .tc-quick-bar:not(.is-desk) { padding: 0 var(--tc-space-4); }
+.tc-quick-bar:not(.is-desk) button.tc-bar-place { flex-shrink: 1; width: auto; min-width: var(--tc-place-min-w); max-width: var(--tc-place-w); padding: 0 var(--tc-space-8); gap: var(--tc-space-4); }
 .tc-quick-bar .tc-bar-place .tc-btn-label { animation-name: tc-cut-value; animation-fill-mode: both; animation-timeline: scroll(self inline); }
 .task-calendar .tc-quick-bar:not(.is-desk) :is(.tc-bar-flag, .tc-bar-project, .tc-bar-repeat, .tc-bar-description, .tc-bar-section), .tc-quick-bar.is-over:not(.is-desk) :is(.tc-bar-flag, .tc-bar-project, .tc-bar-repeat, .tc-bar-description, .tc-bar-section) { background: var(--tc-track-bg); }
 .tc-bar-section svg { width: var(--tc-bar-flag); height: var(--tc-bar-flag); stroke-width: var(--tc-stroke-bar); }

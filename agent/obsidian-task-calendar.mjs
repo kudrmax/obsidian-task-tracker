@@ -1408,8 +1408,9 @@ function placesUnderCame(text, hunk, lines, put, around) {
   const told = (side) => side.some((line) => line.trim() !== "");
   if (!told(hunk.above) || !told(hunk.below) || SUBTASK.test(lines[0] ?? "") || SUBTASK.test(put[0] ?? "")) return [];
   const ends = placesBy(text, { ...hunk, below: [], atEnd: false }, [], around);
+  const tidied = (at) => hunk.below.some((line, i) => text[at + lines.length + i] !== line);
   return placesBy(text, { ...hunk, above: [], atStart: false }, lines, around).filter(
-    (at) => ends.some((end) => end <= at && came(text.slice(end, at)))
+    (at) => tidied(at) && ends.some((end) => end <= at && came(text.slice(end, at)))
   );
 }
 var DATED = /\s*\S+ \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}(?:-\d{2}:\d{2})?)?/gu;

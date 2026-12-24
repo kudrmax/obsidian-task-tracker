@@ -122,15 +122,16 @@ const SUBTASK = /^\s+\S/;
 /**
  * The places of `lines` with other lines put in over them since: the day's tidy puts the tasks whose day came at Now's
  * top, between its header and a change made there (#167). The lines over the change still stand higher in the same
- * section, the ones under it right under it. Only tasks of a day count as come (with the lines under them): any other line
- * put in is an edit from outside. Never for a subtask: the line over it now is another task's.
+ * section, the ones under it right under it, a date among them moved: the mark of the tidy. With every date as it was, or a
+ * task of no day put in, it is an edit from outside, and the step is refused (F269). Never for a subtask: the line over it now is another task's.
  */
 function placesUnderCame(text: readonly string[], hunk: Hunk, lines: readonly string[], put: readonly string[], around: (a: string, b: string) => boolean): number[] {
 	const told = (side: readonly string[]) => side.some((line) => line.trim() !== "");
 	if (!told(hunk.above) || !told(hunk.below) || SUBTASK.test(lines[0] ?? "") || SUBTASK.test(put[0] ?? "")) return [];
 	const ends = placesBy(text, { ...hunk, below: [], atEnd: false }, [], around);
-	return placesBy(text, { ...hunk, above: [], atStart: false }, lines, around).filter((at) =>
-		ends.some((end) => end <= at && came(text.slice(end, at))),
+	const tidied = (at: number) => hunk.below.some((line, i) => text[at + lines.length + i] !== line);
+	return placesBy(text, { ...hunk, above: [], atStart: false }, lines, around).filter(
+		(at) => tidied(at) && ends.some((end) => end <= at && came(text.slice(end, at))),
 	);
 }
 
