@@ -1,5 +1,8 @@
 import { sleep } from "../lib/cdp.mjs";
 
+/** Far down the long list: past its fortieth task with half a screen to spare. */
+const FAR_PX = 2000;
+
 /**
  * Long lists (the old plugin's F162; spec 2026-11-18, «Long lists», dnd-kit's auto-scroll): a card held near a list's
  * bottom edge scrolls the list under it, its own row stays mounted though the list mounts only the rows in sight, and let
@@ -25,11 +28,13 @@ export default {
 			await move({ x: from.x, y: from.y + ((edge.y - from.y) * i) / 30 });
 			await sleep(16);
 		}
-		for (let i = 0; i < 40; i++) {
+		/** Held there two seconds, and on a loaded machine, where the list scrolls slower, for as long as it takes to go far down. */
+		const scrollTop = () => t.cdp.eval(`document.querySelector('[data-list="inbox"]').scrollTop`);
+		for (let i = 0; i < 40 || (i < 200 && (await scrollTop()) < FAR_PX); i++) {
 			await move({ x: edge.x + (i % 2), y: edge.y });
 			await sleep(50);
 		}
-		const scrolled = await t.cdp.eval(`document.querySelector('[data-list="inbox"]').scrollTop`);
+		const scrolled = await scrollTop();
 		const middle = { x: from.x, y: (box.top + box.bottom) / 2 };
 		for (let i = 1; i <= 10; i++) {
 			await move({ x: middle.x, y: edge.y + ((middle.y - edge.y) * i) / 10 });

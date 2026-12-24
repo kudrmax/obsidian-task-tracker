@@ -1,11 +1,13 @@
 import { listWidths } from "../../../core/application/listWidth.ts";
+import { landingAt } from "../../../obsidian/ui/engine/gestures/followPager.ts";
+import { tooFast } from "../lib/frames.mjs";
 
 const DIVIDER = 16;
 const LINE = ".tc-rule-strip.is-divider .tc-divider-line";
 const HANDLE = ".tc-rule-strip.is-divider .tc-divider-handle";
 
-/** Each frame: where the divider's line stands and how wide the day's list column is, until `__tcDividerStop()`. */
-const RECORD = `(() => { window.__tcDivider = []; let run = true; const tick = () => { if (!run) return; const line = document.querySelector(${JSON.stringify(LINE)}).getBoundingClientRect(); window.__tcDivider.push({ line: line.left + line.width / 2, day: document.querySelector(".tc-stage-col.is-day").getBoundingClientRect().width }); requestAnimationFrame(tick); }; requestAnimationFrame(tick); window.__tcDividerStop = () => { run = false; return window.__tcDivider; }; return 1; })()`;
+/** Each frame: when, where the divider's line stands and how wide the day's list column is, until `__tcDividerStop()`. */
+const RECORD = `(() => { window.__tcDivider = []; let run = true; const t0 = performance.now(); const tick = (at) => { if (!run) return; const line = document.querySelector(${JSON.stringify(LINE)}).getBoundingClientRect(); window.__tcDivider.push({ t: performance.now() - t0, due: at - t0, line: line.left + line.width / 2, day: document.querySelector(".tc-stage-col.is-day").getBoundingClientRect().width }); requestAnimationFrame(tick); }; requestAnimationFrame(tick); window.__tcDividerStop = () => { run = false; return window.__tcDivider; }; return 1; })()`;
 
 /**
  * E2, the divider (F51–F53; docs/plugin/screen.md, «Лента колонок»; the design's «Разделитель»; CLAUDE.md, «Behaviours Max
@@ -133,8 +135,9 @@ export default {
 		const frames = await t.cdp.eval("window.__tcDividerStop()");
 		const backward = frames.findIndex((f, i) => i > 0 && (f.line > frames[i - 1].line + 0.5 || f.day > frames[i - 1].day + 0.5));
 		t.expect(backward === -1, `the divider comes in from the right edge and the list narrows, never back: ${JSON.stringify(frames.slice(Math.max(0, backward - 1), backward + 1))}`);
-		const jump = frames.findIndex((f, i) => i > 0 && frames[i - 1].line - f.line > view.width * 0.4);
-		t.expect(jump === -1, `nothing jumps: ${JSON.stringify(frames.slice(Math.max(0, jump - 1), jump + 1))}`);
+		/** The list narrows on the way, so the line runs a little ahead of the landing itself: a tenth of the window. */
+		const jumped = tooFast(frames, frames.map((f) => f.line), { from: frames[0].line, to: frames.at(-1).line, pace: (ms) => landingAt(0, 1, 0, ms), slack: view.width * 0.1, drawnAfter: true });
+		t.expect(jumped.length === 0, `nothing jumps, it lands at the ribbon's pace: ${JSON.stringify(jumped.slice(0, 3))}`);
 		t.expect(near(frames[0].line, view.right + DIVIDER / 2, 1) && near(await list(), kept, 1), `from past the right edge to the divider's width: ${frames[0].line} to ${await list()}`);
 
 		/** Kept on the device: the screen opened again stands the divider where it was let go. */

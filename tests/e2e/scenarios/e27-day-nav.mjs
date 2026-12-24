@@ -28,6 +28,15 @@ const RECORD = `(() => {
 	return 1;
 })()`;
 
+/** `__tcTaken`: the days in sight at the finger's last event before the ribbon follows it (@use-gesture's threshold, 3 px). */
+const TAKEN = `(() => {
+	let down = null;
+	const inSight = () => { const box = document.querySelector(".tc-day-lane").getBoundingClientRect(); return [...document.querySelectorAll(".tc-day-lane > .tc-slide")].filter((page) => { const r = page.getBoundingClientRect(); return Math.min(r.right, box.right) - Math.max(r.left, box.left) > 2; }).map((page) => page.querySelector(".tc-day-title").textContent.trim()); };
+	window.addEventListener("pointerdown", (e) => { down = e.clientX; window.__tcTaken = inSight(); }, true);
+	window.addEventListener("pointermove", (e) => { if (down === null) return; window.__tcTaken = inSight(); if (Math.abs(e.clientX - down) >= 3) down = null; }, true);
+	return 1;
+})()`;
+
 /**
  * Frames where a page changed its day without moving (review of batch A, finding 4: a line changed under the eye): a page
  * standing where a page stood the frame before, showing another day.
@@ -135,10 +144,7 @@ export default {
 				return;
 			}
 			const at = { x: ribbon.left + ribbon.width * 0.5, y: ribbon.top + ribbon.height * 0.5 };
-			for (let i = 0; i < 14; i++) {
-				await t.cdp.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: at.x, y: at.y, deltaX: -24, deltaY: 0 });
-				await t.sleep(8);
-			}
+			await t.input.stroke(at.x, at.y, -1, { push: Array(14).fill(24), tail: 0 });
 		};
 		const noSwap = (frames, what) => {
 			const faults = swapped(frames);
@@ -170,6 +176,8 @@ export default {
 
 		if (t.platform === "phone") {
 			const lane = await t.oracle.rect(".tc-day-lane");
+			/** The days in sight as the finger takes the ribbon, a few pixels on: a loaded machine may bring it there in the second tap's turn, and the finger takes that one. */
+			await t.cdp.eval(TAKEN);
 			await press("Next day");
 			await t.sleep(40);
 			await press("Next day");
@@ -178,7 +186,8 @@ export default {
 			await t.input.swipe({ x: lane.left + lane.width * 0.5, y }, { x: lane.left + lane.width * 0.55, y }, { steps: 4, stepMs: 16 });
 			await t.sleep(900);
 			const caught = await titles();
-			t.expect(caught.length === 1 && (caught[0] === "Today" || caught[0] === "Tomorrow"), `a finger on the turning day takes it where it shows; the tap waiting is dropped (F47): ${JSON.stringify(caught)}`);
+			const inSight = await t.cdp.eval("window.__tcTaken");
+			t.expect(caught.length === 1 && inSight.includes(caught[0]), `a finger on the turning day takes it where it shows; the tap waiting is dropped (F47): ${JSON.stringify(caught)} of ${JSON.stringify(inSight)}`);
 		}
 	},
 };

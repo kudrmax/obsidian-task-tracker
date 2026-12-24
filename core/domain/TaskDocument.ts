@@ -199,10 +199,20 @@ function contains(entry: TaskEntry, other: TaskEntry): boolean {
 	return entry.section === other.section && entry.index === other.index && entry.path.every((i, k) => other.path[k] === i) && other.path.length >= entry.path.length;
 }
 
-/** The lines of an entry under another indent: its own line and the deeper ones keep their depth below it. */
+/**
+ * The lines of an entry under another indent: its own line and the deeper ones keep their depth below it. A line's
+ * depth is the length of its indent, so a line indented by other characters (spaces under a tab) moves by as many.
+ */
 function reindented(rows: readonly Row[], from: string, to: string): Row[] {
 	if (from === to) return [...rows];
-	return rows.map((row) => (row.line.startsWith(from) ? { line: to + row.line.slice(from.length), tag: row.tag } : row));
+	return rows.map((row) => ({ line: to + row.line.slice(from.length), tag: row.tag }));
+}
+
+/** Whether a task among `moved`, standing right above `below`, would take it for a line of its own: a blank line parts them. */
+function holds(moved: readonly Row[], below: Row | undefined): boolean {
+	const last = moved.reduce((at, { line }, i) => (line.trim() === "" || GROUP_HEADING_RE.test(line) ? i : at), -1);
+	const tasks = moved.slice(last + 1).filter((row) => isTaskLine(row.line));
+	return below !== undefined && below.line.trim() !== "" && tasks.some((row) => indentWidth(row.line) < indentWidth(below.line));
 }
 
 export class TaskDocument {
@@ -482,7 +492,7 @@ export class TaskDocument {
 	insert(section: SectionKey, position: InsertPosition, task: Task): TaskDocument {
 		const line = this.insertionLine(section, position);
 		const mint = this.mint();
-		return this.withRows(this.splice(line, 0, mint.rows(this.linesOf("", "-", task))), mint);
+		return this.withRows(this.putAt(this.rows, line, mint.rows(this.linesOf("", "-", task)), mint), mint);
 	}
 
 	replace(entry: TaskEntry, task: Task): TaskDocument {
@@ -538,7 +548,8 @@ export class TaskDocument {
 		const moved = this.ownRows(entry, span, "", projects ?? (entry.path.length > 0 ? entry.projects : entry.task.projects));
 		const without = this.withRows(this.splice(span.line, span.lineCount, []));
 		const target = without.insertionLine(section, this.positionAfterRemoval(entry, section, position));
-		return this.leftBy(entry, without.withRows(without.splice(target, 0, moved)));
+		const mint = this.mint();
+		return this.leftBy(entry, without.withRows(this.putAt(without.rows, target, moved, mint), mint));
 	}
 
 	/** An empty `#### name` before group `before`; `before` equal to the number of groups puts it last. */
@@ -580,7 +591,7 @@ export class TaskDocument {
 		const apart = mint.rows(Array<string>(cut.to - cut.from - (content.last - (block.headingLine ?? content.first))).fill(""));
 		const last = before === this.blockLists.get(section)!.length;
 		const moved = last ? [...apart, ...core] : [...core, ...apart];
-		return this.withRows(this.cutAndInsert(cut, this.groupStartLine(section, before), moved), mint);
+		return this.withRows(this.cutAndInsert(cut, this.groupStartLine(section, before), moved, mint), mint);
 	}
 
 	renameGroup(section: SectionKey, index: number, name: string): TaskDocument {
@@ -594,7 +605,8 @@ export class TaskDocument {
 		if (from === into) throw new Error("A group merges into another one");
 		const content = this.contentOf(this.blockOf(section, from));
 		const moved = this.rows.slice(content.first, content.last);
-		return this.withRows(this.cutAndInsert(this.cutOf(section, from), this.groupInsertionLine(section, into, at), moved));
+		const mint = this.mint();
+		return this.withRows(this.cutAndInsert(this.cutOf(section, from), this.groupInsertionLine(section, into, at), moved, mint), mint);
 	}
 
 	/** A group with nothing but blank lines goes, its blank lines with it unless they part the list from the next one. */
@@ -611,7 +623,7 @@ export class TaskDocument {
 		if (contains(entry, parent)) throw new Error(`A task cannot go under itself: ${entry.raw}`);
 		const span = this.spanOf(entry);
 		const target = before ? this.spanOf(before).line : this.endOf(parent);
-		const moved = this.ownRows(entry, span, this.childIndent(parent), []);
+		const moved = this.ownRows(entry, span, this.childIndent(parent, before, entry), []);
 		const without = this.splice(span.line, span.lineCount, []);
 		without.splice(target > span.line ? target - span.lineCount : target, 0, ...moved);
 		return this.leftBy(entry, this.withRows(without));
@@ -642,14 +654,14 @@ export class TaskDocument {
 			sub.subtasks.forEach(open);
 		};
 		entry.subtasks.forEach(open);
-		return children.map((line) => (line.startsWith(entry.indent) ? line.slice(entry.indent.length) : line));
+		return children.map((line) => line.slice(entry.indent.length));
 	}
 
 	/** A new subtask of `parent`, right before its subtask `before` or last. */
 	insertUnder(parent: TaskEntry, task: Task, before: TaskEntry | null = null): TaskDocument {
 		const line = before ? this.spanOf(before).line : this.endOf(parent);
 		const mint = this.mint();
-		return this.withRows(this.splice(line, 0, mint.rows(this.linesOf(this.childIndent(parent), parent.bullet, task))), mint);
+		return this.withRows(this.splice(line, 0, mint.rows(this.linesOf(this.childIndent(parent, before), parent.bullet, task))), mint);
 	}
 
 	ensureSections(all: readonly string[]): TaskDocument {
@@ -758,9 +770,14 @@ export class TaskDocument {
 		return span.line + span.lineCount;
 	}
 
-	/** The indent of `parent`'s subtasks: the one they have, else one level deeper by the file's own step. */
-	private childIndent(parent: TaskEntry): string {
-		return parent.subtasks[0]?.indent ?? parent.indent + this.indentUnit();
+	/**
+	 * The indent of a subtask put under `parent` right before its subtask `before`, or last: that one's, or the last one's
+	 * (`moved`, the one being moved, aside), else one level deeper by the file's own step. Of subtasks indented unevenly
+	 * the ones lower down are never deeper, so an upper one's indent would put it under the last.
+	 */
+	private childIndent(parent: TaskEntry, before: TaskEntry | null = null, moved: TaskEntry | null = null): string {
+		const others = parent.subtasks.filter((sub) => sub.id !== moved?.id);
+		return (before ?? others[others.length - 1] ?? parent.subtasks[0])?.indent ?? parent.indent + this.indentUnit();
 	}
 
 	private indentUnit(): string {
@@ -860,11 +877,22 @@ export class TaskDocument {
 	}
 
 	/** Removes the cut and puts `moved` in at `target`, a line of the document before the cut. */
-	private cutAndInsert(cut: { from: number; to: number }, target: number, moved: readonly Row[]): Row[] {
+	private cutAndInsert(cut: { from: number; to: number }, target: number, moved: readonly Row[], mint: Mint): Row[] {
 		const size = cut.to - cut.from;
-		const rows = this.splice(cut.from, size, []);
-		rows.splice(target >= cut.to ? target - size : Math.min(target, cut.from), 0, ...moved);
-		return rows;
+		return this.putAt(this.splice(cut.from, size, []), target >= cut.to ? target - size : Math.min(target, cut.from), moved, mint);
+	}
+
+	/**
+	 * `rows` with `moved`, whole tasks of a list, put in at `at`. A task left indented with no task above it (its own was
+	 * erased by hand) is a task of the list: a blank line keeps it from becoming a subtask of the one put above it, and one
+	 * put under another task from becoming that one's.
+	 */
+	private putAt(rows: readonly Row[], at: number, moved: readonly Row[], mint: Mint): Row[] {
+		let block = 0;
+		for (let i = 0; i < at; i++) if (rows[i].line.trim() === "" || LIST_END_RE.test(rows[i].line)) block = i + 1;
+		const above = holds(rows.slice(block, at), moved[0]) ? mint.rows([""]) : [];
+		const below = holds(moved, rows[at]) ? mint.rows([""]) : [];
+		return [...rows.slice(0, at), ...above, ...moved, ...below, ...rows.slice(at)];
 	}
 
 	/** The first line under the block's heading that is not blank; its end when there is none. */
