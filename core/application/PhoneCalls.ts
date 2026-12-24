@@ -71,6 +71,7 @@ import { keyId } from "./taskKeys";
 import { MOST_CARD_COLORS } from "./marks";
 import { type Read, type Snapshot, TaskReads } from "./TaskReads";
 import { type Operation, TaskRules } from "./TaskRules";
+import type { TaskDocument } from "../domain/TaskDocument";
 import { TaskReminders } from "./TaskReminders";
 import { TaskWrites, type Write } from "./TaskWrites";
 import { type UndoState, UndoSteps, type UndoWay } from "./UndoSteps";
@@ -320,24 +321,31 @@ class Call {
 	}
 
 	/** A Soon part's heading renamed with its name (`SoonPartHeadings`), at once and no step: its tasks stay under it. */
-	renameSoonPart(from: string, to: string): void {
-		if (this.text === null) return;
-		const text = this.rules.change(this.text, (doc) => doc.renamedSoonPart(from, to)).text;
-		if (text !== this.text) this.setText(text, false);
+	renameSoonPart(from: string, to: string, save: () => Promise<void>): Promise<void> {
+		return this.renameInFile((doc) => doc.renamedSoonPart(from, to), save);
 	}
 
-	/** A list's heading renamed with its name (`ListHeadings`), at once and no step: its tasks stay under it. */
-	renameList(from: string, to: string): void {
-		if (this.text === null) return;
-		const text = this.rules.change(this.text, (doc) => doc.renamedList(from, to)).text;
-		if (text !== this.text) this.setText(text, false);
+	/** A list's heading renamed with its name (`ListHeadings`), as a part's. */
+	renameList(from: string, to: string, save: () => Promise<void>): Promise<void> {
+		return this.renameInFile((doc) => doc.renamedList(from, to), save);
 	}
 
-	/** The headings of No section renamed with its name (`ListHeadings`), at once and no step. */
-	renameUngrouped(to: string): void {
-		if (this.text === null) return;
-		const text = this.rules.change(this.text, (doc) => doc.renamedUngrouped(to)).text;
-		if (text !== this.text) this.setText(text, false);
+	/** The headings of No section renamed with its name (`ListHeadings`), as a part's. */
+	renameUngrouped(to: string, save: () => Promise<void>): Promise<void> {
+		return this.renameInFile((doc) => doc.renamedUngrouped(to), save);
+	}
+
+	private renameInFile(rename: (doc: TaskDocument) => TaskDocument, save: () => Promise<void>): Promise<void> {
+		const text = this.text === null ? null : this.rules.renamed(this.text, rename);
+		if (text !== null && text !== this.text) {
+			const steps = new UndoSteps(this.effects.history ?? this.context.history);
+			if (steps.canUndo() || steps.canRedo()) {
+				steps.renamed(this.text!, text);
+				this.effects.history = steps.state;
+			}
+			this.setText(text, false);
+		}
+		return save();
 	}
 
 	/** A label's tags renamed with its name (`LabelTagRenames`), at once and no step: its tasks keep the label. */
@@ -602,8 +610,8 @@ const TASKS: Readonly<Record<string, Handler>> = {
 	toSection: (c, [keys, name]) => c.run(c.writes.toSection(KEPT(c), keys as A, (name ?? null) as A)),
 	moveGroup: (c, [list, group, place]) => c.run(c.writes.moveGroup(list as A, (group ?? null) as A, place as A)),
 	groupPreview: (c, [list, group, place, day, filter]) => c.ask(c.writes.groupPreview(list as A, (group ?? null) as A, place as A, day as string, filter as A)),
-	renameGroup: (c, [list, group, name]) => c.run(c.ask(c.writes.renameGroup(list as A, group as string, name as string))),
-	removeGroup: (c, [list, group]) => c.run(c.writes.removeGroup(list as A, group as string)),
+	renameGroup: (c, [list, group, name, day]) => c.run(c.ask(c.writes.renameGroup(list as A, group as string, name as string, (day ?? undefined) as A))),
+	removeGroup: (c, [list, group, day]) => c.run(c.writes.removeGroup(list as A, group as string, (day ?? undefined) as A)),
 	createSection: (c, [name, place]) => c.run(c.writes.createSection(name as string, place as A)),
 	applyAll: (c, [steps]) => c.run(c.writes.applyAll(steps as A)),
 	drop: (c, [tasks, to, day, filter]) => c.run(c.ask(c.writes.drop(tasks as A, to as A, day as string, filter as A, c.projectsScreen.carry))),
