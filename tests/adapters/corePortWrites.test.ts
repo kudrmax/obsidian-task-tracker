@@ -35,6 +35,23 @@ describe("Repeat on picked tasks (#54)", () => {
 	});
 });
 
+describe("a stack of picked tasks (F149)", () => {
+	it("let go under one of its own cards goes where that card stood, all of it (#146)", async () => {
+		const { made, port, errors } = await screen();
+		const before = made.file.text;
+		const drawn = port.read(0);
+		const [alpha, beta] = ["Alpha", "Beta"].map((title) => idOf(drawn, title));
+		const to = { list: "inbox", before: idOf(drawn, "Gamma"), dayOffset: 0, depth: 1, section: null, along: [alpha] } as const;
+		expect(port.takes(beta, to)).toBe(true);
+		expect(titles(port.preview(beta, to), "inbox").slice().sort()).toEqual(titles(drawn, "inbox").slice().sort());
+		await port.move(beta, to);
+		expect(errors).toEqual([]);
+		expect(made.file.text!.split("\n").filter((line) => /Alpha|Beta/.test(line))).toEqual(["- [ ] Alpha", "- [ ] Beta"]);
+		await port.undo();
+		expect(made.file.text).toBe(before);
+	});
+});
+
 describe("every write of the port goes through the one write queue (#48)", () => {
 	/** Each write the port makes, on a screen whose tasks file went away after it was drawn. */
 	const writes: Readonly<Record<string, (port: CorePort, data: ScreenData) => Promise<unknown>>> = {

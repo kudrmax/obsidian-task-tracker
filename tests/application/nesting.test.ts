@@ -118,6 +118,16 @@ describe("a drop that changes nothing", () => {
 		expect(placeOfDrop(CARDS, home, null)).toEqual({ kind: "task", group: null, before: key(1) });
 	});
 
+	it("a card carried along, waiting in its place, is no neighbour: under it or its subtasks is its own place at its level (#146)", () => {
+		const cards = CARDS.map((card, i) => ({ ...card, id: `${i}` }));
+		const at = (index: number, level: number, along: string[]) => placeOfDrop(cards, { kind: "gap", index, level, group: null }, null, new Set(along));
+		expect(at(5, 1, ["4"])).toEqual({ kind: "task", group: null, before: null });
+		expect(at(4, 2, ["2"])).toEqual({ kind: "subtask", parent: key(0), before: null });
+		expect(at(2, 1, ["0"])).toEqual({ kind: "task", group: null, before: key(1) });
+		expect(at(2, 1, ["2"])).toEqual({ kind: "subtask", parent: key(0), before: null });
+		expect(at(4, 1, ["4"])).toEqual({ kind: "subtask", parent: key(0), before: null });
+	});
+
 	it("sees one gap in two places that differ only by level", () => {
 		expect(sameGap(home, { ...home, level: 1 })).toBe(true);
 		expect(sameGap(home, { ...home, index: 3 })).toBe(false);

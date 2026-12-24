@@ -55,6 +55,32 @@ describe("By project through CorePort (F229–F237, Decision 165)", () => {
 		expect(line).not.toContain("🗂️ Дом");
 	});
 
+	it("a card held above the first part's header goes into that part, first of it, never outside every part (#148)", async () => {
+		const { port, fileText, rows } = await byProject(null);
+		const heads = rows().filter((row) => row.kind === "section");
+		const card = rows().filter((row) => row.kind === "task").slice(-1)[0];
+		const to = { list: "projects" as const, before: null, section: null, dayOffset: 0, depth: 0 };
+		expect(heads.length).toBeGreaterThan(0);
+		expect(rows()[0].kind).toBe("section");
+		expect(port.takes(card.id, to)).toBe(true);
+		await port.move(card.id, to);
+		expect(rows()[1].id).toBe(card.id);
+		expect(fileText().split("\n").filter((line) => line.startsWith("- [ ]"))).toHaveLength(3);
+	});
+
+	it("picked cards carried as a stack all go to the part under the finger, in one write (#147)", async () => {
+		const { port, fileText, rows } = await byProject("Дом");
+		const head = rows().find((row) => row.kind === "section")!;
+		const [first, second] = rows().filter((row) => row.kind === "task" && row.depth === 0);
+		const along = port.carriedWith(first.id, [first.id, second.id]).filter((id) => id !== first.id);
+		expect(along).toEqual([second.id]);
+		await port.move(first.id, { list: "projects", before: null, section: head.id, dayOffset: 0, depth: 0, along });
+		expect(fileText()).toContain("- [ ] Купить краску 🗂️ Ремонт");
+		expect(fileText()).toContain("- [ ] Позвонить мастеру 🗂️ Ремонт");
+		await port.undo();
+		expect(fileText()).toBe(TEXT);
+	});
+
 	it("the plus opens a field at the end of the chosen project's part, and none under Done (F237)", async () => {
 		const { port } = await byProject("Дом");
 		const at = port.newTaskPlace(0, ["projects"]);

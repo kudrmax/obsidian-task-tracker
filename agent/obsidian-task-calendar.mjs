@@ -759,9 +759,28 @@ function gapAt(cards, index, level, passed, headers) {
   const group = passed.length > 0 ? passed[passed.length - 1] : above;
   return fitLevel(cards, { kind: "gap", index, level: Math.round(level), group });
 }
-function placeOfDrop(cards, place, home) {
+function placeOfDrop(cards, place, home, along = /* @__PURE__ */ new Set()) {
   if (home && sameGap(place, home) && place.level === home.level) return null;
-  return placeOfGap(cards, place);
+  const others = amongOthers(cards, place, along);
+  return placeOfGap(others.cards, others.place);
+}
+function amongOthers(cards, place, along) {
+  const others = [];
+  let { index, level } = place;
+  for (let at = 0; at < cards.length; ) {
+    const card = cards[at];
+    if (card.id === void 0 || !along.has(card.id)) {
+      others.push(card);
+      at++;
+      continue;
+    }
+    const from = at++;
+    while (at < cards.length && cards[at].group === card.group && cards[at].level > card.level) at++;
+    if (place.index <= from) continue;
+    index -= Math.min(place.index, at) - from;
+    if (place.index <= at && place.group === card.group) level = Math.min(level, card.level);
+  }
+  return { cards: others, place: fitLevel(others, { ...place, index, level }) };
 }
 function groupPlaceOf(groups, lifted2, slot) {
   if (slot === lifted2 || slot === lifted2 + 1) return null;
@@ -6641,7 +6660,7 @@ var CalendarChoice = class {
       used.add(source);
       if (!this.fresh(file)) stale = true;
       const text = keyText2(calendar.key);
-      events.push(...file.events.filter((e) => keyText2(this.keyOf(source, calendarOf(e))) === text && e.start < end && e.end > start3));
+      events.push(...file.events.filter((e) => keyText2(this.keyOf(source, calendarOf(e))) === text && touchesSpan(e, start3, end)));
     }
     return { events: events.sort((a, b) => a.start.getTime() - b.start.getTime()), used, stale };
   }
@@ -6719,6 +6738,9 @@ function letters(name) {
 function calendarOf(e) {
   return { title: e.calendar, account: e.account, calendarId: e.calendarId };
 }
+function touchesSpan(e, start3, end) {
+  return e.start < end && (e.end > start3 || e.start >= start3);
+}
 function covers(file, day) {
   if (file.from !== null && file.to !== null) return file.from <= day && day < file.to;
   if (file.events.length === 0) return false;
@@ -6748,12 +6770,7 @@ var DayWindow = class {
     return this.timedEnd;
   }
   shows(e) {
-    return e.allDay ? this.touches(e, this.dateStart, this.dateEnd) : this.touches(e, this.timedStart, this.timedEnd);
-  }
-  touches(e, start3, end) {
-    const overlaps = e.start < end && e.end > start3;
-    const startsInside = e.start >= start3 && e.start < end;
-    return overlaps || e.allDay && startsInside;
+    return e.allDay ? touchesSpan(e, this.dateStart, this.dateEnd) : touchesSpan(e, this.timedStart, this.timedEnd);
   }
 };
 var CalendarDays = class {

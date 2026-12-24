@@ -24,6 +24,13 @@ describe("CalendarDays", () => {
 		expect(days([["work", work]]).day("2026-10-31").events.map((e) => e.id)).toEqual(["holiday", "morning"]);
 	});
 
+	it.each([0, 5])("an event of no length at the very start of the day (%i o'clock) is that day's", (hour) => {
+		const moment = event("moment", new Date(2026, 9, 31, hour), new Date(2026, 9, 31, hour));
+		const from = file([moment], new Date(2026, 9, 30), new Date(2026, 10, 6));
+		expect(days([["work", from]], hour).day("2026-10-31").events.map((e) => e.id)).toEqual(["moment"]);
+		expect(days([["work", from]], hour).day("2026-10-30").events).toEqual([]);
+	});
+
 	it("between two instants: the timed events each day shows, once each, by start", () => {
 		expect(days([["work", work]]).timedBetween(new Date(2026, 9, 31, 0, 30), new Date(2026, 9, 31, 12)).map((e) => e.id)).toEqual(["night", "morning"]);
 	});
