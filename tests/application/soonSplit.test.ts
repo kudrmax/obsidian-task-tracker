@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ScreenView, TaskItem } from "../../core/application/contracts";
+import { originOf, type ScreenView, type TaskItem } from "../../core/application/contracts";
 import { DayServiceImpl } from "../../core/application/DayServiceImpl";
 import { memoryProjectsScreen, type Clock, type Ticker } from "../../core/application/ports";
 import { SettingsServiceImpl } from "../../core/application/SettingsServiceImpl";
@@ -245,5 +245,49 @@ describe("Soon whole, as before", () => {
 		expect("soonFar" in screen).toBe(false);
 		expect(Object.keys(screen.sections)).toEqual(["inbox", "backlog", "now", "soon"]);
 		expect(tasks.funnel().split).toBe(false);
+	});
+});
+
+describe("a later day's section only This month has", () => {
+	const DAY = "2026-12-02";
+	const text = FILE.replace("- [ ] Think about events", "- [ ] Think about events\n- [ ] Passport 📅 2026-12-02");
+	const place = { kind: "day", date: DAY, group: "Not processed" } as const;
+	const part = (file: string, heading: string) => file.split(`### ${heading}\n`)[1].split(/\n(?=###? )/)[0];
+
+	it("takes a task typed in it, before its task or at its end: the section opens in This week", async () => {
+		for (const before of [true, false]) {
+			const { tasks, store } = service({ soonSplit: true }, text);
+			const passport = named(await tasks.screen(DAY), "Passport");
+			await tasks.createWithId("Photo", { ...place, before: before ? passport.key : null }, null);
+			expect(part(store.text!, "This week")).toContain("#### Not processed\n- [ ] Photo 📅 2026-12-02");
+			expect(part(store.text!, "This month")).toBe(part(text, "This month"));
+			expect(named(await tasks.screen(DAY), "Photo").group).toBe("Not processed");
+		}
+	});
+
+	it("takes a card dropped in it, alone or in a stack", async () => {
+		for (const names of [["Idea"], ["Idea", "Someday"]]) {
+			const { tasks, store } = service({ soonSplit: true }, text);
+			const screen = await tasks.screen(DAY);
+			await tasks.drop(names.map((name) => ({ key: named(screen, name).key, from: originOf(named(screen, name))! })), { kind: "group", list: "soonNear", date: DAY, group: "Not processed", before: named(screen, "Passport").key }, DAY);
+			expect(part(store.text!, "This week")).toContain(`#### Not processed\n${names.map((name) => `- [ ] ${name} 📅 2026-12-02`).join("\n")}`);
+		}
+	});
+
+	it("a section named before its task opens after the week's, the month's task staying where it is", async () => {
+		const { tasks, store } = service({ soonSplit: true }, text);
+		const passport = named(await tasks.screen(DAY), "Passport");
+		await tasks.createSection("Papers", { kind: "day", date: DAY, group: "Not processed", before: passport.key });
+		expect(part(store.text!, "This week")).toMatch(/#### Papers$/);
+		expect(part(store.text!, "This month")).toBe(part(text, "This month"));
+	});
+
+	it("is renamed and removed where it is", async () => {
+		const { tasks, store } = service({ soonSplit: true }, text);
+		await tasks.renameGroup("soonNear", "Not processed", "Papers");
+		expect(part(store.text!, "This month")).toContain("#### Papers\n- [ ] Think about events");
+		await tasks.removeGroup("soonNear", "Papers");
+		expect(store.text).not.toContain("Papers");
+		expect(store.text).toContain("- [ ] Passport 📅 2026-12-02");
 	});
 });

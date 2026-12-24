@@ -514,7 +514,7 @@ function staysFar(doc: TaskDocument, entry: TaskEntry, list: GroupedList, today:
 function intoGroup(doc: TaskDocument, entry: TaskEntry, list: GroupedList, group: GroupName, before: TaskEntry | null, today: LocalDate, date: LocalDate | null = null): TaskDocument {
 	if (before !== null && entry.path.length === 0 && before.section === entry.section && before.index === entry.index) return doc;
 	if (staysFar(doc, entry, list, today, date)) return patch(doc, entry, { dueDate: date, slot: null });
-	const entered = patch(doc, entry, enteringList(list, today, date));
+	const entered = patch(withGroup(doc, list, group), entry, enteringList(list, today, date));
 	return entered.moveEntry(sameEntryIn(entered, entry), list, positionIn(entered, list, group, before));
 }
 
@@ -528,6 +528,11 @@ export function reorder(doc: TaskDocument, entry: TaskEntry, group: GroupName, b
 	const list = entry.section;
 	if (list === "done") return doc;
 	return doc.moveEntry(entry, list, positionIn(doc, list, group, before));
+}
+
+/** `doc` with section `group` in `list`: opened last when the list lacks it (a later day's column shows Soon's far part's sections too, and what is put there goes to the near one). */
+function withGroup(doc: TaskDocument, list: GroupedList, group: GroupName): TaskDocument {
+	return group === null || groupIndex(doc, list, group) >= 0 ? doc : doc.addGroup(list, group, doc.groups(list).length);
 }
 
 /** Right before `before` when it is one of `list`'s tasks, else at the end of `group`. */
@@ -565,7 +570,8 @@ export function createInPlace(doc: TaskDocument, typedText: string, place: Creat
 			const { list, before } = place;
 			const dueDate = list === "now" ? (place.date ?? today) : enteringList(list, today, place.date).dueDate;
 			const task = withRepeat(newTask(text, { dueDate, ...marks, projects }), repeat, today, boundary);
-			return doc.insert(list, positionIn(doc, list, place.group, before), task);
+			const opened = withGroup(doc, list, place.group);
+			return opened.insert(list, positionIn(opened, list, place.group, before), task);
 		}
 	}
 }
@@ -597,7 +603,8 @@ export function createSection(doc: TaskDocument, column: Column, group: GroupNam
 	if (at < 0) throw new Error(`Not a task the column shows in its group: ${before!.raw}`);
 	const below = shown.slice(at);
 	const own = below.filter((e) => e.section === list);
-	const index = groupIndex(doc, list, group);
+	const found = groupIndex(doc, list, group);
+	const index = found >= 0 ? found : doc.groups(list).length - 1;
 	const twin = groupIndex(doc, list, trimmed) >= 0;
 	if (twin && below.length === 0) return doc;
 	let split = doc.splitGroup(list, index, trimmed, own);

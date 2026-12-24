@@ -1634,7 +1634,7 @@ body.is-mobile .task-calendar > button.tc-view-btn { left: calc(var(--tc-foot-mi
  * line under it, its time on the right, toned by the core; the rows not in use under their caption, grey; Refresh now
  * under a band.
  */
-.tc-panel.is-sources { width: var(--tc-popover-w); }
+.tc-panel.is-sources { width: var(--tc-menu-w); }
 .tc-source-row { min-height: var(--tc-source-row); box-sizing: border-box; padding: var(--tc-space-8) var(--tc-space-16); display: flex; align-items: center; gap: var(--tc-space-10); }
 .tc-source-row:not(:last-child), .tc-source-caption { border-bottom: var(--tc-rule); }
 .tc-source-caption { padding: var(--tc-space-8) var(--tc-space-16); font-size: var(--tc-font-caption); color: var(--tc-muted); }

@@ -7,6 +7,7 @@ export default {
 	name: "e0-screen",
 	features: ["E0: store, port, rendering, layout, long lists"],
 	async run(t) {
+		t.expect(await t.cdp.eval(`!Object.keys(document.body).some((key) => key.startsWith("_reactListening"))`), "React listens to nothing on the window's own body: there its listeners would outlive the plugin, one more set at every reload (#168)");
 		const columns = async () => (await t.oracle.columns()).filter((title) => title !== "");
 		const firstFive = async (list, fileList, keep = () => true) => {
 			const shown = (await t.oracle.cards(list)).slice(0, 5);
