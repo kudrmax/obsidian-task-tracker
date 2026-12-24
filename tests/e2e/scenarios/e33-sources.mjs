@@ -6,7 +6,26 @@ const windowNow = (t) =>
 		const r = panel.getBoundingClientRect();
 		const copy = document.querySelector(".tc-control-copy .tc-seg")?.getBoundingClientRect() ?? null;
 		const rows = [...panel.querySelectorAll(".tc-source-row")].map((row) => ({ name: row.querySelector(".tc-source-name").textContent, sub: row.querySelector(".tc-source-sub").textContent, tone: [...row.classList].find((c) => c.startsWith("is-")) }));
-		return { rows, caption: panel.querySelector(".tc-source-caption")?.textContent ?? null, refresh: !!panel.querySelector(".tc-source-refresh"), shown: getComputedStyle(panel).opacity === "1", mid: r.left + r.width / 2, bottom: r.bottom, copy: copy && { mid: copy.left + copy.width / 2, top: copy.top } };
+		return { rows, caption: panel.querySelector(".tc-source-caption")?.textContent ?? null, refresh: !!panel.querySelector(".tc-source-refresh"), shown: getComputedStyle(panel).opacity === "1", mid: r.left + r.width / 2, midMost: innerWidth - 10 - r.width / 2, bottom: r.bottom, copy: copy && { mid: copy.left + copy.width / 2, top: copy.top } };
+	})()`);
+
+/** The rows whose name or line under it breaks in two, each given the widest words the core says: a phone's export, a time of yesterday (#157). */
+const wrapped = (t) =>
+	t.cdp.eval(`(() => {
+		const lines = (e) => { const range = document.createRange(); range.selectNodeContents(e); return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size; };
+		const broken = [];
+		for (const row of document.querySelectorAll(".tc-panel.is-sources .tc-source-row")) {
+			const name = row.querySelector(".tc-source-name");
+			const sub = row.querySelector(".tc-source-sub");
+			const time = row.querySelector(".tc-source-time");
+			const kept = [sub.innerHTML, time?.innerHTML];
+			sub.textContent = "Exported from iPhone";
+			if (time) time.innerHTML = "<span>Yesterday</span> <span>07:18</span>";
+			if (lines(name) > 1 || lines(sub) > 1) broken.push(name.textContent);
+			sub.innerHTML = kept[0];
+			if (time) time.innerHTML = kept[1];
+		}
+		return broken;
 	})()`);
 
 /** The wheel as it stands on the screen. */
@@ -55,8 +74,9 @@ export default {
 			t.expect(open.caption === "Not in use" && open.rows.filter((row) => row.tone === "is-spare").length >= 1, `the spare files under «Not in use»: ${JSON.stringify(open)}`);
 			t.expect(open.refresh, "Refresh now at its foot");
 			t.expect(open.copy !== null && Math.abs(open.copy.mid - wheel.x) <= 1 && Math.abs(open.copy.top - wheel.top) <= 1, `the wheel's copy stands where the wheel does: ${JSON.stringify(open.copy)} against ${JSON.stringify(wheel)}`);
-			t.expect(Math.abs(open.mid - wheel.x) <= 1, `the panel stands over the wheel, centred on it as the window allows: ${open.mid} against ${wheel.x}`);
+			t.expect(Math.abs(open.mid - Math.min(wheel.x, open.midMost)) <= 1, `the panel stands over the wheel, centred on it, or 10 px off the window's edge where the centre leaves it no room: ${open.mid} against ${wheel.x}, at most ${open.midMost}`);
 			t.expect(open.bottom <= wheel.top, `the panel is over the wheel: ${open.bottom} over ${wheel.top}`);
+			t.expect((await wrapped(t)).length === 0, `the name and the line under it keep one line beside the longest time: ${JSON.stringify(await wrapped(t))}`);
 			await t.sleep(700);
 			t.expect((await windowNow(t))?.shown === true, "it is still open a moment after the press was let go");
 			await t.shot("sources");
