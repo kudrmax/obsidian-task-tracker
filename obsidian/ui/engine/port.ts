@@ -805,6 +805,10 @@ export interface LayoutPort {
 	listShareOf(width: number, viewWidth: number, dividerWidth: number): number;
 	/** The share a device that kept none opens with (the core's `DEFAULT_LIST_SHARE`). */
 	readonly openingShare: number;
+	/** The wheel's place the screen opens at, the one this device kept (the core's `firstPlace`); asked before the first read. */
+	openingSpot(): FunnelSpot;
+	/** The wheel's place the ribbon stands at now, kept on the device for the next opening (the core's `setFunnelPlace`). */
+	keepSpot(spot: FunnelSpot): void;
 	/** The projects tree's bounds and middle beside the lists (the core's `treeWidths`): what its divider moves within. */
 	treeWidths(viewWidth: number, dividerWidth: number): ListWidths;
 	/** The list's width where the divider dragged to make it `wanted` wide stands: under the finger, within the bounds. */

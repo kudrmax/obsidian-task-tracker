@@ -57,6 +57,12 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 	}, [rows, plusAt, list]);
 	/** A day's list (the one drawn in a day, `DayContext`) draws the field only for its own day: the day sliding out keeps none. */
 	const day = useContext(DayContext);
+	/**
+	 * Another day's page is a region of its own: a task shown on today's page and on the next day's at once (in Now, due
+	 * tomorrow) is two rows, never one layout id that Motion would draw on one page only (#166). Today's page keeps
+	 * the lists' ids, so a task moved between a list and today glides there.
+	 */
+	const region = (context: number): number | string => (day === null || day === 0 ? context : `${context}@${day}`);
 	const entry = useScreen((s) => (s.entry && !s.entry.stack && !s.entry.full && (day === null || day === s.entry.at.dayOffset) ? s.entry : null));
 	const entrySeq = useScreen((s) => s.entrySeq);
 	/** The rows drawn: the list's, with the new task's field standing in its slot when it is in this list. */
@@ -204,7 +210,7 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 							{items.map((item) => {
 								const row = drawn[item.index];
 								return (
-									<MovingRow key={row.id} id={row.id} context={context} index={item.index} measure={virtualizer.measureElement} order={order} carried={row.kind === "plus" || row.id === lifted} fresh={fresh.has(row.id)} className="tc-list-item">
+									<MovingRow key={row.id} id={row.id} context={region(context)} index={item.index} measure={virtualizer.measureElement} order={order} carried={row.kind === "plus" || row.id === lifted} fresh={fresh.has(row.id)} className="tc-list-item">
 										{row.kind === "plus" ? (
 											<SortableRow id={row.id} gap>
 												<div className="tc-card" style={{ [PROPERTY.level]: String(liftedDepth ?? 0) } as CSSProperties} />

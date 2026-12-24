@@ -1385,7 +1385,7 @@ var TextPatch = class _TextPatch {
   swap(current, from, to) {
     const lines = current.split("\n");
     const shift = (hunk) => from === "added" ? hunk.after : hunk.before;
-    const places = this.changes.map((hunk) => find(lines, hunk, hunk[from], shift(hunk)));
+    const places = this.changes.map((hunk) => find(lines, hunk, hunk[from], hunk[to], shift(hunk)));
     if (places.some((place, i) => place === null || i > 0 && place <= places[i - 1] + this.changes[i - 1][from].length - 1)) return null;
     const rows = lines.map((line, origin) => ({ line, origin, id: null }));
     for (let i = this.changes.length - 1; i >= 0; i--) {
@@ -1398,17 +1398,33 @@ var TextPatch = class _TextPatch {
     return { text: rows.map((row) => row.line).join("\n"), origins: rows.map((row) => row.origin), ids };
   }
 };
-function find(text, hunk, lines, near) {
+function find(text, hunk, lines, put, near) {
+  const undatedToo = (a, b) => a === b || undated(a) === undated(b);
+  return nearest(placesBy(text, hunk, lines, (a, b) => a === b), near) ?? nearest(placesBy(text, hunk, lines, undatedToo), near) ?? nearest(placesUnderCame(text, hunk, lines, put, undatedToo), near);
+}
+var nearest = (places, near) => places.reduce((best, at) => best === null || Math.abs(at - near) < Math.abs(best - near) ? at : best, null);
+var SUBTASK = /^\s+\S/;
+function placesUnderCame(text, hunk, lines, put, around) {
+  const told = (side) => side.some((line) => line.trim() !== "");
+  if (!told(hunk.above) || !told(hunk.below) || SUBTASK.test(lines[0] ?? "") || SUBTASK.test(put[0] ?? "")) return [];
+  const ends = placesBy(text, { ...hunk, below: [], atEnd: false }, [], around);
+  return placesBy(text, { ...hunk, above: [], atStart: false }, lines, around).filter(
+    (at) => ends.some((end) => end <= at && came(text.slice(end, at)))
+  );
+}
+var DATED = /\s*\S+ \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}(?:-\d{2}:\d{2})?)?/gu;
+var came = (lines) => !SUBTASK.test(lines[0] ?? "") && lines.every((line) => SUBTASK.test(line) || undated(line) !== line);
+var undated = (line) => line.replace(DATED, "");
+function placesBy(text, hunk, lines, around) {
   const block = [...hunk.above, ...lines, ...hunk.below];
-  let best = null;
+  const own = (i) => i >= hunk.above.length && i < hunk.above.length + lines.length;
+  const places = [];
   for (let start3 = 0; start3 + block.length <= text.length; start3++) {
     if (hunk.atStart && start3 !== 0) break;
     if (hunk.atEnd && start3 + block.length !== text.length) continue;
-    if (!block.every((line, i) => text[start3 + i] === line)) continue;
-    const at = start3 + hunk.above.length;
-    if (best === null || Math.abs(at - near) < Math.abs(best - near)) best = at;
+    if (block.every((line, i) => own(i) ? text[start3 + i] === line : around(text[start3 + i], line))) places.push(start3 + hunk.above.length);
   }
-  return best;
+  return places;
 }
 function hunksOf(before, after) {
   const hunks = [];
@@ -2936,8 +2952,8 @@ function toEnd(doc, entry, section) {
   return prepared.moveEntry(sameEntryIn(prepared, entry), section, "end");
 }
 function toSoon(doc, entry, date, today) {
-  const undated = dueOn(doc, entry, null);
-  return date === today ? undated.moveEntry(sameEntryIn(undated, entry), doc.datedSoon(), "end") : undated;
+  const undated2 = dueOn(doc, entry, null);
+  return date === today ? undated2.moveEntry(sameEntryIn(undated2, entry), doc.datedSoon(), "end") : undated2;
 }
 function putOff(doc, entry, date, today) {
   const postponed2 = patch(doc, entry, { dueDate: date, slot: null });
@@ -9709,7 +9725,7 @@ function aboveIntoNear(doc, presets) {
   }
 }
 function dueToNow(doc, today, boundary, presets) {
-  const came = (e) => {
+  const came2 = (e) => {
     if (!isSoon(e.section) || !isOpen(e.task.status)) return false;
     const due = e.task.dueDate !== null && e.task.dueDate <= today;
     const slotted2 = e.task.slot !== null && boundary.dayOfSlot(e.task.slot) <= today;
@@ -9717,8 +9733,8 @@ function dueToNow(doc, today, boundary, presets) {
   };
   if (!doc.hasSection("now")) return doc;
   for (; ; ) {
-    const entry = doc.soonKeys().flatMap((key) => doc.tasks(key)).find((e) => e.group !== null && came(e));
-    if (!entry?.group) return gatherAtStart(doc, "now", came);
+    const entry = doc.soonKeys().flatMap((key) => doc.tasks(key)).find((e) => e.group !== null && came2(e));
+    if (!entry?.group) return gatherAtStart(doc, "now", came2);
     doc = intoGroup2(doc, entry, "now", entry.group, presets);
   }
 }
@@ -10311,9 +10327,9 @@ var AgentReads = class {
   }
   /** Since when the task is in its present place, the path's last: the whole days from the backup that first shows it there. */
   inPlace(path) {
-    const { from, came } = path[path.length - 1];
+    const { from, came: came2 } = path[path.length - 1];
     const today = this.s.days.today();
-    if (came !== null) return { since: wholeDay(came), days: daysFrom2(came, today) };
+    if (came2 !== null) return { since: wholeDay(came2), days: daysFrom2(came2, today) };
     const by = from.by === null ? today : this.pluginDay(from.by);
     const atLeast = from.after === null || daysFrom2(this.pluginDay(from.after), by) > 1;
     return defined({ since: wireBetween(from), days: daysFrom2(by, today), atLeast: atLeast || void 0 });
@@ -11198,10 +11214,10 @@ function live(life, state, before) {
   if (stay === void 0) life.path.push({ place: state.place, decideLater: state.putOff, from: life.since, how: "first", direction: null, came: null });
   else if (samePlace3(stay, state)) life.path[life.path.length - 1] = { ...stay, place: state.place };
   else {
-    const came = stay.place.kind === "day" && state.place.kind === "today" && stay.place.date <= state.day && stay.decideLater === state.putOff ? stay.place.date : null;
-    const passed = came === null && last !== null && slotDayBefore(last, state.day) && last.due === state.due && last.section === state.section;
-    const direction = came !== null || passed || stay.decideLater || state.putOff ? null : directionOf(stay.place, state.place, state.day);
-    life.path.push({ place: state.place, decideLater: state.putOff, from: { after: before, by }, how: came !== null ? "dayCame" : passed ? "timePassed" : "moved", direction, came });
+    const came2 = stay.place.kind === "day" && state.place.kind === "today" && stay.place.date <= state.day && stay.decideLater === state.putOff ? stay.place.date : null;
+    const passed = came2 === null && last !== null && slotDayBefore(last, state.day) && last.due === state.due && last.section === state.section;
+    const direction = came2 !== null || passed || stay.decideLater || state.putOff ? null : directionOf(stay.place, state.place, state.day);
+    life.path.push({ place: state.place, decideLater: state.putOff, from: { after: before, by }, how: came2 !== null ? "dayCame" : passed ? "timePassed" : "moved", direction, came: came2 });
   }
 }
 function seenOn(place, due, planned, day) {

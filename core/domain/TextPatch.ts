@@ -85,7 +85,7 @@ export class TextPatch {
 	private swap(current: string, from: Side, to: Side): Swapped | null {
 		const lines = current.split("\n");
 		const shift = (hunk: Hunk) => (from === "added" ? hunk.after : hunk.before);
-		const places = this.changes.map((hunk) => find(lines, hunk, hunk[from], shift(hunk)));
+		const places = this.changes.map((hunk) => find(lines, hunk, hunk[from], hunk[to], shift(hunk)));
 		if (places.some((place, i) => place === null || (i > 0 && place <= places[i - 1]! + this.changes[i - 1][from].length - 1))) return null;
 		const rows: { line: string; origin: number | null; id: string | null }[] = lines.map((line, origin) => ({ line, origin, id: null }));
 		for (let i = this.changes.length - 1; i >= 0; i--) {
@@ -99,18 +99,61 @@ export class TextPatch {
 	}
 }
 
-/** Where `hunk`'s `lines` stand in `text` with its lines around them, the nearest to `near`; null when nowhere. */
-function find(text: readonly string[], hunk: Hunk, lines: readonly string[], near: number): number | null {
+/**
+ * Where `hunk`'s `lines` stand in `text` with its lines around them, the nearest to `near`; null when nowhere. Its own
+ * lines are found as they are; the lines around them, if not found as they were, are found again by everything but their
+ * dates and times: the day's tidy moves the dates of the open tasks around a change made yesterday, and that alone must
+ * not keep Undo from taking it back (#167). `put`, the lines to stand there instead.
+ */
+function find(text: readonly string[], hunk: Hunk, lines: readonly string[], put: readonly string[], near: number): number | null {
+	const undatedToo = (a: string, b: string) => a === b || undated(a) === undated(b);
+	return (
+		nearest(placesBy(text, hunk, lines, (a, b) => a === b), near) ??
+		nearest(placesBy(text, hunk, lines, undatedToo), near) ??
+		nearest(placesUnderCame(text, hunk, lines, put, undatedToo), near)
+	);
+}
+
+const nearest = (places: readonly number[], near: number): number | null =>
+	places.reduce<number | null>((best, at) => (best === null || Math.abs(at - near) < Math.abs(best - near) ? at : best), null);
+
+const SUBTASK = /^\s+\S/;
+
+/**
+ * The places of `lines` with other lines put in over them since: the day's tidy puts the tasks whose day came at Now's
+ * top, between its header and a change made there (#167). The lines over the change still stand higher in the same
+ * section, the ones under it right under it. Only tasks of a day count as come (with the lines under them): any other line
+ * put in is an edit from outside. Never for a subtask: the line over it now is another task's.
+ */
+function placesUnderCame(text: readonly string[], hunk: Hunk, lines: readonly string[], put: readonly string[], around: (a: string, b: string) => boolean): number[] {
+	const told = (side: readonly string[]) => side.some((line) => line.trim() !== "");
+	if (!told(hunk.above) || !told(hunk.below) || SUBTASK.test(lines[0] ?? "") || SUBTASK.test(put[0] ?? "")) return [];
+	const ends = placesBy(text, { ...hunk, below: [], atEnd: false }, [], around);
+	return placesBy(text, { ...hunk, above: [], atStart: false }, lines, around).filter((at) =>
+		ends.some((end) => end <= at && came(text.slice(end, at))),
+	);
+}
+
+/** A field of a day, with or without a time, and the mark before it (`📅 2026-12-23`, `⏰ 2026-12-23 10:00-11:00`). */
+const DATED = /\s*\S+ \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}(?:-\d{2}:\d{2})?)?/gu;
+
+/** Whether `lines` are whole tasks of a day, as the tidy puts them in: each with its own lines under it. */
+const came = (lines: readonly string[]): boolean => !SUBTASK.test(lines[0] ?? "") && lines.every((line) => SUBTASK.test(line) || undated(line) !== line);
+
+/** A line without its dates and times: what the day's tidy leaves of it. */
+const undated = (line: string): string => line.replace(DATED, "");
+
+/** Every place `lines` stand at with `hunk`'s lines around them, from the top. */
+function placesBy(text: readonly string[], hunk: Hunk, lines: readonly string[], around: (a: string, b: string) => boolean): number[] {
 	const block = [...hunk.above, ...lines, ...hunk.below];
-	let best: number | null = null;
+	const own = (i: number) => i >= hunk.above.length && i < hunk.above.length + lines.length;
+	const places: number[] = [];
 	for (let start = 0; start + block.length <= text.length; start++) {
 		if (hunk.atStart && start !== 0) break;
 		if (hunk.atEnd && start + block.length !== text.length) continue;
-		if (!block.every((line, i) => text[start + i] === line)) continue;
-		const at = start + hunk.above.length;
-		if (best === null || Math.abs(at - near) < Math.abs(best - near)) best = at;
+		if (block.every((line, i) => (own(i) ? text[start + i] === line : around(text[start + i], line)))) places.push(start + hunk.above.length);
 	}
-	return best;
+	return places;
 }
 
 function hunksOf(before: readonly string[], after: readonly string[]): Hunk[] {
