@@ -1385,6 +1385,8 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 /* A long settings page scrolls under its title and its close button, never with them. */
 .modal.tc-settings-page { overflow: hidden; }
 .tc-settings-page > .modal-content { min-height: 0; overflow-y: auto; }
+/* On the desktop its scrollbar runs in the window's own padding, clear of the fields. */
+body:not(.is-mobile) .tc-settings-page > .modal-content { margin-inline-end: calc(-1 * var(--tc-space-16)); padding-inline-end: var(--tc-space-16); }
 /* A rename's field takes the window's width; why a name is refused stands under it, over the buttons. */
 .tc-rename-field { width: 100%; }
 .tc-rename-refusal { padding: var(--tc-space-8) 0; }
