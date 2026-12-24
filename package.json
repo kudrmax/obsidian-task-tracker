@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-task-tracker",
-	"version": "0.4.291",
+	"version": "0.4.294",
 	"private": true,
 	"main": "main.js",
 	"scripts": {
