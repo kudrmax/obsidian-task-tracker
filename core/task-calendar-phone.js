@@ -271,11 +271,11 @@
         return changed(markdown, joined([...others.slice(0, at), ...own, ...others.slice(at)]));
       }
       case "point": {
-        const text = oneLine2(edit.text);
-        if (text === "") return same();
+        const point = pointLines(edit.text);
+        if (point.length === 0) return same();
         const last = blocks.map((b) => b.kind).lastIndexOf("own");
         const at = last < 0 ? 0 : last + 1;
-        return joined([...blocks.slice(0, at), { lines: [`- ${text}`], kind: "own" }, ...blocks.slice(at)]);
+        return joined([...blocks.slice(0, at), { lines: point, kind: "own" }, ...blocks.slice(at)]);
       }
       case "context": {
         const line = contextLine(edit.text);
@@ -289,6 +289,10 @@
         return changed(markdown, joined(next));
       }
     }
+  }
+  function pointLines(text) {
+    const [first, ...rest] = text.trim().split(/\r?\n/).filter((line) => line.trim() !== "");
+    return first === void 0 ? [] : [`- ${oneLine2(first)}`, ...rest.map((line) => `  ${line.trimEnd()}`)];
   }
   function changed(markdown, edited) {
     return joined(blocksOf(markdown)) === edited ? markdown : edited;

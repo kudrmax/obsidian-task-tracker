@@ -27,7 +27,7 @@ scripts/in-vault.mjs             what the release copies and where
 
 A skill runs the program from the vault's root as
 `node .claude/skills/tasks/skills/obsidian-task-calendar/obsidian-task-calendar.mjs <command>`, and never reads or
-writes `TODOs Tasks.md` itself.
+writes `TODOs Tasks.md` itself (only `task-conflicts` does, to put a conflict copy's own lines in).
 
 ## How a change gets into the vault
 
