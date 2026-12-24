@@ -1,4 +1,6 @@
+import { LAYER_MS } from "../../../obsidian/ui/engine/layers/motion.ts";
 import { cardBy } from "../lib/carry.mjs";
+import { easedOut, ranAtMost } from "../lib/frames.mjs";
 import { closingFaults, menuButton, menuFrames, menuNow, openingFaults, standsOver } from "../lib/menu.mjs";
 
 const LONG = "Длинная задача, у которой название не помещается в колонку и уходит за правый край карточки";
@@ -33,8 +35,11 @@ export default {
 			t.expect(openingFaults(opening, over).length === 0, `the menu opens from its card, each part placed before it shows: ${JSON.stringify(openingFaults(opening, over).slice(0, 6))}`);
 			const shownAt = opening.find((f) => f.panels.some((p) => p.o > 0.005));
 			const full = opening.find((f) => f.panels.length && f.panels.every((p) => p.o > 0.99));
-			t.expect(shownAt && shownAt.panels.every((p) => p.o < 0.7), `it shows first faint, not whole at once: ${JSON.stringify(shownAt?.panels)}`);
-			t.expect(shownAt && full && full.t - shownAt.t >= 80 && full.t - shownAt.t <= 330, `it grows in over the design's 200 ms: ${shownAt?.t} → ${full?.t}`);
+			/** Dropped frames hide a part of the way in: it began after the last frame without it and was whole by `full`, no sooner than after the last frame short of whole. */
+			const unseen = opening[opening.indexOf(shownAt) - 1];
+			const short = opening[opening.indexOf(full) - 1];
+			t.expect(unseen && shownAt.panels.every((p) => p.o < easedOut(ranAtMost(unseen, shownAt), LAYER_MS.open) + 0.05), `it shows first faint, not whole at once: ${unseen?.t} → ${shownAt?.t}, ${JSON.stringify(shownAt?.panels)}`);
+			t.expect(unseen && short && ranAtMost(unseen, full) >= 80 && short.t - shownAt.t <= 330, `it grows in over the design's 200 ms: ${unseen?.t}…${shownAt?.t} → ${short?.t}…${full?.t}`);
 			const open = await menuNow(t);
 			t.expect(open.copyText.includes(title) && !open.titleCut, `the copy over the backdrop is the card: ${open.copyText}`);
 			const words = open.words;
@@ -64,8 +69,9 @@ export default {
 			);
 			t.expect(closingFaults(closing).length === 0, `${how} closes it, every part fading out together in place: ${JSON.stringify(closingFaults(closing).slice(0, 6))}`);
 			const goneAt = closing.find((f) => !f.panels.length);
-			const startAt = closing.find((f) => f.panels.length && f.panels[0].o < 0.99);
-			t.expect(goneAt && startAt && goneAt.t - startAt.t <= 260, `in the design's 150 ms: ${startAt?.t} → ${goneAt?.t}`);
+			const last = closing[closing.indexOf(goneAt) - 1];
+			const startAt = closing.find((f) => f.panels.length && f.panels[0].o < 0.99) ?? last;
+			t.expect(goneAt && last && last.t - startAt.t <= 260, `in the design's 150 ms: ${startAt?.t} → ${last?.t}…${goneAt?.t}`);
 			if (t.platform === "desktop") {
 				await tap(card);
 				await t.sleep(400);
