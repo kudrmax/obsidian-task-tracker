@@ -93,7 +93,7 @@ describe("the stylesheet's list width is the core's", () => {
 			.replaceAll("var(--tc-ribbon-list-most)", String(LIST_WIDTHS.max))
 			.replaceAll("var(--tc-ribbon-list-share)", String(share))
 			.replaceAll("var(--tc-divider)", "16")
-			.replaceAll("50%", String(view))
+			.replaceAll("var(--tc-ribbon-window)", String(view))
 			.replaceAll("calc(", "(");
 		return new Function("clamp", "max", `return ${expr};`)((lo: number, x: number, hi: number) => Math.max(lo, Math.min(x, hi)), Math.max) as number;
 	};
