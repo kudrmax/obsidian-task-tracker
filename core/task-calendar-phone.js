@@ -2256,6 +2256,12 @@
   function setStatus(doc, entry, status, today) {
     return patch(doc, entry, { status, statusChar: STATUS_CHARS[status], closedOn: closedOnFor(entry.task, status, today) });
   }
+  function pickStatus(doc, entry, status, today) {
+    if (isOpen(entry.task.status) || entry.task.status !== status) return setStatus(doc, entry, status, today);
+    const moved2 = entry.section === "done" && entry.path.length === 0 ? doc.moveEntry(entry, "inbox", "end") : doc;
+    const back = moved2.byId(entry.id) ?? entry;
+    return setStatus(moved2, back, "todo", today);
+  }
   function anchoredRepeat(rule, date) {
     return Repeat.of(Repeat.anchored(rule, date));
   }
@@ -4410,7 +4416,8 @@ ${key.title}`.toLowerCase();
       title: placed ? placed.node.name : selected2 === "none" ? PROJECTS_WORDS.none : selected2 === "done" ? PROJECTS_WORDS.done : PROJECTS_WORDS.all,
       menu: placed ? projectMenu(refOfPlaced(placed, false), input.doc !== null && hasOwnTasks(input.doc, placed.node.name)) : null,
       sections: parts,
-      newTask: selected2 === "done" || placed !== null && (placed.node.folder || statusOf3(placed.node.name) === "done") ? null : inInbox(placed?.node.name ?? null),
+      /** A done project takes a new task too: written, it brings the project back from Done (docs/plugin/screen.md). */
+      newTask: selected2 === "done" || placed !== null && placed.node.folder ? null : inInbox(placed?.node.name ?? null),
       emptyLabel: PROJECTS_WORDS.noTasks,
       missing: input.doc === null,
       reorders: input.doc !== null && nodeReorders(selected2, statusOf3)
@@ -4617,7 +4624,7 @@ ${key.title}`.toLowerCase();
     const whole = subprojectsOn(input.state) || placed.node.folder;
     const branch = whole ? input.tree.all().filter((p) => p.path.length > top && p.path.slice(0, top).every((n, i) => projectKey(n) === projectKey(placed.path[i])) && (closed || statusOf3(p.node.name) !== "done")) : [];
     const write = (project) => closed ? null : inInbox(project);
-    const own = projectPart(OWN, { ...placed, title: null }, [], 0, byStage(tasksNaming(input, doc, placed.node.name, closed)).map((e) => cardOf(input, e, placed.node.name)), write(placed.node.name));
+    const own = projectPart(OWN, { ...placed, title: null }, [], 0, byStage(tasksNaming(input, doc, placed.node.name, closed)).map((e) => cardOf(input, e, placed.node.name)), history ? null : inInbox(placed.node.name));
     const subs = branch.map((p) => projectPart(`project:${p.node.name}`, p, p.path.slice(top), p.path.length - top, byStage(tasksNaming(input, doc, p.node.name, closed)).map((e) => cardOf(input, e, p.node.name)), write(p.node.name)));
     return shown([own, ...subs], !closed);
   }
@@ -8719,6 +8726,10 @@ ${key.title}`.toLowerCase();
     setStatus(key, status) {
       return (doc, today) => setStatus(doc, this.entryOf(doc, key), status, today);
     }
+    /** A menu's status tile on one task (`ops.pickStatus`): the status it is closed with opens it again. */
+    pickStatus(key, status) {
+      return (doc, today) => pickStatus(doc, this.entryOf(doc, key), status, today);
+    }
     setDueDate(key, date) {
       return (doc) => setDueDate(doc, this.entryOf(doc, key), date);
     }
@@ -9357,7 +9368,7 @@ ${key.title}`.toLowerCase();
     }
     pickStatus(keys, id) {
       const status = tileStatus(id);
-      if (keys.length === 1) return status === null ? this.stop(keys[0]) : this.setStatus(keys[0], status);
+      if (keys.length === 1) return status === null ? this.stop(keys[0]) : nothing(this.rules.pickStatus(keys[0], status));
       return this.applyAll(keys.map((key) => ({ key, change: status === null ? { kind: "stop" } : { kind: "status", status } })));
     }
     postponeAll(s, keys, date) {

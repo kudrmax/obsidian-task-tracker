@@ -111,6 +111,18 @@ export function setStatus(doc: TaskDocument, entry: TaskEntry, status: TaskStatu
 	return patch(doc, entry, { status, statusChar: STATUS_CHARS[status], closedOn: closedOnFor(entry.task, status, today) });
 }
 
+/**
+ * The status a menu's tile picks: the status the task is closed with already opens it again (Done on a done task, Won't do
+ * on one given up). A task opened again out of Done goes to the end of Inbox, and from there by its date as every task
+ * does (Soon, or today's Now); a subtask opens where it stands, under its task.
+ */
+export function pickStatus(doc: TaskDocument, entry: TaskEntry, status: TaskStatus, today: LocalDate): TaskDocument {
+	if (isOpen(entry.task.status) || entry.task.status !== status) return setStatus(doc, entry, status, today);
+	const moved = entry.section === "done" && entry.path.length === 0 ? doc.moveEntry(entry, "inbox", "end") : doc;
+	const back = moved.byId(entry.id) ?? entry;
+	return setStatus(moved, back, "todo", today);
+}
+
 /** A schedule of every few units counts from `date`; any other rule as it is. */
 function anchoredRepeat(rule: RepeatRule, date: LocalDate): Repeat {
 	return Repeat.of(Repeat.anchored(rule, date));

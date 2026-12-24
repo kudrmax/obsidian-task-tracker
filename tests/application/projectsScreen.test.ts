@@ -165,6 +165,14 @@ describe("a project's tasks", () => {
 		expect(done.newTask).toBeNull();
 	});
 
+	it("a done project takes a new task by its plus, in its Inbox, as a live one does: written, it brings the project back", async () => {
+		const { svc } = setup();
+		await svc.selectProjectNode("project:Самолёт");
+		const done = await svc.projectsScreen();
+		expect(done.newTask).toEqual({ place: { kind: "list", list: "inbox", group: null, before: null }, project: "Самолёт" });
+		expect(done.sections[0].newTask).toEqual({ place: { kind: "list", list: "inbox", group: null, before: null }, project: "Самолёт" });
+	});
+
 	it("the project menu: Rename and Note, the note's name when one is attached", async () => {
 		const { svc } = setup();
 		await svc.selectProjectNode("project:Дружба");
