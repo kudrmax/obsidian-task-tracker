@@ -901,11 +901,11 @@ function editedDescription(markdown, edit) {
       return changed2(markdown, joined([...others.slice(0, at), ...own, ...others.slice(at)]));
     }
     case "point": {
-      const text = oneLine(edit.text);
-      if (text === "") return same3();
+      const point = pointLines(edit.text);
+      if (point.length === 0) return same3();
       const last = blocks.map((b) => b.kind).lastIndexOf("own");
       const at = last < 0 ? 0 : last + 1;
-      return joined([...blocks.slice(0, at), { lines: [`- ${text}`], kind: "own" }, ...blocks.slice(at)]);
+      return joined([...blocks.slice(0, at), { lines: point, kind: "own" }, ...blocks.slice(at)]);
     }
     case "context": {
       const line = contextLine(edit.text);
@@ -919,6 +919,10 @@ function editedDescription(markdown, edit) {
       return changed2(markdown, joined(next));
     }
   }
+}
+function pointLines(text) {
+  const [first, ...rest] = text.trim().split(/\r?\n/).filter((line) => line.trim() !== "");
+  return first === void 0 ? [] : [`- ${oneLine(first)}`, ...rest.map((line) => `  ${line.trimEnd()}`)];
 }
 function changed2(markdown, edited2) {
   return joined(blocksOf(markdown)) === edited2 ? markdown : edited2;
@@ -7266,7 +7270,8 @@ var WHOLE_TASK = /* @__PURE__ */ new Set(["repeat", "decide-later"]);
 var REPEAT_FORMS = "repeat takes a rule in the product's words: every day, every 3 days, every week (on the task's weekday), every week on Mon, Wed, every 2 weeks on Mon, Fri, every month (on the task's day), every month on the 5th, every 2 months on the 5th, every 3 days when done (or after done: counted from the day it is done), daily, weekly, monthly; none (null in a pack) takes the repeat off";
 var NOTHING = {
   same: "nothing to write: the task already is so",
-  moved: "only the task's line moved in the file: nothing on the screen changed"
+  moved: "only the task's line moved: its place and its fields are the same, its order in the list may differ",
+  reordered: "the step stands elsewhere among its task's steps"
 };
 var REF_FIELDS = ["task", "under", "before"];
 var AgentWrites = class {
@@ -7508,15 +7513,17 @@ var AgentWrites = class {
     const parent = step.do === "nest" ? await this.itemOf({ id: idOf(step.under, named.under) }) : null;
     const note = parent !== null ? await this.nest(item2, parent, idOf(step.before, named.before)) : step.do === "lift" ? await this.lift(step, item2) : await this.write(step, item2);
     const after = await this.wired(id);
-    const changed4 = changedFields(before, after);
-    const moved4 = changed4.length === 0 && await this.s.text() !== was;
-    const nested = parent !== null && changed4.length > 0 ? this.s.drops.nestEffects(item2, parent) : void 0;
+    const wrote = await this.s.text() !== was;
+    const reparented = wrote && (step.do === "lift" || parent !== null && !parent.allSubtasks.some((sub) => sub.id === id));
+    const changed4 = [...changedFields(before, after), ...reparented ? ["parent"] : []];
+    const moved4 = changed4.length === 0 && wrote;
+    const nested = parent !== null && wrote ? this.s.drops.nestEffects(item2, parent) : void 0;
     const effects = id === asked ? nested : { wholeTask: item2.title };
     const answer2 = {
       do: step.do,
       task: after?.ref ?? before.ref,
       changed: changed4,
-      ...changed4.length === 0 && { note: moved4 ? NOTHING.moved : note ?? NOTHING.same },
+      ...changed4.length === 0 && { note: moved4 ? parent !== null ? NOTHING.reordered : NOTHING.moved : note ?? NOTHING.same },
       ...effects !== void 0 && { effects },
       before,
       after,
@@ -10062,7 +10069,7 @@ var ROLLED_SHOWN = 10;
 var NO_HISTORY = "no saved version of the tasks file in the window: the vault keeps no git history of it (its hourly backups), or none in these days";
 var NO_LINE = "the task's line is not on disk yet (today's tidy or a repeat's next copy, written when Obsidian opens the file): no saved version can show it";
 var PENDING_NOTE = "This line is not in the file yet: Obsidian writes it when it opens the file today (the day's tidy). Read again after that before editing.";
-var PAST_NOTE = "A past day keeps no tasks: what wasn't done moved to today, and the file keeps no date of completion. Its meetings stay.";
+var PAST_NOTE = "A past day keeps no tasks: what wasn't done moved to today, and what was closed lies in Done with its day (done --since). Its meetings stay.";
 var ASSISTANT_LABEL_MEANING = {
   label: "Best task puts this label on the one task it picked as worth doing now, and takes it off every other task.",
   skip: "A task with this label is one Max can't take now (waiting on someone, no access, not the season): Best task never sends it, nor anything under it."
@@ -10756,7 +10763,7 @@ function pathTo(subtasks, id) {
 var HELP_COMMANDS = [
   {
     command: "start [--done]",
-    answers: "the opening read of a conversation in one answer, fast (no git): date and now (the plugin's day and the moment), today (as today --brief), all (as all --brief), near: dates (today, tomorrow, the day after) and tasks, every open task dated on one of them or in Today's list, each whole as task <ref> gives it, its full description and every step included (no task call needed before a first reply); memory: Jarvis's files in the vault's Jarvis/ as text, folder (false: no Jarvis/ yet, the first run), profile, now, archive (null when missing), log (the newest file of Jarvis/log/: name and text; null without one), earlierLogs (the other logs of the 14 days before date, newest first); done: null with doneLeftOut saying why (the closed tasks' dates come from git); --done: done as done --since -14 --limit 200 answers it (reads git, about a second or more). Writes nothing"
+    answers: "the opening read of a conversation in one answer, fast (no git): date and now (the plugin's day and the moment), today (as today --brief), all (as all --brief), near: dates (today, tomorrow, the day after) and tasks, every open task dated on one of them or in Today's list, each whole as task <ref> gives it, its full description and every step included (no task call needed before a first reply); memory: Jarvis's files in the vault's Jarvis/ as text, folder (false: no Jarvis/ yet, the first run), profile, now, words (what his own words mean), archive (null when missing), log (the newest file of Jarvis/log/: name and text; null without one), earlierLogs (the other logs of the 14 days before date, newest first); done: null with doneLeftOut saying why (the closed tasks' dates come from git); --done: done as done --since -14 --limit 200 answers it (reads git, about a second or more). Writes nothing"
   },
   { command: "today", answers: "the day as Max sees it at Now–calendar: the day's list in its sections (last, decideLater: true, the tasks put off to this day), the timeline, the day's meetings" },
   { command: "day <date>", answers: "the same for one day; <date>: YYYY-MM-DD, today, tomorrow, yesterday, +N, -N" },
@@ -10795,7 +10802,7 @@ var HELP_COMMANDS = [
   { command: "label <ref> <name> [--off]", answers: "the label on / off" },
   { command: "assign <ref> <project> [--off] [--new] / assign <ref> none", answers: "a project added / taken off / made and given / every one taken off" },
   { command: "describe <ref> <markdown> --desc <hash>", answers: "the task's own description lines replaced (the work trace and Контекст lines kept); --desc: its descHash as last read" },
-  { command: "note <ref> <text…> [--desc <hash>]", answers: "one point added after the task's own description lines" },
+  { command: "note <ref> <text…> [--desc <hash>]", answers: "one point added after the task's own description lines; a text of several lines (a block of code) stays one point with its lines as typed, blank ones left out" },
   { command: "context <ref> <text…> [--desc <hash>]", answers: "a Контекст line, last" },
   { command: "trace <ref> [--dialog <link>] [--result <note>] [--stopped <text> --desc <hash>]", answers: "the work trace of work-on-task-with-agent: a dialog link, a result note, where the work stopped" },
   {
@@ -10827,7 +10834,7 @@ var HELP_COMMANDS = [
   { command: "help", answers: "this" }
 ];
 var HELP_OPTIONS = [
-  { option: "--vault <path>", means: "the vault, ~/Obsidian by default; the tasks file and calendars are found from the plugin's settings there" },
+  { option: "--vault <path>", means: "the vault; by default the one the program sits in, else ~/Obsidian; the tasks file and calendars are found from the plugin's settings there" },
   { option: "--project <name>", means: "on today, day, week, soon, inbox, backlog, all: the screen's project filter, subprojects included; an unknown name is unknownProject with the closest names" },
   { option: "--no-subprojects", means: "with --project or project: the project's own tasks alone" },
   { option: "--no-project", means: "the panel's No project: the tasks without a project" },

@@ -163,8 +163,15 @@ describe("editedDescription: an edit touches only blocks of its kind", () => {
 		expect(editedDescription(MD, { kind: "own", markdown: "" })).toBe(["- Диалоги:", "\t- claude://one", "- Остановился: on the intro", "- Контекст: from Max"].join("\n"));
 	});
 
+	it("point: a text of several lines stays one point with its lines as typed, a brief in a block of code too", () => {
+		const brief = "```\nРади чего: поездка\n\nЧто известно:\n- бюджет\n\t- на двоих\n```\n";
+		const point = "- ```\n  Ради чего: поездка\n  Что известно:\n  - бюджет\n  \t- на двоих\n  ```";
+		expect(editedDescription("- a\n- Контекст: c", { kind: "point", text: brief })).toBe(`- a\n${point}\n- Контекст: c`);
+		expect(editedDescription(`- a\n${point}`, { kind: "point", text: "next" })).toBe(`- a\n${point}\n- next`);
+	});
+
 	it("point: after the last own block; plain text and a deeper line kept as own blocks", () => {
-		expect(editedDescription(MD, { kind: "point", text: " one  more\nline " })).toBe([...MD.split("\n"), "- one more line"].join("\n"));
+		expect(editedDescription(MD, { kind: "point", text: " one  more " })).toBe([...MD.split("\n"), "- one more"].join("\n"));
 		expect(editedDescription("\t- deeper first\n- Контекст: c", { kind: "point", text: "p" })).toBe("\t- deeper first\n- p\n- Контекст: c");
 		expect(editedDescription(null, { kind: "point", text: "p" })).toBe("- p");
 		expect(editedDescription("- Диалоги:\n\t- l", { kind: "point", text: "p" })).toBe("- p\n- Диалоги:\n\t- l");

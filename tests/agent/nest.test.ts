@@ -65,6 +65,27 @@ describe("nest", () => {
 		expect(answer.items[0].steps[0].effects).toBeUndefined();
 	});
 
+	const SAME_LIST = "## Inbox\n\n- [ ] Whole 📁\n\t- [ ] First\n- [ ] Loose\n\n## Now\n\n## Soon\n\n## Backlog\n\n## Done\n";
+
+	it("into a task of its own list says what changed, with the parent opened, and keeps its metadata", async () => {
+		const vault = makeVault({ tasks: SAME_LIST });
+		let r = await refs(vault);
+		await run(vault, ["meta", "set", r["Loose"].ref, "--minutes", "30"]);
+		const nested = (await run(vault, ["nest", r["Loose"].ref, r["Whole"].ref])).answer.items[0].steps[0];
+		expect(nested.changed).toEqual(["parent"]);
+		expect(nested.note).toBeUndefined();
+		expect(nested.effects).toEqual({ parentUnfolded: true });
+		expect(JSON.parse(readFileSync(join(vault, "Jarvis", "meta.json"), "utf8")).tasks["Loose"]).toMatchObject({ minutes: 30, nested: true });
+
+		r = await refs(vault);
+		const reordered = (await run(vault, ["nest", r["Loose"].ref, r["Whole"].ref, "--before", r["First"].ref])).answer.items[0].steps[0];
+		expect(reordered).toMatchObject({ changed: [], note: "the step stands elsewhere among its task's steps" });
+
+		r = await refs(vault);
+		const lifted = (await run(vault, ["lift", r["Loose"].ref, "inbox"])).answer.items[0].steps[0];
+		expect(lifted.changed).toEqual(["parent"]);
+	});
+
 	it("refuses where the screen refuses, and a task on a time naming time none first", async () => {
 		const vault = makeVault({ tasks: WRITE_TASKS });
 		const r = await refs(vault);

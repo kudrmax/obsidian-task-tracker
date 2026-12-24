@@ -7,7 +7,7 @@ description: The map of the `tasks` skills — Max's tasks in his Obsidian plugi
 
 One set of skills over one thing: Max's tasks in Task Calendar (`~/Obsidian/TODOs Tasks.md`). They share one core,
 the program `obsidian-task-calendar.mjs` in `skills/obsidian-task-calendar/`: every read and write of a task goes
-through it, never through the file or the Obsidian CLI.
+through it, never through the file or the Obsidian CLI (one exception, in `task-conflicts`: a conflict copy's own lines).
 
 | When | Skill |
 |---|---|
