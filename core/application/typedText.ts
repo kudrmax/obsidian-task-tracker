@@ -37,3 +37,20 @@ export function typedStructure(text: string, settings: TaskCalendarSettings, as:
 	if (has(settings.decideLaterMarker)) return "decideLater";
 	return null;
 }
+
+/**
+ * A title as a model wrote it, its words alone: the markers and labels that would write the task's fields taken out
+ * (`typedStructure`), so an answer never changes a date, a time, a project or a label. Text without them is left as it is.
+ */
+export function withoutStructure(text: string, settings: TaskCalendarSettings): string {
+	if (typedStructure(text, settings, "title") === null) return text;
+	const markers = [PROJECT_MARKER, settings.dueDateMarker, settings.slotMarker, settings.alarmSlotMarker, settings.liveSlotMarker, settings.silentSlotMarker, settings.repeatMarker, settings.collapsedMarker, settings.decideLaterMarker];
+	const marks = markers.map((marker) => bare(marker.trim())).filter((marker) => marker !== "");
+	const tag = settings.labelTag.trim();
+	const labels = tag === "" ? [] : [`#${escaped(tag)}/\\S*`];
+	const words = bare(text).replace(new RegExp([...marks.map(escaped), ...labels].join("|"), "giu"), " ");
+	const plain = words.replace(/\s+/gu, " ").replace(/^(?:\s*\[.\]\s)+/u, "").trim();
+	return plain === text ? plain : withoutStructure(plain, settings);
+}
+
+const escaped = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");

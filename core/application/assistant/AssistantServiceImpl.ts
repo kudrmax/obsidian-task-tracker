@@ -12,7 +12,7 @@ import type {
 	TaskItem,
 } from "../contracts";
 import type { SettingsStore, Timers } from "../ports";
-import type { AssistantAction } from "./actions/action";
+import type { ActionResult, AssistantAction } from "./actions/action";
 import { ASSISTANT_ACTIONS } from "./actions";
 import { contextLine } from "../../domain/description";
 import { briefingOf, isEmptyBriefing } from "./briefing";
@@ -23,6 +23,7 @@ import type { ModelProfile, SettingField } from "./models/profile";
 import { type ActionOption, optionValue } from "./options/option";
 import { CONTEXT_WORDS, failed, failureWords, goneWords, NO_MODEL_WORDS, PAGE_WORDS, STOPPED } from "./outcomes";
 import { TASK_ACTION_IDS } from "../taskActions";
+import { withoutStructure } from "../typedText";
 import { rewritten, splitDone } from "./answerWrites";
 import { type AssistantPlace, type AssistantTarget, tasksIn } from "./scope";
 import { type AssistantSteps, type AssistantTasks, drawnAnswer, type ListedTasks, TaskLookup } from "./tasks";
@@ -204,7 +205,7 @@ export class AssistantServiceImpl implements AssistantService {
 		}
 		const listed = await this.tasks.listed();
 		const tasks = new TaskLookup(listed);
-		const result = action.read(reply.answer, { input: prepared.question.input, refs: prepared.refs }, tasks);
+		const result = this.plain(action.read(reply.answer, { input: prepared.question.input, refs: prepared.refs }, tasks));
 		if (result.kind !== "failed" && run?.stop.stopped) return this.finished(prepared, stoppedReply(run.stop.stopped), null);
 		if (result.kind === "task") {
 			run?.marking();
@@ -235,6 +236,25 @@ export class AssistantServiceImpl implements AssistantService {
 		if (result.why === "none") return { kind: "failed", title: action.title, words: action.noneWords ?? failureWords(profile, "badAnswer", this.assistant().timeoutSeconds), detail: `the answer names no task; ${answer}` };
 		if (result.why === "gone") return failed(action, goneWords(profile), `the task named is closed or gone; ${answer}`);
 		return failed(action, failureWords(profile, "badAnswer", this.assistant().timeoutSeconds), `the answer names no task sent; ${answer}`);
+	}
+
+	/** The titles an answer writes, their words alone (`withoutStructure`): one that says nothing more, or nothing new, is left out, and none left is a bad answer. */
+	private plain(result: ActionResult): ActionResult {
+		const words = (text: string) => withoutStructure(text, this.settings.get());
+		const bad: ActionResult = { kind: "failed", why: "badAnswer" };
+		if (result.kind === "step") {
+			const text = words(result.text);
+			return text === "" ? bad : { ...result, text };
+		}
+		if (result.kind === "rewrites") {
+			const rewrites = result.rewrites.map((rewrite) => ({ ...rewrite, to: words(rewrite.to) })).filter(({ from, to }) => to !== "" && to !== from);
+			return rewrites.length === 0 ? bad : { ...result, rewrites };
+		}
+		if (result.kind === "splits") {
+			const splits = result.splits.map((split) => ({ ...split, subtasks: split.subtasks.map(words).filter((text) => text !== "") })).filter(({ subtasks }) => subtasks.length > 0);
+			return splits.length === 0 ? bad : { ...result, splits };
+		}
+		return result;
 	}
 
 	/**
