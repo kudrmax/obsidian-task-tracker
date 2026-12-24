@@ -29,6 +29,8 @@ export const NO_CONFLICT_FILES: ConflictFiles = { names: async () => [], read: a
 
 /** How far back a copy's base is looked for: the phone writes a state hours, rarely days, old. */
 export const BASE_WINDOW_DAYS = 3;
+/** With no version in that window (a gap in the backups, an old copy), the base is looked for this far back (#125). */
+export const BASE_FAR_DAYS = 30;
 
 /** What a copy changed in a task: one kind or several. */
 export type ConflictChangeKind = "added" | "removed" | "done" | "reopened" | "moved" | "edited" | "subtasks";
