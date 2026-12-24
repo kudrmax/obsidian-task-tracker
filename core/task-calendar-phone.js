@@ -6831,7 +6831,7 @@ ${key.title}`.toLowerCase();
   }
 
   // core/application/screenLists.ts
-  var COLUMN_DOES = { pick: true, carry: true, type: true, titleDrop: true };
+  var COLUMN_DOES = { pick: true, carry: true, type: true, titleDrop: true, typesOnIn: null };
   var DOES = {
     day: COLUMN_DOES,
     soon: COLUMN_DOES,
@@ -6839,8 +6839,8 @@ ${key.title}`.toLowerCase();
     soonNear: COLUMN_DOES,
     inbox: COLUMN_DOES,
     backlog: COLUMN_DOES,
-    done: { pick: false, carry: false, type: false, titleDrop: false },
-    projects: { pick: true, carry: true, type: true, titleDrop: false }
+    done: { pick: false, carry: false, type: false, titleDrop: false, typesOnIn: null },
+    projects: { pick: true, carry: true, type: true, titleDrop: false, typesOnIn: "inbox" }
   };
   function screenListDoes(list) {
     return DOES[list];
