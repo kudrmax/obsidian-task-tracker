@@ -8,6 +8,7 @@ import type { ScreenDrawing } from "./ScreenDrawing";
 
 const NO_DRAFT: EntryDraft = { labels: [], projects: [], descriptionLine: null, section: false, repeat: null };
 const ENTRY_LISTS: readonly ListId[] = ["day", "soon", "soonFar", "soonNear", "inbox", "backlog"];
+const BY_PROJECT: readonly ListId[] = ["projects"];
 /** A field with no Project button of its own (a subtask's, a section's name): an empty page, never drawn. */
 const NO_PROJECT_PAGE: MenuProject = { current: null, options: [], none: true, noneLabel: "", value: "", disabled: true, newLabel: "" };
 
@@ -94,7 +95,7 @@ export class CoreEntry {
 	subtask(id: string, dayOffset: number, from: MenuFrom): EntryField {
 		if (onFull(from)) return fullField(id, null, dayOffset);
 		const asked = this.asking(dayOffset);
-		asked.open(asked.subtaskSpot(this.item(id).key));
+		asked.open(asked.subtaskSpot(this.item(id).key, id));
 		const field = this.fieldOf(asked.state, dayOffset);
 		return { ...field, at: { ...field.at, under: id } };
 	}
@@ -117,11 +118,13 @@ export class CoreEntry {
 		}
 		const asked = this.asking(dayOffset);
 		const item = this.item(id);
-		const spot = asked.renameSpot(item, from === "stack");
+		const spot = asked.renameSpot(item, from === "stack", id);
 		if (!spot) throw new Error(`no place to rename ${id}`);
 		asked.open(spot, item);
 		const state = asked.state!;
-		const field = this.fieldOf(state, dayOffset);
+		const opened = this.fieldOf(state, dayOffset);
+		/** A task's own card is renamed by the id its row is drawn by (By project's, a task in two parts). */
+		const field = opened.renaming === item.id ? { ...opened, renaming: id } : opened;
 		if (field.renaming !== null && field.renaming !== id) this.stepsOn.set(field.renaming, id);
 		else if (field.renaming !== null) this.stepsOn.delete(field.renaming);
 		return { field, draft: this.draftOf(state), text: state.text };
@@ -206,7 +209,7 @@ export class CoreEntry {
 		this.field = after ? this.nextOf(field, after) : null;
 		return {
 			write: written ? this.queue.idle().then(() => this.refresh()) : null,
-			face: renamed && pending && written ? this.pendingFace(this.drawing.face(renamed, null), pending.title, before.marks.colors, before.over?.line ?? null) : null,
+			face: renamed && pending && written ? { ...this.pendingFace(this.drawing.face(renamed, null), pending.title, before.marks.colors, before.over?.line ?? null), id: field.renaming ?? renamed.id } : null,
 			next: this.field,
 			draft: after ? this.draftOf(after) : NO_DRAFT,
 		};
@@ -259,14 +262,14 @@ export class CoreEntry {
 		const { at } = field;
 		const away = at.away;
 		this.look.date = this.dateOf(away?.dayOffset ?? at.dayOffset);
-		this.look.shown = ENTRY_LISTS;
+		this.look.shown = this.lists();
 		const session = this.session;
 		if (field.full) this.openFull(field);
 		else if (field.renaming !== null) this.openRename(field);
 		else if (away) session.openAtEnd(away.list);
 		else if (field.stack) session.open({ kind: "stack", parent: this.item(at.under!).key });
 		else if (at.at !== undefined) session.openSlot(this.core.tasks.newSlot(this.look.date, at.at));
-		else if (at.under !== undefined) session.open(session.subtaskSpot(this.item(at.under).key));
+		else if (at.under !== undefined) session.open(session.subtaskSpot(this.item(at.under).key, at.under));
 		else {
 			const gap = this.cards(at.list, at.dayOffset).gapOf(at);
 			if (gap) session.open({ kind: "list", column: at.list, place: gap });
@@ -283,7 +286,7 @@ export class CoreEntry {
 	/** A rename's field at its own card, moved where the bar's place sends it. */
 	private openRename(field: EntryField): void {
 		const item = this.item(this.stepsOn.get(field.renaming!) ?? field.renaming!);
-		const spot = this.session.renameSpot(item, field.stack);
+		const spot = this.session.renameSpot(item, field.stack, field.renaming!);
 		if (!spot) throw new Error(`no place to rename ${item.id}`);
 		this.session.open(spot, item);
 		const { at } = field;
@@ -331,8 +334,13 @@ export class CoreEntry {
 		return { at: { list, dayOffset, ...this.cards(list, dayOffset).destinationOf(spot.place) }, renaming, stack: false };
 	}
 
+	/** The lists a task's card is looked for in: By project's while the screen draws it (its hidden columns hold the same tasks, #190), else the funnel's. */
+	private lists(): readonly ListId[] {
+		return this.projects() ? BY_PROJECT : ENTRY_LISTS;
+	}
+
 	/** A session that writes nothing, over the screen of `dayOffset` showing `shown`: where a new field would open. */
-	private asking(dayOffset: number, shown: readonly ListId[] = ENTRY_LISTS): QuickEntrySession {
+	private asking(dayOffset: number, shown: readonly ListId[] = this.lists()): QuickEntrySession {
 		return new QuickEntrySession(this.core.tasks, this.viewOf({ date: this.dateOf(dayOffset), shown }), NO_WRITES);
 	}
 

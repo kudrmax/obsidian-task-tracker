@@ -9,8 +9,8 @@ const TEXT = ["## Inbox", "", "- [ ] Купить краску 🗂️ Дом", 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 /** By project's rows as the port draws them, the chosen node `node`. */
-async function byProject(node: string | null): Promise<{ port: CorePort; fileText: () => string; rows: () => readonly Row[] }> {
-	const core = await corePortOver(TEXT, NOW);
+async function byProject(node: string | null, text = TEXT): Promise<{ port: CorePort; fileText: () => string; rows: () => readonly Row[] }> {
+	const core = await corePortOver(text, NOW);
 	const { port } = core;
 	port.view();
 	await port.setViewMode("byProject");
@@ -90,5 +90,49 @@ describe("By project through CorePort (F229–F237, Decision 165)", () => {
 		port.setContext(port.projects(true)!.context);
 		port.read(0);
 		expect(port.newTaskPlace(0, ["projects"])).toBeNull();
+	});
+
+	for (const node of ["Дом", null]) {
+		it(`Rename and Subtask open their field in the list By project draws, ${node ?? "without a filter"} (#190)`, async () => {
+			const { port, fileText, rows } = await byProject(node);
+			const drawn = rows();
+			const card = drawn.filter((row) => row.kind === "task")[1];
+			const renaming = port.rename(card.id, "list", 0);
+			expect(renaming.field).toMatchObject({ renaming: card.id, stack: false, at: { list: "projects", row: card.id } });
+			await port.commit(renaming.field, "Позвонить завтра", renaming.draft, false).write;
+			expect(fileText()).toContain("- [ ] Позвонить завтра 🗂️ Дом");
+			rows();
+			const under = port.subtaskPlace(card.id, 0, "list");
+			expect(under).toMatchObject({ stack: false, at: { list: "projects", depth: 1 } });
+			await port.commit(under, "Найти номер", port.entryDraft(under), false).write;
+			expect(fileText()).toContain("- [ ] Позвонить завтра 🗂️ Дом\n\t- [ ] Найти номер");
+		});
+	}
+
+	it("a task shown in two projects' parts is renamed, and given a subtask, at the card tapped (#190)", async () => {
+		const { port, rows, fileText } = await byProject(null, TEXT.replace("Купить краску 🗂️ Дом", "Купить краску 🗂️ Дом 🗂️ Отпуск"));
+		const cards = port.read(0).cards;
+		const [first, second] = rows().filter((row) => row.kind === "task" && port.read(0).cards[row.id].title === "Купить краску");
+		expect(cards[first.id]).toBeDefined();
+		expect(second.id).not.toBe(first.id);
+		for (const card of [first, second]) {
+			expect(port.rename(card.id, "list", 0).field).toMatchObject({ renaming: card.id, at: { row: card.id } });
+			expect(port.subtaskPlace(card.id, 0, "list").at.section).toBe(port.rename(card.id, "list", 0).field.at.section);
+		}
+		const { field, draft } = port.rename(second.id, "list", 0);
+		const done = port.commit(field, "Купить эмаль", draft, false);
+		expect(done.face).toMatchObject({ id: second.id, title: "Купить эмаль" });
+		await done.write;
+		expect(fileText()).toContain("- [ ] Купить эмаль 🗂️ Дом 🗂️ Отпуск");
+	});
+
+	it("First step types on the card in By project's list, its subtasks folded away (#190)", async () => {
+		const { port, fileText, rows } = await byProject(null, TEXT.replace("- [ ] Позвонить мастеру 🗂️ Дом", "- [ ] Позвонить мастеру 🗂️ Дом\n\t- [ ] Найти номер"));
+		const card = rows().find((row) => row.kind === "task" && port.read(0).cards[row.id].title === "Позвонить мастеру")!;
+		const view = port.firstStepView(card.id, 0);
+		expect(view.cards[card.id]).not.toEqual(port.read(0).cards[card.id]);
+		expect(view.lists.projects.rows).toHaveLength(rows().length - 1);
+		await port.firstStep(card.id, "Открыть контакты");
+		expect(fileText()).toContain("\t- [ ] Открыть контакты\n\t- [ ] Найти номер");
 	});
 });
