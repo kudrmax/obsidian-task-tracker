@@ -74,8 +74,9 @@ export function columnList(column: Column, today: LocalDate, soon: DatedSoon = "
 
 /**
  * The column's groups in screen order (empty sections spec §5.1): those with tasks the column shows, and the empty
- * sections of its list, with no task in the file. The tasks of another list (Now's on a later day) lead No section. A task
- * put off is in none of them: the day draws it in Decide later.
+ * sections of its list, with no task in the file. The tasks of another list (Now's on a later day, Soon's far part's)
+ * lead the section of their own name; the sections its list lacks come last, their `index` -1. A task put off is in
+ * none of them: the day draws it in Decide later.
  */
 export function columnGroups(doc: TaskDocument, column: Column, today: LocalDate, boundary = DayBoundary.MIDNIGHT): readonly ColumnGroup[] {
 	const list = columnList(column, today, doc.daySoon());
@@ -85,7 +86,9 @@ export function columnGroups(doc: TaskDocument, column: Column, today: LocalDate
 	const groups = doc.groups(list);
 	const ungrouped = ungroupedIndex(groups);
 	const others = shown.filter((e) => e.section !== list);
-	return groups
-		.map((g) => ({ list, index: g.index, name: g.name, entries: [...(g.index === ungrouped ? others : []), ...shown.filter((e) => e.section === list && g.entries.includes(e))] }))
+	const own = groups
+		.map((g) => ({ list, index: g.index, name: g.name, entries: [...others.filter((e) => (g.index === ungrouped ? e.group === null : e.group === g.name)), ...shown.filter((e) => e.section === list && g.entries.includes(e))] }))
 		.filter((g, i) => g.entries.length > 0 || (groups[i].heading && g.name !== null && groups[i].entries.length === 0));
+	const lacked = [...new Set(others.map((e) => e.group))].filter((name) => name !== null && !groups.some((g) => g.name === name));
+	return [...own, ...lacked.map((name) => ({ list, index: -1, name, entries: others.filter((e) => e.group === name) }))];
 }
