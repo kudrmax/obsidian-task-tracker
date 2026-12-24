@@ -157,6 +157,22 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 		// Only when the field grows or shrinks: a scroll of the list, the field out of it and back, leaves it where Max put it.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [entrySize]);
+	/**
+	 * The field closed, or went on to the next task after Enter: the room its long Notes line took is no longer there, and
+	 * the list glides back to its own end, giving up the room held under it (`scrollHold`), so it never stands looking empty
+	 * (#169). A list that goes on under the field only keeps the task written in sight.
+	 */
+	const lastEntryAt = useRef(-1);
+	useEffect(() => {
+		const was = lastEntryAt.current;
+		lastEntryAt.current = entryAt;
+		if (was < 0 || drawn.length === 0) return;
+		const end = Math.max(0, virtualizer.getTotalSize() + footRoom - (virtualizer.scrollRect?.height ?? 0));
+		if ((virtualizer.scrollOffset ?? 0) > end) virtualizer.scrollToOffset(end, { behavior: "smooth" });
+		else if (entryAt < 0) virtualizer.scrollToIndex(Math.min(was, drawn.length - 1), { align: "auto" });
+		// Only as the field closes or moves on.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [entryAt]);
 	/** The room held under the rows (F66), kept from the last draw as React keeps information from previous renders. */
 	const [held, setHeld] = useState(NO_HOLD);
 	const view = (virtualizer.scrollRect?.height ?? Number.POSITIVE_INFINITY) - footRoom;

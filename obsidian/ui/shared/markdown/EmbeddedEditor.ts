@@ -24,6 +24,8 @@ export interface EditorOwner {
 	readonly file: TFile | null;
 	getMode(): "source";
 	onMarkdownScroll(): void;
+	/** Called by the editor as its own scroller moves (a long query running sideways in the search's field, #174): nothing to follow here. */
+	syncScroll(): void;
 	editMode?: ObsidianEditor;
 	editor?: Editor;
 }
@@ -72,6 +74,7 @@ export class EmbeddedEditor {
 			},
 			getMode: () => "source",
 			onMarkdownScroll: () => undefined,
+			syncScroll: () => undefined,
 		};
 		this.editor = new (EmbeddedEditor.extended(app, hooks))(app, container, this.owner);
 		this.editor.load();
