@@ -56,9 +56,10 @@ export interface RibbonActions {
 }
 
 /** The store's ribbon part, over its port and the store's one way to change and to write (`Kit`). */
-export function ribbonSlice(kit: Kit<ScreenReads & LayoutPort & Pick<ScreenRules, "placeShowing">>, zoom: Zoom, listShare: number): RibbonState & RibbonActions {
+export function ribbonSlice(kit: Kit<ScreenReads & LayoutPort & Pick<ScreenRules, "placeShowing">>, zoom: Zoom, listShare: number, opening: Stop = "calendar"): RibbonState & RibbonActions {
 	const { port, get, set } = kit;
 	const funnel = port.funnel();
+	const strip = new Strip(funnel);
 	/** Days kept beside the shown one, either way: as many as fast strokes can leave in sight at once. */
 	const LEFT_KEPT = 4;
 	/** The day `dayOffset` shown: the one turned away from kept for its page still in sight, a day already drawn in sight read again over what it drew. */
@@ -83,9 +84,10 @@ export function ribbonSlice(kit: Kit<ScreenReads & LayoutPort & Pick<ScreenRules
 	return {
 		left: {},
 		dayOffset: 0,
-		stop: "calendar",
+		/** The place this device kept (#165: the wheel came back at Today after every reload), where the funnel has it. */
+		stop: strip.stopFor(opening, port.placeShowing),
 		funnel,
-		strip: new Strip(funnel),
+		strip,
 		zoom,
 		listShare,
 		listFollow: false,

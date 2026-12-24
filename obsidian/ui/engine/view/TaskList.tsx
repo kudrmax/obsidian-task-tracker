@@ -57,6 +57,12 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 	}, [rows, plusAt, list]);
 	/** A day's list (the one drawn in a day, `DayContext`) draws the field only for its own day: the day sliding out keeps none. */
 	const day = useContext(DayContext);
+	/**
+	 * Another day's page is a region of its own: a task shown on today's page and on the next day's at once (in Now, due
+	 * tomorrow) is two rows, never one layout id that Motion would draw on one page only (#166). Today's page keeps
+	 * the lists' ids, so a task moved between a list and today glides there.
+	 */
+	const region = (context: number): number | string => (day === null || day === 0 ? context : `${context}@${day}`);
 	const entry = useScreen((s) => (s.entry && !s.entry.stack && !s.entry.full && (day === null || day === s.entry.at.dayOffset) ? s.entry : null));
 	const entrySeq = useScreen((s) => s.entrySeq);
 	/** The rows drawn: the list's, with the new task's field standing in its slot when it is in this list. */
@@ -154,15 +160,19 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [entrySize, entrySeq]);
 	/**
-	 * The field closed (written, or given up): the task written stands where it stood, and the list scrolled after a long
-	 * Notes line comes back to it, so the room the list holds for its shorter rows never leaves it looking empty (#169).
+	 * The field closed, or went on to the next task after Enter: the room its long Notes line took is no longer there, and
+	 * the list glides back to its own end, giving up the room held under it (`scrollHold`), so it never stands looking empty
+	 * (#169). A list that goes on under the field only keeps the task written in sight.
 	 */
 	const lastEntryAt = useRef(-1);
 	useEffect(() => {
 		const was = lastEntryAt.current;
 		lastEntryAt.current = entryAt;
-		if (was >= 0 && entryAt < 0 && drawn.length > 0) virtualizer.scrollToIndex(Math.min(was, drawn.length - 1), { align: "auto" });
-		// Only as the field closes.
+		if (was < 0 || drawn.length === 0) return;
+		const end = Math.max(0, virtualizer.getTotalSize() + footRoom - (virtualizer.scrollRect?.height ?? 0));
+		if ((virtualizer.scrollOffset ?? 0) > end) virtualizer.scrollToOffset(end, { behavior: "smooth" });
+		else if (entryAt < 0) virtualizer.scrollToIndex(Math.min(was, drawn.length - 1), { align: "auto" });
+		// Only as the field closes or moves on.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [entryAt]);
 	/** The room held under the rows (F66), kept from the last draw as React keeps information from previous renders. */
@@ -206,7 +216,7 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 							{items.map((item) => {
 								const row = drawn[item.index];
 								return (
-									<MovingRow key={row.id} id={row.id} context={context} index={item.index} measure={virtualizer.measureElement} order={order} carried={row.kind === "plus" || row.id === lifted} fresh={fresh.has(row.id)} className="tc-list-item">
+									<MovingRow key={row.id} id={row.id} context={region(context)} index={item.index} measure={virtualizer.measureElement} order={order} carried={row.kind === "plus" || row.id === lifted} fresh={fresh.has(row.id)} className="tc-list-item">
 										{row.kind === "plus" ? (
 											<SortableRow id={row.id} gap>
 												<div className="tc-card" style={{ [PROPERTY.level]: String(liftedDepth ?? 0) } as CSSProperties} />

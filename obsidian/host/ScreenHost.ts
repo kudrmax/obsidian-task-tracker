@@ -107,7 +107,7 @@ export class ScreenHost {
 	}
 
 	private async assemble(): Promise<ScreenMounts> {
-		const [source, fingers] = await Promise.all([this.options.source(), trackpadFingers(this.plugin.app, this.plugin)]);
+		const [source, fingers] = await Promise.all([this.options.source(), trackpadFingers(this.plugin.app, this.plugin), stylesLaid(document)]);
 		if (this.ended) {
 			fingers?.dispose();
 			source.port.dispose();
@@ -213,4 +213,25 @@ export class ScreenHost {
 		if (!checking) run(leaf);
 		return true;
 	}
+}
+
+/** A token of the stylesheet's (`styles.css`, the `body` block): set on the body once Obsidian has laid the stylesheet in. */
+const STYLE_TOKEN = "--tc-card-h";
+/** How many frames the first screen waits for the stylesheet, about two seconds: past that it mounts as it is. */
+const STYLE_WAIT_FRAMES = 120;
+
+/**
+ * Resolves once the plugin's stylesheet is on the page (#164): a plugin turned off and on again (every update) is loaded
+ * before Obsidian lays its stylesheet in, and a screen drawn then opened its calendar at the day's first hour, its one
+ * scroll to the now line made before the rules placed it.
+ */
+function stylesLaid(doc: Document): Promise<void> {
+	const view = doc.defaultView;
+	return new Promise((resolve) => {
+		const look = (left: number) => {
+			if (!view || left <= 0 || view.getComputedStyle(doc.body).getPropertyValue(STYLE_TOKEN).trim() !== "") return resolve();
+			view.requestAnimationFrame(() => look(left - 1));
+		};
+		look(STYLE_WAIT_FRAMES);
+	});
 }
