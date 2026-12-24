@@ -339,7 +339,7 @@ export class TaskRules {
 
 	createSubtask(parent: TaskKey, draft: TaskDraft): Operation | null {
 		if (this.isBlank(draft.text)) return null;
-		return (doc, today) => ops.createSubtask(doc, this.entryOf(doc, parent), draft, today);
+		return (doc, today, _settings, boundary) => ops.createSubtask(doc, this.entryOf(doc, parent), draft, today, boundary);
 	}
 
 	/** First step: `text` the task's first subtask, the task folded; null for a blank text. */
@@ -775,7 +775,7 @@ export class TaskRules {
 			case "nest":
 				return first ? ops.nest(doc, entry, first, second) : doc;
 			case "place":
-				return ops.sendTo(doc, entry, change.placement, today);
+				return ops.sendTo(doc, entry, change.placement, today, boundary);
 			case "repeat":
 				return ops.setRepeat(doc, entry, change.rule, today, boundary);
 		}
