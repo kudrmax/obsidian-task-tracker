@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { ControlMenu } from "../layers/Layers";
 import type { SourceRow } from "../port";
 import { useData, layerOf, useScreen, useScreenApi } from "../store";
@@ -17,7 +17,13 @@ function Source({ row }: { readonly row: SourceRow }) {
 				<span className="tc-source-sub">{row.sub}</span>
 			</div>
 			<span className="tc-source-time" {...marked}>
-				{row.time}
+				{/* A day and its clock (`Yesterday 08:02`) stand on two lines, neither broken: the column is as wide as the wider, the name keeps the rest. */}
+				{row.time.split(/ (?=\S+$)/).map((part, i) => (
+					<Fragment key={i}>
+						{i > 0 ? " " : null}
+						<span>{part}</span>
+					</Fragment>
+				))}
 			</span>
 		</div>
 	);

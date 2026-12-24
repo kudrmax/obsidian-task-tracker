@@ -9,6 +9,9 @@ export const DESIGN = {
 	dayHours: 24,
 	/** How far an hour's label rises over its line, and hangs under it: the timeline keeps this much room over its first hour and under its closing one. */
 	labelLift: 7,
+	/** What the calendar's items leave at its left, for the hours' labels, and at its right. */
+	itemsLeft: 28,
+	itemsRight: 4,
 	dividerWidth: 16,
 	nowPillHeight: 16,
 	/** A block starts one pixel under its hour line and ends two pixels short of its length. */
@@ -16,6 +19,9 @@ export const DESIGN = {
 	itemGap: 2,
 	/** An event's lane in a cluster of overlapping events: its bar and the gap after it (Decision 52). */
 	eventLane: 6,
+	/** An event's bar, and its title's padding beside it: the title's text starts past both. */
+	eventBar: 3,
+	eventTitleSide: 6,
 	/** An event's title line with its padding: a cluster's titles take lines this tall, one under another (Decision 52). */
 	eventLabel: 23,
 	/** An event title's padding over its text, and its text's line: the text's bottom stands this far under the block's top. */
@@ -51,11 +57,15 @@ export const DESIGN_TOKENS: Readonly<Record<DesignMeasure, string>> = {
 	hourPx: "--tc-hour",
 	dayHours: "--tc-day-hours",
 	labelLift: "--tc-label-lift",
+	itemsLeft: "--tc-items-left",
+	itemsRight: "--tc-items-right",
 	dividerWidth: "--tc-divider",
 	nowPillHeight: "--tc-now-h",
 	itemInset: "--tc-item-inset",
 	itemGap: "--tc-item-gap",
 	eventLane: "--tc-event-lane",
+	eventBar: "--tc-bar",
+	eventTitleSide: "--tc-space-6",
 	eventLabel: "--tc-event-label",
 	eventTitlePad: "--tc-space-4",
 	eventTitleLine: "--tc-leading-block",
@@ -136,6 +146,8 @@ export const PROPERTY = {
 	blockTop: "--tc-block-top",
 	/** How tall an event's title may hold as the calendar scrolls: down to the next title of its cluster. */
 	labelRoom: "--tc-label-room",
+	/** Where an event's title shows down its room, as a mask: not beside a card that leaves only a sliver of it. */
+	labelShows: "--tc-label-shows",
 	/** How deep a subtask's card stands under its task: 0 for a task. */
 	level: "--tc-level",
 } as const;
@@ -162,6 +174,8 @@ export const LAYOUT = {
 	nowFraction: 0.5,
 	/** How far in a task card lies over a long task's body or an event. */
 	overlayInset: 18,
+	/** The least width a task card keeps however deep it lies: its title still tells the task. */
+	cardLeastWidth: 96,
 } as const;
 
 /** A token's number, read from the stylesheet so it stays the one source: `150ms` → 150, `12px` → 12. */

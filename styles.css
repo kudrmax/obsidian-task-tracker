@@ -6,7 +6,7 @@
  * number, a colour or a radius written straight into a rule, and on a token no rule uses. To change how something
  * looks, change its token, or add one here with a name that says what it is for.
  *
- * Properties the code sets per element (--tc-list-width, --tc-grab-x, --tc-grab-y, --tc-landing-level, --tc-landing-w, --tc-landing-h, --tc-hour, --tc-allday-extra-rows, --tc-y, --tc-stack-z, --tc-lanes-after, --tc-block-top, --tc-label-room, --tc-anchor-offset, --tc-event-bg-dark, --tc-event-bar-dark, --tc-event-text-dark, --tc-event-bg-light, --tc-event-bar-light, --tc-event-text-light,
+ * Properties the code sets per element (--tc-list-width, --tc-grab-x, --tc-grab-y, --tc-landing-level, --tc-landing-w, --tc-landing-h, --tc-hour, --tc-allday-extra-rows, --tc-y, --tc-stack-z, --tc-lanes-after, --tc-block-top, --tc-label-room, --tc-label-shows, --tc-anchor-offset, --tc-event-bg-dark, --tc-event-bar-dark, --tc-event-text-dark, --tc-event-bg-light, --tc-event-bar-light, --tc-event-text-light,
  * --tc-ribbon-list-share, --tc-ribbon-window, --tc-ribbon-list-least, --tc-ribbon-list-most, --tc-len, --tc-x, --tc-level, --tc-pass, --tc-room-top, --tc-room-bottom, --tc-scrolled, --tc-event-bg, --tc-event-bar, --tc-event-text, and per priority colour --tc-priority-ink, --tc-priority-fill, --tc-priority-meta) carry a measure from the layout
  * into these rules; the rules do the arithmetic.
  */
@@ -574,7 +574,6 @@ body {
 	/* A source's row: as tall as two lines, its icon a menu row's, its time at most this wide (longer goes on two lines on the right). */
 	--tc-source-row: 56px;
 	--tc-source-icon: var(--tc-icon-l);
-	--tc-source-time-max: 92px;
 	--tc-stroke-source: var(--tc-stroke-1-8);
 	--tc-stroke-refresh: var(--tc-stroke-1-8);
 
@@ -1172,12 +1171,13 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 /* A task with a label: its card, wherever it stands, takes the first label's tint (`data-priority`, the colour's mark); a dot shows that colour. The shades come per colour from obsidian/ui/paint/priorityColors.ts; a field's row takes its field's, for the dot of the task it renames. */
 .tc-card[data-priority], .tc-block-card[data-priority], .tc-lifted[data-priority] { background: var(--tc-priority-fill); }
 /* A task with several labels: narrow diagonal stripes of their colours in turn, or, with the settings' blend, one colour flowing into the next. Each label's fill comes from obsidian/ui/paint/priorityColors.ts; the first also tints the card, for the dot and the time. */
-:is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="2"] { background: repeating-linear-gradient(var(--tc-label-stripe-angle), var(--tc-label-fill-0) 0 var(--tc-label-stripe), var(--tc-label-fill-1) var(--tc-label-stripe) var(--tc-label-stripe-2)); }
-:is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="3"] { background: repeating-linear-gradient(var(--tc-label-stripe-angle), var(--tc-label-fill-0) 0 var(--tc-label-stripe), var(--tc-label-fill-1) var(--tc-label-stripe) var(--tc-label-stripe-2), var(--tc-label-fill-2) var(--tc-label-stripe-2) var(--tc-label-stripe-3)); }
-:is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="4"] { background: repeating-linear-gradient(var(--tc-label-stripe-angle), var(--tc-label-fill-0) 0 var(--tc-label-stripe), var(--tc-label-fill-1) var(--tc-label-stripe) var(--tc-label-stripe-2), var(--tc-label-fill-2) var(--tc-label-stripe-2) var(--tc-label-stripe-3), var(--tc-label-fill-3) var(--tc-label-stripe-3) var(--tc-label-stripe-4)); }
-:where(body.tc-labels-blend) :is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="2"] { background: linear-gradient(to right, var(--tc-label-fill-0), var(--tc-label-fill-1)); }
-:where(body.tc-labels-blend) :is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="3"] { background: linear-gradient(to right, var(--tc-label-fill-0), var(--tc-label-fill-1), var(--tc-label-fill-2)); }
-:where(body.tc-labels-blend) :is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="4"] { background: linear-gradient(to right, var(--tc-label-fill-0), var(--tc-label-fill-1), var(--tc-label-fill-2), var(--tc-label-fill-3)); }
+:is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="2"] { --tc-label-paint: repeating-linear-gradient(var(--tc-label-stripe-angle), var(--tc-label-fill-0) 0 var(--tc-label-stripe), var(--tc-label-fill-1) var(--tc-label-stripe) var(--tc-label-stripe-2)); }
+:is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="3"] { --tc-label-paint: repeating-linear-gradient(var(--tc-label-stripe-angle), var(--tc-label-fill-0) 0 var(--tc-label-stripe), var(--tc-label-fill-1) var(--tc-label-stripe) var(--tc-label-stripe-2), var(--tc-label-fill-2) var(--tc-label-stripe-2) var(--tc-label-stripe-3)); }
+:is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="4"] { --tc-label-paint: repeating-linear-gradient(var(--tc-label-stripe-angle), var(--tc-label-fill-0) 0 var(--tc-label-stripe), var(--tc-label-fill-1) var(--tc-label-stripe) var(--tc-label-stripe-2), var(--tc-label-fill-2) var(--tc-label-stripe-2) var(--tc-label-stripe-3), var(--tc-label-fill-3) var(--tc-label-stripe-3) var(--tc-label-stripe-4)); }
+:where(body.tc-labels-blend) :is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="2"] { --tc-label-paint: linear-gradient(to right, var(--tc-label-fill-0), var(--tc-label-fill-1)); }
+:where(body.tc-labels-blend) :is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="3"] { --tc-label-paint: linear-gradient(to right, var(--tc-label-fill-0), var(--tc-label-fill-1), var(--tc-label-fill-2)); }
+:where(body.tc-labels-blend) :is(.tc-card, .tc-block-card, .tc-lifted)[data-labels="4"] { --tc-label-paint: linear-gradient(to right, var(--tc-label-fill-0), var(--tc-label-fill-1), var(--tc-label-fill-2), var(--tc-label-fill-3)); }
+:is(.tc-card, .tc-block-card, .tc-lifted):is([data-labels="2"], [data-labels="3"], [data-labels="4"]) { background: var(--tc-label-paint); }
 .tc-card.is-selected, .tc-lifted.is-selected { background: var(--tc-select-bg); }
 .task-calendar .tc-list > .tc-card, .task-calendar :is(.tc-list-item, .tc-drag-source) > .tc-card { transition: height var(--tc-duration-collapse) var(--tc-ease-out), margin var(--tc-duration-collapse) var(--tc-ease-out), opacity var(--tc-duration-collapse) var(--tc-ease-out), transform var(--tc-duration-collapse) var(--tc-ease-out), padding var(--tc-duration-collapse) var(--tc-ease-out), background-color var(--tc-duration-collapse) var(--tc-ease-out); }
 .tc-progress-dot { transition: opacity var(--tc-duration-collapse) var(--tc-ease-out); }
@@ -1268,7 +1268,7 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 /* A day before the first one the core lets a task be put on: drawn as another month's, and not pressed. */
 .tc-picker button.tc-day:disabled { color: var(--tc-ink-dim); cursor: default; }
 .tc-picker .tc-day.is-today { color: var(--tc-accent-ui); font-weight: var(--tc-weight-bold); }
-.tc-picker .tc-day.is-selected { background: var(--tc-accent-ui); color: var(--tc-text); font-weight: var(--tc-weight-bold); }
+.tc-picker .tc-day.is-selected { background: var(--tc-accent-ui); color: var(--tc-on-accent); font-weight: var(--tc-weight-bold); }
 .tc-panel button.tc-picker-remove { margin-top: var(--tc-picker-remove-gap); padding: 0 var(--tc-space-4); border-top: var(--tc-rule); }
 .tc-panel.is-repeat { width: var(--tc-menu-w); }
 .tc-repeat { padding: var(--tc-space-8); display: flex; flex-direction: column; gap: var(--tc-space-8); }
@@ -1388,6 +1388,15 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .setting-item.tc-settings-link { cursor: pointer; }
 /* On its page the rows stand flat, not in Obsidian's cards: a heading starts on their edge. */
 .tc-settings-page .setting-item-heading { padding-inline: 0; }
+/* A long settings page scrolls under its title and its close button, never with them. */
+.modal.tc-settings-page { overflow: hidden; }
+.tc-settings-page > .modal-content { min-height: 0; overflow-y: auto; }
+/* On the desktop its scrollbar runs in the window's own padding, clear of the fields. */
+body:not(.is-mobile) .tc-settings-page > .modal-content { margin-inline-end: calc(-1 * var(--tc-space-16)); padding-inline-end: var(--tc-space-16); }
+/* A rename's field takes the window's width; why a name is refused stands under it, over the buttons. */
+.tc-rename-field { width: 100%; }
+.tc-rename-refusal { padding: var(--tc-space-8) 0; }
+.tc-rename-refusal:empty { padding-bottom: 0; }
 /* More → Assistant: what this Mac found for a field (the path of claude) in the code's type, a prompt across the page's width under its name. */
 .tc-assistant-hint { font-family: var(--tc-font-code); }
 .tc-assistant-prompt { display: block; width: 100%; box-sizing: border-box; margin-bottom: var(--tc-answer-gap); resize: vertical; font-family: var(--tc-font-inherit); font-size: var(--tc-font-body); line-height: var(--tc-leading-card); }
@@ -1518,7 +1527,7 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
 .tc-note-rows::-webkit-scrollbar { display: none; }
 .tc-note-rows > .tc-stage-body, .tc-note-rows .tc-list { flex: none; overflow: visible; }
 /* No tasks file (F6): what the screen says instead of its lists, over them, and the button that creates the file. */
-.tc-missing { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--tc-space-12); padding: var(--tc-space-16); background: var(--tc-bg); color: var(--tc-muted); text-align: center; }
+.tc-missing { position: absolute; inset: 0 0 0 var(--tc-stage-left); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--tc-space-12); padding: var(--tc-space-16); background: var(--tc-bg); color: var(--tc-muted); text-align: center; }
 .task-calendar button.tc-btn.tc-missing-btn { height: var(--tc-card-h); padding: 0 var(--tc-space-16); border-radius: var(--tc-radius-card); background: var(--tc-card-bg); color: var(--tc-text); font-size: var(--tc-font-body); }
 /* Without a file there is nothing to add or take back: the plus and the capsule go, as the old screen hid its controls. */
 .task-calendar:has(> .tc-missing) > :is(button.tc-plus, .tc-plus-ring, .tc-capsule) { display: none; }
@@ -1604,7 +1613,8 @@ body.is-mobile .task-calendar > button.tc-view-btn { left: calc(var(--tc-foot-mi
 .tc-source-lines { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--tc-space-2); }
 .tc-source-name { font-size: var(--tc-font-menu); }
 .tc-source-sub { font-size: var(--tc-font-caption); color: var(--tc-muted); }
-.tc-source-time { flex-shrink: 0; max-width: var(--tc-source-time-max); font-size: var(--tc-font-value); color: var(--tc-muted); text-align: right; font-variant-numeric: tabular-nums; }
+.tc-source-time { flex-shrink: 0; width: min-content; font-size: var(--tc-font-value); color: var(--tc-muted); text-align: right; font-variant-numeric: tabular-nums; }
+.tc-source-time > span { white-space: nowrap; }
 .tc-source-row:is(.is-old, .is-broken) .tc-source-time { color: var(--tc-stale); }
 .tc-source-row.is-broken .tc-source-sub { color: var(--tc-danger); }
 .tc-source-row.is-spare :is(svg, .tc-source-name) { color: var(--tc-muted); }
@@ -1673,7 +1683,7 @@ body.is-mobile .task-calendar { --tc-divider-hit: var(--tc-divider-hit-touch); }
 .tc-event.is-held > .tc-event-block { border-top-left-radius: 0; }
 .tc-event-stem { position: absolute; top: 0; left: 0; width: var(--tc-bar); height: calc(var(--tc-block-top) + var(--tc-radius-event)); border-radius: var(--tc-radius-bar-cap) var(--tc-radius-bar-cap) 0 0; background: var(--tc-event-bar); }
 /* The title's room is how far its text may reach with the micro gap under it; its padding under the text may lie under the next block (Decision 54). */
-.tc-event-label { position: absolute; top: var(--tc-block-top); left: calc(var(--tc-lanes-after) * var(--tc-event-lane) + var(--tc-bar)); right: 0; height: calc(var(--tc-label-room) + var(--tc-space-4) - var(--tc-event-text-gap)); }
+.tc-event-label { position: absolute; top: var(--tc-block-top); left: calc(var(--tc-lanes-after) * var(--tc-event-lane) + var(--tc-bar)); right: 0; height: calc(var(--tc-label-room) + var(--tc-space-4) - var(--tc-event-text-gap)); -webkit-mask-image: var(--tc-label-shows, none); mask-image: var(--tc-label-shows, none); }
 .tc-event-label > .tc-event-body { box-sizing: border-box; min-height: var(--tc-event-label); }
 .tc-event.is-tiny .tc-event-label > .tc-event-body { min-height: 0; }
 .tc-event.is-past > .tc-event-block { background: linear-gradient(var(--tc-event-past-bg), var(--tc-event-past-bg)), var(--tc-bg); }
@@ -1722,8 +1732,7 @@ body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-car
 /* A folded task lands on the calendar named by its step alone (F94): the line of its own title folds away in the flight. */
 .tc-carried .tc-card-over { transition: height var(--tc-duration-fly) var(--tc-ease-fly), opacity var(--tc-duration-fly) var(--tc-ease-fly); }
 .tc-overlay.is-dropping .tc-carried.is-block .tc-card-over { height: 0px; opacity: 0; overflow: hidden; }
-.tc-carried > .tc-card[data-priority] { background: var(--tc-priority-fill); }
-.tc-overlay.is-dropping .tc-carried > .tc-card[data-priority] { background: var(--tc-priority-fill); }
+.tc-carried > .tc-card[data-priority], .tc-overlay.is-dropping .tc-carried > .tc-card[data-priority] { background: var(--tc-label-paint, var(--tc-priority-fill)); }
 /* The field the plus opens, over the screen's foot, left of the plus. */
 /* The new task's field stands in its list as a row, at its level. */
 .tc-list-item > .tc-quick-row { margin-left: var(--tc-indent-x); min-height: var(--tc-card-h); }
@@ -1783,7 +1792,7 @@ body.is-mobile .tc-parent-notes:not(.is-open) > .tc-notes { max-height: var(--tc
 .tc-menu-over > .tc-lifted { position: relative; flex: 1 0 auto; }
 .tc-menu-over > .tc-lifted.is-whole { max-width: none; }
 .tc-menu-over > .tc-lifted.is-block { align-items: stretch; }
-.tc-menu-over > .tc-lifted.is-block > :is(.tc-block-card, .tc-event) { position: relative; inset: auto; flex: 1 1 auto; min-width: 0; }
+.tc-menu-over > .tc-lifted.is-block > :is(.tc-block-card, .tc-event) { position: relative; inset: auto; height: auto; flex: 1 1 auto; min-width: 0; }
 .tc-menu-over .tc-block-card.is-selected { box-shadow: var(--tc-ring-selected); }
 .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-dark); --tc-event-bar: var(--tc-event-bar-dark); --tc-event-text: var(--tc-event-text-dark); }
 body.theme-light .tc-menu-over .tc-event { --tc-event-bg: var(--tc-event-bg-light); --tc-event-bar: var(--tc-event-bar-light); --tc-event-text: var(--tc-event-text-light); }

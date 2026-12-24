@@ -3,7 +3,7 @@ import { DESIGN, LAYOUT } from "../../../obsidian/ui/shared/design";
 import { EdgeHeading } from "../../../obsidian/ui/engine/drag/edgeHeading";
 import { edgeMinute, leastLength } from "../../../obsidian/ui/engine/gestures/Resize";
 import { hourOf, roomMeasure } from "../../../obsidian/ui/engine/gestures/Zoom";
-import { CARD, layEvents, layTasks, opening, shadesOn } from "../../../obsidian/ui/engine/layout/calendar";
+import { CARD, deepestLevel, layEvents, layTasks, opening, shadesOn, titleHiddenBy } from "../../../obsidian/ui/engine/layout/calendar";
 import { TimeScale } from "../../../obsidian/ui/engine/layout/timeScale";
 import type { Block } from "../../../obsidian/ui/engine/port";
 import { coreSnap } from "./coreRules";
@@ -41,6 +41,28 @@ describe("the calendar's tasks", () => {
 		]);
 		const [task] = layTasks([{ start: 460, length: null }], events, new TimeScale(DESIGN.hourPx, coreSnap));
 		expect(task.left).toBe(2 * LAYOUT.overlayInset);
+	});
+	it("however many events lie under it, a card keeps its least width in a narrow calendar (#153)", () => {
+		const scale = new TimeScale(DESIGN.hourPx, coreSnap);
+		const events = layEvents(Array.from({ length: 7 }, (_, i) => ({ start: 300 + i * 15, end: 600 })), scale);
+		const width = 153;
+		const [narrow] = layTasks([{ start: 480, length: null }], events, scale, CARD, deepestLevel(width));
+		expect(width - narrow.left).toBeGreaterThanOrEqual(LAYOUT.cardLeastWidth);
+		const [three] = layTasks([{ start: 480, length: null }], events.slice(0, 3), scale, CARD, deepestLevel(width));
+		expect(three.left).toBe(3 * LAYOUT.overlayInset);
+		const [wide] = layTasks([{ start: 480, length: null }], events, scale, CARD, deepestLevel(600));
+		expect(wide.left).toBe(7 * LAYOUT.overlayInset);
+		expect(deepestLevel(40)).toBe(0);
+	});
+	it("an event's title doesn't show beside a card that leaves only a sliver of it, and does beside one further in (#159)", () => {
+		const scale = new TimeScale(DESIGN.hourPx, coreSnap);
+		const [night] = layEvents([{ start: 1050, end: 1440 }], scale);
+		const [card] = layTasks([{ start: 1110, length: 120 }], [night], scale);
+		expect(titleHiddenBy(night, [card])).toEqual([{ from: card.top - night.top, to: card.top + card.height - night.top }]);
+		expect(titleHiddenBy(night, [{ ...card, left: 5 * LAYOUT.overlayInset }])).toEqual([]);
+		expect(titleHiddenBy(night, [{ ...card, top: 0 }])).toEqual([]);
+		const next = { ...card, top: card.top + card.height - 1 };
+		expect(titleHiddenBy(night, [next, card])).toEqual([{ from: card.top - night.top, to: next.top + next.height - night.top }]);
 	});
 	it("nothing runs past the day's end, so the whole day never scrolls (#62)", () => {
 		const floor = y(1440) - DESIGN.itemInset;
