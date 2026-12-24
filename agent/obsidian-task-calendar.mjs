@@ -1827,7 +1827,12 @@ function contains(entry, other) {
 }
 function reindented(rows, from, to) {
   if (from === to) return [...rows];
-  return rows.map((row) => row.line.startsWith(from) ? { line: to + row.line.slice(from.length), tag: row.tag } : row);
+  return rows.map((row) => ({ line: to + row.line.slice(from.length), tag: row.tag }));
+}
+function holds(moved4, below) {
+  const last = moved4.reduce((at, { line }, i) => line.trim() === "" || GROUP_HEADING_RE.test(line) ? i : at, -1);
+  const tasks = moved4.slice(last + 1).filter((row) => isTaskLine(row.line));
+  return below !== void 0 && below.line.trim() !== "" && tasks.some((row) => indentWidth(row.line) < indentWidth(below.line));
 }
 var TaskDocument = class _TaskDocument {
   constructor(rows, eol, trailingEol, names, markers, next) {
@@ -2065,7 +2070,7 @@ var TaskDocument = class _TaskDocument {
   insert(section, position, task) {
     const line = this.insertionLine(section, position);
     const mint = this.mint();
-    return this.withRows(this.splice(line, 0, mint.rows(this.linesOf("", "-", task))), mint);
+    return this.withRows(this.putAt(this.rows, line, mint.rows(this.linesOf("", "-", task)), mint), mint);
   }
   replace(entry, task) {
     const span = this.spanOf(entry);
@@ -2115,7 +2120,8 @@ var TaskDocument = class _TaskDocument {
     const moved4 = this.ownRows(entry, span, "", projects ?? (entry.path.length > 0 ? entry.projects : entry.task.projects));
     const without = this.withRows(this.splice(span.line, span.lineCount, []));
     const target = without.insertionLine(section, this.positionAfterRemoval(entry, section, position));
-    return this.leftBy(entry, without.withRows(without.splice(target, 0, moved4)));
+    const mint = this.mint();
+    return this.leftBy(entry, without.withRows(this.putAt(without.rows, target, moved4, mint), mint));
   }
   /** An empty `#### name` before group `before`; `before` equal to the number of groups puts it last. */
   addGroup(section, name, before) {
@@ -2154,7 +2160,7 @@ var TaskDocument = class _TaskDocument {
     const apart2 = mint.rows(Array(cut.to - cut.from - (content.last - (block.headingLine ?? content.first))).fill(""));
     const last = before === this.blockLists.get(section).length;
     const moved4 = last ? [...apart2, ...core] : [...core, ...apart2];
-    return this.withRows(this.cutAndInsert(cut, this.groupStartLine(section, before), moved4), mint);
+    return this.withRows(this.cutAndInsert(cut, this.groupStartLine(section, before), moved4, mint), mint);
   }
   renameGroup(section, index, name) {
     const line = this.blockOf(section, index).headingLine;
@@ -2166,7 +2172,8 @@ var TaskDocument = class _TaskDocument {
     if (from === into2) throw new Error("A group merges into another one");
     const content = this.contentOf(this.blockOf(section, from));
     const moved4 = this.rows.slice(content.first, content.last);
-    return this.withRows(this.cutAndInsert(this.cutOf(section, from), this.groupInsertionLine(section, into2, at), moved4));
+    const mint = this.mint();
+    return this.withRows(this.cutAndInsert(this.cutOf(section, from), this.groupInsertionLine(section, into2, at), moved4, mint), mint);
   }
   /** A group with nothing but blank lines goes, its blank lines with it unless they part the list from the next one. */
   deleteGroup(section, index) {
@@ -2181,7 +2188,7 @@ var TaskDocument = class _TaskDocument {
     if (contains(entry, parent)) throw new Error(`A task cannot go under itself: ${entry.raw}`);
     const span = this.spanOf(entry);
     const target = before ? this.spanOf(before).line : this.endOf(parent);
-    const moved4 = this.ownRows(entry, span, this.childIndent(parent), []);
+    const moved4 = this.ownRows(entry, span, this.childIndent(parent, before, entry), []);
     const without = this.splice(span.line, span.lineCount, []);
     without.splice(target > span.line ? target - span.lineCount : target, 0, ...moved4);
     return this.leftBy(entry, this.withRows(without));
@@ -2210,13 +2217,13 @@ var TaskDocument = class _TaskDocument {
       sub.subtasks.forEach(open);
     };
     entry.subtasks.forEach(open);
-    return children.map((line) => line.startsWith(entry.indent) ? line.slice(entry.indent.length) : line);
+    return children.map((line) => line.slice(entry.indent.length));
   }
   /** A new subtask of `parent`, right before its subtask `before` or last. */
   insertUnder(parent, task, before = null) {
     const line = before ? this.spanOf(before).line : this.endOf(parent);
     const mint = this.mint();
-    return this.withRows(this.splice(line, 0, mint.rows(this.linesOf(this.childIndent(parent), parent.bullet, task))), mint);
+    return this.withRows(this.splice(line, 0, mint.rows(this.linesOf(this.childIndent(parent, before), parent.bullet, task))), mint);
   }
   ensureSections(all2) {
     const present2 = new Set(this.headingNames());
@@ -2312,9 +2319,14 @@ var TaskDocument = class _TaskDocument {
     const span = this.spanOf(entry);
     return span.line + span.lineCount;
   }
-  /** The indent of `parent`'s subtasks: the one they have, else one level deeper by the file's own step. */
-  childIndent(parent) {
-    return parent.subtasks[0]?.indent ?? parent.indent + this.indentUnit();
+  /**
+   * The indent of a subtask put under `parent` right before its subtask `before`, or last: that one's, or the last one's
+   * (`moved`, the one being moved, aside), else one level deeper by the file's own step. Of subtasks indented unevenly
+   * the ones lower down are never deeper, so an upper one's indent would put it under the last.
+   */
+  childIndent(parent, before = null, moved4 = null) {
+    const others = parent.subtasks.filter((sub) => sub.id !== moved4?.id);
+    return (before ?? others[others.length - 1] ?? parent.subtasks[0])?.indent ?? parent.indent + this.indentUnit();
   }
   indentUnit() {
     const step = (entry) => {
@@ -2404,11 +2416,21 @@ var TaskDocument = class _TaskDocument {
     return { from, to: Math.max(start3, content.last) };
   }
   /** Removes the cut and puts `moved` in at `target`, a line of the document before the cut. */
-  cutAndInsert(cut, target, moved4) {
+  cutAndInsert(cut, target, moved4, mint) {
     const size = cut.to - cut.from;
-    const rows = this.splice(cut.from, size, []);
-    rows.splice(target >= cut.to ? target - size : Math.min(target, cut.from), 0, ...moved4);
-    return rows;
+    return this.putAt(this.splice(cut.from, size, []), target >= cut.to ? target - size : Math.min(target, cut.from), moved4, mint);
+  }
+  /**
+   * `rows` with `moved`, whole tasks of a list, put in at `at`. A task left indented with no task above it (its own was
+   * erased by hand) is a task of the list: a blank line keeps it from becoming a subtask of the one put above it, and one
+   * put under another task from becoming that one's.
+   */
+  putAt(rows, at, moved4, mint) {
+    let block = 0;
+    for (let i = 0; i < at; i++) if (rows[i].line.trim() === "" || LIST_END_RE2.test(rows[i].line)) block = i + 1;
+    const above = holds(rows.slice(block, at), moved4[0]) ? mint.rows([""]) : [];
+    const below = holds(moved4, rows[at]) ? mint.rows([""]) : [];
+    return [...rows.slice(0, at), ...above, ...moved4, ...below, ...rows.slice(at)];
   }
   /** The first line under the block's heading that is not blank; its end when there is none. */
   firstFilled(block) {
@@ -4576,8 +4598,8 @@ var QuickEntry = class {
     for (const column of this.lookOrder()) {
       this.look.cards(column).forEach((card, index) => {
         const k = card.key;
-        const holds2 = k.section === key.section && k.index === key.index && k.path.length < key.path.length && k.path.every((i, n) => key.path[n] === i);
-        if (holds2 && (best === null || k.path.length > best.depth)) best = { column, index, depth: k.path.length };
+        const holds3 = k.section === key.section && k.index === key.index && k.path.length < key.path.length && k.path.every((i, n) => key.path[n] === i);
+        if (holds3 && (best === null || k.path.length > best.depth)) best = { column, index, depth: k.path.length };
       });
       if (best) return best;
     }
@@ -11377,7 +11399,7 @@ function moved3(last, state) {
 // core/application/agentDrops.ts
 var AGENT_DROPS = {
   nestRefusal(item2, parent) {
-    if (parent.id === item2.id || holds(item2, parent.id)) return "inside";
+    if (parent.id === item2.id || holds2(item2, parent.id)) return "inside";
     return carried(item2);
   },
   liftRefusal(item2) {
@@ -11399,8 +11421,8 @@ function carried(item2) {
 function stepTitles(items) {
   return items.flatMap((item2) => [...item2.open ? [item2.title] : [], ...stepTitles(item2.allSubtasks)]);
 }
-function holds(item2, id) {
-  return item2.allSubtasks.some((sub) => sub.id === id || holds(sub, id));
+function holds2(item2, id) {
+  return item2.allSubtasks.some((sub) => sub.id === id || holds2(sub, id));
 }
 
 // core/domain/EntryTags.ts
