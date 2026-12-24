@@ -1,8 +1,8 @@
 import { DndContext, defaultDropAnimationSideEffects, getClientRect, type MeasuringConfiguration, type UniqueIdentifier, useDndContext, type DragEndEvent, type DragMoveEvent, type DragOverEvent, DragOverlay, type DragStartEvent, type DropAnimation, type MouseSensorOptions, useSensor, useSensors } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
-import { FloatingPortal } from "@floating-ui/react";
 import { createContext, type ReactNode, type TouchEvent as ReactTouchEvent, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Destination, ListId } from "../port";
+import { BodyPortal } from "../layers/BodyPortal";
 import { cssEase, FLY } from "../layers/motion";
 import { useRules } from "../rules";
 import { useScreen, useScreenApi } from "../store";
@@ -19,7 +19,7 @@ import type { RowData } from "./rows";
  * Drag and drop (spec, «The owners»): one `DndContext` per screen, one `DragOverlay`, one `onDragEnd` that makes one write
  * through the port. Classic dnd-kit used as stage 0 settled it («Recommended configuration», «Integration findings»,
  * «Drop flicker»): the default measuring, the overlay in a portal of its own in the view's `document.body`, gone with
- * the screen (React listens for good on what it draws a portal in, #168), its card given its id as a prop, sortable items keeping their identity; the target is what is under the pointer, else the row nearest
+ * the screen (`BodyPortal`), its card given its id as a prop, sortable items keeping their identity; the target is what is under the pointer, else the row nearest
  * the carried card in its own list (`pointerWithin`, `closestCenter`).
  */
 
@@ -423,11 +423,11 @@ export function Drag({ doc, carried, plus, project, tick, children }: DragProps)
 		<PressesContext.Provider value={presses}>
 		<DndContext sensors={sensors} collisionDetection={collision} onDragStart={start} onDragMove={move} onDragOver={overList} onDragEnd={end} onDragCancel={cancel} autoScroll={autoScroll} measuring={MEASURING}>
 			{children}
-			<FloatingPortal root={doc.body}>
+			<BodyPortal doc={doc}>
 				<DragOverlay className="tc-overlay" dropAnimation={flies ? DROP_ANIMATION : null}>
 					{active === PLUS ? plus : active === NEW_SLOT ? null : active && liftedNode(active) !== null ? project(liftedNode(active)!) : active ? <Carried id={active} carried={carried} /> : null}
 				</DragOverlay>
-			</FloatingPortal>
+			</BodyPortal>
 		</DndContext>
 		</PressesContext.Provider>
 	);
