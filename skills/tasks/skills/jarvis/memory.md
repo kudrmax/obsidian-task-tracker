@@ -198,6 +198,12 @@ At the start you read the last two weeks of logs (they come with `start`): what 
 times it passed, how he answered, what you led with, which days you said you'd come back after (one passed is due now:
 keep it or drop it in a line), what lapsed. Older history of a result lives in its entry.
 
+A task you brought from This week, This month or Backlog (`far-lists.md`) is logged with the list it came from and his
+answer, and nothing else: `- Предложил из Backlog: «…» — <причина>; ответ: …`. No «which time», and nothing about it in
+any result's entry («Предлагал без ответа», «Отложено»), even when it serves that result. A look that brought nothing
+leaves `- Смотрел Backlog: к месту ничего`, so the next conversation knows the list was looked at. These lines are
+context for choosing next time; no rule is counted off them.
+
 A correction that rules something out (a day, a place, a way, a task to leave alone) never lives in the log alone: it
 goes where every later reply is checked against it, `profile.md` («Как веду список») or the result's entry, in his
 words.
