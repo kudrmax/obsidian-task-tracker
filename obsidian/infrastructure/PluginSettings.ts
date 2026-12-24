@@ -23,6 +23,8 @@ export interface SettingsPersistence {
 export class PluginSettings<T extends object> {
 	private file: T;
 	private readonly pending: Partial<T>[] = [];
+	/** The file was there once: a read that finds none has caught Sync between taking the old one away and putting the new one. */
+	private known = false;
 	private device: Partial<T> = {};
 	private current: T;
 	private queue: Promise<void> = Promise.resolve();
@@ -45,7 +47,7 @@ export class PluginSettings<T extends object> {
 	/** The first read, at load: always tells the listeners. */
 	async load(): Promise<void> {
 		await this.enqueue(async () => {
-			this.file = this.schema.from(await this.host.loadData());
+			this.file = await this.saved();
 			this.device = this.savedDevice();
 			this.recompute();
 			this.emit();
@@ -56,7 +58,7 @@ export class PluginSettings<T extends object> {
 	async reload(): Promise<void> {
 		await this.enqueue(async () => {
 			const before = JSON.stringify(this.current);
-			this.file = this.schema.from(await this.host.loadData());
+			this.file = await this.saved();
 			this.device = this.savedDevice();
 			this.recompute();
 			if (JSON.stringify(this.current) !== before) this.emit();
@@ -91,7 +93,7 @@ export class PluginSettings<T extends object> {
 	private async persist(shared: Partial<T>): Promise<void> {
 		let fresh: T | null = null;
 		try {
-			fresh = this.schema.from(await this.host.loadData());
+			fresh = await this.saved();
 			const next = this.schema.from({ ...fresh, ...shared });
 			if (JSON.stringify(this.fileOf(next)) !== JSON.stringify(this.fileOf(fresh))) await this.host.saveData(this.fileOf(next));
 			this.file = next;
@@ -103,6 +105,14 @@ export class PluginSettings<T extends object> {
 			this.recompute();
 			this.emit();
 		}
+	}
+
+	/** The file as saved; one gone for a moment is as it was read last, so its settings never turn into the defaults. */
+	private async saved(): Promise<T> {
+		const data = await this.host.loadData();
+		if ((data ?? null) === null) return this.known ? this.file : this.schema.from(null);
+		this.known = true;
+		return this.schema.from(data);
 	}
 
 	/** Runs `step` after every step before it; a step that failed rejects its own caller and leaves the queue going. */

@@ -1,4 +1,4 @@
-import type { Timers } from "../../core/application/ports";
+import type { Clock, Ticker, Timers } from "../../core/application/ports";
 import { SYNC_TIMEOUT_MS, type SyncControl } from "./SyncWait";
 
 /** Obsidian coming back on screen: the phone wakes it from the background, or the plugin starts. */
@@ -7,41 +7,61 @@ export interface ShowSignal {
 	onShow(listener: () => void): () => void;
 }
 
+/** How often the watch marks that Obsidian runs, and the silence after which it has slept: the Mac's lid closed, the phone's app frozen. */
+const BEAT_MS = 60_000;
+const SLEPT_MS = 3 * BEAT_MS;
+
 /**
- * Whether the tasks file has caught up with the other devices since Obsidian started or came back on screen (#124): the
+ * Whether the tasks file has caught up with the other devices since Obsidian started, came back on screen or woke from sleep (#124): the
  * day's tidy writes the file only then, so a file days old is never written over before Sync brings the fresh one, which
- * left a conflict copy beside it. Caught up: no Sync in this vault, Sync paused or failing, a run that started after the
- * start or the return ended synced with the server ready, or SYNC_TIMEOUT_MS gone by (offline, Sync stuck), as the
- * plugin wrote before.
+ * left a conflict copy beside it. Caught up: no Sync in this vault, Sync paused, a run that started after the start or
+ * the return ended synced with the server ready, or SYNC_TIMEOUT_MS gone by (offline, Sync failing or stuck), as the
+ * plugin wrote before. A failing Sync is waited for too: right after waking the network is often not back yet.
  */
 export class SyncCaughtUp {
 	private caught = false;
 	/** A run has started since the start or the return: its end is the catching up. */
 	private ran = false;
+	/** A tidy was turned away since the start or the return: catching up tells `onCaughtUp`. */
+	private refused = false;
 	private timeout: number | null = null;
-	private readonly unsubscribe: () => void;
-	private readonly stopShow: () => void;
+	/** When Obsidian was last seen running. */
+	private beatAt: number;
+	private readonly stops: readonly (() => void)[];
 
 	constructor(
 		private readonly sync: SyncControl,
 		private readonly timers: Timers,
 		show: ShowSignal,
+		private readonly clock: Clock,
+		ticker: Ticker,
+		/** The file has caught up after a tidy was turned away: it may be written now. */
+		private readonly onCaughtUp: () => void,
 	) {
-		this.unsubscribe = sync.onChange(() => this.step());
-		this.stopShow = show.onShow(() => this.restart());
+		this.beatAt = clock.now().getTime();
+		this.stops = [sync.onChange(() => this.step()), show.onShow(() => this.restart()), ticker.every(BEAT_MS, () => this.beat())];
 		this.restart();
 	}
 
 	/** The tasks file may be written by a tidy now. */
 	fresh(): boolean {
+		this.beat();
 		this.step();
+		if (!this.caught) this.refused = true;
 		return this.caught;
 	}
 
 	dispose(): void {
-		this.unsubscribe();
-		this.stopShow();
+		for (const stop of this.stops) stop();
 		this.stopTimeout();
+	}
+
+	/** Obsidian runs; after a long silence it has slept, whatever the screen said: a timer may fire before the screen shows again. */
+	private beat(): void {
+		const now = this.clock.now().getTime();
+		const slept = now - this.beatAt > SLEPT_MS;
+		this.beatAt = now;
+		if (slept) this.restart();
 	}
 
 	private restart(): void {
@@ -50,7 +70,7 @@ export class SyncCaughtUp {
 		this.stopTimeout();
 		this.timeout = this.timers.set(() => {
 			this.timeout = null;
-			this.caught = true;
+			this.catchUp();
 		}, SYNC_TIMEOUT_MS);
 		this.step();
 	}
@@ -58,7 +78,7 @@ export class SyncCaughtUp {
 	private step(): void {
 		if (this.caught) return;
 		const now = this.sync.snapshot();
-		if (now.status === "off" || now.status === "paused" || now.status === "error") return this.catchUp();
+		if (now.status === "off" || now.status === "paused") return this.catchUp();
 		if (now.running) {
 			this.ran = true;
 			return;
@@ -69,6 +89,9 @@ export class SyncCaughtUp {
 	private catchUp(): void {
 		this.caught = true;
 		this.stopTimeout();
+		if (!this.refused) return;
+		this.refused = false;
+		this.onCaughtUp();
 	}
 
 	private stopTimeout(): void {
