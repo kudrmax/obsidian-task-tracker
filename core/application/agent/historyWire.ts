@@ -1,5 +1,5 @@
 import type { LocalDate } from "../contracts";
-import type { SectionKey } from "../contracts";
+import type { SectionKey, TaskPlace } from "../contracts";
 import type { FileVersion } from "./conflictWire";
 
 /**
@@ -10,6 +10,24 @@ import type { FileVersion } from "./conflictWire";
 export interface Between {
 	readonly after: Date | null;
 	readonly by: Date | null;
+}
+
+/**
+ * One place of a task's path: where Max saw it (a subtask: its task's place), whether it waited there by Decide later,
+ * and when it got there. `how`: `first`, where it first appeared (or already lay in the first version read); `moved`,
+ * someone moved it; `dayCame`, its day came and the screen showed it on Today by itself; `timePassed`, the time it had
+ * passed and it stands on its due day (or Today) without it. `direction`: the move against
+ * the place before put it later or sooner (a day by how far off it is: nearer than a week is sooner than This week,
+ * nearer than a month sooner than This month); null from or to Inbox, Done and Decide later, and for a day that came.
+ * `came`: the day that came, for `dayCame`. A repeating task's day moving on is no stay of its own.
+ */
+export interface PlaceStay {
+	readonly place: TaskPlace;
+	readonly decideLater: boolean;
+	readonly from: Between;
+	readonly how: "first" | "moved" | "dayCame" | "timePassed";
+	readonly direction: "later" | "sooner" | null;
+	readonly came: LocalDate | null;
 }
 
 /** One task's history over the saved versions and the file as it stands (`HistoryRules.histories`). */
@@ -30,6 +48,8 @@ export interface TaskHistory {
 	readonly postponedDays: readonly LocalDate[];
 	/** Its last move (status, place or day, Decide later, title, steps) as the versions bound it; its `since` when it never moved. */
 	readonly changed: Between;
+	/** The places it lay in, oldest first, the last one its place now; never empty. Being carried over on Today is no move. */
+	readonly path: readonly PlaceStay[];
 }
 
 /** The pairing of the tasks of every saved version, line to line, as the core tells one task from another (`pair` of the sync conflicts). */
@@ -51,9 +71,49 @@ export interface WireBetween {
 	readonly by: string | null;
 }
 
+/** A place on the wire, in the words of a task's own fields: `place`, a later day's `date`, Soon's `part` by Max's name for it. */
+export interface WirePlaced {
+	readonly place: "inbox" | "backlog" | "soon" | "today" | "day" | "done";
+	readonly date?: LocalDate;
+	readonly part?: string;
+	/** It waits there by Decide later. */
+	readonly decideLater?: true;
+}
+
+/** One place of a task's path on the wire. */
+export interface WirePathStep extends WirePlaced {
+	/** When it got there; `after` null: it already lay there in the first backup read. For `dayCame`, that day whole. */
+	readonly from: WireBetween;
+	/** `dayCame`: its day came, nobody moved it; `timePassed`: the time it had passed undone, nobody moved it. Left out for a move and for where it first appeared. */
+	readonly how?: "dayCame" | "timePassed";
+	/** Against the place before: put later or sooner (today, then This week, This month, Backlog; a later day by how far off it is: nearer than a week is sooner than This week). Left out from or to Inbox, Done, Decide later. */
+	readonly moved?: "later" | "sooner";
+}
+
+/** Since when a task is in its present place: the moment, and the whole days since; `atLeast`, the days are a lower bound: it already lay there in the first backup read, or the two backups bounding the move are more than a day apart. */
+export interface WireInPlace {
+	readonly since: WireBetween;
+	readonly days: number;
+	readonly atLeast?: true;
+}
+
 /** A task's history on the wire (`history`, `--history`). */
 export interface WireHistory {
+	/** When the task first appeared: its age, never the time in its present place (`inPlace`). */
 	readonly since: WireBetween;
+	/** Since when it is in its present place. Left out when no saved version shows the task. */
+	readonly inPlace?: WireInPlace;
+	/** The places it lay in, oldest first, the last one its place now (at most the last 12; `pathMore`, how many earlier ones are left out). */
+	readonly path?: readonly WirePathStep[];
+	readonly pathMore?: number;
+	/** How many times it was moved to later, and to sooner, in the history read. */
+	readonly later?: number;
+	readonly sooner?: number;
+	/** How many times it was put off (its day moved later, a later list, or it left the day's list); `postponedDays`, the days, at most the last 10. */
+	readonly postponed?: number;
+	readonly postponedDays?: readonly LocalDate[];
+	/** Its last change: status, place or day, Decide later, title, steps. */
+	readonly changed?: WireBetween;
 	/** How many days it was carried over from the day's list (`rolledDays` the days themselves, oldest first, at most the last 10). */
 	readonly rolled: number;
 	readonly rolledDays?: readonly LocalDate[];
@@ -148,6 +208,27 @@ export interface WireReviewMoved {
 	readonly since?: WireBetween;
 }
 
+/** An open task that keeps sliding away: moved to later twice or more in the history read. */
+export interface WireReviewDrifting extends WirePlaced {
+	readonly ref: string;
+	readonly title: string;
+	/** Moves to later in the history read; `lists`, how many of them were to a farther list (This week to This month, to Backlog), not to a later day. */
+	readonly later: number;
+	readonly lists: number;
+	readonly inPlace: WireInPlace;
+	readonly path: readonly WirePathStep[];
+}
+
+/** A task moved to sooner in the window (out of Backlog, from This month to This week, onto a day). */
+export interface WireReviewRaised {
+	readonly ref: string;
+	readonly title: string;
+	readonly status: string;
+	readonly from: WirePlaced;
+	readonly to: WirePlaced;
+	readonly on: LocalDate;
+}
+
 /** An open task of This week / This month (or Soon) that has not changed since before the window. */
 export interface WireReviewStuck {
 	readonly ref: string;
@@ -195,6 +276,16 @@ export interface WireReview {
 	readonly stuck: {
 		/** Open tasks of Soon (This week, This month) unchanged since before the window, longest first. */
 		readonly tasks: readonly WireReviewStuck[];
+		readonly more: number;
+	};
+	readonly drifting: {
+		/** Open tasks moved to later twice or more over the whole history read (not only the window), most first. */
+		readonly tasks: readonly WireReviewDrifting[];
+		readonly more: number;
+	};
+	readonly raised: {
+		/** Tasks moved to sooner in the window, newest first. */
+		readonly tasks: readonly WireReviewRaised[];
 		readonly more: number;
 	};
 	readonly note?: string;

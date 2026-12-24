@@ -24,6 +24,7 @@ import { AgentMeta, metaFrom, type MetaFile, type WireMeta } from "./agentMeta";
 import type {
 	Between,
 	HistoryRules,
+	PlaceStay,
 	TaskHistory,
 	WireBetween,
 	WireDone,
@@ -31,12 +32,17 @@ import type {
 	WireHistory,
 	WireHistoryAnswer,
 	WireHistorySource,
+	WireInPlace,
+	WirePathStep,
+	WirePlaced,
 	WireReview,
 	WireReviewAdded,
 	WireReviewClosed,
 	WireReviewCount,
+	WireReviewDrifting,
 	WireReviewMoved,
 	WireReviewPlace,
+	WireReviewRaised,
 	WireReviewStuck,
 } from "./historyWire";
 import {
@@ -151,6 +157,12 @@ const REVIEW_CLOSED_SHOWN = 60;
 const REVIEW_ADDED_SHOWN = 40;
 const REVIEW_MOVED_SHOWN = 15;
 const REVIEW_STUCK_SHOWN = 20;
+const REVIEW_DRIFTING_SHOWN = 20;
+const REVIEW_RAISED_SHOWN = 20;
+/** The moves to later that make a task one sliding away. */
+const DRIFTING_FROM = 2;
+/** The places of a path a history lists, the latest. */
+const PATH_SHOWN = 12;
 /** The name `review` counts tasks without a project under. */
 const NO_PROJECT = "no project";
 /** Where a task first appeared, in `review`'s words. */
@@ -198,19 +210,18 @@ export class AgentReads {
 	/** Today as Max sees it at Now–calendar. */
 	async today(filter: AgentFilter = {}): Promise<WireDay> {
 		await this.needFile(filter.brief, filter.history);
-		const day = await this.dayOf(this.s.days.today(), await this.nodeOf(filter));
-		return this.withHistory ? { ...day, historySource: this.histories!.source } : day;
+		return this.sourced(await this.dayOf(this.s.days.today(), await this.nodeOf(filter)));
 	}
 
 	/** The day the words name: `YYYY-MM-DD`, `today`, `tomorrow`, `yesterday`, `+N`, `-N`. */
 	async day(words: string, filter: AgentFilter = {}): Promise<WireDay> {
-		await this.needFile(filter.brief);
-		return this.dayOf(this.dayNamed(words), await this.nodeOf(filter));
+		await this.needFile(filter.brief, filter.history);
+		return this.sourced(await this.dayOf(this.dayNamed(words), await this.nodeOf(filter)));
 	}
 
 	/** This week or the next, Monday to Sunday; or N days (7 by default) from a day, today when none is named. */
 	async week(ask: WeekAsk = {}, filter: AgentFilter = {}): Promise<WireWeek> {
-		await this.needFile(filter.brief);
+		await this.needFile(filter.brief, filter.history);
 		const node = await this.nodeOf(filter);
 		const whole = ask.which === "this" || ask.which === "next";
 		if (whole && ask.count !== undefined) throw new AgentError("badArgument", "--days goes with a day, not with this or next: a week is Monday to Sunday");
@@ -219,7 +230,7 @@ export class AgentReads {
 		const dates = whole ? this.s.days.week(ask.which as "this" | "next") : this.s.days.days(ask.which === undefined ? this.s.days.today() : this.dayNamed(ask.which), count);
 		const days: WireDay[] = [];
 		for (const date of dates) days.push(await this.dayOf(date, node));
-		return { days };
+		return this.sourced({ days });
 	}
 
 	soon(filter: AgentFilter = {}): Promise<WireList> {
@@ -238,7 +249,7 @@ export class AgentReads {
 	async all(filter: AgentFilter = {}): Promise<WireAll> {
 		await this.needFile(filter.brief, filter.history);
 		const open = await this.s.tasks.openTasks(await this.nodeOf(filter));
-		return { tasks: open.map(({ item, place }) => this.wire(item, place)), ...(this.withHistory && { historySource: this.histories!.source }) };
+		return this.sourced({ tasks: open.map(({ item, place }) => this.wire(item, place)) });
 	}
 
 	/**
@@ -263,7 +274,7 @@ export class AgentReads {
 		const histories = await this.readHistories(days);
 		const line = this.s.tasks.storedLine(item, histories.disk)?.line;
 		const found = line === undefined ? undefined : histories.byLine.get(line);
-		const history = histories.source.none === undefined && found !== undefined ? wireHistory(found, item.closedOn) : closedOnly(item.closedOn);
+		const history = histories.source.none === undefined && found !== undefined ? this.wireHistory(found, item.closedOn) : closedOnly(item.closedOn);
 		const note = history === null ? (histories.source.none ?? NO_LINE) : undefined;
 		return { task: { ref: this.book.refOf(item.key), title: item.title, status: STATUS[item.status] }, history, source: histories.source, ...(note !== undefined && { note }) };
 	}
@@ -311,7 +322,7 @@ export class AgentReads {
 		const from = days === 1 ? today : this.dayNamed(`-${days - 1}`);
 		const inWindow = (day: LocalDate) => day >= from && day <= today;
 		const histories = await this.readHistories(Math.max(HISTORY_DAYS, days + 1));
-		const dayOf = (at: Date | null) => (at === null ? today : localDay(at));
+		const dayOf = (at: Date | null) => (at === null ? today : this.pluginDay(at));
 		const screen = await this.s.tasks.screen(today);
 		const open = await this.s.tasks.openTasks();
 		const historyOf = (item: TaskItem) => {
@@ -353,6 +364,8 @@ export class AgentReads {
 		const addedFrom: Partial<Record<WireReviewPlace, number>> = {};
 		const moved: { readonly task: WireReviewMoved; readonly moves: number }[] = [];
 		const stuck: WireReviewStuck[] = [];
+		const drifting: WireReviewDrifting[] = [];
+		const raised: WireReviewRaised[] = [];
 		for (const { item, place } of everyone) {
 			const history = historyOf(item);
 			if (history === undefined) continue;
@@ -363,6 +376,15 @@ export class AgentReads {
 				added.push({ ref: ref(item), title: item.title, status, addedOn: dayOf(history.since.by), from: first });
 				if (item.open) addedStillOpen++;
 			}
+			const { path } = history;
+			const later = path.filter((stay) => stay.direction === "later");
+			if (item.open && later.length >= DRIFTING_FROM) {
+				const lists = later.filter((stay) => stay.place.kind !== "day").length;
+				drifting.push({ ref: ref(item), title: item.title, ...this.placed1(path[path.length - 1].place, path[path.length - 1].decideLater), later: later.length, lists, inPlace: this.inPlace(path), path: path.slice(-PATH_SHOWN).map((stay) => this.pathStep(stay)) });
+			}
+			path.forEach((stay, i) => {
+				if (stay.direction === "sooner" && inWindow(dayOf(stay.from.by))) raised.push({ ref: ref(item), title: item.title, status, from: this.placed1(path[i - 1].place, path[i - 1].decideLater), to: this.placed1(stay.place, stay.decideLater), on: dayOf(stay.from.by) });
+			});
 			const carried = history.rolledDays.filter(inWindow).length;
 			const postponed = history.postponedDays.filter(inWindow).length;
 			if (carried + postponed > 0)
@@ -377,6 +399,8 @@ export class AgentReads {
 		added.sort((a, b) => (a.addedOn < b.addedOn ? 1 : a.addedOn > b.addedOn ? -1 : 0));
 		moved.sort((a, b) => b.moves - a.moves || b.task.movesEver - a.task.movesEver);
 		stuck.sort((a, b) => b.unchangedDays - a.unchangedDays);
+		drifting.sort((a, b) => b.lists - a.lists || b.later - a.later);
+		raised.sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : 0));
 		const closedAs = { done: 0, wontDo: 0 };
 		for (const { task } of closed) closedAs[task.status]++;
 		return present({
@@ -399,6 +423,8 @@ export class AgentReads {
 				more: Math.max(0, moved.length - REVIEW_MOVED_SHOWN),
 			},
 			stuck: { tasks: stuck.slice(0, REVIEW_STUCK_SHOWN), more: Math.max(0, stuck.length - REVIEW_STUCK_SHOWN) },
+			drifting: { tasks: drifting.slice(0, REVIEW_DRIFTING_SHOWN), more: Math.max(0, drifting.length - REVIEW_DRIFTING_SHOWN) },
+			raised: { tasks: raised.slice(0, REVIEW_RAISED_SHOWN), more: Math.max(0, raised.length - REVIEW_RAISED_SHOWN) },
 			note: histories.source.none ?? backupGaps(histories.times, this.s.clock.now(), from),
 		}) as WireReview;
 	}
@@ -415,30 +441,30 @@ export class AgentReads {
 	}
 
 	/** The project By project: its own tasks, then a part per subproject; with `done`, its closed tasks too. */
-	async project(name: string, done = false, brief = false): Promise<WireProjectAnswer> {
-		await this.needFile(brief);
+	async project(name: string, done = false, brief = false, withHistory = false): Promise<WireProjectAnswer> {
+		await this.needFile(brief, withHistory);
 		const node = await this.projectNode(name);
 		const view = await this.s.tasks.projectsScreen(node);
 		const row = view.rows.find((r) => r.node === view.selected);
 		const history = done ? await this.s.tasks.projectHistory(node) : [];
 		const parts = [...(await this.parts(view.sections, false)), ...(await this.parts(history, true))];
-		return { project: { name: view.title, folder: row?.project?.folder ?? false, status: row?.status ?? "waiting" }, parts };
+		return this.sourced({ project: { name: view.title, folder: row?.project?.folder ?? false, status: row?.status ?? "waiting" }, parts });
 	}
 
 	/** The plugin's search, Done included, best first, each found task with where Max sees it. */
-	async search(query: string, brief = false): Promise<WireSearch> {
-		await this.needFile(brief);
+	async search(query: string, brief = false, history = false): Promise<WireSearch> {
+		await this.needFile(brief, history);
 		const groups = await this.s.tasks.search(query);
 		const found = [];
 		for (const group of groups) found.push({ list: SEARCH_LIST[group.list], tasks: await this.placed(group.hits.map((hit) => hit.item)) });
-		return { query, groups: found };
+		return this.sourced({ query, groups: found });
 	}
 
 	/** One task whole: every subtask at every depth, closed ones too, and where it is stored. */
 	async task(ref: string, history = false): Promise<WireTaskAnswer> {
 		await this.needFile(false, history);
 		const item = await this.itemOfRef(ref);
-		return { task: this.whole(item, await this.s.tasks.placeOf(item)), stored: await this.stored(item), ...(this.withHistory && { historySource: this.histories!.source }) };
+		return this.sourced({ task: this.whole(item, await this.s.tasks.placeOf(item)), stored: await this.stored(item) });
 	}
 
 	private async itemOfRef(ref: string): Promise<TaskItem> {
@@ -473,7 +499,60 @@ export class AgentReads {
 		if (this.histories.source.none !== undefined) return null;
 		const line = this.s.tasks.storedLine(item, this.histories.disk)?.line;
 		const found = line === undefined ? undefined : this.histories.byLine.get(line);
-		return found === undefined ? closedOnly(item.closedOn) : wireHistory(found, item.closedOn);
+		return found === undefined ? closedOnly(item.closedOn) : this.wireHistory(found, item.closedOn);
+	}
+
+	/** An answer of a `--history` read with what the histories were read from. */
+	private sourced<T extends object>(answer: T): T & { readonly historySource?: WireHistorySource } {
+		return this.withHistory ? { ...answer, historySource: this.histories!.source } : answer;
+	}
+
+	/** A place in the words of a task's own fields: Soon's part by Max's name for it. */
+	private placed1(place: TaskPlace, decideLater = false): WirePlaced {
+		const part = place.kind === "soonNear" || place.kind === "soonFar" ? this.s.tasks.listName(place.kind) : undefined;
+		return defined({ place: WIRE_PLACE[place.kind], date: place.kind === "day" ? place.date : undefined, part, decideLater: decideLater || undefined }) as WirePlaced;
+	}
+
+	private pathStep(stay: PlaceStay): WirePathStep {
+		return defined({ ...this.placed1(stay.place, stay.decideLater), from: stay.came === null ? wireBetween(stay.from) : wholeDay(stay.came), how: stay.how === "dayCame" || stay.how === "timePassed" ? stay.how : undefined, moved: stay.direction ?? undefined }) as WirePathStep;
+	}
+
+	/** Since when the task is in its present place, the path's last: the whole days from the backup that first shows it there. */
+	private inPlace(path: readonly PlaceStay[]): WireInPlace {
+		const { from, came } = path[path.length - 1];
+		const today = this.s.days.today();
+		if (came !== null) return { since: wholeDay(came), days: daysFrom(came, today) };
+		const by = from.by === null ? today : this.pluginDay(from.by);
+		const atLeast = from.after === null || daysFrom(this.pluginDay(from.after), by) > 1;
+		return defined({ since: wireBetween(from), days: daysFrom(by, today), atLeast: atLeast || undefined }) as WireInPlace;
+	}
+
+	/** The plugin's day of a moment: before the day's start it is still the day before. */
+	private pluginDay(at: Date): LocalDate {
+		return this.s.days.boundary().dayOf(at);
+	}
+
+	/** The history the versions give, its close the day the line says when it says one. */
+	private wireHistory(history: TaskHistory, closedOn: LocalDate | null): WireHistory {
+		const rolled = history.rolledDays;
+		const { path, postponedDays } = history;
+		return {
+			since: wireBetween(history.since),
+			inPlace: this.inPlace(path),
+			path: path.slice(-PATH_SHOWN).map((stay) => this.pathStep(stay)),
+			...(path.length > PATH_SHOWN && { pathMore: path.length - PATH_SHOWN }),
+			later: path.filter((stay) => stay.direction === "later").length,
+			sooner: path.filter((stay) => stay.direction === "sooner").length,
+			postponed: postponedDays.length,
+			...(postponedDays.length > 0 && { postponedDays: postponedDays.slice(-ROLLED_SHOWN) }),
+			changed: wireBetween(history.changed),
+			rolled: rolled.length,
+			...(rolled.length > 0 && { rolledDays: rolled.slice(-ROLLED_SHOWN) }),
+			slotPassed: history.slotPassed,
+			closed: closedOn === null ? (mapNull(history.closed, wireBetween) ?? null) : wholeDay(closedOn),
+			...(closedOn !== null && { closedOn }),
+			...(history.firstPlanned !== null && { firstPlanned: history.firstPlanned }),
+		};
 	}
 
 	/**
@@ -641,13 +720,13 @@ export class AgentReads {
 
 	/** A list in its sections; Soon split in its parts, the far one first, each in its sections. */
 	private async list(list: "soon" | "inbox" | "backlog", filter: AgentFilter): Promise<WireList> {
-		await this.needFile(filter.brief);
+		await this.needFile(filter.brief, filter.history);
 		const screen = await this.s.tasks.screen(this.s.days.today(), await this.nodeOf(filter));
 		const funnel = this.s.tasks.funnel();
-		if (list !== "soon" || !funnel.split) return { list, sections: await this.sections(this.s.tasks.columnView(screen, list).groups) };
+		if (list !== "soon" || !funnel.split) return this.sourced({ list, sections: await this.sections(this.s.tasks.columnView(screen, list).groups) });
 		const parts: WireSoonPart[] = [];
 		for (const part of ["soonFar", "soonNear"] as const) parts.push({ name: funnel.names[part], sections: await this.sections(this.s.tasks.columnView(screen, part).groups) });
-		return { list, parts };
+		return this.sourced({ list, parts });
 	}
 
 	private async sections(groups: readonly ListGroup[]): Promise<WireSection[]> {
@@ -825,20 +904,6 @@ function wireBetween(between: Between): WireBetween {
 	return { after: mapNull(between.after, localMoment) ?? null, by: mapNull(between.by, localMoment) ?? null };
 }
 
-/** The history the versions give, its close the day the line says when it says one. */
-function wireHistory(history: TaskHistory, closedOn: LocalDate | null): WireHistory {
-	const rolled = history.rolledDays;
-	return {
-		since: wireBetween(history.since),
-		rolled: rolled.length,
-		...(rolled.length > 0 && { rolledDays: rolled.slice(-ROLLED_SHOWN) }),
-		slotPassed: history.slotPassed,
-		closed: closedOn === null ? (mapNull(history.closed, wireBetween) ?? null) : wholeDay(closedOn),
-		...(closedOn !== null && { closedOn }),
-		...(history.firstPlanned !== null && { firstPlanned: history.firstPlanned }),
-	};
-}
-
 /** A history no saved version gives: only the day its line says it closed on; none without it. */
 function closedOnly(closedOn: LocalDate | null): WireHistory | null {
 	if (closedOn === null) return null;
@@ -912,13 +977,13 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{
 		command: "history <ref> [--days N]",
 		answers:
-			"the task's history from the vault's git (its hourly backups of the tasks file), the last N days (60; at most 400): since (when it first appears), rolled (how many days it stood open on the day's list and was carried over to the next; rolledDays, the last 10), slotPassed (times a time it had passed undone), closed (when it was done or Won't do; null while open; the day its line says, closedOn, whole when it says one), firstPlanned (the first day it was planned for). A moment is { after, by }: between two saved versions; after null: already so in the first version read (at least since by); by null: only in the file as it stands, after the last backup. source: the versions read; history null with note when the vault keeps no history or no version shows the task",
+			"the task's history from the vault's git (its hourly backups of the tasks file), the last N days (60; at most 400): since (when it first appears: the task's AGE, never how long it lies in its present place), inPlace (since when it is in the place it is in now: since, days as whole days, atLeast: true when days is a lower bound: it already lay there in the first backup read, or the backups bounding the move are more than a day apart), path (every place it lay in, oldest first, the last one its place now: place, date for a later day, part for a list of Soon, decideLater: true when it waited there by Decide later, from = when it got there, how: dayCame when its day came and nobody moved it (from is then that day whole), timePassed when the time it had passed undone and it went to its due day or Today by itself, moved: later or sooner against the place before; farther is today, This week, This month, Backlog, and a later day by how far off it is (nearer than a week is sooner than This week, nearer than a month sooner than This month); a repeating task's day moving on to its next occurrence is no move; being carried over on Today is no move; at most the last 12, pathMore counts the rest; a subtask's path is its task's), later and sooner (how many moves of each kind), postponed (times it was put off; postponedDays, the last 10), changed (its last change of status, place, day, title or steps), rolled (how many days it stood open on the day's list and was carried over to the next; rolledDays, the last 10), slotPassed (times a time it had passed undone), closed (when it was done or Won't do; null while open; the day its line says, closedOn, whole when it says one), firstPlanned (the first day it was planned for). A moment is { after, by }: between two saved versions; after null: already so in the first version read (at least since by); by null: only in the file as it stands, after the last backup. source: the versions read; history null with note when the vault keeps no history or no version shows the task",
 	},
 	{ command: "done [--since <day>] [--limit N] [--days N]", answers: "the closed tasks of Done with when each was closed (closed, since as history gives them; closedOn, the day its line says, before git), newest first, at most N (20), closed on or after <day> (YYYY-MM-DD, yesterday, -N); unknown: how many closed with no day on the line before the history read begins (left out)" },
 	{
 		command: "review [--days N]",
 		answers:
-			"a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, a later list: This week to This month to Backlog, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) not moved (status, place or day, title, steps; labels, projects and headings inside a list don't count) since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no move in the history read). Lists are cut, more counts the rest; note: a stretch of more than a day in the window without a backup. Writes nothing",
+			"a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, a later list: This week to This month to Backlog, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) not moved (status, place or day, title, steps; labels, projects and headings inside a list don't count) since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no move in the history read); drifting: open tasks moved to later twice or more over the whole history read (not only the window), most first: later, lists (how many of those moves were to a farther list, not to a later day), where it is now (place, date, part), inPlace and path as history gives them; raised: tasks moved to sooner in the window (out of Backlog, This month to This week, onto a day), newest first: from, to, on. Lists are cut, more counts the rest; note: a stretch of more than a day in the window without a backup. Writes nothing",
 	},
 	{
 		command: "conflicts",
@@ -981,7 +1046,7 @@ const HELP_OPTIONS: WireHelp["options"] = [
 	{ option: "--no-subprojects", means: "with --project or project: the project's own tasks alone" },
 	{ option: "--no-project", means: "the panel's No project: the tasks without a project" },
 	{ option: "--brief", means: "on today, day, week, soon, inbox, backlog, all, project, search: each task without description and subtasks (labels, nextStep, progress, trace and meta stay)" },
-	{ option: "--history", means: "on all, today, task: each task with its history (history <ref> says what it holds) and the answer with historySource (none: why there is no history; a task no saved version shows has no history field); it reads the vault's git, so ask it only when the age or the carrying over matters" },
+	{ option: "--history", means: "on every read that lists tasks (today, day, week, soon, inbox, backlog, all, project, search, task): each task with its history (history <ref> says what it holds) and the answer with historySource (none: why there is no history; a task no saved version shows has no history field); it reads the vault's git, so ask it only when the age, the time in a place, the path or the carrying over matters" },
 	{ option: "--dry-run", means: "on every write, apply and undo: answers what it would write, writes nothing" },
 	{ option: "--pretty", means: "indented JSON" },
 ];
@@ -1013,5 +1078,5 @@ const HELP_NOTES: readonly string[] = [
 	"Never parse or edit the tasks file: read and write by the program. A write answers pack (the id undo takes), and for each step what changed with the task before and after (after carries the fresh ref).",
 	"In a pack, each step finds its task by the step before: one task may be named in any number of steps; @name names a task an earlier add made (as).",
 	"Every write writes today's tidy too (tidied), as the plugin does.",
-	"How long a task has been around, how often it was carried over and when it was closed: the tasks file keeps only the close's day (closedOn, written by the plugin since 0.4.247; none on older lines) and nothing else (no creation date, the day's tidy moves a past date to today); history, done and --history read them from the vault's git (its hourly backups), bounded by two backups, never guessed. Without a git history they answer null and say so; a title rewritten by hand while the task moved starts a new history. meta.seen is only the day meta sync first registered the title: never an age.",
+	"How long a task has been around, since when it lies where it lies and where it lay before, how often it was carried over and when it was closed: the tasks file keeps only the close's day (closedOn, written by the plugin since 0.4.247; none on older lines) and nothing else (no creation date, the day's tidy moves a past date to today); history, done and --history read them from the vault's git (its hourly backups), bounded by two backups, never guessed. history.since is the task's age; how long it has been in Backlog (or any place) is history.inPlace, and where it came from is history.path: never say the age as the time in a place. Without a git history they answer null and say so; a title rewritten by hand while the task moved starts a new history. meta.seen is only the day meta sync first registered the title: never an age.",
 ];

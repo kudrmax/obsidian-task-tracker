@@ -9885,6 +9885,10 @@ var REVIEW_CLOSED_SHOWN = 60;
 var REVIEW_ADDED_SHOWN = 40;
 var REVIEW_MOVED_SHOWN = 15;
 var REVIEW_STUCK_SHOWN = 20;
+var REVIEW_DRIFTING_SHOWN = 20;
+var REVIEW_RAISED_SHOWN = 20;
+var DRIFTING_FROM = 2;
+var PATH_SHOWN = 12;
 var NO_PROJECT2 = "no project";
 var REVIEW_PLACE = { inbox: "inbox", now: "today", today: "today", soon: "soon", soonNear: "thisWeek", soonFar: "thisMonth", backlog: "backlog", done: "done" };
 var HISTORY_DAYS = 60;
@@ -9916,17 +9920,16 @@ var AgentReads = class {
   /** Today as Max sees it at Now–calendar. */
   async today(filter = {}) {
     await this.needFile(filter.brief, filter.history);
-    const day = await this.dayOf(this.s.days.today(), await this.nodeOf(filter));
-    return this.withHistory ? { ...day, historySource: this.histories.source } : day;
+    return this.sourced(await this.dayOf(this.s.days.today(), await this.nodeOf(filter)));
   }
   /** The day the words name: `YYYY-MM-DD`, `today`, `tomorrow`, `yesterday`, `+N`, `-N`. */
   async day(words, filter = {}) {
-    await this.needFile(filter.brief);
-    return this.dayOf(this.dayNamed(words), await this.nodeOf(filter));
+    await this.needFile(filter.brief, filter.history);
+    return this.sourced(await this.dayOf(this.dayNamed(words), await this.nodeOf(filter)));
   }
   /** This week or the next, Monday to Sunday; or N days (7 by default) from a day, today when none is named. */
   async week(ask = {}, filter = {}) {
-    await this.needFile(filter.brief);
+    await this.needFile(filter.brief, filter.history);
     const node = await this.nodeOf(filter);
     const whole2 = ask.which === "this" || ask.which === "next";
     if (whole2 && ask.count !== void 0) throw new AgentError("badArgument", "--days goes with a day, not with this or next: a week is Monday to Sunday");
@@ -9935,7 +9938,7 @@ var AgentReads = class {
     const dates = whole2 ? this.s.days.week(ask.which) : this.s.days.days(ask.which === void 0 ? this.s.days.today() : this.dayNamed(ask.which), count);
     const days = [];
     for (const date of dates) days.push(await this.dayOf(date, node));
-    return { days };
+    return this.sourced({ days });
   }
   soon(filter = {}) {
     return this.list("soon", filter);
@@ -9950,7 +9953,7 @@ var AgentReads = class {
   async all(filter = {}) {
     await this.needFile(filter.brief, filter.history);
     const open = await this.s.tasks.openTasks(await this.nodeOf(filter));
-    return { tasks: open.map(({ item: item2, place }) => this.wire(item2, place)), ...this.withHistory && { historySource: this.histories.source } };
+    return this.sourced({ tasks: open.map(({ item: item2, place }) => this.wire(item2, place)) });
   }
   /**
    * The near tasks for `start`: every open task whose place is today's list or a day of the next `NEAR_DAYS` from today,
@@ -9973,7 +9976,7 @@ var AgentReads = class {
     const histories = await this.readHistories(days);
     const line = this.s.tasks.storedLine(item2, histories.disk)?.line;
     const found = line === void 0 ? void 0 : histories.byLine.get(line);
-    const history = histories.source.none === void 0 && found !== void 0 ? wireHistory(found, item2.closedOn) : closedOnly(item2.closedOn);
+    const history = histories.source.none === void 0 && found !== void 0 ? this.wireHistory(found, item2.closedOn) : closedOnly(item2.closedOn);
     const note = history === null ? histories.source.none ?? NO_LINE : void 0;
     return { task: { ref: this.book.refOf(item2.key), title: item2.title, status: STATUS2[item2.status] }, history, source: histories.source, ...note !== void 0 && { note } };
   }
@@ -10019,7 +10022,7 @@ var AgentReads = class {
     const from = days === 1 ? today : this.dayNamed(`-${days - 1}`);
     const inWindow = (day) => day >= from && day <= today;
     const histories = await this.readHistories(Math.max(HISTORY_DAYS, days + 1));
-    const dayOf2 = (at) => at === null ? today : localDay(at);
+    const dayOf2 = (at) => at === null ? today : this.pluginDay(at);
     const screen = await this.s.tasks.screen(today);
     const open = await this.s.tasks.openTasks();
     const historyOf = (item2) => {
@@ -10058,6 +10061,8 @@ var AgentReads = class {
     const addedFrom = {};
     const moved4 = [];
     const stuck = [];
+    const drifting = [];
+    const raised = [];
     for (const { item: item2, place } of everyone) {
       const history = historyOf(item2);
       if (history === void 0) continue;
@@ -10068,6 +10073,15 @@ var AgentReads = class {
         added.push({ ref: ref(item2), title: item2.title, status, addedOn: dayOf2(history.since.by), from: first });
         if (item2.open) addedStillOpen++;
       }
+      const { path } = history;
+      const later = path.filter((stay) => stay.direction === "later");
+      if (item2.open && later.length >= DRIFTING_FROM) {
+        const lists = later.filter((stay) => stay.place.kind !== "day").length;
+        drifting.push({ ref: ref(item2), title: item2.title, ...this.placed1(path[path.length - 1].place, path[path.length - 1].decideLater), later: later.length, lists, inPlace: this.inPlace(path), path: path.slice(-PATH_SHOWN).map((stay) => this.pathStep(stay)) });
+      }
+      path.forEach((stay, i) => {
+        if (stay.direction === "sooner" && inWindow(dayOf2(stay.from.by))) raised.push({ ref: ref(item2), title: item2.title, status, from: this.placed1(path[i - 1].place, path[i - 1].decideLater), to: this.placed1(stay.place, stay.decideLater), on: dayOf2(stay.from.by) });
+      });
       const carried2 = history.rolledDays.filter(inWindow).length;
       const postponed2 = history.postponedDays.filter(inWindow).length;
       if (carried2 + postponed2 > 0)
@@ -10082,6 +10096,8 @@ var AgentReads = class {
     added.sort((a, b) => a.addedOn < b.addedOn ? 1 : a.addedOn > b.addedOn ? -1 : 0);
     moved4.sort((a, b) => b.moves - a.moves || b.task.movesEver - a.task.movesEver);
     stuck.sort((a, b) => b.unchangedDays - a.unchangedDays);
+    drifting.sort((a, b) => b.lists - a.lists || b.later - a.later);
+    raised.sort((a, b) => a.on < b.on ? 1 : a.on > b.on ? -1 : 0);
     const closedAs = { done: 0, wontDo: 0 };
     for (const { task } of closed) closedAs[task.status]++;
     return present({
@@ -10104,6 +10120,8 @@ var AgentReads = class {
         more: Math.max(0, moved4.length - REVIEW_MOVED_SHOWN)
       },
       stuck: { tasks: stuck.slice(0, REVIEW_STUCK_SHOWN), more: Math.max(0, stuck.length - REVIEW_STUCK_SHOWN) },
+      drifting: { tasks: drifting.slice(0, REVIEW_DRIFTING_SHOWN), more: Math.max(0, drifting.length - REVIEW_DRIFTING_SHOWN) },
+      raised: { tasks: raised.slice(0, REVIEW_RAISED_SHOWN), more: Math.max(0, raised.length - REVIEW_RAISED_SHOWN) },
       note: histories.source.none ?? backupGaps(histories.times, this.s.clock.now(), from)
     });
   }
@@ -10118,28 +10136,28 @@ var AgentReads = class {
     };
   }
   /** The project By project: its own tasks, then a part per subproject; with `done`, its closed tasks too. */
-  async project(name, done = false, brief = false) {
-    await this.needFile(brief);
+  async project(name, done = false, brief = false, withHistory = false) {
+    await this.needFile(brief, withHistory);
     const node = await this.projectNode(name);
     const view = await this.s.tasks.projectsScreen(node);
     const row = view.rows.find((r) => r.node === view.selected);
     const history = done ? await this.s.tasks.projectHistory(node) : [];
     const parts = [...await this.parts(view.sections, false), ...await this.parts(history, true)];
-    return { project: { name: view.title, folder: row?.project?.folder ?? false, status: row?.status ?? "waiting" }, parts };
+    return this.sourced({ project: { name: view.title, folder: row?.project?.folder ?? false, status: row?.status ?? "waiting" }, parts });
   }
   /** The plugin's search, Done included, best first, each found task with where Max sees it. */
-  async search(query, brief = false) {
-    await this.needFile(brief);
+  async search(query, brief = false, history = false) {
+    await this.needFile(brief, history);
     const groups = await this.s.tasks.search(query);
     const found = [];
     for (const group of groups) found.push({ list: SEARCH_LIST[group.list], tasks: await this.placed(group.hits.map((hit) => hit.item)) });
-    return { query, groups: found };
+    return this.sourced({ query, groups: found });
   }
   /** One task whole: every subtask at every depth, closed ones too, and where it is stored. */
   async task(ref, history = false) {
     await this.needFile(false, history);
     const item2 = await this.itemOfRef(ref);
-    return { task: this.whole(item2, await this.s.tasks.placeOf(item2)), stored: await this.stored(item2), ...this.withHistory && { historySource: this.histories.source } };
+    return this.sourced({ task: this.whole(item2, await this.s.tasks.placeOf(item2)), stored: await this.stored(item2) });
   }
   async itemOfRef(ref) {
     const text = ref.trim();
@@ -10170,7 +10188,54 @@ var AgentReads = class {
     if (this.histories.source.none !== void 0) return null;
     const line = this.s.tasks.storedLine(item2, this.histories.disk)?.line;
     const found = line === void 0 ? void 0 : this.histories.byLine.get(line);
-    return found === void 0 ? closedOnly(item2.closedOn) : wireHistory(found, item2.closedOn);
+    return found === void 0 ? closedOnly(item2.closedOn) : this.wireHistory(found, item2.closedOn);
+  }
+  /** An answer of a `--history` read with what the histories were read from. */
+  sourced(answer2) {
+    return this.withHistory ? { ...answer2, historySource: this.histories.source } : answer2;
+  }
+  /** A place in the words of a task's own fields: Soon's part by Max's name for it. */
+  placed1(place, decideLater2 = false) {
+    const part2 = place.kind === "soonNear" || place.kind === "soonFar" ? this.s.tasks.listName(place.kind) : void 0;
+    return defined({ place: WIRE_PLACE[place.kind], date: place.kind === "day" ? place.date : void 0, part: part2, decideLater: decideLater2 || void 0 });
+  }
+  pathStep(stay) {
+    return defined({ ...this.placed1(stay.place, stay.decideLater), from: stay.came === null ? wireBetween(stay.from) : wholeDay(stay.came), how: stay.how === "dayCame" || stay.how === "timePassed" ? stay.how : void 0, moved: stay.direction ?? void 0 });
+  }
+  /** Since when the task is in its present place, the path's last: the whole days from the backup that first shows it there. */
+  inPlace(path) {
+    const { from, came } = path[path.length - 1];
+    const today = this.s.days.today();
+    if (came !== null) return { since: wholeDay(came), days: daysFrom2(came, today) };
+    const by = from.by === null ? today : this.pluginDay(from.by);
+    const atLeast = from.after === null || daysFrom2(this.pluginDay(from.after), by) > 1;
+    return defined({ since: wireBetween(from), days: daysFrom2(by, today), atLeast: atLeast || void 0 });
+  }
+  /** The plugin's day of a moment: before the day's start it is still the day before. */
+  pluginDay(at) {
+    return this.s.days.boundary().dayOf(at);
+  }
+  /** The history the versions give, its close the day the line says when it says one. */
+  wireHistory(history, closedOn) {
+    const rolled = history.rolledDays;
+    const { path, postponedDays } = history;
+    return {
+      since: wireBetween(history.since),
+      inPlace: this.inPlace(path),
+      path: path.slice(-PATH_SHOWN).map((stay) => this.pathStep(stay)),
+      ...path.length > PATH_SHOWN && { pathMore: path.length - PATH_SHOWN },
+      later: path.filter((stay) => stay.direction === "later").length,
+      sooner: path.filter((stay) => stay.direction === "sooner").length,
+      postponed: postponedDays.length,
+      ...postponedDays.length > 0 && { postponedDays: postponedDays.slice(-ROLLED_SHOWN) },
+      changed: wireBetween(history.changed),
+      rolled: rolled.length,
+      ...rolled.length > 0 && { rolledDays: rolled.slice(-ROLLED_SHOWN) },
+      slotPassed: history.slotPassed,
+      closed: closedOn === null ? mapNull(history.closed, wireBetween) ?? null : wholeDay(closedOn),
+      ...closedOn !== null && { closedOn },
+      ...history.firstPlanned !== null && { firstPlanned: history.firstPlanned }
+    };
   }
   /**
    * The conflict copies Sync left beside the tasks file, oldest first: each with the saved version it started from, and
@@ -10325,13 +10390,13 @@ var AgentReads = class {
   }
   /** A list in its sections; Soon split in its parts, the far one first, each in its sections. */
   async list(list, filter) {
-    await this.needFile(filter.brief);
+    await this.needFile(filter.brief, filter.history);
     const screen = await this.s.tasks.screen(this.s.days.today(), await this.nodeOf(filter));
     const funnel = this.s.tasks.funnel();
-    if (list !== "soon" || !funnel.split) return { list, sections: await this.sections(this.s.tasks.columnView(screen, list).groups) };
+    if (list !== "soon" || !funnel.split) return this.sourced({ list, sections: await this.sections(this.s.tasks.columnView(screen, list).groups) });
     const parts = [];
     for (const part2 of ["soonFar", "soonNear"]) parts.push({ name: funnel.names[part2], sections: await this.sections(this.s.tasks.columnView(screen, part2).groups) });
-    return { list, parts };
+    return this.sourced({ list, parts });
   }
   async sections(groups) {
     const sections = [];
@@ -10488,18 +10553,6 @@ function backupGaps(times, now, from) {
 function wireBetween(between) {
   return { after: mapNull(between.after, localMoment) ?? null, by: mapNull(between.by, localMoment) ?? null };
 }
-function wireHistory(history, closedOn) {
-  const rolled = history.rolledDays;
-  return {
-    since: wireBetween(history.since),
-    rolled: rolled.length,
-    ...rolled.length > 0 && { rolledDays: rolled.slice(-ROLLED_SHOWN) },
-    slotPassed: history.slotPassed,
-    closed: closedOn === null ? mapNull(history.closed, wireBetween) ?? null : wholeDay(closedOn),
-    ...closedOn !== null && { closedOn },
-    ...history.firstPlanned !== null && { firstPlanned: history.firstPlanned }
-  };
-}
 function closedOnly(closedOn) {
   if (closedOn === null) return null;
   return { since: { after: null, by: null }, rolled: 0, slotPassed: 0, closed: wholeDay(closedOn), closedOn };
@@ -10554,12 +10607,12 @@ var HELP_COMMANDS = [
   { command: "task <ref> [--history]", answers: "one task whole: description, every subtask at every depth (closed ones too), where it is stored" },
   {
     command: "history <ref> [--days N]",
-    answers: "the task's history from the vault's git (its hourly backups of the tasks file), the last N days (60; at most 400): since (when it first appears), rolled (how many days it stood open on the day's list and was carried over to the next; rolledDays, the last 10), slotPassed (times a time it had passed undone), closed (when it was done or Won't do; null while open; the day its line says, closedOn, whole when it says one), firstPlanned (the first day it was planned for). A moment is { after, by }: between two saved versions; after null: already so in the first version read (at least since by); by null: only in the file as it stands, after the last backup. source: the versions read; history null with note when the vault keeps no history or no version shows the task"
+    answers: "the task's history from the vault's git (its hourly backups of the tasks file), the last N days (60; at most 400): since (when it first appears: the task's AGE, never how long it lies in its present place), inPlace (since when it is in the place it is in now: since, days as whole days, atLeast: true when days is a lower bound: it already lay there in the first backup read, or the backups bounding the move are more than a day apart), path (every place it lay in, oldest first, the last one its place now: place, date for a later day, part for a list of Soon, decideLater: true when it waited there by Decide later, from = when it got there, how: dayCame when its day came and nobody moved it (from is then that day whole), timePassed when the time it had passed undone and it went to its due day or Today by itself, moved: later or sooner against the place before; farther is today, This week, This month, Backlog, and a later day by how far off it is (nearer than a week is sooner than This week, nearer than a month sooner than This month); a repeating task's day moving on to its next occurrence is no move; being carried over on Today is no move; at most the last 12, pathMore counts the rest; a subtask's path is its task's), later and sooner (how many moves of each kind), postponed (times it was put off; postponedDays, the last 10), changed (its last change of status, place, day, title or steps), rolled (how many days it stood open on the day's list and was carried over to the next; rolledDays, the last 10), slotPassed (times a time it had passed undone), closed (when it was done or Won't do; null while open; the day its line says, closedOn, whole when it says one), firstPlanned (the first day it was planned for). A moment is { after, by }: between two saved versions; after null: already so in the first version read (at least since by); by null: only in the file as it stands, after the last backup. source: the versions read; history null with note when the vault keeps no history or no version shows the task"
   },
   { command: "done [--since <day>] [--limit N] [--days N]", answers: "the closed tasks of Done with when each was closed (closed, since as history gives them; closedOn, the day its line says, before git), newest first, at most N (20), closed on or after <day> (YYYY-MM-DD, yesterday, -N); unknown: how many closed with no day on the line before the history read begins (left out)" },
   {
     command: "review [--days N]",
-    answers: "a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, a later list: This week to This month to Backlog, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) not moved (status, place or day, title, steps; labels, projects and headings inside a list don't count) since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no move in the history read). Lists are cut, more counts the rest; note: a stretch of more than a day in the window without a backup. Writes nothing"
+    answers: "a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, a later list: This week to This month to Backlog, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) not moved (status, place or day, title, steps; labels, projects and headings inside a list don't count) since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no move in the history read); drifting: open tasks moved to later twice or more over the whole history read (not only the window), most first: later, lists (how many of those moves were to a farther list, not to a later day), where it is now (place, date, part), inPlace and path as history gives them; raised: tasks moved to sooner in the window (out of Backlog, This month to This week, onto a day), newest first: from, to, on. Lists are cut, more counts the rest; note: a stretch of more than a day in the window without a backup. Writes nothing"
   },
   {
     command: "conflicts",
@@ -10615,7 +10668,7 @@ var HELP_OPTIONS = [
   { option: "--no-subprojects", means: "with --project or project: the project's own tasks alone" },
   { option: "--no-project", means: "the panel's No project: the tasks without a project" },
   { option: "--brief", means: "on today, day, week, soon, inbox, backlog, all, project, search: each task without description and subtasks (labels, nextStep, progress, trace and meta stay)" },
-  { option: "--history", means: "on all, today, task: each task with its history (history <ref> says what it holds) and the answer with historySource (none: why there is no history; a task no saved version shows has no history field); it reads the vault's git, so ask it only when the age or the carrying over matters" },
+  { option: "--history", means: "on every read that lists tasks (today, day, week, soon, inbox, backlog, all, project, search, task): each task with its history (history <ref> says what it holds) and the answer with historySource (none: why there is no history; a task no saved version shows has no history field); it reads the vault's git, so ask it only when the age, the time in a place, the path or the carrying over matters" },
   { option: "--dry-run", means: "on every write, apply and undo: answers what it would write, writes nothing" },
   { option: "--pretty", means: "indented JSON" }
 ];
@@ -10644,7 +10697,7 @@ var HELP_NOTES = [
   "Never parse or edit the tasks file: read and write by the program. A write answers pack (the id undo takes), and for each step what changed with the task before and after (after carries the fresh ref).",
   "In a pack, each step finds its task by the step before: one task may be named in any number of steps; @name names a task an earlier add made (as).",
   "Every write writes today's tidy too (tidied), as the plugin does.",
-  "How long a task has been around, how often it was carried over and when it was closed: the tasks file keeps only the close's day (closedOn, written by the plugin since 0.4.247; none on older lines) and nothing else (no creation date, the day's tidy moves a past date to today); history, done and --history read them from the vault's git (its hourly backups), bounded by two backups, never guessed. Without a git history they answer null and say so; a title rewritten by hand while the task moved starts a new history. meta.seen is only the day meta sync first registered the title: never an age."
+  "How long a task has been around, since when it lies where it lies and where it lay before, how often it was carried over and when it was closed: the tasks file keeps only the close's day (closedOn, written by the plugin since 0.4.247; none on older lines) and nothing else (no creation date, the day's tidy moves a past date to today); history, done and --history read them from the vault's git (its hourly backups), bounded by two backups, never guessed. history.since is the task's age; how long it has been in Backlog (or any place) is history.inPlace, and where it came from is history.path: never say the age as the time in a place. Without a git history they answer null and say so; a title rewritten by hand while the task moved starts a new history. meta.seen is only the day meta sync first registered the title: never an age."
 ];
 
 // core/application/ScreenSettingsImpl.ts
@@ -10931,9 +10984,14 @@ var TaskHistories = class {
         if (same3) return lives[i];
         const before = from.get(unit);
         const since = { after: at, by: version.saved ? version.at : null };
-        return (before && byUnit.get(before)) ?? { since, closed: null, slotPassed: 0, firstPlanned: null, onToday: /* @__PURE__ */ new Set(), lastOpen: null, postponedDays: [], changed: since, first: null, last: null };
+        return (before && byUnit.get(before)) ?? { since, closed: null, slotPassed: 0, firstPlanned: null, onToday: /* @__PURE__ */ new Set(), lastOpen: null, postponedDays: [], changed: since, first: null, last: null, path: [] };
       });
-      next.forEach((unit, i) => live(nextLives[i], stateOf(unit, isPutOff(doc, unit.entry), version, day, boundary.dayOfSlot.bind(boundary)), at));
+      next.forEach((unit, i) => {
+        const whole2 = wholeTaskOf(doc, unit.entry);
+        const planned = whole2.task.dueDate ?? (whole2.task.slot === null ? null : boundary.dayOfSlot(whole2.task.slot));
+        const place = seenOn(placeOfTask(whole2.section, whole2.task, isOpen(whole2.task.status), day, boundary), whole2.task.dueDate, planned, day);
+        live(nextLives[i], stateOf(unit, isPutOff(doc, unit.entry), place, whole2.task.repeat !== null, version, day, boundary.dayOfSlot.bind(boundary)), at);
+      });
       units = next;
       lives = nextLives;
       text = version.text;
@@ -10941,6 +10999,7 @@ var TaskHistories = class {
     }
     const today = boundary.dayOf(now.at);
     const histories = /* @__PURE__ */ new Map();
+    const wholes = new Map(units.flatMap((u, i) => u.entry.path.length === 0 ? [[`${u.entry.section}:${u.entry.index}`, lives[i]]] : []));
     units.forEach((unit, i) => {
       const line = Number(unit.entry.id.slice(1));
       const life = lives[i];
@@ -10953,7 +11012,8 @@ var TaskHistories = class {
         firstPlanned: life.firstPlanned,
         firstPlace: life.since.after === null || life.first === null ? null : life.first.today ? "today" : life.first.section,
         postponedDays: life.postponedDays,
-        changed: life.changed
+        changed: life.changed,
+        path: (wholes.get(`${unit.entry.section}:${unit.entry.index}`) ?? life).path
       });
     });
     return histories;
@@ -10995,12 +11055,12 @@ function isPutOff(doc, entry) {
   const whole2 = wholeTaskOf(doc, entry);
   return whole2.task.decideLater !== null && keepsDecideLater(whole2);
 }
-function stateOf(unit, putOff2, version, day, dayOfSlot) {
+function stateOf(unit, putOff2, place, repeats, version, day, dayOfSlot) {
   const { task, section } = unit.entry;
   const open = isOpen(task.status);
   const slotDay = task.slot === null ? null : dayOfSlot(task.slot);
   const today = open && (section === "now" || task.dueDate !== null && task.dueDate <= day || slotDay !== null && slotDay <= day);
-  return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, putOff: putOff2, section, look: JSON.stringify([unit.aspects.status, task.dueDate !== null && task.dueDate < day ? day : task.dueDate, slotDay !== null && slotDay < day ? null : task.slot, unit.aspects.text, unit.aspects.nested, unit.aspects.decideLater]) };
+  return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, putOff: putOff2, section, place, repeats, look: JSON.stringify([unit.aspects.status, task.dueDate !== null && task.dueDate < day ? day : task.dueDate, slotDay !== null && slotDay < day ? null : task.slot, unit.aspects.text, unit.aspects.nested, unit.aspects.decideLater]) };
 }
 function live(life, state, before) {
   const last = life.last;
@@ -11017,18 +11077,56 @@ function live(life, state, before) {
   if (state.today && !state.putOff) life.onToday.add(state.day);
   if (state.open) life.lastOpen = state.day;
   life.last = state;
+  const stay = life.path[life.path.length - 1];
+  if (stay === void 0) life.path.push({ place: state.place, decideLater: state.putOff, from: life.since, how: "first", direction: null, came: null });
+  else if (samePlace3(stay, state)) life.path[life.path.length - 1] = { ...stay, place: state.place };
+  else {
+    const came = stay.place.kind === "day" && state.place.kind === "today" && stay.place.date <= state.day && stay.decideLater === state.putOff ? stay.place.date : null;
+    const passed = came === null && last !== null && slotDayBefore(last, state.day) && last.due === state.due && last.section === state.section;
+    const direction = came !== null || passed || stay.decideLater || state.putOff ? null : directionOf(stay.place, state.place, state.day);
+    life.path.push({ place: state.place, decideLater: state.putOff, from: { after: before, by }, how: came !== null ? "dayCame" : passed ? "timePassed" : "moved", direction, came });
+  }
+}
+function seenOn(place, due, planned, day) {
+  const seen = (place.kind === "inbox" || place.kind === "backlog") && planned !== null ? { kind: "day", date: planned } : place;
+  if (seen.kind !== "day" || seen.date > day) return seen;
+  return due !== null && due > day ? { kind: "day", date: due } : { kind: "today", date: day };
+}
+function samePlace3(stay, state) {
+  if (stay.decideLater !== state.putOff) return false;
+  const [was, is] = [stay.place, state.place];
+  if (state.repeats && DAYS.has(was.kind) && DAYS.has(is.kind)) return true;
+  if (was.kind === "day" && is.kind === "day") return was.date === is.date;
+  if (was.kind === is.kind) return true;
+  return isSoon(was.kind) && isSoon(is.kind) && (was.kind === "soon" || is.kind === "soon");
+}
+var DAYS = /* @__PURE__ */ new Set(["today", "day"]);
+var WEEK_OFF = 7;
+var MONTH_OFF = 30;
+function farOf(place, day) {
+  if (place.kind === "today") return 0;
+  if (place.kind === "day") return Math.max(1, daysBetween(day, place.date));
+  if (place.kind === "soonNear") return WEEK_OFF;
+  if (place.kind === "soon" || place.kind === "soonFar") return MONTH_OFF;
+  return place.kind === "backlog" ? Number.POSITIVE_INFINITY : null;
+}
+function directionOf(was, is, day) {
+  const [from, to] = [farOf(was, day), farOf(is, day)];
+  if (from === null || to === null || from === to) return null;
+  return to > from ? "later" : "sooner";
 }
 function slotDayBefore(last, day) {
   return last.slot !== null && last.slot.date < day;
 }
 function postponed(last, state) {
   if (state.putOff) return false;
-  const was = last.due ?? last.slot?.date ?? null;
-  const is = state.due ?? state.slot?.date ?? null;
-  if (was !== null && is !== null && is > was && is > state.day) return true;
   const from = LATER[last.section];
   const to = LATER[state.section];
   if (from !== void 0 && to !== void 0 && to > from) return true;
+  if (state.repeats) return false;
+  const was = last.due ?? last.slot?.date ?? null;
+  const is = state.due ?? state.slot?.date ?? null;
+  if (was !== null && is !== null && is > was && is > state.day) return true;
   return last.today && !state.today && state.section !== "done";
 }
 var LATER = { now: 0, soonNear: 1, soon: 2, soonFar: 2, backlog: 3 };
@@ -14435,7 +14533,7 @@ var KEPT_RULES = {
 function boundaryOf2(c) {
   return c.rules.moment().boundary;
 }
-var DAYS = {
+var DAYS2 = {
   today: (c) => c.rules.today(),
   relation: (c, [date]) => dayRelation(date, c.rules.today()),
   step: (_c, [date, days]) => addDays(date, days),
@@ -14805,7 +14903,7 @@ function noteUrl(link2, vault) {
 }
 var SPACES = {
   tasks: { ...TASKS, ...KEPT_TASKS },
-  days: { ...DAYS, stepScreen: (c, [from, shift]) => {
+  days: { ...DAYS2, stepScreen: (c, [from, shift]) => {
     const at = from;
     return stepFunnel({ mode: at.mode === "projects" ? "done" : at.mode, date: at.date }, shift, c.rules.today(), c.settings.soonSplit);
   } },
@@ -14867,16 +14965,16 @@ var WRITES = {
 };
 var OTHERS = {
   today: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
-  day: ["--project", "--no-project", "--no-subprojects", "--brief"],
-  week: ["--project", "--no-project", "--no-subprojects", "--brief", "--days"],
-  soon: ["--project", "--no-project", "--no-subprojects", "--brief"],
-  inbox: ["--project", "--no-project", "--no-subprojects", "--brief"],
-  backlog: ["--project", "--no-project", "--no-subprojects", "--brief"],
+  day: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
+  week: ["--project", "--no-project", "--no-subprojects", "--brief", "--days", "--history"],
+  soon: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
+  inbox: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
+  backlog: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
   all: ["--project", "--no-project", "--no-subprojects", "--brief", "--history"],
   start: ["--done"],
   projects: [],
-  project: ["--no-subprojects", "--done", "--brief"],
-  search: ["--brief"],
+  project: ["--no-subprojects", "--done", "--brief", "--history"],
+  search: ["--brief", "--history"],
   task: ["--history"],
   history: ["--days"],
   done: ["--since", "--limit", "--days"],
@@ -14954,9 +15052,9 @@ async function answer(program, p) {
     case "start":
       return none(p) ?? start(program, p.flags.has("--done"));
     case "project":
-      return agent.project(all(p, "a project's name"), p.flags.has("--done"), p.flags.has("--brief"));
+      return agent.project(all(p, "a project's name"), p.flags.has("--done"), p.flags.has("--brief"), p.flags.has("--history"));
     case "search":
-      return agent.search(all(p, "the text to search"), p.flags.has("--brief"));
+      return agent.search(all(p, "the text to search"), p.flags.has("--brief"), p.flags.has("--history"));
     case "task":
       return agent.task(one2(p, "a task's ref"), p.flags.has("--history"));
     case "history":
