@@ -19,8 +19,8 @@ const cardsInSight = (t, selector) =>
  */
 export default {
 	name: "e31-scroll-edges",
-	features: ["F65: the scroll's edges fade", "F66: a scrolled list stays where it stood", "#181: never an empty screen over a list with cards", "#182: notes closed, the list stands as before them"],
-	cases: ["list", "calendar", "write", "rows leave at the end", "most rows leave", "notes close"],
+	features: ["F65: the scroll's edges fade", "F66: a scrolled list stays where it stood", "#181: never an empty screen over a list with cards", "#182: notes closed, the list stands as before them", "#191: a field with long notes pasted stays, its caret in sight", "#192: a field low on a phone stays over the keyboard"],
+	cases: ["list", "calendar", "write", "rows leave at the end", "most rows leave", "notes close", "long notes pasted", "the keyboard comes"],
 	async run(t, item) {
 		if (item === "list") {
 			await t.setStop("soon");
@@ -79,6 +79,31 @@ export default {
 			const seen = await cardsInSight(t, list);
 			const { more } = await edges(t, list);
 			t.expect(seen.length > 0 && more >= -1, `most of a scrolled list gone, what is left is in sight: ${seen.length} cards, ${more} under them`);
+		}
+		if (item === "long notes pasted" || (item === "the keyboard comes" && t.platform === "phone")) {
+			await t.setStop("soon");
+			const list = '[data-list="soon"]';
+			await scrollTo(t, list, 300);
+			const before = await cardsInSight(t, list);
+			const card = before.filter((one) => one.title && one.bottom < before.at(-1).bottom).at(-1);
+			const press = (at) => (t.platform === "phone" ? t.input.tap(at.x, at.y) : t.input.click(at.x, at.y));
+			await press({ x: card.left + 120, y: (card.top + card.bottom) / 2 });
+			await press(await menuButton(t, "Notes"));
+			await t.sleep(500);
+			const metrics = (height) => t.cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height, deviceScaleFactor: 3, mobile: true });
+			if (item === "the keyboard comes") await metrics(500);
+			await t.sleep(500);
+			await t.cdp.send("Input.insertText", { text: item === "the keyboard comes" ? "one line" : Array.from({ length: 45 }, (_, i) => `line ${i}`).join("\n") });
+			await t.sleep(700);
+			const field = await t.cdp.eval(`(() => { const e = document.activeElement?.closest(".tc-quick-row"); if (!e) return null; const l = document.querySelector('[data-list="soon"]').getBoundingClientRect(); return { bottom: e.getBoundingClientRect().bottom, from: l.top, to: l.bottom }; })()`);
+			t.expect(field !== null && field.bottom > field.from && field.bottom <= field.to, `the field is there, typed in, its end in sight: ${JSON.stringify(field)}`);
+			if (item === "the keyboard comes") await metrics(844);
+			await t.sleep(300);
+			await press(await t.cdp.eval(`(() => { const h = document.querySelector('[data-list="soon"]').getBoundingClientRect(); return { x: h.left + h.width / 2, y: h.top - 20 }; })()`));
+			await t.sleep(1200);
+			const after = new Map((await cardsInSight(t, list)).map((one) => [one.id, one.top]));
+			const moved = before.filter((one) => !after.has(one.id) || Math.abs(after.get(one.id) - one.top) > 1);
+			t.expect(moved.length === 0, `closed, every card stands where it stood: ${JSON.stringify(moved)}`);
 		}
 		if (item === "notes close") {
 			await t.setStop("soon");
