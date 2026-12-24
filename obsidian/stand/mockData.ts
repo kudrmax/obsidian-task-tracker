@@ -309,6 +309,26 @@ export function calendarFile(clock: Date): MockFile {
 }
 
 /**
+ * The stand's crowded day, at fixed hours: an event all through the working day with six more overlapping on it by the
+ * morning, a task without a length over all of them and one over three; an event through the night with a task lying on it.
+ */
+export function crowdedDayFile(clock: Date): MockFile {
+	const file = calendarFile(clock);
+	const today = dateOf(dayOf(clock));
+	const at = (hour: number, minute = 0) => ((hour + 24 - DAY_START_HOUR) % 24) * 60 + minute;
+	const timed = (id: string, title: string, start: number, end: number | null): MockTask => ({ id, title, status: " ", due: today, slot: { start, end }, description: null, children: [] });
+	file.now[0].tasks = [timed("c1", "Проверить почту", at(9, 30), null), timed("c2", "Забрать посылку", at(12), null), timed("c3", "Собрать чемодан", at(23, 30), at(1, 30))];
+	file.events = [
+		{ id: "ev1", title: "Конференция", start: at(8), end: at(18, 30), color: CALENDAR_COLORS.work },
+		{ id: "ev2", title: "Открытие", start: at(8, 30), end: at(10), color: CALENDAR_COLORS.google },
+		{ id: "ev3", title: "Завтрак", start: at(9), end: at(10), color: CALENDAR_COLORS.pink },
+		...["Доклад", "Разбор", "Панель", "Стенды", "Интервью"].map((title, i) => ({ id: `ev${4 + i}`, title, start: at(10, 15 * i), end: at(13), color: CALENDAR_COLORS.green })),
+		{ id: "ev9", title: "Ночной поезд", start: at(22, 30), end: 24 * 60, color: CALENDAR_COLORS.google },
+	];
+	return file;
+}
+
+/**
  * The stand's Decide later step: today's list with a repeating task with a step, one with a step to put it under, a
  * section Max named the same, and two tasks put off to today, one with steps; two days on, a day with a task of its own
  * and one put off; three days on, a day with nothing but one put off.
