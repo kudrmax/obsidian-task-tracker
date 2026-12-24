@@ -90,7 +90,7 @@ is unclear is reshaped or folded first, since moving it hides why it drags.
 
 ## When he says no
 
-Nothing he answers to an offer from the far lists changes that task's future. He may simply be in a mood.
+Nothing he answers to an offer changes that task's future. He may simply be in a mood.
 
 - **«Не сейчас», «похуй», an answer about something else:** move on; don't repeat it in this conversation. Log what
   you offered, from which list, and what he answered, with no «which time». Next time that line is context (don't open
@@ -101,9 +101,8 @@ Nothing he answers to an offer from the far lists changes that task's future. He
 - **A reason about this moment or how he feels** («устал», «нет сил сегодня») is written nowhere, as any state.
   Unclear which of the two it is: it is the moment.
 
-The main file's «What he let pass» and J1 are for a step you proposed for a result, a question, a pack built from what
-he told you. A task brought from a far list follows this section instead, whatever shape it came in and whether or not
-it serves a result you hold: nothing about it goes into a result's «Предлагал без ответа» or «Отложено».
+This is the main file's «What he let pass», the one rule for everything you offer; a task from a far list only adds
+the list's name to the log line. Nothing about a task goes into a result's entry, whether or not it serves that result.
 
 ## What keeps it visible
 

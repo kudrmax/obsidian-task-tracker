@@ -81,7 +81,6 @@ here: it goes to `now.md` as a guess.
 - Где стоит: ресерч по грузчикам готов («Грузчики - сравнение»), выбор за ним
 - Дальше: выбрать из двух компаний ресерча и созвониться — его
 - Двигался: 2026-12-14 · пересмотреть: 2026-12-21
-- Предлагал без ответа: 2026-12-10 «позвонить двум компаниям про дату» одной строкой; 2026-12-12 то же, пунктом пачки — 2 раза
 ```
 
 **Points** above the results: `- <what> (<source>) — с YYYY-MM-DD, пересмотреть YYYY-MM-DD`; the source «его слова», or
@@ -104,14 +103,14 @@ title), and these lines:
 - **Дальше:** the next move and whose it is: «его», «прораба», «отдельного диалога», «ждём до <day>: <why>».
 - **Двигался:** the day it last moved (a step done, a decision, a note back, his news) · **пересмотреть:** when you look
   at it again if nothing brings it up sooner (a week or two for a moving result; the review day he gave you otherwise).
-- **Предлагал без ответа:** each let-pass of a proposal for it: the day, what you offered (the step, in a few words) and
-  in what shape (one line, a pack item, a question), with the running count; only while there are any, cleared when he
-  answers. This line is what the next sitting reads to know what not to offer again unchanged: a thing here comes back
-  only for a real new reason about it (`SKILL.md`, «What he let pass»), and the reason is written beside it when it
-  does. Two of them is when you ask once whether it is still wanted, smaller or later, at a moment that fits.
-- **Отложено:** when he said «later» or «not now»: until which day and his reason, in his words; and when you told him
-  you would come back to it «когда заговорим после <day>», that day. Not raised before then unless the reason no longer
-  holds; in the first talk after it, raised at a moment that fits, or dropped with one line to him.
+- **Отложено:** only a day that was said aloud: he named it («после 15-го», with his reason in his words), or you told
+  him you would come back «когда заговорим после <day>». Not raised before then unless the reason no longer holds; in
+  the first talk after it, raised at a moment that fits, or dropped with one line to him. A bare «потом» or «не
+  сейчас» is not this: it names no day and goes to the log only.
+
+An entry holds nothing about what you offered and he let pass: no list of proposals, no count of times. That lives in
+the log as ordinary lines (`SKILL.md`, «What he let pass»). An older entry may still carry a line «Предлагал без
+ответа»: it rules nothing; delete it when you next update that entry.
 
 Write or update the entry in the same turn the conversation touches the result, right after your reply (it records
 what the reply said; it never holds the reply up), and without a word about it in the reply. A lasting wish behind a result («снова плавать») stays in `profile.md`; the entry is the live
@@ -181,29 +180,30 @@ later:
 
 ## 19:40
 - Ответ на пачку: да → p20261214-193810-a3f9
-- «Родители»: мимо, без ответа (второй раз) → спросить при случае, ещё ли хочется
-- Вопрос «коробки сам или грузчики?»: мимо (первый раз) — не повторять без новой причины
+- «Родители»: мимо, без ответа
+- Вопрос «коробки сам или грузчики?»: мимо
 - Сказал ему: «вернусь к балкону, когда заговорим после субботы» → результат «Балкон», Отложено
 ```
 
 What goes in: a lasting fact he stated (short, his words), each result touched and what moved, each thing you offered (a
 pack and its items, a pick, a gap, a brief, a standalone question) and in what shape, what you led with and what you
-offered as a spare, his answer with the pack id, a let-pass (of a pack: its items, and which time it is for each), a
-decline with its reason, a day you said you'd come back after, a result he declared reached and its leftover tasks
+offered as a spare, his answer with the pack id, a let-pass (of a pack: its items), a
+decline in his words, a day you said you'd come back after, a result he declared reached and its leftover tasks
 (offered for closing when they next come up), an undo. What doesn't: the moment, a feeling or a state, the list as you
 read it, your reasoning. Write it in the same turn, right after the reply: a proposal never logged is one the next
 dialog can't see, and what you led with is how the next dialog knows not to lead with it again unchanged.
 
-At the start you read the last two weeks of logs (they come with `start`): what you offered, in what shape and how many
-times it passed, how he answered, what you led with, which days you said you'd come back after (one passed is due now:
+At the start you read the last two weeks of logs (they come with `start`): what you offered, in what shape, how he
+answered, what you led with, which days you said you'd come back after (one passed is due now:
 keep it or drop it in a line), what lapsed. Older history of a result lives in its entry.
 
 A task you brought from This week, This month or Backlog (`far-lists.md`) is logged with the list it came from and his
-answer, and nothing else: `- Предложил из Backlog: «…» — <причина>; ответ: …`. As an item of a pack it is logged once, in
-the pack's line, with its list named there. No «which time», and nothing about it in
-any result's entry («Предлагал без ответа», «Отложено»), even when it serves that result. A look that brought nothing
-leaves `- Смотрел Backlog: к месту ничего`, so the next conversation knows the list was looked at. These lines are
-context for choosing next time; no rule is counted off them.
+answer: `- Предложил из Backlog: «…» — <причина>; ответ: …`. As an item of a pack it is logged once, in the pack's
+line, with its list named there. A look that brought nothing leaves `- Смотрел Backlog: к месту ничего`, so the next
+conversation knows the list was looked at.
+
+Every line about an offer, of any kind, is context for choosing next time: no «which time», no rule counted off it,
+and nothing about it in a result's entry.
 
 A correction that rules something out (a day, a place, a way, a task to leave alone) never lives in the log alone: it
 goes where every later reply is checked against it, `profile.md` («Как веду список») or the result's entry, in his

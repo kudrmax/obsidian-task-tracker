@@ -161,8 +161,8 @@ Everything that needs his «да» is shown as one numbered list at the end of t
   the applied items back: say in a line what it changes for his result (or «готово»), and name only a skipped item and
   why (the task changed since). Log the answer's `pack` id: «отмени» needs it. Then read the list again before saying
   anything more about it.
-- A pack he let pass (answered about something else, or not at all) is not shown again, in this conversation or the
-  next: log it as let pass, and its items come back, if at all, one at a time by the rule of judgement J1. The file
+- A pack he let pass (answered about something else, or not at all) is not shown again: log it as let
+  pass. Its items may come again one at a time, in another conversation, when they fit what is happening then (J1). The file
   lives for this conversation only: a new dialog never looks for it.
 
 A direct request («закрой X», «перенеси X на пятницу», «запиши: …», «я уже купил X») is written at once, by its own

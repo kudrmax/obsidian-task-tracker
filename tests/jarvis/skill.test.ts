@@ -105,6 +105,14 @@ describe("the skill's files", () => {
 		expect(BODY).toContain("## The far lists");
 	});
 
+	it("count no let-pass: nothing he let pass is tallied, kept in an entry or closed by it", () => {
+		// Max, 2026-12-24: «давай спилим это». One «не надо» must never quietly end a proposal.
+		expect(BODY).not.toContain("Предлагал без ответа");
+		for (const gone of ["real new reason", "second let-pass", "how many times", "running count"]) expect(TEXT).not.toContain(gone);
+		expect(TEXT).not.toMatch(/(первый|второй) раз\)/);
+		expect(BODY).toContain("What he let pass is neither pushed nor closed");
+	});
+
 	it("name only commands the program has", () => {
 		const named = new Set<string>();
 		for (const [, command, sub] of TEXT.matchAll(/node \$P ([a-z-]+)(?: (sync|set|clear))?/g)) named.add(sub ? `${command} ${sub}` : command);
