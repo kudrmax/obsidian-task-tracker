@@ -146,17 +146,22 @@ const ContextList = memo(function ContextList({ list, context }: { readonly list
 	/** The field's height as drawn: its Notes line grows as it is typed, and the field is kept in sight above the foot as it grows (#131). */
 	const entryAt = drawn.findIndex((row) => row.kind === "entry");
 	const entrySize = items.find((item) => item.index === entryAt)?.size ?? null;
-	const keptSize = useRef<number | null>(null);
+	const keptField = useRef<{ readonly at: number; readonly seq: number; readonly size: number } | null>(null);
 	useEffect(() => {
 		if (entrySize === null) {
-			if (entryAt < 0) keptSize.current = null;
+			if (entryAt < 0) keptField.current = null;
 			return;
 		}
-		if (keptSize.current !== null && keptSize.current !== entrySize) virtualizer.scrollToIndex(entryAt, { align: "auto" });
-		keptSize.current = entrySize;
-		// Only when the field grows or shrinks: a scroll of the list, the field out of it and back, leaves it where Max put it.
+		/**
+		 * A field just opened is brought into sight again once drawn at its own height, which the first reveal only guessed,
+		 * and once the task written by Enter takes its row over it, pushing the next field down (#170).
+		 */
+		const kept = keptField.current;
+		if (kept === null || kept.at !== entryAt || kept.seq !== entrySeq || kept.size !== entrySize) virtualizer.scrollToIndex(entryAt, { align: "auto" });
+		keptField.current = { at: entryAt, seq: entrySeq, size: entrySize };
+		// Only when a field is first drawn, moves to another row, grows or shrinks: a scroll of the list, the field out of it and back, leaves it where Max put it.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [entrySize]);
+	}, [entrySize, entrySeq, entryAt]);
 	/**
 	 * The field closed, or went on to the next task after Enter: the room its long Notes line took is no longer there, and
 	 * the list glides back to its own end, giving up the room held under it (`scrollHold`), so it never stands looking empty
