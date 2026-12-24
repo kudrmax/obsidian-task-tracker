@@ -1370,6 +1370,11 @@ var TextPatch = class _TextPatch {
   get empty() {
     return this.changes.length === 0;
   }
+  /** The patch over a file whose lines `names` maps were since written as it says (a heading renamed in the settings). */
+  renamed(names) {
+    const now = (lines) => lines.map((line) => names.get(line) ?? line);
+    return new _TextPatch(this.changes.map((h) => ({ ...h, removed: now(h.removed), added: now(h.added), above: now(h.above), below: now(h.below) })));
+  }
   /** `current` with the change taken back, or null when a changed block is no longer to be found. */
   revert(current) {
     return this.reverted(current)?.text ?? null;
@@ -9541,9 +9546,9 @@ var SettingsServiceImpl = class {
     const from = this.settings.sections[key];
     const to = name.trim();
     if (to === from) return;
-    const renamed2 = isPart(key) ? this.file?.renameSoonPart(from, to) : this.file?.renameList(from.trim(), to);
-    if (renamed2) await renamed2;
-    await this.store.update({ sections: { ...this.settings.sections, [key]: to } });
+    const save = () => this.store.update({ sections: { ...this.settings.sections, [key]: to } });
+    if (!this.file) return save();
+    await (isPart(key) ? this.file.renameSoonPart(from, to, save) : this.file.renameList(from.trim(), to, save));
   }
   setSoonSplit(on) {
     return this.store.update({ soonSplit: on });
@@ -9647,9 +9652,8 @@ var SettingsServiceImpl = class {
   async setUngrouped(name) {
     const ungrouped = name.trim() || DEFAULT_SETTINGS.groups.ungrouped;
     if (ungrouped === this.settings.groups.ungrouped) return;
-    const renamed2 = this.file?.renameUngrouped(ungrouped);
-    if (renamed2) await renamed2;
-    await this.store.update(this.groups({ ungrouped }));
+    const save = () => this.store.update(this.groups({ ungrouped }));
+    await (this.file ? this.file.renameUngrouped(ungrouped, save) : save());
   }
   setGoogleClientId(clientId) {
     return this.store.update(this.google({ clientId }));
@@ -11519,6 +11523,12 @@ var TaskRules = class {
     const parsed = parseText(text, at.settings);
     return this.identified(text, parsed, () => this.tidied(parsed.ensureSections(sectionNames(at.settings)), at));
   }
+  /** The text with a heading renamed as the settings are about to name it, nothing tidied: only the new settings read it right. */
+  renamed(text, rename3) {
+    const doc = parseText(text, this.settings.get());
+    const after = rename3(doc);
+    return after === doc ? text : after.serialize();
+  }
   /** Who the tasks and headings of `text` are, by its lines: every id of its tidied reading the rules keep. */
   idsOf(text) {
     return this.idsFor(text)?.known ?? /* @__PURE__ */ new Map();
@@ -11934,18 +11944,24 @@ var TaskRules = class {
     };
   }
   /** Null for a blank name, the section's own, or Decide later's section: nothing to write. */
-  renameGroup(list, group, name) {
+  renameGroup(list, group, name, day) {
     if (blankName(name) || name.trim() === group || group === DECIDE_LATER_GROUP) return null;
-    return (doc, _today, settings) => {
-      return renameGroup(doc, this.listOfGroup(doc, list, group), group, name, settings.groups.ungrouped);
-    };
+    return (doc, today, settings, boundary) => this.listsOfGroup(doc, list, group, day, today, boundary).reduce((d, part2) => renameGroup(d, part2, group, name, settings.groups.ungrouped), doc);
   }
   /** Null for Decide later, which is no section of the file. */
-  removeGroup(list, group) {
+  removeGroup(list, group, day) {
     if (group === DECIDE_LATER_GROUP) return null;
-    return (doc) => {
-      return removeGroup(doc, this.listOfGroup(doc, list, group), group);
-    };
+    return (doc, today, _settings, boundary) => this.listsOfGroup(doc, list, group, day, today, boundary).reduce((d, part2) => removeGroup(d, part2, group), doc);
+  }
+  /**
+   * The lists whose section `group` a column shows as one: the one `listOfGroup` finds; in the column of a later `day` with
+   * Soon split, the far part's too when the day shows a task of it (#194).
+   */
+  listsOfGroup(doc, list, group, day, today, boundary) {
+    const own = this.listOfGroup(doc, list, group);
+    if (own !== "soonNear" || day === void 0 || day <= today) return [own];
+    const far = dayList(doc, day, today, boundary).some((entry) => entry.section === "soonFar" && entry.group === group);
+    return far ? [own, "soonFar"] : [own];
   }
   /**
    * A new section `name` at `place`, and the list it goes in; null when the name can't make one there.
@@ -13227,8 +13243,8 @@ var TaskWrites = class {
     };
   }
   /** Reads first only when there is a name to write: a blank one or the section's own answers false at once. */
-  renameGroup(list, group, name) {
-    const operation = this.rules.renameGroup(list, group, name);
+  renameGroup(list, group, name, day) {
+    const operation = this.rules.renameGroup(list, group, name, day);
     return {
       reads: operation !== null,
       answer: (s) => {
@@ -13237,8 +13253,8 @@ var TaskWrites = class {
       }
     };
   }
-  removeGroup(list, group) {
-    return nothing(this.rules.removeGroup(list, group));
+  removeGroup(list, group, day) {
+    return nothing(this.rules.removeGroup(list, group, day));
   }
   createSection(name, place) {
     const made = this.rules.createSection(name, place);
@@ -13902,24 +13918,32 @@ var TaskServiceImpl = class {
     return this.reads.soonPart(item2);
   }
   /** A part's heading renamed with its name in the settings (`SoonPartHeadings`): the tasks stay; no step of undo, which can't take the setting back. */
-  async renameSoonPart(from, to) {
-    await this.renameInFile((doc) => doc.renamedSoonPart(from, to));
+  async renameSoonPart(from, to, save) {
+    await this.renameInFile((doc) => doc.renamedSoonPart(from, to), save);
   }
   /** A list's heading renamed with its name in the settings (`ListHeadings`), as a part's. */
-  async renameList(from, to) {
-    await this.renameInFile((doc) => doc.renamedList(from, to));
+  async renameList(from, to, save) {
+    await this.renameInFile((doc) => doc.renamedList(from, to), save);
   }
   /** The headings of No section renamed with its name in the settings (`ListHeadings`), as above. */
-  async renameUngrouped(to) {
-    await this.renameInFile((doc) => doc.renamedUngrouped(to));
+  async renameUngrouped(to, save) {
+    await this.renameInFile((doc) => doc.renamedUngrouped(to), save);
   }
-  /** A name of the settings written in the file, no step of undo; without a tasks file there is nothing to rename. */
-  async renameInFile(rename3) {
-    if (await this.snapshotOrNull()) await this.mutate(rename3, false);
+  /** A name of the settings written in the file, no step of undo, `save` called in the same write; without a tasks file the setting alone. */
+  async renameInFile(rename3, save) {
+    if (await this.store.read() === null) return save();
+    let saved = null;
+    await this.store.write((text) => {
+      const renamed2 = this.rules.renamed(text, rename3);
+      saved ??= save();
+      if (renamed2 !== text) this.history?.renamed(text, renamed2);
+      return renamed2;
+    });
+    await saved;
   }
   /** A label's tags renamed with its name in the settings (`LabelTagRenames`): its tasks keep it; no step of undo, as above. */
   async renameLabelTags(from, to) {
-    await this.renameInFile((doc) => doc.renamedLabel(from, to));
+    if (await this.snapshotOrNull()) await this.mutate((doc) => doc.renamedLabel(from, to), false);
   }
   placementTitle(placement) {
     return this.reads.placementTitle(placement);
@@ -14078,11 +14102,11 @@ var TaskServiceImpl = class {
   groupPreview(list, group, place, day, filter) {
     return this.ask(this.writes.groupPreview(list, group, place, day, filter));
   }
-  async renameGroup(list, group, name) {
-    return this.run(await this.ask(this.writes.renameGroup(list, group, name)));
+  async renameGroup(list, group, name, day) {
+    return this.run(await this.ask(this.writes.renameGroup(list, group, name, day)));
   }
-  removeGroup(list, group) {
-    return this.run(this.writes.removeGroup(list, group));
+  removeGroup(list, group, day) {
+    return this.run(this.writes.removeGroup(list, group, day));
   }
   createSection(name, place) {
     return this.run(this.writes.createSection(name, place));
@@ -14194,14 +14218,14 @@ var TaskServiceImpl = class {
   async mutate(operation, record = true) {
     if (!operation) return null;
     if (this.topicDoc === null && this.projectsScreenStore.get().topic) await this.snapshotOrNull();
-    const at = this.rules.moment();
     let failure = null;
     let change2 = null;
     await this.store.write((text) => {
       try {
+        const at2 = this.rules.moment();
         const ids2 = this.rules.idsOf(text);
-        const written2 = this.rules.change(text, operation, at);
-        change2 = { before: text, written: written2, ids: ids2 };
+        const written2 = this.rules.change(text, operation, at2);
+        change2 = { before: text, at: at2, written: written2, ids: ids2 };
         return written2.text;
       } catch (e) {
         failure = e;
@@ -14210,7 +14234,7 @@ var TaskServiceImpl = class {
     });
     if (failure !== null) throw failure;
     if (!change2) return null;
-    const { before, written, ids } = change2;
+    const { before, at, written, ids } = change2;
     this.normalized = { text: written.text, today: at.today, reading: at.reading, doc: written.after, changed: false };
     if (record) this.history?.record(before, written.text, { before: ids, after: this.rules.idsOf(written.text) });
     this.keepScreen(topicFollowed(this.projectsScreenStore.get(), written.before, written.after));
@@ -14269,6 +14293,13 @@ var UndoSteps = class _UndoSteps {
     if (this.done.length > DEPTH) this.done.shift();
     this.undone.length = 0;
     return true;
+  }
+  /** The headings renamed from `before` to `after`, no step of their own, renamed in every step: each still finds its lines. */
+  renamed(before, after) {
+    const now = after.split("\n");
+    const names = new Map(before.split("\n").flatMap((line, i) => line === now[i] ? [] : [[line, now[i]]]));
+    this.done = this.done.map((patch2) => patch2.renamed(names));
+    this.undone = this.undone.map((patch2) => patch2.renamed(names));
   }
   canUndo() {
     return this.done.length > 0;
@@ -14329,6 +14360,10 @@ var UndoHistory = class {
       return;
     }
     if (this.steps.record(before, after, ids)) this.emit();
+  }
+  /** The file's headings renamed with their names in the settings, no step: the steps kept follow them. */
+  renamed(before, after) {
+    this.steps.renamed(before, after);
   }
   /**
    * The changes `work` makes, one step to take back: an action made of several writes (Best task's label moved). Only
@@ -14739,8 +14774,8 @@ var TASKS = {
   toSection: (c, [keys, name]) => c.run(c.writes.toSection(KEPT(c), keys, name ?? null)),
   moveGroup: (c, [list, group, place]) => c.run(c.writes.moveGroup(list, group ?? null, place)),
   groupPreview: (c, [list, group, place, day, filter]) => c.ask(c.writes.groupPreview(list, group ?? null, place, day, filter)),
-  renameGroup: (c, [list, group, name]) => c.run(c.ask(c.writes.renameGroup(list, group, name))),
-  removeGroup: (c, [list, group]) => c.run(c.writes.removeGroup(list, group)),
+  renameGroup: (c, [list, group, name, day]) => c.run(c.ask(c.writes.renameGroup(list, group, name, day ?? void 0))),
+  removeGroup: (c, [list, group, day]) => c.run(c.writes.removeGroup(list, group, day ?? void 0)),
   createSection: (c, [name, place]) => c.run(c.writes.createSection(name, place)),
   applyAll: (c, [steps]) => c.run(c.writes.applyAll(steps)),
   drop: (c, [tasks, to, day, filter]) => c.run(c.ask(c.writes.drop(tasks, to, day, filter, c.projectsScreen.carry))),

@@ -69,21 +69,24 @@ describe("a part of Soon renamed", () => {
 		const store = new FakeSettingsStore({ ...DEFAULT_SETTINGS, soonSplit: true });
 		const renames: string[] = [];
 		const svc = new SettingsServiceImpl(store, {
-			renameSoonPart: async (from, to) => {
+			renameSoonPart: async (from, to, save) => {
 				renames.push(`${from} → ${to} while ${store.get().sections.soonNear}`);
+				await save();
 			},
 			renameLabelTags: () => {},
-			renameList: async (from, to) => {
+			renameList: async (from, to, save) => {
 				renames.push(`## ${from} → ${to} while ${store.get().sections.now}`);
+				await save();
 			},
-			renameUngrouped: async (to) => {
+			renameUngrouped: async (to, save) => {
 				renames.push(`#### ${to} while ${store.get().groups.ungrouped}`);
+				await save();
 			},
 		});
 		return { svc, store, renames };
 	}
 
-	it("renames the part's heading in the file before the setting changes, its name trimmed", async () => {
+	it("renames the part's heading in the file and lets it save the setting, its name trimmed", async () => {
 		const { svc, store, renames } = withHeadings();
 		await svc.setSection("soonNear", " Неделя ");
 		expect(renames).toEqual(["This week → Неделя while This week"]);

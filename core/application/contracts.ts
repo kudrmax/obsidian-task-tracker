@@ -2015,11 +2015,12 @@ export interface TaskService {
 	groupPreview(list: GroupedList, group: GroupName, place: GroupPlace, day: LocalDate, filter?: ProjectsNodeId | null): Promise<ScreenView>;
 	/**
 	 * The name as typed, trimmed: a blank one or the section's own writes nothing; a name the list has merges the two; the No
-	 * section name hands the tasks to it. Resolves true when it wrote.
+	 * section name hands the tasks to it. Resolves true when it wrote. `day`, the later day whose column names it: with Soon
+	 * split that column shows the sections of one name in both parts as one, and both are renamed.
 	 */
-	renameGroup(list: GroupedList, group: string, name: string): Promise<boolean>;
-	/** The heading goes; its tasks, in order, join the end of No section. */
-	removeGroup(list: GroupedList, group: string): Promise<void>;
+	renameGroup(list: GroupedList, group: string, name: string, day?: LocalDate): Promise<boolean>;
+	/** The heading goes; its tasks, in order, join the end of No section; `day` as `renameGroup`. */
+	removeGroup(list: GroupedList, group: string, day?: LocalDate): Promise<void>;
 	/**
 	 * The field switched to a section, Enter (empty sections spec §4). `#### name` goes where the field stands: the tasks the
 	 * column shows below it in its group, in order, go into the new section, written right after that group; the tasks it does

@@ -719,7 +719,9 @@ Added, nothing renamed or removed:
   refuses, writing nothing (no `settings`, no `tasks` in its answer): a blank name, or the name of another list or part already,
   trimmed and case aside, for `##` lists and parts alike; for a `##` list `Projects` too (`by` null). `settings.setSection` renames a
   `##` list's heading in `tasks` as a part's (not when the file has a `##` of the new name), `settings.setUngrouped` the
-  `####` headings of No section. `settings.refusedSectionName("soonNear", "this month")` →
+  `####` headings of No section; a host's undo steps come back with the headings renamed in them (`history`).
+- `tasks.renameGroup(list, group, name, day)`, `tasks.removeGroup(list, group, day)`: `day`, the later day whose column names the
+  section; with Soon split, both parts' sections the day shows as one are renamed or removed. Left out, the list's alone. `settings.refusedSectionName("soonNear", "this month")` →
   `{ reason: "taken", by: "soonFar", words: "This month already names a list" }`; the tab shows `words`.
 - The file: sections are `####` in every list (they were `###`); split, the parts are `###` under `## Soon`, a missing one
   written at Soon's end, the near part first; the tasks above both parts' headings belong to the near part and the rules
