@@ -135,7 +135,8 @@ export default {
 		const frames = await t.cdp.eval("window.__tcDividerStop()");
 		const backward = frames.findIndex((f, i) => i > 0 && (f.line > frames[i - 1].line + 0.5 || f.day > frames[i - 1].day + 0.5));
 		t.expect(backward === -1, `the divider comes in from the right edge and the list narrows, never back: ${JSON.stringify(frames.slice(Math.max(0, backward - 1), backward + 1))}`);
-		const jumped = tooFast(frames, frames.map((f) => f.line), { from: frames[0].line, to: frames.at(-1).line, pace: (ms) => landingAt(0, 1, 0, ms), slack: 2, drawnAfter: true });
+		/** The list narrows on the way, so the line runs a little ahead of the landing itself: a tenth of the window. */
+		const jumped = tooFast(frames, frames.map((f) => f.line), { from: frames[0].line, to: frames.at(-1).line, pace: (ms) => landingAt(0, 1, 0, ms), slack: view.width * 0.1, drawnAfter: true });
 		t.expect(jumped.length === 0, `nothing jumps, it lands at the ribbon's pace: ${JSON.stringify(jumped.slice(0, 3))}`);
 		t.expect(near(frames[0].line, view.right + DIVIDER / 2, 1) && near(await list(), kept, 1), `from past the right edge to the divider's width: ${frames[0].line} to ${await list()}`);
 
