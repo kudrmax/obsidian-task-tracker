@@ -129,9 +129,9 @@ export class TaskRules {
 		return this.moment().today;
 	}
 
-	/** A title of nothing but whitespace. */
+	/** No title is left of `text` once it is cleaned as a task line takes it: nothing typed, or a lone quote marker. */
 	isBlank(text: string): boolean {
-		return text.trim() === "";
+		return taskTitle(text) === "";
 	}
 
 	read(text: string, at: Moment = this.moment()): Reading {

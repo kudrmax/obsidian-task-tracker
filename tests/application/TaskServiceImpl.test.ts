@@ -313,6 +313,7 @@ describe("the task sheet", () => {
 		const view = await svc.dayView(T);
 		expect(await svc.edit(view.list[0].key, { text: " \t", placement: { kind: "now" } })).toBeNull();
 		expect(await svc.rename(view.list[0].key, "\n ")).toBeNull();
+		expect(await svc.rename(view.list[0].key, "> ")).toBeNull();
 		expect(await svc.createInPlace("  ", { kind: "list", list: "now", group: null, before: null })).toBeNull();
 		expect(store.writes).toBe(0);
 	});
