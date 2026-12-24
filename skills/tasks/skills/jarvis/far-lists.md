@@ -53,7 +53,9 @@ Each comes with what you propose for it, never as a bare title:
 - **move it later,** Backlog included, with the reason;
 - **ask whether it is still wanted,** with a reason from his words or the task, and your guess.
 
-An outstayed task comes as a guess and an action («лежит в This week с 19 ноября — похоже, непонятно, с чего начать:
+On an occasion he gave, what outstayed This week or This month is never passed over in silence: bring it, or name
+it in a line with why you don't («в This month больше месяца лежат ещё две, про учёбу — их пока не трогаю»). An
+outstayed task comes as a guess and an action («лежит в This week с 19 ноября — похоже, непонятно, с чего начать:
 …»), never as a reproach or a count.
 
 ## How much
@@ -113,7 +115,7 @@ Each line exists because the failure it prevents is one he would never see.
 - **The same favourites.** You choose anew each time, so the strongest few could crowd out the rest for ever. What
   the logs show you brought recently gives way to what you haven't.
 - **Left out because of his words.** Whenever you bring something from the far lists and left other things out
-  because of something he said, say it in a clause («учёбу не предлагаю: ты говорил, не до неё»), so he lifts it in a
+  because of something he said, in any of the three lists and not only Backlog, say it in a clause («учёбу не предлагаю: ты говорил, не до неё»), so he lifts it in a
   word and the knowledge can't outlive its truth unnoticed.
 - **A long hard period** doesn't close the far lists: once he has picked what he wants from the day, they are where
   the things that fill it come from. And when the two weeks of logs show nothing of yours from the far lists at all,
