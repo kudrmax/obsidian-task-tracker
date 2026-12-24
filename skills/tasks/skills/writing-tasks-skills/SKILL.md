@@ -35,5 +35,8 @@ writes `TODOs Tasks.md` itself (only `task-conflicts` does, to put a conflict co
 2. Change the skill. A new skill also gets its row in `skills/tasks/skills/using-tasks/SKILL.md`. For what makes a
    skill good (description, length, wording), follow `superpowers:writing-skills`.
 3. `npx vitest run` in the branch; the Jarvis tests read the skill texts.
-4. Raise the version in `manifest.json`, `package.json`, `versions.json`; merge into master as the repository's
+4. A change made for a record of `Jarvis/feedback.md`: Max treats a record as a task, so once the release with its fix
+   is installed, take that record out of the file (the whole `##` block, nothing else touched); a record whose fix is
+   not out, or that waits for his decision, stays.
+5. Raise the version in `manifest.json`, `package.json`, `versions.json`; merge into master as the repository's
    `CLAUDE.md` says, then `npm run release -- "<notes>"` in the main clone. The release is the only way into the vault.
