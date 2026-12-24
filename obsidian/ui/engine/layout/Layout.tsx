@@ -53,10 +53,11 @@ export const Layout = memo(function Layout({ place }: { readonly place: Place })
 	const shown = strip.columnsOf(place, stop, layout);
 	return (
 		<>
+			{/* Before the wheel: the wheel and the view button keep clear of it by CSS anchor, which looks only at what stands earlier (#133). */}
+			<Capsule />
 			{place === "leaf" ? <ViewColumns key={layout.mode} layout={layout} /> : <NoteBlock key={layout.mode} />}
 			<PlusButton shown={shown} />
 			<PickedButton />
-			<Capsule />
 			<ViewButton />
 			{place === "leaf" ? <ProjectsChrome /> : null}
 			<TaskMenu />
@@ -91,7 +92,7 @@ function ViewColumns({ layout }: { readonly layout: ViewLayout }) {
 function RibbonStrip({ at, ribbon, calendar }: { readonly at: RibbonAt; readonly ribbon: RefObject<HTMLDivElement | null>; readonly calendar: RefObject<HTMLElement | null> }) {
 	const strip = useScreen((s) => s.strip);
 	return (
-		<RibbonTrack at={at} className="tc-ribbon-track" width={strip.width} share={strip.share}>
+		<RibbonTrack at={at} className="tc-ribbon-track" width={strip.width} share={strip.share} shown={strip.window}>
 			{strip.columns.map((column, i) => (
 				<Fragment key={column}>
 					<StripListColumn column={column} index={i} at={at} calendar={calendar} strip={strip} />
@@ -99,7 +100,7 @@ function RibbonStrip({ at, ribbon, calendar }: { readonly at: RibbonAt; readonly
 				</Fragment>
 			))}
 			{/* Done stands left of the strip (F257): out of the strip's flow, so the columns and their rules keep their order. */}
-			<ListColumn list="done" share={strip.share} />
+			<ListColumn list="done" share={strip.share} index={strip.offsetOf("done")} />
 			<div className="tc-done-edge">
 				<ColumnRule at={at} leftAt={strip.ruleShift(strip.offsetOf("done"))} />
 			</div>
@@ -400,7 +401,7 @@ function InboxLists() {
 /** A strip column's place on the strip, for the stylesheet: the column at the window's left edge makes the folder button its room by it. */
 const stripIndex = (index: number | null): CSSProperties => (index === null ? {} : ({ [PROPERTY.stripColumn]: String(index) } as CSSProperties));
 
-/** A column of the strip, `share` percent of it, at `index` on the strip (Done, left of it, at none). */
+/** A column of the strip, `share` percent of it, at `index` on the strip (Done, left of it, at -1). */
 function ColumnBox({ className, share, index, children = null }: { readonly className: string; readonly share: number; readonly index: number | null; readonly children?: ReactNode }) {
 	return (
 		<section className={`tc-stage-col ${className}`} style={{ width: `${share}%`, ...stripIndex(index) } as CSSProperties}>

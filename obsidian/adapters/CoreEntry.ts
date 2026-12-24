@@ -1,4 +1,4 @@
-import { type DayService, type DropColumn, screenListColumn, type EntryList, type EntryState, type LocalDate, type MenuProject, type ProjectsNodeId, type Placement, type QuickEntryView, QuickEntrySession, type ScreenReader, sameRule, type TaskItem, type TaskService, textParts, type WriteLine } from "../../core/application/contracts";
+import { type DayService, type DropColumn, screenListColumn, type EntryList, type EntryState, labelTitle, type LocalDate, type MenuProject, type ProjectsNodeId, type Placement, type QuickEntryView, QuickEntrySession, type ScreenReader, sameRule, type TaskItem, type TaskService, textParts, type WriteLine } from "../../core/application/contracts";
 import type { WriteQueue } from "./WriteQueue";
 import type { CardFace, Destination, EntryBar, EntryCommit, EntryDraft, EntryField, EntryShift, FullEntryAt, ListId, MenuFrom, PlaceId, RenameStart } from "../ui/engine/port";
 import type { ProjectsList } from "./ProjectsList";
@@ -172,7 +172,7 @@ export class CoreEntry {
 		const state = this.follow(field, draft, text);
 		return {
 			bar: state.bar,
-			labels: state.marks.tiles.labels.map((tile) => ({ name: tile.mark.name, color: tile.mark.color, on: tile.on })),
+			labels: state.marks.tiles.labels.map((tile) => ({ name: tile.mark.name, title: labelTitle(tile.mark.name), color: tile.mark.color, on: tile.on })),
 			tint: state.marks.tint,
 			project: projectPageOf(state.project?.page ?? NO_PROJECT_PAGE),
 			where: state.place && { id: state.place.kind, title: this.core.tasks.placementTitle(state.place) },
