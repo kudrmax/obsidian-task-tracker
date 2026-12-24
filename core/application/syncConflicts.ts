@@ -86,7 +86,7 @@ export class SyncConflicts implements ConflictRules {
 		const based = new Set(bc.values());
 		for (const copy of c) {
 			if (based.has(copy)) continue;
-			const now = cn.get(copy) ?? null;
+			const now = sameTask(copy, cn.get(copy) ?? null);
 			if (now !== null && (now.whole === copy.whole || (now.name === copy.name && now.aspects.status === copy.aspects.status))) continue;
 			changes.push(this.change(now === null ? "apply" : "ask", null, copy, now));
 		}
@@ -233,6 +233,23 @@ function kinship(a: Unit, b: Unit): number {
 function closer(to: Unit, fromBase: Unit | null, fromCopy: Unit | null): Unit | null {
 	if (fromBase === null || fromCopy === null) return fromBase ?? fromCopy;
 	return kinship(to, fromCopy) > kinship(to, fromBase) ? fromCopy : fromBase;
+}
+
+/**
+ * The file's side of a task the copy added: the task found for it, unless only its place among the lines paired them, as
+ * two new tasks at the end of one list, one on each device, stand in one place: no word of one title in the other.
+ */
+function sameTask(copy: Unit, now: Unit | null): Unit | null {
+	if (now === null || now.name === copy.name) return now;
+	const [a, b] = [copy.name.toLowerCase(), now.name.toLowerCase()];
+	if (a.startsWith(b) || b.startsWith(a)) return now;
+	const words = new Set(wordsOf(a));
+	return wordsOf(b).some((word) => words.has(word)) ? now : null;
+}
+
+/** A title's words of three letters or more: the short ones (a preposition, a day's number) tell no task. */
+function wordsOf(title: string): readonly string[] {
+	return title.split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2);
 }
 
 /** The file already has what the copy changed of the task: every aspect the copy changed is the copy's in the file too. */
