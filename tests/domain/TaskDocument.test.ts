@@ -24,6 +24,14 @@ describe("TaskDocument.parse", () => {
 		expect(parse("## Now\r\n- [ ] A\r\n").serialize()).toBe("## Now\r\n- [ ] A\r\n");
 	});
 
+	it("reads a file with both line endings, each line without its own, and writes it with one", () => {
+		const doc = parse("## Now\n- [ ] A\r\n- [ ] B\n\r\n## Done\n");
+		expect(doc.tasks("now").map((e) => e.task.text)).toEqual(["A", "B"]);
+		expect(doc.hasSection("done")).toBe(true);
+		expect(doc.serialize()).toBe("## Now\n- [ ] A\n- [ ] B\n\n## Done\n");
+		expect(parse("## Now\n- [ ] A\r\n").serialize()).toBe("## Now\n- [ ] A\n");
+	});
+
 	it("reads tasks of the five sections", () => {
 		const d = parse(TEXT);
 		expect(d.tasks("inbox").map((e) => e.task.text)).toEqual(["В инбоксе"]);

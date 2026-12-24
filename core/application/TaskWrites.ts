@@ -192,12 +192,15 @@ export class TaskWrites {
 			answer: (change) => {
 				if (!change) return keys.map(() => null);
 				const today = this.rules.today();
-				return keys.map((key) => {
-					const entry = change.after.byId(this.rules.entryOf(change.before, key).id);
-					return entry ? this.reads.itemAt(change.after, entry, today) : null;
-				});
+				return keys.map((key) => this.itemAfter(change, key, today));
 			},
 		};
+	}
+
+	/** The task `key` names, as `change` left it, wherever it stands now; null when it is gone. */
+	private itemAfter(change: DocChange, key: TaskKey, today: LocalDate): TaskItem | null {
+		const entry = change.after.byId(this.rules.entryOf(change.before, key).id);
+		return entry ? this.reads.itemAt(change.after, entry, today) : null;
 	}
 
 	/**
@@ -346,11 +349,11 @@ export class TaskWrites {
 
 	rename(s: Snapshot, key: TaskKey, text: string): Write<TaskItem | null> {
 		if (!this.rules.renameChanges(s.doc, key, text)) return { operation: null, answer: () => null };
-		return { operation: this.rules.rename(key, text), answer: (change) => change && this.reads.itemAt(change.after, key, s.today) };
+		return { operation: this.rules.rename(key, text), answer: (change) => change && this.itemAfter(change, key, s.today) };
 	}
 
 	addSubtasks(s: Snapshot, key: TaskKey, texts: readonly string[]): Write<TaskItem | null> {
-		return { operation: this.rules.addSubtasks(key, texts), answer: (change) => change && this.reads.itemAt(change.after, key, s.today) };
+		return { operation: this.rules.addSubtasks(key, texts), answer: (change) => change && this.itemAfter(change, key, s.today) };
 	}
 
 	editDescription(key: TaskKey, edit: DescriptionEdit): Write<void> {

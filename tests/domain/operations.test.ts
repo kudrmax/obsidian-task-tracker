@@ -922,6 +922,18 @@ describe("createSection", () => {
 		);
 	});
 
+	it("a later day with Soon split: the tasks of Now and of Soon's far part below the line are the ones that go or stay, no other", () => {
+		const names = { ...G, soonNear: "This week", soonFar: "This month" };
+		const text = "## Now\n\n- [ ] keep\n- [ ] n 📅 2026-10-31\n\n## Soon\n### This week\n- [ ] w\n### This month\n- [ ] m1\n- [ ] m2\n- [ ] far 📅 2026-10-31\n- [ ] m3\n- [ ] far2 📅 2026-10-31 ⏰ 2026-11-05 10:00\n- [ ] m4\n";
+		const d = TaskDocument.parse(text, names, M);
+		const after = createSection(d, { kind: "day", date: LATER }, null, named(d, "n"), "Z", SETTINGS, T, B);
+		const dated = (doc: TaskDocument) => doc.allTasks().map((e) => [e.task.text, e.task.dueDate, e.task.slot?.date]).sort();
+		expect(dated(after)).toEqual(dated(d));
+		expect(after.tasks("now").map((e) => e.task.text)).toEqual(["keep"]);
+		expect(after.tasks("soonNear").map((e) => [e.task.text, e.group])).toEqual([["w", null], ["n", "Z"]]);
+		expect(after.tasks("soonFar").map((e) => e.task.text)).toEqual(["m1", "m2", "far", "m3", "far2", "m4"]);
+	});
+
 	it("Inbox: a section from the field in its column", () => {
 		expect(section("## Inbox\n\n- [ ] i1\n- [ ] i2\n", null, "i2", "Z", { kind: "inbox" })).toBe("## Inbox\n\n- [ ] i1\n#### Z\n- [ ] i2\n");
 	});

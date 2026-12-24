@@ -66,6 +66,8 @@ describe("each write is the core's write, byte for byte", () => {
 		{ name: "move to today", argv: (r) => ["move", r["Learn the guitar"].ref, "today"], write: async (t, f) => t.postponeAll([key(await f("Learn the guitar"))], T) },
 		{ name: "move into a section", argv: (r) => ["move", r["Buy a gift"].ref, "soon", "--section", "errands"], write: async (t, f) => t.moveToGroup(key(await f("Buy a gift")), "soon", "Errands", null), changed: ["section"] },
 		{ name: "time on the task's day", argv: (r) => ["time", r["Call the plumber"].ref, "09:30"], write: async (t, f) => t.setSlot(key(await f("Call the plumber")), { date: T, start: 9 * 60 + 30, end: null }), changed: ["time"] },
+		{ name: "time after midnight: the night of the day, on the next date", argv: (r) => ["time", r["Call the plumber"].ref, "00:30"], write: async (t, f) => t.setSlot(key(await f("Call the plumber")), { date: "2026-11-19", start: 30, end: null }), changed: ["time"] },
+		{ name: "time over midnight", argv: (r) => ["time", r["Call the plumber"].ref, "23:30-00:30"], write: async (t, f) => t.setSlot(key(await f("Call the plumber")), { date: T, start: 23 * 60 + 30, end: 24 * 60 + 30 }), changed: ["time"] },
 		{ name: "undate", argv: (r) => ["undate", r["Dentist"].ref], write: async (t, f) => t.removeDue([key(await f("Dentist"))]) },
 		{ name: "status in progress", argv: (r) => ["status", r["Sort photos"].ref, "in-progress"], write: async (t, f) => t.setStatus(key(await f("Sort photos")), "inProgress"), changed: ["status"] },
 		{ name: "status done on a repeat writes its next copy", argv: (r) => ["status", r["Water plants"].ref, "done"], write: async (t, f) => t.setStatus(key(await f("Water plants")), "done") },

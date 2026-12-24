@@ -592,11 +592,11 @@ export function createSection(doc: TaskDocument, column: Column, group: GroupNam
 	if (twin) split = split.mergeGroup(list, index + 1, split.groups(list).findIndex((g) => g.index > 0 && g.index !== index + 1 && g.name === trimmed), "end");
 	const date = column.kind === "day" ? column.date : null;
 	return below
-		.filter((e) => e.section !== list)
-		.reduce((current, entry, i) => {
+		.filter((e) => e.section !== list && !staysFar(doc, e, list, today, date))
+		.reduce((current, entry) => {
 			const target = current.groups(list)[groupIndex(current, list, trimmed)].entries;
 			const first = own.length > 0 ? target[target.length - own.length] : null;
-			return moveToGroup(current, current.tasks(entry.section)[entry.index - i], list, trimmed, first, today, date);
+			return moveToGroup(current, current.byId(entry.id)!, list, trimmed, first, today, date);
 		}, split);
 }
 

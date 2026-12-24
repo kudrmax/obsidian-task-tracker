@@ -87,11 +87,14 @@ export interface OutlineLine {
 	readonly tag: number;
 }
 
-/** The lines of a text as `TaskDocument.parse` splits it. */
+/** The lines of a text as `TaskDocument.parse` splits it: at either line ending, each line without it. */
 function linesOfText(text: string): string[] {
-	const eol = text.includes("\r\n") ? "\r\n" : "\n";
-	const body = text.endsWith(eol) ? text.slice(0, -eol.length) : text;
-	return body === "" && text === "" ? [] : body.split(eol);
+	return text === "" ? [] : text.replace(/\r?\n$/, "").split(/\r?\n/);
+}
+
+/** The line ending a text is written with: Windows' when every line ends so; a text with both kinds, plain. */
+function eolOf(text: string): string {
+	return text.includes("\r\n") && !/(?:^|[^\r])\n/.test(text) ? "\r\n" : "\n";
 }
 
 /** A line of the document and its tag. */
@@ -237,8 +240,8 @@ export class TaskDocument {
 
 	/** Each line tagged by its line, `t0` on. */
 	static parse(text: string, sections: SectionNamesOf, markers: Markers): TaskDocument {
-		const eol = text.includes("\r\n") ? "\r\n" : "\n";
-		const trailingEol = text.endsWith(eol);
+		const eol = eolOf(text);
+		const trailingEol = text.endsWith("\n");
 		const lines = linesOfText(text);
 		const rows = lines.map((line, i) => ({ line, tag: `t${i}` }));
 		return new TaskDocument(rows, eol, trailingEol, sections, markers, lines.length);

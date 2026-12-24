@@ -1734,9 +1734,10 @@ function ungroupedIndex(groups) {
   return 0;
 }
 function linesOfText(text) {
-  const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const body = text.endsWith(eol) ? text.slice(0, -eol.length) : text;
-  return body === "" && text === "" ? [] : body.split(eol);
+  return text === "" ? [] : text.replace(/\r?\n$/, "").split(/\r?\n/);
+}
+function eolOf(text) {
+  return text.includes("\r\n") && !/(?:^|[^\r])\n/.test(text) ? "\r\n" : "\n";
 }
 var Mint = class {
   constructor(next) {
@@ -1811,8 +1812,8 @@ var TaskDocument = class _TaskDocument {
   }
   /** Each line tagged by its line, `t0` on. */
   static parse(text, sections, markers) {
-    const eol = text.includes("\r\n") ? "\r\n" : "\n";
-    const trailingEol = text.endsWith(eol);
+    const eol = eolOf(text);
+    const trailingEol = text.endsWith("\n");
     const lines = linesOfText(text);
     const rows = lines.map((line, i) => ({ line, tag: `t${i}` }));
     return new _TaskDocument(rows, eol, trailingEol, sections, markers, lines.length);
@@ -3012,10 +3013,10 @@ function createSection(doc, column, group, before, name, groups, today, boundary
   let split3 = doc.splitGroup(list, index, trimmed, own);
   if (twin) split3 = split3.mergeGroup(list, index + 1, split3.groups(list).findIndex((g) => g.index > 0 && g.index !== index + 1 && g.name === trimmed), "end");
   const date = column.kind === "day" ? column.date : null;
-  return below.filter((e) => e.section !== list).reduce((current, entry, i) => {
+  return below.filter((e) => e.section !== list && !staysFar(doc, e, list, today, date)).reduce((current, entry) => {
     const target = current.groups(list)[groupIndex(current, list, trimmed)].entries;
     const first = own.length > 0 ? target[target.length - own.length] : null;
-    return moveToGroup(current, current.tasks(entry.section)[entry.index - i], list, trimmed, first, today, date);
+    return moveToGroup(current, current.byId(entry.id), list, trimmed, first, today, date);
   }, split3);
 }
 function moveGroupTo(doc, list, group, place) {
@@ -5973,6 +5974,7 @@ function descriptionSave(state, text) {
 }
 function descriptionRead(state, description, editor) {
   const elsewhere = description !== state.file;
+  if (elsewhere && editor.focused && !editor.pending && !state.typed) return { state, replace: null };
   if (!elsewhere || editor.focused || editor.pending) return { state: { ...state, file: description }, replace: null };
   return { state: { file: description, typed: false }, replace: description ?? DESCRIPTION_TEMPLATE };
 }
@@ -7400,7 +7402,7 @@ var AgentWrites = class {
       if (step.section !== void 0) throw new AgentError("badArgument", "--time takes no --section: the timeline has none");
       const to = step.to === void 0 ? null : await this.placeNamed(step.to);
       if (to !== null && to.kind !== "day") throw new AgentError("badArgument", "--time goes with a day: --to today, tomorrow, a date or +N");
-      place = { kind: "slot", slot: slotOf(step.time, to?.date ?? this.s.days.today()) };
+      place = { kind: "slot", slot: slotOf(step.time, to?.date ?? this.s.days.today(), this.s.days.boundary()) };
     } else place = await this.newPlace(step.to ?? "inbox", step.section);
     const created = await this.s.tasks.createWithId(text, place, null, labels, projects.length > 0 ? projects : void 0, null, step.note ?? null);
     if (created === null) throw new AgentError("blank", "the text is blank: nothing to write");
@@ -7558,7 +7560,7 @@ var AgentWrites = class {
     }
     const today = this.s.days.today();
     const own = item2.day !== null && this.s.days.side(item2.day) !== "past" ? item2.day : today;
-    await this.s.tasks.setSlot(item2.key, slotOf(time, step.day === void 0 ? own : this.dayNamed(step.day)));
+    await this.s.tasks.setSlot(item2.key, slotOf(time, step.day === void 0 ? own : this.dayNamed(step.day), this.s.days.boundary()));
     return void 0;
   }
   /** Into a section of its own list, or out of every section (`none`); a name the list lacks only with `new`. */
@@ -7760,13 +7762,15 @@ function placed(e, step, index) {
   if (code === "tasksFileMissing") return new AgentError("tasksFileMissing", message, void 0, where);
   return new AgentError("failed", message, void 0, where);
 }
-function slotOf(text, date) {
+var DAY_MINUTES = 24 * 60;
+function slotOf(text, day, boundary) {
   const m = /^(\d{1,2}):(\d{2})(?:-(\d{1,2}):(\d{2}))?$/.exec(text.trim());
-  const minutes = (h, mm) => Number(h) < 24 && Number(mm) < 60 ? Number(h) * 60 + Number(mm) : Number.NaN;
-  const start3 = m ? minutes(m[1], m[2]) : Number.NaN;
-  const end = m?.[3] === void 0 ? null : minutes(m[3], m[4]);
-  if (Number.isNaN(start3) || end !== null && (Number.isNaN(end) || end <= start3)) throw new AgentError("badArgument", `not a time: ${JSON.stringify(text)}; give HH:MM or HH:MM-HH:MM, the end after the start`);
-  return { date, start: start3, end };
+  const offset = (h, mm) => Number(h) < 24 && Number(mm) < 60 ? boundary.offsetOfHour(Number(h)) + Number(mm) : Number.NaN;
+  const start3 = m ? offset(m[1], m[2]) : Number.NaN;
+  const until = m?.[3] === void 0 ? null : offset(m[3], m[4]);
+  const end = until === 0 ? DAY_MINUTES : until;
+  if (Number.isNaN(start3) || end !== null && !(end > start3)) throw new AgentError("badArgument", `not a time: ${JSON.stringify(text)}; give HH:MM or HH:MM-HH:MM, the end after the start`);
+  return boundary.slotAt(day, start3, end);
 }
 function plain(value) {
   if (Array.isArray(value)) return value.map(plain);
@@ -10027,6 +10031,7 @@ var AgentReads = class {
     const ref = (item2) => this.book.refOf(item2.key);
     const closed = [];
     let unknownDay = 0;
+    const dated = new Set(screen.done.flatMap((item2) => item2.closedOn === null ? [] : [`${item2.closedOn} ${item2.title}`]));
     for (const item2 of screen.done) {
       const history = historyOf(item2);
       const bound = history?.closed != null && history.closed.after !== null;
@@ -10035,7 +10040,7 @@ var AgentReads = class {
         unknownDay++;
         continue;
       }
-      if (!inWindow(day)) continue;
+      if (!inWindow(day) || item2.closedOn === null && dated.has(`${day} ${item2.title}`)) continue;
       const status = STATUS2[item2.status];
       closed.push({ day, task: present({ ref: ref(item2), title: item2.title, status, closedOn: day, projects: item2.projects.map((p) => p.name), labels: item2.labels.map((l) => labelTitle(l.name)) }) });
     }
@@ -10116,7 +10121,7 @@ var AgentReads = class {
       stuck: { tasks: stuck.slice(0, REVIEW_STUCK_SHOWN), more: Math.max(0, stuck.length - REVIEW_STUCK_SHOWN) },
       drifting: { tasks: drifting.slice(0, REVIEW_DRIFTING_SHOWN), more: Math.max(0, drifting.length - REVIEW_DRIFTING_SHOWN) },
       raised: { tasks: raised.slice(0, REVIEW_RAISED_SHOWN), more: Math.max(0, raised.length - REVIEW_RAISED_SHOWN) },
-      note: histories.source.none ?? staleBackups(histories.source, today)
+      note: histories.source.none ?? backupGaps(histories.times, this.s.clock.now(), from)
     });
   }
   /** The whole tree: every project with its path, folder or not, its status and note, done projects last, nothing folded away. */
@@ -10173,7 +10178,7 @@ var AgentReads = class {
     const versions = await this.s.conflictFiles.versions(new Date(now.getTime() - days * DAY_MS2), now);
     const source = versions.length === 0 ? { versions: 0, days, none: NO_HISTORY } : { from: localMoment(versions[0].at), to: localMoment(versions[versions.length - 1].at), versions: versions.length, days };
     const byLine = versions.length === 0 ? /* @__PURE__ */ new Map() : this.s.historyRules.histories(versions, { at: now, text: disk });
-    this.histories = { days, disk, byLine, source };
+    this.histories = { days, disk, byLine, source, times: versions.map((v) => v.at) };
     return this.histories;
   }
   /** The task's history on the wire, for a `--history` read: none asked, undefined; no version shows it, null. */
@@ -10533,10 +10538,16 @@ var AgentReads = class {
     }
   }
 };
-function staleBackups(source, today) {
-  const last = source.to?.slice(0, 10);
-  if (last === void 0 || daysFrom2(last, today) <= 1) return void 0;
-  return `the vault's backups stop at ${source.to}: what changed since is seen only as the file stands now, in one step, so the days of adds, closes and moves after it are rougher`;
+function backupGaps(times, now, from) {
+  const moments = [...times, now];
+  const gaps = [];
+  for (let i = 1; i < moments.length; i++) {
+    const [a, b] = [moments[i - 1], moments[i]];
+    if (b.getTime() - a.getTime() <= DAY_MS2 || localDay(b) < from) continue;
+    gaps.push(i === moments.length - 1 ? `none since ${localMoment(a)}` : `none from ${localMoment(a)} to ${localMoment(b)}`);
+  }
+  if (gaps.length === 0) return void 0;
+  return `the vault's backups of the tasks file have gaps in the window (${gaps.join("; ")}): what changed in a gap is seen only in one step, so the days of adds, closes and moves there are rough, and a day carried over inside it is not seen`;
 }
 function wireBetween(between) {
   return { after: mapNull(between.after, localMoment) ?? null, by: mapNull(between.by, localMoment) ?? null };
@@ -10600,7 +10611,7 @@ var HELP_COMMANDS = [
   { command: "done [--since <day>] [--limit N] [--days N]", answers: "the closed tasks of Done with when each was closed (closed, since as history gives them; closedOn, the day its line says, before git), newest first, at most N (20), closed on or after <day> (YYYY-MM-DD, yesterday, -N); unknown: how many closed with no day on the line before the history read begins (left out)" },
   {
     command: "review [--days N]",
-    answers: "a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, a later list: This week to This month to Backlog, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) not moved (status, place or day, title, steps; labels, projects and headings inside a list don't count) since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no move in the history read); drifting: open tasks moved to later twice or more over the whole history read (not only the window), most first: later, lists (how many of those moves were to a farther list, not to a later day), where it is now (place, date, part), inPlace and path as history gives them; raised: tasks moved to sooner in the window (out of Backlog, This month to This week, onto a day), newest first: from, to, on. Lists are cut, more counts the rest; note: when the backups stopped more than a day ago. Writes nothing"
+    answers: "a look back over the last N days up to today (7), from the vault's git, counted the same way every time: window (from, to, days); closed: done and wontDo counts, byProject and byLabel ({ name, done, wontDo }, most first), tasks (newest first, closedOn), unknownDay (closed with no known day, not counted); added: count, from (where each first appeared: inbox, today = straight onto the day's list, thisWeek, thisMonth, soon, backlog), stillOpen, closed, tasks (addedOn, from); moves: carried (days tasks stood open on the day's list and went on to the next) and postponed (a day moved later, a later list: This week to This month to Backlog, or taken off the day's list), tasks most moves first, each with carried, postponed, movesEver (over the whole history read); stuck: open tasks of This week / This month (or Soon) not moved (status, place or day, title, steps; labels, projects and headings inside a list don't count) since before the window, longest first: list, unchangedSince, unchangedDays (atLeast: no move in the history read); drifting: open tasks moved to later twice or more over the whole history read (not only the window), most first: later, lists (how many of those moves were to a farther list, not to a later day), where it is now (place, date, part), inPlace and path as history gives them; raised: tasks moved to sooner in the window (out of Backlog, This month to This week, onto a day), newest first: from, to, on. Lists are cut, more counts the rest; note: a stretch of more than a day in the window without a backup. Writes nothing"
   },
   {
     command: "conflicts",
@@ -10612,7 +10623,7 @@ var HELP_COMMANDS = [
   { command: "subtasks <ref> <text> [<text>…]", answers: "new last subtasks in order, each argument one; a folded task stays folded" },
   { command: "fold <ref> / unfold <ref>", answers: "the card shows its next step / all its subtasks" },
   { command: "move <ref> <place> [--section <name>]", answers: "a list (inbox, backlog, soon, soon-far, soon-near, a Soon part's name): there as it is, never a task on a time (time <ref> none first); a day: due that day, no time; --section: into that section's end" },
-  { command: "time <ref> HH:MM[-HH:MM] [--day <day>] / time <ref> none", answers: "on the timeline (the task's own day, else today) / off it, its date kept" },
+  { command: "time <ref> HH:MM[-HH:MM] [--day <day>] / time <ref> none", answers: "on the timeline (the task's own day, else today; a time before dayStart is that day's night, after midnight) / off it, its date kept" },
   { command: "undate <ref>", answers: "the due date goes (not today's)" },
   { command: "status <ref> open|in-progress|done|wont-do", answers: "the status of exactly that task (a folded task's step: its nextStep.ref); a repeat's done writes its next copy" },
   { command: "section <ref> <name>|none [--new]", answers: "into a section of its own list, or out of every one; a name the list lacks only with --new, which takes the section of that name in any case when there is one" },
@@ -11242,9 +11253,9 @@ var TaskRules = class {
   today() {
     return this.moment().today;
   }
-  /** A title of nothing but whitespace. */
+  /** No title is left of `text` once it is cleaned as a task line takes it: nothing typed, or a lone quote marker. */
   isBlank(text) {
-    return text.trim() === "";
+    return taskTitle(text) === "";
   }
   read(text, at = this.moment()) {
     const { settings } = at;
@@ -12414,7 +12425,7 @@ var TaskReads = class {
     const levels = this.itemLevels(new ProjectIndex(projectTreeOf(doc)));
     return keys.map((key) => {
       const entry = this.rules.entryOf(doc, key);
-      const parent = key.path.length > 0 ? doc.find(key.section, key.index, key.path.slice(0, -1)) ?? null : null;
+      const parent = entry.path.length > 0 ? doc.find(entry.section, entry.index, entry.path.slice(0, -1)) ?? null : null;
       return toItem(entry, today, levels, parent, boundary, null, wholeTaskOf(doc, entry));
     });
   }
@@ -12765,12 +12776,14 @@ var TaskWrites = class {
       answer: (change2) => {
         if (!change2) return keys.map(() => null);
         const today = this.rules.today();
-        return keys.map((key) => {
-          const entry = change2.after.byId(this.rules.entryOf(change2.before, key).id);
-          return entry ? this.reads.itemAt(change2.after, entry, today) : null;
-        });
+        return keys.map((key) => this.itemAfter(change2, key, today));
       }
     };
+  }
+  /** The task `key` names, as `change` left it, wherever it stands now; null when it is gone. */
+  itemAfter(change2, key, today) {
+    const entry = change2.after.byId(this.rules.entryOf(change2.before, key).id);
+    return entry ? this.reads.itemAt(change2.after, entry, today) : null;
   }
   /**
    * «New project…»: the project as the tree has it after the write (the one of that name it had), or null for a name of
@@ -12894,10 +12907,10 @@ var TaskWrites = class {
   }
   rename(s, key, text) {
     if (!this.rules.renameChanges(s.doc, key, text)) return { operation: null, answer: () => null };
-    return { operation: this.rules.rename(key, text), answer: (change2) => change2 && this.reads.itemAt(change2.after, key, s.today) };
+    return { operation: this.rules.rename(key, text), answer: (change2) => change2 && this.itemAfter(change2, key, s.today) };
   }
   addSubtasks(s, key, texts) {
-    return { operation: this.rules.addSubtasks(key, texts), answer: (change2) => change2 && this.reads.itemAt(change2.after, key, s.today) };
+    return { operation: this.rules.addSubtasks(key, texts), answer: (change2) => change2 && this.itemAfter(change2, key, s.today) };
   }
   editDescription(key, edit) {
     return nothing(this.rules.editDescription(key, edit));
