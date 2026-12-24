@@ -18,9 +18,14 @@ export interface ScreenListDoes {
 	readonly type: boolean;
 	/** A card let go on its title goes into its list, the part without a section (Decision 190): a funnel column's; By project's cards go by their parts. */
 	readonly titleDrop: boolean;
+	/**
+	 * The column a new task's field open in it goes on in once the screen shows its lists again: a done project comes back
+	 * with the task just written (#179), and its part, which writes to Inbox, is no longer drawn; null where the field stays.
+	 */
+	readonly typesOnIn: DropColumn | null;
 }
 
-const COLUMN_DOES: ScreenListDoes = { pick: true, carry: true, type: true, titleDrop: true };
+const COLUMN_DOES: ScreenListDoes = { pick: true, carry: true, type: true, titleDrop: true, typesOnIn: null };
 
 const DOES: Readonly<Record<ScreenList, ScreenListDoes>> = {
 	day: COLUMN_DOES,
@@ -29,8 +34,8 @@ const DOES: Readonly<Record<ScreenList, ScreenListDoes>> = {
 	soonNear: COLUMN_DOES,
 	inbox: COLUMN_DOES,
 	backlog: COLUMN_DOES,
-	done: { pick: false, carry: false, type: false, titleDrop: false },
-	projects: { pick: true, carry: true, type: true, titleDrop: false },
+	done: { pick: false, carry: false, type: false, titleDrop: false, typesOnIn: null },
+	projects: { pick: true, carry: true, type: true, titleDrop: false, typesOnIn: "inbox" },
 };
 
 /** What `list` does with its cards and its title. */

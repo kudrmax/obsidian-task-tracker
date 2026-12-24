@@ -12,14 +12,14 @@ const COLUMNS = ["day", "soon", "inbox", "backlog"] as const;
 describe("a screen's lists", () => {
 	it("a funnel column picks, carries, takes a new task and a card on its title; its column is itself", () => {
 		for (const list of COLUMNS) {
-			expect(screenListDoes(list)).toEqual({ pick: canPick(list), carry: true, type: true, titleDrop: true });
+			expect(screenListDoes(list)).toEqual({ pick: canPick(list), carry: true, type: true, titleDrop: true, typesOnIn: null });
 			expect(screenListColumn(list)).toBe(list);
 		}
 	});
 
 	it("Done's cards are only tapped; By project's are picked, carried and typed into by their parts, never on its title", () => {
-		expect(screenListDoes("done")).toEqual({ pick: false, carry: false, type: false, titleDrop: false });
-		expect(screenListDoes("projects")).toEqual({ pick: true, carry: true, type: true, titleDrop: false });
+		expect(screenListDoes("done")).toEqual({ pick: false, carry: false, type: false, titleDrop: false, typesOnIn: null });
+		expect(screenListDoes("projects")).toEqual({ pick: true, carry: true, type: true, titleDrop: false, typesOnIn: "inbox" });
 		expect(screenListColumn("done")).toBeNull();
 		expect(screenListColumn("projects")).toBeNull();
 	});

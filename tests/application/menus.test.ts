@@ -144,11 +144,11 @@ describe("the status group", () => {
 	const statuses = (items: TaskItem[], of: Parameters<typeof taskMenu>[4] = { kind: "task", from: "day" }) => taskMenu(items, T, [], null, of).statuses;
 	const EVERY_DAY = { kind: "schedule", every: 1, unit: "day", days: [], dayOfMonth: null, from: null } as const;
 
-	it("offers one task Done, In progress and Won’t do, asking before Won’t do; a task done or given up too", () => {
+	it("offers one task Done, In progress and Won’t do, asking before Won’t do; a task done too; one given up opens again unasked (#178)", () => {
 		const expected = [{ id: "done", confirm: false }, { id: "inProgress", confirm: false }, { id: "wontDo", confirm: true }];
 		expect(statuses([item()])).toEqual(expected);
 		expect(statuses([item({ status: "done", open: false, list: "done" })])).toEqual(expected);
-		expect(statuses([item({ status: "cancelled", open: false, list: "done" })])).toEqual(expected);
+		expect(statuses([item({ status: "cancelled", open: false, list: "done" })])).toEqual(expected.map((one) => ({ ...one, confirm: false })));
 	});
 
 	it("adds Stop last for one task that may be stopped, and asks before it", () => {

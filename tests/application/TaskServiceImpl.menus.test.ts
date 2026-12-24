@@ -177,6 +177,19 @@ describe("renaming a section", () => {
 	});
 });
 
+describe("Won't do in a task's menu (#178)", () => {
+	it("asks before it gives a task up, and not on one given up already, which it opens again", async () => {
+		const { store, svc } = setup("## Now\n\n- [ ] A\n\n## Done\n\n- [-] B ❌ 2026-10-29\n");
+		const screen = { today: T, day: T, offer: await svc.sectionOffer(T) };
+		const [given] = await svc.doneView();
+		const asks = (menu: ReturnType<typeof svc.menu>) => menu.layout.flatMap((group) => group.actions).find((action) => action.id === "wontDo")?.asks;
+		expect(asks(svc.menu((await svc.dayView(T)).list[0], "day", screen))).toBe(true);
+		expect(asks(svc.menu(given, "done", screen))).toBe(false);
+		await svc.pickStatus([given.key], "wontDo");
+		expect(store.text).toContain("## Inbox\n\n- [ ] B\n");
+	});
+});
+
 describe("the description over a folded card's menu", () => {
 	const screenOf = async (svc: TaskServiceImpl) => ({ today: T, day: T, offer: await svc.sectionOffer(T) });
 	/** Max, 11-17: a folded card shows its next step, so the description by its menu is the step's, never the whole task's. */

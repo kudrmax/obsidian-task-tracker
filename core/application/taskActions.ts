@@ -124,6 +124,9 @@ export interface ActionSpec {
 
 const shown = (offered: boolean): Offer => (offered ? "shown" : "hidden");
 const one = (ctx: MenuContext): boolean => ctx.of.kind === "task";
+
+/** Won't do asks before it gives a task up; on one given up already it opens it again (`ops.pickStatus`), which needs no asking. */
+const asksToGiveUp = (ctx: MenuContext): boolean => one(ctx) && !ctx.statusTasks.every((item) => item.status === "cancelled");
 const always = (): Offer => "shown";
 
 const COLUMNS: ReadonlySet<MenuFrom> = new Set<MenuFrom>(["day", "soon", "soonFar", "soonNear", "inbox", "backlog"]);
@@ -175,7 +178,7 @@ export const TASK_ACTIONS = {
 		name: "Won't do",
 		writes: "shown",
 		places: {
-			taskMenu: { group: "statuses", order: 2, offer: always, asks: one },
+			taskMenu: { group: "statuses", order: 2, offer: always, asks: asksToGiveUp },
 			bulkMenu: { group: "statuses", order: 2, offer: always },
 			field: { absent: NOT_WRITTEN },
 			fullScreen: { absent: IN_THE_MENU },

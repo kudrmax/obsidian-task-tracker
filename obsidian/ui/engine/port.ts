@@ -857,6 +857,8 @@ export interface EntryPort {
 	newTaskPlace(dayOffset: number, shown: readonly ListId[]): Destination | null;
 	/** The end of `list` (the day's of `dayOffset`), in its last section, at the top level: where a double click on its free room opens a new task's field; null for a list no task is typed into (Done). */
 	listEnd(list: ShownList, dayOffset: number): Destination | null;
+	/** Where a new task's field open at `at` goes on as the screen turns to its lists (a done project comes back with the task just written, #179); null where it stays. */
+	typedOnAt(at: Destination): Destination | null;
 	/** Where a double click on the free room above section `section`'s header opens a new task's field: the end of the part drawn above it, above the first the list's tasks outside any section; null where none opens. */
 	aboveSection(list: ShownList, dayOffset: number, section: string): Destination | null;
 	/** Where Add subtask opens the field of a new last subtask of `id` opened `from` there: in its list under its last subtask, a level deeper (F124); a calendar task's in its menu's stack (F108). */

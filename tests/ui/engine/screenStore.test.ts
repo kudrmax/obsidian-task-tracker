@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { funnelPlaceShowing } from "../../../core/application/contracts";
 import { viewLayout } from "../../../core/application/viewLayout";
-import { mockFile } from "../../../obsidian/stand/mockData";
+import { mockFile, type MockTask } from "../../../obsidian/stand/mockData";
 import { WHOLE } from "../../../obsidian/ui/engine/layout/columns";
 
 const columnsOf = WHOLE.columnsOf.bind(WHOLE);
@@ -26,6 +26,31 @@ const titles = (store: ScreenStore, list: "inbox" | "soon" | "day") =>
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("the screen's store", () => {
+	it("goes on typing in Inbox when a done project comes back with the task just written (#179), Undo free once the field closes", async () => {
+		const file = mockFile(NOW);
+		const leaf = file.projects.findIndex((project, i) => !project.folder && (file.projects[i + 1]?.depth ?? 0) <= project.depth);
+		const { name } = file.projects[leaf];
+		const strip = (tasks: MockTask[]): void => tasks.forEach((task) => ((task.projects = task.projects?.filter((project) => project !== name)), strip(task.children)));
+		for (const list of [file.inbox, file.backlog, file.soon, file.soonFar ?? [], file.now, file.done]) for (const section of list) strip(section.tasks);
+		file.done[0].tasks[0].projects = [name];
+		const source = await standPort(NOW, file);
+		const store = createScreenStore(source.port);
+		store.getState().pickNode(`project:${name}`);
+		await settled();
+		expect(store.getState().view.layout.swipe).toBe("none");
+		store.getState().plusTap(["projects"]);
+		expect(store.getState().entry?.at.list).toBe("projects");
+		store.getState().commitEntry("Новая в проекте", true);
+		await settled(5);
+		expect(source.fileText()).toContain(`Новая в проекте 🗂️ ${name}`);
+		expect(store.getState().view.layout.swipe).toBe("pages");
+		expect([store.getState().entry?.at.list, store.getState().stop]).toEqual(["inbox", "inbox"]);
+		store.getState().openEntry(null);
+		store.getState().undo();
+		await settled(5);
+		expect(source.fileText()).not.toContain("Новая в проекте");
+	});
+
 	it("opens at the wheel's place it was left at (#165), a visit to Done from the search not kept", async () => {
 		const { port, store } = await screen();
 		store.getState().setStop("inbox");
