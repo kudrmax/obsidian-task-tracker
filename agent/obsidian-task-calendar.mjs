@@ -8731,6 +8731,36 @@ function optionValue(option, saved, settings) {
   return option.choices(settings).some((choice) => choice.value === saved) ? saved : null;
 }
 
+// core/application/typedText.ts
+var bare = (text) => text.replace(/️/gu, "");
+var STATUS_RE = /^\s*\[.\]\s/u;
+var CHECKBOX_RE = /^\s*(?:[-*+]\s+)?\[.\](?:\s|$)/u;
+function typedStructure(text, settings, as) {
+  if (as === "description") return text.split(/\r\n|[\r\n\p{Zl}\p{Zp}]/u).some((line) => CHECKBOX_RE.test(line)) ? "checkbox" : null;
+  if (STATUS_RE.test(text)) return "status";
+  const words = bare(text);
+  const has2 = (marker) => marker.trim() !== "" && words.includes(bare(marker.trim()));
+  if (has2(PROJECT_MARKER)) return "project";
+  if (settings.labelTag.trim() !== "" && words.toLowerCase().includes(`#${settings.labelTag.trim().toLowerCase()}/`)) return "label";
+  if (has2(settings.dueDateMarker)) return "date";
+  if ([settings.slotMarker, settings.alarmSlotMarker, settings.liveSlotMarker, settings.silentSlotMarker].some(has2)) return "time";
+  if (has2(settings.repeatMarker)) return "repeat";
+  if (has2(settings.collapsedMarker)) return "fold";
+  if (has2(settings.decideLaterMarker)) return "decideLater";
+  return null;
+}
+function withoutStructure(text, settings) {
+  if (typedStructure(text, settings, "title") === null) return text;
+  const markers = [PROJECT_MARKER, settings.dueDateMarker, settings.slotMarker, settings.alarmSlotMarker, settings.liveSlotMarker, settings.silentSlotMarker, settings.repeatMarker, settings.collapsedMarker, settings.decideLaterMarker];
+  const marks = markers.map((marker) => bare(marker.trim())).filter((marker) => marker !== "");
+  const tag = settings.labelTag.trim();
+  const labels = tag === "" ? [] : [`#${escaped(tag)}/\\S*`];
+  const words = bare(text).replace(new RegExp([...marks.map(escaped), ...labels].join("|"), "giu"), " ");
+  const plain2 = words.replace(/\s+/gu, " ").replace(/^(?:\s*\[.\]\s)+/u, "").trim();
+  return plain2 === text ? plain2 : withoutStructure(plain2, settings);
+}
+var escaped = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+
 // core/application/assistant/answerWrites.ts
 var KEPT_WORDS = {
   removed: "The task was deleted meanwhile.",
@@ -8777,13 +8807,13 @@ async function splitDone(action, splits, tasks) {
   for (const split3 of splits) {
     const { added, why, error } = await subtasksAdded(split3, tasks);
     if (error !== null) errors.push(`${split3.title}: ${error}`);
-    const head = `- **${escaped(split3.title)}**`;
+    const head = `- **${escaped2(split3.title)}**`;
     if (added === 0) {
       kept.push(`${head} ${SPLIT_KEPT[why ?? "failed"]}`);
       continue;
     }
     const part2 = why === null ? "" : ` ${PART_ADDED.replace("{added}", String(added)).replace("{all}", String(split3.subtasks.length)).replace("{why}", SPLIT_KEPT[why])}`;
-    lines.push(`${head}${part2}`, ...split3.subtasks.slice(0, added).map((sub) => `  - ${escaped(sub)}`));
+    lines.push(`${head}${part2}`, ...split3.subtasks.slice(0, added).map((sub) => `  - ${escaped2(sub)}`));
   }
   const note = [...lines.length > 0 ? [ADDED, "", ...lines] : [], ...kept.length > 0 ? [...lines.length > 0 ? [""] : [], NOT_ADDED, "", ...kept] : []];
   return { kind: "note", title: action.title, note: note.join("\n"), detail: errors.length > 0 ? errors.join("\n") : null };
@@ -8805,11 +8835,11 @@ async function subtasksAdded(split3, tasks) {
   }
 }
 function item(rewrite, why) {
-  const under = `~~${escaped(rewrite.from)}~~${why ? ` ${why}` : ""}`;
-  return `- **${escaped(rewrite.to)}**  
+  const under = `~~${escaped2(rewrite.from)}~~${why ? ` ${why}` : ""}`;
+  return `- **${escaped2(rewrite.to)}**  
   ${under}`;
 }
-function escaped(text) {
+function escaped2(text) {
   return text.replace(/[\\`*_~[\]()<>#|!]/g, (mark) => `\\${mark}`);
 }
 
@@ -8967,7 +8997,7 @@ var AssistantServiceImpl = class {
     }
     const listed2 = await this.tasks.listed();
     const tasks = new TaskLookup(listed2);
-    const result = action.read(reply.answer, { input: prepared.question.input, refs: prepared.refs }, tasks);
+    const result = this.plain(action.read(reply.answer, { input: prepared.question.input, refs: prepared.refs }, tasks));
     if (result.kind !== "failed" && run2?.stop.stopped) return this.finished(prepared, stoppedReply(run2.stop.stopped), null);
     if (result.kind === "task") {
       run2?.marking();
@@ -8998,6 +9028,24 @@ var AssistantServiceImpl = class {
     if (result.why === "none") return { kind: "failed", title: action.title, words: action.noneWords ?? failureWords(profile, "badAnswer", this.assistant().timeoutSeconds), detail: `the answer names no task; ${answer2}` };
     if (result.why === "gone") return failed(action, goneWords(profile), `the task named is closed or gone; ${answer2}`);
     return failed(action, failureWords(profile, "badAnswer", this.assistant().timeoutSeconds), `the answer names no task sent; ${answer2}`);
+  }
+  /** The titles an answer writes, their words alone (`withoutStructure`): one that says nothing more, or nothing new, is left out, and none left is a bad answer. */
+  plain(result) {
+    const words = (text) => withoutStructure(text, this.settings.get());
+    const bad = { kind: "failed", why: "badAnswer" };
+    if (result.kind === "step") {
+      const text = words(result.text);
+      return text === "" ? bad : { ...result, text };
+    }
+    if (result.kind === "rewrites") {
+      const rewrites = result.rewrites.map((rewrite) => ({ ...rewrite, to: words(rewrite.to) })).filter(({ from, to }) => to !== "" && to !== from);
+      return rewrites.length === 0 ? bad : { ...result, rewrites };
+    }
+    if (result.kind === "splits") {
+      const splits = result.splits.map((split3) => ({ ...split3, subtasks: split3.subtasks.map(words).filter((text) => text !== "") })).filter(({ subtasks }) => subtasks.length > 0);
+      return splits.length === 0 ? bad : { ...result, splits };
+    }
+    return result;
   }
   /**
    * A `task` answer: the action's options do their part on the card it is drawn on, all their writes one step to take back,
@@ -9196,25 +9244,6 @@ function withMap(maps, key, map) {
 function withKey(map, key, value) {
   const { [key]: _old, ...rest } = map;
   return value === null || value.trim() === "" ? rest : { ...rest, [key]: value };
-}
-
-// core/application/typedText.ts
-var bare = (text) => text.replace(/️/gu, "");
-var STATUS_RE = /^\s*\[.\]\s/u;
-var CHECKBOX_RE = /^\s*(?:[-*+]\s+)?\[.\](?:\s|$)/u;
-function typedStructure(text, settings, as) {
-  if (as === "description") return text.split(/\r\n|[\r\n\p{Zl}\p{Zp}]/u).some((line) => CHECKBOX_RE.test(line)) ? "checkbox" : null;
-  if (STATUS_RE.test(text)) return "status";
-  const words = bare(text);
-  const has2 = (marker) => marker.trim() !== "" && words.includes(bare(marker.trim()));
-  if (has2(PROJECT_MARKER)) return "project";
-  if (settings.labelTag.trim() !== "" && words.toLowerCase().includes(`#${settings.labelTag.trim().toLowerCase()}/`)) return "label";
-  if (has2(settings.dueDateMarker)) return "date";
-  if ([settings.slotMarker, settings.alarmSlotMarker, settings.liveSlotMarker, settings.silentSlotMarker].some(has2)) return "time";
-  if (has2(settings.repeatMarker)) return "repeat";
-  if (has2(settings.collapsedMarker)) return "fold";
-  if (has2(settings.decideLaterMarker)) return "decideLater";
-  return null;
 }
 
 // core/application/discussInClaude.ts
@@ -10878,7 +10907,7 @@ var SyncConflicts = class {
     const based = new Set(bc.values());
     for (const copy of c) {
       if (based.has(copy)) continue;
-      const now = cn.get(copy) ?? null;
+      const now = sameTask2(copy, cn.get(copy) ?? null);
       if (now !== null && (now.whole === copy.whole || now.name === copy.name && now.aspects.status === copy.aspects.status)) continue;
       changes.push(this.change(now === null ? "apply" : "ask", null, copy, now));
     }
@@ -10992,6 +11021,16 @@ function kinship(a, b) {
 function closer(to, fromBase, fromCopy) {
   if (fromBase === null || fromCopy === null) return fromBase ?? fromCopy;
   return kinship(to, fromCopy) > kinship(to, fromBase) ? fromCopy : fromBase;
+}
+function sameTask2(copy, now) {
+  if (now === null || now.name === copy.name) return now;
+  const [a, b] = [copy.name.toLowerCase(), now.name.toLowerCase()];
+  if (a.startsWith(b) || b.startsWith(a)) return now;
+  const words = new Set(wordsOf(a));
+  return wordsOf(b).some((word) => words.has(word)) ? now : null;
+}
+function wordsOf(title) {
+  return title.split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2);
 }
 function has(now, was, copy) {
   return ASPECTS.every((k) => was.aspects[k] === copy.aspects[k] || now.aspects[k] === copy.aspects[k]);

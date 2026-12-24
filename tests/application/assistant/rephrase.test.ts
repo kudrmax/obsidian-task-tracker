@@ -150,4 +150,18 @@ describe("Rephrase (issue #84)", () => {
 		expect(result.kind === "note" && result.note).toContain("Its title has a link");
 		expect(r.store.text).toBe(before);
 	});
+
+	it.each(["rephrase", "split", "aiFirstStep"])("%s writes the answer's words alone: a marker or a label in them changes no field of the task", async (action) => {
+		const r = rig();
+		const target = await on(r, "task", "Pay rent");
+		const outcome = r.assistant.press(action, target);
+		await settle();
+		const title = "[x] Оплатить аренду 📅 2026-12-01 #label/Good_fun 🗂️ Job";
+		r.transport.answer(action === "aiFirstStep" ? { step: title } : { tasks: [action === "split" ? { ref: refOf(r, "Pay rent"), subtasks: [title, "📌"] } : { ref: refOf(r, "Pay rent"), title }] });
+		await outcome;
+		const written = await task(r, "Оплатить аренду 2026-12-01 Job");
+		expect(written).toMatchObject({ status: "todo", labels: [], dueDate: null });
+		expect(r.store.text!.split("\n").filter((line) => line.includes("📌")).length).toBe(0);
+		expect(r.store.text).toContain("🗂️ Home");
+	});
 });
