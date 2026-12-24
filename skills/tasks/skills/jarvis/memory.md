@@ -168,8 +168,10 @@ goes to the archive. A line he deleted is not written back.
 ## log/YYYY-MM-DD.md: what was said, offered and answered
 
 One file per day, named by the plugin's day (`date` of `today`, so a talk at 1 a.m. lands in the evening's file). Each
-record is appended under a heading with the time of `now`; the file is never overwritten and a record is never edited
-later:
+record is appended under a heading with the time on the clock at the moment of writing, read in the very command that
+appends it (`printf '\n## %s\n%s\n' "$(date +%H:%M)" "<the lines>" >> Jarvis/log/<day>.md`), never the opening read's
+`now` carried through a long talk and never a time put by eye: a guessed time makes the log lie about when things were
+said. The file is never overwritten and a record is never edited later:
 
 ```markdown
 ## 19:32

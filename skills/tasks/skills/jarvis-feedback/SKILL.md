@@ -20,7 +20,9 @@ the next round of changes.
    paragraph, no change to tasks, memory or skills because of the remark. If the remark is also a request («и перенеси обратно»), the record comes first; the
    request is then handled as any request would be.
 2. **Append one record** to `Jarvis/feedback.md` in the vault (create the file, and the folder, when missing; append,
-   never overwrite or reorder; earlier records stay as they are).
+   never overwrite or reorder; earlier records stay as they are). A record is like a task: it leaves the file once its
+   fix is released and installed, and whoever fixed it takes it out (`writing-tasks-skills`); this skill never removes
+   one, so the file holds only what is not dealt with yet.
 3. **Answer in one line**: «Записал.» and, when you had to guess what he meant, the guess in a few words so he can
    correct it («Записал: ответ про метро слишком длинный», «Записал как похвалу: что сам заметил день рождения»). Then carry on with the dialog where it was.
 
