@@ -1,4 +1,4 @@
-import { autoUpdate, flip, FloatingPortal, hide, type Middleware, type MiddlewareState, offset, type Placement, shift, useFloating } from "@floating-ui/react";
+import { autoUpdate, detectOverflow, flip, FloatingPortal, hide, type Middleware, type MiddlewareState, offset, type Placement, shift, useFloating } from "@floating-ui/react";
 import { type CSSProperties, createContext, type MouseEvent as ReactMouseEvent, type MutableRefObject, type ReactNode, type RefObject, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DESIGN, PROPERTY } from "../../shared/design";
 import type { ListId, MenuFrom } from "../port";
@@ -258,19 +258,26 @@ function blockIn(safe: MutableRefObject<HTMLElement | null>, panel: MutableRefOb
 			const at = rects.reference.x < room.left ? room.left + DESIGN.wholeMargin : rects.reference.x;
 			const shows = Math.max(0, (end > room.right ? room.right - DESIGN.wholeMargin : end) - at);
 			const copyWidth = keepWidth ? shows : Math.max(copy.width, shows);
-			const copyHeight = Math.max(copy.height, rects.reference.height);
 			const start = (at: number, size: number, grown: number, from: number, to: number) => Math.max(Math.min(at, from + DESIGN.wholeMargin), Math.min(at, Math.max(at + size, to - DESIGN.wholeMargin) - grown));
 			const panelWidth = panelEl ? (await platform.getDimensions(panelEl)).width : 0;
 			const x = start(at, shows, copyWidth, room.left, room.right);
-			const over = start(rects.reference.y, rects.reference.height, copyHeight, room.top, room.bottom);
 			const groups = panelEl ? [...panelEl.children] : [];
 			const page = (await Promise.all(groups.map(async (group) => (await platform.getDimensions(group)).height))).reduce((a, b) => a + b, 0);
+			/** Down, the pressed thing's part its scroller shows (the design's «Полная карточка»), no less than a card: a calendar block taller than its room gives its copy only what shows, and no more than leaves the panel its first group. */
+			const { top: above, bottom: below } = await detectOverflow(state, { elementContext: "reference" });
+			const { y: top, height } = rects.reference;
+			const least = Math.min(height, DESIGN.cardHeight);
+			const shownFrom = Math.min(top + Math.max(0, above), top + height - least);
+			const first = groups[0] ? (await platform.getDimensions(groups[0])).height + DESIGN.menuGap : 0;
+			const tall = Math.max(least, Math.min(top + height - Math.max(0, below) - shownFrom, room.bottom - room.top - 2 * DESIGN.wholeMargin - first));
+			const copyHeight = Math.max(copy.height, tall);
+			const over = start(shownFrom, tall, copyHeight, room.top, room.bottom);
 			const y = groups.length === 0 && held.current !== null ? held.current : blockTop(over, copyHeight, page, DESIGN.menuGap, room, DESIGN.wholeMargin);
 			if (groups.length > 0) held.current = y;
 			const panelRoom = Math.max(0, room.bottom - DESIGN.wholeMargin - (y + copyHeight + DESIGN.menuGap));
 			/** The panel keeps to the window's gap at the right; under a copy as wide as it or wider (a task's notes in it), it stands on the copy's left edge. */
 			const panelShift = copyWidth >= panelWidth - 0.5 ? 0 : Math.min(0, room.right - DESIGN.menuGap - (x + panelWidth));
-			const data: BlockPlace = { y, lift: rects.reference.y - y, coverWidth: shows, coverHeight: rects.reference.height, panelShift, panelRoom, panelHeight: Math.min(panelRoom, page), groups: groups.length };
+			const data: BlockPlace = { y, lift: shownFrom - y, coverWidth: shows, coverHeight: tall, panelShift, panelRoom, panelHeight: Math.min(panelRoom, page), groups: groups.length };
 			return { x, y, data };
 		},
 	};

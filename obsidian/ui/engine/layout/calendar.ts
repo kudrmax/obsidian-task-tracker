@@ -143,8 +143,17 @@ export function layEvents(events: readonly EventSpan[], scale: TimeScale): Event
 	return boxes;
 }
 
-/** Each task card's box, in the order given (ties in that order): the stack of the design's «Задачи на таймлайне». */
-export function layTasks(tasks: readonly TaskSpan[], events: readonly EventBox[], scale: TimeScale, card: CardMeasure = CARD): TaskBox[] {
+/** How many overlay insets in a card may stand in items `width` wide and keep its least width. */
+export function deepestLevel(width: number): number {
+	return Math.max(0, Math.floor((width - DESIGN.itemInset - LAYOUT.cardLeastWidth) / LAYOUT.overlayInset));
+}
+
+/**
+ * Each task card's box, in the order given (ties in that order): the stack of the design's «Задачи на таймлайне». However
+ * many things a card lies over, it goes no further in than `deepest` insets (`deepestLevel`), so a narrow calendar's
+ * crowded day keeps its titles (#153).
+ */
+export function layTasks(tasks: readonly TaskSpan[], events: readonly EventBox[], scale: TimeScale, card: CardMeasure = CARD, deepest = Infinity): TaskBox[] {
 	const order = tasks.map((task, index) => ({ task, index })).sort((a, b) => a.task.start - b.task.start || a.index - b.index);
 	const boxes: { -readonly [K in keyof TaskBox]: TaskBox[K] }[] = new Array(tasks.length);
 	const bodies: { readonly top: number; readonly bottom: number; readonly left: number }[] = [];
@@ -161,7 +170,8 @@ export function layTasks(tasks: readonly TaskSpan[], events: readonly EventBox[]
 		const parent = bodies.filter((b) => top < b.bottom && top + card.height > b.top).pop();
 		const under = events.filter((e) => top < e.top + e.height && top + height > e.top);
 		const eventLeft = under.length > 0 ? overlayLeft(Math.max(...under.map((e) => e.level)) + 1) : DESIGN.itemInset;
-		const left = Math.max(parent ? parent.left + LAYOUT.overlayInset : DESIGN.itemInset, eventLeft);
+		const furthest = Math.max(DESIGN.itemInset, deepest * LAYOUT.overlayInset);
+		const left = Math.min(furthest, Math.max(parent ? parent.left + LAYOUT.overlayInset : DESIGN.itemInset, eventLeft));
 		if (height > card.height) bodies.push({ top: top + card.height, bottom: top + height, left });
 		const stacked = top - natural > STACK_SLACK;
 		if (stacked && previous) previous.stacked = true;
@@ -169,6 +179,32 @@ export function layTasks(tasks: readonly TaskSpan[], events: readonly EventBox[]
 		previous = boxes[index] = { top, height, left, stacked, shortLength, rank };
 	}
 	return boxes;
+}
+
+/** A stretch of an event's title room, down from the room's top. */
+export interface Stretch {
+	readonly from: number;
+	readonly to: number;
+}
+
+/**
+ * Where a card lying on an event leaves only a sliver of its title in sight, no wider than an overlay inset (#159): the
+ * title, holding to the calendar's top as it scrolls, doesn't show there. A card further in leaves the title readable, and
+ * it shows beside the card as ever. Down from the title room's top, in order, apart.
+ */
+export function titleHiddenBy(event: EventBox, cards: readonly TaskBox[]): Stretch[] {
+	const top = event.top + event.blockTop;
+	const text = event.left + event.lanesAfter * DESIGN.eventLane + DESIGN.eventBar + DESIGN.eventTitleSide;
+	const hidden: { from: number; to: number }[] = [];
+	const over = cards.filter((card) => card.left - text <= LAYOUT.overlayInset && card.top + card.height > top && card.top < top + event.labelRoom).sort((a, b) => a.top - b.top);
+	for (const card of over) {
+		const from = Math.max(0, card.top - top);
+		const to = card.top + card.height - top;
+		const last = hidden[hidden.length - 1];
+		if (last && from <= last.to) last.to = Math.max(last.to, to);
+		else hidden.push({ from, to });
+	}
+	return hidden;
 }
 
 /** A card lying on another, in that card's own box: where the shade it casts on it is drawn (Decision 60). */

@@ -118,7 +118,7 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 	private moreGroup(el: HTMLElement): void {
 		new Setting(el).setName("More").setHeading();
 		this.pageRow(el, "Calendars", "Which calendars show, the Google account, the work calendar from the iPhone.", (page, redraw) => this.calendarsPage(page, redraw));
-		this.pageRow(el, "Day and timeline", "When a day starts, the hour a day opens at, long press, zoom levels, the trackpad.", (page) => this.dayPage(page));
+		this.pageRow(el, "Day and timeline", "When a day starts, the hour a day opens at, zoom levels, the trackpad.", (page) => this.dayPage(page));
 		this.pageRow(el, "Tasks file", this.settings.tasksFile, (page, redraw) => this.tasksFilePage(page, redraw));
 		this.pageRow(el, "Assistant", "The model the assistant asks, how long it waits, each button's prompt.", (page, redraw) => void new AssistantSettingsPage(this.deps.assistant, redraw).build(page));
 	}
