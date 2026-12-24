@@ -1,7 +1,7 @@
 import type { DayBoundary } from "../domain/DayBoundary";
 import { addDays } from "../domain/LocalDate";
 import type { LocalDate } from "../domain/Task";
-import type { CalendarChoice, ChosenDay } from "./calendarChoice";
+import { type CalendarChoice, type ChosenDay, touchesSpan } from "./calendarChoice";
 import type { CalendarEvent } from "./contracts";
 
 function localTime(date: LocalDate, plusDays: number, hour: number): Date {
@@ -33,13 +33,7 @@ class DayWindow {
 	}
 
 	shows(e: CalendarEvent): boolean {
-		return e.allDay ? this.touches(e, this.dateStart, this.dateEnd) : this.touches(e, this.timedStart, this.timedEnd);
-	}
-
-	private touches(e: CalendarEvent, start: Date, end: Date): boolean {
-		const overlaps = e.start < end && e.end > start;
-		const startsInside = e.start >= start && e.start < end;
-		return overlaps || (e.allDay && startsInside);
+		return e.allDay ? touchesSpan(e, this.dateStart, this.dateEnd) : touchesSpan(e, this.timedStart, this.timedEnd);
 	}
 }
 
