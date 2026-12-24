@@ -99,8 +99,10 @@ export function entrySlice(kit: Kit<EntryPort & MenuPort & Pick<ScreenRules, "pl
 	let naming: Promise<void> | null = null;
 	/** Whether the field's bar offers `id` now (the port's answer): Tab, Shift+Tab and ⌥Tab obey the same buttons. */
 	const offers = (id: FieldActionId): boolean => !!get().bar?.bar.some((group) => group.actions.some((action) => action.id === id && !action.disabled));
-	/** The card `id` takes the focus back, as a menu closing gives it back (Decision 58). */
-	const focusOn = (id: string) => set({ focusCard: { id, seq: (get().focusCard?.seq ?? 0) + 1 } });
+	/** The card a rename ended on by a key takes the focus back, as a menu closing gives it back (Decision 58); not one of a menu's stack or of the full screen, whose card lies under it. */
+	const focusBack = ({ renaming, stack, full }: EntryField) => {
+		if (renaming && !stack && !full) set({ focusCard: { id: renaming, seq: (get().focusCard?.seq ?? 0) + 1 } });
+	};
 	return {
 		entry: null,
 		draft: NO_DRAFT,
@@ -124,7 +126,7 @@ export function entrySlice(kit: Kit<EntryPort & MenuPort & Pick<ScreenRules, "pl
 			if (layerOf(layers, "panel")) return set(shutting("panel"));
 			if (!entry) return;
 			get().commitEntry(entryText, false);
-			if (entry.renaming && !entry.stack) focusOn(entry.renaming);
+			focusBack(entry);
 		},
 		typeEntry(entryText) {
 			if (get().entryText !== entryText) set({ entryText });
@@ -146,7 +148,8 @@ export function entrySlice(kit: Kit<EntryPort & MenuPort & Pick<ScreenRules, "pl
 			if (back) return;
 			const made = port.newProject(name).then((project) => {
 				const { entry, draft } = get();
-				if (project !== null && entry && !draft.projects.includes(project)) set({ draft: { ...draft, projects: [...draft.projects, project] } });
+				const chosen = draft.projects ?? [];
+				if (project !== null && entry && !chosen.includes(project)) set({ draft: { ...draft, projects: [...chosen, project] } });
 			});
 			naming = made;
 			void made.finally(() => {
@@ -220,9 +223,11 @@ export function entrySlice(kit: Kit<EntryPort & MenuPort & Pick<ScreenRules, "pl
 				...(face ? { shown: { ...shown, cards: { ...shown.cards, [face.id]: face } } } : {}),
 				/** A field in a menu's stack ends with the menu. */
 				...(entry.stack && !done.next ? shutting("menu") : {}),
+				/** The full screen's field goes without a blur, so its typing ends here: the bottom row and Escape are back. */
+				...(entry.full && !done.next ? { fullTyping: false } : {}),
 			});
 			if (done.write) write(done.write);
-			if (next && entry.renaming && !entry.stack && !done.next) focusOn(entry.renaming);
+			if (next && !done.next) focusBack(entry);
 		},
 		entryRepeatTap(change) {
 			const { layers, draft } = get();

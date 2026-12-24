@@ -13,7 +13,11 @@ import { menuButton, menuNow } from "../lib/menu.mjs";
 export default {
 	name: "e28-full-screen",
 	features: ["Step 7 C: the full-screen task (F239–F249)"],
+<<<<<<< HEAD
 	cases: ["tree and circles", "levels and close", "done and moved", "a done subtask's menu", "plus", "notes in the copy", "keys"],
+=======
+	cases: ["tree and circles", "levels and close", "done and moved", "plus", "notes in the copy", "keys", "typing ends"],
+>>>>>>> origin/master
 	async run(t, item) {
 		const tap = (p) => (t.platform === "phone" ? t.input.tap(p.x, p.y) : t.input.click(p.x, p.y));
 		const key = async (k, code = k, vk = 0) => {
@@ -135,6 +139,35 @@ export default {
 			await t.sleep(600);
 			t.expect(!(await t.file()).includes("Спланировать отпуск"), "the menu over the sheet takes the keys: Enter confirms Delete");
 			t.expect((await sheet()) === null, "the task gone, the sheet closes");
+		}
+		if (item === "typing ends") {
+			/** A field ended by a key goes without a blur: the bottom row comes back, the focus stays on the sheet, Escape closes it. */
+			if (t.platform !== "desktop") return;
+			const now = () => t.cdp.eval(`({ field: !!document.querySelector(".tc-full .tc-entry"), typing: !!document.querySelector(".tc-full.is-typing"), under: !!document.activeElement?.closest(".task-calendar .tc-card, .tc-drag-source") && !document.activeElement.closest(".tc-full") })`);
+			const ended = (state) => !state.field && !state.typing && !state.under;
+			const enter = async () => {
+				await t.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+				await t.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+				await t.sleep(500);
+			};
+			for (const by of ["Enter", "Escape"]) {
+				await pressAt(".tc-full .tc-more-open");
+				await press("Rename");
+				t.expect((await now()).field, "Rename makes the title a field");
+				await t.cdp.send("Input.insertText", { text: "!" });
+				if (by === "Enter") await enter();
+				else await key("Escape", "Escape", 27);
+				await t.sleep(500);
+				const state = await now();
+				t.expect(ended(state), `${by} ends the typing: ${JSON.stringify(state)}`);
+			}
+			await pressAt(".tc-full button.tc-plus");
+			await enter();
+			const blank = await now();
+			t.expect(ended(blank), `Enter on a blank new subtask ends the typing: ${JSON.stringify(blank)}`);
+			await key("Escape", "Escape", 27);
+			await t.sleep(400);
+			t.expect((await sheet()) === null, "Escape then closes the screen");
 		}
 		if (item === "plus") {
 			await pressAt(".tc-full button.tc-plus");
