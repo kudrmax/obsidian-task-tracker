@@ -592,7 +592,8 @@ function intoNewGroup(doc: TaskDocument, entry: TaskEntry, list: GroupedList, na
  * The quick-entry field switched to a section, at `before` in `group` of the column, or at its end (empty sections spec §4):
  * the tasks the column shows from `before` to the group's end go into `#### name`, written right after the group; those it
  * hides stay. A blank name, the No section name, the group's own name or a past day changes nothing; a name the list has
- * takes the tasks to the end of that section. Another list's tasks (Now's on a later day) enter it first.
+ * takes the tasks to the end of that section. Another list's tasks (Now's on a later day) enter it first, but
+ * one on another day's time stays: a section holds none, and its time is not the new section's to take.
  */
 export function createSection(doc: TaskDocument, column: Column, group: GroupName, before: TaskEntry | null, name: string, groups: GroupSettings, today: LocalDate, boundary = DayBoundary.MIDNIGHT): TaskDocument {
 	const list = columnList(column, today, doc.daySoon());
@@ -611,7 +612,7 @@ export function createSection(doc: TaskDocument, column: Column, group: GroupNam
 	if (twin) split = split.mergeGroup(list, index + 1, split.groups(list).findIndex((g) => g.index > 0 && g.index !== index + 1 && g.name === trimmed), "end");
 	const date = column.kind === "day" ? column.date : null;
 	return below
-		.filter((e) => e.section !== list && !staysFar(doc, e, list, today, date))
+		.filter((e) => e.section !== list && e.task.slot === null && !staysFar(doc, e, list, today, date))
 		.reduce((current, entry) => {
 			const target = current.groups(list)[groupIndex(current, list, trimmed)].entries;
 			const first = own.length > 0 ? target[target.length - own.length] : null;

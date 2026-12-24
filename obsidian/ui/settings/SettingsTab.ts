@@ -185,7 +185,7 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 
 	private tasksFilePage(el: HTMLElement, redraw: () => void): void {
 		this.text(el, "File path", "Markdown file with the task sections.", this.settings.tasksFile, (path) => this.service.setTasksFile(path));
-		new Setting(el).setName("Section headings").setDesc("Heading text after ##. Each name is the column's name on the screen too.").setHeading();
+		new Setting(el).setName("Section headings").setDesc("Heading text after ##. Each name is the column's name on the screen too; the heading in the file is renamed with it.").setHeading();
 		for (const key of this.settings.sectionOrder) this.sectionName(el, key, "");
 		new Setting(el)
 			.setName("Split Soon")
@@ -363,7 +363,10 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		new Setting(el)
 			.setDesc("While a task is dragged, presets the list doesn’t have yet show under it as places to drop, in this order.")
 			.addButton((b) => b.setButtonText("Add preset").onClick(() => void this.redrawn(this.service.addPreset())));
-		this.text(el, "No section", "The heading over tasks outside any section, shown once a list has sections.", this.settings.ungrouped, (name) => this.service.setUngrouped(name));
+		new Setting(el)
+			.setName("No section")
+			.setDesc("The heading over tasks outside any section, shown once a list has sections. Its headings in the file are renamed with it.")
+			.addText((t) => this.committed(t, this.settings.ungrouped, (name) => void this.service.setUngrouped(name)));
 	}
 
 	/** A change that adds, drops or reorders rows: once written, the rows are drawn anew. */
@@ -487,23 +490,32 @@ export class TaskCalendarSettingsTab extends PluginSettingTab {
 		const row = new Setting(el).setName(SECTION_LABELS[key]).setDesc(desc);
 		const refusal = row.descEl.createDiv("mod-warning");
 		row.addText((t) => {
-			t.setValue(this.settings.sections[key]);
-			/** The name as last committed here: Enter commits, and leaving the field after it commits nothing again. */
-			let committed = t.getValue();
-			const commit = () => {
-				const name = t.getValue();
-				if (name === committed) return;
+			this.committed(t, this.settings.sections[key], (name) => {
 				const refused = this.service.refusedSectionName(key, name);
 				refusal.textContent = refused?.words ?? "";
-				if (refused) return void t.setValue((committed = this.settings.sections[key]));
-				committed = name;
+				if (refused) return this.settings.sections[key];
 				void this.service.setSection(key, name);
-			};
-			t.inputEl.addEventListener("input", () => (refusal.textContent = ""));
-			t.inputEl.addEventListener("change", commit);
-			t.inputEl.addEventListener("keydown", (event) => {
-				if (event.key === "Enter" && !event.isComposing) commit();
 			});
+			t.inputEl.addEventListener("input", () => (refusal.textContent = ""));
+		});
+	}
+
+	/**
+	 * A field whose text is written once typed (Enter or leaving it), never at each key: `commit` writes it, or answers the
+	 * text that comes back in its place. Leaving the field after Enter commits nothing again.
+	 */
+	private committed(t: TextComponent, value: string, commit: (text: string) => string | void): void {
+		t.setValue(value);
+		let last = value;
+		const done = () => {
+			const text = t.getValue();
+			if (text === last) return;
+			last = commit(text) ?? text;
+			if (last !== text) t.setValue(last);
+		};
+		t.inputEl.addEventListener("change", done);
+		t.inputEl.addEventListener("keydown", (event) => {
+			if (event.key === "Enter" && !event.isComposing) done();
 		});
 	}
 

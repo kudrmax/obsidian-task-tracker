@@ -56,6 +56,15 @@ export interface SoonPartHeadings {
 	renameSoonPart(from: string, to: string): Promise<void> | void;
 }
 
+/**
+ * The tasks file's headings renamed with their names in the settings, their tasks staying, no step of undo: a list's
+ * `## from` becomes `## to` (not when the file has a `## to`), and every heading over the tasks outside any section `#### to`.
+ */
+export interface ListHeadings {
+	renameList(from: string, to: string): Promise<void> | void;
+	renameUngrouped(to: string): Promise<void> | void;
+}
+
 /** The tasks file's tags of a label, renamed with the label in the settings: `#<tag>/from` becomes `#<tag>/to`, no step of undo. */
 export interface LabelTagRenames {
 	renameLabelTags(from: string, to: string): Promise<void> | void;

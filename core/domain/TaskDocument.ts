@@ -17,6 +17,8 @@ export interface SectionNamesOf {
 	readonly soonFar?: string;
 	/** The `###` heading of Soon's near part, where the tasks above both parts' headings belong too. */
 	readonly soonNear?: string;
+	/** The `###` headings of Soon's parts while Soon is whole: text of the file, which still keeps the sections above and below each apart. */
+	readonly partText?: readonly string[];
 	/** The heading of the tasks outside any section, when it is lower down; without it every `####` is a section. */
 	readonly ungrouped?: string;
 }
@@ -354,6 +356,36 @@ export class TaskDocument {
 			return this.withRows(this.splice(i, 1, [{ line: `### ${to}`, tag: this.rows[i].tag }]));
 		}
 		return this;
+	}
+
+	/**
+	 * The first `## from` written `## to`, keeping who the line is: a list renamed in the settings, its tasks staying under
+	 * it. This very document without such a heading, for the same name, or when the file has a `## to` already.
+	 */
+	renamedList(from: string, to: string): TaskDocument {
+		const named = (name: string) => this.lines.findIndex((line) => SECTION_HEADING_RE.exec(line)?.[1] === name);
+		const line = named(from);
+		if (line < 0 || named(to) >= 0) return this;
+		return this.withRows(this.splice(line, 1, [{ line: `## ${to}`, tag: this.rows[line].tag }]));
+	}
+
+	/** Every heading over the tasks outside any section written `#### to`: its name changed in the settings. */
+	renamedUngrouped(to: string): TaskDocument {
+		if (to === this.ungroupedName()) return this;
+		const headings = new Set([...this.blockLists.values()].flat().flatMap((block) => (block.name === null && block.headingLine !== null ? [block.headingLine] : [])));
+		if (headings.size === 0) return this;
+		return this.withRows(this.rows.map((row, i) => (headings.has(i) ? { line: `#### ${to}`, tag: row.tag } : row)));
+	}
+
+	/**
+	 * Whether two groups of a list lie in the same part of it: always, but in a whole Soon that keeps the part headings as
+	 * text, where a heading between the two parts them.
+	 */
+	samePart(section: SectionKey, a: number, b: number): boolean {
+		const parts = section === "soon" ? (this.names.partText ?? []) : [];
+		if (parts.length === 0 || a === b) return true;
+		const start = (index: number) => this.blockOf(section, index).start;
+		return !this.lines.slice(Math.min(start(a), start(b)), Math.max(start(a), start(b))).some((line) => parts.includes(PART_HEADING_RE.exec(line)?.[1] ?? ""));
 	}
 
 	/** Every tag of the label `from` written as `to`, in task lines and their notes alike. */

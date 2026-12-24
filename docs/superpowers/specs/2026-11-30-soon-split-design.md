@@ -209,7 +209,8 @@ The UI decides nothing; every list of columns, stops, stages, tiles and names be
 31. backend: Renaming a `##` list (Inbox, Now, Soon, Backlog, Done) stays as it was: the file is not touched, the old
     heading reads as no list (its tasks are off the screens until renamed back), the next read writes an empty
     `## <new name>` at the file's end, and tasks written meanwhile land there. Nothing moves between lists; it is a
-    separate defect for Max to decide, not this feature's.
+    separate defect for Max to decide, not this feature's. (Changed 2026-12-24: a `##` list's heading is renamed as a
+    part's is, unless the file has a heading of the new name; its name is trimmed, a blank one and `Projects` refused.)
 32. backend: Split Soon switched on over a Soon without part headings writes nothing at once; every Soon task reads as
     This week's, and the next write to the file puts both headings at Soon's end and moves the tasks under This week
     (`####` sections by name; an old `###` line stays as text). Switched off, nothing moves. Contract and door say so.

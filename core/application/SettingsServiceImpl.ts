@@ -3,7 +3,8 @@ import { LABEL_SWATCHES, type LabelColor, labelNameOf, usableLabelName, usableLa
 import { hexColor, type PresetColor } from "../domain/Color";
 import { CARD_GAPS, CARD_HEIGHTS, DEFAULT_SETTINGS, type GoogleSettings, type GroupSettings, LABEL_PAINTS, type LabelLevel, PRIORITY_COLORS, type SectionNames, type TaskCalendarSettings } from "../settings";
 import type { CountField, DayStartChoice, Marker, PriorityColor, SecretField, SectionNameRefusal, SettingsForm, SettingsService } from "./contracts";
-import type { LabelTagRenames, SettingsStore, SoonPartHeadings } from "./ports";
+import { PROJECTS_HEADING } from "../domain/ProjectTree";
+import type { LabelTagRenames, ListHeadings, SettingsStore, SoonPartHeadings } from "./ports";
 import { formatZoomLevels, parseZoomLevels } from "./timelineZoom";
 import { minutesToHHMM } from "../domain/LocalDate";
 
@@ -24,9 +25,15 @@ function sameName(name: string): string {
 	return name.trim().toLowerCase();
 }
 
+/** Soon's parts, whose headings are `###`; every other list's is `##`. */
+function isPart(key: keyof SectionNames): boolean {
+	return key === "soonFar" || key === "soonNear";
+}
+
 /** Why a list's name is refused, in the settings' words. */
 const NAME_WORDS = {
 	blank: "A list needs a name",
+	projects: "Projects already names the list of projects",
 	taken: (name: string) => `${name.trim()} already names a list`,
 } as const;
 
@@ -40,10 +47,10 @@ const DAY_START_CHOICES: readonly DayStartChoice[] = DAY_START_HOURS.map((hour) 
 
 /** The settings tab's commands over the settings store; see SettingsService. */
 export class SettingsServiceImpl implements SettingsService {
-	/** `file`: the tasks file, so a part or a label renamed keeps its tasks; none, the setting alone (a host that renames them itself). */
+	/** `file`: the tasks file, so a list, a part or a label renamed keeps its tasks; none, the setting alone (a host that renames them itself). */
 	constructor(
 		private readonly store: SettingsStore,
-		private readonly file: (SoonPartHeadings & LabelTagRenames) | null = null,
+		private readonly file: (SoonPartHeadings & ListHeadings & LabelTagRenames) | null = null,
 	) {}
 
 	form(): SettingsForm {
@@ -97,7 +104,8 @@ export class SettingsServiceImpl implements SettingsService {
 
 	refusedSectionName(key: keyof SectionNames, name: string): SectionNameRefusal | null {
 		const wanted = sameName(name);
-		if (wanted === "") return key === "soonFar" || key === "soonNear" ? { reason: "blank", by: null, words: NAME_WORDS.blank } : null;
+		if (wanted === "") return { reason: "blank", by: null, words: NAME_WORDS.blank };
+		if (!isPart(key) && wanted === sameName(PROJECTS_HEADING)) return { reason: "taken", by: null, words: NAME_WORDS.projects };
 		const sections = this.settings.sections;
 		const by = (Object.keys(sections) as (keyof SectionNames)[]).find((other) => other !== key && sameName(sections[other]) === wanted);
 		return by === undefined ? null : { reason: "taken", by, words: NAME_WORDS.taken(sections[by]) };
@@ -105,11 +113,10 @@ export class SettingsServiceImpl implements SettingsService {
 
 	async setSection(key: keyof SectionNames, name: string): Promise<void> {
 		if (this.refusedSectionName(key, name)) return;
-		if (key !== "soonFar" && key !== "soonNear") return this.store.update({ sections: { ...this.settings.sections, [key]: name } });
 		const from = this.settings.sections[key];
 		const to = name.trim();
-		if (to === "" || to === from) return;
-		const renamed = this.file?.renameSoonPart(from, to);
+		if (to === from) return;
+		const renamed = isPart(key) ? this.file?.renameSoonPart(from, to) : this.file?.renameList(from.trim(), to);
 		if (renamed) await renamed;
 		await this.store.update({ sections: { ...this.settings.sections, [key]: to } });
 	}
@@ -236,8 +243,12 @@ export class SettingsServiceImpl implements SettingsService {
 		return this.savePresets(moved(this.presets, from, to));
 	}
 
-	setUngrouped(name: string): Promise<void> {
-		return this.store.update(this.groups({ ungrouped: name.trim() || DEFAULT_SETTINGS.groups.ungrouped }));
+	async setUngrouped(name: string): Promise<void> {
+		const ungrouped = name.trim() || DEFAULT_SETTINGS.groups.ungrouped;
+		if (ungrouped === this.settings.groups.ungrouped) return;
+		const renamed = this.file?.renameUngrouped(ungrouped);
+		if (renamed) await renamed;
+		await this.store.update(this.groups({ ungrouped }));
 	}
 
 	setGoogleClientId(clientId: string): Promise<void> {
