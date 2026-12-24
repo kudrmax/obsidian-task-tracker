@@ -29,6 +29,7 @@ import {
 	setSlot,
 	setRepeat,
 	setStatus,
+	pickStatus,
 	snoozedSlot,
 	stop,
 	toggleDone,
@@ -948,5 +949,18 @@ describe("toggleDone", () => {
 		expect(toggleDone(d, a1, "2026-11-01").serialize()).toBe("## Now\n- [ ] A\n\t- [x] A1 ✅ 2026-11-01\n\t- [x] A2\n\t- [-] A3\n");
 		expect(toggleDone(d, a2, "2026-11-01").serialize()).toBe("## Now\n- [ ] A\n\t- [/] A1\n\t- [ ] A2\n\t- [-] A3\n");
 		expect(toggleDone(d, a3, "2026-11-01").serialize()).toBe("## Now\n- [ ] A\n\t- [/] A1\n\t- [x] A2\n\t- [ ] A3\n");
+	});
+});
+
+describe("pickStatus: Done picked again opens a done task (coordinator 2026-12-24, 1а)", () => {
+	it("a done task in Done goes back to the end of Inbox, open, without its done date", () => {
+		const d = parse("## Inbox\n- [ ] A\n## Done\n- [x] B ✅ 2026-12-20\n");
+		const out = pickStatus(d, d.tasks("done")[0], "done", "2026-12-24");
+		expect(out.serialize()).toBe("## Inbox\n- [ ] A\n- [ ] B\n## Done\n");
+	});
+	it("a done task outside Done opens in place; another status or an open task is set as before", () => {
+		const d = parse("## Now\n- [x] A ✅ 2026-12-20\n");
+		expect(pickStatus(d, d.tasks("now")[0], "done", "2026-12-24").serialize()).toBe("## Now\n- [ ] A\n");
+		expect(pickStatus(d, d.tasks("now")[0], "cancelled", "2026-12-24").serialize()).toBe(setStatus(d, d.tasks("now")[0], "cancelled", "2026-12-24").serialize());
 	});
 });

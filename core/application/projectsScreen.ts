@@ -201,7 +201,8 @@ export function projectsView(input: ProjectsInput): ProjectsView {
 		title: placed ? placed.node.name : selected === "none" ? PROJECTS_WORDS.none : selected === "done" ? PROJECTS_WORDS.done : PROJECTS_WORDS.all,
 		menu: placed ? projectMenu(refOfPlaced(placed, false), input.doc !== null && hasOwnTasks(input.doc, placed.node.name)) : null,
 		sections: parts,
-		newTask: selected === "done" || (placed !== null && (placed.node.folder || statusOf(placed.node.name) === "done")) ? null : inInbox(placed?.node.name ?? null),
+		/** A done project takes a new task too: written, it brings the project back from Done (docs/plugin/screen.md). */
+		newTask: selected === "done" || (placed !== null && placed.node.folder) ? null : inInbox(placed?.node.name ?? null),
 		emptyLabel: PROJECTS_WORDS.noTasks,
 		missing: input.doc === null,
 		reorders: input.doc !== null && nodeReorders(selected, statusOf),
@@ -482,7 +483,8 @@ function projectSections(input: ProjectsInput, doc: TaskDocument, placed: Placed
 	const whole = subprojectsOn(input.state) || placed.node.folder;
 	const branch = whole ? input.tree.all().filter((p) => p.path.length > top && p.path.slice(0, top).every((n, i) => projectKey(n) === projectKey(placed.path[i])) && (closed || statusOf(p.node.name) !== "done")) : [];
 	const write = (project: string) => (closed ? null : inInbox(project));
-	const own = projectPart(OWN, { ...placed, title: null }, [], 0, byStage(tasksNaming(input, doc, placed.node.name, closed)).map((e) => cardOf(input, e, placed.node.name)), write(placed.node.name));
+	/** A done project's own part takes the plus as a live one's does: the new task brings the project back (a history's takes none). */
+	const own = projectPart(OWN, { ...placed, title: null }, [], 0, byStage(tasksNaming(input, doc, placed.node.name, closed)).map((e) => cardOf(input, e, placed.node.name)), history ? null : inInbox(placed.node.name));
 	const subs = branch.map((p) => projectPart(`project:${p.node.name}`, p, p.path.slice(top), p.path.length - top, byStage(tasksNaming(input, doc, p.node.name, closed)).map((e) => cardOf(input, e, p.node.name)), write(p.node.name)));
 	return shown([own, ...subs], !closed);
 }

@@ -82,7 +82,7 @@ const KEEPS: Readonly<Record<string, readonly Run[]>> = {
 };
 
 /** Operations that close the task or take it away, and the one that puts it off. */
-const ENDS: ReadonlySet<string> = new Set(["setStatus", "toggleDone", "stop", "remove", "decideLater"]);
+const ENDS: ReadonlySet<string> = new Set(["setStatus", "pickStatus", "toggleDone", "stop", "remove", "decideLater"]);
 
 /** Exports that change no task that stands in the file: they make a new one, move whole sections, or only read. */
 const OTHERS: ReadonlySet<string> = new Set([

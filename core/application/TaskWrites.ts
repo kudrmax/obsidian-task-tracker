@@ -289,7 +289,7 @@ export class TaskWrites {
 
 	pickStatus(keys: readonly TaskKey[], id: MenuStatusId): Write<void> {
 		const status = tileStatus(id);
-		if (keys.length === 1) return status === null ? this.stop(keys[0]) : this.setStatus(keys[0], status);
+		if (keys.length === 1) return status === null ? this.stop(keys[0]) : nothing(this.rules.pickStatus(keys[0], status));
 		return this.applyAll(keys.map((key) => ({ key, change: status === null ? { kind: "stop" } : { kind: "status", status } })));
 	}
 

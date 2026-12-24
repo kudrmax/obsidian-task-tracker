@@ -381,6 +381,11 @@ export class TaskRules {
 		return (doc, today) => ops.setStatus(doc, this.entryOf(doc, key), status, today);
 	}
 
+	/** A menu's status tile on one task (`ops.pickStatus`): the status it is closed with opens it again. */
+	pickStatus(key: TaskKey, status: TaskStatus): Operation {
+		return (doc, today) => ops.pickStatus(doc, this.entryOf(doc, key), status, today);
+	}
+
 	setDueDate(key: TaskKey, date: LocalDate | null): Operation {
 		return (doc) => ops.setDueDate(doc, this.entryOf(doc, key), date);
 	}
