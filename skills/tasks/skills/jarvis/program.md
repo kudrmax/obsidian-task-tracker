@@ -71,9 +71,9 @@ node -e 'console.log((Date.parse(process.argv[2]) - Date.parse(process.argv[1]))
 - `--history` goes on any read that lists tasks: `node $P backlog --brief --history`, `soon`, `inbox`, `day`, `week`,
   `project`, `search`. One list with since when each task lies there costs the same seconds as the whole list's.
 - `node $P history <ref>`: one task's history: `since` (when it first appears: its age), `inPlace` (since when it is in
-  the place it is in now: `since`, whole `days`, `atLeast` when it already lay there in the first backup read), `path`
+  the place it is in now: `since`, whole `days`, `atLeast` when the days are a lower bound), `path`
   (every place it lay in, oldest first, the last one its place now: `place`, `date`, `part`, `from` = when it got there,
-  `moved: later / sooner` against the place before, `how: dayCame` when its day came by itself, `decideLater` when it
+  `moved: later / sooner` against the place before, `how: dayCame` when its day came by itself and `how: timePassed` when its time passed, `decideLater` when it
   waited there by Decide later), `later` and `sooner` (how many moves of each kind), `postponed`, `changed` (its last
   change), `rolled` (how many days it stood open on
   the day's list and was carried to the next; `rolledDays`, the last ten), `slotPassed` (times its time passed undone),
@@ -102,8 +102,10 @@ title he rewrote by hand starts a new history. `meta.seen` is only the day you f
 **`since` is a task's age, never how long it lies where it lies.** A task two months old may have gone to Backlog
 yesterday. Before any «давно лежит в …», «висит с …», «опять уехало», read `inPlace` and `path`, and say only what
 they show: «в Backlog со вчера, до этого три недели в This month» is a fact; «давно в Backlog» from `since` is a lie
-already told once. `inPlace.atLeast` is «как минимум N дней». A `path` step with `how: dayCame` is not his move: its
-day came. Being carried over on Today is no move either (`rolled`).
+already told once. `inPlace.atLeast` is «как минимум N дней». A `path` step with `how` (`how: dayCame`, `how: timePassed`) is not his
+move: the day came or the time passed. Being carried over on Today is no move either (`rolled`), nor is a repeating
+task's next occurrence. A later day counts by how far off it is: a task dated months ahead that he put into This week
+came sooner. A step's path is its task's.
 
 ## The pack
 

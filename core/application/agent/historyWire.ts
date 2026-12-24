@@ -15,15 +15,19 @@ export interface Between {
 /**
  * One place of a task's path: where Max saw it (a subtask: its task's place), whether it waited there by Decide later,
  * and when it got there. `how`: `first`, where it first appeared (or already lay in the first version read); `moved`,
- * someone moved it; `dayCame`, its day came and the screen showed it on Today by itself. `direction`: the move against
- * the place before put it later or sooner; null from or to Inbox, Done and Decide later, and for a day that came.
+ * someone moved it; `dayCame`, its day came and the screen showed it on Today by itself; `timePassed`, the time it had
+ * passed and it stands on its due day (or Today) without it. `direction`: the move against
+ * the place before put it later or sooner (a day by how far off it is: nearer than a week is sooner than This week,
+ * nearer than a month sooner than This month); null from or to Inbox, Done and Decide later, and for a day that came.
+ * `came`: the day that came, for `dayCame`. A repeating task's day moving on is no stay of its own.
  */
 export interface PlaceStay {
 	readonly place: TaskPlace;
 	readonly decideLater: boolean;
 	readonly from: Between;
-	readonly how: "first" | "moved" | "dayCame";
+	readonly how: "first" | "moved" | "dayCame" | "timePassed";
 	readonly direction: "later" | "sooner" | null;
+	readonly came: LocalDate | null;
 }
 
 /** One task's history over the saved versions and the file as it stands (`HistoryRules.histories`). */
@@ -78,15 +82,15 @@ export interface WirePlaced {
 
 /** One place of a task's path on the wire. */
 export interface WirePathStep extends WirePlaced {
-	/** When it got there; `after` null: it already lay there in the first backup read. */
+	/** When it got there; `after` null: it already lay there in the first backup read. For `dayCame`, that day whole. */
 	readonly from: WireBetween;
-	/** `dayCame`: its day came, nobody moved it. Left out for a move and for where it first appeared. */
-	readonly how?: "dayCame";
-	/** Against the place before: put later (today, a later day, This week, This month, Backlog) or sooner. Left out from or to Inbox, Done, Decide later. */
+	/** `dayCame`: its day came, nobody moved it; `timePassed`: the time it had passed undone, nobody moved it. Left out for a move and for where it first appeared. */
+	readonly how?: "dayCame" | "timePassed";
+	/** Against the place before: put later or sooner (today, then This week, This month, Backlog; a later day by how far off it is: nearer than a week is sooner than This week). Left out from or to Inbox, Done, Decide later. */
 	readonly moved?: "later" | "sooner";
 }
 
-/** Since when a task is in its present place: the moment, and the whole days since; `atLeast`, it already lay there in the first backup read, so the days are a lower bound. */
+/** Since when a task is in its present place: the moment, and the whole days since; `atLeast`, the days are a lower bound: it already lay there in the first backup read, or the two backups bounding the move are more than a day apart. */
 export interface WireInPlace {
 	readonly since: WireBetween;
 	readonly days: number;

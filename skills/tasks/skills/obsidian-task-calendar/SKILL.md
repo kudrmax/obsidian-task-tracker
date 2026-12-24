@@ -117,11 +117,11 @@ where and how the plugin would put it. `help` has every option.
 - History is read from the vault's git (its hourly backups), never guessed: a moment is `{ after, by }` between two
   backups, except a close: a closed task's line keeps its day (`closedOn`), and `closed` is then that day whole; `after: null` means «at least since `by`»; no git means `history: null` (unknown). `meta.seen` is not an age.
 - **`history.since` is the task's age, never how long it has been in its place.** «Давно ли это в Backlog» is
-  `history.inPlace` (`since`, whole `days`; `atLeast: true`: it already lay there in the first backup read, so say «как
-  минимум»). «Откуда пришло» is `history.path`: every place it lay in, oldest first, the last one its place now, each
+  `history.inPlace` (`since`, whole `days`; `atLeast: true`: the days are a lower bound, so say «как минимум»). «Откуда пришло» is `history.path`: every place it lay in, oldest first, the last one its place now, each
   with `from` (when it got there), `moved: later / sooner` against the place before, `how: dayCame` when its day came
-  and nobody moved it. Farther is: today, a later day, This week, This month, Backlog. Being carried over on Today is no
-  move (`rolled` counts those days). `later` and `sooner` count the moves. A task old by `since` may have reached
+  and `how: timePassed` when its time passed: nobody moved it then. Farther is: today, This week, This month, Backlog; a
+  later day counts by how far off it is (nearer than a week is sooner than This week). Being carried over on Today is no
+  move (`rolled` counts those days), nor is a repeating task's next occurrence. A step's path is its task's. `later` and `sooner` count the moves. A task old by `since` may have reached
   Backlog yesterday: read `inPlace` before saying «лежит давно».
 - Nothing is ever deleted: there is no delete command; «не буду» is `status … wont-do`.
 - Never quote refs, pack ids, hashes or JSON field names to Max.

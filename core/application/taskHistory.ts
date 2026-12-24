@@ -1,5 +1,6 @@
 import { isOpen, isSoon, type LocalDate, type SectionKey, type Slot } from "../domain/Task";
 import { matchLines } from "../domain/LineMatch";
+import { daysBetween } from "../domain/LocalDate";
 import { flatten, type TaskDocument, type TaskEntry } from "../domain/TaskDocument";
 import { keepsDecideLater, wholeTaskOf } from "../domain/wholeTask";
 import type { FileVersion } from "./agent/conflictWire";
@@ -24,6 +25,8 @@ interface State {
 	readonly section: SectionKey;
 	/** Where Max sees it on the version's day, a subtask's its task's (`placeOfTask`). */
 	readonly place: TaskPlace;
+	/** Its whole task repeats: its day moving on is the next occurrence, not a move. */
+	readonly repeats: boolean;
 	/** What moving it changes besides its list: its status, its day (a past one as the day's tidy carries it), title, steps and Decide later; not its labels, projects or reminder, which a tidy-up of the list changes in bulk. */
 	readonly look: string;
 }
@@ -81,8 +84,9 @@ export class TaskHistories implements HistoryRules {
 			});
 			next.forEach((unit, i) => {
 				const whole = wholeTaskOf(doc, unit.entry);
-				const place = seenOn(placeOfTask(whole.section, whole.task, isOpen(whole.task.status), day, boundary), day);
-				live(nextLives[i], stateOf(unit, isPutOff(doc, unit.entry), place, version, day, boundary.dayOfSlot.bind(boundary)), at);
+				const planned = whole.task.dueDate ?? (whole.task.slot === null ? null : boundary.dayOfSlot(whole.task.slot));
+				const place = seenOn(placeOfTask(whole.section, whole.task, isOpen(whole.task.status), day, boundary), whole.task.dueDate, planned, day);
+				live(nextLives[i], stateOf(unit, isPutOff(doc, unit.entry), place, whole.task.repeat !== null, version, day, boundary.dayOfSlot.bind(boundary)), at);
 			});
 			units = next;
 			lives = nextLives;
@@ -91,6 +95,7 @@ export class TaskHistories implements HistoryRules {
 		}
 		const today = boundary.dayOf(now.at);
 		const histories = new Map<number, TaskHistory>();
+		const wholes = new Map(units.flatMap((u, i): [string, Life][] => (u.entry.path.length === 0 ? [[`${u.entry.section}:${u.entry.index}`, lives[i]]] : [])));
 		units.forEach((unit, i) => {
 			const line = Number(unit.entry.id.slice(1));
 			const life = lives[i];
@@ -104,7 +109,7 @@ export class TaskHistories implements HistoryRules {
 				firstPlace: life.since.after === null || life.first === null ? null : life.first.today ? "today" : life.first.section,
 				postponedDays: life.postponedDays,
 				changed: life.changed,
-				path: life.path,
+				path: (wholes.get(`${unit.entry.section}:${unit.entry.index}`) ?? life).path,
 			});
 		});
 		return histories;
@@ -157,12 +162,12 @@ function isPutOff(doc: TaskDocument, entry: TaskEntry): boolean {
 	return whole.task.decideLater !== null && keepsDecideLater(whole);
 }
 
-function stateOf(unit: Unit, putOff: boolean, place: TaskPlace, version: FileVersion & { readonly saved: boolean }, day: LocalDate, dayOfSlot: (slot: Slot) => LocalDate): State {
+function stateOf(unit: Unit, putOff: boolean, place: TaskPlace, repeats: boolean, version: FileVersion & { readonly saved: boolean }, day: LocalDate, dayOfSlot: (slot: Slot) => LocalDate): State {
 	const { task, section } = unit.entry;
 	const open = isOpen(task.status);
 	const slotDay = task.slot === null ? null : dayOfSlot(task.slot);
 	const today = open && (section === "now" || (task.dueDate !== null && task.dueDate <= day) || (slotDay !== null && slotDay <= day));
-	return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, putOff, section, place, look: JSON.stringify([unit.aspects.status, task.dueDate !== null && task.dueDate < day ? day : task.dueDate, slotDay !== null && slotDay < day ? null : task.slot, unit.aspects.text, unit.aspects.nested, unit.aspects.decideLater]) };
+	return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, putOff, section, place, repeats, look: JSON.stringify([unit.aspects.status, task.dueDate !== null && task.dueDate < day ? day : task.dueDate, slotDay !== null && slotDay < day ? null : task.slot, unit.aspects.text, unit.aspects.nested, unit.aspects.decideLater]) };
 }
 
 /**
@@ -185,16 +190,25 @@ function live(life: Life, state: State, before: Date | null): void {
 	if (state.open) life.lastOpen = state.day;
 	life.last = state;
 	const stay = life.path[life.path.length - 1];
-	if (stay === undefined) life.path.push({ place: state.place, decideLater: state.putOff, from: life.since, how: "first", direction: null });
-	else if (!samePlace(stay, state)) {
-		const came = stay.place.kind === "day" && state.place.kind === "today" && stay.place.date <= state.day && stay.decideLater === state.putOff;
-		life.path.push({ place: state.place, decideLater: state.putOff, from: { after: before, by }, how: came ? "dayCame" : "moved", direction: came || stay.decideLater || state.putOff ? null : directionOf(stay.place, state.place) });
+	if (stay === undefined) life.path.push({ place: state.place, decideLater: state.putOff, from: life.since, how: "first", direction: null, came: null });
+	else if (samePlace(stay, state)) life.path[life.path.length - 1] = { ...stay, place: state.place };
+	else {
+		const came = stay.place.kind === "day" && state.place.kind === "today" && stay.place.date <= state.day && stay.decideLater === state.putOff ? stay.place.date : null;
+		const passed = came === null && last !== null && slotDayBefore(last, state.day) && last.due === state.due && last.section === state.section;
+		const direction = came !== null || passed || stay.decideLater || state.putOff ? null : directionOf(stay.place, state.place, state.day);
+		life.path.push({ place: state.place, decideLater: state.putOff, from: { after: before, by }, how: came !== null ? "dayCame" : passed ? "timePassed" : "moved", direction, came });
 	}
 }
 
-/** A version is read as saved, before its day's tidy: a task still dated on a past day is seen on the version's day, as the tidy carries it. */
-function seenOn(place: TaskPlace, day: LocalDate): TaskPlace {
-	return place.kind === "day" && place.date < day ? { kind: "today", date: day } : place;
+/**
+ * Where the screen shows a task of a version read as saved, before its day's tidy: one dated in Inbox or Backlog on its
+ * day (the tidy takes it out of an undated list), one whose day passed on the version's day, or on its due day when
+ * only its time passed and the due day is still ahead.
+ */
+function seenOn(place: TaskPlace, due: LocalDate | null, planned: LocalDate | null, day: LocalDate): TaskPlace {
+	const seen: TaskPlace = (place.kind === "inbox" || place.kind === "backlog") && planned !== null ? { kind: "day", date: planned } : place;
+	if (seen.kind !== "day" || seen.date > day) return seen;
+	return due !== null && due > day ? { kind: "day", date: due } : { kind: "today", date: day };
 }
 
 /**
@@ -204,19 +218,34 @@ function seenOn(place: TaskPlace, day: LocalDate): TaskPlace {
 function samePlace(stay: PlaceStay, state: State): boolean {
 	if (stay.decideLater !== state.putOff) return false;
 	const [was, is] = [stay.place, state.place];
+	if (state.repeats && DAYS.has(was.kind) && DAYS.has(is.kind)) return true;
 	if (was.kind === "day" && is.kind === "day") return was.date === is.date;
 	if (was.kind === is.kind) return true;
 	return isSoon(was.kind as SectionKey) && isSoon(is.kind as SectionKey) && (was.kind === "soon" || is.kind === "soon");
 }
 
-/** How far off a place puts a task: today, a later day, This week, Soon or This month, Backlog. Inbox is not yet decided and Done is the end, so neither is here. */
-const FAR: Partial<Record<TaskPlace["kind"], number>> = { today: 0, day: 1, soonNear: 2, soon: 3, soonFar: 3, backlog: 4 };
+/** The places on a day: today's list and a later day. */
+const DAYS: ReadonlySet<TaskPlace["kind"]> = new Set(["today", "day"]);
+/** How many days off a list of Soon stands for, against a dated day: This week, then This month or Soon whole. */
+const WEEK_OFF = 7;
+const MONTH_OFF = 30;
 
-/** A move from one place to another put the task later or sooner; null where neither can be said. */
-function directionOf(was: TaskPlace, is: TaskPlace): "later" | "sooner" | null {
-	if (was.kind === "day" && is.kind === "day") return is.date > was.date ? "later" : "sooner";
-	const [from, to] = [FAR[was.kind], FAR[is.kind]];
-	if (from === undefined || to === undefined || from === to) return null;
+/**
+ * How far off a place puts a task, in days from `day`: today none, a later day its distance, This week a week, This
+ * month (or Soon whole) a month, Backlog never. Inbox is not yet decided and Done is the end: null.
+ */
+function farOf(place: TaskPlace, day: LocalDate): number | null {
+	if (place.kind === "today") return 0;
+	if (place.kind === "day") return Math.max(1, daysBetween(day, place.date));
+	if (place.kind === "soonNear") return WEEK_OFF;
+	if (place.kind === "soon" || place.kind === "soonFar") return MONTH_OFF;
+	return place.kind === "backlog" ? Number.POSITIVE_INFINITY : null;
+}
+
+/** A move from one place to another put the task later or sooner, as seen on `day`; null where neither can be said. */
+function directionOf(was: TaskPlace, is: TaskPlace, day: LocalDate): "later" | "sooner" | null {
+	const [from, to] = [farOf(was, day), farOf(is, day)];
+	if (from === null || to === null || from === to) return null;
 	return to > from ? "later" : "sooner";
 }
 
@@ -228,16 +257,18 @@ function slotDayBefore(last: State, day: LocalDate): boolean {
 /**
  * Put off between two open states: its planned day moved later, past the version's own day (a past day moved onto the
  * version's day is the day's tidy carrying it, counted in `rolledDays`), it went to a later list (This week to This
- * month, to Backlog), or it left the day's list. Put off by Decide later it is not: the decision waits on purpose.
+ * month, to Backlog), or it left the day's list. Put off by Decide later it is not: the decision waits on purpose; nor
+ * is a repeating task whose day moved on: that is its next occurrence.
  */
 function postponed(last: State, state: State): boolean {
 	if (state.putOff) return false;
-	const was = last.due ?? last.slot?.date ?? null;
-	const is = state.due ?? state.slot?.date ?? null;
-	if (was !== null && is !== null && is > was && is > state.day) return true;
 	const from = LATER[last.section];
 	const to = LATER[state.section];
 	if (from !== undefined && to !== undefined && to > from) return true;
+	if (state.repeats) return false;
+	const was = last.due ?? last.slot?.date ?? null;
+	const is = state.due ?? state.slot?.date ?? null;
+	if (was !== null && is !== null && is > was && is > state.day) return true;
 	return last.today && !state.today && state.section !== "done";
 }
 

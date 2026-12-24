@@ -321,7 +321,7 @@ export class AgentReads {
 		const from = days === 1 ? today : this.dayNamed(`-${days - 1}`);
 		const inWindow = (day: LocalDate) => day >= from && day <= today;
 		const histories = await this.readHistories(Math.max(HISTORY_DAYS, days + 1));
-		const dayOf = (at: Date | null) => (at === null ? today : localDay(at));
+		const dayOf = (at: Date | null) => (at === null ? today : this.pluginDay(at));
 		const screen = await this.s.tasks.screen(today);
 		const open = await this.s.tasks.openTasks();
 		const historyOf = (item: TaskItem) => {
@@ -511,14 +511,22 @@ export class AgentReads {
 	}
 
 	private pathStep(stay: PlaceStay): WirePathStep {
-		return defined({ ...this.placed1(stay.place, stay.decideLater), from: wireBetween(stay.from), how: stay.how === "dayCame" ? stay.how : undefined, moved: stay.direction ?? undefined }) as WirePathStep;
+		return defined({ ...this.placed1(stay.place, stay.decideLater), from: stay.came === null ? wireBetween(stay.from) : wholeDay(stay.came), how: stay.how === "dayCame" || stay.how === "timePassed" ? stay.how : undefined, moved: stay.direction ?? undefined }) as WirePathStep;
 	}
 
 	/** Since when the task is in its present place, the path's last: the whole days from the backup that first shows it there. */
 	private inPlace(path: readonly PlaceStay[]): WireInPlace {
-		const { from } = path[path.length - 1];
+		const { from, came } = path[path.length - 1];
 		const today = this.s.days.today();
-		return defined({ since: wireBetween(from), days: daysFrom(from.by === null ? today : localDay(from.by), today), atLeast: from.after === null || undefined }) as WireInPlace;
+		if (came !== null) return { since: wholeDay(came), days: daysFrom(came, today) };
+		const by = from.by === null ? today : this.pluginDay(from.by);
+		const atLeast = from.after === null || daysFrom(this.pluginDay(from.after), by) > 1;
+		return defined({ since: wireBetween(from), days: daysFrom(by, today), atLeast: atLeast || undefined }) as WireInPlace;
+	}
+
+	/** The plugin's day of a moment: before the day's start it is still the day before. */
+	private pluginDay(at: Date): LocalDate {
+		return this.s.days.boundary().dayOf(at);
 	}
 
 	/** The history the versions give, its close the day the line says when it says one. */
@@ -957,7 +965,7 @@ const HELP_COMMANDS: WireHelp["commands"] = [
 	{
 		command: "history <ref> [--days N]",
 		answers:
-			"the task's history from the vault's git (its hourly backups of the tasks file), the last N days (60; at most 400): since (when it first appears: the task's AGE, never how long it lies in its present place), inPlace (since when it is in the place it is in now: since, days as whole days, atLeast: true when it already lay there in the first backup read, so days is a lower bound), path (every place it lay in, oldest first, the last one its place now: place, date for a later day, part for a list of Soon, decideLater: true when it waited there by Decide later, from = when it got there, how: dayCame when its day came and nobody moved it, moved: later or sooner against the place before; farther is today, a later day, This week, This month, Backlog; being carried over on Today is no move; at most the last 12, pathMore counts the rest; a subtask's path is its task's), later and sooner (how many moves of each kind), postponed (times it was put off; postponedDays, the last 10), changed (its last change of status, place, day, title or steps), rolled (how many days it stood open on the day's list and was carried over to the next; rolledDays, the last 10), slotPassed (times a time it had passed undone), closed (when it was done or Won't do; null while open; the day its line says, closedOn, whole when it says one), firstPlanned (the first day it was planned for). A moment is { after, by }: between two saved versions; after null: already so in the first version read (at least since by); by null: only in the file as it stands, after the last backup. source: the versions read; history null with note when the vault keeps no history or no version shows the task",
+			"the task's history from the vault's git (its hourly backups of the tasks file), the last N days (60; at most 400): since (when it first appears: the task's AGE, never how long it lies in its present place), inPlace (since when it is in the place it is in now: since, days as whole days, atLeast: true when days is a lower bound: it already lay there in the first backup read, or the backups bounding the move are more than a day apart), path (every place it lay in, oldest first, the last one its place now: place, date for a later day, part for a list of Soon, decideLater: true when it waited there by Decide later, from = when it got there, how: dayCame when its day came and nobody moved it (from is then that day whole), timePassed when the time it had passed undone and it went to its due day or Today by itself, moved: later or sooner against the place before; farther is today, This week, This month, Backlog, and a later day by how far off it is (nearer than a week is sooner than This week, nearer than a month sooner than This month); a repeating task's day moving on to its next occurrence is no move; being carried over on Today is no move; at most the last 12, pathMore counts the rest; a subtask's path is its task's), later and sooner (how many moves of each kind), postponed (times it was put off; postponedDays, the last 10), changed (its last change of status, place, day, title or steps), rolled (how many days it stood open on the day's list and was carried over to the next; rolledDays, the last 10), slotPassed (times a time it had passed undone), closed (when it was done or Won't do; null while open; the day its line says, closedOn, whole when it says one), firstPlanned (the first day it was planned for). A moment is { after, by }: between two saved versions; after null: already so in the first version read (at least since by); by null: only in the file as it stands, after the last backup. source: the versions read; history null with note when the vault keeps no history or no version shows the task",
 	},
 	{ command: "done [--since <day>] [--limit N] [--days N]", answers: "the closed tasks of Done with when each was closed (closed, since as history gives them; closedOn, the day its line says, before git), newest first, at most N (20), closed on or after <day> (YYYY-MM-DD, yesterday, -N); unknown: how many closed with no day on the line before the history read begins (left out)" },
 	{

@@ -48,8 +48,9 @@ count of days over a first backup says `atLeast`.
 - `postponed`, `postponedDays`: as `rolled`, for the days it was put off.
 - `changed`: its last change of status, place, day, title or steps.
 
-Farther means: today, a later day (a later date is farther), This week, This month or unsplit Soon, Backlog. Being
-carried over on Today is no move: the place stays Today (`rolled` counts those days).
+Farther means: today, This week, This month or unsplit Soon, Backlog; a later day counts by how far off it is (nearer
+than a week is sooner than This week, nearer than a month sooner than This month). Being carried over on Today is no
+move: the place stays Today (`rolled` counts those days).
 
 `--history` works on every read that lists tasks: `today`, `day`, `week`, `soon`, `inbox`, `backlog`, `all`,
 `project`, `search`, `task`.
@@ -68,5 +69,15 @@ from the window for `raised`:
    off on purpose.
 3. Soon against one of its parts is the same place (the Split Soon setting, not a move), as `changed` already holds.
 4. A title rewritten by hand while the task moved starts a new path: the limit the history already has.
-5. `since` stays as it was (compatible), and the program's help, the skill and the docs say in words that it is the
+5. A repeating task's day moving on is its next occurrence: no place of its own in the path, no move, no
+   postponement (the review's `postponed` too).
+6. Plain Soon turning into one of its parts (Split Soon switched on) names the same stay by its part and keeps its
+   start; a move between the parts after that is a move.
+7. A day that came is known exactly: `from` is that day whole and `inPlace.days` counts from it, whatever the backups.
+   A time that passed with the due day ahead (`how: timePassed`) is no move either.
+8. `inPlace.atLeast` also when the two backups bounding the move are more than a day apart (the backups stopped).
+9. The day of a moment is the plugin's (before the day's start it is the day before), in `review` too.
+10. A version is read as saved, so a place is taken as its day's tidy would show it: a task dated in Inbox or Backlog
+    on its day, a past day on the version's day.
+11. `since` stays as it was (compatible), and the program's help, the skill and the docs say in words that it is the
    task's age.
