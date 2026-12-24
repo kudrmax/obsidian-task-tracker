@@ -434,6 +434,9 @@ body {
 	--tc-desc-fade: 18px;
 	--tc-font-desc-peek: var(--tc-font-body);
 	--tc-panel-w: 250px;
+	/* The parents' path over the menu: the least a parent above the nearest keeps, and how much sooner it gives up its width. */
+	--tc-path-step-min: 40px;
+	--tc-path-yield: 1000;
 	--tc-menu-w: 300px;
 	--tc-row: 44px;
 	/* The bulk menu's first line: how many tasks it acts on. */
@@ -545,7 +548,7 @@ body {
 	--tc-bar-flag: var(--tc-icon-l);
 	--tc-stroke-bar: var(--tc-stroke-1-9);
 	--tc-place-w: 108px;
-	--tc-place-min-w: 88px;
+	--tc-place-min-w: 64px;
 	--tc-place-on-bg: rgba(255, 255, 255, 0.16);
 	--tc-place-icon: var(--tc-icon-m);
 	/*
@@ -1290,9 +1293,9 @@ body:has(> .tc-backdrop.is-shown) > .suggestion-container, body:has(> .tc-backdr
 .tc-quick-bar .tc-bar-shift, .tc-quick-bar .tc-bar-flag, .tc-quick-bar .tc-bar-project, .tc-quick-bar .tc-bar-repeat, .tc-quick-bar .tc-bar-description, .tc-quick-bar .tc-bar-section { width: var(--tc-bar-btn-w); }
 /* A bar of every button is wider than a phone: the round ones give up their width down to their height, the place keeps its own. */
 .tc-quick-bar:not(.is-desk) :is(.tc-bar-shift, .tc-bar-flag, .tc-bar-project, .tc-bar-repeat, .tc-bar-description, .tc-bar-section) { flex-shrink: 1; min-width: var(--tc-bar-btn-h); }
-.tc-quick-bar:not(.is-desk) .tc-bar-shifts { flex-shrink: 1; min-width: 0; }
-/* The engine's phone bar with every button (the new section switch and Description beside the rest): its gaps narrow and the place gives up width to a floor, its name fading, so nothing overlaps. */
-.tc-quick-bar:not(.is-desk):has(> .tc-bar-section) { gap: var(--tc-space-4); }
+.tc-quick-bar:not(.is-desk) .tc-bar-shifts { flex-shrink: 1; min-width: calc(2 * var(--tc-bar-btn-h)); }
+/* The engine's phone bar with every button (the new section switch and Description beside the rest): its gaps narrow and the place gives up width to a floor, its name fading, so nothing overlaps; a project note's block, narrower than the screen, takes the same gaps (#132). */
+.tc-quick-bar:not(.is-desk):has(> .tc-bar-section), .task-calendar.is-note .tc-quick-bar:not(.is-desk) { gap: var(--tc-space-4); }
 .tc-quick-bar:not(.is-desk) button.tc-bar-place { flex-shrink: 1; min-width: var(--tc-place-min-w); }
 .tc-quick-bar .tc-bar-place .tc-btn-label { animation-name: tc-cut-value; animation-fill-mode: both; animation-timeline: scroll(self inline); }
 .task-calendar .tc-quick-bar:not(.is-desk) :is(.tc-bar-flag, .tc-bar-project, .tc-bar-repeat, .tc-bar-description, .tc-bar-section), .tc-quick-bar.is-over:not(.is-desk) :is(.tc-bar-flag, .tc-bar-project, .tc-bar-repeat, .tc-bar-description, .tc-bar-section) { background: var(--tc-track-bg); }
@@ -1752,9 +1755,9 @@ body:not(.is-mobile) .tc-drag-source:focus-visible > :is(.tc-card, .tc-block-car
 .tc-menu-over { min-width: var(--tc-cover-w); }
 .tc-menu-over:has(> .tc-lifted.has-notes) { width: max(var(--tc-cover-w), var(--tc-menu-w)); }
 .tc-menu-path { position: absolute; bottom: 100%; left: 0; max-width: 100%; margin-bottom: var(--tc-space-6); display: flex; align-items: center; gap: var(--tc-space-6); overflow: hidden; white-space: nowrap; pointer-events: auto; font-size: var(--tc-font-full-parent); color: var(--tc-muted); }
-/* A step is a block, not Obsidian's centring flex button: a long name is cut at its end with an ellipsis, never on both sides (#134). */
-.tc-menu-path button.tc-menu-path-step { display: block; text-align: start; min-width: 0; height: var(--tc-full-parent-h); line-height: var(--tc-full-parent-h); padding: 0; border: 0; background: none; box-shadow: none; overflow: hidden; text-overflow: ellipsis; font-size: inherit; color: inherit; cursor: pointer; }
-.tc-menu-path button.tc-menu-path-step:last-child { flex-shrink: 0; max-width: 100%; }
+/* A step is a block, not Obsidian's centring flex button: a long name is cut at its end with an ellipsis, never on both sides (#134). The parents above the nearest give up their width first, down to a few letters each. */
+.tc-menu-path button.tc-menu-path-step { display: block; text-align: start; flex-shrink: var(--tc-path-yield); min-width: var(--tc-path-step-min); height: var(--tc-full-parent-h); line-height: var(--tc-full-parent-h); padding: 0; border: 0; background: none; box-shadow: none; overflow: hidden; text-overflow: ellipsis; font-size: inherit; color: inherit; cursor: pointer; }
+.tc-menu-path button.tc-menu-path-step:last-child { flex-shrink: 1; min-width: 0; }
 .tc-menu-over > .tc-lifted.has-notes { flex-wrap: wrap; padding-bottom: var(--tc-notes-pad-bottom); }
 .tc-menu-over > .tc-lifted.has-notes .tc-block-card { flex-wrap: wrap; padding-bottom: var(--tc-notes-pad-bottom); }
 .tc-copy-notes { flex: 0 0 100%; min-width: 0; display: grid; grid-template-rows: 1fr; margin-top: var(--tc-notes-gap); }

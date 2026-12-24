@@ -53,10 +53,11 @@ export const Layout = memo(function Layout({ place }: { readonly place: Place })
 	const shown = strip.columnsOf(place, stop, layout);
 	return (
 		<>
+			{/* Before the wheel: the wheel and the view button keep clear of it by CSS anchor, which looks only at what stands earlier (#133). */}
+			<Capsule />
 			{place === "leaf" ? <ViewColumns key={layout.mode} layout={layout} /> : <NoteBlock key={layout.mode} />}
 			<PlusButton shown={shown} />
 			<PickedButton />
-			<Capsule />
 			<ViewButton />
 			{place === "leaf" ? <ProjectsChrome /> : null}
 			<TaskMenu />
