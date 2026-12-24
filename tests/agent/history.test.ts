@@ -35,6 +35,26 @@ function backedUp(history = true): string {
 	return vault;
 }
 
+/** A vault of tasks that changed places between the backups of 10, 11 and 12 November, and once more by hand since. */
+function movedAround(): string {
+	const lists = (now: string[], soon: string[], backlog: string[]) => file("## Inbox", "", "## Now", "", ...now, "", "## Soon", "", ...soon, "", "## Backlog", "", ...backlog, "", "## Done", "");
+	const stored = lists(["- [ ] Old dream"], ["- [ ] Dentist 📅 2026-11-12"], ["- [ ] Learn piano", "- [ ] Fix tap"]);
+	const vault = makeVault({ tasks: stored });
+	git(vault, ["init", "-q"]);
+	const versions = [
+		lists(["- [ ] Fix tap"], ["- [ ] Learn piano", "- [ ] Dentist 📅 2026-11-12"], ["- [ ] Old dream"]),
+		lists([], ["- [ ] Fix tap", "- [ ] Old dream", "- [ ] Dentist 📅 2026-11-12"], ["- [ ] Learn piano"]),
+		lists([], ["- [ ] Old dream", "- [ ] Dentist 📅 2026-11-12"], ["- [ ] Learn piano", "- [ ] Fix tap"]),
+	];
+	versions.forEach((text, i) => {
+		writeFileSync(join(vault, FILE), text);
+		git(vault, ["add", FILE]);
+		git(vault, ["commit", "-q", "-m", "backup"], at(10 + i));
+	});
+	writeFileSync(join(vault, FILE), stored);
+	return vault;
+}
+
 const MS = 30_000;
 type Wired = { readonly ref: string; readonly title: string; readonly history?: Record<string, unknown> | null };
 
@@ -44,7 +64,7 @@ describe("history", () => {
 		const all = (await run(vault, ["all", "--brief", "--history"], NOW)).answer;
 		expect(all.historySource).toEqual({ from: "2026-11-10T12:00", to: "2026-11-12T12:00", versions: 3, days: 60 });
 		const call = all.tasks.find((t: Wired) => t.title === "Call mom");
-		expect(call.history).toEqual({ since: { after: null, by: "2026-11-10T12:00" }, rolled: 2, rolledDays: ["2026-11-11", "2026-11-12"], slotPassed: 0, closed: null, firstPlanned: "2026-11-11" });
+		expect(call.history).toMatchObject({ since: { after: null, by: "2026-11-10T12:00" }, rolled: 2, rolledDays: ["2026-11-11", "2026-11-12"], slotPassed: 0, closed: null, firstPlanned: "2026-11-11" });
 		expect(all.tasks.find((t: Wired) => t.title === "New idea").history.since).toEqual({ after: "2026-11-12T12:00", by: null });
 		const one = (await run(vault, ["history", call.ref], NOW)).answer;
 		expect(one).toMatchObject({ task: { ref: call.ref, title: "Call mom", status: "open" }, history: { rolled: 2 }, source: { versions: 3 } });
@@ -131,6 +151,46 @@ describe("history", () => {
 		expect(stuck.tasks.map((t: Record<string, unknown>) => [t.title, t.list, t.unchangedSince, t.unchangedDays, t.atLeast])).toEqual([
 			["Learn Spanish", "soon", undefined, 24, true],
 			["Sell the old sofa", "soon", "2026-11-01", 12, undefined],
+		]);
+	});
+
+	it("the path: since when a task is where it is, where it lay before, later or sooner, a day that came", { timeout: MS }, async () => {
+		const vault = movedAround();
+		const backlog = (await run(vault, ["backlog", "--brief", "--history"], NOW)).answer;
+		expect(backlog.historySource).toMatchObject({ versions: 3 });
+		const [piano, tap] = backlog.sections.flatMap((s: { tasks: Wired[] }) => s.tasks);
+		expect(piano.history).toMatchObject({
+			since: { after: null, by: "2026-11-10T12:00" },
+			inPlace: { since: { after: "2026-11-10T12:00", by: "2026-11-11T12:00" }, days: 2 },
+			path: [
+				{ place: "soon", from: { after: null, by: "2026-11-10T12:00" } },
+				{ place: "backlog", from: { after: "2026-11-10T12:00", by: "2026-11-11T12:00" }, moved: "later" },
+			],
+			later: 1,
+			sooner: 0,
+		});
+		expect(piano.history!.inPlace).not.toHaveProperty("atLeast");
+		expect(tap.history).toMatchObject({ inPlace: { days: 1 }, later: 2, path: [{ place: "today" }, { place: "soon", moved: "later" }, { place: "backlog", moved: "later" }] });
+		const today = (await run(vault, ["today", "--brief", "--history"], NOW)).answer;
+		const [dream, dentist] = ["Old dream", "Dentist"].map((title) => today.list.sections.flatMap((s: { tasks: Wired[] }) => s.tasks).find((t: Wired) => t.title === title));
+		expect(dream.history).toMatchObject({ inPlace: { since: { after: "2026-11-12T12:00", by: null }, days: 0 }, sooner: 2, path: [{ place: "backlog" }, { place: "soon", moved: "sooner" }, { place: "today", moved: "sooner" }] });
+		expect(dentist.history.path).toEqual([
+			{ place: "day", date: "2026-11-12", from: { after: null, by: "2026-11-10T12:00" } },
+			{ place: "today", from: { after: "2026-11-11T12:00", by: "2026-11-12T12:00" }, how: "dayCame" },
+		]);
+		expect(dentist.history).toMatchObject({ later: 0, sooner: 0, inPlace: { days: 1 } });
+		const first = (await run(vault, ["history", dentist.ref], NOW)).answer.history.path[0];
+		expect(first.from.after).toBeNull();
+		for (const command of [["soon"], ["inbox"], ["day", "today"], ["week", "this"], ["search", "piano"]]) expect((await run(vault, [...command, "--history"], NOW)).answer.historySource, command[0]).toMatchObject({ versions: 3 });
+	});
+
+	it("review: the tasks sliding away and the tasks pulled closer", { timeout: MS }, async () => {
+		const review = (await run(movedAround(), ["review"], NOW)).answer;
+		expect(review.drifting).toMatchObject({ more: 0, tasks: [{ title: "Fix tap", place: "backlog", later: 2, lists: 2, inPlace: { days: 1 }, path: [{ place: "today" }, { place: "soon" }, { place: "backlog" }] }] });
+		expect(review.drifting.tasks).toHaveLength(1);
+		expect(review.raised.tasks.map((t: Record<string, unknown>) => [t.title, t.from, t.to, t.on])).toEqual([
+			["Old dream", { place: "soon" }, { place: "today" }, "2026-11-13"],
+			["Old dream", { place: "backlog" }, { place: "soon" }, "2026-11-11"],
 		]);
 	});
 });

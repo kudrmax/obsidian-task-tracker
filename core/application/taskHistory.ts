@@ -3,9 +3,10 @@ import { matchLines } from "../domain/LineMatch";
 import { flatten, type TaskDocument, type TaskEntry } from "../domain/TaskDocument";
 import { keepsDecideLater, wholeTaskOf } from "../domain/wholeTask";
 import type { FileVersion } from "./agent/conflictWire";
-import type { Between, HistoryRules, TaskHistory } from "./agent/historyWire";
+import type { Between, HistoryRules, PlaceStay, TaskHistory } from "./agent/historyWire";
 import { parseText } from "./documentText";
 import { pair, type Unit, unitOf } from "./syncConflicts";
+import { placeOfTask, type TaskPlace } from "./taskPlaces";
 import type { TaskRules } from "./TaskRules";
 
 /** A task as one version has it: open or closed, its plan, on which day of the version. */
@@ -21,6 +22,8 @@ interface State {
 	readonly putOff: boolean;
 	/** The list it lies in. */
 	readonly section: SectionKey;
+	/** Where Max sees it on the version's day, a subtask's its task's (`placeOfTask`). */
+	readonly place: TaskPlace;
 	/** What moving it changes besides its list: its status, its day (a past one as the day's tidy carries it), title, steps and Decide later; not its labels, projects or reminder, which a tidy-up of the list changes in bulk. */
 	readonly look: string;
 }
@@ -41,6 +44,8 @@ interface Life {
 	changed: Between;
 	first: State | null;
 	last: State | null;
+	/** The places it lay in, oldest first. */
+	readonly path: PlaceStay[];
 }
 
 /**
@@ -72,9 +77,13 @@ export class TaskHistories implements HistoryRules {
 				if (same) return lives[i];
 				const before = from.get(unit);
 				const since = { after: at, by: version.saved ? version.at : null };
-				return (before && byUnit.get(before)) ?? { since, closed: null, slotPassed: 0, firstPlanned: null, onToday: new Set(), lastOpen: null, postponedDays: [], changed: since, first: null, last: null };
+				return (before && byUnit.get(before)) ?? { since, closed: null, slotPassed: 0, firstPlanned: null, onToday: new Set(), lastOpen: null, postponedDays: [], changed: since, first: null, last: null, path: [] };
 			});
-			next.forEach((unit, i) => live(nextLives[i], stateOf(unit, isPutOff(doc, unit.entry), version, day, boundary.dayOfSlot.bind(boundary)), at));
+			next.forEach((unit, i) => {
+				const whole = wholeTaskOf(doc, unit.entry);
+				const place = seenOn(placeOfTask(whole.section, whole.task, isOpen(whole.task.status), day, boundary), day);
+				live(nextLives[i], stateOf(unit, isPutOff(doc, unit.entry), place, version, day, boundary.dayOfSlot.bind(boundary)), at);
+			});
 			units = next;
 			lives = nextLives;
 			text = version.text;
@@ -95,6 +104,7 @@ export class TaskHistories implements HistoryRules {
 				firstPlace: life.since.after === null || life.first === null ? null : life.first.today ? "today" : life.first.section,
 				postponedDays: life.postponedDays,
 				changed: life.changed,
+				path: life.path,
 			});
 		});
 		return histories;
@@ -147,12 +157,12 @@ function isPutOff(doc: TaskDocument, entry: TaskEntry): boolean {
 	return whole.task.decideLater !== null && keepsDecideLater(whole);
 }
 
-function stateOf(unit: Unit, putOff: boolean, version: FileVersion & { readonly saved: boolean }, day: LocalDate, dayOfSlot: (slot: Slot) => LocalDate): State {
+function stateOf(unit: Unit, putOff: boolean, place: TaskPlace, version: FileVersion & { readonly saved: boolean }, day: LocalDate, dayOfSlot: (slot: Slot) => LocalDate): State {
 	const { task, section } = unit.entry;
 	const open = isOpen(task.status);
 	const slotDay = task.slot === null ? null : dayOfSlot(task.slot);
 	const today = open && (section === "now" || (task.dueDate !== null && task.dueDate <= day) || (slotDay !== null && slotDay <= day));
-	return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, putOff, section, look: JSON.stringify([unit.aspects.status, task.dueDate !== null && task.dueDate < day ? day : task.dueDate, slotDay !== null && slotDay < day ? null : task.slot, unit.aspects.text, unit.aspects.nested, unit.aspects.decideLater]) };
+	return { at: version.at, saved: version.saved, day, open, due: task.dueDate, slot: task.slot, today, putOff, section, place, look: JSON.stringify([unit.aspects.status, task.dueDate !== null && task.dueDate < day ? day : task.dueDate, slotDay !== null && slotDay < day ? null : task.slot, unit.aspects.text, unit.aspects.nested, unit.aspects.decideLater]) };
 }
 
 /**
@@ -174,6 +184,40 @@ function live(life: Life, state: State, before: Date | null): void {
 	if (state.today && !state.putOff) life.onToday.add(state.day);
 	if (state.open) life.lastOpen = state.day;
 	life.last = state;
+	const stay = life.path[life.path.length - 1];
+	if (stay === undefined) life.path.push({ place: state.place, decideLater: state.putOff, from: life.since, how: "first", direction: null });
+	else if (!samePlace(stay, state)) {
+		const came = stay.place.kind === "day" && state.place.kind === "today" && stay.place.date <= state.day && stay.decideLater === state.putOff;
+		life.path.push({ place: state.place, decideLater: state.putOff, from: { after: before, by }, how: came ? "dayCame" : "moved", direction: came || stay.decideLater || state.putOff ? null : directionOf(stay.place, state.place) });
+	}
+}
+
+/** A version is read as saved, before its day's tidy: a task still dated on a past day is seen on the version's day, as the tidy carries it. */
+function seenOn(place: TaskPlace, day: LocalDate): TaskPlace {
+	return place.kind === "day" && place.date < day ? { kind: "today", date: day } : place;
+}
+
+/**
+ * The state stands where the stay is: the same list or the same later day, in Decide later or not. Today stays Today
+ * from day to day (carried over, no move), and plain Soon against one of its parts is the setting, not a move.
+ */
+function samePlace(stay: PlaceStay, state: State): boolean {
+	if (stay.decideLater !== state.putOff) return false;
+	const [was, is] = [stay.place, state.place];
+	if (was.kind === "day" && is.kind === "day") return was.date === is.date;
+	if (was.kind === is.kind) return true;
+	return isSoon(was.kind as SectionKey) && isSoon(is.kind as SectionKey) && (was.kind === "soon" || is.kind === "soon");
+}
+
+/** How far off a place puts a task: today, a later day, This week, Soon or This month, Backlog. Inbox is not yet decided and Done is the end, so neither is here. */
+const FAR: Partial<Record<TaskPlace["kind"], number>> = { today: 0, day: 1, soonNear: 2, soon: 3, soonFar: 3, backlog: 4 };
+
+/** A move from one place to another put the task later or sooner; null where neither can be said. */
+function directionOf(was: TaskPlace, is: TaskPlace): "later" | "sooner" | null {
+	if (was.kind === "day" && is.kind === "day") return is.date > was.date ? "later" : "sooner";
+	const [from, to] = [FAR[was.kind], FAR[is.kind]];
+	if (from === undefined || to === undefined || from === to) return null;
+	return to > from ? "later" : "sooner";
 }
 
 /** The time the task had was on a day before `day`: the day's tidy took it away (`erasePastSlots`). */

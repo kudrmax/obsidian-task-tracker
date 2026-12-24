@@ -79,7 +79,8 @@ priority unless he says it isn't working.
 **Look for patterns over time.** A result with no movement for weeks; a task carried day after day; activity without
 progress; the list drifting away from what he says matters («про родителей в списке шесть недель ничего не двигалось, а
 ты говорил, это сейчас главное»); researches that end without decisions. The program's history gives the facts (since
-when a task exists, how many days it was carried, when it was closed). Read it for what the turn is about, and that
+when a task exists, since when it lies where it lies and where it lay before, how many days it was carried, when it
+was closed). Read it for what the turn is about, and that
 includes a wish or result he names in passing inside a longer message («ну и с испанским опять ничего»): a name in
 passing is exactly where «activity without progress» goes unsaid if you don't look. Read all the tasks serving that wish
 against each other, not only the one he named: a practice ticked every day beside the step it really depends on, dead
