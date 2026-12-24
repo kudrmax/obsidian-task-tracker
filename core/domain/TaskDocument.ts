@@ -210,7 +210,7 @@ function reindented(rows: readonly Row[], from: string, to: string): Row[] {
 
 /** Whether a task among `moved`, standing right above `below`, would take it for a line of its own: a blank line parts them. */
 function holds(moved: readonly Row[], below: Row | undefined): boolean {
-	const last = moved.map((row) => row.line).findLastIndex((line) => line.trim() === "" || GROUP_HEADING_RE.test(line));
+	const last = moved.reduce((at, { line }, i) => (line.trim() === "" || GROUP_HEADING_RE.test(line) ? i : at), -1);
 	const tasks = moved.slice(last + 1).filter((row) => isTaskLine(row.line));
 	return below !== undefined && below.line.trim() !== "" && tasks.some((row) => indentWidth(row.line) < indentWidth(below.line));
 }
