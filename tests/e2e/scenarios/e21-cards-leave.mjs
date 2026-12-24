@@ -1,5 +1,6 @@
 import { cardBy } from "../lib/carry.mjs";
-import { frameFaults, stepsOf, trackOf } from "../lib/frames.mjs";
+import { LAYER_MS } from "../../../obsidian/ui/engine/layers/motion.ts";
+import { easedOut, frameFaults, glided, tooFast, trackOf } from "../lib/frames.mjs";
 import { menuButton } from "../lib/menu.mjs";
 
 /**
@@ -7,7 +8,6 @@ import { menuButton } from "../lib/menu.mjs";
  * doesn't show it fades where it stands, and the cards under it glide up into its place. Nothing jumps, flickers or
  * doubles; the tasks file says what happened.
  */
-const SEEN = 0.1;
 const WHOLE = 0.9;
 
 /** The first frame a card under the leaving one moved up, and the leaving card's opacity then: it was already fading. */
@@ -52,11 +52,12 @@ export default {
 		const fading = trackOf(frames, leavingAt.id);
 		const below = trackOf(frames, underAt.id);
 		const opacity = fadingWhenTheyMove(fading, below, underAt.top);
-		t.expect(fading.some((card) => card && card.o > SEEN && card.o < WHOLE), `it fades where it stands, never vanishing in a frame: ${JSON.stringify(fading.filter(Boolean).map((c) => c.o))}`);
+		const vanished = tooFast(frames, fading.map((card) => card?.o ?? null), { from: 1, to: 0, pace: (ms) => easedOut(ms, LAYER_MS.close), slack: 0.05 });
+		t.expect(vanished.length === 0, `it fades where it stands at the design's pace, never vanishing in a frame: ${JSON.stringify(vanished)}`);
 		t.expect(fading.filter(Boolean).every((card) => Math.abs(card.y - leavingAt.top) < 1), "it fades where it stood, without moving");
 		t.expect(opacity !== null && opacity < WHOLE, `it is fading by the time the card under it moves up: ${opacity}`);
-		const rose = below.filter(Boolean).map((card) => card.y);
-		t.expect(stepsOf(rose, -1) >= 3 && Math.abs(rose.at(-1) - leavingAt.top) < 1, `the card under it glides up into its place: ${JSON.stringify(rose)}`);
+		const jumped = tooFast(frames, below.map((card) => card?.y ?? underAt.top), { from: underAt.top, to: leavingAt.top, pace: glided, slack: 1, drawnAfter: true });
+		t.expect(jumped.length === 0 && Math.abs(below.at(-1).y - leavingAt.top) < 1, `the card under it glides up into its place: ${JSON.stringify(jumped)}, at the end ${below.at(-1)?.y}`);
 		const faults = frameFaults(frames, { maxStep: 40 });
 		t.expect(faults.length === 0, `frames of a task leaving: ${JSON.stringify(faults.slice(0, 3))}`);
 		await t.cdp.eval(`(() => { const s = document.querySelector('[data-list="day"]'); s.scrollTop = s.scrollHeight; return 1; })()`);
