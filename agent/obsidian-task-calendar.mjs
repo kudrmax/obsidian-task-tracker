@@ -9869,6 +9869,7 @@ var DayServiceImpl = class {
 // core/application/agent/conflictWire.ts
 var NO_CONFLICT_FILES = { names: async () => [], read: async () => null, versions: async () => [] };
 var BASE_WINDOW_DAYS = 3;
+var BASE_FAR_DAYS = 30;
 
 // core/application/agent/AgentReads.ts
 var STATUS2 = { todo: "open", inProgress: "inProgress", done: "done", cancelled: "wontDo" };
@@ -10230,8 +10231,8 @@ var AgentReads = class {
     return null;
   }
   async conflictCopy(copy, text, now) {
-    const versions = await this.s.conflictFiles.versions(new Date(copy.at.getTime() - BASE_WINDOW_DAYS * DAY_MS2), copy.at);
-    const base = this.s.conflictRules.baseOf(text, versions);
+    const before = (days) => this.s.conflictFiles.versions(new Date(copy.at.getTime() - days * DAY_MS2), copy.at);
+    const base = this.s.conflictRules.baseOf(text, await before(BASE_WINDOW_DAYS)) ?? this.s.conflictRules.baseOf(text, await before(BASE_FAR_DAYS));
     const all2 = this.s.conflictRules.changes(base?.text ?? null, text, now);
     const later = base !== null && all2.some((c) => c.verdict === "ask") ? await this.s.conflictFiles.versions(base.at, this.s.clock.now()) : [];
     const changes = [];

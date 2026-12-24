@@ -121,6 +121,16 @@ describe("conflicts", () => {
 		expect(called).toMatchObject({ title: "Позвонить бабушке", change: "done", copy: { status: "done" }, now: { place: "day", date: "2026-12-01" } });
 	});
 
+	it("finds the base past three days when the backups have a gap before the copy (#125)", { timeout: CONFLICTS_MS }, async () => {
+		const vault = makeVault({ tasks: NOW_FILE });
+		git(vault, ["init", "-q"]);
+		saved(vault, BASE, new Date(2026, 10, 23, 14, 29));
+		saved(vault, NOW_FILE, new Date(2026, 10, 30, 14, 48));
+		writeFileSync(join(vault, copyName("iphone ", "202611301401")), BASE);
+		const { answer } = await run(vault, ["conflicts"], NOW);
+		expect(answer.copies[0]).toMatchObject({ base: "2026-11-23T14:29", stale: true });
+	});
+
 	it("without a history, has no base and asks about every difference from the tasks file", { timeout: CONFLICTS_MS }, async () => {
 		const { answer } = await run(vaultWithCopies(false), ["conflicts"], NOW);
 		for (const copy of answer.copies) {
