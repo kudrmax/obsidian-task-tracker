@@ -101,6 +101,8 @@ export default {
 		}
 
 		if (item === "first step on the calendar") {
+			/** At noon the blocks stand apart; late in the day they lie over each other, and a press on one lands on another. */
+			await t.setClock("12:00");
 			await t.cdp.eval(`(async () => { window.__tcStand.step("step-menu"); await new Promise((r) => setTimeout(r, 700)); return 1; })()`);
 			const block = await t.cdp.eval(`(() => { const b = [...document.querySelectorAll(".tc-block-card[data-block]")].find((e) => !e.closest(".is-first-step") && e.querySelector(".tc-card-title")?.textContent); const r = b.getBoundingClientRect(); return { x: r.left + 20, y: r.top + 8, title: b.querySelector(".tc-card-title").textContent }; })()`);
 			await tap(block);
