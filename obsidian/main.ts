@@ -78,6 +78,7 @@ export default class TaskCalendarPlugin extends Plugin implements SettingsStore 
 		});
 		this.registerObsidianProtocolHandler(SYNC_ACTION, () => services.syncForApp());
 		this.register(() => services.stopSyncForApp());
+		this.register(() => services.stopWatchingSync());
 		this.register(() => services.assistant.stopAll());
 		this.handOverPlace(services);
 		const settingsTab = new TaskCalendarSettingsTab(this.app, this, { settings: services.settings, google: services.google, work: services.work, calendars: services.calendars, assistant: services.assistant, trackpad: Platform.isDesktopApp && Platform.isMacOS ? trackpadSwitch(this.app) : null });
