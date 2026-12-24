@@ -58,7 +58,7 @@ export function createServices(app: App, host: ServicesHost, settings: SettingsS
 	const phoneRefresh = new PhoneCalendarRefresh({ host: host.shortcuts, readIphone: () => calendarFiles.iphone.read().catch(() => null), shortcut: workShortcut, clock, timers: windowTimers });
 	const sync = new ObsidianSync(app);
 	const syncRoundTrip = new SyncRoundTrip({ host: { ...host.shortcuts, notice: showNotice }, sync, wait: new SyncWait(sync, windowTimers, documentHidden) });
-	const caughtUp = new SyncCaughtUp(sync, windowTimers, documentShown);
+	const caughtUp = new SyncCaughtUp(sync, windowTimers, documentShown, clock, windowTicker, () => void core.tasks.normalize().catch((e: unknown) => console.error(e)));
 	const work: WorkCalendarSetup = { scriptableLoader: () => workExport.loader, export: () => phoneRefresh.export() };
 	const tasksPath = () => tasksFilePath(settings.get()) ?? "";
 	const projects = new VaultProjects(new ObsidianNoteIndex(app, tasksPath), () => settings.get().projectTag, (listener) => settings.onChange(listener));
