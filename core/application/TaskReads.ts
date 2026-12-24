@@ -7,7 +7,8 @@ import { backlogList, dayList, inboxList, slottedOn, soonWithoutDate } from "../
 import { FuzzyQuery, lettersApart, matchParts, plainDescription, snippetParts, type TextMatch } from "../domain/search";
 import { plainText } from "../domain/TaskText";
 import type { MenuHandoff, PerList, PerSection, SoonPart } from "./contracts";
-import { isOpen, isSoon, type LocalDate, type SectionKey, type Slot } from "../domain/Task";
+import { placementOfTask } from "../domain/operations";
+import { isOpen, type LocalDate, type SectionKey, type Slot } from "../domain/Task";
 import { descriptionMarkdown } from "../domain/description";
 import { flatten, type TaskDocument, type TaskEntry } from "../domain/TaskDocument";
 import { type LabelLevel, usableLabels } from "../settings";
@@ -554,10 +555,8 @@ export class TaskReads {
 	}
 
 	placementOf(item: TaskItem): Placement {
-		if (item.dueDate === this.today()) return { kind: "now" };
-		if (item.dueDate !== null) return { kind: "date", date: item.dueDate };
-		if (item.key.section === "inbox" || item.key.section === "backlog") return { kind: item.key.section };
-		return isSoon(item.key.section) ? { kind: item.key.section } : { kind: "now" };
+		const { today, boundary } = this.rules.moment();
+		return placementOfTask(item.key.section, item, today, boundary);
 	}
 
 	dayColumn(date: LocalDate): DayColumn {

@@ -17,6 +17,7 @@ import {
 	newTask,
 	placeTask,
 	placementOfEntry,
+	sendTo,
 	presetPlace,
 	removeGroup,
 	renameGroup,
@@ -332,10 +333,10 @@ describe("placeTask", () => {
 		expect(placeTask(d, d.tasks("soon")[0], { text: "S2", placement: { kind: "soon" } }, T).serialize()).toBe("## Now\n- [ ] A ⏰ 2026-10-30 10:00-11:00\n- [ ] B 📅 2026-11-03\n  - note\n- [ ] C\n\n## Soon\n- [ ] S2\n");
 	});
 
-	it("edits from now to soon: end of Soon, due date dropped, slot and children kept", () => {
+	it("edits from now to soon: end of Soon, due date and time dropped, children kept (#195)", () => {
 		const d = parse("## Now\n- [ ] A 📅 2026-11-03 ⏰ 2026-10-30 10:00-11:00\n  - note\n- [ ] B\n\n## Soon\n- [ ] S\n");
 		expect(placeTask(d, d.tasks("now")[0], { text: "A2", placement: { kind: "soon" } }, T).serialize()).toBe(
-			"## Now\n- [ ] B\n\n## Soon\n- [ ] S\n- [ ] A2 ⏰ 2026-10-30 10:00-11:00\n  - note\n",
+			"## Now\n- [ ] B\n\n## Soon\n- [ ] S\n- [ ] A2\n  - note\n",
 		);
 	});
 
@@ -353,6 +354,45 @@ describe("placeTask", () => {
 	it("a changed date within the same section keeps the position", () => {
 		const d = parse("## Now\n- [ ] A 📅 2026-10-29\n- [ ] B\n");
 		expect(placeTask(d, d.tasks("now")[0], { text: "A", placement: { kind: "date", date: T } }, T).serialize()).toBe("## Now\n- [ ] A 📅 2026-10-30\n- [ ] B\n");
+	});
+});
+
+describe("a task with a time placed elsewhere loses the time (#195)", () => {
+	const at = (text: string, section: "now" | "soon", to: Parameters<typeof sendTo>[2]) => {
+		const doc = parse(text);
+		return sendTo(doc, doc.tasks(section)[0], to, T).serialize();
+	};
+
+	it("into Soon from today's calendar and from a later day's", () => {
+		expect(at("## Now\n- [ ] A ⏰ 2026-10-30 14:00-15:00\n\n## Soon\n", "now", { kind: "soon" })).toBe("## Now\n\n## Soon\n- [ ] A\n");
+		expect(at("## Now\n\n## Soon\n- [ ] A ⏰ 2026-11-03 14:00-15:00\n", "soon", { kind: "soon" })).toBe("## Now\n\n## Soon\n- [ ] A\n");
+	});
+
+	it("into Now from a later day, never with two days on its line", () => {
+		expect(at("## Now\n\n## Soon\n- [ ] A ⏰ 2026-11-03 14:00-15:00\n", "soon", { kind: "now" })).toBe("## Now\n- [ ] A 📅 2026-10-30\n\n## Soon\n");
+		expect(at("## Now\n- [ ] A 📅 2026-10-30 ⏰ 2026-11-03 14:00-15:00\n\n## Soon\n", "now", { kind: "now" })).toBe("## Now\n- [ ] A 📅 2026-10-30\n\n## Soon\n");
+	});
+
+	it("stays as it is for the day it stands on", () => {
+		const text = "## Now\n- [ ] A ⏰ 2026-10-30 14:00-15:00\n\n## Soon\n";
+		expect(at(text, "now", { kind: "now" })).toBe(text);
+	});
+
+	it("renamed where it stands, a due date other than its time's day stays with the time", () => {
+		const d = parse("## Soon\n- [ ] A 📅 2026-11-04 ⏰ 2026-11-03 14:00-15:00\n");
+		const a = d.tasks("soon")[0];
+		expect(placementOfEntry(a, T)).toEqual({ kind: "date", date: D });
+		expect(placeTask(d, a, { text: "B", placement: { kind: "date", date: D } }, T).serialize()).toBe("## Soon\n- [ ] B 📅 2026-11-04 ⏰ 2026-11-03 14:00-15:00\n");
+	});
+});
+
+describe("a task opened out of Done (#198)", () => {
+	it("goes to the end of Inbox by any open status, one given up stays in Done", () => {
+		const d = parse("## Inbox\n- [ ] I\n\n## Done\n- [x] X ✅ 2026-10-29\n");
+		const x = d.tasks("done")[0];
+		expect(pickStatus(d, x, "inProgress", T).serialize()).toBe("## Inbox\n- [ ] I\n- [/] X\n\n## Done\n");
+		expect(setStatus(d, x, "todo", T).serialize()).toBe("## Inbox\n- [ ] I\n- [ ] X\n\n## Done\n");
+		expect(pickStatus(d, x, "cancelled", T).tasks("done")).toHaveLength(1);
 	});
 });
 
