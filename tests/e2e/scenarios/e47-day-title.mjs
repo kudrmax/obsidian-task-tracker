@@ -30,8 +30,10 @@ export default {
 			const titles = await t.cdp.eval(`[...document.querySelectorAll("button.tc-day-title")].map((b) => { const head = b.parentElement; return { title: b.textContent, cut: Math.max(b.scrollWidth - b.clientWidth, b.getBoundingClientRect().right - head.getBoundingClientRect().right) }; })`);
 			t.expect(titles.length > 0 && titles.every((each) => each.cut <= 0.5), `every day's title whole: ${JSON.stringify(titles)}`);
 			const now = await arrows();
-			t.expect(item === "by project" || JSON.stringify(now) === JSON.stringify(stood), `the arrows stand still: ${JSON.stringify(stood)}, ${JSON.stringify(now)}`);
+			t.expect(JSON.stringify(now) === JSON.stringify(stood), `the arrows stand still: ${JSON.stringify(stood)}, ${JSON.stringify(now)}`);
 		}
 		await t.shot("title");
+		const year = await t.cdp.eval(`(() => [...document.querySelectorAll("button.tc-day-title")].map((b) => { b.textContent = "Wed, 30 May 2028"; b.closest(".tc-stage-head, .tc-day-nav").style.setProperty("--tc-title-chars", b.textContent.length); return b.scrollWidth - b.clientWidth; }))()`);
+		t.expect(year.length > 0 && year.every((cut) => cut <= 0.5), `the widest date of another year whole: ${JSON.stringify(year)}`);
 	},
 };

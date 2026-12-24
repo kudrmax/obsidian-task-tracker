@@ -185,11 +185,13 @@ body {
 	--tc-arrow-narrow: 28px;
 	/* The day's title between its arrows takes at least this room (Wed, 28 Sep in bold), so the arrow on stands still from Today to Tomorrow to the dates (F46). */
 	--tc-day-title-least: 7em;
-	/* A day's title between its arrows in a narrow column steps down to fit whole: its head's width, how wide a character is counted, how far the title may spill over its padding, the gap and the arrow's empty edge, and its least size. */
+	/* A day's title between its arrows in a narrow column steps down to fit whole: its head's width, how wide a character is counted, how far the title may spill over its padding, the gap and the arrow's empty edge, and its least size; a title too long at that size (a date with its year) counts its characters closer and goes down to the smallest. */
 	--tc-title-width: 100cqw;
 	--tc-title-char: 0.65;
 	--tc-title-spill-most: calc(var(--tc-space-2) + var(--tc-space-4) + (var(--tc-arrow-narrow) - var(--tc-chevron)) / 2);
 	--tc-font-title-least: var(--tc-text-13);
+	--tc-title-char-long: 0.605;
+	--tc-font-title-long: var(--tc-text-9);
 	/* A menu's title row: the View menu's over its modes, «N tasks» over the menu for picked tasks. */
 	--tc-menu-title-h: 40px;
 	/* The view button's icon. */
@@ -1589,7 +1591,11 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
 .tc-slide > .tc-stage-head > .tc-head-title { margin-left: calc(var(--tc-lead) + var(--tc-arrow-narrow) + var(--tc-space-2)); margin-right: calc(var(--tc-arrow-narrow) + var(--tc-space-2)); padding: 0; }
 /* A day's title steps down in size where its room between the arrows can't take it whole (#172); over the list it may spill to the arrows' chevrons first, over the calendar the arrows stand right by it. */
 :is(.tc-ribbon-track .tc-slide > .tc-stage-head, .tc-day-nav.is-standing) { container-type: inline-size; }
-:is(.tc-ribbon-track .tc-slide > .tc-stage-head, .tc-day-nav.is-standing) > .tc-head-title { font-size: clamp(var(--tc-font-title-least), (var(--tc-title-room) + 2 * var(--tc-title-spare)) / (var(--tc-title-chars) * var(--tc-title-char)), var(--tc-font-title)); }
+:is(.tc-ribbon-track .tc-slide > .tc-stage-head, .tc-day-nav.is-standing) > .tc-head-title {
+	--tc-title-per-char: calc((var(--tc-title-room) + 2 * var(--tc-title-spare)) / var(--tc-title-chars));
+	--tc-title-least: clamp(var(--tc-font-title-long), var(--tc-title-per-char) / var(--tc-title-char-long), var(--tc-font-title-least));
+	font-size: clamp(var(--tc-title-least), var(--tc-title-per-char) / var(--tc-title-char), var(--tc-font-title));
+}
 .tc-day-nav.is-standing > .tc-head-title { --tc-title-spare: 0px; --tc-title-room: calc(var(--tc-title-width) - 2 * (var(--tc-arrow-narrow) + var(--tc-space-2) + var(--tc-space-4))); }
 .tc-ribbon-track .tc-slide > .tc-stage-head > .tc-head-title {
 	--tc-title-spare: var(--tc-title-spill-most);
@@ -1604,6 +1610,7 @@ body:not(.is-mobile) .tc-stage-col.is-timeline > .tc-stage-head { padding: 0 var
 .tc-day-nav.is-standing > .tc-head-title { padding: 0; }
 /* The title's least room, standing or unseen: an empty line under the title as wide as the room, so the arrow on keeps its place. */
 .tc-day-nav > :is(.tc-day-nav-title, .tc-head-title)::after { content: ""; display: block; width: var(--tc-day-title-least); height: 0; }
+.tc-day-nav.is-standing > .tc-head-title::after { font-size: var(--tc-font-title); }
 
 /* The view button (F11): round as the plus, on the bottom row in the wheel's place, the menu «View» over it. */
 .task-calendar > button.tc-view-btn { position: absolute; bottom: calc(var(--tc-chrome-room) + var(--tc-foot-gap) + (var(--tc-wheel) - var(--tc-plus-size)) / 2 - var(--tc-keyboard-room)); z-index: var(--tc-layer-plus); transition: opacity var(--tc-duration-collapse) var(--tc-ease-out), transform var(--tc-duration-collapse) var(--tc-ease-out); }
